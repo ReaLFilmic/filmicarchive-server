@@ -15463,33 +15463,7 @@ window.addEventListener("message", function (e) {
       <div class="grp">
         <p class="tnote" id="syncLog"></p>
 
-        <details class="paste" id="pasteBox">
-          <summary>시간표 붙여넣기 도우미</summary>
-          <p class="tnote">극장 시간표 페이지를 <b>직접 보고 복사</b>해서 아래에 붙여넣으면
-            CSV 로 정리해 줍니다. 자동으로 긁어오는 것이 아니라, 본인이 본 화면을 옮기는 방식입니다.<br>
-            <b>영화의전당</b> 형식(<code>15세 제목 | 110min</code>)은 상영시간과 날짜까지 알아서 읽습니다.</p>
-          <div class="prow">
-            <input type="text" id="pTheater" placeholder="극장 이름 (예: CGV 서면)" aria-label="극장 이름">
-            <input type="text" id="pDate" placeholder="날짜 09-04 (글에 있으면 생략)" aria-label="날짜">
-            <input type="number" id="pRun" placeholder="기본 상영시간" value="120" min="30" max="300"
-                   aria-label="기본 상영시간(분)">
-          </div>
-          <textarea id="pText" spellcheck="false"
-            placeholder="여기에 붙여넣기&#10;&#10;09.04(금)&#10;15세 경주기행 | 110min&#10;중극장&#10;13:20&#10;15세 비광 | 109min&#10;중극장&#10;15:30"></textarea>
-          <div class="prow">
-            <button class="go" id="pGo">CSV 로 바꾸기</button>
-            <button class="tinyb" id="pAppend" style="margin:0">아래 CSV 에 이어붙이기</button>
-          </div>
-          <p class="tnote" id="pLog"></p>
-          <textarea id="pOut" spellcheck="false" placeholder="변환 결과가 여기에 나옵니다"></textarea>
-        </details>
-      </div>
-
-      <div class="grp">
-        <div class="lab">상영 시간표 CSV
-        <span style="color:var(--dim)">(고쳐서 다시 그리기)</span></div>
-        <textarea id="csv" spellcheck="false"></textarea>
-        <button class="ghost" id="load">이 내용으로 다시 그리기</button>
+        <textarea id="csv" spellcheck="false" style="display:none" aria-hidden="true" tabindex="-1"></textarea>
       </div>
     </div>
   </div>
@@ -15784,134 +15758,10 @@ window.addEventListener("message", function (e) {
   // ---------- 그리기 ----------
   /* CSV 에 등장하는 극장들의 모든 짝을 만들어 입력칸을 놓습니다.
      극장이 n 개면 n(n-1)/2 줄이 나옵니다. */
-  /* 붙여넣은 글을 줄 단위로 읽습니다.
-     극장마다 화면이 다르므로 "시간처럼 보이는 줄" 과 "상영관처럼 보이는 줄" 만 알아보고,
-     나머지 알 수 없는 줄은 작품 제목으로 봅니다. 못 읽은 줄은 따로 알려줍니다. */
-  function parsePaste(text, theater, date, defRun){
-    var lines = text.split(/\r?\n/).map(function(x){ return x.trim(); })
-                    .filter(function(x){ return x.length; });
-
-    /* 영화의전당 형식 — 세 줄이 한 회차입니다.
-         15세 경주기행 | 110min
-         중극장
-         13:20
-       등급은 떼어내고, min 값이 있으면 그것을 상영시간으로 씁니다.
-       09.04(금) 같은 날짜 머리글이 있으면 날짜도 그 값을 씁니다. */
-    var reTitleMin = /^(?:전체|G|청불|\d{1,2}세)?\s*(.+?)\s*\|\s*(\d+)?\s*min\s*$/i;
-    var reDateHead = /^(\d{1,2})[.\-\/](\d{1,2})\s*(\([^)]*\))?$/;
-
-    /* CGV 등 일반 형식 */
-    var reRange = /(\d{1,2}):(\d{2})\s*[~\-–—]\s*(\d{1,2}):(\d{2})/;
-    var reTime  = /(^|[^\d:])(\d{1,2}):(\d{2})(?![\d:])/;
-    var reScreen = /^(\d+\s*관|중극장|소극장|하늘연극장|시네마테크|인디플러스|[가-힣]{1,8}(관|홀|극장|시네마))$/;
-    var reNoise = /^(잔여|남은|좌석|매진|예매|마감|총\s*\d+|\d+\s*석|일반|조조|심야|청소년|자막|더빙|무대인사|관객과의|상영시간|TOP|\d+D$|IMAX|4DX|SCREENX|DOLBY)/i;
-
-    var title = "", screen = "", run = defRun, today = date;
-    var rows = [], skipped = [], seen = {}, expectVenue = false;
-
-    function push(sh, sm, eh, em){
-      if (!title) { skipped.push(sh + ":" + sm + " (작품을 알 수 없음)"); return; }
-      var start = sh * 60 + sm, r = run;
-      if (eh !== undefined) {
-        var end = eh * 60 + em;
-        if (end <= start) end += 24 * 60;             // 자정을 넘기는 회차
-        r = end - start;
-      }
-      var venue = theater + (screen ? " " + screen : "");
-      var key = title + "|" + venue + "|" + today + "|" + start;
-      if (seen[key]) return;
-      seen[key] = 1;
-      rows.push([title, venue, today,
-                 (sh < 10 ? "0" : "") + sh + ":" + (sm < 10 ? "0" : "") + sm,
-                 r, 3].join(","));
-    }
-
-    lines.forEach(function(line){
-      var dh = reDateHead.exec(line);
-      if (dh) {
-        today = (dh[1].length < 2 ? "0" : "") + dh[1] + "-" +
-                (dh[2].length < 2 ? "0" : "") + dh[2];
-        return;
-      }
-
-      var tm = reTitleMin.exec(line);
-      if (tm) {
-        title = tm[1].trim();
-        run = tm[2] ? parseInt(tm[2], 10) : defRun;
-        expectVenue = true;                            // 다음 줄은 상영관입니다
-        return;
-      }
-
-      if (reScreen.test(line)) { screen = line.replace(/\s+/g, ""); expectVenue = false; return; }
-
-      /* "2D 4관", "IMAX 5관" 처럼 앞에 붙은 말이 있는 경우.
-         제목을 이미 읽은 뒤에만 상영관으로 봅니다 — 제목이 관/극장 으로 끝나는 경우를 피하려는 것입니다. */
-      if (title && line.length <= 16 && !reTime.test(line)) {
-        var sl = /(\d+\s*관|[가-힣]{1,8}(?:관|홀|극장|시네마))/.exec(line);
-        if (sl) { screen = sl[1].replace(/\s+/g, ""); expectVenue = false; return; }
-      }
-
-      var m = reRange.exec(line);
-      if (m) { expectVenue = false; push(+m[1], +m[2], +m[3], +m[4]); return; }
-
-      var t = reTime.exec(line);
-      if (t) { expectVenue = false; push(+t[2], +t[3]); return; }
-
-      if (reNoise.test(line)) return;
-
-      /* 제목 바로 뒤의 짧은 줄은 상영관으로 봅니다 (목록에 없는 이름도 잡히게) */
-      if (expectVenue && line.length <= 12) { screen = line; expectVenue = false; return; }
-
-      if (line.length >= 1 && line.length <= 60) { title = line; run = defRun; return; }
-      skipped.push(line.slice(0, 24));
-    });
-
-    return { rows: rows, skipped: skipped };
-  }
-
-  function runPaste(){
-    var theater = ($("pTheater").value || "").trim();
-    var date = ($("pDate").value || "").trim();
-    var run = parseInt($("pRun").value, 10) || 120;
-    var text = $("pText").value;
-
-    if (!theater) { $("pLog").innerHTML = "극장 이름을 넣어주세요."; return null; }
-    var hasDateInText = /^\s*\d{1,2}[.\-\/]\d{1,2}\s*(\([^)]*\))?\s*$/m.test(text);
-    if (!/^\d{1,2}-\d{1,2}$/.test(date) && !hasDateInText) {
-      $("pLog").innerHTML = "날짜를 <b>09-04</b> 형식으로 넣어주세요. " +
-        "복사한 글에 <b>09.04(금)</b> 같은 날짜 줄이 있으면 비워도 됩니다.";
-      return null;
-    }
-    if (!text.trim()) { $("pLog").innerHTML = "붙여넣을 내용이 없습니다."; return null; }
-
-    var r = parsePaste(text, theater, date, run);
-    if (!r.rows.length) {
-      $("pLog").innerHTML = "회차를 찾지 못했습니다. <b>10:30</b> 또는 <b>10:30 ~ 12:42</b> 형태의 시간이 있어야 합니다.";
-      return null;
-    }
-    $("pOut").value = r.rows.join("\n");
-    $("pLog").innerHTML = "<b>" + r.rows.length + "회차</b>를 만들었습니다." +
-      (r.skipped.length ? " 못 읽은 줄 " + r.skipped.length + "개: " +
-        r.skipped.slice(0, 4).join(" / ") : "") +
-      "<br>종료 시각이 없는 회차는 기본 상영시간 " + run + "분으로 넣었습니다. 우선순위는 3 입니다.";
-    return r.rows;
-  }
-
-  $("pGo").addEventListener("click", runPaste);
-
-  $("pAppend").addEventListener("click", function(){
-    var rows = $("pOut").value.trim() ? $("pOut").value.trim().split("\n") : runPaste();
-    if (!rows || !rows.length) return;
-    var cur = $("csv").value.replace(/\s+$/, "");
-    $("csv").value = cur + "\n" + rows.join("\n");
-    boot($("csv").value);
+  /* 창 크기가 바뀌면 다시 그립니다.
+     부모가 폭을 잡아주는 데 한 박자 걸리므로, 처음에도 잠시 뒤 한 번 더 그립니다. */
   window.addEventListener("resize", function(){ renderBoard(); });
-  /* 부모가 폭을 잡아주는 데 한 박자 걸립니다. 그 뒤 한 번 더 그립니다. */
   setTimeout(function(){ renderBoard(); }, 260);
-    try { APP.setCSV(MODKEY, $("csv").value); } catch (e) {}
-    $("pLog").innerHTML = "<b>" + rows.length + "회차</b>를 시간표에 넣었습니다.";
-    say(rows.length + "회차를 시간표에 넣었습니다.");
-  });
 
   /* ── 시간표 갱신 ──
      기본으로 보여 주는 극장은 없습니다. 지역과 구를 고르면 그 구의 극장 시간표를 받고,
@@ -16816,15 +16666,6 @@ window.addEventListener("message", function (e) {
 
   $("clear").addEventListener("click", function(){
     picked = {}; flash("", null); renderBoard(); say("시간표를 비웠습니다.");
-  });
-
-  $("load").addEventListener("click", function(){
-    try{
-      boot($("csv").value);
-      try { APP.setCSV(MODKEY, $("csv").value); } catch (e) {}
-      flash("시간표를 다시 불러왔습니다. 이 내용은 저장됩니다.", "ok");
-    }
-    catch(e){ flash("CSV를 읽지 못했습니다. 첫 줄의 항목 이름과 쉼표 개수를 확인해보세요.", "bad"); }
   });
 
   if ($("buf")) $("buf").addEventListener("input", function(){
