@@ -5594,6 +5594,23 @@ window.addEventListener("message", function (e) {
   .subhead{font-size:11.5px;color:var(--mut);margin:16px 0 4px;padding-top:12px;border-top:1px solid #2E251A}
   .subhead:first-of-type{margin-top:0;padding-top:0;border-top:0}
 
+  /* 감독·출연진 이름 — 누르면 그 사람의 작품 목록으로 넘어갑니다.
+     버튼이 아니라 span 으로 둔 것은, 라이트 모드의 button 공통 규칙이
+     네모 바탕을 씌우기 때문입니다. */
+  .plink{cursor:pointer;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
+  .plink:hover{color:var(--lamp);border-bottom-color:var(--lamp)}
+  .plink:focus-visible{outline:2px solid var(--lamp);outline-offset:2px;border-radius:2px}
+
+  /* 관련 작품 */
+  #relbox{margin:16px 0 0}
+  .rel{padding:10px 0;border-bottom:1px solid var(--edge)}
+  .rel:last-child{border-bottom:0}
+  .rel .rt{display:inline-block;font-size:15px;font-weight:700;line-height:1.4;cursor:pointer}
+  .rel .rt:hover{color:var(--lamp)}
+  .rel .rt:focus-visible{outline:2px solid var(--lamp);outline-offset:2px;border-radius:2px}
+  .rel .rm{display:block;margin-top:1px;font-size:12.5px;color:var(--mut)}
+  .perback{margin:0 0 14px}
+
   .stills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
   .stills div{aspect-ratio:16/10;border-radius:2px}
   .trailer{position:relative;aspect-ratio:16/9;background:#14100B;border-radius:2px;display:flex;
@@ -5897,6 +5914,8 @@ var APP = (function () {
     preview: function () { return Promise.reject(new Error("연결 없음")); },
     searchPeople: function () { return Promise.resolve([]); },
     findByPerson: function () { return Promise.resolve(null); },
+    related: function () { return Promise.resolve([]); },
+    personCredits: function () { return Promise.resolve(null); },
     reviews: function () { return Promise.resolve([]); },
     popular: function () { return Promise.reject(new Error("연결 없음")); },
     director: function () { return Promise.resolve(""); },
@@ -6428,6 +6447,7 @@ window.addEventListener("message", function (e) {
   var rec = APP.records;              // 부모 창과 공유합니다
   var cur = FILMS[0] || null;
   var hover = 0;
+  var backTo = null;               // 필모그래피에서 돌아갈 작품
   var $ = function(id){ return document.getElementById(id); };
   function say(m){ $("live").textContent = m; }
 
@@ -6557,30 +6577,104 @@ window.addEventListener("message", function (e) {
   }
 
   // ---------- 상세 ----------
-  /* 필모그래피 카드도 검색 결과와 같은 처리를 씁니다.
-     상세 칸은 다시 그려지므로 위임으로 한 번만 걸어 둡니다. */
+  /* 상세 칸은 다시 그려지므로 클릭은 위임으로 한 번만 걸어 둡니다.
+       · 필모그래피 카드   → 그 작품 상세
+       · 관련 작품 제목    → 그 작품 상세
+       · 감독·출연진 이름  → 그 사람의 작품 목록 (필모그래피)
+       · 돌아가기          → 필모그래피를 열기 전에 보던 작품 */
   (function () {
     var host = $("detail");
     if (!host) return;
-    host.addEventListener("click", function (e) {
-      var card = e.target.closest && e.target.closest(".fcard");
-      if (!card) return;
-      e.preventDefault();
-      if (card.dataset.id) {
-        cur = FILMS.filter(function (f) { return f.id === card.dataset.id; })[0];
-        if (cur) { renderDetail(); say(cur.ko + " 상세를 열었습니다."); }
+
+    /* 서재에 있으면 바로, 없으면 담지 않고 정보만 받아 보여 줍니다. */
+    function openByTmdb(tid) {
+      var f = APP.findByTmdb(tid);
+      if (f) {
+        cur = f; renderDetail(); say(f.ko + " 상세를 열었습니다."); askScroll(0);
         return;
       }
-      var tid = parseInt(card.dataset.tmdb, 10);
       host.innerHTML =
         '<div class="loading"><b>불러오는 중</b><span>정보를 받아옵니다…</span></div>';
+      askScroll(0);
       APP.preview(tid).then(function (d) {
         cur = asTemp(d, tid);
         renderDetail();
       }).catch(function () {
+        /* 실패하면 보던 화면으로 되돌립니다. */
+        if (cur) { renderDetail(); say("정보를 받지 못했습니다."); return; }
         host.innerHTML =
           '<div class="loading"><b>담지 못했습니다</b><span>다시 시도해보세요</span></div>';
       });
+    }
+
+    function failPerson(name) {
+      host.innerHTML =
+        '<div class="loading"><b>찾지 못했습니다</b><span>' + esc(name) +
+        ' 의 작품 목록을 받지 못했습니다.</span></div>' +
+        (backTo ? '<div style="margin-top:12px;text-align:center">' +
+                  '<button class="chipbtn" data-back>\u2190 돌아가기</button></div>' : "");
+    }
+
+    function openPersonOf(el) {
+      var name = el.dataset.pname || "";
+      if (cur) backTo = cur;
+      host.innerHTML =
+        '<div class="loading"><b>' + esc(name) + '</b><span>작품 목록을 받아옵니다…</span></div>';
+      askScroll(0);
+      APP.personCredits(
+        parseInt(el.dataset.pid, 10) || 0,
+        el.dataset.prole === "dir" ? "dir" : "cast",
+        name,
+        parseInt(el.dataset.ptid, 10) || 0
+      ).then(function (p) {
+        if (!p || !p.films.length) { failPerson(name); return; }
+        renderPerson(p);
+      }).catch(function () { failPerson(name); });
+    }
+
+    function act(e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+
+      if (t.closest("[data-back]")) {
+        e.preventDefault();
+        if (backTo) {
+          cur = backTo; backTo = null;
+          renderDetail(); say(cur.ko + " 상세로 돌아왔습니다."); askScroll(0);
+        }
+        return;
+      }
+
+      var rel = t.closest("[data-rel]");
+      if (rel) {
+        e.preventDefault();
+        openByTmdb(parseInt(rel.dataset.rel, 10));
+        return;
+      }
+
+      var pl = t.closest(".plink");
+      if (pl) { e.preventDefault(); openPersonOf(pl); return; }
+
+      var card = t.closest(".fcard");
+      if (!card) return;
+      e.preventDefault();
+      if (card.dataset.id) {
+        cur = FILMS.filter(function (f) { return f.id === card.dataset.id; })[0];
+        if (cur) { renderDetail(); say(cur.ko + " 상세를 열었습니다."); askScroll(0); }
+        return;
+      }
+      openByTmdb(parseInt(card.dataset.tmdb, 10));
+    }
+
+    host.addEventListener("click", act);
+
+    /* span 으로 만든 링크는 키보드로도 열려야 합니다. (버튼은 브라우저가 알아서 처리) */
+    host.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var t = e.target;
+      if (!t || !t.closest || !t.closest('[role="link"]')) return;
+      e.preventDefault();
+      act(e);
     });
   })();
 
@@ -6647,17 +6741,23 @@ window.addEventListener("message", function (e) {
           '<div style="margin-top:10px"><button class="primary" id="scm" disabled>저장</button></div>'+
           '<div id="cmview"></div>'+
           '<div id="revbox"></div>'+
+          '<div id="relbox"></div>'+
         '</div>'+
 
         '<div class="card">'+
           '<h3>크레딧</h3>'+
           '<div class="subhead">제작진</div>'+
           f.crew.map(function(c){
-            return '<div class="crd"><span class="role">'+c[0]+'</span><span class="who">'+c[1]+'</span></div>';
+            /* 감독만 눌러서 넘어갑니다. 번호는 크레딧(c[2]) → 서재 작품의 dirId 순으로 찾고,
+               둘 다 없는 예전 기록은 이름으로 찾습니다. */
+            var who = (c[0] === "감독" && c[1] && c[1] !== "미상")
+              ? personLink(c[1], c[2] || f.dirId, "dir", f)
+              : c[1];
+            return '<div class="crd"><span class="role">'+c[0]+'</span><span class="who">'+who+'</span></div>';
           }).join("")+
           '<div class="subhead">출연</div>'+
           f.cast.map(function(c){
-            return '<div class="crd"><span class="who">'+c[0]+
+            return '<div class="crd"><span class="who">'+personLink(c[0], c[2], "cast", f)+
                    '<span class="as"> — '+c[1]+'</span></span></div>';
           }).join("")+
           '<div class="subhead">예고편 · 스틸컷</div>'+
@@ -6668,6 +6768,55 @@ window.addEventListener("message", function (e) {
 
     bindDetail();
     renderComment();
+  }
+
+  /* 이름을 눌러 필모그래피로 가는 링크.
+     tmdbId 는 번호가 없을 때 같은 작품의 크레딧에서 이름으로 사람을 찾는 데 씁니다. */
+  function personLink(name, id, role, f){
+    var tid = f.tmdbId || (APP.media[f.id] && APP.media[f.id].tmdbId) || "";
+    return '<span class="plink" role="link" tabindex="0" data-pname="' + esc(name) +
+      '" data-pid="' + (id || "") + '" data-prole="' + role +
+      '" data-ptid="' + tid + '">' + esc(name) + '</span>';
+  }
+
+  /* 관련 작품 — TMDB 가 추천하는 영화에 연도 · 러닝타임 · 감독을 붙여 보여 줍니다.
+     별점·코멘트를 바꿀 때마다 화면이 통째로 다시 그려지므로, 받은 것은 담아 둡니다. */
+  var RELC = {};
+  function relMeta(m){
+    var bits = [];
+    if (m.year) bits.push(m.year);
+    if (m.runtime) bits.push(m.runtime + "분");
+    if (m.dir) bits.push("감독 " + m.dir);
+    return bits.join(" · ");
+  }
+  function paintRelated(forId, list){
+    if (!cur || cur.id !== forId) return;          /* 그새 다른 작품으로 넘어갔으면 버립니다 */
+    var box = document.getElementById("relbox");
+    if (!box) return;
+    if (!list.length) { box.innerHTML = ""; return; }
+    box.innerHTML = '<div class="revhead">관련 작품 <span>' + list.length + '편</span></div>' +
+      list.map(function(m){
+        return '<div class="rel">' +
+          '<span class="rt" role="link" tabindex="0" data-rel="' + m.tmdbId + '">' + esc(m.title) + '</span>' +
+          '<span class="rm">' + esc(relMeta(m)) + '</span></div>';
+      }).join("");
+  }
+  function loadRelated(f){
+    var box = document.getElementById("relbox");
+    if (!box || !f) return;
+    var tid = f.tmdbId || (APP.media[f.id] && APP.media[f.id].tmdbId);
+    if (!tid) return;
+    if (RELC[tid]) { paintRelated(f.id, RELC[tid]); return; }
+    box.innerHTML = '<div class="revhead">관련 작품 <span>불러오는 중…</span></div>';
+    var fid = f.id;
+    APP.related(tid, 6).then(function(list){
+      RELC[tid] = list || [];
+      paintRelated(fid, RELC[tid]);
+    }).catch(function(){
+      if (!cur || cur.id !== fid) return;
+      var b = document.getElementById("relbox");
+      if (b) b.innerHTML = '<div class="revhead">관련 작품 <span>불러오지 못했습니다</span></div>';
+    });
   }
 
   /* 다른 사람의 감상 — TMDB 에 올라온 것 중 100자가 넘는 것만. */
@@ -6738,6 +6887,7 @@ window.addEventListener("message", function (e) {
     critFill(document, renderDetail);
     bindLand();
     loadReviews(cur);
+    loadRelated(cur);
     bindStars();
     Array.prototype.forEach.call($("detail").querySelectorAll("[data-st]"), function(b){
       b.addEventListener("click", function(){
@@ -6882,6 +7032,7 @@ window.addEventListener("message", function (e) {
   /* ── 필모그래피 ──
      상세 칸을 통째로 써서 그 사람의 작품을 전부 보여 줍니다. */
   function renderPerson(p) {
+    if (cur) backTo = cur;                         /* 돌아갈 작품을 기억해 둡니다 */
     cur = null;                                    /* 작품 상세가 아니므로 비웁니다 */
     var have = 0;
     var cards = p.films.map(function (m) {
@@ -6898,6 +7049,7 @@ window.addEventListener("message", function (e) {
     }).join("");
 
     $("detail").innerHTML =
+      (backTo ? '<div class="perback"><button class="chipbtn" data-back>\u2190 돌아가기</button></div>' : "") +
       '<div class="pershead">' +
         (p.photo ? '<img class="perpf" src="' + p.photo + '" alt="">' : "") +
         '<div><h2 class="title">' + esc(p.name) + "</h2>" +
@@ -20299,17 +20451,15 @@ function film(id) { return FILM_BY_ID[id]; }
   function toFilm(d, credits) {
     var pal = PAL[(d.id || 0) % PAL.length];
     var crew = (credits && credits.crew) || [];
-    function role(job) {
-      var p = crew.filter(function (c) { return c.job === job; })[0];
-      return p ? p.name : null;
-    }
     var dirC = crew.filter(function (c) { return c.job === "Director"; })[0];
     var dir = (dirC && dirC.name) || "미상";
-    var cr = [["감독", dir]];
+    /* [직무, 이름, 사람 번호] — 번호는 이름을 눌러 필모그래피로 넘어갈 때 씁니다.
+       세 번째 값이 없는 예전 기록도 그대로 읽힙니다. */
+    var cr = [["감독", dir, dirC ? dirC.id : null]];
     [["각본", "Screenplay"], ["각본", "Writer"], ["촬영", "Director of Photography"],
      ["음악", "Original Music Composer"], ["편집", "Editor"]].forEach(function (x) {
-      var n = role(x[1]);
-      if (n && !cr.some(function (c) { return c[1] === n; })) cr.push([x[0], n]);
+      var p = crew.filter(function (c) { return c.job === x[1]; })[0];
+      if (p && !cr.some(function (c) { return c[1] === p.name; })) cr.push([x[0], p.name, p.id]);
     });
     return {
       id: "t" + d.id,
@@ -20327,7 +20477,7 @@ function film(id) { return FILM_BY_ID[id]; }
       bg: pal[0], fg: pal[1],
       crew: cr,
       cast: ((credits && credits.cast) || []).slice(0, 6)
-              .map(function (c) { return [c.name, c.character || ""]; }),
+              .map(function (c) { return [c.name, c.character || "", c.id]; }),
       stills: [pal[0], pal[1], "#15130F"]
     };
   }
@@ -20549,6 +20699,150 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   };
 
+  /* ── 관련 작품 ──
+     TMDB 가 추천하는 영화 몇 편에 연도 · 러닝타임 · 감독을 붙여 돌려줍니다.
+     러닝타임과 감독은 추천 목록에 없어 작품마다 한 번씩 더 물어야 하므로,
+     받은 것은 번호별로 담아 둡니다. 화면을 다시 그릴 때마다 요청이 나가면 안 됩니다. */
+  var RELINFO = {}, RELLIST = {};
+  APP.related = function (tmdbId, n) {
+    var key = ($("key").value || "").replace(/\s+/g, "");
+    if (!tmdbId || key.length < 20) return Promise.reject(new Error("TMDB 키가 없습니다"));
+    n = n || 6;
+    var ck = tmdbId + ":" + n;
+    if (RELLIST[ck]) return RELLIST[ck];
+    var a = auth(key);
+
+    /* soft 이면 실패해도 빈 목록으로 넘어갑니다. 추천이 모자랄 때 채우는 용도입니다. */
+    function pull(kind, soft) {
+      var p = retry(function () { return tmdb("/movie/" + tmdbId + "/" + kind, a, ""); }, 2)
+        .then(function (r) { return r.results || []; });
+      return soft ? p.catch(function () { return []; }) : p;
+    }
+
+    function yearOf(x) { return parseInt(String(x || "").slice(0, 4), 10) || 0; }
+
+    function info(m) {
+      if (RELINFO[m.id]) return Promise.resolve(RELINFO[m.id]);
+      return retry(function () {
+        return tmdb("/movie/" + m.id, a, "&append_to_response=credits");
+      }, 2).then(function (d) {
+        var dirs = ((d.credits && d.credits.crew) || []).filter(function (x) {
+          return x.job === "Director";
+        });
+        return (RELINFO[m.id] = {
+          tmdbId: m.id,
+          title: d.title || d.original_title || m.title || m.original_title || "",
+          year: yearOf(d.release_date),
+          runtime: d.runtime || 0,
+          dir: dirs.slice(0, 2).map(function (x) { return x.name; }).join(", "),
+          dirId: dirs[0] ? dirs[0].id : null
+        });
+      }).catch(function () {
+        /* 한 편이 실패해도 나머지는 보여야 합니다. 목록에 있던 값만으로 채웁니다.
+           (담아 두지 않으므로 다음에 다시 시도합니다.) */
+        return { tmdbId: m.id, title: m.title || m.original_title || "",
+                 year: yearOf(m.release_date), runtime: 0, dir: "", dirId: null };
+      });
+    }
+
+    var p = pull("recommendations").then(function (list) {
+      if (list.length >= n) return list;
+      return pull("similar", true).then(function (more) { return list.concat(more); });
+    }).then(function (list) {
+      var seen = {}, out = [];
+      seen[tmdbId] = 1;                                   // 자기 자신은 뺍니다
+      list.forEach(function (m) {
+        if (!m || !m.id || seen[m.id]) return;
+        seen[m.id] = 1; out.push(m);
+      });
+      return Promise.all(out.slice(0, n).map(info));
+    });
+    RELLIST[ck] = p;
+    p.catch(function () { delete RELLIST[ck]; });          // 실패는 담아 두지 않습니다
+    return p;
+  };
+
+  /* ── 한 사람의 작품 목록 ──
+     크레딧에 적힌 사람 번호로 곧바로 가져옵니다. 이름으로 찾으면 동명이인이나
+     한글·영문 표기 차이로 엉뚱한 사람이 나올 수 있기 때문입니다.
+       role "dir"  → 연출작 (없으면 출연작)
+       role "cast" → 출연작
+     pid 가 없으면(번호를 담기 전에 서재에 넣은 작품) 같은 작품의 크레딧에서
+     이름으로 번호를 찾고, 그래도 없으면 이름으로 검색합니다.
+     결과 모양은 findByPerson 과 같아서 기록 화면의 필모그래피를 그대로 씁니다. */
+  APP.personCredits = function (pid, role, name, tmdbId) {
+    var key = ($("key").value || "").replace(/\s+/g, "");
+    if (key.length < 20) return Promise.resolve(null);
+    var a = auth(key);
+    var asDirector = role === "dir";
+
+    function findId() {
+      if (pid) return Promise.resolve(pid);
+      var viaFilm = tmdbId
+        ? retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2)
+            .then(function (c) {
+              var list = asDirector
+                ? (c.crew || []).filter(function (x) { return x.job === "Director"; })
+                : (c.cast || []);
+              var hit = list.filter(function (x) { return x.name === name; })[0];
+              return hit ? hit.id : null;
+            }).catch(function () { return null; })
+        : Promise.resolve(null);
+
+      return viaFilm.then(function (id) {
+        if (id || !name) return id;
+        return retry(function () {
+          return tmdb("/search/person", a,
+            "&query=" + encodeURIComponent(name) + "&include_adult=false");
+        }, 2).then(function (r) {
+          var list = r.results || [];
+          var want = asDirector ? "Directing" : "Acting";
+          var hit = list.filter(function (x) { return x.known_for_department === want; })[0] || list[0];
+          return hit ? hit.id : null;
+        }).catch(function () { return null; });
+      });
+    }
+
+    return findId().then(function (id) {
+      if (!id) return null;
+      /* 인물 정보와 출연·연출 목록을 한 번에 받습니다. */
+      return retry(function () {
+        return tmdb("/person/" + id, a, "&append_to_response=movie_credits");
+      }, 2).then(function (d) {
+        var c = d.movie_credits || {};
+        var asDir = (c.crew || []).filter(function (x) { return x.job === "Director"; });
+        var useDir = asDirector && asDir.length > 0;
+        var films = useDir ? asDir : (c.cast || []);
+
+        var seen = {}, out = [];
+        films.forEach(function (m) {
+          if (!m.id || seen[m.id]) return;
+          seen[m.id] = 1; out.push(m);
+        });
+        out.sort(function (x, y) {
+          return String(y.release_date || "").localeCompare(String(x.release_date || ""));
+        });
+        return {
+          id: d.id,
+          name: name || d.name || "",          // 눌렀던 이름 그대로 보여 줍니다
+          job: useDir ? "감독" : "출연",
+          photo: d.profile_path ? IMG + "w185" + d.profile_path : null,
+          films: out.map(function (m) {
+            return {
+              id: m.id,
+              title: m.title || m.original_title || "",
+              en: m.original_title || "",
+              year: String(m.release_date || "").slice(0, 4),
+              poster: m.poster_path ? IMG + "w185" + m.poster_path : null,
+              job: m.job || m.character || "",
+              vote: m.vote_average || 0
+            };
+          })
+        };
+      });
+    }).catch(function () { return null; });
+  };
+
   /* 서재에 이미 있는 영화인지 봅니다.
      작품에 번호가 없으면 불러온 정보(media)의 번호로도 확인합니다. */
   APP.findByTmdb = function (tmdbId) {
@@ -20661,9 +20955,13 @@ function film(id) { return FILM_BY_ID[id]; }
       return retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2)
         .then(function (c) {
           var crew = (c.crew || []);
-          function role(job) {
-            var p = crew.filter(function (x) { return x.job === job; })[0];
-            return p ? p.name : null;
+          /* [직무, 이름, 사람 번호] — 여러 직무 중 먼저 있는 것을 씁니다. */
+          function row(label, jobs) {
+            for (var i = 0; i < jobs.length; i++) {
+              var p = crew.filter(function (x) { return x.job === jobs[i]; })[0];
+              if (p) return [label, p.name, p.id];
+            }
+            return null;
           }
           var vid = (d.videos && d.videos.results || []).filter(function (v) {
             return v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser");
@@ -20683,11 +20981,11 @@ function film(id) { return FILM_BY_ID[id]; }
             trailer: vid ? vid.key : null,
             dirIds: crew.filter(function (x) { return x.job === "Director"; })
                         .map(function (x) { return x.id; }),
-            crew: [["감독", role("Director")], ["각본", role("Screenplay") || role("Writer")],
-                   ["촬영", role("Director of Photography")],
-                   ["음악", role("Original Music Composer")], ["편집", role("Editor")]]
-                   .filter(function (x) { return x[1]; }),
-            cast: (c.cast || []).slice(0, 5).map(function (x) { return [x.name, x.character || ""]; })
+            crew: [row("감독", ["Director"]), row("각본", ["Screenplay", "Writer"]),
+                   row("촬영", ["Director of Photography"]),
+                   row("음악", ["Original Music Composer"]), row("편집", ["Editor"])]
+                   .filter(Boolean),
+            cast: (c.cast || []).slice(0, 6).map(function (x) { return [x.name, x.character || "", x.id]; })
           };
         });
     });
