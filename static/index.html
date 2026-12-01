@@ -518,6 +518,23 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
     color:var(--dim);line-height:1.75}
   .foot b{color:var(--ink);font-weight:600}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* 상단 검색창 */
+  .gsearch{position:relative;flex:1 1 220px;max-width:400px;min-width:160px;margin:0 auto}
+  .topright{margin-left:0}
+  .gbar{display:flex;align-items:center;border:1px solid #DDDBC9;background:#FFFEF8;border-radius:999px;overflow:hidden}
+  .gbar:focus-within{border-color:#7A7869}
+  .gbar input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-family:var(--sans);font-size:13px;padding:8px 4px 8px 15px;outline:none}
+  .gbar input::placeholder{color:#9A988A}
+  .gbtn{flex:none;border:0;background:none;color:#7A7869;cursor:pointer;padding:0 13px;height:34px;display:flex;align-items:center}
+  .gbtn:hover{color:var(--ink)}
+  .gbtn svg{width:16px;height:16px}
+  .gdrop{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:60;max-height:min(70vh,560px);overflow:auto;
+    background:#FFFEF8;border:1px solid #DDDBC9;border-radius:10px;padding:12px 14px 10px;box-shadow:0 14px 34px rgba(0,0,0,.22)}
+  .gdrop[hidden]{display:none}
+  html[data-mode="dark"] .gbar{background:#111110;border-color:#2A2A26}
+  html[data-mode="dark"] .gbar input{color:var(--cream)}
+  html[data-mode="dark"] .gdrop{background:#1A1A18;border-color:#2A2A26}
+  @media (max-width:760px){.gsearch{order:2;flex:1 1 100%;max-width:none;margin:0}}
 </style>
 </head>
 <body>
@@ -530,8 +547,24 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
 
     <nav class="menu" id="menu" aria-label="주 메뉴"></nav>
 
+    <div class="gsearch" id="gsearch">
+      <div class="gbar">
+        <input type="text" id="q" placeholder="영화 검색" autocomplete="off" aria-label="영화 검색">
+        <button class="gbtn" id="qgo" aria-label="검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+      </div>
+      <div class="gdrop" id="gdrop" hidden>
+        <div class="seg" style="margin:0 0 8px">
+          <button data-qmode="title" aria-pressed="true">제목으로</button>
+          <button data-qmode="person" aria-pressed="false">감독으로</button>
+        </div>
+        <p class="hint" id="qlog"></p>
+        <div id="qres"></div>
+        <p class="hint">서재 <span id="libState"></span> ·
+          <button class="mini" id="seed">IMDb Top 250 중 36편 한 번에 담기</button></p>
+      </div>
+    </div>
+
     <div class="topright">
-      <button class="pill" id="openLib">영화 추가</button>
       <button class="pill" id="openImp">가져오기</button>
       <button class="pill ring" id="openMy">마이페이지</button>
       <span class="acctwrap">
@@ -555,26 +588,6 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
   <div class="stage">
     <div class="stagebody">
 <div class="panels">
-  <details class="hookup" id="lib">
-    <summary><b>영화 추가</b>
-      <span id="libState"></span></summary>
-    <div class="hookbody">
-      <div class="seg" style="margin:2px 0 8px">
-        <button data-qmode="title" aria-pressed="true">제목으로</button>
-        <button data-qmode="person" aria-pressed="false">감독으로</button>
-      </div>
-      <div class="hookrow">
-        <input type="text" id="q" placeholder="제목으로 검색 (예: 올드보이, Oldboy, 화양연화)" autocomplete="off" aria-label="영화 검색">
-        <button class="go" id="qgo">검색</button>
-      </div>
-      <p class="hint" id="qlog"></p>
-      <p class="hint">처음이라 뭘 넣을지 모르겠다면
-        <button class="mini" id="seed">IMDb Top 250 중 36편 한 번에 담기</button>
-        — 나중에 하나씩 뺄 수 있습니다.</p>
-      <div id="qres"></div>
-    </div>
-  </details>
-
   <details class="hookup" id="imp">
     <summary><b>기록 가져오기</b>
       <span id="impState"></span></summary>
@@ -1037,7 +1050,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -1888,7 +1901,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -2613,7 +2626,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -4157,7 +4170,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -4783,7 +4796,7 @@ window.addEventListener("message", function (e) {
     var host = document.getElementById("racks");
     if (!all.length) {
       host.innerHTML = '<div class="emptyrow"><b>서재가 비어 있습니다</b>' +
-        '<span>위쪽 <em>영화 추가</em> 에서 검색해 담아보세요</span></div>';
+        '<span>위쪽 <em>검색창</em> 에서 검색해 담아보세요</span></div>';
       return;
     }
     var w = window.matchMedia("(max-width: 760px)").matches ? 24 : 28;
@@ -5877,6 +5890,16 @@ window.addEventListener("message", function (e) {
   html[data-mode="light"] .stars .clr{color:#8E8C7E}
   html[data-mode="light"] .stars .clr:hover{color:#6E4416;background:none}
   html[data-mode="light"] .stars button:hover{background:none}
+  .rated h3{font-size:15px;font-weight:600;margin:0 0 16px;color:var(--paper)}
+  .rated h3 em{font-style:normal;font-weight:400;color:var(--dim);font-size:12.5px;margin-left:7px}
+  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:20px 14px}
+  .rcard{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font-family:inherit;display:block;min-width:0}
+  .rcard .poster{box-shadow:0 2px 10px rgba(0,0,0,.35);transition:transform .15s}
+  .rcard:hover .poster,.rcard:focus-visible .poster{transform:translateY(-3px)}
+  .rcard .rt{display:block;margin-top:8px;font-size:12.5px;line-height:1.4;color:var(--paper);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rcard .rs{display:block;font-size:12px;color:var(--lamp)}
+  .backlist{background:none;border:0;padding:0;margin:0 0 14px;color:var(--mut);font-family:inherit;font-size:12.5px;cursor:pointer}
+  .backlist:hover{color:var(--paper)}
 </style>
 
 <script>
@@ -5938,7 +5961,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -6159,6 +6182,7 @@ window.addEventListener("message", function (e) {
     <div class="res" id="res" role="listbox"></div>
   </div>
 
+  <div id="rated"></div>
   <div id="detail"></div>
 
   <p aria-live="polite" class="sr" id="live"></p>
@@ -6446,6 +6470,7 @@ window.addEventListener("message", function (e) {
   var STATUS = ["보고싶어요","보는 중","봤어요"];
   var rec = APP.records;              // 부모 창과 공유합니다
   var cur = FILMS[0] || null;
+   var listMode = true;      // 처음에는 평가한 영화 목록을 보여줍니다
   var hover = 0;
   var backTo = null;               // 필모그래피에서 돌아갈 작품
   var $ = function(id){ return document.getElementById(id); };
@@ -6546,7 +6571,7 @@ window.addEventListener("message", function (e) {
         delete APP.records[tmp.id];
       }
       try { delete APP.media[tmp.id]; } catch (e) {}
-      cur = f;
+      listMode = false; $("rated").hidden = true; cur = f;
       landing = false;
       APP.persist(f.id);
       say(f.ko + " 을 서재에 담았습니다.");
@@ -6590,14 +6615,14 @@ window.addEventListener("message", function (e) {
     function openByTmdb(tid) {
       var f = APP.findByTmdb(tid);
       if (f) {
-        cur = f; renderDetail(); say(f.ko + " 상세를 열었습니다."); askScroll(0);
+        listMode = false; $("rated").hidden = true; cur = f; renderDetail(); say(f.ko + " 상세를 열었습니다."); askScroll(0);
         return;
       }
       host.innerHTML =
         '<div class="loading"><b>불러오는 중</b><span>정보를 받아옵니다…</span></div>';
       askScroll(0);
       APP.preview(tid).then(function (d) {
-        cur = asTemp(d, tid);
+        listMode = false; $("rated").hidden = true; cur = asTemp(d, tid);
         renderDetail();
       }).catch(function () {
         /* 실패하면 보던 화면으로 되돌립니다. */
@@ -6639,7 +6664,7 @@ window.addEventListener("message", function (e) {
       if (t.closest("[data-back]")) {
         e.preventDefault();
         if (backTo) {
-          cur = backTo; backTo = null;
+          listMode = false; $("rated").hidden = true; cur = backTo; backTo = null;
           renderDetail(); say(cur.ko + " 상세로 돌아왔습니다."); askScroll(0);
         }
         return;
@@ -6659,7 +6684,7 @@ window.addEventListener("message", function (e) {
       if (!card) return;
       e.preventDefault();
       if (card.dataset.id) {
-        cur = FILMS.filter(function (f) { return f.id === card.dataset.id; })[0];
+        listMode = false; $("rated").hidden = true; cur = FILMS.filter(function (f) { return f.id === card.dataset.id; })[0];
         if (cur) { renderDetail(); say(cur.ko + " 상세를 열었습니다."); askScroll(0); }
         return;
       }
@@ -6688,7 +6713,37 @@ window.addEventListener("message", function (e) {
     });
   }
 
+  function renderRated(){
+    var box = $("rated"), LIB = (APP.library && APP.library.length) ? APP.library : FILMS;
+    box.className = "rated"; box.hidden = false;
+    $("detail").innerHTML = "";
+    var list = LIB.filter(function(f){ var r = APP.records[f.id]; return r && Number(r.score) > 0; });
+    list.sort(function(a,b){
+      var ra = APP.records[a.id], rb = APP.records[b.id];
+      var x = String(rb.at||""), y = String(ra.at||"");
+      return x < y ? -1 : x > y ? 1 : Number(rb.score) - Number(ra.score);
+    });
+    box.innerHTML = '<h3>평가한 영화<em>'+list.length+'편</em></h3>' + (list.length
+      ? '<div class="rgrid">'+list.map(function(f){
+          return '<button class="rcard" data-rid="'+f.id+'" aria-label="'+f.ko+' 상세 열기">'+
+            '<div class="poster">'+coverHTML(f,{titleSize:"13px",subSize:"9px",yearSize:"9px"})+'</div>'+
+            '<span class="rt">'+f.ko+'</span><span class="rs">★ '+Number(APP.records[f.id].score).toFixed(1)+'</span></button>';
+        }).join("")+'</div>'
+      : '<div class="emptybox"><b>아직 별점을 매긴 영화가 없습니다</b>평가 탭에서 별점을 매기면 여기에 쌓입니다.</div>');
+    Array.prototype.forEach.call(box.querySelectorAll("[data-rid]"), function(b){
+      b.addEventListener("click", function(){
+        var f = LIB.filter(function(x){ return x.id === b.dataset.rid; })[0];
+        if (!f) return;
+        listMode = false; box.hidden = true; cur = f;
+        renderDetail(); say(f.ko + " 상세를 열었습니다.");
+        try { askScroll(0); } catch(e){}
+      });
+    });
+  }
+
   function renderDetail(){
+    if (listMode) { renderRated(); return; }
+    $("rated").hidden = true;
     /* 방금 담은 영화는 부모 창의 서재에 들어가지만, 이 화면이 들고 있는 목록은
        화면이 새로 만들어질 때까지 그대로입니다. 그래서 서재가 비었는지로 판단하면
        담자마자 안내문이 떠버립니다. 열어야 할 작품이 있으면 그것을 먼저 봅니다. */
@@ -6698,6 +6753,7 @@ window.addEventListener("message", function (e) {
     }
     var f = cur, r = R(f.id);
     $("detail").innerHTML =
+      '<button class="backlist" id="backList">← 평가한 영화 목록</button>'+
       '<div class="hero">'+
         '<div class="poster">'+coverHTML(f,{titleSize:"20px",subSize:"10px",yearSize:"11px"})+'<span class="gloss"></span></div>'+
         '<div>'+
@@ -6884,6 +6940,8 @@ window.addEventListener("message", function (e) {
   }
 
   function bindDetail(){
+    var bl = $("backList");
+    if (bl) bl.addEventListener("click", function(){ listMode = true; renderDetail(); try { askScroll(0); } catch(e){} });
     critFill(document, renderDetail);
     bindLand();
     loadReviews(cur);
@@ -7033,7 +7091,7 @@ window.addEventListener("message", function (e) {
      상세 칸을 통째로 써서 그 사람의 작품을 전부 보여 줍니다. */
   function renderPerson(p) {
     if (cur) backTo = cur;                         /* 돌아갈 작품을 기억해 둡니다 */
-    cur = null;                                    /* 작품 상세가 아니므로 비웁니다 */
+    listMode = false; $("rated").hidden = true; cur = null;                                    /* 작품 상세가 아니므로 비웁니다 */
     var have = 0;
     var cards = p.films.map(function (m) {
       var f = APP.findByTmdb(m.id);
@@ -7064,6 +7122,7 @@ window.addEventListener("message", function (e) {
   function openPerson(pid) {
     var p = personCache[pid];
     if (p) { renderPerson(p); return; }
+    listMode = false; $("rated").hidden = true;
     $("detail").innerHTML =
       '<div class="loading"><b>불러오는 중</b><span>작품 목록을 받아옵니다…</span></div>';
     /* 담아둔 게 없으면(뒤로 왔다든지) 이름으로 다시 찾습니다. */
@@ -7110,7 +7169,7 @@ window.addEventListener("message", function (e) {
     if (lib) {
       e.preventDefault(); e.stopPropagation();
       lastHit = Date.now();
-      cur = FILMS.filter(function(f){ return f.id === lib.dataset.id; })[0];
+      listMode = false; $("rated").hidden = true; cur = FILMS.filter(function(f){ return f.id === lib.dataset.id; })[0];
       q.value = ""; res.className = "res"; q.setAttribute("aria-expanded","false");
       renderDetail();
       if (cur) say(cur.ko + " 상세를 열었습니다.");
@@ -7121,6 +7180,7 @@ window.addEventListener("message", function (e) {
     if (per) {
       e.preventDefault(); e.stopPropagation();
       lastHit = Date.now();
+      listMode = false; $("rated").hidden = true;
       res.className = "res"; q.setAttribute("aria-expanded", "false");
       openPerson(parseInt(per.dataset.person, 10));
       return;
@@ -7133,6 +7193,7 @@ window.addEventListener("message", function (e) {
 
       /* TMDB 에서 받아오는 데 1~2초 걸립니다. 그동안 아무 반응이 없으면
          안 눌린 줄 알고 다시 누르게 됩니다. 누르는 즉시 화면을 바꿔 줍니다. */
+      listMode = false; $("rated").hidden = true;
       var name = (out.textContent || "").replace(/담기|…/g, "").trim();
       q.value = ""; res.className = "res"; q.setAttribute("aria-expanded","false");
       $("detail").innerHTML =
@@ -7141,7 +7202,7 @@ window.addEventListener("message", function (e) {
       /* 서재에 담지 않고 정보만 받아 보여 줍니다.
          담기 버튼을 누르거나 별점·코멘트를 남길 때 담깁니다. */
       APP.preview(parseInt(out.dataset.tmdb, 10)).then(function(d){
-        cur = asTemp(d, parseInt(out.dataset.tmdb, 10));
+        listMode = false; $("rated").hidden = true; cur = asTemp(d, parseInt(out.dataset.tmdb, 10));
         renderDetail();
         say(d.ko + " 정보를 열었습니다. 담기를 누르면 서재에 들어갑니다.");
       }).catch(function(e){
@@ -7168,22 +7229,23 @@ window.addEventListener("message", function (e) {
 
     /* 서재의 내부 id 로 먼저 찾습니다 */
     var f = FILMS.filter(function(x){ return x.id === want; })[0];
-    if (f) { cur = f; return true; }
+    if (f) { listMode = false; $("rated").hidden = true; cur = f; return true; }
 
     /* 없으면 TMDB 번호로 찾습니다. 평가 화면은 이 번호만 알고 있습니다. */
     var n = parseInt(want, 10);
     if (n) {
       f = FILMS.filter(function(x){ return x.tmdbId === n; })[0];
-      if (f) { cur = f; return true; }
+      if (f) { listMode = false; $("rated").hidden = true; cur = f; return true; }
 
       /* 서재에도 없으면 서재에 담지 않고 정보만 받아 보여 줍니다.
          예전에는 누르기만 해도 서재에 담겨 진열장에 올라갔습니다.
          이제는 "서재에 담기" 를 누르거나 별점·코멘트·관람 상태를 남길 때만 담깁니다.
          받아오는 데 1~2초 걸리므로 그동안 "받아오는 중" 을 보여 줍니다. */
+      listMode = false; $("rated").hidden = true;
       $("detail").innerHTML =
         '<div class="loading"><b>불러오는 중</b><span>TMDB 에서 받아옵니다…</span></div>';
       APP.preview(n).then(function(d){
-        cur = asTemp(d, n); renderDetail();
+        listMode = false; $("rated").hidden = true; cur = asTemp(d, n); renderDetail();
         say(d.ko + " 정보를 열었습니다. 담기를 누르면 서재에 들어갑니다.");
       }).catch(function(){
         $("detail").innerHTML =
@@ -7639,7 +7701,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -8431,7 +8493,7 @@ window.addEventListener("message", function (e) {
   function render(){
     if (!FILMS.length) {
       document.getElementById("fit").innerHTML =
-        "서재가 비어 있습니다. 위쪽 <b>영화 추가</b>에서 담아주세요.";
+        "서재가 비어 있습니다. 위쪽 <b>검색창</b>에서 담아주세요.";
       cv.width = 640; cv.height = 280;
       ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.fillStyle = "#6E6455";
@@ -9402,7 +9464,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -9881,7 +9943,7 @@ window.addEventListener("message", function (e) {
       $("out").innerHTML = FILMS.length
         ? '<div class="gate"><b>별점을 '+MIN+'편 이상 매기면 분석이 나옵니다</b></div>'
         : '<div class="gate"><b>서재가 비어 있습니다</b>'+
-          '위쪽 <b>영화 추가</b>에서 영화를 담으면 여기에 별점 매기는 목록이 나옵니다.</div>';
+          '위쪽 <b>검색창</b>에서 영화를 담으면 여기에 별점 매기는 목록이 나옵니다.</div>';
       return;
     }
 
@@ -10261,7 +10323,7 @@ window.addEventListener("message", function (e) {
 
   $("demo").addEventListener("click", function(){
     if (!FILMS.length) {
-      say("서재가 비어 있어 채울 영화가 없습니다. 위쪽 영화 추가에서 먼저 담아주세요.");
+      say("서재가 비어 있어 채울 영화가 없습니다. 위쪽 검색창에서 먼저 담아주세요.");
       renderProg(); renderOut();
       return;
     }
@@ -10789,7 +10851,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -12142,7 +12204,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -13369,7 +13431,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -14239,7 +14301,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -15482,7 +15544,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -17322,7 +17384,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -18723,7 +18785,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -21217,8 +21279,14 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   });
 
-  $("qgo").addEventListener("click", doSearch);
-  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+  var gs = document.getElementById("gsearch"), gd = document.getElementById("gdrop");
+  function gOpen(on) { gd.hidden = !on; }
+  $("qgo").addEventListener("click", function () { gOpen(true); doSearch(); });
+  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") { gOpen(true); doSearch(); } });
+  $("q").addEventListener("focus", function () { gOpen(true); });
+  document.addEventListener("pointerdown", function (e) { if (!gs.contains(e.target)) gOpen(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") gOpen(false); });
+  window.addEventListener("blur", function () { gOpen(false); });
 
   /* 사람으로 찾기 — TMDB 의 영화 검색은 제목만 봅니다.
      그래서 인물을 먼저 찾고, 그 사람의 감독 작품 목록을 가져옵니다. */
@@ -21281,7 +21349,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function doSearch() {
     var key = ($("key").value || "").replace(/\s+/g, "");
-    if (key.length < 20) { qlog("먼저 위에서 <b>TMDB API 키</b>를 넣어주세요. 검색도 같은 키를 씁니다."); return; }
+    if (key.length < 20) { qlog("먼저 오른쪽 위 <b>TMDB 연결</b>에서 API 키를 넣어주세요. 검색도 같은 키를 씁니다."); return; }
     var q = $("q").value.trim();
     if (!q) return;
     var a = auth(key);
