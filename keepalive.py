@@ -1,6 +1,6 @@
 # keepalive.py — Render 무료 플랜이 15분 무요청 후 서버를 끄는 것을 막습니다
 #
-# 원리: 서버가 켜져 있는 동안 10분마다 "자기 자신의 공개 주소"로 요청을 보냅니다.
+# 원리: 서버가 켜져 있는 동안 5분마다 "자기 자신의 공개 주소"로 요청을 보냅니다.
 #       Render 는 바깥에서 들어온 요청만 '요청'으로 세므로, 반드시 공개 주소(https)로 보내야 합니다.
 #       (localhost 로 보내면 소용없음)
 #
@@ -17,7 +17,7 @@ import time
 
 import requests
 
-INTERVAL = int(os.environ.get("KEEPALIVE_INTERVAL", 10 * 60))   # 초. 15분보다 짧아야 합니다
+INTERVAL = int(os.environ.get("KEEPALIVE_INTERVAL", 5 * 60))    # 초. 15분보다 짧아야 합니다
 _started = False
 
 
