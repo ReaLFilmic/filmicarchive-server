@@ -6242,6 +6242,7 @@ window.addEventListener("message", function (e) {
     var n = +img.getAttribute("data-try") || 0;
     img.setAttribute("data-try", String(n + 1));
     var src0 = img.getAttribute("data-src") || img.src;
+    img.style.display = "block";                    /* 다시 받는 동안 숨겨져 있지 않게 */
     if (n === 0 && img.hasAttribute("crossorigin")) {
       img.src = src0 + (src0.indexOf("?") < 0 ? "?" : "&") + "cors=1";
       return;
@@ -6464,6 +6465,7 @@ window.addEventListener("message", function (e) {
   document.addEventListener("error", function (e) {
     var t = e.target;
     if (t && t.tagName === "IMG" && /image\.tmdb\.org/.test(t.src || "")) {
+      if (t.hasAttribute("data-fid")) return;      /* 표지 그림은 coverImgErr 가 다시 받아 보고 정합니다 */
       t.style.display = "none";
       if (t.parentElement) t.parentElement.classList.add("noimg");
     }
@@ -15424,8 +15426,6 @@ window.addEventListener("message", function (e) {
           </select></label>
         <button type="button" class="tinyb" id="pickClear">선택 비우기</button>
       </div>
-      <label class="chk"><input type="checkbox" id="travelOn"> 극장 사이 이동시간 넣기
-        <span style="color:var(--dim)">(직선거리로 어림)</span></label>
       <p class="tnote" id="pickNote"></p>
     </div>
   </section>
@@ -15569,7 +15569,7 @@ window.addEventListener("message", function (e) {
   var ALL = null;                              /* /api/theaters 로 받은 전체 극장 */
   var PK = { region: "", district: "", days: 7 };
   var AREAKEY = "cinema-area";                 /* 마지막으로 고른 지역·구 */
-  var TRAVEL_ON = false;
+  var TRAVEL_ON = false;                       /* 이동시간 켜기 칸을 없앴으므로 항상 꺼져 있습니다 */
   var V2T = {};                                /* 상영관 이름 → 극장 이름 */
   var GEO = {};                                /* 극장 이름 → {lat, lng} */
   var YWRAP = false;                           /* 12월 → 1월로 해를 넘기는 기간인지 */
@@ -16131,34 +16131,13 @@ window.addEventListener("message", function (e) {
     showEmpty();
   });
 
-  /* 극장 사이 이동시간을 켜고 끕니다. 켜면 이미 담은 회차 사이가 모자랄 수 있어 알려 줍니다. */
-  $("travelOn").addEventListener("change", function () {
-    TRAVEL_ON = this.checked;
-    try { window.localStorage.setItem("cinema-travel", TRAVEL_ON ? "1" : "0"); } catch (e) {}
-    var p = picks(), n = 0;
-    for (var i = 0; i < p.length; i++) {
-      for (var j = i + 1; j < p.length; j++) { if (conflicts(p[i], p[j])) n++; }
-    }
-    renderBoard();
-    if (TRAVEL_ON && !Object.keys(GEO).length) {
-      flash("극장 위치를 모르는 시간표라 이동시간을 셀 수 없습니다. 전국 극장을 골라 받으면 셉니다.", "bad");
-    } else if (n) {
-      flash("이동시간을 넣으니 담은 회차 중 " + n + "쌍이 시간이 모자랍니다. 표에서 다시 골라 주세요.", "bad");
-    } else {
-      flash("", null);
-    }
-    say(TRAVEL_ON ? "이동시간을 넣었습니다." : "이동시간을 뺐습니다.");
-  });
-
   (function restore() {
     try {
       var d = parseInt(window.localStorage.getItem("cinema-days"), 10);
       if (d >= 1 && d <= 14) { PK.days = d; $("pickDays").value = String(d); }
       var ar = JSON.parse(window.localStorage.getItem(AREAKEY) || "null");
       if (SEL.length && ar && ar.region) { PK.region = String(ar.region); PK.district = String(ar.district || ""); }
-      if (window.localStorage.getItem("cinema-travel") === "1") {
-        TRAVEL_ON = true; $("travelOn").checked = true;
-      }
+      window.localStorage.removeItem("cinema-travel");     /* 예전에 켜 둔 값이 남지 않게 */
     } catch (e) {}
     renderPick();
     if (!SEL.length) openPick(true);        /* 고른 극장이 없으면 처음부터 지역·구 고르기를 펼쳐 둡니다 */
