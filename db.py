@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS records (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, tmdb_id)
 );
+
+CREATE TABLE IF NOT EXISTS collection_posters (
+  key         TEXT PRIMARY KEY,
+  tmdb_id     INTEGER,
+  poster_path TEXT NOT NULL,
+  year        INTEGER,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 

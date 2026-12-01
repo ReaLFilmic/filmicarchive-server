@@ -1,7 +1,7 @@
 # app.py — 구글 로그인이 붙은 서버
 
 import os
-from flask import Flask, jsonify, session, redirect, url_for, request
+from flask import Flask, jsonify, session, redirect, url_for, request, Response
 from authlib.integrations.flask_client import OAuth
 from dotenv import load_dotenv
 
@@ -330,6 +330,108 @@ def public_comments():
         for r in rows
     ])
 
+
+
+# ══════════ 컬렉션 표지 저장소 ══════════
+# 표지를 브라우저마다 TMDB 에서 편마다 찾으면 느리고, 브라우저를 비우면 처음부터입니다.
+# 한 번 찾은 결과를 서버에 모아 두면 누가 열어도 요청 한 번으로 전부 받습니다.
+# 읽기는 누구나, 올리기는 로그인한 사람만 됩니다.
+
+import hashlib
+import json
+
+# TMDB 이미지 경로만 받습니다: "/abc123.jpg". 다른 모양은 모두 버립니다.
+POSTER_PATH_OK = re.compile(r"^/[A-Za-z0-9_-]{5,80}\.(jpg|jpeg|png|webp)$")
+_posters_ready = False
+
+
+def _ensure_posters_table():
+    """표가 없으면 한 번만 만듭니다. migrate5.py 를 안 돌려도 동작하게 하려는 것입니다."""
+    global _posters_ready
+    if _posters_ready:
+        return
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS collection_posters ("
+                "  key TEXT PRIMARY KEY, tmdb_id INTEGER, "
+                "  poster_path TEXT NOT NULL, year INTEGER, "
+                "  updated_at TIMESTAMPTZ NOT NULL DEFAULT now())")
+        conn.commit()
+    _posters_ready = True
+
+
+@app.route("/api/collection-posters", methods=["GET"])
+def get_collection_posters():
+    """모아 둔 표지 전부를 한 번에. {"제목|연도": [tmdb_id, "/경로.jpg", 연도], ...}
+       ETag 가 같으면 304 로 본문 없이 답해 가볍게 다시 확인할 수 있습니다."""
+    _ensure_posters_table()
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT key, tmdb_id, poster_path, year FROM collection_posters")
+            rows = cur.fetchall()
+
+    data = {r[0]: [r[1], r[2], r[3]] for r in rows}
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    etag = '"' + hashlib.md5(body.encode("utf-8")).hexdigest() + '"'
+
+    # no-cache = 매번 서버에 물어보되, 같으면 304 로 끝냅니다.
+    # (max-age 를 주면 다른 사람이 고친 표지가 한참 뒤에야 보입니다)
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("If-None-Match") == etag:
+        return Response(status=304, headers=headers)
+    return Response(body, mimetype="application/json", headers=headers)
+
+
+@app.route("/api/collection-posters", methods=["POST"])
+@login_required
+def save_collection_posters(uid):
+    """{"items": [[key, tmdb_id, "/경로.jpg", year], ...], "replace": false}
+       replace=false 면 이미 있는 것은 건드리지 않습니다(먼저 들어온 것이 기준).
+       '저장된 표지 정보 비우기' 로 다시 찾은 경우에만 replace=true 로 덮어씁니다."""
+    body = request.get_json(silent=True) or {}
+    items = body.get("items")
+    if not isinstance(items, list):
+        return jsonify({"error": "items 배열이 필요합니다"}), 400
+    replace = bool(body.get("replace"))
+
+    rows = []
+    for it in items[:300]:
+        if not isinstance(it, (list, tuple)) or len(it) < 3:
+            continue
+        k, tid, path = it[0], it[1], it[2]
+        year = it[3] if len(it) > 3 else None
+        if not isinstance(k, str) or not (1 <= len(k) <= 200):
+            continue
+        if not isinstance(path, str) or not POSTER_PATH_OK.match(path):
+            continue
+        try:
+            tid = int(tid) if tid else None
+        except (TypeError, ValueError):
+            tid = None
+        try:
+            year = int(year) if year else None
+            if year is not None and not (1880 <= year <= 2100):
+                year = None
+        except (TypeError, ValueError):
+            year = None
+        rows.append((k, tid, path, year))
+
+    if rows:
+        _ensure_posters_table()
+        sql = (
+            "INSERT INTO collection_posters (key, tmdb_id, poster_path, year) "
+            "VALUES (%s, %s, %s, %s) "
+            + ("ON CONFLICT (key) DO UPDATE SET tmdb_id = EXCLUDED.tmdb_id, "
+               "poster_path = EXCLUDED.poster_path, year = EXCLUDED.year, "
+               "updated_at = now()"
+               if replace else "ON CONFLICT (key) DO NOTHING"))
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.executemany(sql, rows)
+            conn.commit()
+
+    return jsonify({"ok": True, "received": len(rows)})
 
 
 # ══════════ 자유게시판 ══════════
