@@ -21546,8 +21546,20 @@ function film(id) { return FILM_BY_ID[id]; }
       if (hk) hk.style.display = "none";
       if (ob) ob.style.display = "none";
 
-      log("파일에 적어둔 키를 씁니다. 불러오는 중…");
-      run(hard, true);
+      /* 저장된 포스터 정보가 있으면 TMDB 를 다시 부르지 않고 그걸 씁니다.
+         (예전에는 열 때마다 36편을 처음부터 다시 받아서 '포스터를 불러오는 중'이 매번 떴습니다.)
+         저장된 게 없을 때만 TMDB 에서 받습니다. */
+      Store.get("tmdb-media").then(function (raw) {
+        var cached = null;
+        try { var o = JSON.parse(raw); if (o && o.v === CACHE_VER) cached = o.list; } catch (e) {}
+        if (cached && cached.length) {
+          apply(cached, true);
+          try { schedulePrefetch(); } catch (e) {}
+          return;
+        }
+        log("파일에 적어둔 키를 씁니다. 불러오는 중…");
+        run(hard, true);
+      });
       return;
     }
 
