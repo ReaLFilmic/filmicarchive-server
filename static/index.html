@@ -567,8 +567,7 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
         <input type="text" id="q" placeholder="제목으로 검색 (예: 올드보이, Oldboy, 화양연화)" autocomplete="off" aria-label="영화 검색">
         <button class="go" id="qgo">검색</button>
       </div>
-      <p class="hint" id="qlog">TMDB 에 등록된 거의 모든 영화를 찾을 수 있습니다.
-        먼저 아래 <b>포스터 · 예고편 · 스틸컷 불러오기</b>에서 API 키를 넣어주세요.</p>
+      <p class="hint" id="qlog"></p>
       <p class="hint">처음이라 뭘 넣을지 모르겠다면
         <button class="mini" id="seed">IMDb Top 250 중 36편 한 번에 담기</button>
         — 나중에 하나씩 뺄 수 있습니다.</p>
@@ -1038,7 +1037,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -1889,7 +1888,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -2614,7 +2613,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -4158,7 +4157,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -5920,7 +5919,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -7486,7 +7485,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -9249,7 +9248,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -10636,7 +10635,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -11989,7 +11988,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -13078,7 +13077,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -13948,7 +13947,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -14739,6 +14738,42 @@ window.addEventListener("message", function (e) {
   .s-bad{background:var(--bad-bg);color:#D89A93;border-color:#6E3A36}
   .s-dim{background:#221D16;color:#6A6252}
 
+  /* ── 전국 극장 고르기 ── 색은 변수만 써서 라이트 모드를 따라갑니다 */
+  .pick{background:var(--panel);border:1px solid var(--edge);border-radius:4px;padding:11px 14px 12px;margin:0 0 16px}
+  .pickhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pickhead b{font-size:13px;font-weight:700}
+  .pickhead .pc{font-size:12px;color:var(--lamp)}
+  .pickhead .tinyb{margin-left:auto}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 0}
+  .chip{display:inline-flex;align-items:center;font-size:11.5px;color:var(--paper);
+    background:rgba(127,127,127,.14);border:1px solid var(--edge);border-radius:999px;padding:1px 3px 1px 10px}
+  .chip button{border:0;background:none;padding:0 7px;min-height:0;min-width:24px;font-size:15px;line-height:1.4;
+    color:var(--mut);cursor:pointer}
+  .chip button:hover{color:var(--lamp);background:none}
+  .pickbody{margin-top:12px;border-top:1px solid var(--edge);padding-top:12px}
+  .pickbody[hidden]{display:none}
+  .pf{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0}
+  .pf[hidden]{display:none}
+  .pf button{font-size:11.5px;padding:3px 10px;border-radius:999px}
+  .pf button i{font-style:normal;opacity:.65;margin-left:4px;font-size:10.5px}
+  .pickList{margin-top:10px;max-height:300px;overflow:auto;border:1px solid var(--edge);border-radius:3px;padding:2px 0}
+  .prow2{display:flex;align-items:center;gap:9px;padding:6px 10px;cursor:pointer;font-size:12.5px}
+  .prow2:hover{background:rgba(127,127,127,.10)}
+  .prow2 input{flex:none;accent-color:var(--lamp);width:16px;height:16px;margin:0}
+  .prow2 .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prow2 .pd{flex:none;font-size:10.5px;color:var(--dim)}
+  .pickList .tnote{padding:8px 10px;margin:0}
+  .pickact{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}
+  .pickact .primary{width:auto;padding:8px 18px}
+  .pickact .primary:disabled{opacity:.45;cursor:default}
+  .pickact select{background:var(--panel);color:var(--paper);border:1px solid var(--edge);border-radius:3px;
+    padding:4px 8px;font-family:var(--sans);font-size:12px;margin-left:4px}
+  .chk{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mut);margin-top:9px;cursor:pointer}
+  .chk input{accent-color:var(--lamp);margin:0}
+  .tnote.bad{color:#D9A09E}
+  html[data-mode="light"] .chip button{background:none;border:0}
+  html[data-mode="light"] .pickact select{background:#FFFDF4;color:#22221C;border-color:#DDD9C8}
+
   /* 사이드 */
   .side{background:var(--panel);border:1px solid var(--edge);border-radius:4px;padding:15px 16px 17px;position:sticky;top:22px}
   .grp{margin-bottom:15px;padding-bottom:15px;border-bottom:1px solid #2E251A}
@@ -15155,7 +15190,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -15370,6 +15405,31 @@ window.addEventListener("message", function (e) {
 
   <h1>극장 시간표</h1>
 
+  <section class="pick" id="pick" aria-label="극장 고르기">
+    <div class="pickhead">
+      <b>극장</b><span class="pc" id="pickCount"></span>
+      <button type="button" class="tinyb" id="pickToggle" aria-expanded="false">지역 · 구 고르기</button>
+    </div>
+    <div class="chips" id="pickChips"></div>
+    <div class="pickbody" id="pickBody" hidden>
+      <div class="pf" id="pickRegions" role="group" aria-label="지역"></div>
+      <div class="pf" id="pickDistricts" role="group" aria-label="구" hidden></div>
+      <div class="pickList" id="pickList" aria-live="polite"></div>
+      <div class="pickact">
+        <label class="tnote" style="margin:0">기간
+          <select id="pickDays" aria-label="받을 기간">
+            <option value="3">3일</option><option value="5">5일</option>
+            <option value="7" selected>7일</option><option value="10">10일</option>
+            <option value="14">14일</option>
+          </select></label>
+        <button type="button" class="tinyb" id="pickClear">선택 비우기</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="travelOn"> 극장 사이 이동시간 넣기
+        <span style="color:var(--dim)">(직선거리로 어림)</span></label>
+      <p class="tnote" id="pickNote"></p>
+    </div>
+  </section>
+
   <div class="cols">
     <div>
       <div class="tabs" id="tabs"></div>
@@ -15390,6 +15450,7 @@ window.addEventListener("message", function (e) {
     <div class="side">
       <div class="grp">
         <button class="primary" id="auto">자동 편성</button>
+        <label class="chk"><input type="checkbox" id="autoDay"> 보고 있는 날만 편성</label>
         <button class="ghost" id="clear">전부 비우기</button>
         <div class="flash" id="flash"></div>
       </div>
@@ -15491,29 +15552,84 @@ window.addEventListener("message", function (e) {
      극장마다 위치·교통편이 달라 임의의 기본값(20분)이 오히려 잘못된
      충돌 판정을 만들었습니다. 시간이 겹치는지만 봅니다.
      되살리려면 아래 return 0 을 지우면 됩니다. */
+  /* "극장 사이 이동시간 넣기" 를 켰을 때만 셉니다. 끄면 예전처럼 시간이 겹치는지만 봅니다.
+     극장 위치(위도·경도)는 전국 극장을 골랐을 때만 알 수 있어, 모르는 사이는 막지 않습니다. */
   function travel(a, b){
-    return 0;
+    if (!TRAVEL_ON) return 0;
+    var ta = V2T[a] || a, tb = V2T[b] || b;
+    if (ta === tb) return 0;                         // 같은 극장 안에서 상영관만 옮기는 것
+    var ga = GEO[ta], gb = GEO[tb];
+    if (!ga || !gb) return 0;
+    return estMinutes(distKm(ga, gb));
   }
 
-  // ---------- 표본 시간표 ----------
-  // 영화의전당 하루 시간표를 예시로 넣었습니다.
-  // 작품명과 상영시간은 실제 값이고, 상영 회차는 프로토타입용으로 짠 것입니다.
-  // 실제로는 영화제 공식 시간표를 CSV로 옮겨 적습니다. (공개 API가 없습니다)
-  var SAMPLE = [
-    "title,venue,date,start,runtime,priority",
-    "경주기행,영화의전당 중극장,09-04,13:20,110,3",
-    "비광,영화의전당 중극장,09-04,15:30,109,3",
-    "오크 스트리트의 마지막 날,영화의전당 중극장,09-04,17:40,99,3",
-    "오디세이(FLAT),영화의전당 중극장,09-04,19:40,172,3",
-    "하나 코리아,영화의전당 인디플러스,09-04,11:30,106,3",
-    "리틀 드리머즈,영화의전당 인디플러스,09-04,13:40,96,3",
-    "빈집의 연인들,영화의전당 인디플러스,09-04,15:40,94,3",
-    "산양들,영화의전당 인디플러스,09-04,17:40,107,3",
-    "숨어드는 산,영화의전당 인디플러스,09-04,19:50,106,3"
-  ].join("\n");
+  function distKm(p, q){
+    var rad = Math.PI / 180;
+    var dLat = (q.lat - p.lat) * rad, dLng = (q.lng - p.lng) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(p.lat * rad) * Math.cos(q.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  /* 직선거리 → 이동시간(분). 도심에서 대중교통·택시가 시속 20km 안팎이라 보고,
+     걸어 나와 타고 내리는 데 10분을 더해 5분 단위로 올립니다.
+     길을 따라 재는 것이 아니라 어림이라 꼭 맞지는 않습니다. */
+  function estMinutes(km){
+    if (km < 0.3) return 10;                         // 같은 건물·옆 건물
+    return Math.min(240, Math.ceil((10 + km * 3) / 5) * 5);
+  }
 
   var S = [], DAYS = [], day = null, picked = {}, BUF = 0;
   var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- 전국 극장 고르기: 상태 ---------- */
+  /* 고른 극장은 브라우저에 적어 둡니다. 이름과 위치까지 함께 적어 두어
+     극장 목록을 다시 받지 않아도 칩과 이동시간 계산이 됩니다. */
+  var SELKEY = "cinema-picks", MAX_SEL = 40;
+  var SEL = (function () {
+    try {
+      var a = JSON.parse(window.localStorage.getItem(SELKEY) || "[]");
+      return Array.isArray(a) ? a.filter(function (t) { return t && t.code && t.name; }).slice(0, MAX_SEL) : [];
+    } catch (e) { return []; }
+  })();
+  var ALL = null;                              /* /api/theaters 로 받은 전체 극장 */
+  var PK = { region: "", district: "", days: 7 };
+  var AREAKEY = "cinema-area";                 /* 마지막으로 고른 지역·구 */
+  var TRAVEL_ON = false;
+  var V2T = {};                                /* 상영관 이름 → 극장 이름 */
+  var GEO = {};                                /* 극장 이름 → {lat, lng} */
+  var YWRAP = false;                           /* 12월 → 1월로 해를 넘기는 기간인지 */
+  var PKS = null;                              /* 그리는 동안만 쓰는 '담은 회차' 사본 */
+
+  function rebuildGeo() {
+    GEO = {};
+    SEL.forEach(function (t) {
+      if (t.lat != null && t.lng != null && isFinite(+t.lat) && isFinite(+t.lng)) {
+        GEO[t.name] = { lat: +t.lat, lng: +t.lng };
+      }
+    });
+  }
+  rebuildGeo();
+
+  function saveSel() {
+    try { window.localStorage.setItem(SELKEY, JSON.stringify(SEL)); } catch (e) {}
+    rebuildGeo();
+  }
+
+  /* 데이터에서 온 글자를 화면에 넣을 때는 반드시 거칩니다. */
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* 날짜는 "12-31" 처럼 월-일만 있어 12월 → 1월을 넘기면 글자 순서가 뒤집힙니다.
+     그런 기간이면 1~3월을 13~15월로 보고 정렬합니다. */
+  function dkey(d) {
+    var m = parseInt(String(d).slice(0, 2), 10), dd = parseInt(String(d).slice(3, 5), 10);
+    if (YWRAP && m <= 3) m += 12;
+    return m * 100 + dd;
+  }
 
   // ---------- CSV ----------
   /* 제목에 쉼표가 든 영화("올공, 2030 나라를 살리다")가 있습니다.
@@ -15560,9 +15676,15 @@ window.addEventListener("message", function (e) {
         /* 잔여좌석. CGV·롯데만 주고 영화의전당은 빈 값입니다.
            빈 값과 "0석 남음" 은 다른 상태라 null 로 구분합니다. */
         left: g("seatsLeft") === "" ? null : parseInt(g("seatsLeft"), 10),
-        total: g("seatsTotal") === "" ? null : parseInt(g("seatsTotal"), 10)
+        total: g("seatsTotal") === "" ? null : parseInt(g("seatsTotal"), 10),
+        /* 전국 시간표에서만 있는 열. 예전 CSV 에는 없어 빈 값입니다. */
+        theater: g("theater"),
+        code: g("code"),
+        fmt: g("fmt")
       });
     });
+    V2T = {};
+    out.forEach(function (s) { if (s.theater) V2T[s.venue] = s.theater; });
     return out;
   }
 
@@ -15602,7 +15724,7 @@ window.addEventListener("message", function (e) {
            (BUF ? " + 여유 "+BUF+"분" : "")+" = "+need+"분 필요한데 "+gap+"분뿐입니다";
   }
 
-  function picks(){ return S.filter(function(s){ return picked[s.id]; }); }
+  function picks(){ return PKS || S.filter(function(s){ return picked[s.id]; }); }
   function blockedBy(s){
     var p = picks();
     for (var i=0;i<p.length;i++){
@@ -15616,9 +15738,17 @@ window.addEventListener("message", function (e) {
   }
 
   // ---------- 자동 편성 ----------
-  function solve(){
+  function solve(onlyDay){
+    /* onlyDay 가 있으면 그 날만 다시 짜고, 다른 날에 담아 둔 것은 그대로 둡니다.
+       다른 날에 이미 담은 작품은 또 담지 않습니다. */
+    var keep = onlyDay ? picks().filter(function(s){ return s.date !== onlyDay; }) : [];
+    var keepTitles = {};
+    keep.forEach(function(s){ keepTitles[s.title] = 1; });
+    var pool = S.filter(function(s){
+      return (!onlyDay || s.date === onlyDay) && !keepTitles[s.title];
+    });
     var titles = {};
-    S.forEach(function(s){ (titles[s.title]=titles[s.title]||[]).push(s); });
+    pool.forEach(function(s){ (titles[s.title]=titles[s.title]||[]).push(s); });
     var films = Object.keys(titles).map(function(t){
       return { title:t, pri:titles[t][0].priority, opts:titles[t] };
     }).sort(function(a,b){ return b.pri - a.pri; });     // 가지치기 효율을 위해 우선순위 순
@@ -15643,6 +15773,7 @@ window.addEventListener("message", function (e) {
     })(0, []);
 
     picked = {};
+    keep.forEach(function(s){ picked[s.id] = true; });
     best.forEach(function(s){ picked[s.id] = true; });
     var skipped = films.filter(function(f){
       return !best.some(function(s){ return s.title === f.title; });
@@ -15782,53 +15913,28 @@ window.addEventListener("message", function (e) {
     say(rows.length + "회차를 시간표에 넣었습니다.");
   });
 
-  /* ── 영화의전당 자동 갱신 ──
-     브라우저는 다른 사이트를 직접 못 읽으므로(CORS) 내 서버 함수가 대신 읽습니다.
-     그래서 웹에 올린 주소에서만 동작합니다.
-     하루가 지났으면 열 때 알아서 7일치를 새로 받아옵니다. */
-  var SYNC_DAYS = 7;
-  var SYNC_EVERY = 24 * 60 * 60 * 1000;
-
+  /* ── 시간표 갱신 ──
+     기본으로 보여 주는 극장은 없습니다. 지역과 구를 고르면 그 구의 극장 시간표를 받고,
+     고른 극장이 없으면 시간표 자리는 비어 있습니다. */
   function syncNote(t) { var el = $("syncLog"); if (el) el.innerHTML = t || ""; }
 
+  /* 고른 극장이 있으면 다시 받고, 없으면 비웁니다. */
   function syncCinema() {
-    var proto = location.protocol;
-    try { if (window.parent) proto = window.parent.location.protocol; } catch (e) {}
-    if (!(proto === "http:" || proto === "https:")) {
-      syncNote("파일을 직접 열면 자동 갱신이 되지 않습니다. 웹에 올린 주소로 들어오세요.");
-      return;
-    }
-    /* 이 화면은 iframe 안에서 돕니다. 그 안에서는 기준 주소가 사이트가 아니라
-       about:srcdoc 이라, "/api/cinema" 같은 상대 주소가 엉뚱한 곳을 가리킵니다.
-       바깥 창의 주소를 가져와 절대 주소로 만듭니다. */
-    var origin = "";
-    try { origin = (window.parent && window.parent.location.origin) || location.origin; }
-    catch (e) { origin = location.origin; }
-    if (!origin || origin === "null") origin = "";
+    if (SEL.length) syncNation(); else showEmpty();
+  }
 
-    syncNote("영화의전당에서 " + SYNC_DAYS + "일치를 받는 중… 15초쯤 걸립니다.");
-    fetch(origin + "/api/cinema?days=" + SYNC_DAYS, { cache: "no-store" })
-      .then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.text();
-      })
-      .then(function (csv) {
-        if (csv.indexOf("title,venue") !== 0) throw new Error("받은 내용이 시간표가 아닙니다");
-        $("csv").value = csv;
-        boot(csv);
-        try { APP.setCSV(MODKEY, csv); } catch (e) {}
-        try {
-          window.localStorage.setItem("cinema-synced", String(Date.now()));
-          window.localStorage.setItem("cinema-day", todayKST());
-        } catch (e) {}
-        var n = csv.split("\n").length - 1;
-        syncNote("영화의전당 " + SYNC_DAYS + "일치 " + n + "회차 · 방금 갱신");
-        say(n + "회차를 받았습니다.");
-      })
-      .catch(function (e) {
-        syncNote("자동 갱신 실패 — " + e.message + " · 저장해둔 시간표를 씁니다.");
-        boot($("csv").value);            // 받지 못했으면 그때 저장분을 그립니다
-      });
+  /* 지금 고른 곳의 이름 — "서울 강남구" */
+  function areaName() {
+    if (!PK.region) return "";
+    return PK.region + (PK.district && PK.district !== NO_DIST ? " " + PK.district : "");
+  }
+
+  /* 시간표를 비우고 안내만 남깁니다. */
+  function showEmpty() {
+    S = []; DAYS = []; day = null; picked = {}; house = null;
+    $("csv").value = "";
+    renderTabs(); renderHouses(); renderBoard();
+    syncNote("");
   }
 
   /* 한국 날짜(YYYY-MM-DD). 자정을 넘기면 값이 바뀝니다. */
@@ -15842,6 +15948,15 @@ window.addEventListener("message", function (e) {
   /* "24시간마다"가 아니라 "날짜가 바뀌면" 받습니다.
      그래야 자정이 지나는 순간 어제 시간표가 사라지고 오늘이 맨 앞에 옵니다. */
   (function autoSync() {
+    /* 화면을 켜둔 채로 자정을 넘길 수도 있습니다. 1분마다 날짜를 살핍니다. */
+    setInterval(function () {
+      if (!SEL.length || nationBusy) return;
+      var d2 = "";
+      try { d2 = window.localStorage.getItem("cinema-day") || ""; } catch (e) {}
+      if (d2 !== todayKST()) syncNation();
+    }, 60000);
+
+    if (!SEL.length) return;
     var day = "", last = 0;
     try {
       day = window.localStorage.getItem("cinema-day") || "";
@@ -15850,17 +15965,353 @@ window.addEventListener("message", function (e) {
     var cur = ($("csv").value || "").trim();
     var empty = !cur || cur.split("\n").length < 3;
 
-    if (day !== todayKST() || empty) { setTimeout(syncCinema, 500); return; }
+    if (day !== todayKST() || empty) { setTimeout(syncNation, 500); return; }
 
     var h = Math.round((Date.now() - last) / 3600000);
-    syncNote("영화의전당 시간표 · " + (h < 1 ? "방금" : h + "시간 전") + " 갱신됨");
+    syncNote((areaName() || "고른 극장 " + SEL.length + "곳") + " 시간표 · " +
+             (h < 1 ? "방금" : h + "시간 전") + " 갱신됨");
+  })();
 
-    /* 화면을 켜둔 채로 자정을 넘길 수도 있습니다. 1분마다 날짜를 살핍니다. */
-    setInterval(function () {
-      var d2 = "";
-      try { d2 = window.localStorage.getItem("cinema-day") || ""; } catch (e) {}
-      if (d2 !== todayKST()) syncCinema();
-    }, 60000);
+  /* ══ 전국 극장 ═══════════════════════════════════════
+     서버의 /api/theaters 가 전국 극장 목록을, /api/cinema/nation 이 고른 극장들의
+     시간표를 CSV 로 줍니다. 받은 CSV 는 위의 기존 화면이 그대로 읽습니다. */
+
+  /* 이 화면은 iframe 안(about:srcdoc)이라 상대 주소가 엉뚱한 곳을 가리킵니다.
+     바깥 창의 주소를 가져와 절대 주소를 만듭니다. */
+  function apiOrigin() {
+    var o = "";
+    try { o = (window.parent && window.parent.location.origin) || location.origin; }
+    catch (e) { o = location.origin; }
+    return (!o || o === "null") ? "" : o;
+  }
+
+  function webOK() {
+    var proto = location.protocol;
+    try { if (window.parent) proto = window.parent.location.protocol; } catch (e) {}
+    return proto === "http:" || proto === "https:";
+  }
+
+  function pickMsg(t, bad) {
+    var el = $("pickNote");
+    el.className = "tnote" + (bad ? " bad" : "");
+    el.innerHTML = t || "";
+  }
+
+  /* "2026-12-01T04:33:16Z" → 한국 시각 "12/1 13:33" */
+  function kstClock(iso) {
+    var t = Date.parse(iso || "");
+    if (isNaN(t)) return "";
+    var k = new Date(t + 9 * 3600000);
+    return (k.getUTCMonth() + 1) + "/" + k.getUTCDate() + " " +
+      String(k.getUTCHours()).padStart(2, "0") + ":" + String(k.getUTCMinutes()).padStart(2, "0");
+  }
+
+  var nationBusy = false, nationPending = false;
+
+  function syncNation() {
+    if (!SEL.length) return;
+    if (nationBusy) { nationPending = true; return; }     /* 받는 중에 다시 고르면 끝난 뒤 한 번 더 */
+    if (!webOK()) {
+      var m = "파일을 직접 열면 받을 수 없습니다. 웹에 올린 주소로 들어오세요.";
+      syncNote(m); pickMsg(m, true);
+      return;
+    }
+    nationBusy = true;
+    if (!S.length) renderBoard();                       /* 비어 있으면 '받아오는 중'을 보여 줍니다 */
+    syncNote((areaName() || "고른 극장") + " " + SEL.length + "곳의 " + PK.days + "일치를 받는 중…");
+    pickMsg("");
+
+    var url = apiOrigin() + "/api/cinema/nation?format=json&days=" + PK.days +
+      "&codes=" + encodeURIComponent(SEL.map(function (t) { return t.code; }).join(","));
+
+    fetch(url, { cache: "no-store" })
+      .then(function (r) {
+        return r.json().then(
+          function (j) { return { ok: r.ok, j: j, status: r.status }; },
+          function () { return { ok: false, j: {}, status: r.status }; });
+      })
+      .then(function (x) {
+        var j = x.j || {};
+        if (!x.ok || !j.ok || !j.csv) {
+          var why = j.error || ("HTTP " + x.status);
+          if (j.failed && j.failed.length) why += " (" + j.failed.slice(0, 3).join(" / ") + ")";
+          throw new Error(why);
+        }
+        $("csv").value = j.csv;
+        boot(j.csv);
+        try { APP.setCSV(MODKEY, j.csv); } catch (e) {}
+        try {
+          window.localStorage.setItem("cinema-synced", String(Date.now()));
+          window.localStorage.setItem("cinema-day", todayKST());
+        } catch (e) {}
+        $("autoDay").checked = DAYS.length > 1;
+
+        var n = Object.keys(j.byTheater || {}).length;
+        var when = kstClock(j.source && j.source.screenings);
+        syncNote((areaName() || "전국") + " " + n + "곳 · " + j.count + "회차" +
+                 (when ? " · 데이터 " + when + " 기준" : "") + " · 방금 받음");
+        var bad = j.failed && j.failed.length;
+        pickMsg(bad ? "받지 못한 곳 " + j.failed.length + ": " + esc(j.failed.slice(0, 4).join(" / ")) : "", !!bad);
+        say(j.count + "회차를 받았습니다.");
+      })
+      .catch(function (e) {
+        syncNote("받기 실패 — " + esc(e.message) + " · 저장해둔 시간표를 씁니다.");
+        pickMsg("받지 못했습니다 — " + esc(e.message), true);
+        if (!S.length) boot($("csv").value);          /* 지금 보던 표가 있으면 건드리지 않습니다 */
+      })
+      .then(function () {
+        nationBusy = false;
+        if (nationPending) { nationPending = false; if (SEL.length) syncNation(); }
+      });
+  }
+
+  function loadTheaters() {
+    if (ALL) return Promise.resolve(ALL);
+    return fetch(apiOrigin() + "/api/theaters")
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok || !j.ok) throw new Error(j.error || ("HTTP " + r.status));
+          return j;
+        });
+      })
+      .then(function (j) {
+        var rank = {};
+        j.regions.forEach(function (g, i) { rank[g.name] = i; });
+        j.byCode = {};
+        j.theaters.forEach(function (t) {
+          j.byCode[t.code] = t;
+          t._k = [t.name, t.name_en, t.region, t.district, t.address, t.brand, t.provider, t.kind]
+            .join(" ").toLowerCase().replace(/\s+/g, "");
+        });
+        j.theaters.sort(function (a, b) {
+          return ((rank[a.region] == null ? 99 : rank[a.region]) - (rank[b.region] == null ? 99 : rank[b.region])) ||
+                 String(a.district).localeCompare(String(b.district), "ko") ||
+                 String(a.name).localeCompare(String(b.name), "ko");
+        });
+        ALL = j;
+        return j;
+      });
+  }
+
+  var NO_DIST = "-";                           /* 구 정보가 없는 극장을 묶는 값 */
+
+  function distOf(t) { return t.district || NO_DIST; }
+  function distLabel(d) { return d === NO_DIST ? "기타" : d; }
+
+  function saveArea() {
+    try {
+      if (PK.region) window.localStorage.setItem(AREAKEY, JSON.stringify({ region: PK.region, district: PK.district }));
+      else window.localStorage.removeItem(AREAKEY);
+    } catch (e) {}
+  }
+
+  /* 지역·구를 고르면 받는 일까지 자동으로 합니다. 연달아 누르거나 극장을 하나씩 빼도
+     마지막 한 번만 받도록 잠깐 기다립니다. */
+  var resyncTimer = null;
+  function resyncSoon() {
+    clearTimeout(resyncTimer);
+    resyncTimer = setTimeout(function () {
+      syncCinema();
+    }, 350);
+  }
+
+  function renderPick() {
+    var area = SEL.length && PK.region && PK.district
+      ? PK.region + (PK.district === NO_DIST ? "" : " " + PK.district) + " · " + SEL.length + "곳"
+      : "전국 " + SEL.length + "곳 선택";
+    $("pickCount").textContent = SEL.length ? area : "";
+    $("pickChips").innerHTML = SEL.length ? SEL.map(function (t) {
+      return '<span class="chip">' + esc(t.name) +
+        '<button type="button" data-del="' + esc(t.code) + '" aria-label="' + esc(t.name) + ' 빼기">×</button></span>';
+    }).join("") :
+      '<span class="tnote" style="margin:0">지역과 구를 고르면 그 구의 극장 시간표가 나옵니다.</span>';
+  }
+
+  function renderFilters() {
+    if (!ALL) return;
+    var f = function (list, cur, attr) {
+      return list.map(function (it) {
+        return '<button type="button" ' + attr + '="' + esc(it.v) + '" aria-pressed="' + (cur === it.v) + '">' +
+          esc(it.t) + (it.n != null ? "<i>" + it.n + "</i>" : "") + "</button>";
+      }).join("");
+    };
+    var regions = ALL.regions.map(function (g) { return { v: g.name, t: g.name, n: g.count }; });
+    $("pickRegions").innerHTML = f(regions, PK.region, "data-region");
+
+    var dh = $("pickDistricts");
+    if (!PK.region) { dh.hidden = true; dh.innerHTML = ""; return; }
+    var cnt = {}, order = [];
+    ALL.theaters.forEach(function (t) {
+      if (t.region !== PK.region) return;
+      var d = distOf(t);
+      if (!(d in cnt)) { cnt[d] = 0; order.push(d); }
+      cnt[d]++;
+    });
+    order.sort(function (x, y) {
+      if (x === NO_DIST) return 1;
+      if (y === NO_DIST) return -1;
+      return String(x).localeCompare(String(y), "ko");
+    });
+    dh.innerHTML = f(order.map(function (d) { return { v: d, t: distLabel(d), n: cnt[d] }; }),
+                     PK.district, "data-district");
+    dh.hidden = !order.length;
+  }
+
+  /* 고른 구에 있는 극장 전부 */
+  function areaTheaters() {
+    if (!ALL || !PK.region || !PK.district) return [];
+    return ALL.theaters.filter(function (t) {
+      return t.region === PK.region && distOf(t) === PK.district;
+    });
+  }
+
+  function renderPickList() {
+    var host = $("pickList");
+    if (!ALL) { host.innerHTML = '<p class="tnote">극장 목록을 받는 중…</p>'; return; }
+    if (!PK.region) { host.innerHTML = '<p class="tnote">지역을 고르세요.</p>'; return; }
+    if (!PK.district) { host.innerHTML = '<p class="tnote">구를 고르면 그 구의 극장이 모두 나옵니다.</p>'; return; }
+    var has = {};
+    SEL.forEach(function (t) { has[t.code] = 1; });
+    var list = areaTheaters();
+    host.innerHTML = list.length ? list.map(function (t) {
+      var kind = t.brand === "기타" ? (t.kind || "기타") : t.brand;
+      return '<label class="prow2"><input type="checkbox" data-code="' + esc(t.code) + '"' +
+        (has[t.code] ? " checked" : "") + '><span class="pn">' + esc(t.name) + '</span>' +
+        '<span class="pd">' + esc(kind) + "</span></label>";
+    }).join("") : '<p class="tnote">이 구에는 극장이 없습니다.</p>';
+  }
+
+  /* 고른 구의 극장을 전부 담고 시간표까지 받습니다. */
+  function applyArea() {
+    var list = areaTheaters();
+    if (!list.length) return;
+    var cut = list.length > MAX_SEL;
+    SEL = list.slice(0, MAX_SEL).map(function (t) {
+      return { code: t.code, name: t.name, region: t.region, district: t.district,
+               brand: t.brand, lat: t.lat, lng: t.lng };
+    });
+    saveSel(); saveArea();
+    renderPick(); renderFilters(); renderPickList();
+    pickMsg(cut ? "극장이 " + list.length + "곳이라 앞의 " + MAX_SEL + "곳만 받습니다." : "", cut);
+    syncNation();
+  }
+
+  function openPick(open) {
+    $("pickBody").hidden = !open;
+    $("pickToggle").setAttribute("aria-expanded", String(open));
+    $("pickToggle").textContent = open ? "닫기" : "지역 · 구 고르기";
+    if (!open) return;
+    if (!webOK()) {
+      pickMsg("파일을 직접 열면 극장 목록을 받을 수 없습니다. 웹에 올린 주소로 들어오세요.", true);
+      return;
+    }
+    renderPickList();
+    loadTheaters().then(function () {
+      pickMsg("");
+      renderFilters(); renderPickList();
+    }).catch(function (e) {
+      $("pickList").innerHTML = "";
+      pickMsg("극장 목록을 받지 못했습니다 — " + esc(e.message) + " · 다시 열면 한 번 더 시도합니다.", true);
+    });
+  }
+
+  $("pickToggle").addEventListener("click", function () { openPick($("pickBody").hidden); });
+
+  $("pickRegions").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-region]");
+    if (!b) return;
+    var r = b.getAttribute("data-region");
+    if (r === PK.region) return;
+    PK.region = r; PK.district = "";
+    saveArea(); renderFilters(); renderPickList();
+    /* 구 정보가 하나도 없는 지역이면 구를 고를 수 없으니 지역 전체를 바로 담습니다. */
+    var ds = {};
+    ALL.theaters.forEach(function (t) { if (t.region === r) ds[distOf(t)] = 1; });
+    var keys = Object.keys(ds);
+    if (keys.length === 1 && keys[0] === NO_DIST) { PK.district = NO_DIST; applyArea(); }
+  });
+
+  $("pickDistricts").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-district]");
+    if (!b) return;
+    PK.district = b.getAttribute("data-district");
+    applyArea();
+  });
+
+  $("pickList").addEventListener("change", function (e) {
+    var cb = e.target;
+    var code = cb && cb.getAttribute && cb.getAttribute("data-code");
+    if (!code || !ALL) return;
+    var t = ALL.byCode[code];
+    if (!t) return;
+    if (cb.checked) {
+      if (SEL.length >= MAX_SEL) {
+        cb.checked = false;
+        pickMsg("한 번에 " + MAX_SEL + "곳까지 고를 수 있습니다.", true);
+        return;
+      }
+      if (!SEL.some(function (x) { return x.code === code; })) {
+        SEL.push({ code: t.code, name: t.name, region: t.region, district: t.district,
+                   brand: t.brand, lat: t.lat, lng: t.lng });
+      }
+    } else {
+      SEL = SEL.filter(function (x) { return x.code !== code; });
+    }
+    pickMsg("");
+    saveSel(); renderPick(); resyncSoon();
+  });
+
+  $("pickChips").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-del]");
+    if (!b) return;
+    var code = b.getAttribute("data-del");
+    SEL = SEL.filter(function (x) { return x.code !== code; });
+    saveSel(); renderPick(); renderPickList(); resyncSoon();
+  });
+
+  $("pickDays").addEventListener("change", function () {
+    PK.days = parseInt(this.value, 10) || 7;
+    try { window.localStorage.setItem("cinema-days", String(PK.days)); } catch (e) {}
+    if (SEL.length) syncNation();
+  });
+
+  $("pickClear").addEventListener("click", function () {
+    SEL = []; PK.district = ""; saveSel(); saveArea();
+    renderPick(); renderFilters(); renderPickList(); pickMsg("");
+    showEmpty();
+  });
+
+  /* 극장 사이 이동시간을 켜고 끕니다. 켜면 이미 담은 회차 사이가 모자랄 수 있어 알려 줍니다. */
+  $("travelOn").addEventListener("change", function () {
+    TRAVEL_ON = this.checked;
+    try { window.localStorage.setItem("cinema-travel", TRAVEL_ON ? "1" : "0"); } catch (e) {}
+    var p = picks(), n = 0;
+    for (var i = 0; i < p.length; i++) {
+      for (var j = i + 1; j < p.length; j++) { if (conflicts(p[i], p[j])) n++; }
+    }
+    renderBoard();
+    if (TRAVEL_ON && !Object.keys(GEO).length) {
+      flash("극장 위치를 모르는 시간표라 이동시간을 셀 수 없습니다. 전국 극장을 골라 받으면 셉니다.", "bad");
+    } else if (n) {
+      flash("이동시간을 넣으니 담은 회차 중 " + n + "쌍이 시간이 모자랍니다. 표에서 다시 골라 주세요.", "bad");
+    } else {
+      flash("", null);
+    }
+    say(TRAVEL_ON ? "이동시간을 넣었습니다." : "이동시간을 뺐습니다.");
+  });
+
+  (function restore() {
+    try {
+      var d = parseInt(window.localStorage.getItem("cinema-days"), 10);
+      if (d >= 1 && d <= 14) { PK.days = d; $("pickDays").value = String(d); }
+      var ar = JSON.parse(window.localStorage.getItem(AREAKEY) || "null");
+      if (SEL.length && ar && ar.region) { PK.region = String(ar.region); PK.district = String(ar.district || ""); }
+      if (window.localStorage.getItem("cinema-travel") === "1") {
+        TRAVEL_ON = true; $("travelOn").checked = true;
+      }
+    } catch (e) {}
+    renderPick();
+    if (!SEL.length) openPick(true);        /* 고른 극장이 없으면 처음부터 지역·구 고르기를 펼쳐 둡니다 */
   })();
 
   /* ── 하루치 표를 그림으로 ──
@@ -16044,7 +16495,7 @@ window.addEventListener("message", function (e) {
 
     var todays = S.filter(function(s){
                     return s.date === day &&
-                           (!house || houseOf(s.venue) === house);
+                           (!house || houseOfS(s) === house);
                   })
                   .sort(function(a,b){ return a.start - b.start; });
     var host = $("board");
@@ -16064,7 +16515,7 @@ window.addEventListener("message", function (e) {
         var have = s.start - endOf(prev);
         if (have < need) {
           gap = '<div class="mgap bad">앞 회차에서 ' + have + '분 뒤 — ' +
-                prev.venue + " → " + s.venue + " 이동에 " + need + "분 필요</div>";
+                esc(prev.venue) + " → " + esc(s.venue) + " 이동에 " + need + "분 필요</div>";
         } else if (prev.venue !== s.venue) {
           gap = '<div class="mgap">이동 ' + travel(prev.venue, s.venue) + '분 · 여유 ' +
                 (have - need) + "분</div>";
@@ -16074,9 +16525,12 @@ window.addEventListener("message", function (e) {
 
       return gap + '<button class="mrow' + (on ? " on" : "") + '" data-id="' + s.id + '">' +
         '<span class="mt">' + hhmm(s.start) + "</span>" +
-        '<span class="mm"><b>' + s.title + "</b>" +
-        '<span class="mv">' + s.venue + " · " + s.runtime + "분 · ~" + hhmm(endOf(s)) +
-        " · 우선순위 " + s.priority + "</span></span>" +
+        '<span class="mm"><b>' + esc(s.title) + "</b>" +
+        '<span class="mv">' + esc(s.venue) + " · " + s.runtime + "분 · ~" + hhmm(endOf(s)) +
+        (s.fmt ? " · " + esc(s.fmt) : "") +
+        " · 우선순위 " + s.priority +
+        (s.left === null || isNaN(s.left) ? "" : (s.left <= 0 ? " · 매진" : " · 잔여 " + s.left + "석")) +
+        "</span></span>" +
         '<span class="mk">' + (on ? "담김" : "담기") + "</span></button>";
     }).join("") + "</div>";
 
@@ -16103,6 +16557,10 @@ window.addEventListener("message", function (e) {
   window.CINEMA_UI = "2026-09-11d";
 
   var HOUSES = ["영화의전당", "CGV", "롯데시네마", "메가박스", "모퉁이극장"];
+
+  /* 전국 시간표는 CSV 에 극장 이름(theater 열)이 따로 들어 있어 그것을 씁니다.
+     없는 예전 CSV 는 상영관 이름 앞부분으로 짐작합니다. */
+  function houseOfS(s){ return s.theater || houseOf(s.venue); }
 
   function houseOf(venue){
     var v = String(venue || "").trim();
@@ -16131,12 +16589,16 @@ window.addEventListener("message", function (e) {
   function houseList(){
     var seen = {};
     S.filter(function(s){ return s.date === day; }).forEach(function(s){
-      seen[houseOf(s.venue)] = 1;
+      seen[houseOfS(s)] = 1;
     });
 
     var out = [];
     HOUSE_ORDER.forEach(function(h){
       if (seen[h]) { out.push(h); delete seen[h]; }
+    });
+    /* 전국에서 고른 극장은 고른 순서대로 */
+    SEL.forEach(function(t){
+      if (seen[t.name]) { out.push(t.name); delete seen[t.name]; }
     });
     Object.keys(seen).sort().forEach(function(h){ out.push(h); });
     return out;
@@ -16150,9 +16612,9 @@ window.addEventListener("message", function (e) {
     if (list.indexOf(house) < 0) house = list[0];
     el.innerHTML = list.map(function(h){
       var n = S.filter(function(s){
-        return s.date === day && houseOf(s.venue) === h; }).length;
-      return '<button data-house="' + h + '" aria-pressed="' +
-        (h === house) + '">' + h + '<i>' + n + '</i></button>';
+        return s.date === day && houseOfS(s) === h; }).length;
+      return '<button data-house="' + esc(h) + '" aria-pressed="' +
+        (h === house) + '">' + esc(h) + '<i>' + n + '</i></button>';
     }).join("");
     Array.prototype.forEach.call(el.querySelectorAll("[data-house]"), function(b){
       b.addEventListener("click", function(){
@@ -16162,7 +16624,22 @@ window.addEventListener("message", function (e) {
     });
   }
 
+  function boardEmptyHTML() {
+    var m = nationBusy ? "시간표를 받아오는 중…"
+          : SEL.length ? "받은 시간표가 없습니다."
+          : "지역과 구를 고르면 그 구의 극장 시간표가 여기에 나옵니다.";
+    return '<p class="empty">' + m + '</p>';
+  }
+
   function renderBoard(){
+    if (!S.length) { $("board").onclick = null; $("board").innerHTML = boardEmptyHTML(); return; }
+    /* 회차마다 '담은 것과 겹치나' 를 물으므로, 그릴 때마다 담은 목록을 매번
+       전체에서 걸러내면 극장을 많이 골랐을 때 느려집니다. 한 번만 만들어 둡니다. */
+    PKS = S.filter(function(s){ return picked[s.id]; });
+    try { renderBoardInner(); } finally { PKS = null; }
+  }
+
+  function renderBoardInner(){
     if (narrow()) return renderList();
 
     /* 목록 보기에서 걸어둔 처리를 지웁니다.
@@ -16176,7 +16653,7 @@ window.addEventListener("message", function (e) {
     if (list.length > 1 && list.indexOf(house) < 0) house = list[0];
 
     var todays = S.filter(function(s){
-      return s.date === day && (!house || houseOf(s.venue) === house);
+      return s.date === day && (!house || houseOfS(s) === house);
     });
     if (!todays.length) {
       $("board").innerHTML = '<p class="empty">이 날 이 극장에는 회차가 없습니다.</p>';
@@ -16198,7 +16675,7 @@ window.addEventListener("message", function (e) {
        한 극장만 보고 있으니 이름이 열마다 반복될 이유가 없습니다. */
     var head = '<div class="head">' + venues.map(function(v){
       var short = house ? String(v).slice(house.length).trim() || v : v;
-      return "<div>"+short+"</div>"; }).join("") + "</div>";
+      return "<div>"+esc(short)+"</div>"; }).join("") + "</div>";
 
     /* 이웃한 두 열 사이에 이동시간을 얹습니다.
        시간표를 보면서 "여기서 저기로 몇 분" 을 바로 알 수 있게 하려는 것입니다.
@@ -16208,7 +16685,7 @@ window.addEventListener("message", function (e) {
       var m = travel(venues[i-1], v);
       var far = m >= 30 ? " far" : "";
       return '<div><span class="gapchip' + far + '" data-pair="' +
-             pairKey(venues[i-1], v) + '" title="' + venues[i-1] + " → " + v +
+             esc(pairKey(venues[i-1], v)) + '" title="' + esc(venues[i-1]) + " → " + esc(v) +
              '">' + m + "분</span></div>";
     }).join("") + "</div>";
 
@@ -16229,7 +16706,8 @@ window.addEventListener("message", function (e) {
         var h = Math.max((endOf(s)-s.start)*PPM, 34);
         return '<div class="scr '+cls+'" data-id="'+s.id+'" role="button" tabindex="0" '+
                'style="top:'+top+'px;height:'+h+'px">'+
-               "<b>"+s.title+"</b><i>"+hhmm(s.start)+"–"+hhmm(endOf(s))+" · "+s.runtime+"분"+
+               "<b>"+esc(s.title)+"</b><i>"+hhmm(s.start)+"–"+hhmm(endOf(s))+" · "+s.runtime+"분"+
+               (s.fmt ? " · "+esc(s.fmt) : "")+
                " · ★"+s.priority+seatTag(s)+"</i></div>";
       }).join("");
       return '<div class="lane">'+hrs+items+"</div>";
@@ -16289,8 +16767,8 @@ window.addEventListener("message", function (e) {
   }
 
   function renderPlan(){
-    var p = picks().sort(function(a,b){
-      return a.date===b.date ? a.start-b.start : (a.date<b.date?-1:1);
+    var p = picks().slice().sort(function(a,b){
+      return a.date===b.date ? a.start-b.start : dkey(a.date)-dkey(b.date);
     });
     $("stat").textContent = p.length ? "· "+p.length+"편 · 우선순위 합 "+
       p.reduce(function(a,s){return a+s.priority;},0) : "";
@@ -16300,8 +16778,8 @@ window.addEventListener("message", function (e) {
     }
     $("plan").innerHTML = p.map(function(s){
       return '<li><span class="tm">'+hhmm(s.start)+'</span>'+
-             '<span class="tl">'+s.title+
-             '<span class="vn"> '+s.date.replace("-","/")+" · "+s.venue+"</span></span></li>";
+             '<span class="tl">'+esc(s.title)+
+             '<span class="vn"> '+s.date.replace("-","/")+" · "+esc(s.venue)+"</span></span></li>";
     }).join("");
   }
 
@@ -16316,15 +16794,19 @@ window.addEventListener("message", function (e) {
   // ---------- 초기화 및 이벤트 ----------
   function boot(text){
     S = parse(text);
-    DAYS = S.map(function(s){return s.date;}).filter(function(d,i,a){ return a.indexOf(d)===i; }).sort();
+    YWRAP = S.some(function(s){ return parseInt(s.date.slice(0,2),10) >= 11; }) &&
+            S.some(function(s){ return parseInt(s.date.slice(0,2),10) <= 2; });
+    DAYS = S.map(function(s){return s.date;}).filter(function(d,i,a){ return a.indexOf(d)===i; })
+            .sort(function(a,b){ return dkey(a) - dkey(b); });
     if (DAYS.indexOf(day) < 0) day = DAYS[0];
     picked = {};
+    house = null;                    /* 새 표에 없는 극장 탭이 남지 않게 */
     renderTabs(); renderTravel(); renderBoard();
     renderHouses();
   }
 
   $("auto").addEventListener("click", function(){
-    var r = solve();
+    var r = solve($("autoDay").checked ? day : null);
     renderBoard();
     flash("전체 "+r.total+"편 중 "+r.count+"편을 넣었습니다. 우선순위 합 "+r.score+"점." +
       (r.skipped.length ? " 포기한 작품: "+r.skipped.map(function(f){return f.title+"(★"+f.pri+")";}).join(", ") : ""),
@@ -16349,17 +16831,14 @@ window.addEventListener("message", function (e) {
     BUF = parseInt(this.value,10); $("bufv").textContent = BUF+"분"; renderBoard();
   });
 
-  /* 파일이나 브라우저에 맡겨둔 CSV 가 있으면 그것으로 시작합니다. */
+  /* 고른 극장이 있을 때만 저장해 둔 표로 시작합니다. 없으면 빈 화면입니다. */
   var startCSV = "";
-  try { startCSV = (APP.savedCSV && APP.savedCSV[MODKEY]) || ""; } catch (e) {}
-  $("csv").value = startCSV || SAMPLE;
+  try { startCSV = SEL.length ? ((APP.savedCSV && APP.savedCSV[MODKEY]) || "") : ""; } catch (e) {}
+  $("csv").value = startCSV;
 
-  /* 곧 새로 받아올 참이면 표본(며칠 전 날짜)을 먼저 그리지 않습니다.
+  /* 곧 새로 받아올 참이면 저장분(며칠 전 날짜)을 먼저 그리지 않습니다.
      엉뚱한 날짜가 잠깐 보였다가 바뀌면 잘못 읽기 쉽습니다. */
-  var willSync = (function () {
-    var pr = location.protocol;
-    try { if (window.parent) pr = window.parent.location.protocol; } catch (e) {}
-    if (!(pr === "http:" || pr === "https:")) return false;
+  var willSync = SEL.length && webOK() && (function () {
     var last = 0;
     try { last = parseInt(window.localStorage.getItem("cinema-synced"), 10) || 0; } catch (e) {}
     var cur = (startCSV || "").trim();
@@ -16369,10 +16848,12 @@ window.addEventListener("message", function (e) {
   if (willSync) {
     $("tabs").innerHTML = "";
     $("board").innerHTML =
-      '<div class="loadwrap"><b>영화의전당 시간표를 받아오는 중</b>' +
-      "<span>7일치를 받아옵니다. 5초쯤 걸립니다.</span></div>";
-  } else {
+      '<div class="loadwrap"><b>' + (areaName() || "고른 극장 " + SEL.length + "곳") +
+      ' 시간표를 받아오는 중</b><span>' + PK.days + '일치를 받아옵니다. 5초쯤 걸립니다.</span></div>';
+  } else if (SEL.length) {
     boot($("csv").value);
+  } else {
+    showEmpty();
   }
 })();
 <\/script>
@@ -16731,7 +17212,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -18132,7 +18613,7 @@ var FILM_BY_ID = {};
 FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
 function film(id) { return FILM_BY_ID[id]; }
 
-var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.<br>TMDB 에 등록된 거의 모든 영화를 넣을 수 있습니다.</div>";
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>영화 추가</b>에서 제목을 검색해 담아보세요.</div>";
 
 /* 메타스코어 · 로튼토마토 배지.
    메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
@@ -20461,7 +20942,7 @@ function film(id) { return FILM_BY_ID[id]; }
       $("qres").innerHTML = "";
       qlog(qmode === "person"
         ? "감독을 찾은 뒤, 그 감독의 작품 목록에서 골라 담습니다."
-        : "TMDB 에 등록된 거의 모든 영화를 찾을 수 있습니다.");
+        : "");
     });
   });
 
