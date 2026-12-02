@@ -104,9 +104,13 @@
   </div>
 
   <section class="pane on" id="paneLink">
-    <p class="sub">유튜브 링크, 또는 <code>.mp4 .webm .mkv</code> 영상 주소를 붙여넣으세요. 방 모두에게 같이 재생돼요.</p>
-    <div class="row"><input id="linkIn" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false"><button id="linkGo" class="chip gold">틀기</button></div>
+    <p class="sub">유튜브 링크나 <code>.mp4 .webm .mkv</code> 주소를 붙여넣거나, <b>유튜브 검색어</b>를 입력해 바로 틀 수 있어요.</p>
+    <div class="row">
+      <input id="linkIn" placeholder="유튜브 검색어 또는 링크 붙여넣기…" spellcheck="false">
+      <button id="linkGo" class="chip gold">검색 · 틀기</button>
+    </div>
     <p class="err" id="linkErr"></p>
+    <div id="ytResults" class="yt-results" hidden></div>
   </section>
 
   <section class="pane" id="paneFile">
