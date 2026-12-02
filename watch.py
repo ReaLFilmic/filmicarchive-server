@@ -15,6 +15,8 @@
 #   SSE 연결이 일꾼을 붙잡으므로 스레드가 많아야 합니다 → 같은 폴더의 gunicorn.conf.py 가 그렇게 설정합니다.
 #   서버가 재시작되면 방은 사라집니다(DB 에 저장하지 않습니다).
 
+import base64
+import concurrent.futures
 import html as _html
 import json
 import os
@@ -455,6 +457,10 @@ _YT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
+_TMDB_KEY_FALLBACK = "03d13268fd8493feaf306767a3791f7a"
+_YT_ID_EXTRACT_RE = re.compile(
+    r"(?:youtube\.com/(?:watch\?(?:[^#\"'\s<>]*&)?v=|shorts/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})"
+)
 
 
 def _yt_text(obj):
@@ -475,6 +481,23 @@ def _walk_yt_videos(data, limit=10):
         if len(out) >= limit:
             return
         if isinstance(node, dict):
+            lvm = node.get("lockupViewModel")
+            if isinstance(lvm, dict):
+                vid = str(lvm.get("contentId") or "").strip()
+                if vid and YT_ID_RE.match(vid) and vid not in seen:
+                    md = (lvm.get("metadata") or {}).get("lockupMetadataViewModel") or {}
+                    title = str((md.get("title") or {}).get("content") or "").strip()
+                    if title:
+                        seen.add(vid)
+                        out.append({
+                            "id": vid,
+                            "title": title[:100],
+                            "channel": "YouTube",
+                            "duration": "",
+                            "views": "",
+                            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                        })
+                return
             vr = (
                 node.get("videoRenderer")
                 or node.get("videoWithContextRenderer")
@@ -523,7 +546,7 @@ def _yt_search_api_v3(q, limit=10):
             "part": "snippet", "type": "video", "maxResults": limit,
             "q": q, "relevanceLanguage": "ko", "regionCode": "KR", "key": api_key,
         },
-        timeout=6,
+        timeout=5,
     )
     if not r.ok:
         return []
@@ -544,8 +567,6 @@ def _yt_search_api_v3(q, limit=10):
 
 
 def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", client_id="1", ua=None, limit=10):
-    # 주의: JSON 본문에는 URL 인코딩된 params(%3D%3D)를 넣으면 0건 또는 400 오류가 납니다.
-    # params 없이 요청하고 _walk_yt_videos 에서 동영상만 걸러냅니다.
     payload = {
         "context": {
             "client": {
@@ -570,116 +591,47 @@ def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", cl
         "https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
         json=payload,
         headers=headers,
-        timeout=6,
+        timeout=5,
     )
     if not r.ok:
         return []
     return _walk_yt_videos(r.json(), limit=limit)
 
 
-def _yt_search_html(q, limit=10):
-    url = "https://www.youtube.com/results?hl=ko&gl=KR&search_query=" + quote_plus(q)
+def _yt_search_naver(q, limit=10):
+    """네이버 동영상 검색에서 유튜브 영상(href · data-url · JSON)을 추출합니다."""
     r = requests.get(
-        url,
+        "https://search.naver.com/search.naver",
+        params={"where": "video", "sm": "tab_jum", "query": q},
         headers={
             "User-Agent": _YT_UA,
-            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-            "Cookie": "SOCS=CAISNQgDEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjMwODI5LjA3X3AxGgJrbyADGgYIgJnPpwY; CONSENT=PENDING+987; PREF=hl=ko&gl=KR",
+            "Accept-Language": "ko-KR,ko;q=0.9",
+            "Referer": "https://www.naver.com/",
         },
-        timeout=6,
+        timeout=5,
     )
     if not r.ok:
         return []
     text = r.text
-    dec = json.JSONDecoder()
-    for pat in (r"var\s+ytInitialData\s*=\s*", r'window\["ytInitialData"\]\s*=\s*', r"ytInitialData\s*=\s*"):
-        m = re.search(pat, text)
-        if not m:
-            continue
-        start = m.end()
-        while start < len(text) and text[start] != "{":
-            start += 1
-        if start < len(text):
-            try:
-                data, _ = dec.raw_decode(text, start)
-                items = _walk_yt_videos(data, limit=limit)
-                if items:
-                    return items
-            except Exception:
-                pass
-    return []
-
-
-def _yt_search_ddg(q, limit=10):
-    """YouTube 서버 IP 차단 시 DuckDuckGo HTML에서 site:youtube.com/watch 결과를 가져옵니다."""
-    r = requests.post(
-        "https://html.duckduckgo.com/html/",
-        data={"q": f"site:youtube.com/watch {q}", "kl": "kr-kr"},
-        headers={
-            "User-Agent": _YT_UA,
-            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-            "Referer": "https://html.duckduckgo.com/",
-        },
-        timeout=6,
-    )
-    if not r.ok:
-        return []
     out, seen = [], set()
-    for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>', r.text):
-        href = _html.unescape(m.group(1))
-        if "uddg=" in href:
-            um = re.search(r"uddg=([^&]+)", href)
-            if um:
-                href = unquote(um.group(1))
-        vm = re.search(r"(?:youtube\.com/watch\?(?:[^#]*&)?v=|youtu\.be/)([A-Za-z0-9_-]{11})", href)
-        if not vm:
+    for m in re.finditer(r'<a\b([^>]*)>([\s\S]*?)</a>', text):
+        attrs = m.group(1)
+        urls = re.findall(r'(?:href|data-url|data-link)="([^"]+)"', attrs)
+        vid = None
+        for u in urls:
+            hu = _html.unescape(u)
+            vm = _YT_ID_EXTRACT_RE.search(hu) or _YT_ID_EXTRACT_RE.search(unquote(hu))
+            if vm:
+                vid = vm.group(1)
+                break
+        if not vid or vid in seen:
             continue
-        vid = vm.group(1)
-        if vid in seen:
-            continue
-        seen.add(vid)
-        raw_title = re.sub(r"<[^>]+>", "", m.group(2))
-        title = _html.unescape(raw_title).strip()
-        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
-        if not title:
-            continue
-        out.append({
-            "id": vid,
-            "title": title[:100],
-            "channel": "YouTube",
-            "duration": "",
-            "views": "",
-            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-        })
-        if len(out) >= limit:
-            break
-    return out
-
-
-def _yt_search_bing(q, limit=10):
-    """Bing 검색에서 YouTube 영상 링크·제목을 추출합니다."""
-    r = requests.get(
-        "https://www.bing.com/search",
-        params={"q": f"site:youtube.com/watch {q}", "setlang": "ko", "cc": "KR"},
-        headers={
-            "User-Agent": _YT_UA,
-            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-        },
-        timeout=6,
-    )
-    if not r.ok:
-        return []
-    out, seen = [], set()
-    for m in re.finditer(r'<a[^>]+href="(https?://(?:www\.|m\.)?(?:youtube\.com/watch[^"]+|youtu\.be/[^"]+))"[^>]*>([\s\S]*?)</a>', r.text):
-        href = _html.unescape(m.group(1))
-        vm = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", href)
-        if not vm:
-            continue
-        vid = vm.group(1)
-        if vid in seen:
-            continue
-        raw_title = re.sub(r"<[^>]+>", "", m.group(2))
-        title = _html.unescape(raw_title).strip()
+        raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
+        title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
+        if len(title) < 2:
+            tm = re.search(r'(?:title|aria-label|alt)="([^"]+)"', attrs)
+            if tm:
+                title = _html.unescape(tm.group(1)).strip()
         title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
         if len(title) < 2 or title.lower().startswith("http"):
             continue
@@ -697,53 +649,325 @@ def _yt_search_bing(q, limit=10):
     return out
 
 
-def _fmt_sec(sec):
+def _yt_search_daum(q, limit=10):
+    """다음 동영상 검색에서 유튜브 영상을 추출합니다."""
+    r = requests.get(
+        "https://search.daum.net/search",
+        params={"w": "vclip", "q": q},
+        headers={
+            "User-Agent": _YT_UA,
+            "Accept-Language": "ko-KR,ko;q=0.9",
+            "Referer": "https://www.daum.net/",
+        },
+        timeout=5,
+    )
+    if not r.ok:
+        return []
+    out, seen = [], set()
+    for m in re.finditer(r'<a\b([^>]*)>([\s\S]*?)</a>', r.text):
+        attrs = m.group(1)
+        hm = re.search(r'href="([^"]+)"', attrs)
+        if not hm:
+            continue
+        href = _html.unescape(hm.group(1))
+        vm = _YT_ID_EXTRACT_RE.search(href) or _YT_ID_EXTRACT_RE.search(unquote(href))
+        if not vm:
+            continue
+        vid = vm.group(1)
+        if vid in seen:
+            continue
+        raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
+        title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
+        if len(title) < 2:
+            tm = re.search(r'title="([^"]+)"', attrs)
+            if tm:
+                title = _html.unescape(tm.group(1)).strip()
+        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
+        if len(title) < 2 or title.lower().startswith("http"):
+            continue
+        seen.add(vid)
+        out.append({
+            "id": vid,
+            "title": title[:100],
+            "channel": "YouTube",
+            "duration": "",
+            "views": "",
+            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _decode_bing_ck_url(href):
+    """Bing 리다이렉트 링크(bing.com/ck/a?...&u=a1<base64>)에서 원본 URL 을 복원합니다."""
+    if "bing.com/ck/a" not in href:
+        return href
+    m = re.search(r"[?&]u=a1([A-Za-z0-9_-]+)", href)
+    if not m:
+        return href
+    b64 = m.group(1)
+    b64 += "=" * ((4 - len(b64) % 4) % 4)
     try:
-        s = int(sec)
-        if s <= 0:
-            return ""
-        h, rem = divmod(s, 3600)
-        m, x = divmod(rem, 60)
-        return f"{h}:{m:02d}:{x:02d}" if h else f"{m}:{x:02d}"
+        return base64.urlsafe_b64decode(b64).decode("utf-8", errors="ignore")
     except Exception:
-        return ""
+        return href
 
 
-def _yt_search_fallback_apis(q, limit=10):
-    for base_url in ("https://inv.nadeko.net", "https://invidious.nerdvpn.de", "https://yewtu.be"):
-        try:
-            r = requests.get(
-                f"{base_url}/api/v1/search",
-                params={"q": q, "type": "video", "region": "KR"},
-                headers={"User-Agent": _YT_UA},
-                timeout=4,
-            )
-            if not r.ok:
-                continue
-            rows = r.json()
-            if not isinstance(rows, list):
-                continue
-            out = []
-            for it in rows:
-                vid = str(it.get("videoId") or "").strip()
-                title = str(it.get("title") or "").strip()
-                if not (vid and YT_ID_RE.match(vid) and title):
+def _yt_search_bing_videos(q, limit=10):
+    """Bing 동영상 검색 + Bing 웹 검색(base64 u=a1 복원)에서 유튜브 영상을 추출합니다."""
+    out, seen = [], set()
+    headers = {
+        "User-Agent": _YT_UA,
+        "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+    }
+
+    # 1) Bing Videos (m="{...}" JSON 블록에 murl/purl/tit/ch 포함)
+    try:
+        r = requests.get(
+            "https://www.bing.com/videos/search",
+            params={"q": q + " youtube", "setlang": "ko", "cc": "KR"},
+            headers=headers,
+            timeout=5,
+        )
+        if r.ok:
+            # JSON 메타 속성 m="{&quot;murl&quot;:...}"
+            for m in re.finditer(r'\bm="(\{&quot;[^"]+\})"', r.text):
+                try:
+                    meta = json.loads(_html.unescape(m.group(1)))
+                except Exception:
                     continue
+                u = str(meta.get("murl") or meta.get("purl") or meta.get("surl") or "")
+                vm = _YT_ID_EXTRACT_RE.search(u)
+                if not vm:
+                    continue
+                vid = vm.group(1)
+                if vid in seen:
+                    continue
+                title = str(meta.get("tit") or meta.get("title") or meta.get("desc") or "").strip()
+                title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
+                if len(title) < 2:
+                    continue
+                seen.add(vid)
                 out.append({
                     "id": vid,
                     "title": title[:100],
-                    "channel": str(it.get("author") or "")[:50],
-                    "duration": _fmt_sec(it.get("lengthSeconds")),
+                    "channel": str(meta.get("ch") or meta.get("pub") or "YouTube")[:50],
+                    "duration": str(meta.get("dur") or "")[:20],
+                    "views": "",
+                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                })
+                if len(out) >= limit:
+                    return out
+    except Exception:
+        pass
+
+    # 2) Bing Web 검색 (ck/a?u=a1<base64> 디코딩 포함)
+    try:
+        r2 = requests.get(
+            "https://www.bing.com/search",
+            params={"q": f"site:youtube.com/watch {q}", "setlang": "ko", "cc": "KR"},
+            headers=headers,
+            timeout=5,
+        )
+        if r2.ok:
+            for m in re.finditer(r'<a\b[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>', r2.text):
+                href = _decode_bing_ck_url(_html.unescape(m.group(1)))
+                vm = _YT_ID_EXTRACT_RE.search(href) or _YT_ID_EXTRACT_RE.search(unquote(href))
+                if not vm:
+                    continue
+                vid = vm.group(1)
+                if vid in seen:
+                    continue
+                raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
+                title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
+                title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
+                if len(title) < 2 or title.lower().startswith("http"):
+                    continue
+                seen.add(vid)
+                out.append({
+                    "id": vid,
+                    "title": title[:100],
+                    "channel": "YouTube",
+                    "duration": "",
                     "views": "",
                     "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
                 })
                 if len(out) >= limit:
                     break
-            if out:
-                return out
-        except Exception:
+    except Exception:
+        pass
+    return out
+
+
+def _yt_search_yahoo(q, limit=10):
+    """Yahoo 동영상 검색에서 유튜브 영상(RU= 리다이렉트 포함)을 추출합니다."""
+    r = requests.get(
+        "https://video.search.yahoo.com/search/video",
+        params={"p": q + " youtube"},
+        headers={"User-Agent": _YT_UA, "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8"},
+        timeout=5,
+    )
+    if not r.ok:
+        return []
+    out, seen = [], set()
+    for m in re.finditer(r'<a\b([^>]*)>([\s\S]*?)</a>', r.text):
+        attrs = m.group(1)
+        hm = re.search(r'(?:data-rurl|href)="([^"]+)"', attrs)
+        if not hm:
             continue
-    return []
+        href = _html.unescape(hm.group(1))
+        ru = re.search(r"/RU=([^/]+)/", href)
+        if ru:
+            href = unquote(ru.group(1))
+        vm = _YT_ID_EXTRACT_RE.search(href) or _YT_ID_EXTRACT_RE.search(unquote(href))
+        if not vm:
+            continue
+        vid = vm.group(1)
+        if vid in seen:
+            continue
+        raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
+        title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
+        if len(title) < 2:
+            tm = re.search(r'(?:aria-label|title)="([^"]+)"', attrs)
+            if tm:
+                title = _html.unescape(tm.group(1)).strip()
+        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
+        if len(title) < 2 or title.lower().startswith("http"):
+            continue
+        seen.add(vid)
+        out.append({
+            "id": vid,
+            "title": title[:100],
+            "channel": "YouTube",
+            "duration": "",
+            "views": "",
+            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _norm_ko(s):
+    return re.sub(r"[^0-9a-z가-힣]", "", str(s or "").lower())
+
+
+def _korean_query_variants(q):
+    """'베로니카의 이중생활'처럼 띄어쓰기가 다른 한국어 영화 제목도 TMDB 에서 정확히 찾도록 후보를 만듭니다."""
+    q = str(q or "").strip()
+    out = []
+    def add(v):
+        v = re.sub(r"\s+", " ", v).strip()
+        if len(v) >= 2 and v not in out:
+            out.append(v)
+
+    add(q)
+    words = q.split()
+    # 1) 4글자 한글 합성어 분할 (예: 이중생활 -> 이중 생활 => '베로니카의 이중 생활')
+    for i, w in enumerate(words):
+        if len(w) == 4 and re.fullmatch(r"[가-힣]{4}", w):
+            add(" ".join(words[:i] + [w[:2], w[2:]] + words[i + 1:]))
+    # 2) 조사(의·은·는·이·가·을·를·에·와·과) 제거한 핵심 토큰 (예: '베로니카의' -> '베로니카')
+    core_tokens = []
+    for w in words:
+        st = re.sub(r"(에서|으로|에게|까지|부터|의|은|는|이|가|을|를|에|와|과|로|도|만)$", "", w)
+        if len(st) >= 2:
+            core_tokens.append(st)
+    for tok in sorted(core_tokens, key=lambda x: -len(x))[:2]:
+        add(tok)
+    if len(core_tokens) >= 2:
+        add(" ".join(core_tokens))
+    # 3) 5글자 이상 붙여 쓴 한글 제목 분할 (예: 기생충예고편 등)
+    for i, w in enumerate(words):
+        if len(w) >= 5 and re.fullmatch(r"[가-힣]+", w) and not re.search(r"(의|은|는|이|가|을|를)$", w):
+            add(" ".join(words[:i] + [w[:2], w[2:]] + words[i + 1:]))
+            add(" ".join(words[:i] + [w[:3], w[3:]] + words[i + 1:]))
+    return out[:6]
+
+
+def _yt_search_tmdb(q, limit=10):
+    """영화·시리즈 제목 검색 시 한국어 띄어쓰기 차이를 보정해 TMDB 공식 유튜브 영상을 가져옵니다."""
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    if not key:
+        return []
+
+    target_norm = _norm_ko(q)
+    variants = _korean_query_variants(q)
+    cand_movies = []
+    seen_ids = set()
+
+    for vq in variants:
+        r = requests.get(
+            "https://api.themoviedb.org/3/search/movie",
+            params={"api_key": key, "language": "ko-KR", "query": vq, "include_adult": "false"},
+            timeout=5,
+        )
+        if not r.ok:
+            continue
+        rows = r.json().get("results") or []
+        for mv in rows:
+            mid = mv.get("id")
+            if mid and mid not in seen_ids:
+                seen_ids.add(mid)
+                cand_movies.append(mv)
+        # 공백 무시 정확 일치 작품이 이미 잡혔으면 추가 검색 중단
+        if any(_norm_ko(m.get("title")) == target_norm or _norm_ko(m.get("original_title")) == target_norm for m in cand_movies):
+            break
+
+    if not cand_movies:
+        return []
+
+    # 공백 무시 제목 일치도 순으로 정렬 (예: '베로니카의 이중 생활' 이 최상단)
+    def score_movie(m):
+        nt = _norm_ko(m.get("title"))
+        no = _norm_ko(m.get("original_title"))
+        if nt == target_norm or no == target_norm:
+            return 10000 + (m.get("vote_count") or 0) * 0.01
+        if target_norm and (target_norm in nt or nt in target_norm):
+            return 5000 + (m.get("popularity") or 0)
+        return float(m.get("popularity") or 0)
+
+    cand_movies.sort(key=score_movie, reverse=True)
+    out, seen = [], set()
+    for mv in cand_movies[:4]:
+        mid = mv.get("id")
+        mtitle = str(mv.get("title") or mv.get("original_title") or "").strip()
+        yr = str(mv.get("release_date") or "")[:4]
+        if not mid:
+            continue
+        # 한국어 → 영어 → 언어 무관(프랑스어·폴란드어·일본어 등 원어 예고편 포함) 순으로 조회
+        for lang in ("ko-KR", "en-US", None):
+            params = {"api_key": key}
+            if lang:
+                params["language"] = lang
+            vr = requests.get(
+                f"https://api.themoviedb.org/3/movie/{mid}/videos",
+                params=params,
+                timeout=4,
+            )
+            if not vr.ok:
+                continue
+            for v in (vr.json().get("results") or []):
+                if v.get("site") != "YouTube":
+                    continue
+                vid = str(v.get("key") or "").strip()
+                if not (vid and YT_ID_RE.match(vid)) or vid in seen:
+                    continue
+                seen.add(vid)
+                vname = str(v.get("name") or v.get("type") or "Trailer").strip()
+                label = f"{mtitle} ({yr}) — {vname}" if yr else f"{mtitle} — {vname}"
+                out.append({
+                    "id": vid,
+                    "title": label[:100],
+                    "channel": f"TMDB · {v.get('type') or 'YouTube'}",
+                    "duration": "",
+                    "views": "",
+                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                })
+                if len(out) >= limit:
+                    return out
+    return out
 
 
 @bp.route("/api/watch/ytsearch", methods=["GET"])
@@ -757,30 +981,55 @@ def yt_search():
     if not want_dbg and cached and cached[1] and now - cached[0] < 300:
         return jsonify({"ok": True, "items": cached[1], "source": cached[2]})
 
-    items, source, diag = [], "", []
-    strategies = (
-        ("api_v3", lambda: _yt_search_api_v3(q, 10)),
+    # 1. 공식 YouTube Data API v3 키가 환경변수에 있으면 최우선으로 사용
+    diag = []
+    if os.environ.get("YOUTUBE_API_KEY", "").strip():
+        try:
+            got = _yt_search_api_v3(q, 10)
+            diag.append({"s": "api_v3", "n": len(got)})
+            if got:
+                _YT_CACHE[q.lower()] = (now, got, "api_v3")
+                resp = {"ok": True, "items": got, "source": "api_v3"}
+                if want_dbg:
+                    resp["diag"] = diag
+                return jsonify(resp)
+        except Exception as e:
+            diag.append({"s": "api_v3", "err": str(e)[:80]})
+
+    # 2. 무료 소스들을 병렬로 동시에 실행해 1~2초 안에 가장 좋은 결과를 고릅니다
+    providers = [
         ("innertube_web", lambda: _yt_search_innertube(q, "WEB", "2.20250501.00.00", "1", _YT_UA, 10)),
+        ("naver", lambda: _yt_search_naver(q, 10)),
+        ("daum", lambda: _yt_search_daum(q, 10)),
+        ("bing", lambda: _yt_search_bing_videos(q, 10)),
+        ("yahoo", lambda: _yt_search_yahoo(q, 10)),
         ("innertube_android", lambda: _yt_search_innertube(
             q, "ANDROID", "19.29.37", "3",
             "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip", 10)),
-        ("innertube_ios", lambda: _yt_search_innertube(
-            q, "IOS", "19.29.1", "5",
-            "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)", 10)),
-        ("yt_html", lambda: _yt_search_html(q, 10)),
-        ("ddg", lambda: _yt_search_ddg(q, 10)),
-        ("bing", lambda: _yt_search_bing(q, 10)),
-        ("invidious", lambda: _yt_search_fallback_apis(q, 10)),
-    )
-    for name, fn in strategies:
-        try:
-            got = fn()
-            diag.append({"s": name, "n": len(got)})
-            if got:
-                items, source = got, name
-                break
-        except Exception as e:
-            diag.append({"s": name, "err": str(e)[:80]})
+        ("tmdb", lambda: _yt_search_tmdb(q, 10)),
+    ]
+
+    results_by_name = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(providers)) as pool:
+        futs = {pool.submit(fn): name for name, fn in providers}
+        done, _ = concurrent.futures.wait(futs.keys(), timeout=7.5)
+        for fut in done:
+            name = futs[fut]
+            try:
+                got = fut.result() or []
+                results_by_name[name] = got
+                diag.append({"s": name, "n": len(got)})
+            except Exception as e:
+                results_by_name[name] = []
+                diag.append({"s": name, "err": str(e)[:80]})
+
+    # 우선순위대로 첫 번째 성공 결과 선택 (일반 유튜브 검색 우선, 모두 막히면 TMDB 영화 예고편·클립)
+    items, source = [], ""
+    for name, _ in providers:
+        got = results_by_name.get(name) or []
+        if got:
+            items, source = got, name
+            break
 
     if items:
         if len(_YT_CACHE) > 200:

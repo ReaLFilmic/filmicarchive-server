@@ -683,8 +683,85 @@ async function playYouTubeResult(item) {
   }
 }
 
-/* 브라우저 측 CORS 보조 검색: 클라우드 서버 IP가 유튜브에 막혔을 때 사용자 브라우저에서 직접 조회 */
+/* 브라우저 측 보조 검색: 서버 검색이 모두 막혔을 때 TMDB 영화 예고편/클립을 브라우저에서 직접 조회 */
+function _normKo(s) {
+  return String(s || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+}
+function _koQueryVariants(q) {
+  const out = [];
+  const add = (v) => { const s = String(v || "").replace(/\s+/g, " ").trim(); if (s.length >= 2 && !out.includes(s)) out.push(s); };
+  add(q);
+  const words = q.trim().split(/\s+/);
+  words.forEach((w, i) => {
+    if (/^[가-힣]{4}$/.test(w)) {
+      add([...words.slice(0, i), w.slice(0, 2), w.slice(2), ...words.slice(i + 1)].join(" "));
+    }
+  });
+  const cores = words.map((w) => w.replace(/(에서|으로|에게|까지|부터|의|은|는|이|가|을|를|에|와|과|로|도|만)$/, "")).filter((w) => w.length >= 2);
+  [...cores].sort((a, b) => b.length - a.length).slice(0, 2).forEach(add);
+  if (cores.length >= 2) add(cores.join(" "));
+  words.forEach((w, i) => {
+    if (/^[가-힣]{5,}$/.test(w) && !/(의|은|는|이|가|을|를)$/.test(w)) {
+      add([...words.slice(0, i), w.slice(0, 2), w.slice(2), ...words.slice(i + 1)].join(" "));
+      add([...words.slice(0, i), w.slice(0, 3), w.slice(3), ...words.slice(i + 1)].join(" "));
+    }
+  });
+  return out.slice(0, 6);
+}
+
 async function clientFallbackYtSearch(query) {
+  const tmdbKey = "03d13268fd8493feaf306767a3791f7a";
+  try {
+    const targetNorm = _normKo(query);
+    const variants = _koQueryVariants(query);
+    const cand = [], seenMv = new Set();
+    for (const vq of variants) {
+      const sr = await fetch(
+        "https://api.themoviedb.org/3/search/movie?api_key=" + tmdbKey +
+        "&language=ko-KR&include_adult=false&query=" + encodeURIComponent(vq)
+      );
+      if (!sr.ok) continue;
+      const sd = await sr.json();
+      for (const mv of (sd.results || [])) {
+        if (mv && mv.id && !seenMv.has(mv.id)) { seenMv.add(mv.id); cand.push(mv); }
+      }
+      if (cand.some((m) => _normKo(m.title) === targetNorm || _normKo(m.original_title) === targetNorm)) break;
+    }
+    if (cand.length) {
+      const score = (m) => {
+        const nt = _normKo(m.title), no = _normKo(m.original_title);
+        if (nt === targetNorm || no === targetNorm) return 10000 + (m.vote_count || 0) * 0.01;
+        if (targetNorm && (nt.includes(targetNorm) || targetNorm.includes(nt))) return 5000 + (m.popularity || 0);
+        return m.popularity || 0;
+      };
+      cand.sort((a, b) => score(b) - score(a));
+      const out = [], seen = new Set();
+      for (const mv of cand.slice(0, 4)) {
+        const yr = String(mv.release_date || "").slice(0, 4);
+        const mt = mv.title || mv.original_title || "";
+        for (const lang of ["ko-KR", "en-US", ""]) {
+          const vr = await fetch(
+            `https://api.themoviedb.org/3/movie/${mv.id}/videos?api_key=${tmdbKey}` + (lang ? `&language=${lang}` : "")
+          );
+          if (!vr.ok) continue;
+          const vd = await vr.json();
+          for (const v of (vd.results || [])) {
+            if (v.site !== "YouTube" || !v.key || seen.has(v.key)) continue;
+            seen.add(v.key);
+            out.push({
+              id: v.key,
+              title: (yr ? `${mt} (${yr})` : mt) + " — " + (v.name || v.type || "Trailer"),
+              channel: "TMDB · " + (v.type || "YouTube"),
+              duration: "", views: "",
+              thumb: `https://i.ytimg.com/vi/${v.key}/mqdefault.jpg`,
+            });
+            if (out.length >= 10) return out;
+          }
+        }
+      }
+      if (out.length) return out;
+    }
+  } catch (_) {}
   const nodes = [
     { kind: "inv", url: "https://inv.nadeko.net/api/v1/search?type=video&region=KR&q=" },
     { kind: "inv", url: "https://invidious.nerdvpn.de/api/v1/search?type=video&region=KR&q=" },
