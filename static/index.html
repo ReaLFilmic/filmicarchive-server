@@ -1231,7 +1231,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
 
   <details class="hookup" id="hook">
     <summary><b id="hookLabel">포스터 · 예고편 · 스틸컷 불러오기</b>
-      <span id="hookState">TMDB API 키를 넣으면 36편의 실제 이미지가 채워집니다</span></summary>
+      <span id="hookState">TMDB API 키를 넣으면 포스터·예고편·스틸컷이 채워집니다</span></summary>
     <div class="hookbody">
       <p class="hint">
         <b>키 받는 방법</b> — themoviedb.org 회원가입 → 설정(Settings) → API → 키 요청.
@@ -5579,22 +5579,7 @@ window.addEventListener("message", function (e) {
             "<i>기록</i><i>진열장</i><i>콜라주</i><i>취향 분석</i>" +
             "<i>컬렉션</i><i>개봉 달력</i><i>영화제</i>" +
           "</span>" +
-          '<span class="wgo">' +
-            '<button class="wbtn" id="wseed">추천작 36편으로 시작하기</button>' +
-            '<button class="wbtn ghost" id="wsearch">직접 검색해서 담기</button>' +
-          "</span>" +
         "</li>";
-
-      ["wseed", "wsearch"].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener("click", function () {
-          try {
-            var t = window.parent.document.getElementById(id === "wseed" ? "seed" : "openLib");
-            if (t) t.click();
-          } catch (e) {}
-        });
-      });
     } else if (filt === "seen" && !list.length) {
       shelves.innerHTML = '<li class="emptyrow"><b>본 작품이 없습니다</b>' +
         '<span>기록 탭에서 별점을 매기면 여기 진열됩니다</span></li>';
@@ -10683,8 +10668,8 @@ window.addEventListener("message", function (e) {
     $("pn").textContent = n;
     $("pb").style.width = (n/FILMS.length*100)+"%";
     $("pt").textContent = n === 0 ? "아직 평가한 작품이 없습니다"
-      : n < MIN ? "36편 중 "+n+"편 평가 — "+(MIN-n)+"편만 더 매기면 차트가 나옵니다"
-      : "36편 중 "+n+"편 평가 — 아래 차트는 이 "+n+"편만으로 계산했습니다";
+      : n < MIN ? "전체 "+n+"편 평가 — "+(MIN-n)+"편만 더 매기면 차트가 나옵니다"
+      : "전체 "+n+"편 평가 — 아래 차트는 이 "+n+"편만으로 계산했습니다";
   }
 
   function svg(w,h,inner){ return '<svg viewBox="0 0 '+w+' '+h+'" role="img">'+inner+'</svg>'; }
@@ -20616,7 +20601,7 @@ function film(id) { return FILM_BY_ID[id]; }
     if (!ok) {
       var why = (miss[0] && miss[0].why) || "알 수 없음";
       $("hookState").textContent = "한 편도 못 받았습니다";
-      $("misses").innerHTML = '<div class="bad"><b>36편 전부 실패했습니다.</b> 첫 번째 사유: ' +
+      $("misses").innerHTML = '<div class="bad"><b>불러오기에 실패했습니다.</b> 첫 번째 사유: ' +
         why + '<br>아래 <b>진단</b> 버튼을 눌러 원인을 확인해보세요.</div>';
       log("실패했습니다.");
       return;
@@ -20672,7 +20657,7 @@ function film(id) { return FILM_BY_ID[id]; }
       });
     } else {
       $("misses").innerHTML = odd.length
-        ? '<div class="good"><b>36편 모두 찾았습니다.</b> 다만 다음은 기본 방법으로 안 잡혀 다른 방법으로 찾았습니다 — ' +
+        ? '<div class="good"><b>모든 작품을 찾았습니다.</b> 다만 다음은 기본 방법으로 안 잡혀 다른 방법으로 찾았습니다 — ' +
           odd.map(function (r) {
             var f = film(r.id);
             return (f ? f.ko : r.id) + " [" + r.how + " → " + r.matched + "]";
@@ -20710,7 +20695,7 @@ function film(id) { return FILM_BY_ID[id]; }
     /* 36편을 다 돌리기 전에 가벼운 요청 하나로 먼저 확인합니다. */
     tmdb("/configuration", a)
       .then(function () {
-        log("연결 확인됨. 36편을 불러오는 중…");
+        log("연결 확인됨. 목록을 불러오는 중…");
         return fetchAll(a).then(function (l) {
           apply(l, false);
           try { schedulePrefetch(); } catch (e) {}   // 서재를 받은 뒤 컬렉션 표지
@@ -24109,9 +24094,9 @@ function film(id) { return FILM_BY_ID[id]; }
         var recsHtml = "";
         if (tid) {
           if (curRecs === null) {
-            recsHtml = '<div class="md-card"><h3>추천 작품</h3><p class="md-ov" style="color:#8e8e98;font-size:12.5px">추천 작품을 불러오는 중…</p></div>';
+            recsHtml = '<div class="md-card"><h3>관련 작품</h3><p class="md-ov" style="color:#8e8e98;font-size:12.5px">관련 작품을 불러오는 중…</p></div>';
           } else if (curRecs.length) {
-            recsHtml = '<div class="md-card"><h3>추천 작품</h3><div class="md-rec-rail">' +
+            recsHtml = '<div class="md-card"><h3>관련 작품</h3><div class="md-rec-rail">' +
               curRecs.slice(0, 12).map(function (r, idx) {
                 var sub = [r.year ? r.year + "년" : "", r.pub ? "★ " + r.pub : ""].filter(Boolean).join(" · ");
                 return '<button type="button" class="md-rec-card" data-ridx="' + idx + '">' +
