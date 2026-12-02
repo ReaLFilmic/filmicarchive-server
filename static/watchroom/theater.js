@@ -8,10 +8,10 @@
 import * as THREE from "three";
 import { CSS3DRenderer, CSS3DObject } from "three/addons/renderers/CSS3DRenderer.js";
 
-export const SEAT_ROWS = 30;
-export const SEAT_COLS = 40;
-export const THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS;   // 1,200석 (상영관)
-export const LOUNGE_SEAT_COUNT = 24;                       // 24석 (카페 라운지 6테이블 × 4석)
+export const SEAT_ROWS = 16;
+export const SEAT_COLS = 18;
+export const THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS;   // 288석 (프리미엄 리클라이너 상영관)
+export const LOUNGE_SEAT_COUNT = 24;                       // 24석 (재즈 라운지)
 export const SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT;
 
 export const SCREEN_169 = { w: 30.4, h: 17.1, x: 0, y: 10.8, z: -24.2, cssW: 1280, cssH: 720 };
@@ -25,10 +25,10 @@ const DOOR_XS = [-8.5, 8.5];
 const DOOR_HALF_W = 1.65;
 const DOOR_H = 3.8;
 
-const TIER = 0.36;
-const ROW_PITCH = 1.25;
-const ROW0_Z = -12.0;
-const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.44m (30열과 완벽히 수평 연결)
+const TIER = 0.68;
+const ROW_PITCH = 2.20;
+const ROW0_Z = -10.0;
+const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 완벽히 수평 연결)
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
@@ -138,11 +138,11 @@ export function seatPose(id) {
     return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: ti + 1, col: ci, yaw, zone: "lounge", chairKind: tb.style };
   }
   const row = Math.floor(id / SEAT_COLS), col = id % SEAT_COLS;
-  const pitch = 0.78;
+  const pitch = 1.42;
   let x;
-  if (col < 10) x = -(9.61 + (9 - col) * pitch);
-  else if (col < 30) x = (col - 19.5) * pitch;
-  else x = 9.61 + (col - 30) * pitch;
+  if (col < 4) x = -(10.8 + (3 - col) * pitch);
+  else if (col < 14) x = (col - 8.5) * pitch;
+  else x = 10.8 + (col - 14) * pitch;
   return { x, y: row * TIER, z: ROW0_Z + row * ROW_PITCH, row, col, yaw: 0, zone: "theater" };
 }
 const SEATS = Array.from({ length: SEAT_COUNT }, (_, i) => seatPose(i));
@@ -340,392 +340,40 @@ function buildThemeTextures(pal, aniso) {
   if (pal && pal.chanel) return buildChanelTextures(aniso);
   const list = [];
   const reg = (t) => { list.push(t); return t; };
-  const S = 512;
+  const C = "/watchroom/textures/cinema/";
 
-  // ── 1. 실사풍 직조 시네마 카펫 (512px Albedo + Normal + Roughness) ──
-  const carpetHCanvas = document.createElement("canvas");
-  carpetHCanvas.width = carpetHCanvas.height = S;
-  const carpetMap = reg(makeCanvasTex(S, (g) => {
-    g.fillStyle = hexCss(pal.carpet);
-    g.fillRect(0, 0, S, S);
-    const hg = carpetHCanvas.getContext("2d");
-    hg.fillStyle = "#767676";
-    hg.fillRect(0, 0, S, S);
+  // 1024×1024 실사 PBR 맵 로드 (테마별 색상 틴트로 모든 상영관이 동일한 하이엔드 실사 퀄리티 유지)
+  const carpetMap    = reg(loadPbrTex(C + "cinema_carpet_albedo.jpg", { repeat: [14, 18], color: true,  aniso }));
+  const carpetNormal = reg(loadPbrTex(C + "cinema_carpet_normal.jpg", { repeat: [14, 18], color: false, aniso }));
+  const carpetRough  = reg(loadPbrTex(C + "cinema_carpet_rough.jpg",  { repeat: [14, 18], color: false, aniso }));
 
-    let sd = 9182;
-    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-    for (let y = 0; y < S; y += 2) {
-      for (let x = 0; x < S; x += 2) {
-        const n = rnd();
-        if (n > 0.65) {
-          g.fillStyle = "rgba(255,255,255,0.045)";
-          g.fillRect(x, y, 2, 1);
-          hg.fillStyle = "#9e9e9e";
-          hg.fillRect(x, y, 2, 2);
-        } else if (n < 0.35) {
-          g.fillStyle = "rgba(0,0,0,0.10)";
-          g.fillRect(x, y, 2, 2);
-          hg.fillStyle = "#525252";
-          hg.fillRect(x, y, 2, 2);
-        }
-      }
-    }
+  const wallMap      = reg(loadPbrTex(C + "plaster_wall_albedo.jpg",  { repeat: [10, 4],  color: true,  aniso }));
+  const wallNormal   = reg(loadPbrTex(C + "plaster_wall_normal.jpg",  { repeat: [10, 4],  color: false, aniso }));
+  const wallRough    = reg(loadPbrTex(C + "plaster_wall_rough.jpg",   { repeat: [10, 4],  color: false, aniso }));
 
-    const step = 128;
-    for (let y = -step; y <= S + step; y += step) {
-      for (let x = -step; x <= S + step; x += step) {
-        g.strokeStyle = mixHex(pal.carpet, pal.carpetAcc, 0.58);
-        g.lineWidth = 3.2;
-        g.beginPath();
-        g.moveTo(x, y - step * 0.48); g.lineTo(x + step * 0.48, y);
-        g.lineTo(x, y + step * 0.48); g.lineTo(x - step * 0.48, y);
-        g.closePath(); g.stroke();
+  const seatMap      = reg(loadPbrTex(C + "velvet_seat_albedo.jpg",   { repeat: [2, 2],   color: true,  aniso }));
+  const seatNormal   = reg(loadPbrTex(C + "velvet_seat_normal.jpg",   { repeat: [2, 2],   color: false, aniso }));
+  const seatRough    = reg(loadPbrTex(C + "velvet_seat_rough.jpg",    { repeat: [2, 2],   color: false, aniso }));
 
-        hg.strokeStyle = "#b4b4b4";
-        hg.lineWidth = 3.6;
-        hg.stroke();
+  // 이미지 2 스타일: 스크린 반사광이 은은하게 흐르는 건축용 어쿠스틱 드롭 실링 그리드
+  const ceilMap      = reg(loadPbrTex(C + "ceiling_grid_albedo.jpg",  { repeat: [9, 13],  color: true,  aniso }));
+  const ceilNormal   = reg(loadPbrTex(C + "ceiling_grid_normal.jpg",  { repeat: [9, 13],  color: false, aniso }));
+  const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.jpg",   { repeat: [9, 13],  color: false, aniso }));
 
-        g.strokeStyle = mixHex(pal.carpet, pal.accent, 0.14);
-        g.lineWidth = 1.4;
-        g.beginPath();
-        g.moveTo(x, y - step * 0.28); g.lineTo(x + step * 0.28, y);
-        g.lineTo(x, y + step * 0.28); g.lineTo(x - step * 0.28, y);
-        g.closePath(); g.stroke();
+  const stageMap     = reg(loadPbrTex(C + "dark_wood_albedo.jpg",     { repeat: [8, 2],   color: true,  aniso }));
+  const stageNormal  = reg(loadPbrTex(C + "dark_wood_normal.jpg",     { repeat: [8, 2],   color: false, aniso }));
+  const stageRough   = reg(loadPbrTex(C + "plaster_wall_rough.jpg",   { repeat: [8, 2],   color: false, aniso }));
 
-        g.fillStyle = mixHex(pal.carpetAcc, pal.accent, 0.20);
-        g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
-      }
-    }
-    const vig = g.createRadialGradient(S * 0.5, S * 0.5, 20, S * 0.5, S * 0.5, S * 0.72);
-    vig.addColorStop(0, "rgba(255,255,255,0.03)");
-    vig.addColorStop(1, "rgba(0,0,0,0.07)");
-    g.fillStyle = vig;
-    g.fillRect(0, 0, S, S);
-    addGrain(g, S, S, 18, 1);
-  }, { repeat: [16, 20], color: true, aniso }));
-
-  const carpetNormal = reg(heightCanvasToNormalTex(carpetHCanvas, { strength: 2.4, repeat: [16, 20], aniso }));
-  const carpetRough = reg(makeCanvasTex(256, (g, R) => {
-    g.fillStyle = "#e6e6e6";
-    g.fillRect(0, 0, R, R);
-    addGrain(g, R, R, 28, 2);
-  }, { repeat: [16, 20], color: false, aniso }));
-
-  // ── 2. 실사풍 건축 흡음 벽체 (512px Albedo + Normal + Roughness) ──
-  const wallHCanvas = document.createElement("canvas");
-  wallHCanvas.width = wallHCanvas.height = S;
-  const wallMap = reg(makeCanvasTex(S, (g) => {
-    const hg = wallHCanvas.getContext("2d");
-    g.fillStyle = hexCss(pal.wall);
-    g.fillRect(0, 0, S, S);
-    hg.fillStyle = "#808080";
-    hg.fillRect(0, 0, S, S);
-
-    if (pal.imax) {
-      const stripes = 6, sw = S / stripes;
-      for (let i = -stripes; i < stripes * 2; i++) {
-        const x0 = i * sw;
-        const grad = g.createLinearGradient(x0, 0, x0 + sw, 0);
-        grad.addColorStop(0, "#0b0c10");
-        grad.addColorStop(0.14, "#1c1f26");
-        grad.addColorStop(0.55, "#15171d");
-        grad.addColorStop(0.92, "#0e1015");
-        grad.addColorStop(1, "#07080b");
-        g.fillStyle = grad;
-        g.beginPath();
-        g.moveTo(x0, 0); g.lineTo(x0 + sw, 0);
-        g.lineTo(x0 + sw - S * 0.25, S); g.lineTo(x0 - S * 0.25, S);
-        g.closePath(); g.fill();
-
-        hg.fillStyle = i % 2 === 0 ? "#bcbcbc" : "#868686";
-        hg.beginPath();
-        hg.moveTo(x0, 0); hg.lineTo(x0 + sw, 0);
-        hg.lineTo(x0 + sw - S * 0.25, S); hg.lineTo(x0 - S * 0.25, S);
-        hg.closePath(); hg.fill();
-        hg.strokeStyle = "#121212"; hg.lineWidth = 5; hg.stroke();
-      }
-      g.fillStyle = "rgba(0,0,0,0.42)";
-      hg.fillStyle = "#363636";
-      for (let y = 6; y < S; y += 12) {
-        for (let x = 6; x < S; x += 12) {
-          g.fillRect(x, y, 2, 2);
-          hg.fillRect(x, y, 2, 2);
-        }
-      }
-      g.strokeStyle = "rgba(0,0,0,0.55)"; g.lineWidth = 3;
-      for (let y = 128; y < S; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
-      addGrain(g, S, S, 12, 1);
-    } else if (pal.wall === 0x453222) {
-      g.fillStyle = "#161210";
-      g.fillRect(0, 0, S, S);
-      hg.fillStyle = "#1c1c1c";
-      hg.fillRect(0, 0, S, S);
-      const slats = 12, pitch = S / slats, slatW = pitch * 0.72;
-      for (let i = 0; i < slats; i++) {
-        const x0 = i * pitch + (pitch - slatW) * 0.5;
-        const grad = g.createLinearGradient(x0, 0, x0 + slatW, 0);
-        grad.addColorStop(0, "#382618");
-        grad.addColorStop(0.15, "#6b4b32");
-        grad.addColorStop(0.55, "#5a3d27");
-        grad.addColorStop(0.88, "#472f1d");
-        grad.addColorStop(1, "#2a1b10");
-        g.fillStyle = grad;
-        g.fillRect(x0, 0, slatW, S);
-        g.strokeStyle = "rgba(25,14,6,0.22)";
-        g.lineWidth = 1;
-        for (let k = 0; k < 5; k++) {
-          const gx = x0 + 4 + k * (slatW - 8) / 4;
-          g.beginPath(); g.moveTo(gx, 0);
-          for (let y = 0; y <= S; y += 32) g.lineTo(gx + Math.sin(y * 0.02 + i * 2.1 + k) * 1.8, y);
-          g.stroke();
-        }
-        hg.fillStyle = "#d8d8d8";
-        hg.fillRect(x0 + 2, 0, slatW - 4, S);
-      }
-      addGrain(g, S, S, 14, 1);
-    } else {
-      const slats = 14, w = S / slats;
-      for (let i = 0; i < slats; i++) {
-        const x0 = i * w;
-        const grad = g.createLinearGradient(x0, 0, x0 + w, 0);
-        grad.addColorStop(0, mixHex(pal.wall, 0x000000, 0.58));
-        grad.addColorStop(0.16, mixHex(pal.wall, 0xffffff, 0.11));
-        grad.addColorStop(0.48, hexCss(pal.wall));
-        grad.addColorStop(0.84, mixHex(pal.wall, pal.wallAlt, 0.55));
-        grad.addColorStop(1, mixHex(pal.wall, 0x000000, 0.62));
-        g.fillStyle = grad;
-        g.fillRect(x0, 0, w, S);
-
-        const hGrad = hg.createLinearGradient(x0, 0, x0 + w, 0);
-        hGrad.addColorStop(0, "#141414");
-        hGrad.addColorStop(0.18, "#d2d2d2");
-        hGrad.addColorStop(0.5, "#e6e6e6");
-        hGrad.addColorStop(0.82, "#c0c0c0");
-        hGrad.addColorStop(1, "#141414");
-        hg.fillStyle = hGrad;
-        hg.fillRect(x0, 0, w, S);
-      }
-      g.fillStyle = "rgba(255,255,255,0.025)";
-      for (let y = 0; y < S; y += 3) g.fillRect(0, y, S, 1);
-      g.fillStyle = "rgba(0,0,0,0.06)";
-      for (let x = 0; x < S; x += 3) g.fillRect(x, 0, 1, S);
-      g.fillStyle = "rgba(0,0,0,0.44)";
-      g.fillRect(0, S * 0.5 - 2, S, 4);
-      hg.fillStyle = "#181818";
-      hg.fillRect(0, S * 0.5 - 2, S, 4);
-      addGrain(g, S, S, 14, 1);
-    }
-  }, { repeat: [12, 3.5], color: true, aniso }));
-
-  const wallNormal = reg(heightCanvasToNormalTex(wallHCanvas, { strength: 3.0, repeat: [12, 3.5], aniso }));
-  const wallRough = reg(makeCanvasTex(256, (g, R) => {
-    g.fillStyle = pal.imax ? "#f0f0f0" : (pal.wall === 0x453222 ? "#a8a8a8" : "#d8d8d8");
-    g.fillRect(0, 0, R, R);
-    addGrain(g, R, R, 22, 2);
-  }, { repeat: [12, 3.5], color: false, aniso }));
-
-  // ── 3. 실사풍 플러시 벨벳/가죽 시네마 좌석 (512px Albedo + Normal + Roughness) ──
-  const seatHCanvas = document.createElement("canvas");
-  seatHCanvas.width = seatHCanvas.height = S;
-  const seatMap = reg(makeCanvasTex(S, (g) => {
-    const hg = seatHCanvas.getContext("2d");
-    const grad = g.createRadialGradient(S * 0.5, S * 0.42, S * 0.06, S * 0.5, S * 0.5, S * 0.72);
-    grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.55, "#e6e6e6");
-    grad.addColorStop(0.86, "#c2c2c2");
-    grad.addColorStop(1, "#9a9a9a");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, S, S);
-
-    const hGrad = hg.createRadialGradient(S * 0.5, S * 0.46, S * 0.05, S * 0.5, S * 0.5, S * 0.7);
-    hGrad.addColorStop(0, "#e8e8e8");
-    hGrad.addColorStop(0.8, "#b0b0b0");
-    hGrad.addColorStop(1, "#555555");
-    hg.fillStyle = hGrad;
-    hg.fillRect(0, 0, S, S);
-
-    for (const frac of [0.24, 0.50, 0.76]) {
-      const sx = S * frac;
-      const sg = g.createLinearGradient(sx - 10, 0, sx + 10, 0);
-      sg.addColorStop(0, "rgba(0,0,0,0)");
-      sg.addColorStop(0.5, "rgba(0,0,0,0.28)");
-      sg.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = sg;
-      g.fillRect(sx - 10, 26, 20, S - 52);
-
-      g.strokeStyle = "rgba(255,255,255,0.22)";
-      g.lineWidth = 1.5;
-      g.setLineDash([5, 5]);
-      g.beginPath(); g.moveTo(sx + 3, 28); g.lineTo(sx + 3, S - 28); g.stroke();
-      g.setLineDash([]);
-
-      hg.strokeStyle = "#202020";
-      hg.lineWidth = 7;
-      hg.beginPath(); hg.moveTo(sx, 24); hg.lineTo(sx, S - 24); hg.stroke();
-    }
-    g.fillStyle = "rgba(0,0,0,0.22)";
-    g.fillRect(24, S * 0.22, S - 48, 4);
-    hg.fillStyle = "#282828";
-    hg.fillRect(24, S * 0.22 - 2, S - 48, 8);
-
-    g.strokeStyle = "rgba(0,0,0,0.34)";
-    g.lineWidth = 12;
-    g.strokeRect(6, 6, S - 12, S - 12);
-
-    g.fillStyle = "rgba(255,255,255,0.03)";
-    for (let y = 0; y < S; y += 2) g.fillRect(0, y, S, 1);
-    addGrain(g, S, S, 20, 1);
-    addGrain(hg, S, S, 24, 2);
-  }, { repeat: [1, 1], color: true, aniso }));
-
-  const seatNormal = reg(heightCanvasToNormalTex(seatHCanvas, { strength: 2.5, repeat: [1, 1], aniso }));
-  const seatRough = reg(makeCanvasTex(256, (g, R) => {
-    const gr = g.createRadialGradient(R * 0.5, R * 0.45, 10, R * 0.5, R * 0.5, R * 0.65);
-    gr.addColorStop(0, "#c8c8c8");
-    gr.addColorStop(1, "#ebebeb");
-    g.fillStyle = gr;
-    g.fillRect(0, 0, R, R);
-    addGrain(g, R, R, 24, 2);
-  }, { repeat: [1, 1], color: false, aniso }));
-
-  // ── 4. 실사풍 중후한 플리트 벨벳 무대 커튼 (512px Albedo + Normal + Roughness) ──
-  const curtHCanvas = document.createElement("canvas");
-  curtHCanvas.width = curtHCanvas.height = S;
-  const curtainMap = reg(makeCanvasTex(S, (g) => {
-    const hg = curtHCanvas.getContext("2d");
-    const img = g.createImageData(S, S);
-    const himg = hg.createImageData(S, S);
-    const cr = (pal.curtain >> 16) & 255, cg = (pal.curtain >> 8) & 255, cb = pal.curtain & 255;
-    for (let x = 0; x < S; x++) {
-      const u = (x / S) * Math.PI * 2;
-      const fold = 0.5 + 0.36 * Math.sin(u * 5.0) + 0.14 * Math.sin(u * 10.0 + 0.7);
-      const sheen = Math.pow(Math.max(0, fold), 2.4) * 0.34;
-      const ao = 0.28 + 0.72 * fold;
-      const hv = Math.round(fold * 255);
-      for (let y = 0; y < S; y++) {
-        const sway = 0.96 + 0.04 * Math.sin((y / S) * Math.PI * 2 + x * 0.03);
-        const idx = (y * S + x) * 4;
-        img.data[idx]     = Math.min(255, Math.round((cr * ao + 255 * sheen) * sway));
-        img.data[idx + 1] = Math.min(255, Math.round((cg * ao + 240 * sheen) * sway));
-        img.data[idx + 2] = Math.min(255, Math.round((cb * ao + 235 * sheen) * sway));
-        img.data[idx + 3] = 255;
-        himg.data[idx] = himg.data[idx + 1] = himg.data[idx + 2] = hv;
-        himg.data[idx + 3] = 255;
-      }
-    }
-    g.putImageData(img, 0, 0);
-    hg.putImageData(himg, 0, 0);
-    addGrain(g, S, S, 16, 1);
-  }, { repeat: [2, 2.5], color: true, aniso }));
-
-  const curtainNormal = reg(heightCanvasToNormalTex(curtHCanvas, { strength: 3.4, repeat: [2, 2.5], aniso }));
-  const curtainRough = reg(makeCanvasTex(256, (g, R) => {
-    g.fillStyle = "#d4d4d4";
-    g.fillRect(0, 0, R, R);
-    addGrain(g, R, R, 20, 2);
-  }, { repeat: [2, 2.5], color: false, aniso }));
-
-  // ── 5. 실사풍 흡음 천장 코퍼 타일 (512px Albedo + Normal) ──
-  const ceilHCanvas = document.createElement("canvas");
-  ceilHCanvas.width = ceilHCanvas.height = S;
-  const ceilMap = reg(makeCanvasTex(S, (g) => {
-    const hg = ceilHCanvas.getContext("2d");
-    g.fillStyle = hexCss(pal.ceiling);
-    g.fillRect(0, 0, S, S);
-    hg.fillStyle = "#909090";
-    hg.fillRect(0, 0, S, S);
-
-    const tile = S / 2;
-    for (let ty = 0; ty < 2; ty++) {
-      for (let tx = 0; tx < 2; tx++) {
-        const x0 = tx * tile, y0 = ty * tile;
-        g.strokeStyle = mixHex(pal.ceiling, 0xffffff, 0.11);
-        g.lineWidth = 4;
-        g.strokeRect(x0 + 3, y0 + 3, tile - 6, tile - 6);
-        g.strokeStyle = "rgba(0,0,0,0.62)";
-        g.lineWidth = 10;
-        g.strokeRect(x0 + 14, y0 + 14, tile - 28, tile - 28);
-
-        hg.strokeStyle = "#e0e0e0";
-        hg.lineWidth = 6;
-        hg.strokeRect(x0 + 4, y0 + 4, tile - 8, tile - 8);
-        hg.strokeStyle = "#353535";
-        hg.lineWidth = 10;
-        hg.strokeRect(x0 + 16, y0 + 16, tile - 32, tile - 32);
-      }
-    }
-    g.fillStyle = "rgba(0,0,0,0.28)";
-    let sd = 331;
-    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-    for (let i = 0; i < 900; i++) {
-      g.fillRect(rnd() * S, rnd() * S, 2, 2);
-    }
-    addGrain(g, S, S, 10, 2);
-  }, { repeat: [10, 14], color: true, aniso }));
-
-  const ceilNormal = reg(heightCanvasToNormalTex(ceilHCanvas, { strength: 2.2, repeat: [10, 14], aniso }));
-
-  // ── 6. 실사풍 원목 무대 마루 (512px Albedo + Normal + Roughness) ──
-  const stageHCanvas = document.createElement("canvas");
-  stageHCanvas.width = stageHCanvas.height = S;
-  const stageMap = reg(makeCanvasTex(S, (g) => {
-    const hg = stageHCanvas.getContext("2d");
-    const planks = 8, ph = S / planks;
-    let sd = 7711;
-    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-
-    for (let i = 0; i < planks; i++) {
-      const y0 = i * ph;
-      const tone = 0.88 + rnd() * 0.24;
-      const sr = Math.min(255, Math.round(((pal.stage >> 16) & 255) * tone));
-      const sg = Math.min(255, Math.round(((pal.stage >> 8) & 255) * tone));
-      const sb = Math.min(255, Math.round((pal.stage & 255) * tone));
-      g.fillStyle = `rgb(${sr},${sg},${sb})`;
-      g.fillRect(0, y0, S, ph);
-      hg.fillStyle = "#b4b4b4";
-      hg.fillRect(0, y0, S, ph);
-
-      for (let k = 0; k < 18; k++) {
-        g.strokeStyle = k % 2 ? "rgba(0,0,0,0.18)" : "rgba(255,230,200,0.06)";
-        g.lineWidth = 1.2;
-        g.beginPath();
-        const by = y0 + (k + 0.5) * (ph / 18);
-        g.moveTo(0, by);
-        for (let x = 0; x <= S; x += 24) {
-          g.lineTo(x, by + Math.sin(x * 0.02 + i * 2.3 + k * 0.6) * 2.4);
-        }
-        g.stroke();
-      }
-      g.fillStyle = "rgba(0,0,0,0.58)";
-      g.fillRect(0, y0 + ph - 2.5, S, 2.5);
-      g.fillStyle = "rgba(255,255,255,0.06)";
-      g.fillRect(0, y0 + 1, S, 1.5);
-      hg.fillStyle = "#181818";
-      hg.fillRect(0, y0 + ph - 3, S, 3);
-    }
-    addGrain(g, S, S, 12, 1);
-  }, { repeat: [9, 2], color: true, aniso }));
-
-  const stageNormal = reg(heightCanvasToNormalTex(stageHCanvas, { strength: 2.2, repeat: [9, 2], aniso }));
-  const stageRough = reg(makeCanvasTex(256, (g, R) => {
-    g.fillStyle = "#7a7a7a";
-    g.fillRect(0, 0, R, R);
-    const planks = 8, ph = R / planks;
-    for (let i = 0; i < planks; i++) {
-      g.fillStyle = i % 2 ? "#707070" : "#868686";
-      g.fillRect(0, i * ph, R, ph - 2);
-      g.fillStyle = "#dcdcdc";
-      g.fillRect(0, (i + 1) * ph - 2, R, 2);
-    }
-    addGrain(g, R, R, 16, 2);
-  }, { repeat: [9, 2], color: false, aniso }));
+  const curtainMap    = reg(loadPbrTex(C + "velvet_seat_albedo.jpg",  { repeat: [4, 4],   color: true,  aniso }));
+  const curtainNormal = reg(loadPbrTex(C + "velvet_seat_normal.jpg",  { repeat: [4, 4],   color: false, aniso }));
+  const curtainRough  = reg(loadPbrTex(C + "velvet_seat_rough.jpg",   { repeat: [4, 4],   color: false, aniso }));
 
   return {
     carpetMap, carpetNormal, carpetRough,
     wallMap, wallNormal, wallRough,
     seatMap, seatNormal, seatRough,
     curtainMap, curtainNormal, curtainRough,
-    ceilMap, ceilNormal,
+    ceilMap, ceilNormal, ceilRough,
     stageMap, stageNormal, stageRough,
     dispose() { list.forEach((t) => t.dispose()); },
   };
@@ -1105,21 +753,26 @@ export class Theater {
   _build() {
     const { scene, pal, tex } = this;
 
-    this.ambient = new THREE.AmbientLight(0xffffff, 0.58);
-    this.hemi = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, 0.62);
-    this.dirLight = new THREE.DirectionalLight(0xfff4e4, 0.42);
-    this.dirLight.position.set(8, 24, 14);
+    this.ambient = new THREE.AmbientLight(0xdce2f0, 0.32);
+    this.hemi = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, 0.46);
+    this.dirLight = new THREE.DirectionalLight(0xfff0d8, 0.28);
+    this.dirLight.position.set(6, 22, -16);
     scene.add(this.ambient, this.hemi, this.dirLight);
     this.glowMats = [];
 
-    this.glow = new THREE.PointLight(0xd2e0ff, 130, 90, 1.35);
-    this.glow.position.set(0, this.screen.y - 0.5, this.screen.z + 6.0);
-    scene.add(this.glow);
+    // 실사 극장 스크린 반사광 리그 (천장 그리드 · 양옆 벽면 · 좌석 헤드레스트 상단에 부드러운 간접광 형성)
+    this.glow = new THREE.PointLight(0xffe9c8, 175, 85, 1.32);
+    this.glow.position.set(0, this.screen.y + 1.0, this.screen.z + 7.5);
+    this.glowL = new THREE.PointLight(0xdce8ff, 75, 65, 1.4);
+    this.glowL.position.set(-10.5, this.screen.y - 1.0, this.screen.z + 6.5);
+    this.glowR = new THREE.PointLight(0xffe2be, 75, 65, 1.4);
+    this.glowR.position.set(10.5, this.screen.y - 1.0, this.screen.z + 6.5);
+    scene.add(this.glow, this.glowL, this.glowR);
 
     this.sconceLights = [];
     for (const sx of [-1, 1]) {
       for (const z of [-14, -2, 10, 22]) {
-        const pl = new THREE.PointLight(pal.light, 42, 34, 1.5);
+        const pl = new THREE.PointLight(pal.light, 28, 30, 1.6);
         pl.position.set(sx * (ROOM.xMax - 1.4), groundY(z) + 5.2, z);
         scene.add(pl);
         this.sconceLights.push(pl);
@@ -1130,28 +783,34 @@ export class Theater {
     const depth = ROOM.zMax - ROOM.zMin;
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
 
+    const isCh = !!pal.chanel;
     this.matCarpet = new THREE.MeshStandardMaterial({
-      map: tex.carpetMap, normalMap: tex.carpetNormal, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: tex.carpetRough, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.32,
+      color: isCh ? 0xffffff : pal.carpet,
+      map: tex.carpetMap, normalMap: tex.carpetNormal, normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: tex.carpetRough, roughness: 0.95, metalness: 0.02, envMapIntensity: 0.22,
     });
     this.matWall = new THREE.MeshStandardMaterial({
-      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(1.05, 1.05),
-      roughnessMap: tex.wallRough, roughness: 0.88, metalness: 0.05, envMapIntensity: 0.42,
+      color: isCh ? 0xffffff : pal.wall,
+      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: tex.wallRough, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.22,
     });
     this.matCeil = new THREE.MeshStandardMaterial({
-      map: tex.ceilMap, normalMap: tex.ceilNormal, normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: 0.94, metalness: 0.04, envMapIntensity: 0.25,
+      color: isCh ? 0xffffff : 0xd8dce6,
+      map: tex.ceilMap, normalMap: tex.ceilNormal, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: tex.ceilRough || null, roughness: 0.88, metalness: 0.16, envMapIntensity: 0.55,
     });
     this.matStage = new THREE.MeshStandardMaterial({
-      map: tex.stageMap, normalMap: tex.stageNormal, normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: tex.stageRough, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.78,
+      color: isCh ? 0xffffff : pal.stage,
+      map: tex.stageMap, normalMap: tex.stageNormal, normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: tex.stageRough, roughness: isCh ? 0.92 : 0.58, metalness: isCh ? 0.02 : 0.08, envMapIntensity: isCh ? 0.24 : 0.52,
     });
     this.matCurtain = new THREE.MeshStandardMaterial({
-      map: tex.curtainMap, normalMap: tex.curtainNormal, normalScale: new THREE.Vector2(1.15, 1.15),
-      roughnessMap: tex.curtainRough, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.45,
+      color: isCh ? 0xffffff : pal.curtain,
+      map: tex.curtainMap, normalMap: tex.curtainNormal, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: tex.curtainRough, roughness: 0.9, metalness: 0.02, envMapIntensity: 0.25,
     });
     this.matAccentMetal = new THREE.MeshStandardMaterial({
-      color: pal.accent, roughness: 0.28, metalness: 0.78, envMapIntensity: 1.05,
+      color: pal.accent, roughness: 0.32, metalness: 0.72, envMapIntensity: 0.9,
     });
 
     // 바닥 + 30단 계단식 객석
@@ -1186,7 +845,7 @@ export class Theater {
     for (let r = 0; r < SEAT_ROWS; r++) {
       const z = ROW0_Z + r * ROW_PITCH - 0.45;
       const y = r * TIER + 0.014;
-      for (const gx of [-9.12, -7.88, 7.88, 9.12]) {
+      for (const gx of [-9.65, -7.55, 7.55, 9.65]) {
         m4.makeTranslation(gx, y, z);
         guides.setMatrixAt(gi++, m4);
       }
@@ -1299,25 +958,61 @@ export class Theater {
       scene.add(signIn);
     }
 
-    // 옆벽 대형 흡음 패널
-    const panelCount = 34;
-    const panelGeo = new THREE.BoxGeometry(0.24, 15.5, 0.95);
+    // 옆벽: 두 번째 이미지 스타일의 모던 수평 어쿠스틱 릴리프 바 + 하부 다크 월넛 웨인스코팅 + 앞쪽 비상구 문
+    const stripSpecs = [
+      [-14.0, 12.6, 5.2], [-8.0, 14.2, 6.4], [-1.5, 11.4, 7.2], [5.8, 13.6, 5.6], [12.5, 15.4, 6.2],
+      [-12.5, 9.2, 4.6],  [-4.2, 8.6, 5.8],  [3.4, 10.2, 6.8],  [10.2, 12.0, 5.2], [17.0, 14.0, 5.8],
+      [-6.5, 16.4, 5.4],  [1.2, 15.8, 6.0],  [8.4, 17.2, 5.0],  [-15.2, 15.2, 4.4],
+    ];
+    const stripGeo = new THREE.BoxGeometry(0.14, 0.24, 1.0);
     this.wallPanels = new THREE.InstancedMesh(
-      panelGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.84, metalness: 0.05, envMapIntensity: 0.42 }),
-      2 * panelCount,
+      stripGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.08, envMapIntensity: 0.3 }),
+      2 * stripSpecs.length,
     );
+    const sdum = new THREE.Object3D();
     let pi = 0;
     for (const sx of [-1, 1]) {
-      for (let i = 0; i < panelCount; i++) {
-        const z = ROOM.zMin + 2.2 + i * 1.48;
-        const baseY = Math.max(0, groundY(z) * 0.55);
-        m4.makeTranslation(sx * (ROOM.xMax - 0.12), baseY + 8.4, z);
-        this.wallPanels.setMatrixAt(pi++, m4);
+      for (const [sz, sy, slen] of stripSpecs) {
+        sdum.position.set(sx * (ROOM.xMax - 0.08), sy, sz);
+        sdum.scale.set(1, 1, slen);
+        sdum.rotation.set(0, 0, 0);
+        sdum.updateMatrix();
+        this.wallPanels.setMatrixAt(pi++, sdum.matrix);
       }
     }
     scene.add(this.wallPanels);
     this._paintWallPanels();
+
+    // 하부 다크 월넛 웨인스코팅 몰딩 & 좌우 앞쪽 우드 비상구 문 (두 번째 이미지 디테일)
+    const woodDadoMat = new THREE.MeshStandardMaterial({
+      map: loadPbrTex("/watchroom/textures/cinema/dark_wood_albedo.jpg", { repeat: [12, 1], color: true, aniso: this.maxAniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/dark_wood_normal.jpg", { repeat: [12, 1], color: false, aniso: this.maxAniso }),
+      normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.58, metalness: 0.06, envMapIntensity: 0.45,
+    });
+    const exitGreenMat = new THREE.MeshBasicMaterial({ color: 0x3ddc84 });
+    this.stdArchGroup = new THREE.Group();
+    for (const sx of [-1, 1]) {
+      // 앞쪽 비상구 목재 문 + 상단 초록 비상구등
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.2, 1.65), woodDadoMat);
+      door.position.set(sx * (ROOM.xMax - 0.09), 1.65, -20.6);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1.85), new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.5 }));
+      trim.position.set(sx * (ROOM.xMax - 0.10), 3.32, -20.6);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.65), exitGreenMat);
+      sign.position.set(sx * (ROOM.xMax - 0.14), 3.65, -20.6);
+      this.stdArchGroup.add(door, trim, sign);
+
+      // 계단 경사를 따라 올라가는 하부 원목 웨인스코팅 띠
+      for (let r = 0; r < SEAT_ROWS; r++) {
+        const zc = ROW0_Z + r * ROW_PITCH;
+        const yc = r * TIER + 1.15;
+        const wSlab = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, ROW_PITCH + 0.05), woodDadoMat);
+        wSlab.position.set(sx * (ROOM.xMax - 0.06), yc, zc);
+        this.stdArchGroup.add(wSlab);
+      }
+    }
+    this.stdArchGroup.visible = !pal.chanel;
+    scene.add(this.stdArchGroup);
 
     // 벽 조명 장식
     const sconceCount = 10;
@@ -1964,6 +1659,7 @@ export class Theater {
     this.curtMesh.visible = !isImax && !isChanel;
     this.valanceMesh.visible = !isImax && !isChanel;
     if (this.chanelGroup) this.chanelGroup.visible = isChanel;
+    if (this.stdArchGroup) this.stdArchGroup.visible = !isChanel;
 
     this.glow.position.set(0, y - 0.5, z + 6.0);
     if (this.beam) {
@@ -1997,19 +1693,18 @@ export class Theater {
     const vaultNrm = loadPbrTex(B + "vault_concrete_normal.jpg", { repeat: [6, 8], color: false, aniso });
     const vaultRgh = loadPbrTex(B + "vault_concrete_rough.jpg",  { repeat: [6, 8], color: false, aniso });
     const vaultMat = new THREE.MeshStandardMaterial({
-      map: vaultAlb, normalMap: vaultNrm, normalScale: new THREE.Vector2(1.0, 1.0),
-      roughnessMap: vaultRgh, roughness: 0.86, metalness: 0.06, side: THREE.BackSide, envMapIntensity: 0.5,
+      map: vaultAlb, normalMap: vaultNrm, normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: vaultRgh, roughness: 0.95, metalness: 0.02, side: THREE.BackSide, envMapIntensity: 0.18,
     });
 
-    // 1. 아치형 배럴 볼트 천장 (사진 상단의 회색 곡면 아치 천장)
-    const vaultR = 20.0;
+    // 1. 아치형 배럴 볼트 천장 (rotateX(-PI/2) 로 위쪽 천장(y=18.0..26.7)으로만 아치형 곡면 형성, 좌석 침범 0%)
+    const vaultR = 19.8;
     const vaultLen = ROOM.zMax - ROOM.zMin;
-    const vaultGeo = new THREE.CylinderGeometry(vaultR, vaultR, vaultLen, 36, 1, true, -Math.PI / 2, Math.PI);
-    vaultGeo.rotateZ(Math.PI / 2);
-    vaultGeo.rotateY(Math.PI / 2);
+    const vaultGeo = new THREE.CylinderGeometry(vaultR, vaultR, vaultLen, 40, 1, true, -Math.PI / 2, Math.PI);
+    vaultGeo.rotateX(-Math.PI / 2);
     const vaultMesh = new THREE.Mesh(vaultGeo, vaultMat);
-    vaultMesh.scale.set(1.0, 0.52, 1.0);
-    vaultMesh.position.set(0, 16.5, (ROOM.zMin + ROOM.zMax) / 2);
+    vaultMesh.scale.set(1.0, 0.44, 1.0);
+    vaultMesh.position.set(0, 18.0, (ROOM.zMin + ROOM.zMax) / 2);
     g.add(vaultMesh);
 
     // 2. 스크린 위 상징적인 비대칭 크림슨 삼각 어쿠스틱 캐노피 (사진 중앙 상단!)
@@ -2122,7 +1817,7 @@ export class Theater {
       for (let i = 0; i < 8; i++) {
         const t = i / 7;
         const z = -11.5 + t * 37.5;
-        const y = Math.max(4.8, (t * 29) * 0.36 + 5.0);
+        const y = Math.max(4.8, (t * 15) * 0.68 + 5.0);
         dummy.position.set(sx * (ROOM.xMax - 0.25), y, z);
         dummy.rotation.set(0, 0, sx * 0.18);
         dummy.updateMatrix();
@@ -2172,25 +1867,81 @@ export class Theater {
     scene.add(subMesh);
   }
 
+  /** 두 번째 이미지처럼 둥근 헤드레스트 · 곡선 등받이 · 두툼한 쿠션 · 컵홀더 팔걸이를 갖춘 프리미엄 리클라이너 좌석 (288석) */
   _buildSeats() {
     const { scene, tex } = this;
-    const baseGeo = new THREE.BoxGeometry(0.32, 0.36, 0.34); baseGeo.translate(0, 0.18, 0.02);
-    const cushionGeo = new THREE.BoxGeometry(0.58, 0.14, 0.54); cushionGeo.translate(0, 0.44, -0.01);
-    const backGeo = new THREE.BoxGeometry(0.58, 0.72, 0.12); backGeo.rotateX(-0.14); backGeo.translate(0, 0.86, 0.26);
-    const armGeo = new THREE.BoxGeometry(0.065, 0.075, 0.48); armGeo.translate(0, 0.63, 0.0);
+
+    // 도우미: 둥근 모서리 사각형 Shape 생성
+    const roundRect = (w, h, r) => {
+      const s = new THREE.Shape();
+      const hw = w / 2, hh = h / 2;
+      s.moveTo(-hw + r, -hh);
+      s.lineTo(hw - r, -hh);
+      s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+      s.lineTo(hw, hh - r);
+      s.quadraticCurveTo(hw, hh, hw - r, hh);
+      s.lineTo(-hw + r, hh);
+      s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+      s.lineTo(-hw, -hh + r);
+      s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+      return s;
+    };
+
+    // 1) 하부 강철 받침대 & 발판
+    const baseGeo = new THREE.BoxGeometry(0.68, 0.34, 0.56);
+    baseGeo.translate(0, 0.17, 0.04);
+
+    // 2) 두툼한 라운드 좌석 쿠션 (베벨 ExtrudeGeometry)
+    const cushShape = roundRect(0.84, 0.16, 0.06);
+    const cushionGeo = new THREE.ExtrudeGeometry(cushShape, {
+      depth: 0.66, bevelEnabled: true, bevelThickness: 0.055, bevelSize: 0.045, bevelSegments: 3,
+    });
+    cushionGeo.translate(0, 0.44, -0.35);
+
+    // 3) 인체공학적으로 뒤로 14도 젖혀진 둥근 등받이
+    const backShape = roundRect(0.86, 0.72, 0.09);
+    const backGeo = new THREE.ExtrudeGeometry(backShape, {
+      depth: 0.13, bevelEnabled: true, bevelThickness: 0.055, bevelSize: 0.05, bevelSegments: 3,
+    });
+    backGeo.rotateX(-0.22);
+    backGeo.translate(0, 0.86, 0.25);
+
+    // 4) 상단 독립 둥근 헤드레스트 베개 (스크린 반사광이 은은하게 얹히는 핵심 실루엣!)
+    const headShape = roundRect(0.76, 0.24, 0.10);
+    const headGeo = new THREE.ExtrudeGeometry(headShape, {
+      depth: 0.12, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.045, bevelSegments: 3,
+    });
+    headGeo.rotateX(-0.12);
+    headGeo.translate(0, 1.30, 0.33);
+
+    // 5) 와이드 측면 팔걸이 날개 패널 (좌·우 각 1개)
+    const armShape = roundRect(0.15, 0.54, 0.045);
+    const armGeo = new THREE.ExtrudeGeometry(armShape, {
+      depth: 0.74, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2,
+    });
+    armGeo.translate(0, 0.44, -0.34);
+
+    // 6) 팔걸이 앞쪽 컵홀더 링
+    const cupGeo = new THREE.CylinderGeometry(0.052, 0.046, 0.05, 12);
+    cupGeo.translate(0, 0.725, -0.22);
 
     this.seatFabricMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: tex.seatRough, roughness: 0.84, metalness: 0.03, envMapIntensity: 0.45,
+      color: 0xffffff,
+      map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: tex.seatRough, roughness: 0.80, metalness: 0.04, envMapIntensity: 0.45,
     });
+    this.seatArmMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1b20, roughness: 0.48, metalness: 0.22, envMapIntensity: 0.65,
+    });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.55, metalness: 0.42 });
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0x090a0c, roughness: 0.35, metalness: 0.65 });
+
     this.seatCushion = new THREE.InstancedMesh(cushionGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
     this.seatBack = new THREE.InstancedMesh(backGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
-    const baseMesh = new THREE.InstancedMesh(
-      baseGeo,
-      new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.6, metalness: 0.35 }),
-      THEATER_SEAT_COUNT,
-    );
-    this.seatArms = new THREE.InstancedMesh(armGeo, this.matAccentMetal, THEATER_SEAT_COUNT * 2);
+    this.seatHead = new THREE.InstancedMesh(headGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
+    const baseMesh = new THREE.InstancedMesh(baseGeo, baseMat, THEATER_SEAT_COUNT);
+    this.seatArms = new THREE.InstancedMesh(armGeo, this.seatArmMat, THEATER_SEAT_COUNT * 2);
+    const cupMesh = new THREE.InstancedMesh(cupGeo, cupMat, THEATER_SEAT_COUNT * 2);
 
     const m = new THREE.Matrix4();
     for (let i = 0; i < THEATER_SEAT_COUNT; i++) {
@@ -2198,13 +1949,19 @@ export class Theater {
       m.makeTranslation(s.x, s.y, s.z);
       this.seatCushion.setMatrixAt(i, m);
       this.seatBack.setMatrixAt(i, m);
+      this.seatHead.setMatrixAt(i, m);
       baseMesh.setMatrixAt(i, m);
-      m.makeTranslation(s.x - 0.32, s.y, s.z); this.seatArms.setMatrixAt(i * 2, m);
-      m.makeTranslation(s.x + 0.32, s.y, s.z); this.seatArms.setMatrixAt(i * 2 + 1, m);
+      m.makeTranslation(s.x - 0.52, s.y, s.z);
+      this.seatArms.setMatrixAt(i * 2, m);
+      cupMesh.setMatrixAt(i * 2, m);
+      m.makeTranslation(s.x + 0.52, s.y, s.z);
+      this.seatArms.setMatrixAt(i * 2 + 1, m);
+      cupMesh.setMatrixAt(i * 2 + 1, m);
     }
     this.seatCushion.computeBoundingSphere();
     this.seatBack.computeBoundingSphere();
-    scene.add(this.seatCushion, this.seatBack, baseMesh, this.seatArms);
+    this.seatHead.computeBoundingSphere();
+    scene.add(this.seatCushion, this.seatBack, this.seatHead, baseMesh, this.seatArms, cupMesh);
     this._paintSeats();
   }
 
@@ -2217,9 +1974,11 @@ export class Theater {
       else c.setHex(this.pal.seat).multiplyScalar(taken ? 0.45 : 1);
       this.seatCushion.setColorAt(i, c);
       this.seatBack.setColorAt(i, c);
+      if (this.seatHead) this.seatHead.setColorAt(i, c);
     }
     this.seatCushion.instanceColor.needsUpdate = true;
     this.seatBack.instanceColor.needsUpdate = true;
+    if (this.seatHead) this.seatHead.instanceColor.needsUpdate = true;
     this._paintCafeChairs();
   }
 
@@ -2234,30 +1993,35 @@ export class Theater {
     const tex = buildThemeTextures(pal, this.maxAniso);
     this.tex = tex;
 
+    const isCh = !!pal.chanel;
+    this.matCarpet.color.setHex(isCh ? 0xffffff : pal.carpet);
     this.matCarpet.map = tex.carpetMap;
     this.matCarpet.normalMap = tex.carpetNormal;
     this.matCarpet.roughnessMap = tex.carpetRough;
     this.matCarpet.needsUpdate = true;
 
+    this.matWall.color.setHex(isCh ? 0xffffff : pal.wall);
     this.matWall.map = tex.wallMap;
     this.matWall.normalMap = tex.wallNormal;
     this.matWall.roughnessMap = tex.wallRough;
     this.matWall.needsUpdate = true;
 
-    this.wallPanels.material.map = tex.wallMap;
-    this.wallPanels.material.normalMap = tex.wallNormal;
-    this.wallPanels.material.needsUpdate = true;
     this._paintWallPanels();
 
+    this.matCeil.color.setHex(isCh ? 0xffffff : 0xd8dce6);
     this.matCeil.map = tex.ceilMap;
     this.matCeil.normalMap = tex.ceilNormal;
+    this.matCeil.roughnessMap = tex.ceilRough || null;
     this.matCeil.needsUpdate = true;
 
+    this.matStage.color.setHex(isCh ? 0xffffff : pal.stage);
+    this.matStage.roughness = isCh ? 0.92 : 0.58;
     this.matStage.map = tex.stageMap;
     this.matStage.normalMap = tex.stageNormal;
     this.matStage.roughnessMap = tex.stageRough;
     this.matStage.needsUpdate = true;
 
+    this.matCurtain.color.setHex(isCh ? 0xffffff : pal.curtain);
     this.matCurtain.map = tex.curtainMap;
     this.matCurtain.normalMap = tex.curtainNormal;
     this.matCurtain.roughnessMap = tex.curtainRough;
@@ -2484,7 +2248,9 @@ export class Theater {
     this.hemi.intensity = 0.62 * on + 0.06 * d;
     this.dirLight.intensity = 0.42 * on + 0.03 * d;
     this.sconceLights.forEach((l) => { l.intensity = 42 * on; });
-    this.glow.intensity = 130 * on + 90 * d;
+    this.glow.intensity = 175 * on + 130 * d;
+    if (this.glowL) this.glowL.intensity = 75 * on + 55 * d;
+    if (this.glowR) this.glowR.intensity = 75 * on + 55 * d;
     for (const g of this.glowMats) g.m.color.copy(g.base).multiplyScalar(on + g.low * d);
     this.renderer.toneMappingExposure = 1.15 * on + 0.92 * d;
   }
@@ -2615,7 +2381,7 @@ export class Theater {
     const rect = this.o.canvas.getBoundingClientRect();
     this.ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.camera);
-    const targets = [this.seatCushion, this.seatBack, this.cafeChairShell, this.cafeChairCushion].filter(Boolean);
+    const targets = [this.seatCushion, this.seatBack, this.seatHead, this.cafeChairShell, this.cafeChairCushion].filter(Boolean);
     const hits = this.raycaster.intersectObjects(targets, false);
     for (const h of hits) {
       if (h.instanceId === undefined) continue;
@@ -2717,8 +2483,8 @@ export class Theater {
             const rowOff = r * SEAT_COLS;
             for (let c = 0; c < SEAT_COLS; c++) {
               const s = SEATS[rowOff + c];
-              if (Math.abs(s.x - nx) > 0.65 || Math.abs(s.z - nz) > 0.65) continue;
-              const dx = nx - s.x, dz = nz - (s.z + 0.04), d = Math.hypot(dx, dz), R = 0.36;
+              if (Math.abs(s.x - nx) > 0.95 || Math.abs(s.z - nz) > 0.95) continue;
+              const dx = nx - s.x, dz = nz - (s.z + 0.06), d = Math.hypot(dx, dz), R = 0.56;
               if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = s.x + dx * u; nz = s.z + 0.04 + (d > 1e-4 ? dz * u : R); }
             }
           }

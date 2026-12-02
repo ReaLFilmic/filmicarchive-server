@@ -34,8 +34,8 @@ from flask import Blueprint, Response, current_app, jsonify, request, stream_wit
 bp = Blueprint("watch", __name__)
 
 # ── 극장 규격 (클라이언트 theater.js 의 좌석 배치와 같아야 합니다) ──
-SEAT_ROWS = 30
-SEAT_COLS = 40
+SEAT_ROWS = 16
+SEAT_COLS = 18
 THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
@@ -1487,7 +1487,7 @@ def _a_seatall(room, m, b):
     taken = set(room.seat_map())
     free = [s for s in range(THEATER_SEAT_COUNT) if s not in taken]
     # IMAX 명당 구역(13열 중앙 부근)부터 먼저 채우도록 정렬
-    free.sort(key=lambda s: (abs((s // SEAT_COLS) - 12), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
+    free.sort(key=lambda s: (abs((s // SEAT_COLS) - 7), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
     for mem in room.members.values():
         if mem.seat < 0 and free:
             mem.seat = free.pop(0)
