@@ -178,8 +178,19 @@ def theater_table():
         if not code or not isinstance(art, str) or not _ART_RE.match(art):
             continue
         p = pc.get(code, {})
-        lat = c.get("latitude") if c.get("latitude") is not None else p.get("lat")
-        lng = c.get("longitude") if c.get("longitude") is not None else p.get("lng")
+        def _coord(*vals):
+            for v in vals:
+                if v is None or v == "":
+                    continue
+                try:
+                    fv = float(v)
+                    if fv != 0.0:
+                        return fv
+                except (TypeError, ValueError):
+                    pass
+            return None
+        lat = _coord(c.get("latitude"), c.get("lat"), p.get("lat"), p.get("latitude"))
+        lng = _coord(c.get("longitude"), c.get("lng"), c.get("lon"), p.get("lng"), p.get("longitude"), p.get("lon"))
         table[code] = {
             "code": code,
             "name": c.get("cinema_name") or p.get("name") or code,

@@ -16475,6 +16475,7 @@ window.addEventListener("message", function (e) {
       <button type="button" class="tinyb" id="pickToggle" aria-expanded="false">지역 고르기</button>
     </div>
     <div class="chips" id="pickChips"></div>
+    <p class="tnote" id="pickStatus" hidden style="margin-top:8px"></p>
     <div class="pickbody" id="pickBody" hidden>
       <div class="pf" id="pickRegions" role="group" aria-label="지역"></div>
       <div class="pf" id="pickDistricts" role="group" aria-label="구" hidden></div>
@@ -16603,11 +16604,20 @@ window.addEventListener("message", function (e) {
   }
   function say(m) { var l = $("live"); if (l) l.textContent = m || ""; }
   function syncNote(t) { var el = $("syncLog"); if (el) el.innerHTML = t || ""; }
+  function setStatus(t, bad) {
+    var st = $("pickStatus");
+    if (!st) return;
+    st.className = "tnote" + (bad ? " bad" : "");
+    st.innerHTML = t || "";
+    st.hidden = !t;
+  }
   function pickMsg(t, bad) {
     var el = $("pickNote");
-    if (!el) return;
-    el.className = "tnote" + (bad ? " bad" : "");
-    el.innerHTML = t || "";
+    if (el) {
+      el.className = "tnote" + (bad ? " bad" : "");
+      el.innerHTML = t || "";
+    }
+    if ($("pickBody") && $("pickBody").hidden) setStatus(t, bad);
   }
   function hhmm(m) {
     var h = Math.floor(m / 60), n = m % 60;
@@ -17150,51 +17160,66 @@ window.addEventListener("message", function (e) {
 
   $("pickToggle").addEventListener("click", function () { openPick($("pickBody").hidden); });
 
+  function requestLocation() {
+    var parentApp = getParentApp();
+    if (parentApp && typeof parentApp.getLocation === "function") {
+      return parentApp.getLocation();
+    }
+    return new Promise(function (resolve, reject) {
+      var geo = null;
+      try { geo = (window.parent && window.parent.navigator && window.parent.navigator.geolocation) || navigator.geolocation; }
+      catch (e) { geo = navigator.geolocation; }
+      if (!geo) { reject(new Error("이 브라우저에서는 위치 기능을 지원하지 않습니다.")); return; }
+      geo.getCurrentPosition(
+        function (pos) { resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
+        function (err) {
+          reject(new Error(err && err.code === 1
+            ? "위치 권한이 거부되었습니다. 브라우저 설정에서 위치 허용을 켜 주세요."
+            : "현재 위치를 가져오지 못했습니다. 기기 위치(GPS)를 켜고 다시 시도해 주세요."));
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      );
+    });
+  }
+
   $("pickNear").addEventListener("click", function () {
     var btn = this;
-    if (!navigator.geolocation) {
-      pickMsg("이 브라우저에서는 위치 기능을 지원하지 않습니다.", true);
-      return;
-    }
     btn.disabled = true;
     var oldTxt = btn.textContent;
     btn.textContent = "📍 위치 확인 중…";
-    navigator.geolocation.getCurrentPosition(function (pos) {
-      var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      loadTheaters().then(function (data) {
-        var withDist = (data.theaters || []).filter(function (t) {
-          return t.lat != null && t.lng != null && isFinite(+t.lat) && isFinite(+t.lng);
-        }).map(function (t) {
-          return { t: t, km: distKm(me, { lat: +t.lat, lng: +t.lng }) };
-        }).sort(function (a, b) { return a.km - b.km; });
+    setStatus("현재 위치를 확인하는 중… (브라우저 위치 권한 팝업이 뜨면 허용을 눌러 주세요)", false);
 
-        var near = withDist.filter(function (x) { return x.km <= 6; }).slice(0, 6);
-        if (near.length < 3) near = withDist.slice(0, 5);
-        if (!near.length) throw new Error("주변 극장 좌표 정보가 없습니다");
+    Promise.all([requestLocation(), loadTheaters()]).then(function (pair) {
+      var me = pair[0], data = pair[1];
+      var withDist = (data.theaters || []).filter(function (t) {
+        var la = parseFloat(t.lat), ln = parseFloat(t.lng);
+        return isFinite(la) && isFinite(ln) && la > 32 && la < 39.5 && ln > 124 && ln < 132;
+      }).map(function (t) {
+        return { t: t, km: distKm(me, { lat: parseFloat(t.lat), lng: parseFloat(t.lng) }) };
+      }).sort(function (a, b) { return a.km - b.km; });
 
-        SEL = near.map(function (x) {
-          var t = x.t;
-          return { code: t.code, name: t.name, region: t.region, district: t.district,
-                   brand: t.brand, lat: t.lat, lng: t.lng };
-        });
-        PK.region = ""; PK.district = "";
-        saveSel(); saveArea();
-        openPick(false);
-        renderPick(); renderFilters(); renderPickList();
-        var summary = near.slice(0, 3).map(function (x) { return x.t.name + "(" + x.km.toFixed(1) + "km)"; }).join(", ");
-        pickMsg("내 주변 가까운 극장 " + near.length + "곳: " + esc(summary));
-        syncNation();
-      }).catch(function (err) {
-        pickMsg("주변 극장을 찾지 못했습니다 — " + esc(err && err.message || "오류"), true);
-      }).then(function () {
-        btn.disabled = false; btn.textContent = oldTxt;
+      var near = withDist.filter(function (x) { return x.km <= 7; }).slice(0, 6);
+      if (near.length < 3) near = withDist.slice(0, 5);
+      if (!near.length) throw new Error("좌표가 등록된 극장 데이터를 찾지 못했습니다.");
+
+      SEL = near.map(function (x) {
+        var t = x.t;
+        return { code: t.code, name: t.name, region: t.region, district: t.district,
+                 brand: t.brand, lat: t.lat, lng: t.lng };
       });
-    }, function (err) {
-      btn.disabled = false; btn.textContent = oldTxt;
-      pickMsg(err && err.code === 1
-        ? "위치 권한이 거부되었습니다. 브라우저 설정에서 위치 허용을 켜 주세요."
-        : "현재 위치를 가져오지 못했습니다. 다시 시도해 주세요.", true);
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 180000 });
+      PK.region = ""; PK.district = "";
+      saveSel(); saveArea();
+      openPick(false);
+      renderPick(); renderFilters(); renderPickList();
+      var summary = near.slice(0, 3).map(function (x) { return x.t.name + " (" + x.km.toFixed(1) + "km)"; }).join(" · ");
+      setStatus("📍 내 주변 가까운 극장 " + near.length + "곳: " + esc(summary), false);
+      syncNation();
+    }).catch(function (err) {
+      setStatus("📍 " + esc((err && err.message) || "주변 극장을 찾지 못했습니다."), true);
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = oldTxt;
+    });
   });
 
   $("pickRegions").addEventListener("click", function (e) {
@@ -21231,6 +21256,44 @@ function film(id) { return FILM_BY_ID[id]; }
     return NOW_PLAYING_PROM;
   };
 
+  /* iframe(srcdoc) 안에서는 모바일 브라우저가 geolocation 을 막는 경우가 많으므로
+     실제 HTTPS 출처를 가진 최상위 부모 창에서 위치를 요청합니다. */
+  APP.getLocation = function () {
+    return new Promise(function (resolve, reject) {
+      if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        reject(new Error("HTTPS 보안 주소에서만 현재 위치를 읽을 수 있습니다."));
+        return;
+      }
+      if (!navigator.geolocation) {
+        reject(new Error("이 브라우저에서는 위치 기능을 지원하지 않습니다."));
+        return;
+      }
+      function ask(highAcc, timeoutMs, retryOnFail) {
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy || 0 });
+          },
+          function (err) {
+            if (err && err.code === 1) {
+              reject(new Error("위치 권한이 거부되었습니다. 주소창 자물쇠/설정에서 위치 허용을 켜 주세요."));
+              return;
+            }
+            if (retryOnFail) {
+              ask(true, 15000, false);
+              return;
+            }
+            var msg = (err && err.code === 3)
+              ? "위치 확인 시간이 초과되었습니다. GPS(위치 서비스)가 켜져 있는지 확인해 주세요."
+              : "현재 위치를 가져오지 못했습니다. 기기 위치 서비스(GPS)를 켜고 다시 시도해 주세요.";
+            reject(new Error(msg));
+          },
+          { enableHighAccuracy: highAcc, timeout: timeoutMs, maximumAge: highAcc ? 60000 : 300000 }
+        );
+      }
+      ask(false, 8000, true);
+    });
+  };
+
   /* 감독 이름만 가볍게 가져옵니다. 상세 전체를 받으면 목록이 느려집니다. */
   APP.director = function (tmdbId) {
     var key = ($("key").value || "").replace(/\s+/g, "");
@@ -22741,6 +22804,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var f = document.createElement("iframe");
     f.title = k;
     f.setAttribute("data-k", k);
+    f.setAttribute("allow", "geolocation");
     f.srcdoc = doc;
     f.addEventListener("load", function () { tellMode(f); });
     frame.appendChild(f);
