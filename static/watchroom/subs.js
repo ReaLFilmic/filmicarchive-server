@@ -50,6 +50,8 @@ function cleanMarkup(s) {
     .trim();
 }
 
+export function finishCues(cues) { return finish(cues); }
+
 function finish(cues) {
   const out = [];
   for (const c of cues) {
@@ -123,6 +125,23 @@ function assTime(s) {
   return +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / (m[4].length === 3 ? 1000 : 100);
 }
 
+/* ASS 대사 한 줄의 글(Text 칸)을 화면에 낼 글로. mkv 안 ASS 자막도 같은 함수를 씁니다. */
+export function assCleanText(t) {
+  if (/\{[^}]*\\p[1-9]/.test(t)) return "";                // 그림 그리기 명령은 건너뜁니다
+  t = t.replace(/\{[^}]*\}/g, (blk) => {
+    let o = "";
+    if (/\\i1/.test(blk)) o += "{i}";
+    if (/\\i0/.test(blk)) o += "{/i}";
+    return o;
+  }).replace(/\\N/g, "\n").replace(/\\n/g, "\n").replace(/\\h/g, " ");
+  return cleanMarkup(t);
+}
+
+/* SRT · VTT 한 칸의 글을 화면에 낼 글로 (mkv 안 SRT/WebVTT 도 같은 함수를 씁니다) */
+export function cleanSubText(raw) {
+  return cleanMarkup(unent(String(raw).replace(/<\d+:\d+(?::\d+)?[.,]\d+>/g, "")));
+}
+
 function parseAss(text) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   let inEvents = false, fmt = null;
@@ -150,15 +169,9 @@ function parseAss(text) {
     vals.push(rest);
     const get = (name) => vals[f.indexOf(name)];
     const s = assTime(get("start") || ""), e = assTime(get("end") || "");
-    let t = get("text") || "";
-    if (!(s >= 0) || !(e >= 0) || /\{[^}]*\\p[1-9]/.test(t)) continue;   // 그림 그리기 명령은 건너뜁니다
-    t = t.replace(/\{[^}]*\}/g, (blk) => {
-      let o = "";
-      if (/\\i1/.test(blk)) o += "{i}";
-      if (/\\i0/.test(blk)) o += "{/i}";
-      return o;
-    }).replace(/\\N/g, "\n").replace(/\\n/g, "\n").replace(/\\h/g, " ");
-    cues.push([s, e, cleanMarkup(t)]);
+    if (!(s >= 0) || !(e >= 0)) continue;
+    const t = assCleanText(get("text") || "");
+    if (t) cues.push([s, e, t]);
   }
   return finish(cues);
 }

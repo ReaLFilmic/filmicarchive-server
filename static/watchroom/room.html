@@ -107,6 +107,7 @@
       <li>파일은 <b>서버에 올라가지 않아요.</b> 내 컴퓨터에서 바로 재생되고, 재생 위치만 서로 맞춰요.</li>
       <li>같이 보는 사람도 <b>같은 파일</b>을 각자 골라야 해요. (파일 크기로 같은 파일인지 확인해요)</li>
       <li>mkv 는 Chrome · Edge 에서 H.264/AAC 파일이 가장 잘 돼요. HEVC · AC3 · DTS 는 안 나올 수 있어요.</li>
+      <li>mkv 안에 글자 자막(SRT · ASS)이 들어 있으면 <b>자막 탭</b>에서 바로 불러올 수 있어요.</li>
     </ul>
     <p class="err" id="fileErr"></p>
   </section>
@@ -117,6 +118,12 @@
       <b>자막 파일 고르기</b>
       <span>srt · smi · vtt · ass · ssa (한글 인코딩 자동 인식)</span>
     </label>
+    <div id="mkvBox" hidden>
+      <h3>mkv 안에 들어 있는 자막</h3>
+      <div class="row"><select id="mkvTrack" aria-label="내장 자막 고르기"></select><button class="chip gold" id="mkvLoad">불러오기</button></div>
+      <div class="mkvbar" id="mkvBar" hidden><i></i></div>
+      <p class="sub" id="mkvNote"></p>
+    </div>
     <label class="chk"><input type="checkbox" id="subShare" checked> 방 모두에게 공유 <small id="subShareNote"></small></label>
     <div class="row between">
       <span id="subName" class="sub">불러온 자막 없음</span>

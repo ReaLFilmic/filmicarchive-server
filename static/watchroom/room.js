@@ -5,6 +5,7 @@ import { Theater, AVATAR_COLORS, SEAT_COLS, seatPose } from "/watchroom/theater.
 import { Net } from "/watchroom/net.js";
 import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
+import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -135,6 +136,7 @@ async function applyMedia(media, play) {
     setScreenMode("none");
     idle("온라인 시네마", canControl() ? "아래 「영상 열기」로 유튜브 링크나 파일을 골라 주세요" : "방장이 영상을 고르면 시작돼요");
     updatePlayerUi();
+    syncMkvProbe();
     return;
   }
 
@@ -164,6 +166,7 @@ async function applyMedia(media, play) {
   engine.setTarget(S.play);
   theater && theater.setPlaying(true);
   updatePlayerUi();
+  syncMkvProbe();
 }
 
 function askForFile(media) {
@@ -178,6 +181,7 @@ function useFileForMedia(file) {
   const same = file.size === m.size;
   const go = () => {
     S.localFile = { file, v: m.v };
+    syncMkvProbe();
     $("idleTitle").textContent = "불러오는 중…";
     vp.loadFile(file);
     engine.attach(vp); player = vp;
@@ -214,6 +218,7 @@ async function openFileAsNew(file) {
     return;
   }
   S.localFile = { file, v: null };
+  syncMkvProbe();
   const r = await net.act("load", { kind: "file", name: file.name, size: file.size, duration: ok === "timeout" ? 0 : ok.dur });
   if (r.ok) $("openDlg").close();
 }
@@ -243,6 +248,82 @@ function setSubFromCues(cues, name, shareToRoom) {
     });
   }
 }
+
+/* ── mkv 안 자막 ──
+   mkv 를 열면 먼저 트랙 목록만 가볍게 훑습니다(앞 8MB 만 읽음). 불러오기를 누르면 그때 파일 전체를 한 번 읽어
+   글자 자막 트랙을 모두 꺼내 두고, 트랙을 바꿔 고를 땐 다시 읽지 않습니다. 파일은 서버로 가지 않습니다. */
+const MKV_RE = /\.(mkv|webm|mka)$/i;
+const mkv = { file: null, tracks: [], full: false, busy: false, abort: null };
+
+function syncMkvProbe() {
+  const f = S.localFile ? S.localFile.file : null;
+  if (f !== mkv.file) probeMkvSubs(f);
+}
+
+async function probeMkvSubs(file) {
+  if (mkv.abort) mkv.abort.abort();
+  mkv.file = file; mkv.tracks = []; mkv.full = false; mkv.busy = false; mkv.abort = null;
+  paintMkvBox();
+  if (!file || !MKV_RE.test(file.name)) return;
+  let r;
+  try { r = await scanMkv(file, { listOnly: true }); } catch (e) { return; }
+  if (mkv.file !== file) return;                       // 그 사이 다른 파일로 바뀜
+  mkv.tracks = r.tracks;
+  paintMkvBox();
+  const n = r.tracks.filter((t) => t.supported).length;
+  if (n) toast(`mkv 안에 자막 ${n}개가 있어요 — 「영상 · 자막」의 자막 탭에서 불러올 수 있어요`, 7000);
+  else if (r.tracks.length) toast("이 mkv 의 자막은 그림 자막(PGS 등)이라 읽을 수 없어요. 자막 파일(srt · smi · ass)을 쓰세요", 7000);
+}
+
+function paintMkvBox() {
+  const ts = mkv.tracks;
+  $("mkvBox").hidden = !ts.length;
+  if (!ts.length) { $("mkvTrack").textContent = ""; return; }
+  const sel = $("mkvTrack");
+  const prev = sel.value;
+  sel.textContent = "";
+  for (const t of ts) {
+    const o = document.createElement("option");
+    o.value = String(t.number); o.textContent = trackLabel(t); o.disabled = !t.supported;
+    sel.appendChild(o);
+  }
+  const pick = ts.find((t) => t.supported && /^(kor|ko)/i.test(t.lang)) || ts.find((t) => t.supported && t.isDefault) || ts.find((t) => t.supported);
+  const keep = ts.find((t) => String(t.number) === prev && t.supported);
+  sel.value = keep ? prev : pick ? String(pick.number) : "";
+  sel.disabled = mkv.busy || !pick;
+  $("mkvLoad").disabled = !pick;
+  $("mkvLoad").textContent = mkv.busy ? "취소" : "불러오기";
+  if (!mkv.busy) $("mkvNote").textContent = pick ? (mkv.full ? "" : "처음 불러올 때 파일 전체를 한 번 읽어요 (큰 파일은 잠시 걸려요).") : "그림 자막(PGS · VobSub)뿐이라 읽을 수 없어요. 자막 파일(srt · smi · ass)을 쓰세요.";
+}
+
+$("mkvLoad").onclick = async () => {
+  if (mkv.busy) { mkv.abort && mkv.abort.abort(); return; }
+  const file = mkv.file;
+  if (!file) return;
+  const num = +$("mkvTrack").value;
+  try {
+    if (!mkv.full) {
+      mkv.busy = true; mkv.abort = new AbortController();
+      paintMkvBox();
+      $("mkvBar").hidden = false; $("mkvBar").firstElementChild.style.width = "0%";
+      $("mkvNote").textContent = "자막을 찾는 중…";
+      const r = await scanMkv(file, { signal: mkv.abort.signal, onProgress: (p) => { $("mkvBar").firstElementChild.style.width = Math.round(p * 100) + "%"; } });
+      if (mkv.file !== file) return;
+      mkv.tracks = r.tracks; mkv.full = true;
+    }
+    const t = mkv.tracks.find((x) => x.number === num);
+    if (!t || !t.cues.length) { $("mkvNote").textContent = "이 트랙에서 읽은 자막 줄이 없어요."; return; }
+    setSubFromCues(t.cues, "mkv · " + trackName(t), $("subShare").checked);
+    toast(`mkv 자막 ${t.cues.length}줄을 불러왔어요`);
+    $("mkvNote").textContent = "";
+  } catch (e) {
+    if (mkv.file !== file) return;                      // 다른 파일로 바뀐 뒤의 취소·오류는 새 화면에 쓰지 않습니다
+    if (e && e.name === "AbortError") $("mkvNote").textContent = "취소했어요.";
+    else $("mkvNote").textContent = "mkv 에서 자막을 읽지 못했어요: " + (e && e.message ? e.message : "알 수 없는 오류");
+  } finally {
+    if (mkv.file === file) { mkv.busy = false; mkv.abort = null; $("mkvBar").hidden = true; paintMkvBox(); }
+  }
+};
 
 async function loadSubFile(file) {
   $("subErr").textContent = "";
@@ -412,7 +493,10 @@ async function submitLink() {
   const yt = parseYouTube(raw);
   let body;
   if (yt) body = { kind: "youtube", id: yt.id, start: yt.start };
-  else if (/^https?:\/\//i.test(raw)) {
+  else if (/^https?:\/\/(drive|docs)\.google\.com\//i.test(raw)) {
+    $("linkErr").textContent = "구글 드라이브 링크는 재생 위치를 맞출 수 없어서 쓸 수 없어요. 파일을 내려받아 「내 파일」 탭에서 같이 고르거나, 유튜브(일부 공개·미등록)로 올려 주세요.";
+    return;
+  } else if (/^https?:\/\//i.test(raw)) {
     if (location.protocol === "https:" && raw.startsWith("http://")) { $("linkErr").textContent = "https:// 주소만 쓸 수 있어요 (이 사이트가 https 라서 http 영상은 막혀요)"; return; }
     body = { kind: "url", url: raw };
   } else { $("linkErr").textContent = "유튜브 링크나 http(s) 영상 주소를 넣어 주세요"; return; }
@@ -615,7 +699,8 @@ net.on("chat", (d) => {
   if (a) a.say(d.text);
 });
 net.on("react", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.react(d.emoji); });
-net.on("media", (d) => { applyMedia(d.media, d.play); S.shared = null; paintSubUi(); });
+let mediaEvents = 0;     // 서버가 보낸 영상 변경 횟수 — 입장 때 찍어 둔 낡은 스냅샷이 새 영상을 덮지 않게 비교합니다
+net.on("media", (d) => { mediaEvents++; applyMedia(d.media, d.play); S.shared = null; paintSubUi(); });
 net.on("play", (d) => {
   S.play = d.play;
   S.endedSent = d.mode === "ended";
@@ -718,7 +803,11 @@ async function enter() {
     const mine = snap.members.find((m) => m.uid === net.uid);
     theater.setMe(mine.x, mine.z, 0);
     net.connect();
-    net.syncClock(5).then(() => { if (snap.media) applyMedia(snap.media, snap.play); else applyMedia(null); });
+    const ev0 = mediaEvents;
+    net.syncClock(5).then(() => {
+      if (mediaEvents !== ev0) return;        // 시계를 맞추는 동안 누가 영상을 열었다면 그쪽이 더 새 것입니다
+      if (snap.media) applyMedia(snap.media, snap.play); else applyMedia(null);
+    });
     setInterval(() => net.syncClock(2), 30000);
     if (snap.sub) fetchSharedSub(snap.sub);
     $("entry").hidden = true;
