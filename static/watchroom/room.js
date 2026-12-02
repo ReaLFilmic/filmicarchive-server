@@ -100,10 +100,13 @@ function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 
 }
 function idle(title, sub) {
   const isImax = (theater && theater.themeKey === "imax") || S.theme === "imax";
-  $("idleTitle").textContent = isImax && title === "온라인 시네마" ? "IMAX GT" : title;
-  $("idleSub").textContent = isImax && title === "온라인 시네마"
-    ? "IMAX GT관 · 1.43:1 · 1,200석 — 아래 「영상 열기」로 유튜브 링크나 파일을 열어 보세요"
-    : sub;
+  if (isImax && title === "온라인 시네마") {
+    $("idleTitle").textContent = "IMAX GT";
+    $("idleSub").textContent = "";
+  } else {
+    $("idleTitle").textContent = title;
+    $("idleSub").textContent = sub;
+  }
   screenEl.classList.remove("playing");
 }
 
@@ -516,7 +519,7 @@ function paintPeople() {
     if (m.uid === S.host) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방장"; li.appendChild(t); }
     if (m.seat >= 0) {
       const s = document.createElement("span"); s.className = "seat"; const p = seatPose(m.seat);
-      s.textContent = p.zone === "lounge" ? `카페 ${p.row + 1}번 테이블` : `${p.row + 1}줄 ${p.col + 1}번`;
+      s.textContent = p.zone === "lounge" ? (p.row === 0 ? "카페 메인 테이블" : `카페 ${p.row}번 테이블`) : `${p.row + 1}줄 ${p.col + 1}번`;
       li.appendChild(s);
     } else if (m.zone === "lounge") {
       const s = document.createElement("span"); s.className = "seat";
@@ -974,7 +977,7 @@ function paintHint(hoverSeat = -1) {
   if (hoverSeat >= 0) {
     const p = seatPose(hoverSeat);
     $("hint").textContent = p.zone === "lounge"
-      ? `클릭해서 카페 테이블 앉기 — ${p.row + 1}번 테이블 ${p.col + 1}석`
+      ? (p.row === 0 ? `클릭해서 우드 커뮤니티 테이블 앉기 — ${p.col + 1}번 자리` : `클릭해서 카페 테이블 앉기 — ${p.row}번 테이블 ${p.col + 1}석`)
       : `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`;
     return;
   }
@@ -985,7 +988,7 @@ function paintHint(hoverSeat = -1) {
     return;
   }
   if (seated) { $("hint").textContent = "드래그로 둘러보기 · 더블클릭 FPS 시야 · F 화면 맞추기 · E 일어나기"; return; }
-  $("hint").textContent = "WASD 이동 · Space 점프 · 뒤쪽 출입문(카페 보이스 라운지) · 빈 좌석 눌러 앉기";
+  $("hint").textContent = "WASD 이동 · Space 점프 · 뒤쪽 출입문(카페 라운지) · 빈 좌석 눌러 앉기";
 }
 
 /* ── 키보드 ── */
@@ -1187,6 +1190,8 @@ async function boot() {
   });
   const q = store.get("wr_q", null);
   if (q) theater.setQuality(q);
+  S.theme = info.theme || "classic";
+  idle("온라인 시네마", "곧 상영이 시작돼요");
   theater.setMe(0, 26.6, 0);
   theater.start();
   window.__theater = theater;
