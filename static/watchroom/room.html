@@ -37,6 +37,8 @@
       <span id="roomMeta"></span>
     </div>
     <button id="btnPeople" class="chip" title="사람들 보기">👥 <span id="peopleCount">0</span></button>
+    <button id="btnZone" class="chip" title="카페 라운지 나가기 / 상영관 들어가기">☕ 카페 라운지</button>
+    <button id="btnVoice" class="chip" title="카페 라운지 보이스 마이크 (V)">🎤 보이스</button>
     <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">🎨 스타일</button>
     <button id="btnInvite" class="chip" title="초대 링크 복사">🔗 초대</button>
     <button id="btnSettings" class="ib" title="설정" aria-label="설정">⚙</button>
@@ -44,6 +46,13 @@
   </header>
 
   <div id="subs" aria-live="off"></div>
+  <div id="voiceBar" hidden>
+    <span class="vdot" id="voiceDot"></span>
+    <span id="voiceText">카페 라운지 보이스</span>
+    <span id="voiceSpeakers" class="vspeakers"></span>
+    <button id="vMicBtn" class="chip">🎤 마이크 켜기 (V)</button>
+    <input id="vVol" type="range" min="0" max="100" value="100" aria-label="보이스 음량" title="보이스 음량">
+  </div>
   <div id="hint" class="fade"></div>
   <div id="toast" role="status"></div>
   <div id="floats"></div>
@@ -168,11 +177,14 @@
     <select id="setLights"><option value="1">끄기 (영화관처럼)</option><option value="0">켜 두기</option></select></div>
   <div class="row between"><span>이름 표시</span>
     <select id="setTags"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
+  <div class="row between"><span>마이크 장치 (이어폰·헤드셋)</span>
+    <select id="setMic"><option value="">기본 마이크</option></select></div>
   <h3>조작법</h3>
   <ul class="notes">
     <li><b>이동 · 점프</b> W A S D / 방향키 (Shift 달리기) · Space 점프 · 모바일은 왼쪽 아래 조이스틱</li>
     <li><b>둘러보기</b> 마우스 끌기 · 화면 더블클릭 FPS 시야 조작(ESC 해제) · 휠로 확대</li>
     <li><b>앉기</b> 빈 좌석 클릭(탭) 또는 가까이 가서 E &nbsp;<b>일어나기</b> E</li>
+    <li><b>카페 보이스</b> 뒤쪽 출입문(CAFE LOUNGE)으로 나가거나 상단 「☕ 카페 라운지」 클릭 → <b>V</b> 마이크 켜기/끄기</li>
     <li><b>F</b> 화면 맞추기 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
   </ul>
 </dialog>

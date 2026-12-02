@@ -1,7 +1,8 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, seatPose } from "/watchroom/theater.js";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js";
+import { VoiceChat } from "/watchroom/voice.js";
 import { Net } from "/watchroom/net.js";
 import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
@@ -86,6 +87,7 @@ const engine = new SyncEngine(() => net.serverNow());
 const lp = new LivePlayer($("live"), () => ({ pos: engine.target ? engine.expected() : 0, playing: !!(engine.target && engine.target.playing) }));
 const live = new LiveShare(net);
 const stream = new FileStream(net);
+const voice = new VoiceChat(net);
 yp.setCaptions(S.ytCC);
 let player = null;                                 // 지금 쓰는 플레이어(vp 또는 yp)
 let theater = null;
@@ -97,8 +99,11 @@ function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 
   if (theater) theater.setVideoScreen(mode === "video" ? $("vid") : mode === "live" ? $("live") : null);
 }
 function idle(title, sub) {
-  $("idleTitle").textContent = title;
-  $("idleSub").textContent = sub;
+  const isImax = (theater && theater.themeKey === "imax") || S.theme === "imax";
+  $("idleTitle").textContent = isImax && title === "온라인 시네마" ? "IMAX GT" : title;
+  $("idleSub").textContent = isImax && title === "온라인 시네마"
+    ? "IMAX GT관 · 1.43:1 · 1,200석 — 아래 「영상 열기」로 유튜브 링크나 파일을 열어 보세요"
+    : sub;
   screenEl.classList.remove("playing");
 }
 
@@ -509,7 +514,15 @@ function paintPeople() {
     const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = m.name + (S.me && m.uid === S.me.uid ? " (나)" : "");
     li.append(dot, nm);
     if (m.uid === S.host) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방장"; li.appendChild(t); }
-    if (m.seat >= 0) { const s = document.createElement("span"); s.className = "seat"; const p = seatPose(m.seat); s.textContent = `${p.row + 1}줄 ${p.col + 1}번`; li.appendChild(s); }
+    if (m.seat >= 0) {
+      const s = document.createElement("span"); s.className = "seat"; const p = seatPose(m.seat);
+      s.textContent = p.zone === "lounge" ? `카페 ${p.row + 1}번 테이블` : `${p.row + 1}줄 ${p.col + 1}번`;
+      li.appendChild(s);
+    } else if (m.zone === "lounge") {
+      const s = document.createElement("span"); s.className = "seat";
+      s.textContent = m.mic ? "☕ 라운지 · 🎤" : "☕ 라운지";
+      li.appendChild(s);
+    }
     if (isHost() && S.me && m.uid !== S.me.uid) {
       const b1 = document.createElement("button"); b1.className = "chip"; b1.textContent = "방장 넘기기";
       b1.onclick = () => { if (confirm(`${m.name} 님에게 방장을 넘길까요?`)) net.act("transfer", { uid: m.uid }); };
@@ -620,9 +633,11 @@ $("pFocus").onclick = () => theater && theater.focusScreen();
 
 let vol = +store.get("wr_vol", "80");
 function applyVolume() {
-  vp.setVolume(vol / 100); yp.setVolume(vol / 100); lp.setVolume(vol / 100); live.setMonitorVolume(vol / 100);
+  const inLounge = !!(theater && theater.zone === "lounge");
+  const eff = inLounge ? 0 : vol / 100;
+  vp.setVolume(eff); yp.setVolume(eff); lp.setVolume(eff); live.setMonitorVolume(eff);
   $("pVol").value = vol; setRange($("pVol"), vol);
-  $("pVolBtn").textContent = vol === 0 ? "🔇" : vol < 50 ? "🔉" : "🔊";
+  $("pVolBtn").textContent = inLounge ? "☕" : (vol === 0 ? "🔇" : vol < 50 ? "🔉" : "🔊");
 }
 $("pVol").oninput = (e) => { vol = +e.target.value; store.set("wr_vol", vol); applyVolume(); };
 $("pVolBtn").onclick = () => { vol = vol === 0 ? 80 : 0; store.set("wr_vol", vol); applyVolume(); };
@@ -756,6 +771,7 @@ function paintStyleGrid() {
       if (r.ok) {
         S.theme = key;
         theater && theater.setTheme(key);
+        if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 열기」로 유튜브 링크나 파일을 골라 주세요" : "방장이 영상을 고르면 시작돼요");
         paintStyleGrid();
         toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
       } else {
@@ -767,13 +783,122 @@ function paintStyleGrid() {
   const note = $("styleNote");
   if (note) note.textContent = ok ? "누르면 방 안 모든 사람의 극장 인테리어가 즉시 바뀌어요." : "방장만 극장 스타일을 바꿀 수 있어요.";
 }
+async function refreshMicList() {
+  const sel = $("setMic");
+  if (!sel) return;
+  const devs = await voice.listMics();
+  const cur = voice.deviceId || "";
+  sel.textContent = "";
+  const def = document.createElement("option");
+  def.value = ""; def.textContent = "기본 마이크 (이어폰 자동)";
+  sel.appendChild(def);
+  devs.forEach((d, idx) => {
+    const opt = document.createElement("option");
+    opt.value = d.deviceId;
+    opt.textContent = d.label || `마이크 ${idx + 1}`;
+    sel.appendChild(opt);
+  });
+  sel.value = cur;
+}
 function openSettings() {
   $("setQ").value = theater ? theater.quality : "high";
   paintStyleGrid();
+  refreshMicList();
   $("setDlg").showModal();
 }
 $("btnSettings").onclick = openSettings;
 $("btnStyle").onclick = openSettings;
+$("setMic").onchange = async (e) => {
+  try {
+    await voice.setDevice(e.target.value);
+    toast("마이크 장치를 변경했어요");
+  } catch (err) {
+    toast(err.message || "마이크를 바꾸지 못했어요");
+  }
+};
+
+/* ── 카페 라운지 & 보이스 대화 ── */
+const speakingUids = new Set();
+function paintVoiceUi() {
+  const inLounge = !!(theater && theater.zone === "lounge");
+  const st = voice.status();
+  const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
+  if (bz) {
+    bz.textContent = inLounge ? "🎬 상영관으로" : "☕ 카페 라운지";
+    bz.classList.toggle("in-lounge", inLounge);
+  }
+  if (bv) {
+    bv.classList.toggle("on", inLounge && st.micOn);
+    bv.textContent = inLounge ? (st.micOn ? "🎤 마이크 켜짐" : "🎤 마이크 끄짐") : "🎤 보이스";
+  }
+  if (vb) vb.hidden = !inLounge;
+  if (vm) {
+    vm.classList.toggle("on", st.micOn);
+    vm.textContent = st.micOn ? "🎤 음소거 (V)" : "🎤 마이크 켜기 (V)";
+  }
+  const dot = $("voiceDot");
+  if (dot) dot.classList.toggle("live", st.micOn || st.peers > 0);
+  const vt = $("voiceText");
+  if (vt) {
+    vt.textContent = st.peers > 0
+      ? `카페 라운지 보이스 · ${st.peers + 1}명 참여 중`
+      : "카페 라운지 보이스 · 혼자 있음 (친구가 나오면 대화 가능)";
+  }
+  const sp = $("voiceSpeakers");
+  if (sp) {
+    sp.textContent = "";
+    speakingUids.forEach((uid) => {
+      const m = S.members.get(uid);
+      if (!m) return;
+      const b = document.createElement("b");
+      b.textContent = "🔊 " + m.name;
+      sp.appendChild(b);
+    });
+  }
+}
+
+async function toggleZone() {
+  if (!theater || !S.joined) return;
+  if (theater.me.seat >= 0) await standUp();
+  const p = theater.zone === "lounge" ? theater.goToTheater() : theater.goToLounge();
+  net.act("move", { x: p.x, z: p.z, ry: p.ry, hp: theater.me.pitch, mv: false }, true);
+}
+
+async function toggleVoiceMic() {
+  if (!theater || !S.joined) return;
+  if (theater.zone !== "lounge") {
+    toast("카페 라운지로 이동해서 보이스를 켜 볼게요", 2200);
+    await toggleZone();
+  }
+  try {
+    const on = await voice.toggleMic();
+    refreshMicList();
+    toast(on ? "🎤 마이크가 켜졌어요 (이어폰·마이크로 대화하세요)" : "🔇 마이크를 껐어요");
+  } catch (e) {
+    toast(e.message || "마이크 권한을 허용해 주세요", 4500);
+  }
+  paintVoiceUi();
+}
+
+$("btnZone").onclick = toggleZone;
+$("btnVoice").onclick = toggleVoiceMic;
+$("vMicBtn").onclick = toggleVoiceMic;
+$("vVol").oninput = (e) => {
+  const v = +e.target.value;
+  voice.setVolume(v / 100);
+  setRange($("vVol"), v);
+};
+setRange($("vVol"), 100);
+
+voice.on("state", () => paintVoiceUi());
+voice.on("speaking", ({ uid, on }) => {
+  if (on) speakingUids.add(uid); else speakingUids.delete(uid);
+  if (theater && uid !== (S.me && S.me.uid)) theater.setAvatarSpeaking(uid, on);
+  paintVoiceUi();
+});
+setInterval(() => {
+  if (theater && theater.zone === "lounge") voice.updateSpatial(theater.me, theater.avatars);
+}, 220);
 $("setQ").onchange = (e) => { store.set("wr_q", e.target.value); theater && theater.setQuality(e.target.value); };
 $("setTags").onchange = (e) => { store.set("wr_tags", e.target.value); if (theater) theater.showTags(e.target.value === "1"); };
 $("btnInvite").onclick = async () => {
@@ -836,16 +961,31 @@ function paintHint(hoverSeat = -1) {
   if (!theater) return;
   const seated = theater.me.seat >= 0;
   const fps = theater.fpsLook;
+  const inLounge = theater.zone === "lounge";
   $("btnStand").hidden = !seated;
   if (fps) {
+    $("hint").textContent = inLounge
+      ? "카페 라운지 · 마우스 시야 조작 중 · V 마이크 · E 앉기/일어나기 · ESC 해제"
+      : (seated
+          ? "마우스로 시야 조작 중 · F 화면 맞추기 · E 일어나기 · ESC 또는 더블클릭으로 해제"
+          : "WASD 이동 · Space 점프 · 마우스 시야 조작 중 · E 앉기 · ESC/더블클릭 해제");
+    return;
+  }
+  if (hoverSeat >= 0) {
+    const p = seatPose(hoverSeat);
+    $("hint").textContent = p.zone === "lounge"
+      ? `클릭해서 카페 테이블 앉기 — ${p.row + 1}번 테이블 ${p.col + 1}석`
+      : `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`;
+    return;
+  }
+  if (inLounge) {
     $("hint").textContent = seated
-      ? "마우스로 시야 조작 중 · F 화면 맞추기 · E 일어나기 · ESC 또는 더블클릭으로 해제"
-      : "WASD 이동 · Space 점프 · 마우스 시야 조작 중 · E 앉기 · ESC/더블클릭 해제";
+      ? "카페 라운지 보이스 대화 중 · V 마이크 켜기/끄기 · E 일어나기"
+      : "카페 라운지 · V 마이크 켜기/끄기 · 카페 의자를 눌러 앉기 · 문으로 돌아가면 상영관";
     return;
   }
   if (seated) { $("hint").textContent = "드래그로 둘러보기 · 더블클릭 FPS 시야 · F 화면 맞추기 · E 일어나기"; return; }
-  if (hoverSeat >= 0) { const p = seatPose(hoverSeat); $("hint").textContent = `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`; return; }
-  $("hint").textContent = "WASD 이동 · Space 점프 · 드래그/더블클릭 시야 조작 · 빈 좌석을 눌러 앉기";
+  $("hint").textContent = "WASD 이동 · Space 점프 · 뒤쪽 출입문(카페 보이스 라운지) · 빈 좌석 눌러 앉기";
 }
 
 /* ── 키보드 ── */
@@ -860,6 +1000,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "f") theater && theater.focusScreen();
   else if (k === "h") document.body.classList.toggle("immersive");
   else if (e.code === "Space" || k === " ") { e.preventDefault(); if (a && a.tagName === "BUTTON") a.blur(); theater && theater.jump(); }
+  else if (k === "v") { if (theater && theater.zone === "lounge") toggleVoiceMic(); else toast("카페 라운지로 나가면 V 키로 마이크를 켤 수 있어요"); }
   else if (k === "[" ) shiftSub(-0.5);
   else if (k === "]" ) shiftSub(0.5);
 });
@@ -891,10 +1032,26 @@ function loadSnapshot(snap) {
   const seatMap = {};
   snap.members.forEach((m) => { if (m.seat >= 0) seatMap[m.seat] = m.uid; });
   theater && theater.setOccupancy(seatMap);
-  paintRoomBar(); paintPeople(); updatePlayerUi();
+  voice.setMyUid(S.me && S.me.uid);
+  voice.syncLoungeMembers(snap.members.filter((m) => m.zone === "lounge").map((m) => m.uid));
+  paintRoomBar(); paintPeople(); updatePlayerUi(); paintVoiceUi();
 }
 
-net.on("move", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.setTarget(d); });
+net.on("move", (d) => {
+  const a = theater && theater.avatars.get(d.uid);
+  if (a) a.setTarget(d);
+  const m = S.members.get(d.uid);
+  if (m && d.z !== undefined) {
+    const nextZ = d.z > 28.8 ? "lounge" : "theater";
+    if (m.zone !== nextZ) { m.zone = nextZ; voice.memberZone(d.uid, nextZ); paintPeople(); }
+  }
+});
+net.on("voice", (d) => {
+  const m = S.members.get(d.uid);
+  if (m) { m.zone = d.zone || m.zone; m.mic = !!d.mic; }
+  if (d.uid !== (S.me && S.me.uid)) voice.memberZone(d.uid, d.zone);
+  paintPeople(); paintVoiceUi();
+});
 net.on("jump", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.jump(); });
 net.on("join", (m) => { addMember(m); paintRoomBar(); chatLine("", `${m.name} 님이 입장했어요`, true); });
 net.on("leave", (d) => {
@@ -906,6 +1063,7 @@ net.on("leave", (d) => {
     else if (player === lp || S.streaming) noSource();
   }
   theater && theater.removeAvatar(d.uid);
+  voice.memberLeft(d.uid); speakingUids.delete(d.uid); paintVoiceUi();
   if (m) chatLine("", `${m.name} 님이 나갔어요`, true);
   paintRoomBar();
   if ($("peopleDlg").open) paintPeople();
@@ -968,6 +1126,7 @@ net.on("settings", (d) => {
     S.theme = d.theme;
     if (theater) theater.setTheme(d.theme);
     const info = THEMES[d.theme];
+    if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 열기」로 유튜브 링크나 파일을 골라 주세요" : "방장이 영상을 고르면 시작돼요");
     if (info) toast(`극장 스타일이 「${info.name}」으로 바뀌었어요`);
   } else if (d.control && d.control !== prevControl) {
     toast(d.control === "host" ? "이제 방장만 재생을 조작해요" : "모두가 재생을 조작할 수 있어요");
@@ -1093,6 +1252,14 @@ function theaterWire() {
     theater.on("click", (seat) => { if (seat >= 0 && S.joined) sitAt(seat); });
     theater.on("hover", (seat) => paintHint(seat));
     theater.on("interact", () => { if (S.joined) doInteract(); });
+    theater.on("zone", (z) => {
+      voice.setInLounge(z === "lounge");
+      applyVolume();
+      paintHint();
+      paintVoiceUi();
+      if (z === "lounge") toast("☕ 카페 라운지에 나왔어요 — 보이스 대화 가능 · 영화 소리 잠시 음소거", 3200);
+      else toast("🎬 상영관으로 돌아왔어요 — 보이스 해제 · 영화 소리 복구", 2400);
+    });
     theater.on("fpslook", (on) => {
       document.body.classList.toggle("fps-look", on);
       toast(on ? "FPS 시야 조작 켜짐 (마우스 이동으로 회전 · ESC 또는 더블클릭 해제)" : "FPS 시야 조작 해제");
@@ -1101,7 +1268,7 @@ function theaterWire() {
   }, 50);
 }
 
-window.addEventListener("pagehide", () => net.leaveBeacon());
+window.addEventListener("pagehide", () => { voice.dispose(); net.leaveBeacon(); });
 window.__S = S;
 window.__dbg = { vp, yp, lp, live, engine, net };
 boot();

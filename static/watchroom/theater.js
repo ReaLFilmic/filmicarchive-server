@@ -1,25 +1,34 @@
-// theater.js — 3D 초대형 극장 (1,200석 · 초대형 스크린 · 절차적 텍스처 · 실시간 스타일 전환)
+// theater.js — 3D 초대형 극장 (1,200석 + IMAX GT 1.43:1 + 카페 보이스 라운지)
 //
-//   · three.js 로 극장(바닥·30단 계단식 좌석 1,200석·흡음벽·벨벳 커튼·영사실·조명)과 사람(아바타)을 그립니다.
-//   · 스크린은 WebGL 이 아니라 "HTML 요소"(유튜브 iframe, <video>, 자막)를 CSS3D 로 3차원 공간에 놓습니다.
-//     WebGL 캔버스를 투명하게 두고, 스크린 자리에만 "구멍"(알파 0)을 뚫어 뒤쪽의 HTML 이 보이게 합니다.
-//   · 시점은 1인칭입니다. 걷기: WASD / 방향키 / 조이스틱, 점프: Space, 둘러보기: 드래그 / 더블클릭 FPS 시야, 앉기: 좌석 클릭.
-//
-// 좌석 배치(SEAT_ROWS × SEAT_COLS = 1200)는 서버 watch.py 의 값과 같아야 합니다.
+//   · three.js 로 1,200석 상영관과 뒤쪽 출입문으로 바로 이어지는 '카페 라운지'를 그립니다.
+//   · 'imax' 스타일 선택 시 화면비가 실제 IMAX GT Laser(1.43:1) 비율의 초대형 스크린으로 전환됩니다.
+//   · 상영관 뒤쪽 출입문(x = ±8.5, z = 28.8)으로 걸어 나가거나 상단 '☕ 라운지' 버튼을 누르면
+//     카페 라운지로 이동해 보이스(이어폰·마이크)로 대화할 수 있습니다.
 
 import * as THREE from "three";
 import { CSS3DRenderer, CSS3DObject } from "three/addons/renderers/CSS3DRenderer.js";
 
 export const SEAT_ROWS = 30;
 export const SEAT_COLS = 40;
-export const SEAT_COUNT = SEAT_ROWS * SEAT_COLS;
+export const THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS;   // 1,200석 (상영관)
+export const LOUNGE_SEAT_COUNT = 24;                       // 24석 (카페 라운지 6테이블 × 4석)
+export const SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT;
 
-export const SCREEN = { w: 30.4, h: 17.1, x: 0, y: 10.2, z: -24.2 };
-const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 22.0 };
-const BOUNDS = { x0: -19.0, x1: 19.0, z0: -21.5, z1: 28.0 };
-const TIER = 0.36;             // 한 줄마다 올라가는 단차 (30줄 총 10.44m 상승)
-const ROW_PITCH = 1.25;        // 앞뒤 줄 간격
-const ROW0_Z = -12.0;          // 1열 Z 위치 (스크린까지 12.2m)
+export const SCREEN_169 = { w: 30.4, h: 17.1, x: 0, y: 10.8, z: -24.2, cssW: 1280, cssH: 720 };
+export const SCREEN_IMAX = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 1280, cssH: 895 }; // 1.43:1
+export const SCREEN = { ...SCREEN_169 };
+
+const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
+const LOUNGE = { xMin: -19.6, xMax: 19.6, zMin: 28.8, zMax: 54.0, h: 9.2 };
+const BOUNDS = { x0: -19.0, x1: 19.0, z0: -21.5, z1: 53.2 };
+const DOOR_XS = [-8.5, 8.5];
+const DOOR_HALF_W = 1.65;
+const DOOR_H = 3.8;
+
+const TIER = 0.36;
+const ROW_PITCH = 1.25;
+const ROW0_Z = -12.0;
+const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.44m (30열과 완벽히 수평 연결)
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
@@ -31,6 +40,15 @@ export const THEMES = {
     seat: 0x9c2132, hover: 0xe35469, accent: 0xe0b56d, ceiling: 0x160a0d,
     curtain: 0x731826, stage: 0x221712, sconce: 0xffd79e, light: 0xffc47d,
     hemiSky: 0xd0d8ff, hemiGround: 0x3b181c,
+  },
+  imax: {
+    name: "IMAX GT관 (1.43:1)",
+    swatch: "#1258b8",
+    imax: true,
+    wall: 0x131519, wallAlt: 0x0b0c0f, carpet: 0x15171c, carpetAcc: 0x222630,
+    seat: 0x242730, hover: 0x5c96ff, accent: 0x3b82f6, ceiling: 0x08090c,
+    curtain: 0x101216, stage: 0x0d0e11, sconce: 0xbad7ff, light: 0x9ac4ff,
+    hemiSky: 0xd2e4ff, hemiGround: 0x101218,
   },
   noir: {
     name: "누아르 (모노크롬)",
@@ -70,22 +88,48 @@ export const AVATAR_COLORS = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a5
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
 
-/* ── 좌석 좌표 (1,200석: 30줄 × 40열) ──
-   열 0~9 왼쪽 블록(10석) · 열 10~29 중앙 블록(20석) · 열 30~39 오른쪽 블록(10석)
-   통로 중심: x = -8.5, x = +8.5, 양옆 벽 통로 x = ±18.2 */
+/* ── 카페 라운지 테이블 배치 (6테이블 × 4석 = 24석) ── */
+const CAFE_TABLES = [
+  { x: -5.4, z: 36.2 },
+  { x:  5.4, z: 36.2 },
+  { x: -5.4, z: 43.2 },
+  { x:  5.4, z: 43.2 },
+  { x:  0.0, z: 39.7 },
+  { x: 12.2, z: 40.0 },
+];
+const CAFE_CHAIR_ANGLES = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+const CAFE_CHAIR_RADIUS = 1.48;
+
+/* ── 좌석 좌표 (0..1199 상영관, 1200..1223 카페 라운지) ── */
 export function seatPose(id) {
+  if (id >= THEATER_SEAT_COUNT) {
+    const lid = id - THEATER_SEAT_COUNT;
+    const ti = Math.floor(lid / 4);
+    const ci = lid % 4;
+    const tb = CAFE_TABLES[ti] || CAFE_TABLES[0];
+    const ang = CAFE_CHAIR_ANGLES[ci];
+    const cx = tb.x + Math.cos(ang) * CAFE_CHAIR_RADIUS;
+    const cz = tb.z + Math.sin(ang) * CAFE_CHAIR_RADIUS;
+    // 테이블 중심을 바라보는 yaw (카메라 기본 정면은 -z 이므로 atan2(-dx, -dz))
+    const yaw = Math.atan2(-(tb.x - cx), -(tb.z - cz));
+    return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: ti, col: ci, yaw, zone: "lounge" };
+  }
   const row = Math.floor(id / SEAT_COLS), col = id % SEAT_COLS;
   const pitch = 0.78;
   let x;
   if (col < 10) x = -(9.61 + (9 - col) * pitch);
   else if (col < 30) x = (col - 19.5) * pitch;
   else x = 9.61 + (col - 30) * pitch;
-  return { x, y: row * TIER, z: ROW0_Z + row * ROW_PITCH, row, col };
+  return { x, y: row * TIER, z: ROW0_Z + row * ROW_PITCH, row, col, yaw: 0, zone: "theater" };
 }
 const SEATS = Array.from({ length: SEAT_COUNT }, (_, i) => seatPose(i));
 
-/* 바닥 높이: 30단 계단식이라 줄마다 0.36m씩 올라갑니다. 맨 뒤 입구 콘코스는 마지막 줄과 같은 높이입니다. */
+/* 바닥 높이: 상영관 30단 계단 + 카페 라운지 평지 + 라운지 뒤쪽 3단 무대 */
 export function groundY(z) {
+  if (z >= 49.0) {
+    const s = Math.min(3, Math.floor((z - 49.0) / 1.1) + 1);
+    return LOUNGE_FLOOR_Y + s * 0.22;
+  }
   const rel = (z - (ROW0_Z - ROW_PITCH / 2)) / ROW_PITCH;
   if (rel < 0) return 0;
   return Math.min(SEAT_ROWS - 1, Math.floor(rel)) * TIER;
@@ -104,10 +148,11 @@ const mixHex = (a, b, t) => {
 };
 
 /* ──────────────────────────── 절차적 텍스처 생성 ──────────────────────────── */
-function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 4 } = {}) {
+function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 4, w = null, h = null } = {}) {
   const c = document.createElement("canvas");
-  c.width = c.height = size;
-  drawFn(c.getContext("2d"), size);
+  c.width = w || size;
+  c.height = h || size;
+  drawFn(c.getContext("2d"), c.width, c.height);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat[0], repeat[1]);
@@ -116,11 +161,11 @@ function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 4 
   return tex;
 }
 
-function addGrain(g, size, amount = 18, step = 2) {
+function addGrain(g, w, h, amount = 18, step = 2) {
   let seed = 1337;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  for (let y = 0; y < size; y += step) {
-    for (let x = 0; x < size; x += step) {
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
       const v = (rnd() - 0.5) * amount;
       g.fillStyle = v > 0 ? `rgba(255,255,255,${v / 255})` : `rgba(0,0,0,${-v / 255})`;
       g.fillRect(x, y, step, step);
@@ -132,31 +177,28 @@ function buildThemeTextures(pal, aniso) {
   const list = [];
   const reg = (t) => { list.push(t); return t; };
 
-  // 1. 극장 카펫 (아르데코 마름모 직조 + 파일 질감)
+  // 1. 카펫
   const carpetMap = reg(makeCanvasTex(256, (g, S) => {
     g.fillStyle = hexCss(pal.carpet);
     g.fillRect(0, 0, S, S);
     g.fillStyle = "rgba(0,0,0,0.12)";
     for (let i = 0; i < S; i += 4) g.fillRect(0, i, S, 1);
-    g.fillStyle = "rgba(255,255,255,0.04)";
+    g.fillStyle = "rgba(255,255,255,0.035)";
     for (let i = 0; i < S; i += 4) g.fillRect(i, 0, 1, S);
     g.strokeStyle = mixHex(pal.carpet, pal.carpetAcc, 0.72);
-    g.lineWidth = 2.5;
+    g.lineWidth = 2.2;
     const step = 64;
     for (let y = -step; y <= S + step; y += step) {
       for (let x = -step; x <= S + step; x += step) {
         g.beginPath();
-        g.moveTo(x, y - step / 2);
-        g.lineTo(x + step / 2, y);
-        g.lineTo(x, y + step / 2);
-        g.lineTo(x - step / 2, y);
-        g.closePath();
-        g.stroke();
-        g.fillStyle = mixHex(pal.carpetAcc, pal.accent, 0.22);
+        g.moveTo(x, y - step / 2); g.lineTo(x + step / 2, y);
+        g.lineTo(x, y + step / 2); g.lineTo(x - step / 2, y);
+        g.closePath(); g.stroke();
+        g.fillStyle = mixHex(pal.carpetAcc, pal.accent, 0.18);
         g.fillRect(x - 2, y - 2, 4, 4);
       }
     }
-    addGrain(g, S, 26, 2);
+    addGrain(g, S, S, 24, 2);
   }, { repeat: [18, 22], color: true, aniso }));
 
   const carpetBump = reg(makeCanvasTex(256, (g, S) => {
@@ -173,44 +215,77 @@ function buildThemeTextures(pal, aniso) {
         g.closePath(); g.stroke();
       }
     }
-    addGrain(g, S, 48, 2);
+    addGrain(g, S, S, 44, 2);
   }, { repeat: [18, 22], color: false, aniso }));
 
-  // 2. 흡음 벽체 (세로 리브 + 직물 그레인)
+  // 2. 흡음 벽체 (IMAX GT관은 매트 차콜 사선/기하학 흡음 배플, 일반관은 세로 리브)
   const wallMap = reg(makeCanvasTex(256, (g, S) => {
     g.fillStyle = hexCss(pal.wall);
     g.fillRect(0, 0, S, S);
-    const slats = 16, w = S / slats;
-    for (let i = 0; i < slats; i++) {
-      const grad = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
-      grad.addColorStop(0, mixHex(pal.wall, 0x000000, 0.45));
-      grad.addColorStop(0.18, mixHex(pal.wall, 0xffffff, 0.08));
-      grad.addColorStop(0.5, hexCss(pal.wall));
-      grad.addColorStop(0.85, mixHex(pal.wall, pal.wallAlt, 0.5));
-      grad.addColorStop(1, mixHex(pal.wall, 0x000000, 0.52));
-      g.fillStyle = grad;
-      g.fillRect(i * w, 0, w, S);
+    if (pal.imax) {
+      // IMAX GT 특유의 기하학 사선 매트 흡음 패널 패턴
+      const stripes = 8, sw = S / stripes;
+      for (let i = -stripes; i < stripes * 2; i++) {
+        g.fillStyle = i % 2 === 0 ? "#181a20" : "#101216";
+        g.beginPath();
+        g.moveTo(i * sw, 0); g.lineTo((i + 1) * sw, 0);
+        g.lineTo((i + 1) * sw - S * 0.25, S); g.lineTo(i * sw - S * 0.25, S);
+        g.closePath(); g.fill();
+        g.strokeStyle = "rgba(0,0,0,0.65)";
+        g.lineWidth = 2.5;
+        g.stroke();
+      }
+      g.strokeStyle = "rgba(255,255,255,0.04)";
+      g.lineWidth = 1;
+      for (let y = 0; y < S; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+      addGrain(g, S, S, 14, 2);
+    } else {
+      const slats = 16, w = S / slats;
+      for (let i = 0; i < slats; i++) {
+        const grad = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+        grad.addColorStop(0, mixHex(pal.wall, 0x000000, 0.45));
+        grad.addColorStop(0.18, mixHex(pal.wall, 0xffffff, 0.08));
+        grad.addColorStop(0.5, hexCss(pal.wall));
+        grad.addColorStop(0.85, mixHex(pal.wall, pal.wallAlt, 0.5));
+        grad.addColorStop(1, mixHex(pal.wall, 0x000000, 0.52));
+        g.fillStyle = grad;
+        g.fillRect(i * w, 0, w, S);
+      }
+      g.fillStyle = "rgba(0,0,0,0.22)";
+      g.fillRect(0, S / 2, S, 2);
+      addGrain(g, S, S, 16, 2);
     }
-    g.fillStyle = "rgba(0,0,0,0.22)";
-    g.fillRect(0, S / 2, S, 2);
-    addGrain(g, S, 16, 2);
   }, { repeat: [14, 4], color: true, aniso }));
 
   const wallBump = reg(makeCanvasTex(256, (g, S) => {
-    const slats = 16, w = S / slats;
-    for (let i = 0; i < slats; i++) {
-      const grad = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
-      grad.addColorStop(0, "#202020");
-      grad.addColorStop(0.2, "#c8c8c8");
-      grad.addColorStop(0.8, "#b0b0b0");
-      grad.addColorStop(1, "#202020");
-      g.fillStyle = grad;
-      g.fillRect(i * w, 0, w, S);
+    if (pal.imax) {
+      g.fillStyle = "#808080";
+      g.fillRect(0, 0, S, S);
+      const stripes = 8, sw = S / stripes;
+      for (let i = -stripes; i < stripes * 2; i++) {
+        g.fillStyle = i % 2 === 0 ? "#b8b8b8" : "#686868";
+        g.beginPath();
+        g.moveTo(i * sw, 0); g.lineTo((i + 1) * sw, 0);
+        g.lineTo((i + 1) * sw - S * 0.25, S); g.lineTo(i * sw - S * 0.25, S);
+        g.closePath(); g.fill();
+        g.strokeStyle = "#181818"; g.lineWidth = 3; g.stroke();
+      }
+    } else {
+      const slats = 16, w = S / slats;
+      for (let i = 0; i < slats; i++) {
+        const grad = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+        grad.addColorStop(0, "#202020");
+        grad.addColorStop(0.2, "#c8c8c8");
+        grad.addColorStop(0.8, "#b0b0b0");
+        grad.addColorStop(1, "#202020");
+        g.fillStyle = grad;
+        g.fillRect(i * w, 0, w, S);
+      }
     }
-    addGrain(g, S, 22, 2);
+    addGrain(g, S, S, 20, 2);
   }, { repeat: [14, 4], color: false, aniso }));
 
-  // 3. 좌석 벨벳/패브릭 텍스처 (흰 바탕 + 음영/스티치 → 인스턴스 색과 곱해짐)
+  // 3. 좌석 패브릭
   const seatMap = reg(makeCanvasTex(256, (g, S) => {
     const grad = g.createRadialGradient(S * 0.5, S * 0.42, S * 0.08, S * 0.5, S * 0.5, S * 0.72);
     grad.addColorStop(0, "#ffffff");
@@ -226,7 +301,7 @@ function buildThemeTextures(pal, aniso) {
     g.strokeStyle = "rgba(0,0,0,0.22)";
     g.lineWidth = 6;
     g.strokeRect(3, 3, S - 6, S - 6);
-    addGrain(g, S, 28, 2);
+    addGrain(g, S, S, 26, 2);
   }, { repeat: [1, 1], color: true, aniso }));
 
   const seatBump = reg(makeCanvasTex(256, (g, S) => {
@@ -237,10 +312,10 @@ function buildThemeTextures(pal, aniso) {
     for (const x of [S * 0.25, S * 0.5, S * 0.75]) {
       g.beginPath(); g.moveTo(x, 10); g.lineTo(x, S - 10); g.stroke();
     }
-    addGrain(g, S, 55, 2);
+    addGrain(g, S, S, 52, 2);
   }, { repeat: [1, 1], color: false, aniso }));
 
-  // 4. 벨벳 커튼 주름 텍스처
+  // 4. 커튼
   const curtainMap = reg(makeCanvasTex(256, (g, S) => {
     const folds = 6, fw = S / folds;
     for (let i = 0; i < folds; i++) {
@@ -253,7 +328,7 @@ function buildThemeTextures(pal, aniso) {
       g.fillStyle = grad;
       g.fillRect(i * fw, 0, fw, S);
     }
-    addGrain(g, S, 22, 2);
+    addGrain(g, S, S, 20, 2);
   }, { repeat: [2, 3], color: true, aniso }));
 
   const curtainBump = reg(makeCanvasTex(256, (g, S) => {
@@ -268,7 +343,7 @@ function buildThemeTextures(pal, aniso) {
     }
   }, { repeat: [2, 3], color: false, aniso }));
 
-  // 5. 천장 흡음 코퍼(격자) 텍스처
+  // 5. 천장 코퍼
   const ceilMap = reg(makeCanvasTex(256, (g, S) => {
     g.fillStyle = hexCss(pal.ceiling);
     g.fillRect(0, 0, S, S);
@@ -278,10 +353,10 @@ function buildThemeTextures(pal, aniso) {
     g.strokeStyle = "rgba(0,0,0,0.45)";
     g.lineWidth = 6;
     g.strokeRect(14, 14, S - 28, S - 28);
-    addGrain(g, S, 12, 4);
+    addGrain(g, S, S, 12, 4);
   }, { repeat: [12, 16], color: true, aniso }));
 
-  // 6. 무대 원목 플로어 텍스처
+  // 6. 무대 플로어
   const stageMap = reg(makeCanvasTex(256, (g, S) => {
     g.fillStyle = hexCss(pal.stage);
     g.fillRect(0, 0, S, S);
@@ -292,7 +367,7 @@ function buildThemeTextures(pal, aniso) {
       g.fillStyle = "rgba(0,0,0,0.38)";
       g.fillRect(0, (i + 1) * ph - 1, S, 1);
     }
-    addGrain(g, S, 18, 2);
+    addGrain(g, S, S, 16, 2);
   }, { repeat: [10, 2], color: true, aniso }));
 
   return {
@@ -300,6 +375,33 @@ function buildThemeTextures(pal, aniso) {
     curtainMap, curtainBump, ceilMap, stageMap,
     dispose() { list.forEach((t) => t.dispose()); },
   };
+}
+
+function makeSignPlane(title, sub, { w = 4.6, h = 1.0, bg = "#0c0d10", fg = "#f4f4f4", accent = "#8fbfff" } = {}) {
+  const c = document.createElement("canvas");
+  c.width = 768; c.height = Math.round(768 * (h / w));
+  const g = c.getContext("2d");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = accent;
+  g.lineWidth = 6;
+  g.strokeRect(6, 6, c.width - 12, c.height - 12);
+  g.fillStyle = fg;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "700 54px 'Noto Sans KR', sans-serif";
+  g.fillText(title, c.width / 2, sub ? c.height * 0.42 : c.height * 0.52);
+  if (sub) {
+    g.fillStyle = accent;
+    g.font = "500 30px 'Noto Sans KR', sans-serif";
+    g.fillText(sub, c.width / 2, c.height * 0.76);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide }),
+  );
 }
 
 /* ──────────────────────────── 글자 스프라이트 ──────────────────────────── */
@@ -415,6 +517,18 @@ class Avatar {
       this.arms.push(sh);
     }
 
+    // 말하기 표시 링 (카페 라운지 보이스 대화 시 초록 링 발광)
+    const ringGeo = new THREE.RingGeometry(0.32, 0.42, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.speakRing = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: 0x3ddc84, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
+    );
+    this.speakRing.position.y = 0.04;
+    this.speakRing.visible = false;
+    this.root.add(this.speakRing);
+    this.speaking = false;
+
     this.tag = textSprite(this.name, { font: "600 30px sans-serif", maxW: 360 });
     this.tag.position.y = 2.08;
     this.root.add(this.tag);
@@ -435,6 +549,11 @@ class Avatar {
     this._apply(0);
   }
 
+  setSpeaking(on) {
+    this.speaking = !!on;
+    this.speakRing.visible = this.speaking;
+  }
+
   setTarget(p) {
     this.target.x = p.x ?? this.target.x;
     this.target.z = p.z ?? this.target.z;
@@ -447,9 +566,9 @@ class Avatar {
     this.seat = seat;
     const s = SEATS[seat];
     if (!s) return;
-    this.target.x = s.x; this.target.z = s.z + 0.04;
-    this.yaw = 0;
-    if (instant) { this.pos.set(s.x, s.y, s.z + 0.04); this.sitBlend = 1; }
+    this.target.x = s.x; this.target.z = s.z + (s.zone === "lounge" ? 0 : 0.04);
+    this.yaw = s.yaw || 0;
+    if (instant) { this.pos.set(this.target.x, s.y, this.target.z); this.sitBlend = 1; }
   }
 
   stand(x, z) {
@@ -481,7 +600,8 @@ class Avatar {
     const k = 1 - Math.exp(-11 * dt);
     const seated = this.seat >= 0;
     const s = seated ? SEATS[this.seat] : null;
-    const tx = seated && s ? s.x : this.target.x, tz = seated && s ? s.z + 0.04 : this.target.z;
+    const tx = seated && s ? s.x : this.target.x;
+    const tz = seated && s ? s.z + (s.zone === "lounge" ? 0 : 0.04) : this.target.z;
     const dx = tx - this.pos.x, dz = tz - this.pos.z;
     const dist = Math.hypot(dx, dz);
     this.pos.x += dx * k; this.pos.z += dz * k;
@@ -497,9 +617,11 @@ class Avatar {
     }
 
     this.sitBlend += ((seated ? 1 : 0) - this.sitBlend) * (1 - Math.exp(-10 * dt));
-    if (seated) {
-      this.body.rotation.y = lerpAngle(this.body.rotation.y, 0, k);
-      this.head.rotation.y = lerpAngle(this.head.rotation.y, clamp(this.target.ry, -1.2, 1.2), k);
+    if (seated && s) {
+      const baseYaw = s.yaw || 0;
+      this.body.rotation.y = lerpAngle(this.body.rotation.y, baseYaw, k);
+      const relYaw = ((this.target.ry - baseYaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      this.head.rotation.y = lerpAngle(this.head.rotation.y, clamp(relYaw, -1.2, 1.2), k);
     } else {
       this.yaw = lerpAngle(this.yaw, this.target.ry, k);
       this.body.rotation.y = this.yaw;
@@ -507,6 +629,12 @@ class Avatar {
     }
     this.head.rotation.x += (clamp(this.target.hp, -0.9, 0.9) - this.head.rotation.x) * k;
     this.apply(dt, walking);
+
+    if (this.speaking) {
+      const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.14;
+      this.speakRing.scale.set(pulse, pulse, 1);
+      this.speakRing.position.y = 0.05 + 0.38 * this.sitBlend;
+    }
 
     if (camPos) {
       const d = Math.hypot(camPos.x - this.pos.x, camPos.z - this.pos.z);
@@ -551,16 +679,19 @@ class Avatar {
   }
 }
 
-/* ──────────────────────────── 1,200석 초대형 극장 ──────────────────────────── */
+/* ──────────────────────────── 1,200석 극장 + IMAX GT + 카페 라운지 ──────────────────────────── */
 export class Theater {
   constructor(o) {
     this.o = o;
     this.themeKey = THEMES[o.theme] ? o.theme : "classic";
     this.pal = THEMES[this.themeKey];
+    this.screen = { ...(this.pal.imax ? SCREEN_IMAX : SCREEN_169) };
+
     this.avatars = new Map();
     this.occupied = new Map();
     this.hoverSeat = -1;
     this.mySeat = -1;
+    this.zone = "theater";
     this.handlers = {};
     this.keys = new Set();
     this.joy = { x: 0, y: 0, id: null };
@@ -587,12 +718,11 @@ export class Theater {
     this.cssRenderer = new CSS3DRenderer({ element: o.cssHost });
     this.scene = new THREE.Scene();
     this.cssScene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(68, 1, 0.08, 180);
+    this.camera = new THREE.PerspectiveCamera(68, 1, 0.08, 220);
     this.camera.rotation.order = "YXZ";
     this.baseFov = 68;
 
-    // 시작 위치: 1,200석 객석과 초대형 스크린이 한눈에 내려다보이는 뒤쪽 중앙 콘코스
-    this.me = { x: 0, z: 26.6, yaw: 0, pitch: -0.08, seat: -1, jy: 0, vy: 0 };
+    this.me = { x: 0, z: 26.6, yaw: 0, pitch: -0.06, seat: -1, jy: 0, vy: 0 };
     this.baseCamY = groundY(26.6) + EYE_STAND;
     this.cam = new THREE.Vector3(0, this.baseCamY, 26.6);
 
@@ -601,6 +731,8 @@ export class Theater {
 
     this.tex = buildThemeTextures(this.pal, this.maxAniso);
     this._build();
+    this._buildCafeLounge();
+    this._applyScreenLayout();
     this._bindInput();
     this.setQuality(mobile ? "low" : "high");
     this.resize();
@@ -612,23 +744,21 @@ export class Theater {
   emit(n, d) { (this.handlers[n] || []).forEach((f) => f(d)); }
   showTags(on) { this.tagsOn = !!on; }
 
-  /* ── 장면 만들기 ── */
+  /* ── 상영관 만들기 ── */
   _build() {
     const { scene, pal, tex } = this;
 
     this.ambient = new THREE.AmbientLight(0xffffff, 0.58);
     this.hemi = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, 0.62);
     this.dirLight = new THREE.DirectionalLight(0xfff4e4, 0.42);
-    this.dirLight.position.set(8, 21, 14);
+    this.dirLight.position.set(8, 24, 14);
     scene.add(this.ambient, this.hemi, this.dirLight);
     this.glowMats = [];
 
-    // 초대형 스크린에서 반사되는 빛
-    this.glow = new THREE.PointLight(0xd2e0ff, 120, 85, 1.35);
-    this.glow.position.set(0, SCREEN.y - 0.5, SCREEN.z + 5.5);
+    this.glow = new THREE.PointLight(0xd2e0ff, 130, 90, 1.35);
+    this.glow.position.set(0, this.screen.y - 0.5, this.screen.z + 6.0);
     scene.add(this.glow);
 
-    // 양옆 벽등 (넓은 홀 길이에 맞춰 4쌍 배치)
     this.sconceLights = [];
     for (const sx of [-1, 1]) {
       for (const z of [-14, -2, 10, 22]) {
@@ -643,7 +773,6 @@ export class Theater {
     const depth = ROOM.zMax - ROOM.zMin;
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
 
-    // 텍스처 재질들 (실시간 스타일 변경을 위해 참조 보관)
     this.matCarpet = new THREE.MeshStandardMaterial({
       map: tex.carpetMap, bumpMap: tex.carpetBump, bumpScale: 0.04, roughness: 0.92, metalness: 0.02,
     });
@@ -663,7 +792,7 @@ export class Theater {
       color: pal.accent, roughness: 0.35, metalness: 0.65,
     });
 
-    // 바닥(앞쪽 평지) + 30단 계단식 객석 + 뒤쪽 입구 콘코스
+    // 바닥 + 30단 계단식 객석
     const floor = new THREE.Mesh(new THREE.BoxGeometry(floorW, 0.3, depth), this.matCarpet);
     floor.position.set(0, -0.15, midZ);
     scene.add(floor);
@@ -688,10 +817,9 @@ export class Theater {
     }
     scene.add(stepStrips);
 
-    // 2개 중앙 통로(x = ±8.5) 양옆 발밑 유도등
+    // 통로 유도등
     const guideGeo = new THREE.BoxGeometry(0.14, 0.025, 0.14);
-    const guideCount = SEAT_ROWS * 4;
-    const guides = new THREE.InstancedMesh(guideGeo, this.stepStripMat, guideCount);
+    const guides = new THREE.InstancedMesh(guideGeo, this.stepStripMat, SEAT_ROWS * 4);
     let gi = 0;
     for (let r = 0; r < SEAT_ROWS; r++) {
       const z = ROW0_Z + r * ROW_PITCH - 0.45;
@@ -703,17 +831,47 @@ export class Theater {
     }
     scene.add(guides);
 
-    // 벽 · 천장
+    // 옆벽 · 앞벽 · 천장
     const slab = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
     slab(0.5, ROOM.h, depth, ROOM.xMin - 0.25, ROOM.h / 2, midZ, this.matWall);
     slab(0.5, ROOM.h, depth, ROOM.xMax + 0.25, ROOM.h / 2, midZ, this.matWall);
     slab(floorW + 1.0, ROOM.h, 0.5, 0, ROOM.h / 2, ROOM.zMin - 0.25, this.matWall);
-    slab(floorW + 1.0, ROOM.h, 0.5, 0, ROOM.h / 2, ROOM.zMax + 0.25, this.matWall);
     slab(floorW + 1.0, 0.5, depth + 1.0, 0, ROOM.h + 0.25, midZ, this.matCeil);
+
+    // 뒷벽(z = ROOM.zMax): x = ±8.5 에 실제 걸어 나갈 수 있는 오픈 출입구 2개 구성!
+    const doorTopY = LOUNGE_FLOOR_Y + DOOR_H;
+    const upperH = ROOM.h - doorTopY;
+    // 출입구 아래 기단벽 (계단 아래쪽 채우기)
+    slab(floorW + 1.0, LOUNGE_FLOOR_Y, 0.5, 0, LOUNGE_FLOOR_Y / 2, ROOM.zMax + 0.25, this.matWall);
+    // 출입구 위쪽 상단 벽
+    slab(floorW + 1.0, upperH, 0.5, 0, doorTopY + upperH / 2, ROOM.zMax + 0.25, this.matWall);
+    // 출입구 사이 3개 기둥 벽
+    const leftW = (-8.5 - DOOR_HALF_W) - ROOM.xMin;
+    slab(leftW, DOOR_H, 0.5, ROOM.xMin + leftW / 2, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall);
+    const midW = (8.5 - DOOR_HALF_W) - (-8.5 + DOOR_HALF_W);
+    slab(midW, DOOR_H, 0.5, 0, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall);
+    const rightW = ROOM.xMax - (8.5 + DOOR_HALF_W);
+    slab(rightW, DOOR_H, 0.5, ROOM.xMax - rightW / 2, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall);
+
+    // 출입구 프레임 + 상단 안내 간판 (상영관 쪽 → CAFE LOUNGE / 라운지 쪽 → 상영관 입장)
+    for (const dx of DOOR_XS) {
+      slab(0.18, DOOR_H, 0.62, dx - DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matAccentMetal);
+      slab(0.18, DOOR_H, 0.62, dx + DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matAccentMetal);
+      slab(DOOR_HALF_W * 2 + 0.36, 0.18, 0.62, dx, doorTopY + 0.09, ROOM.zMax + 0.25, this.matAccentMetal);
+
+      const signOut = makeSignPlane("CAFE LOUNGE", "보이스 대화 라운지 ▶", { w: 3.6, h: 0.92, bg: "#0d0f14", fg: "#ffffff", accent: "#3ddc84" });
+      signOut.position.set(dx, doorTopY + 0.72, ROOM.zMax - 0.04);
+      signOut.rotation.y = Math.PI;
+      scene.add(signOut);
+
+      const signIn = makeSignPlane("상영관 입장", "◀ SCREEN AUDITORIUM", { w: 3.6, h: 0.92, bg: "#0d0f14", fg: "#ffffff", accent: "#8fbfff" });
+      signIn.position.set(dx, doorTopY + 0.72, ROOM.zMax + 0.54);
+      scene.add(signIn);
+    }
 
     // 옆벽 대형 흡음 패널
     const panelCount = 34;
-    const panelGeo = new THREE.BoxGeometry(0.24, 13.5, 0.95);
+    const panelGeo = new THREE.BoxGeometry(0.24, 15.5, 0.95);
     this.wallPanels = new THREE.InstancedMesh(
       panelGeo,
       new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex.wallMap, roughness: 0.82, metalness: 0.05 }),
@@ -724,14 +882,14 @@ export class Theater {
       for (let i = 0; i < panelCount; i++) {
         const z = ROOM.zMin + 2.2 + i * 1.48;
         const baseY = Math.max(0, groundY(z) * 0.55);
-        m4.makeTranslation(sx * (ROOM.xMax - 0.12), baseY + 7.2, z);
+        m4.makeTranslation(sx * (ROOM.xMax - 0.12), baseY + 8.4, z);
         this.wallPanels.setMatrixAt(pi++, m4);
       }
     }
     scene.add(this.wallPanels);
     this._paintWallPanels();
 
-    // 벽 조명 장식(빛나는 수직 스콘스 바 + 금속 브래킷)
+    // 벽 조명 장식
     const sconceCount = 10;
     const sconceGeo = new THREE.BoxGeometry(0.1, 2.2, 0.18);
     this.sconceMat = new THREE.MeshBasicMaterial({ color: pal.sconce });
@@ -753,60 +911,45 @@ export class Theater {
     }
     scene.add(bracketMesh, sconceMesh);
 
-    // 초대형 스크린: 구멍 + 딥 블랙 베젤 + 메탈릭 프로시니엄 트림 + 커튼
-    const hole = new THREE.Mesh(
-      new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
+    // 스크린 어셈블리 (16:9 ↔ 1.43:1 IMAX GT 실시간 전환 가능하도록 단위 기하 + 스케일 구성)
+    this.hole = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide }),
     );
-    hole.position.set(SCREEN.x, SCREEN.y, SCREEN.z + 0.03);
-    scene.add(hole);
-    this.hole = hole;
+    scene.add(this.hole);
 
-    const vscreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
+    this.vscreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     );
-    vscreen.position.set(SCREEN.x, SCREEN.y, SCREEN.z + 0.045);
-    vscreen.visible = false;
-    scene.add(vscreen);
-    this.vscreen = vscreen;
+    this.vscreen.visible = false;
+    scene.add(this.vscreen);
     this.vtex = null;
     this.vel = null;
 
+    this.screenBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    scene.add(this.screenBack);
+
     const frameMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
-    const fT = 0.65;
-    const frame = (w, h, x, y) => {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.42), frameMat);
-      f.position.set(SCREEN.x + x, SCREEN.y + y, SCREEN.z - 0.04);
-      scene.add(f);
-    };
-    frame(SCREEN.w + fT * 2, fT, 0, SCREEN.h / 2 + fT / 2);
-    frame(SCREEN.w + fT * 2, fT, 0, -SCREEN.h / 2 - fT / 2);
-    frame(fT, SCREEN.h, -SCREEN.w / 2 - fT / 2, 0);
-    frame(fT, SCREEN.h, SCREEN.w / 2 + fT / 2, 0);
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    this.frameTop = new THREE.Mesh(unitBox, frameMat);
+    this.frameBot = new THREE.Mesh(unitBox, frameMat);
+    this.frameLeft = new THREE.Mesh(unitBox, frameMat);
+    this.frameRight = new THREE.Mesh(unitBox, frameMat);
+    this.trimTop = new THREE.Mesh(unitBox, this.matAccentMetal);
+    this.trimBot = new THREE.Mesh(unitBox, this.matAccentMetal);
+    this.trimLeft = new THREE.Mesh(unitBox, this.matAccentMetal);
+    this.trimRight = new THREE.Mesh(unitBox, this.matAccentMetal);
+    scene.add(
+      this.frameTop, this.frameBot, this.frameLeft, this.frameRight,
+      this.trimTop, this.trimBot, this.trimLeft, this.trimRight,
+    );
 
-    // 스크린 외곽 슬림 메탈 트림
-    const trimT = 0.1;
-    const trim = (w, h, x, y) => {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.46), this.matAccentMetal);
-      t.position.set(SCREEN.x + x, SCREEN.y + y, SCREEN.z - 0.02);
-      scene.add(t);
-    };
-    trim(SCREEN.w + fT * 2 + trimT * 2, trimT, 0, SCREEN.h / 2 + fT + trimT / 2);
-    trim(SCREEN.w + fT * 2 + trimT * 2, trimT, 0, -SCREEN.h / 2 - fT - trimT / 2);
-    trim(trimT, SCREEN.h + fT * 2, -SCREEN.w / 2 - fT - trimT / 2, 0);
-    trim(trimT, SCREEN.h + fT * 2, SCREEN.w / 2 + fT + trimT / 2, 0);
-
-    // 스크린 뒤 검은 벽
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w + 3.0, SCREEN.h + 3.0), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-    back.position.set(0, SCREEN.y, SCREEN.z - 0.3);
-    scene.add(back);
-
-    // 무대 앞단 (원목 플로어) + 메탈 엣지
+    // 무대 앞단
     slab(floorW, 0.36, 4.6, 0, 0.18, ROOM.zMin + 2.3, this.matStage);
     slab(floorW, 0.05, 0.08, 0, 0.37, ROOM.zMin + 4.6, this.matAccentMetal);
 
-    // 양옆 대형 벨벳 커튼 주름 (스크린 양끝에서 벽까지)
+    // 양옆 대형 벨벳 커튼 (IMAX GT관에서는 자동으로 숨겨 벽-대-벽 초대형 스크린 구현)
     const curtPerSide = 8;
     const curtGeo = new THREE.CylinderGeometry(0.42, 0.42, ROOM.h - 1.2, 12, 1, false, 0, Math.PI);
     this.curtMesh = new THREE.InstancedMesh(curtGeo, this.matCurtain, 2 * curtPerSide);
@@ -814,7 +957,7 @@ export class Theater {
     let ci = 0;
     for (const sx of [-1, 1]) {
       for (let i = 0; i < curtPerSide; i++) {
-        const cx = sx * (SCREEN.w / 2 + 0.95 + i * 0.52);
+        const cx = sx * (SCREEN_169.w / 2 + 0.95 + i * 0.52);
         dummy.position.set(cx, (ROOM.h - 1.2) / 2, ROOM.zMin + 0.55);
         dummy.rotation.set(0, Math.PI, 0);
         dummy.updateMatrix();
@@ -822,8 +965,7 @@ export class Theater {
       }
     }
     scene.add(this.curtMesh);
-    // 스크린 상단 커튼 가로대(밸런스)
-    slab(floorW - 0.4, 2.5, 0.85, 0, ROOM.h - 1.25, ROOM.zMin + 0.65, this.matCurtain);
+    this.valanceMesh = slab(floorW - 0.4, 2.5, 0.85, 0, ROOM.h - 1.25, ROOM.zMin + 0.65, this.matCurtain);
 
     // 천장 다운라이트
     const dots = [];
@@ -836,47 +978,346 @@ export class Theater {
     this.glowMats.push({ m: this.dotMat, base: new THREE.Color(pal.sconce), low: 0.04, kind: "sconce" });
     scene.add(new THREE.Points(dg, this.dotMat));
 
-    // 뒷벽 출입문(양쪽 2개) + 상단 영사실 창문
-    const backY = groundY(ROOM.zMax - 1);
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0x121215, roughness: 0.7, metalness: 0.15 });
-    for (const dx of [-8.5, 8.5]) {
-      slab(2.4, 3.2, 0.12, dx, backY + 1.6, ROOM.zMax - 0.06, doorMat);
-      const exit = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.34), new THREE.MeshBasicMaterial({ color: 0x3ddc84 }));
-      exit.position.set(dx, backY + 3.65, ROOM.zMax - 0.08);
-      exit.rotation.y = Math.PI;
-      scene.add(exit);
-    }
-    // 영사실 부스 & 유리창
-    slab(6.4, 2.4, 0.2, 0, ROOM.h - 4.2, ROOM.zMax - 0.1, new THREE.MeshBasicMaterial({ color: 0x09090b }));
-    const boothGlassMat = new THREE.MeshBasicMaterial({ color: 0xaac8ff, transparent: true, opacity: 0.22 });
-    const boothGlass = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.5), boothGlassMat);
-    boothGlass.position.set(0, ROOM.h - 4.2, ROOM.zMax - 0.22);
+    // 영사실 부스 & 유리창 (뒷벽 상단)
+    slab(6.4, 2.4, 0.2, 0, ROOM.h - 4.4, ROOM.zMax - 0.08, new THREE.MeshBasicMaterial({ color: 0x09090b }));
+    const boothGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 1.5),
+      new THREE.MeshBasicMaterial({ color: 0xaac8ff, transparent: true, opacity: 0.22 }),
+    );
+    boothGlass.position.set(0, ROOM.h - 4.4, ROOM.zMax - 0.2);
     boothGlass.rotation.y = Math.PI;
     scene.add(boothGlass);
 
     this._buildSeats();
 
-    // 영사기 빛줄기 (영사실 유리창 → 30.4m 초대형 스크린)
-    const beamLen = ROOM.zMax - SCREEN.z - 0.6;
+    // 영사기 빛줄기
+    const beamLen = ROOM.zMax - this.screen.z - 0.6;
     const beam = new THREE.Mesh(
-      new THREE.ConeGeometry(7.2, beamLen, 28, 1, true),
+      new THREE.ConeGeometry(7.6, beamLen, 28, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0xc2d6ff, transparent: true, opacity: 0.038,
+        color: 0xc2d6ff, transparent: true, opacity: 0.036,
         side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
       }),
     );
     beam.rotation.x = -Math.PI / 2;
-    beam.scale.set(2.05, 1, 1.15);
-    beam.position.set(0, (ROOM.h - 4.2 + SCREEN.y) / 2, (ROOM.zMax + SCREEN.z) / 2);
+    beam.scale.set(2.05, 1, 1.25);
+    beam.position.set(0, (ROOM.h - 4.4 + this.screen.y) / 2, (ROOM.zMax + this.screen.z) / 2);
     beam.visible = false;
     scene.add(beam);
     this.beam = beam;
 
-    // CSS3D 스크린 (1280×720 → 30.4m × 17.1m)
-    const css = new CSS3DObject(this.o.screenEl);
-    css.position.set(SCREEN.x, SCREEN.y, SCREEN.z);
-    css.scale.setScalar(SCREEN.w / 1280);
-    this.cssScene.add(css);
+    // CSS3D 스크린
+    this.cssObj = new CSS3DObject(this.o.screenEl);
+    this.cssScene.add(this.cssObj);
+  }
+
+  /* ── 카페 보이스 라운지 (상영관 뒤쪽 z = 28.8..54.0, 출입문으로 바로 연결) ── */
+  _buildCafeLounge() {
+    const { scene } = this;
+    const fy = LOUNGE_FLOOR_Y;
+    const lw = LOUNGE.xMax - LOUNGE.xMin;
+    const ld = LOUNGE.zMax - LOUNGE.zMin;
+    const midZ = (LOUNGE.zMax + LOUNGE.zMin) / 2;
+    const ceilY = fy + LOUNGE.h;
+
+    // 1. 카페 라운지 전용 테라조/스톤 바닥 텍스처
+    const cafeFloorTex = makeCanvasTex(512, (g, S) => {
+      g.fillStyle = "#26282e";
+      g.fillRect(0, 0, S, S);
+      // 미세 타일 그리드 + 자연스러운 테라조 석재 반점
+      g.strokeStyle = "rgba(0,0,0,0.22)";
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, S - 2, S - 2);
+      g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.stroke();
+      let seed = 4242;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      for (let i = 0; i < 420; i++) {
+        const x = rnd() * S, y = rnd() * S, rad = 1.5 + rnd() * 5.5;
+        const bright = rnd();
+        g.fillStyle = bright > 0.65 ? "rgba(215,212,204,0.16)" : (bright > 0.3 ? "rgba(18,19,24,0.28)" : "rgba(130,136,150,0.15)");
+        g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+      }
+      addGrain(g, S, S, 16, 2);
+    }, { repeat: [12, 8], color: true, aniso: this.maxAniso });
+
+    const cafeWallTex = makeCanvasTex(256, (g, S) => {
+      g.fillStyle = "#161922";
+      g.fillRect(0, 0, S, S);
+      const slats = 12, sw = S / slats;
+      for (let i = 0; i < slats; i++) {
+        g.fillStyle = i % 2 ? "#1a1e29" : "#12151d";
+        g.fillRect(i * sw, 0, sw - 2, S);
+        g.fillStyle = "rgba(0,0,0,0.45)";
+        g.fillRect((i + 1) * sw - 2, 0, 2, S);
+      }
+      addGrain(g, S, S, 12, 2);
+    }, { repeat: [14, 3], color: true, aniso: this.maxAniso });
+
+    const cafeFloorMat = new THREE.MeshStandardMaterial({ map: cafeFloorTex, roughness: 0.78, metalness: 0.08 });
+    const cafeWallMat = new THREE.MeshStandardMaterial({ map: cafeWallTex, roughness: 0.82, metalness: 0.08 });
+    const cafeCeilMat = new THREE.MeshStandardMaterial({ color: 0x0f1117, roughness: 0.9, metalness: 0.05 });
+
+    const slab = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
+
+    // 바닥 · 벽 · 천장 (라운지는 영화가 재생돼도 항상 따뜻하고 아늑하게 밝은 조명 유지!)
+    slab(lw + 0.6, 0.35, ld + 0.4, 0, fy - 0.175, midZ, cafeFloorMat);
+    slab(0.5, LOUNGE.h, ld + 0.6, LOUNGE.xMin - 0.25, fy + LOUNGE.h / 2, midZ, cafeWallMat);
+    slab(0.5, LOUNGE.h, ld + 0.6, LOUNGE.xMax + 0.25, fy + LOUNGE.h / 2, midZ, cafeWallMat);
+    slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, LOUNGE.zMax + 0.25, cafeWallMat);
+    slab(lw + 1.0, 0.4, ld + 1.0, 0, ceilY + 0.2, midZ, cafeCeilMat);
+
+    // 라운지 전용 따뜻한 조명 (상영관 불을 꺼도 카페 라운지는 은은하게 켜져 있음)
+    const lLight1 = new THREE.PointLight(0xffe1b8, 95, 38, 1.35);
+    lLight1.position.set(-7.5, ceilY - 1.4, 38.5);
+    const lLight2 = new THREE.PointLight(0xffe1b8, 95, 38, 1.35);
+    lLight2.position.set(7.5, ceilY - 1.4, 38.5);
+    const lLight3 = new THREE.PointLight(0xcbdcff, 75, 36, 1.4);
+    lLight3.position.set(0, ceilY - 1.6, 48.0);
+    scene.add(lLight1, lLight2, lLight3);
+
+    // 2. 왼쪽 카페 바 카운터 (x = -18.8 .. -14.2, z = 34.0 .. 46.5)
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.25, metalness: 0.08 });
+    const woodBarMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.65, metalness: 0.05 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xdcb474, roughness: 0.3, metalness: 0.72 });
+    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.4, metalness: 0.6 });
+
+    // 카운터 본체 + 대리석 상판 + 하단 간접등
+    slab(1.3, 1.08, 12.2, -14.8, fy + 0.54, 40.2, woodBarMat);
+    slab(1.55, 0.1, 12.5, -14.8, fy + 1.12, 40.2, marbleMat);
+    slab(0.06, 0.06, 12.0, -14.12, fy + 1.02, 40.2, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+    // 바 뒤 선반 & 에스프레소 머신
+    slab(0.7, 2.6, 10.6, -18.7, fy + 2.4, 40.2, woodBarMat);
+    slab(0.75, 0.7, 1.35, -14.9, fy + 1.5, 37.8, darkMetalMat);
+    slab(0.5, 0.45, 0.6, -14.9, fy + 1.4, 41.2, brassMat);
+    const cafeSign = makeSignPlane("FILM CAFE", "VOICE LOUNGE · ESPRESSO BAR", { w: 6.0, h: 1.3, bg: "#101218", fg: "#f5f5f5", accent: "#e3b874" });
+    cafeSign.position.set(-19.15, fy + 5.2, 40.2);
+    cafeSign.rotation.y = Math.PI / 2;
+    scene.add(cafeSign);
+
+    // 바 스툴 5개
+    const stoolTopGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.08, 16);
+    const stoolLegGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.76, 10);
+    for (let i = 0; i < 5; i++) {
+      const sz = 35.6 + i * 2.3;
+      const top = new THREE.Mesh(stoolTopGeo, marbleMat);
+      top.position.set(-13.3, fy + 0.78, sz);
+      const leg = new THREE.Mesh(stoolLegGeo, brassMat);
+      leg.position.set(-13.3, fy + 0.38, sz);
+      scene.add(top, leg);
+    }
+
+    // 3. 중앙 라운지 테이블 6개 + 둥근 화이트 포드 체어 24석 (클릭해서 앉을 수 있음!)
+    const tableTopGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.07, 24);
+    const tableStemGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.66, 12);
+    const tableFootGeo = new THREE.CylinderGeometry(0.36, 0.4, 0.05, 20);
+    const lampShadeGeo = new THREE.CylinderGeometry(0.09, 0.14, 0.18, 14);
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe4b3 });
+
+    for (const tb of CAFE_TABLES) {
+      const tTop = new THREE.Mesh(tableTopGeo, marbleMat);
+      tTop.position.set(tb.x, fy + 0.68, tb.z);
+      const tStem = new THREE.Mesh(tableStemGeo, brassMat);
+      tStem.position.set(tb.x, fy + 0.35, tb.z);
+      const tFoot = new THREE.Mesh(tableFootGeo, brassMat);
+      tFoot.position.set(tb.x, fy + 0.025, tb.z);
+      const lamp = new THREE.Mesh(lampShadeGeo, lampGlowMat);
+      lamp.position.set(tb.x, fy + 0.82, tb.z);
+      scene.add(tTop, tStem, tFoot, lamp);
+    }
+
+    // 24개 카페 라운지 의자 (InstancedMesh — raycaster 로 클릭해 앉기 지원!)
+    const podShellGeo = new THREE.SphereGeometry(0.56, 20, 14, 0, Math.PI * 2, Math.PI * 0.22, Math.PI * 0.72);
+    podShellGeo.translate(0, 0.66, 0.08);
+    const podBaseGeo = new THREE.CylinderGeometry(0.28, 0.36, 0.16, 18);
+    podBaseGeo.translate(0, 0.08, 0);
+    const podCushionGeo = new THREE.CylinderGeometry(0.42, 0.44, 0.16, 18);
+    podCushionGeo.translate(0, 0.42, -0.02);
+
+    this.cafeChairShell = new THREE.InstancedMesh(
+      podShellGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.06 }),
+      LOUNGE_SEAT_COUNT,
+    );
+    this.cafeChairCushion = new THREE.InstancedMesh(
+      podCushionGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.02 }),
+      LOUNGE_SEAT_COUNT,
+    );
+    const cafeChairBase = new THREE.InstancedMesh(podBaseGeo, brassMat, LOUNGE_SEAT_COUNT);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
+      const s = SEATS[THEATER_SEAT_COUNT + i];
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.yaw, 0);
+      dummy.updateMatrix();
+      this.cafeChairShell.setMatrixAt(i, dummy.matrix);
+      this.cafeChairCushion.setMatrixAt(i, dummy.matrix);
+      cafeChairBase.setMatrixAt(i, dummy.matrix);
+    }
+    this.cafeChairShell.computeBoundingSphere();
+    this.cafeChairCushion.computeBoundingSphere();
+    scene.add(this.cafeChairShell, this.cafeChairCushion, cafeChairBase);
+    this._paintCafeChairs();
+
+    // 4. 뒤쪽 3단 라운지 무대 & 파노라마 아트워크 월 (z = 49.0 .. 54.0)
+    for (let st = 0; st < 3; st++) {
+      const sh = (st + 1) * 0.22;
+      const sz0 = 49.0 + st * 1.1;
+      const sd = st === 2 ? (LOUNGE.zMax - sz0) : 1.1;
+      slab(26.0, sh, sd, 0, fy + sh / 2, sz0 + sd / 2, cafeWallMat);
+      slab(25.8, 0.035, 0.03, 0, fy + sh - 0.03, sz0 + 0.015, new THREE.MeshBasicMaterial({ color: 0x8fbfff }));
+    }
+
+    const loungeWallTex = makeCanvasTex(1024, (g, W, H) => {
+      const grad = g.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, "#070a12");
+      grad.addColorStop(0.6, "#10182b");
+      grad.addColorStop(1, "#1b2230");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, W, H);
+      // 별빛
+      let sd = 9001;
+      const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.7})`;
+        g.fillRect(rnd() * W, rnd() * H * 0.78, 2, 2);
+      }
+      // 은은한 달/구체 실루엣
+      const mg = g.createRadialGradient(W * 0.74, H * 0.36, 12, W * 0.74, H * 0.36, 130);
+      mg.addColorStop(0, "rgba(230,236,248,0.88)");
+      mg.addColorStop(0.65, "rgba(150,175,215,0.28)");
+      mg.addColorStop(1, "rgba(16,24,43,0)");
+      g.fillStyle = mg;
+      g.beginPath(); g.arc(W * 0.74, H * 0.36, 130, 0, Math.PI * 2); g.fill();
+      // 타이틀
+      g.fillStyle = "#f2f4f8";
+      g.textAlign = "center";
+      g.font = "300 68px 'Noto Sans KR', sans-serif";
+      g.fillText("FILM ARCHIVE  LOUNGE", W * 0.5, H * 0.44);
+      g.fillStyle = "#9ab8e8";
+      g.font = "500 28px 'Noto Sans KR', sans-serif";
+      g.fillText("상영 후 감상을 나누는 보이스 카페 공간 · 마이크(V)를 켜고 대화해 보세요", W * 0.5, H * 0.64);
+    }, { w: 1024, h: 384, repeat: [1, 1], color: true, aniso: this.maxAniso });
+
+    const loungeBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(21.0, 5.6),
+      new THREE.MeshBasicMaterial({ map: loungeWallTex }),
+    );
+    loungeBackdrop.position.set(0, fy + 4.4, LOUNGE.zMax - 0.12);
+    loungeBackdrop.rotation.y = Math.PI;
+    scene.add(loungeBackdrop);
+
+    // 오른쪽 벽 원형 파노라마 창문 3개 (밤하늘 뷰)
+    const winTex = makeCanvasTex(256, (g, S) => {
+      const rg = g.createRadialGradient(S * 0.45, S * 0.45, 10, S * 0.5, S * 0.5, S * 0.5);
+      rg.addColorStop(0, "#192644");
+      rg.addColorStop(1, "#060912");
+      g.fillStyle = rg;
+      g.fillRect(0, 0, S, S);
+      let sd = 314;
+      const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+      for (let i = 0; i < 65; i++) {
+        g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.7})`;
+        g.beginPath(); g.arc(rnd() * S, rnd() * S, 1 + rnd() * 2, 0, Math.PI * 2); g.fill();
+      }
+    }, { repeat: [1, 1], color: true, aniso: this.maxAniso });
+    const winMat = new THREE.MeshBasicMaterial({ map: winTex });
+    const winFrameGeo = new THREE.TorusGeometry(1.55, 0.14, 12, 32);
+    const winGlassGeo = new THREE.CircleGeometry(1.48, 32);
+    for (const wz of [35.0, 41.0, 47.0]) {
+      const wf = new THREE.Mesh(winFrameGeo, marbleMat);
+      wf.position.set(LOUNGE.xMax - 0.08, fy + 3.8, wz);
+      wf.rotation.y = -Math.PI / 2;
+      const wg = new THREE.Mesh(winGlassGeo, winMat);
+      wg.position.set(LOUNGE.xMax - 0.12, fy + 3.8, wz);
+      wg.rotation.y = -Math.PI / 2;
+      scene.add(wf, wg);
+    }
+
+    // 카페 천장 따뜻한 스트링 라이트 (아치형 전구 줄)
+    const bulbs = [];
+    for (const bz of [34.5, 40.5, 46.5]) {
+      for (let i = 0; i <= 14; i++) {
+        const t = i / 14;
+        const bx = -16 + t * 32;
+        const sag = Math.sin(t * Math.PI) * 1.1;
+        bulbs.push(bx, ceilY - 1.3 - sag, bz);
+      }
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute("position", new THREE.Float32BufferAttribute(bulbs, 3));
+    scene.add(new THREE.Points(bg, new THREE.PointsMaterial({ color: 0xffe4b0, size: 0.28, sizeAttenuation: true })));
+  }
+
+  _paintCafeChairs() {
+    if (!this.cafeChairShell) return;
+    const sc = new THREE.Color(), cc = new THREE.Color();
+    for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
+      const id = THEATER_SEAT_COUNT + i;
+      const taken = this.occupied.has(id);
+      if (id === this.hoverSeat && !taken) {
+        sc.setHex(0xffffff);
+        cc.setHex(0x3ddc84);
+      } else if (id === this.mySeat) {
+        sc.setHex(0xf5f5f5);
+        cc.setHex(0x8fbfff);
+      } else {
+        sc.setHex(taken ? 0x999aa0 : 0xebeae4);
+        cc.setHex(taken ? 0x3b3d44 : 0x5c606b);
+      }
+      this.cafeChairShell.setColorAt(i, sc);
+      this.cafeChairCushion.setColorAt(i, cc);
+    }
+    this.cafeChairShell.instanceColor.needsUpdate = true;
+    this.cafeChairCushion.instanceColor.needsUpdate = true;
+  }
+
+  /* ── 16:9 ↔ IMAX GT 1.43:1 스크린 레이아웃 동적 반영 ── */
+  _applyScreenLayout() {
+    const isImax = !!this.pal.imax;
+    const spec = isImax ? SCREEN_IMAX : SCREEN_169;
+    this.screen = { ...spec };
+    Object.assign(SCREEN, spec);
+
+    const { w, h, x, y, z, cssW } = this.screen;
+    const fT = isImax ? 0.32 : 0.65;
+    const trimT = isImax ? 0.06 : 0.1;
+
+    this.hole.scale.set(w, h, 1);
+    this.hole.position.set(x, y, z + 0.03);
+
+    this.vscreen.position.set(x, y, z + 0.045);
+    this.vscreen.scale.set(w, h, 1);
+
+    this.screenBack.scale.set(w + 2.6, h + 2.6, 1);
+    this.screenBack.position.set(x, y, z - 0.3);
+
+    const setBox = (mesh, bw, bh, bd, ox, oy, oz) => {
+      mesh.scale.set(bw, bh, bd);
+      mesh.position.set(x + ox, y + oy, z + oz);
+    };
+    setBox(this.frameTop, w + fT * 2, fT, 0.42, 0, h / 2 + fT / 2, -0.04);
+    setBox(this.frameBot, w + fT * 2, fT, 0.42, 0, -h / 2 - fT / 2, -0.04);
+    setBox(this.frameLeft, fT, h, 0.42, -w / 2 - fT / 2, 0, -0.04);
+    setBox(this.frameRight, fT, h, 0.42, w / 2 + fT / 2, 0, -0.04);
+
+    setBox(this.trimTop, w + fT * 2 + trimT * 2, trimT, 0.46, 0, h / 2 + fT + trimT / 2, -0.02);
+    setBox(this.trimBot, w + fT * 2 + trimT * 2, trimT, 0.46, 0, -h / 2 - fT - trimT / 2, -0.02);
+    setBox(this.trimLeft, trimT, h + fT * 2, 0.46, -w / 2 - fT - trimT / 2, 0, -0.02);
+    setBox(this.trimRight, trimT, h + fT * 2, 0.46, w / 2 + fT + trimT / 2, 0, -0.02);
+
+    this.curtMesh.visible = !isImax;
+    this.valanceMesh.visible = !isImax;
+
+    this.glow.position.set(0, y - 0.5, z + 6.0);
+    if (this.beam) {
+      this.beam.position.set(0, (ROOM.h - 4.4 + y) / 2, (ROOM.zMax + z) / 2);
+      this.beam.scale.set(isImax ? 2.45 : 2.05, 1, isImax ? 1.75 : 1.25);
+    }
+
+    this.cssObj.position.set(x, y, z);
+    this.cssObj.scale.setScalar(w / cssW);
+    this.o.screenEl.classList.toggle("is-imax", isImax);
   }
 
   _paintWallPanels() {
@@ -900,17 +1341,17 @@ export class Theater {
       color: 0xffffff, map: tex.seatMap, bumpMap: tex.seatBump, bumpScale: 0.035,
       roughness: 0.86, metalness: 0.02,
     });
-    this.seatCushion = new THREE.InstancedMesh(cushionGeo, this.seatFabricMat, SEAT_COUNT);
-    this.seatBack = new THREE.InstancedMesh(backGeo, this.seatFabricMat, SEAT_COUNT);
+    this.seatCushion = new THREE.InstancedMesh(cushionGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
+    this.seatBack = new THREE.InstancedMesh(backGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
     const baseMesh = new THREE.InstancedMesh(
       baseGeo,
       new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.6, metalness: 0.35 }),
-      SEAT_COUNT,
+      THEATER_SEAT_COUNT,
     );
-    this.seatArms = new THREE.InstancedMesh(armGeo, this.matAccentMetal, SEAT_COUNT * 2);
+    this.seatArms = new THREE.InstancedMesh(armGeo, this.matAccentMetal, THEATER_SEAT_COUNT * 2);
 
     const m = new THREE.Matrix4();
-    for (let i = 0; i < SEAT_COUNT; i++) {
+    for (let i = 0; i < THEATER_SEAT_COUNT; i++) {
       const s = SEATS[i];
       m.makeTranslation(s.x, s.y, s.z);
       this.seatCushion.setMatrixAt(i, m);
@@ -927,7 +1368,7 @@ export class Theater {
 
   _paintSeats() {
     const c = new THREE.Color();
-    for (let i = 0; i < SEAT_COUNT; i++) {
+    for (let i = 0; i < THEATER_SEAT_COUNT; i++) {
       const taken = this.occupied.has(i);
       if (i === this.hoverSeat && !taken) c.setHex(this.pal.hover);
       else if (i === this.mySeat) c.setHex(this.pal.seat).multiplyScalar(1.08);
@@ -937,9 +1378,10 @@ export class Theater {
     }
     this.seatCushion.instanceColor.needsUpdate = true;
     this.seatBack.instanceColor.needsUpdate = true;
+    this._paintCafeChairs();
   }
 
-  /** 방을 만든 뒤에도 실시간으로 극장 스타일(테마)과 텍스처를 바꿉니다. */
+  /** 방을 만든 뒤에도 실시간으로 극장 스타일(16:9 ↔ IMAX GT 1.43:1 포함)을 바꿉니다. */
   setTheme(key) {
     if (!THEMES[key] || key === this.themeKey) return false;
     this.themeKey = key;
@@ -988,6 +1430,7 @@ export class Theater {
       g.m.color.copy(g.base).multiplyScalar(on + g.low * this.dim);
     }
 
+    this._applyScreenLayout();
     this._paintSeats();
     if (oldTex) oldTex.dispose();
     return true;
@@ -1017,8 +1460,11 @@ export class Theater {
     const ok = v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0;
     m.visible = ok;
     if (!ok) return;
-    const ar = v.videoWidth / v.videoHeight, sa = SCREEN.w / SCREEN.h;
-    m.scale.set(ar > sa ? 1 : ar / sa, ar > sa ? sa / ar : 1, 1);
+    const ar = v.videoWidth / v.videoHeight;
+    const sa = this.screen.w / this.screen.h;
+    const sx = ar > sa ? this.screen.w : this.screen.h * ar;
+    const sy = ar > sa ? this.screen.w / ar : this.screen.h;
+    m.scale.set(sx, sy, 1);
   }
 
   setQuality(q) {
@@ -1073,15 +1519,43 @@ export class Theater {
     this._paintSeats();
   }
 
-  /* ── 나 자신 ── */
+  setAvatarSpeaking(uid, on) {
+    const a = this.avatars.get(uid);
+    if (a) a.setSpeaking(on);
+  }
+
+  /* ── 나 자신 & 구역 이동 (상영관 ↔ 카페 라운지) ── */
+  _syncZone() {
+    const next = this.me.z > ROOM.zMax ? "lounge" : "theater";
+    if (next !== this.zone) {
+      this.zone = next;
+      this.emit("zone", next);
+    }
+  }
+
   setMe(x, z, yaw = 0) {
     this.me.x = clamp(x, BOUNDS.x0, BOUNDS.x1);
     this.me.z = clamp(z, BOUNDS.z0, BOUNDS.z1);
     this.me.yaw = yaw;
-    this.me.pitch = this.me.z > 14 ? -0.09 : 0.02;
+    this.me.pitch = this.me.z > ROOM.zMax ? -0.04 : (this.me.z > 14 ? -0.06 : 0.02);
     this.me.jy = 0; this.me.vy = 0;
     this.baseCamY = groundY(this.me.z) + EYE_STAND;
     this.cam.set(this.me.x, this.baseCamY, this.me.z);
+    this._syncZone();
+  }
+
+  goToLounge() {
+    this.focusAnim = null;
+    this.setMe(0, 32.0, Math.PI);
+    this.lastSent.at = 0;
+    return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
+  }
+
+  goToTheater() {
+    this.focusAnim = null;
+    this.setMe(0, 26.2, 0);
+    this.lastSent.at = 0;
+    return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
   }
 
   jump() {
@@ -1097,20 +1571,35 @@ export class Theater {
     if (!s) return;
     this._startDisp(s.x, s.z);
     this.me.seat = seat; this.mySeat = seat;
-    this.me.x = s.x; this.me.z = s.z + 0.02;
-    this.me.yaw = clamp(this.me.yaw, -1.2, 1.2);
+    this.me.x = s.x; this.me.z = s.z + (s.zone === "lounge" ? 0 : 0.02);
+    if (s.zone === "lounge") {
+      this.me.yaw = s.yaw;
+      this.me.pitch = -0.05;
+      this.focusAnim = null;
+    } else {
+      this.me.yaw = clamp(this.me.yaw, -1.2, 1.2);
+      this.focusScreen(true);
+    }
     this._paintSeats();
-    this.focusScreen(true);
+    this._syncZone();
   }
 
   standLocal() {
     if (this.me.seat < 0) return null;
     const s = SEATS[this.me.seat];
-    const nx = s.x, nz = clamp(s.z - 0.62, BOUNDS.z0, BOUNDS.z1);
+    let nx = s.x, nz = s.z;
+    if (s.zone === "lounge") {
+      // 테이블 바깥쪽으로 자연스럽게 일어나기
+      nx = clamp(s.x + Math.sin(s.yaw) * 0.75, BOUNDS.x0, BOUNDS.x1);
+      nz = clamp(s.z + Math.cos(s.yaw) * 0.75, ROOM.zMax + 0.6, BOUNDS.z1);
+    } else {
+      nz = clamp(s.z - 0.62, BOUNDS.z0, ROOM.zMax - 0.5);
+    }
     this._startDisp(nx, nz);
     this.me.seat = -1; this.mySeat = -1;
     this.me.x = nx; this.me.z = nz;
     this._paintSeats();
+    this._syncZone();
     return { x: nx, z: nz };
   }
 
@@ -1118,16 +1607,18 @@ export class Theater {
     this.disp.set(this.cam.x - nx, 0, this.cam.z - nz);
   }
 
-  /** 시점을 초대형 스크린 한가운데로 돌리고 화면에 꽉 차게 맞춥니다. */
+  /** 시점을 스크린 한가운데로 돌리고 화면에 꽉 차게 맞춥니다 (IMAX GT 1.43:1 포함). */
   focusScreen(soft) {
+    if (this.zone === "lounge") return;
     const eye = this.me.seat >= 0 ? SEATS[this.me.seat].y + EYE_SEAT : groundY(this.me.z) + EYE_STAND;
-    const dx = SCREEN.x - this.me.x, dz = SCREEN.z - this.me.z, dy = SCREEN.y - eye;
+    const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = this.screen.y - eye;
     const yaw = Math.atan2(-dx, -dz);
     const pitch = Math.atan2(dy, Math.hypot(dx, dz));
     const dist = Math.max(4, Math.hypot(dx, dz));
-    const hfov = 2 * Math.atan((SCREEN.w / 2) / dist) / 0.88;
-    const vfov = 2 * Math.atan(Math.tan(hfov / 2) / this.camera.aspect) * 180 / Math.PI;
-    const fov = clamp(vfov, 26, 86);
+    const hfov = 2 * Math.atan((this.screen.w / 2) / dist) / 0.88;
+    const vfovFromW = 2 * Math.atan(Math.tan(hfov / 2) / this.camera.aspect) * 180 / Math.PI;
+    const vfovFromH = 2 * Math.atan((this.screen.h / 2) / dist) / 0.88 * 180 / Math.PI;
+    const fov = clamp(Math.max(vfovFromW, vfovFromH), 26, 88);
     this.focusAnim = { yaw, pitch: clamp(pitch, -0.45, 0.75), fov, t: 0, dur: soft ? 0.9 : 0.6, y0: this.me.yaw, p0: this.me.pitch, f0: this.camera.fov };
   }
 
@@ -1139,11 +1630,11 @@ export class Theater {
     if (Math.abs(this.dim - this.dimTarget) < 0.002) { if (this.dim === this.dimTarget) return; this.dim = this.dimTarget; }
     else this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-2.2 * dt));
     const d = this.dim, on = 1 - d;
-    this.ambient.intensity = 0.58 * on + 0.06 * d;
-    this.hemi.intensity = 0.62 * on + 0.05 * d;
+    this.ambient.intensity = 0.58 * on + 0.07 * d;
+    this.hemi.intensity = 0.62 * on + 0.06 * d;
     this.dirLight.intensity = 0.42 * on + 0.03 * d;
     this.sconceLights.forEach((l) => { l.intensity = 42 * on; });
-    this.glow.intensity = 120 * on + 85 * d;
+    this.glow.intensity = 130 * on + 90 * d;
     for (const g of this.glowMats) g.m.color.copy(g.base).multiplyScalar(on + g.low * d);
     this.renderer.toneMappingExposure = 1.15 * on + 0.92 * d;
   }
@@ -1171,7 +1662,6 @@ export class Theater {
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener("blur", () => this.keys.clear());
 
-    // 마우스 끌기 = 둘러보기. 더블 클릭 = FPS 마우스 시선 조작(Pointer Lock) 켜기/끄기
     cv.addEventListener("pointerdown", (e) => {
       if (this.fpsLook) return;
       if (e.pointerType === "touch" && this.joy.id === e.pointerId) return;
@@ -1237,7 +1727,6 @@ export class Theater {
       this.focusAnim = null;
     }, { passive: false });
 
-    // 조이스틱(터치)
     const j = this.o.joystick;
     if (j) {
       const knob = j.querySelector(".knob");
@@ -1260,9 +1749,10 @@ export class Theater {
 
   _look(dyaw, dpitch) {
     const seated = this.me.seat >= 0;
+    const inLoungeSeat = seated && this.me.seat >= THEATER_SEAT_COUNT;
     this.me.yaw += dyaw;
     this.me.pitch += dpitch;
-    if (seated) {
+    if (seated && !inLoungeSeat) {
       this.me.yaw = clamp(this.me.yaw, -1.35, 1.35);
       this.me.pitch = clamp(this.me.pitch, -0.75, 0.85);
     } else {
@@ -1275,8 +1765,15 @@ export class Theater {
     const rect = this.o.canvas.getBoundingClientRect();
     this.ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.camera);
-    const hits = this.raycaster.intersectObjects([this.seatCushion, this.seatBack], false);
-    for (const h of hits) if (h.instanceId !== undefined) return h.instanceId;
+    const targets = [this.seatCushion, this.seatBack, this.cafeChairShell, this.cafeChairCushion].filter(Boolean);
+    const hits = this.raycaster.intersectObjects(targets, false);
+    for (const h of hits) {
+      if (h.instanceId === undefined) continue;
+      if (h.object === this.cafeChairShell || h.object === this.cafeChairCushion) {
+        return THEATER_SEAT_COUNT + h.instanceId;
+      }
+      return h.instanceId;
+    }
     return -1;
   }
 
@@ -1293,7 +1790,9 @@ export class Theater {
 
   nearestFreeSeat(maxDist = 4.2) {
     let best = -1, bd = maxDist;
-    for (let i = 0; i < SEAT_COUNT; i++) {
+    const start = this.zone === "lounge" ? THEATER_SEAT_COUNT : 0;
+    const end = this.zone === "lounge" ? SEAT_COUNT : THEATER_SEAT_COUNT;
+    for (let i = start; i < end; i++) {
       if (this.occupied.has(i)) continue;
       const s = SEATS[i];
       const d = Math.hypot(s.x - this.me.x, s.z - this.me.z);
@@ -1335,7 +1834,6 @@ export class Theater {
       if (f.t >= 1) this.focusAnim = null;
     }
 
-    // 걷기 (1,200석 대형 홀에 맞춘 쾌적한 이동 속도)
     let moving = false;
     if (!seated) {
       const k = this.keys;
@@ -1353,24 +1851,43 @@ export class Theater {
         let nz = me.z + (-cos * fx - sin * sx) * speed * dt;
         nx = clamp(nx, BOUNDS.x0, BOUNDS.x1);
         nz = clamp(nz, BOUNDS.z0, BOUNDS.z1);
-        // 좌석 충돌 판정 (인근 2~3줄만 검사해 1,200석에서도 고속 유지 + 줄 사이 보행 가능)
-        const approxRow = Math.round((nz - ROW0_Z) / ROW_PITCH);
-        const rMin = Math.max(0, approxRow - 1), rMax = Math.min(SEAT_ROWS - 1, approxRow + 1);
-        for (let r = rMin; r <= rMax; r++) {
-          const rowOff = r * SEAT_COLS;
-          for (let c = 0; c < SEAT_COLS; c++) {
-            const s = SEATS[rowOff + c];
-            if (Math.abs(s.x - nx) > 0.65 || Math.abs(s.z - nz) > 0.65) continue;
-            const dx = nx - s.x, dz = nz - (s.z + 0.04), d = Math.hypot(dx, dz), R = 0.36;
-            if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = s.x + dx * u; nz = s.z + 0.04 + (d > 1e-4 ? dz * u : R); }
+
+        // 뒷벽(z = 28.8) 출입구(x = ±8.5)만 통과 가능하도록 벽 충돌 처리
+        const wallZ = ROOM.zMax + 0.25;
+        const inDoor = DOOR_XS.some((dx) => Math.abs(nx - dx) < DOOR_HALF_W - 0.28);
+        if (!inDoor && Math.abs(nz - wallZ) < 0.65) {
+          nz = me.z <= wallZ ? wallZ - 0.65 : wallZ + 0.65;
+        }
+
+        if (nz < ROOM.zMax) {
+          // 상영관 좌석 충돌 (인근 3줄만 검사)
+          const approxRow = Math.round((nz - ROW0_Z) / ROW_PITCH);
+          const rMin = Math.max(0, approxRow - 1), rMax = Math.min(SEAT_ROWS - 1, approxRow + 1);
+          for (let r = rMin; r <= rMax; r++) {
+            const rowOff = r * SEAT_COLS;
+            for (let c = 0; c < SEAT_COLS; c++) {
+              const s = SEATS[rowOff + c];
+              if (Math.abs(s.x - nx) > 0.65 || Math.abs(s.z - nz) > 0.65) continue;
+              const dx = nx - s.x, dz = nz - (s.z + 0.04), d = Math.hypot(dx, dz), R = 0.36;
+              if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = s.x + dx * u; nz = s.z + 0.04 + (d > 1e-4 ? dz * u : R); }
+            }
+          }
+        } else {
+          // 카페 바 카운터 충돌 (x < -13.9, z in [33.8, 46.6])
+          if (nx < -13.7 && nz > 33.8 && nz < 46.6) nx = -13.7;
+          // 카페 테이블 충돌
+          for (const tb of CAFE_TABLES) {
+            const dx = nx - tb.x, dz = nz - tb.z, d = Math.hypot(dx, dz), R = 0.95;
+            if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = tb.x + dx * u; nz = tb.z + (d > 1e-4 ? dz * u : R); }
           }
         }
+
         me.x = nx; me.z = nz;
         moving = true;
+        this._syncZone();
       }
     }
 
-    // 점프 물리 (서 있을 때만)
     if (seated) {
       me.jy = 0; me.vy = 0;
     } else if (me.jy > 0 || me.vy > 0) {

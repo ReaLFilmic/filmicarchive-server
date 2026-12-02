@@ -31,9 +31,11 @@ bp = Blueprint("watch", __name__)
 # ── 극장 규격 (클라이언트 theater.js 의 좌석 배치와 같아야 합니다) ──
 SEAT_ROWS = 30
 SEAT_COLS = 40
-SEAT_COUNT = SEAT_ROWS * SEAT_COLS
+THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
+LOUNGE_SEAT_COUNT = 24
+SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "noir", "midnight", "emerald", "ivory")
+THEMES = ("classic", "noir", "midnight", "emerald", "ivory", "imax")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -47,7 +49,8 @@ CHAT_KEEP = 60
 SUB_MAX_CUES = 30000
 SUB_MAX_BYTES = 3_000_000
 RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc",
-             "s-want", "s-offer", "s-answer", "s-ice")   # s- 는 파일 조각 스트리밍(stream.js)
+             "s-want", "s-offer", "s-answer", "s-ice",   # s- 는 파일 조각 스트리밍(stream.js)
+             "v-join", "v-leave", "v-offer", "v-answer", "v-ice")  # v- 는 카페 라운지 보이스(voice.js)
 RTC_MAX_BYTES = 24_000      # SDP 한 통이 보통 3~10KB 입니다
 CODE_RE = re.compile(r"^[a-z0-9]{4,12}$")
 YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -72,6 +75,8 @@ class Member:
         self.ip = ip
         self.x, self.z, self.ry, self.hp = 0.0, 26.6, 0.0, 0.0   # ry 0 = 화면(앞쪽) 보기
         self.seat = -1
+        self.zone = "theater"
+        self.mic = False
         self.queues = []                        # 열려 있는 SSE 연결들
         self.joined = time.time()
         self.last_seen = time.time()
@@ -82,7 +87,7 @@ class Member:
             "uid": self.uid, "name": self.name, "color": self.color,
             "x": round(self.x, 2), "z": round(self.z, 2),
             "ry": round(self.ry, 2), "hp": round(self.hp, 2),
-            "seat": self.seat, "host": room.host_mid == self.mid,
+            "seat": self.seat, "zone": self.zone, "mic": self.mic, "host": room.host_mid == self.mid,
         }
 
 
@@ -603,7 +608,8 @@ def _a_move(room, m, b):
         return jsonify({"ok": True, "skipped": True})
     if m.seat < 0:
         m.x = _num(b.get("x"), -22, 22, m.x)
-        m.z = _num(b.get("z"), -24, 30, m.z)
+        m.z = _num(b.get("z"), -24, 54, m.z)
+        m.zone = "lounge" if m.z > 28.8 else "theater"
     m.ry = _num(b.get("ry"), -7, 7, m.ry)
     m.hp = _num(b.get("hp"), -1.5, 1.5, m.hp)
     _broadcast(room, "move", {"uid": m.uid, "x": round(m.x, 2), "z": round(m.z, 2),
@@ -621,6 +627,19 @@ def _a_jump(room, m, b):
     return jsonify({"ok": True})
 
 
+def _a_voice(room, m, b):
+    if not _allow(m, "voice", 4, 12):
+        return jsonify({"ok": True, "skipped": True})
+    if "zone" in b and b.get("zone") in ("theater", "lounge"):
+        m.zone = b["zone"]
+    if "mic" in b:
+        m.mic = bool(b.get("mic"))
+    if m.zone != "lounge":
+        m.mic = False
+    _broadcast(room, "voice", {"uid": m.uid, "zone": m.zone, "mic": m.mic})
+    return jsonify({"ok": True})
+
+
 def _a_sit(room, m, b):
     try:
         seat = int(b.get("seat"))
@@ -632,6 +651,7 @@ def _a_sit(room, m, b):
     if holder and holder != m.uid:
         return _err("이미 다른 사람이 앉아 있어요", 409)
     m.seat = seat
+    m.zone = "lounge" if seat >= THEATER_SEAT_COUNT else "theater"
     m.ry = _num(b.get("ry"), -7, 7, m.ry)
     _broadcast(room, "seat", {"uid": m.uid, "seat": seat, "ry": round(m.ry, 2)})
     return jsonify({"ok": True})
@@ -641,7 +661,8 @@ def _a_stand(room, m, b):
     if m.seat >= 0:
         m.seat = -1
         m.x = _num(b.get("x"), -22, 22, m.x)
-        m.z = _num(b.get("z"), -24, 30, m.z)
+        m.z = _num(b.get("z"), -24, 54, m.z)
+        m.zone = "lounge" if m.z > 28.8 else "theater"
         _broadcast(room, "seat", {"uid": m.uid, "seat": -1, "x": round(m.x, 2), "z": round(m.z, 2)})
     return jsonify({"ok": True})
 
@@ -840,7 +861,7 @@ def _a_seatall(room, m, b):
     if bad:
         return bad
     taken = set(room.seat_map())
-    free = [s for s in range(SEAT_COUNT) if s not in taken]
+    free = [s for s in range(THEATER_SEAT_COUNT) if s not in taken]
     # IMAX 명당 구역(13열 중앙 부근)부터 먼저 채우도록 정렬
     free.sort(key=lambda s: (abs((s // SEAT_COLS) - 12), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
     for mem in room.members.values():
@@ -895,7 +916,7 @@ def _a_close(room, m, b):
 
 
 ACTIONS = {
-    "ping": _a_ping, "move": _a_move, "jump": _a_jump, "sit": _a_sit, "stand": _a_stand,
+    "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
     "load": _a_load, "unload": _a_unload,
     "play": lambda r, m, b: _playback(r, m, b, "play"),

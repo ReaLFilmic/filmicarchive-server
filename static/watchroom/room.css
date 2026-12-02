@@ -239,3 +239,32 @@ code{background:#101010;padding:1px 6px;border-radius:5px;font-size:12px;color:v
   dialog input[type=text],dialog input:not([type]),dialog input[type=url],dialog select{font-size:16px;height:42px}
   .style-grid{grid-template-columns:1fr 1fr}
 }
+
+/* ══ IMAX GT관 (1.43:1) 스크린 & 대기화면 ══ */
+#screen.is-imax{width:1280px;height:895px}
+#screen.is-imax #idle{background:linear-gradient(180deg,#f5f6f9 0%,#e9ecf2 100%);color:#141821}
+#screen.is-imax #idle .mark{color:#1677d4;font-weight:800;letter-spacing:.28em;font-size:30px;opacity:1}
+#screen.is-imax #idle .big{color:#1677d4;font-size:108px;font-weight:900;letter-spacing:-.02em}
+#screen.is-imax #idle .sm{color:#4b5565;font-size:34px;font-weight:500}
+
+/* ══ 카페 라운지 보이스 바 & 버튼 상태 ══ */
+#btnZone.in-lounge{background:#f2f2f2;border-color:#f2f2f2;color:#111111;font-weight:700}
+#btnVoice.on{background:#22c55e;border-color:#22c55e;color:#06210f;font-weight:700}
+#btnVoice.on:hover{background:#4ade80;border-color:#4ade80;color:#06210f}
+#voiceBar{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  padding:7px 14px;border-radius:999px;background:rgba(14,16,20,.9);border:1px solid #30343e;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px);z-index:8;flex-wrap:wrap;justify-content:center}
+#voiceBar[hidden]{display:none}
+#voiceBar .vdot{width:9px;height:9px;border-radius:50%;background:#6b7280;flex:none;transition:background .15s,box-shadow .15s}
+#voiceBar .vdot.live{background:#22c55e;box-shadow:0 0 8px #22c55e}
+#voiceText{font-size:12.5px;color:#e5e7eb;white-space:nowrap}
+.vspeakers{display:inline-flex;gap:5px;flex-wrap:wrap}
+.vspeakers b{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(34,197,94,.2);
+  border:1px solid rgba(34,197,94,.55);color:#86efac}
+#vMicBtn{height:30px;padding:0 12px;font-size:12px}
+#vMicBtn.on{background:#22c55e;border-color:#22c55e;color:#06210f;font-weight:700}
+#vVol{width:64px;flex:none}
+@media (max-width:760px){
+  #voiceBar{top:106px;border-radius:14px;padding:8px 11px;gap:7px}
+  #vVol{width:54px}
+}
