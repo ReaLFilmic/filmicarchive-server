@@ -5663,7 +5663,9 @@ window.addEventListener("message", function (e) {
 
   /* 관련 작품 */
   #relbox{margin:16px 0 0}
-  .rel{padding:10px 0;border-bottom:1px solid var(--edge)}
+  .rel{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--edge)}
+  .rel .rp{width:40px;height:58px;flex:none;object-fit:cover;border-radius:3px;background:#262622;cursor:pointer;display:block}
+  .rel .rx{flex:1;min-width:0}
   .rel:last-child{border-bottom:0}
   .rel .rt{display:inline-block;font-size:15px;font-weight:700;line-height:1.4;cursor:pointer}
   .rel .rt:hover{color:var(--lamp)}
@@ -6900,8 +6902,11 @@ window.addEventListener("message", function (e) {
     box.innerHTML = '<div class="revhead">관련 작품 <span>' + list.length + '편</span></div>' +
       list.map(function(m){
         return '<div class="rel">' +
-          '<span class="rt" role="link" tabindex="0" data-rel="' + m.tmdbId + '">' + esc(m.title) + '</span>' +
-          '<span class="rm">' + esc(relMeta(m)) + '</span></div>';
+          (m.poster ? '<img class="rp" data-rel="' + m.tmdbId + '" src="' + esc(m.poster) + '" alt="" loading="lazy">'
+                    : '<span class="rp nop" data-rel="' + m.tmdbId + '"></span>') +
+          '<span class="rx">' +
+            '<span class="rt" role="link" tabindex="0" data-rel="' + m.tmdbId + '">' + esc(m.title) + '</span>' +
+            '<span class="rm">' + esc(relMeta(m)) + '</span></span></div>';
       }).join("");
   }
   function loadRelated(f){
@@ -20854,13 +20859,15 @@ function film(id) { return FILM_BY_ID[id]; }
           year: yearOf(d.release_date),
           runtime: d.runtime || 0,
           dir: dirs.slice(0, 2).map(function (x) { return x.name; }).join(", "),
-          dirId: dirs[0] ? dirs[0].id : null
+          dirId: dirs[0] ? dirs[0].id : null,
+          poster: (d.poster_path || m.poster_path) ? IMG + "w92" + (d.poster_path || m.poster_path) : null
         });
       }).catch(function () {
         /* 한 편이 실패해도 나머지는 보여야 합니다. 목록에 있던 값만으로 채웁니다.
            (담아 두지 않으므로 다음에 다시 시도합니다.) */
         return { tmdbId: m.id, title: m.title || m.original_title || "",
-                 year: yearOf(m.release_date), runtime: 0, dir: "", dirId: null };
+                 year: yearOf(m.release_date), runtime: 0, dir: "", dirId: null,
+                 poster: m.poster_path ? IMG + "w92" + m.poster_path : null };
       });
     }
 
