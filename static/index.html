@@ -690,17 +690,31 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .mtop-tabs::-webkit-scrollbar{display:none}
     .mtop-tabs button{
       flex:none;background:none;border:0;padding:4px 0;margin:0;cursor:pointer;
-      font-family:var(--sans);font-size:20px;font-weight:800;letter-spacing:-.03em;line-height:1.25;
+      font-family:var(--sans);font-size:18px;font-weight:800;letter-spacing:-.03em;line-height:1.25;
       color:var(--m-mut);white-space:nowrap;transition:color .14s;
     }
     .mtop-tabs button[aria-current="true"]{color:var(--m-ink)}
     .mtop-sep{
       flex:none;width:1px;height:14px;background:var(--m-line);margin:0 12px;opacity:.9;
     }
-    .mtop-mode{
+    .mtop-acts{
+      flex:none;display:flex;align-items:center;gap:6px;margin-left:4px;
+    }
+    .mtop-search{
       flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--m-line);
-      background:var(--m-surf);color:var(--m-ink);font-size:15px;
+      background:var(--m-surf);color:var(--m-ink);
       display:grid;place-items:center;cursor:pointer;padding:0;
+    }
+    .mtop-search svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+    .mtop-search[aria-pressed="true"]{background:var(--m-ink);border-color:var(--m-ink);color:var(--m-bg)}
+    .mtop-login{
+      flex:none;height:32px;padding:0 11px;border-radius:999px;
+      border:1px solid var(--m-ink);background:var(--m-ink);color:var(--m-bg);
+      font-family:var(--sans);font-size:12px;font-weight:700;cursor:pointer;
+      max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    }
+    .mtop-login.in{
+      background:var(--m-surf);border-color:var(--m-line);color:var(--m-ink);font-weight:600;
     }
 
     /* 2. 서브 섹션 가로 탭 바 (기록 · 상영 · 컬렉션 하위 화면) */
@@ -859,7 +873,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
 
   <nav class="mtop" id="mtop" aria-label="모바일 주 메뉴">
     <div class="mtop-tabs" id="mtopTabs"></div>
-    <button type="button" class="mtop-mode" id="mModeBtn" aria-label="화면 밝기 전환">◐</button>
+    <div class="mtop-acts">
+      <button type="button" class="mtop-search" id="mSearchBtn" aria-label="검색" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button type="button" class="mtop-login" id="mLoginBtn">로그인</button>
+    </div>
   </nav>
   <div class="msub" id="msub" hidden aria-label="하위 탭"></div>
   <div class="mmybar" id="mmybar" hidden aria-label="내 계정 도구">
@@ -867,6 +886,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     <button type="button" id="mActImp">기록 가져오기</button>
     <button type="button" id="mActHook">TMDB 연결</button>
     <button type="button" id="mActBoard">자유게시판</button>
+    <button type="button" id="mActOut" hidden>로그아웃</button>
   </div>
 
   <header class="topbar">
@@ -1141,9 +1161,9 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
     <span>홈</span>
   </button>
-  <button type="button" data-mtab="search" aria-current="false">
-    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <span>검색</span>
+  <button type="button" data-mtab="record" aria-current="false">
+    <svg viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 0 1 2 2v14l-6-3-6 3V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 12.5h4"/></svg>
+    <span>기록</span>
   </button>
   <button type="button" data-mtab="rate" aria-current="false">
     <svg viewBox="0 0 24 24"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></svg>
@@ -25005,8 +25025,6 @@ function film(id) { return FILM_BY_ID[id]; }
       b.title = (MODE === "light") ? "다크 모드로" : "라이트 모드로";
       b.dataset.open = (MODE === "light") ? "1" : "0";
     }
-    var mb = document.getElementById("mModeBtn");
-    if (mb) mb.textContent = (MODE === "light") ? "\u25d1" : "\u25d0";
     KEYS.forEach(function (k) { if (made[k]) tellMode(made[k]); });
     if (!quiet) Store.set("mode", MODE);
   }
@@ -25659,12 +25677,22 @@ function film(id) { return FILM_BY_ID[id]; }
     var subBar = document.getElementById("msub");
     var myBar = document.getElementById("mmybar");
     var mnav = document.getElementById("mnav");
-    var mModeBtn = document.getElementById("mModeBtn");
+    var mSearchBtn = document.getElementById("mSearchBtn");
+    var mLoginBtn = document.getElementById("mLoginBtn");
 
     document.body.classList.toggle("m-searching", k === "search");
 
-    if (mModeBtn) {
-      mModeBtn.textContent = (MODE === "light") ? "◑" : "◐";
+    if (mSearchBtn) {
+      mSearchBtn.setAttribute("aria-pressed", String(k === "search"));
+    }
+    if (mLoginBtn) {
+      if (APP.me) {
+        mLoginBtn.textContent = APP.me.nickname || APP.me.name || "내 계정";
+        mLoginBtn.classList.add("in");
+      } else {
+        mLoginBtn.textContent = "로그인";
+        mLoginBtn.classList.remove("in");
+      }
     }
 
     // 상단 왓챠 스타일 큰 카테고리 바: 홈 | 기록 | 상영 | 컬렉션 | 게시판
@@ -25702,16 +25730,19 @@ function film(id) { return FILM_BY_ID[id]; }
       myBar.hidden = (k !== "mypage");
       var ab = document.getElementById("mActAcct");
       if (ab) ab.textContent = APP.me ? (APP.me.nickname || APP.me.name || "내 계정") : "로그인";
+      var ao = document.getElementById("mActOut");
+      if (ao) ao.hidden = !APP.me;
     }
 
-    // 하단 5탭 고정 바 활성화 표시
+    // 하단 5탭 고정 바 활성화 표시 (홈 · 기록 · 평가 · 상영 · MY)
     if (mnav) {
-      var activeBot = "mhome";
-      if (k === "search") activeBot = "search";
+      var activeBot = "";
+      if (k === "mhome") activeBot = "mhome";
       else if (k === "rate") activeBot = "rate";
       else if (k === "mypage") activeBot = "mypage";
       else if (menuOf(k) === "show") activeBot = "cinema";
-      else if (k === "mhome") activeBot = "mhome";
+      else if (k === "record" || k === "shelf" || k === "collage" || k === "taste") activeBot = "record";
+      else if (k === "search") activeBot = "";
       else activeBot = "mhome";
       Array.prototype.forEach.call(mnav.querySelectorAll("[data-mtab]"), function (b) {
         b.setAttribute("aria-current", String(b.getAttribute("data-mtab") === activeBot));
@@ -25750,10 +25781,28 @@ function film(id) { return FILM_BY_ID[id]; }
       }
     });
 
-    var mModeBtn = document.getElementById("mModeBtn");
-    if (mModeBtn) mModeBtn.addEventListener("click", function () {
-      applyMode(MODE === "light" ? "dark" : "light");
-      renderMobileChrome(current === "mhome" ? "mhome" : current);
+    var mSearchBtn = document.getElementById("mSearchBtn");
+    if (mSearchBtn) mSearchBtn.addEventListener("click", function () {
+      if (current === "search") {
+        var q0 = document.getElementById("q");
+        if (q0) q0.focus();
+        return;
+      }
+      show("search");
+      window.scrollTo(0, 0);
+      setTimeout(function () { var q = document.getElementById("q"); if (q) q.focus(); }, 60);
+    });
+
+    var mLoginBtn = document.getElementById("mLoginBtn");
+    if (mLoginBtn) mLoginBtn.addEventListener("click", function () {
+      if (!APP.me) { location.href = "/login"; return; }
+      show("mypage");
+      window.scrollTo(0, 0);
+    });
+
+    var mActOut = document.getElementById("mActOut");
+    if (mActOut) mActOut.addEventListener("click", function () {
+      location.href = "/logout";
     });
 
     var mhome = document.getElementById("mhome");
@@ -25870,6 +25919,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
     var who = document.getElementById("acctwho");
     if (who) who.textContent = APP.me.email || "";
+    try { renderMobileChrome(current); } catch (e) {}
   }
 
   /* 화면 폭이 바뀌면 버튼 글자를 다시 정합니다(가로↔세로 전환). */
