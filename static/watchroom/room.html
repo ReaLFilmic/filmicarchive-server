@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b08">
+<title>온라인 시네마 · FILM ARCHIVE</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B1610'/%3E%3Cpath d='M7 25V14a9 9 0 0 1 18 0v11' fill='none' stroke='%23E3B168' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/watchroom/room.css">
+<script type="importmap">
+{ "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+
+<!-- 3D 극장: 뒤쪽 층(CSS3D, 스크린 영상)과 앞쪽 층(WebGL, 극장·사람) -->
+<div id="css3d"></div>
+<canvas id="gl"></canvas>
+
+<!-- 스크린 안에 들어갈 것들 (CSS3D 가 극장 안으로 옮겨 놓습니다. 여기엔 눌러야 하는 단추를 두지 않습니다) -->
+<div id="screen">
+  <div id="yt"></div>
+  <video id="vid" playsinline preload="auto"></video>
+  <div id="idle">
+    <div class="mark">FILM ARCHIVE</div>
+    <div class="big" id="idleTitle">온라인 시네마</div>
+    <div class="sm" id="idleSub">곧 상영이 시작돼요</div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <header id="roomBar" class="fade">
+    <button id="btnLeave" class="ib" title="나가기" aria-label="나가기">←</button>
+    <div class="rt">
+      <b id="roomTitle"></b>
+      <span id="roomMeta"></span>
+    </div>
+    <button id="btnPeople" class="chip" title="사람들 보기">👥 <span id="peopleCount">0</span></button>
+    <button id="btnInvite" class="chip" title="초대 링크 복사">🔗 초대</button>
+    <button id="btnSettings" class="ib" title="설정" aria-label="설정">⚙</button>
+    <button id="btnFull" class="ib" title="전체 화면" aria-label="전체 화면">⛶</button>
+  </header>
+
+  <div id="subs" aria-live="off"></div>
+  <div id="hint" class="fade"></div>
+  <div id="toast" role="status"></div>
+  <div id="floats"></div>
+
+  <section id="notice" hidden>
+    <div class="card">
+      <h3 id="noticeTitle"></h3>
+      <p id="noticeBody"></p>
+      <div class="row" id="noticeBtns"></div>
+    </div>
+  </section>
+
+  <aside id="chat" class="fade">
+    <div id="chatLog"></div>
+    <div id="reacts"></div>
+    <form id="chatForm" autocomplete="off">
+      <input id="chatIn" maxlength="200" placeholder="Enter 로 채팅" aria-label="채팅">
+      <button class="chip" type="submit">보내기</button>
+    </form>
+  </aside>
+
+  <footer id="player" class="fade">
+    <button id="pPlay" class="ib big" aria-label="재생/일시정지" title="재생 / 일시정지">▶</button>
+    <button id="pBack" class="ib" aria-label="10초 뒤로" title="10초 뒤로">⟲10</button>
+    <button id="pFwd" class="ib" aria-label="10초 앞으로" title="10초 앞으로">10⟳</button>
+    <span id="pCur" class="tm">0:00</span>
+    <input id="pSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="재생 위치">
+    <span id="pDur" class="tm">0:00</span>
+    <button id="pVolBtn" class="ib" aria-label="소리" title="소리">🔊</button>
+    <input id="pVol" type="range" min="0" max="100" value="80" aria-label="볼륨">
+    <select id="pRate" aria-label="배속"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+    <button id="pCC" class="chip" title="자막 켜기/끄기">CC</button>
+    <button id="pOpen" class="chip gold" title="영상 · 자막 열기">🎬 영상 열기</button>
+    <button id="pFocus" class="ib" title="화면 맞추기 (F)" aria-label="화면 맞추기">◱</button>
+  </footer>
+
+  <div id="joy" aria-hidden="true"><div class="knob"></div></div>
+  <button id="btnStand" class="chip gold" hidden>일어나기 (E)</button>
+</div>
+
+<!-- 영상 · 자막 열기 -->
+<dialog id="openDlg">
+  <form method="dialog" class="dhead"><h2>영상 · 자막</h2><button class="ib" aria-label="닫기">✕</button></form>
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="link" role="tab">유튜브 · 주소</button>
+    <button class="tab" data-tab="file" role="tab">내 파일 (mp4 · mkv)</button>
+    <button class="tab" data-tab="sub" role="tab">자막</button>
+  </div>
+
+  <section class="pane on" id="paneLink">
+    <p class="sub">유튜브 링크, 또는 <code>.mp4 .webm .mkv</code> 영상 주소를 붙여넣으세요. 방 모두에게 같이 재생돼요.</p>
+    <div class="row"><input id="linkIn" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false"><button id="linkGo" class="chip gold">틀기</button></div>
+    <p class="err" id="linkErr"></p>
+  </section>
+
+  <section class="pane" id="paneFile">
+    <label class="drop" id="drop">
+      <input type="file" id="fileIn" accept="video/*,.mkv,.mp4,.m4v,.webm,.mov" hidden>
+      <b>영상 파일을 끌어다 놓거나 눌러서 고르기</b>
+      <span>mp4 · mkv · webm · mov</span>
+    </label>
+    <ul class="notes">
+      <li>파일은 <b>서버에 올라가지 않아요.</b> 내 컴퓨터에서 바로 재생되고, 재생 위치만 서로 맞춰요.</li>
+      <li>같이 보는 사람도 <b>같은 파일</b>을 각자 골라야 해요. (파일 크기로 같은 파일인지 확인해요)</li>
+      <li>mkv 는 Chrome · Edge 에서 H.264/AAC 파일이 가장 잘 돼요. HEVC · AC3 · DTS 는 안 나올 수 있어요.</li>
+    </ul>
+    <p class="err" id="fileErr"></p>
+  </section>
+
+  <section class="pane" id="paneSub">
+    <label class="drop small" id="subDrop">
+      <input type="file" id="subIn" accept=".srt,.vtt,.smi,.sami,.ass,.ssa,text/*" hidden>
+      <b>자막 파일 고르기</b>
+      <span>srt · smi · vtt · ass · ssa (한글 인코딩 자동 인식)</span>
+    </label>
+    <label class="chk"><input type="checkbox" id="subShare" checked> 방 모두에게 공유 <small id="subShareNote"></small></label>
+    <div class="row between">
+      <span id="subName" class="sub">불러온 자막 없음</span>
+      <span class="row"><button class="chip" id="subOff">끄기</button></span>
+    </div>
+    <div class="row">
+      <span class="sub">싱크</span>
+      <button class="chip" id="subMinus">−0.5초</button>
+      <b id="subOffVal">0.0초</b>
+      <button class="chip" id="subPlus">+0.5초</button>
+      <small class="sub">(+ = 자막을 늦춤)</small>
+    </div>
+    <div class="row"><span class="sub">글자 크기</span><input type="range" id="subSize" min="14" max="44" value="24"></div>
+    <p class="err" id="subErr"></p>
+  </section>
+</dialog>
+
+<!-- 사람 -->
+<dialog id="peopleDlg">
+  <form method="dialog" class="dhead"><h2>이 방 사람들</h2><button class="ib" aria-label="닫기">✕</button></form>
+  <ul id="peopleList"></ul>
+  <div id="hostTools" hidden>
+    <h3>방장 도구</h3>
+    <label class="chk"><input type="checkbox" id="optHostOnly"> 재생 · 영상 · 자막 조작을 방장만</label>
+    <div class="row"><button class="chip" id="btnSeatAll">모두 자리에 앉히기</button></div>
+  </div>
+</dialog>
+
+<!-- 설정 -->
+<dialog id="setDlg">
+  <form method="dialog" class="dhead"><h2>설정</h2><button class="ib" aria-label="닫기">✕</button></form>
+  <div class="row between"><span>그래픽</span>
+    <select id="setQ"><option value="high">고화질</option><option value="low">가볍게 (폰·노트북)</option></select></div>
+  <div class="row between"><span>이름 표시</span>
+    <select id="setTags"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
+  <h3>조작법</h3>
+  <ul class="notes">
+    <li><b>이동</b> W A S D / 방향키 (Shift 달리기) · 모바일은 왼쪽 아래 조이스틱</li>
+    <li><b>둘러보기</b> 마우스 끌기 · 터치 끌기 · 휠로 확대</li>
+    <li><b>앉기</b> 빈 좌석 클릭(탭) 또는 가까이 가서 E &nbsp;<b>일어나기</b> E</li>
+    <li><b>F</b> 화면 맞추기 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
+  </ul>
+</dialog>
+
+<!-- 입장 -->
+<div id="entry">
+  <div class="card">
+    <div class="mark">FILM ARCHIVE · ONLINE CINEMA</div>
+    <h1 id="entryTitle">입장 중…</h1>
+    <p id="entryInfo" class="sub"></p>
+    <div id="entryForm" hidden>
+      <label>이름<input id="nameIn" maxlength="16" placeholder="영화관에서 쓸 이름" autocomplete="off"></label>
+      <div class="swatches" id="swatches" role="radiogroup" aria-label="옷 색"></div>
+      <button id="enterBtn" class="chip gold wide">입장하기</button>
+    </div>
+    <p id="entryErr" class="err"></p>
+    <a href="/#together" class="sub back">← 방 목록으로</a>
+  </div>
+</div>
+
+<script type="module" src="/watchroom/room.js"></script>
+</body>
+</html>
