@@ -15824,6 +15824,7 @@ window.addEventListener("message", function (e) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>온라인 시네마</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
   :root{--room:transparent;--panel:#171717;--edge:#2D2D2D;--lamp:#F2F2F2;--lamp-deep:#8C8C8C;--paper:#F0F0F0;--mut:#8A8A8A;--dim:#6C6C6C;--bad:#C4685F;
     --bx-panel:#171717;--bx-edge:#2E2E2E;--bx-mut:#949494;--bx-field:#101010;
@@ -15954,9 +15955,9 @@ function forget(c){try{localStorage.removeItem("wr_host_"+c)}catch(e){}}
 function roomRow(r){
   var th=r.vid?'style="background-image:url(https://i.ytimg.com/vi/'+esc(r.vid)+'/mqdefault.jpg)"':'';
   var mine=!!hostKey(r.code);
-  return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'🎬')+'</div><div class="info"><b>'+(mine?'<i class="mine">내 방</i>':'')+esc(r.title)+'</b><span>'+
+  return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'CINEMA')+'</div><div class="info"><b>'+(mine?'<i class="mine">내 방</i>':'')+esc(r.title)+'</b><span>'+
     (r.live?'<i class="live"></i>':'')+(r.playing?esc(r.playing):'영상 선택 전')+' · '+esc(NAMES[r.theme]||'')+(r.public?'':' · 비공개')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div>'+
-    (mine?'<button class="del" type="button" data-del="'+esc(r.code)+'" title="방 삭제">🗑 삭제</button>':'')+'</div>';
+    (mine?'<button class="del" type="button" data-del="'+esc(r.code)+'" title="방 삭제">삭제</button>':'')+'</div>';
 }
 function load(){
   // 공개 방 목록 + 내가 만든 방(비공개 포함)

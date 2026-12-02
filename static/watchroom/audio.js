@@ -3,9 +3,9 @@
 export const AUDIO_PRESETS = {
   theater: {
     id: "theater",
-    name: "THEATER",
-    label: "Theater",
-    tagline: "Main recommended profile — balanced, immersive cinema sound with clear dialogue and controlled sub-bass",
+    name: "시어터",
+    label: "기본 추천",
+    tagline: "균형 잡힌 몰입형 극장 음향 — 선명한 대사와 정돈된 서브베이스",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -25,9 +25,9 @@ export const AUDIO_PRESETS = {
   },
   atmos: {
     id: "atmos",
-    name: "DOLBY ATMOS 7.1",
-    label: "Dolby Atmos 7.1",
-    tagline: "Expansive physical room acoustics — 7.1 surround bed, ceiling height planes, wall reflection network & deep LFE shelf",
+    name: "돌비 애트모스 7.1",
+    label: "입체 공간 음향",
+    tagline: "7.1 서라운드, 천장 오버헤드 레이어, 벽면 반사음과 깊은 저음역 확장",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -47,9 +47,9 @@ export const AUDIO_PRESETS = {
   },
   grand_cinema: {
     id: "grand_cinema",
-    name: "GRAND CINEMA 900",
-    label: "900-Seat Hall",
-    tagline: "Massive 900-seat commercial cinema hall — 40m deep, 2.8s convolution reverb, 35ms slapback, +6 dB 80 Hz horn subs & 10.8 kHz air dispersion",
+    name: "대형 상영관 900",
+    label: "900석 대형 홀",
+    tagline: "40m 깊이 대형 상영관 — 2.8초 홀 잔향, 35ms 후면 반사, 80Hz 서브우퍼 강화 및 10.8kHz 공기 감쇠",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -69,9 +69,9 @@ export const AUDIO_PRESETS = {
   },
   big_room: {
     id: "big_room",
-    name: "BIG ROOM",
-    label: "Big Room",
-    tagline: "Wider soundstage, expanded spatial depth and controlled early reflections without muddy echo",
+    name: "빅 룸",
+    label: "넓은 공간감",
+    tagline: "울림이 번지지 않으면서 넓은 음장과 깊이 있는 초기 반사음 구현",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -91,9 +91,9 @@ export const AUDIO_PRESETS = {
   },
   action: {
     id: "action",
-    name: "CINEMA ACTION",
-    label: "Cinema Action",
-    tagline: "Maximum dynamic impact, deep controlled low-frequency energy and crisp foley effects",
+    name: "시네마 액션",
+    label: "강력한 타격감",
+    tagline: "최대 다이내믹 임팩트, 묵직한 저음 에너지와 또렷한 효과음",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -113,9 +113,9 @@ export const AUDIO_PRESETS = {
   },
   dialogue: {
     id: "dialogue",
-    name: "DIALOGUE",
-    label: "Dialogue",
-    tagline: "Speech-focused profile — clear dialogue articulation, low-mid resonance cut, minimal ambience",
+    name: "대사 집중",
+    label: "음성 명료도",
+    tagline: "대사 전달 중심 — 목소리 대역 강화, 웅웅거림 억제 및 잔향 최소화",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -135,9 +135,9 @@ export const AUDIO_PRESETS = {
   },
   original: {
     id: "original",
-    name: "ORIGINAL",
-    label: "Original",
-    tagline: "Pure stereo bypass — plays the original soundtrack without spatialization, EQ, or room processing",
+    name: "오리지널",
+    label: "원본 스테레오",
+    tagline: "공간 처리·EQ·잔향 없이 원본 사운드를 그대로 출력",
     enabled: false,
     mode: "stereo",
     virtualSurround: false,
@@ -183,12 +183,12 @@ function buildAuditoriumSpeakers() {
   const W = 39.2;
   const xHalf = W / 2 - 0.35;
 
-  list.push({ id: "FL", ch: "L", label: "Front Left", group: "front", pos: [-11.5, 11.2, -24.4] });
-  list.push({ id: "FC", ch: "C", label: "Front Center", group: "front", pos: [0.0, 11.2, -24.4] });
-  list.push({ id: "FR", ch: "R", label: "Front Right", group: "front", pos: [11.5, 11.2, -24.4] });
+  list.push({ id: "FL", ch: "L", label: "전면 좌측", group: "front", pos: [-11.5, 11.2, -24.4] });
+  list.push({ id: "FC", ch: "C", label: "전면 중앙", group: "front", pos: [0.0, 11.2, -24.4] });
+  list.push({ id: "FR", ch: "R", label: "전면 우측", group: "front", pos: [11.5, 11.2, -24.4] });
 
   [-9.6, -3.2, 3.2, 9.6].forEach((sx, i) => {
-    list.push({ id: `SUB${i + 1}`, ch: "LFE", label: `Subwoofer ${i + 1}`, group: "sub", pos: [sx, 0.8, -23.0] });
+    list.push({ id: `SUB${i + 1}`, ch: "LFE", label: `서브우퍼 ${i + 1}`, group: "sub", pos: [sx, 0.8, -23.0] });
   });
 
   const sideCount = 8;
@@ -196,23 +196,23 @@ function buildAuditoriumSpeakers() {
     const t = i / (sideCount - 1);
     const z = -11.5 + t * 37.5;
     const y = Math.max(4.8, (t * 29) * 0.36 + 5.0);
-    list.push({ id: `SL${i + 1}`, ch: "SL", label: `Left Surround ${i + 1}`, group: "side", pos: [-xHalf, y, z] });
-    list.push({ id: `SR${i + 1}`, ch: "SR", label: `Right Surround ${i + 1}`, group: "side", pos: [xHalf, y, z] });
+    list.push({ id: `SL${i + 1}`, ch: "SL", label: `좌측 서라운드 ${i + 1}`, group: "side", pos: [-xHalf, y, z] });
+    list.push({ id: `SR${i + 1}`, ch: "SR", label: `우측 서라운드 ${i + 1}`, group: "side", pos: [xHalf, y, z] });
   }
 
   const rearHalf = 4;
   for (let i = 0; i < rearHalf; i++) {
     const x = 3.2 + (i / (rearHalf - 1)) * (xHalf - 4.4);
-    list.push({ id: `RL${i + 1}`, ch: "RL", label: `Rear Left ${i + 1}`, group: "rear", pos: [-x, 15.2, 28.4] });
-    list.push({ id: `RR${i + 1}`, ch: "RR", label: `Rear Right ${i + 1}`, group: "rear", pos: [x, 15.2, 28.4] });
+    list.push({ id: `RL${i + 1}`, ch: "RL", label: `후면 좌측 ${i + 1}`, group: "rear", pos: [-x, 15.2, 28.4] });
+    list.push({ id: `RR${i + 1}`, ch: "RR", label: `후면 우측 ${i + 1}`, group: "rear", pos: [x, 15.2, 28.4] });
   }
 
   const overCount = 6;
   for (let i = 0; i < overCount; i++) {
     const t = i / (overCount - 1);
     const z = -9.0 + t * 32.0;
-    list.push({ id: `TL${i + 1}`, ch: "TL", label: `Overhead Left ${i + 1}`, group: "overhead", pos: [-9.2, 26.1, z] });
-    list.push({ id: `TR${i + 1}`, ch: "TR", label: `Overhead Right ${i + 1}`, group: "overhead", pos: [9.2, 26.1, z] });
+    list.push({ id: `TL${i + 1}`, ch: "TL", label: `천장 좌측 ${i + 1}`, group: "overhead", pos: [-9.2, 26.1, z] });
+    list.push({ id: `TR${i + 1}`, ch: "TR", label: `천장 우측 ${i + 1}`, group: "overhead", pos: [9.2, 26.1, z] });
   }
   return list;
 }
@@ -802,11 +802,11 @@ export class CinemaAudioEngine {
     this.unfoldAbort = false;
 
     const phases = [
-      { phase: 1, label: "1. Concentrated Front Node", dur: 1100, pos: [0, 11.2, -24], hz: 220 },
-      { phase: 2, label: "2. Wide Screen LCR Stage", dur: 1200, pos: [-12, 11.2, -24], hz: 277.18 },
-      { phase: 3, label: "3. Auditorium Wall Reflections", dur: 1300, pos: [19, 9.5, 6], hz: 329.63 },
-      { phase: 4, label: "4. Overhead Atmos Height Planes", dur: 1300, pos: [-9, 26, 4], hz: 440 },
-      { phase: 5, label: "5. 7.1 Full Room Sub-Bass Bloom", dur: 1800, pos: [0, 0.8, -22.5], hz: 55 },
+      { phase: 1, label: "1. 전면 중앙 점음원", dur: 1100, pos: [0, 11.2, -24], hz: 220 },
+      { phase: 2, label: "2. 와이드 스크린 전면 3채널", dur: 1200, pos: [-12, 11.2, -24], hz: 277.18 },
+      { phase: 3, label: "3. 상영관 좌·우 벽면 반사", dur: 1300, pos: [19, 9.5, 6], hz: 329.63 },
+      { phase: 4, label: "4. 천장 오버헤드 공간 레이어", dur: 1300, pos: [-9, 26, 4], hz: 440 },
+      { phase: 5, label: "5. 7.1 전체 서브우퍼 확장", dur: 1800, pos: [0, 0.8, -22.5], hz: 55 },
     ];
     for (let i = 0; i < phases.length; i++) {
       if (this.unfoldAbort) return;

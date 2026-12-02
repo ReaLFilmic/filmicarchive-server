@@ -512,7 +512,7 @@ function paintRoomBar() {
   $("roomTitle").textContent = title;
   const mt = S.media ? (S.media.title || (S.media.kind === "youtube" ? "유튜브" : "")) : "";
   const n = live.src ? live.sending + stream.serving : 0;
-  $("roomMeta").textContent = (mt ? "재생: " + mt : "영상 없음") + (live.src ? ` · 📡 ${n}명에게 보내는 중` : "");
+  $("roomMeta").textContent = (mt ? "재생: " + mt : "영상 없음") + (live.src ? ` · ${n}명에게 송출 중` : "");
   $("peopleCount").textContent = S.members.size;
   document.title = (title ? title + " · " : "") + "온라인 시네마";
 }
@@ -533,7 +533,7 @@ function paintPeople() {
       li.appendChild(s);
     } else if (m.zone === "lounge") {
       const s = document.createElement("span"); s.className = "seat";
-      s.textContent = m.mic ? "🎷 라운지 · 🎤" : "🎷 라운지";
+      s.textContent = m.mic ? "라운지 · 마이크" : "라운지";
       li.appendChild(s);
     }
     if (isHost() && S.me && m.uid !== S.me.uid) {
@@ -681,7 +681,7 @@ function applyVolume() {
   const playingNow = !!(engine.target && engine.target.playing);
   cinemaAudio.apply(audioCfg, { inLounge, playing: playingNow });
   $("pVol").value = vol; setRange($("pVol"), vol);
-  $("pVolBtn").textContent = inLounge ? "☕" : (vol === 0 ? "🔇" : vol < 50 ? "🔉" : "🔊");
+  $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : "음량");
   if ($("aMaster")) $("aMaster").value = String(audioCfg.master);
 }
 $("pVol").oninput = (e) => { vol = +e.target.value; store.set("wr_vol", vol); saveAudioCfg(); cinemaAudio.resume(); applyVolume(); };
@@ -1102,7 +1102,7 @@ function triggerCrowdCheer() {
     setTimeout(() => floatEmoji(em), idx * 140);
   });
   if (S.joined) net.act("react", { emoji: "👏" }, true);
-  toast(`🎉 관객 환호성 (${Math.round((audioCfg.cheeringVolume ?? 1.0) * 100)}%)`);
+  toast(`관객 환호성 (${Math.round((audioCfg.cheeringVolume ?? 1.0) * 100)}%)`);
 }
 
 function renderSpeakerSvg() {
@@ -1138,7 +1138,7 @@ function renderSpeakerSvg() {
       spTestingId = sp.id;
       renderSpeakerSvg();
       cinemaAudio.testSpeaker(sp);
-      toast(`🔊 ${sp.label}`, 1200);
+      toast(`${sp.label} 테스트`, 1200);
       setTimeout(() => { if (spTestingId === sp.id) { spTestingId = null; renderSpeakerSvg(); } }, 850);
     };
     svg.appendChild(g);
@@ -1151,12 +1151,12 @@ function renderSpeakerSvg() {
 
   const note = $("aMapNote");
   if (note && theater) {
-    let where = "standing position";
+    let where = "서 있는 위치";
     if (theater.me.seat >= 0 && theater.me.seat < THEATER_SEAT_COUNT) {
       const p = seatPose(theater.me.seat);
-      where = `Seat R${p.row + 1}-${p.col + 1}`;
+      where = `${p.row + 1}열 ${p.col + 1}번 좌석`;
     }
-    note.textContent = `Listening perspective tuned for ${where}. Screen channels behind screen (White) · Surrounds on walls (Grey) · Height layer on ceiling (Blue) · Subwoofers on floor (Amber). All ${AUDITORIUM_SPEAKERS.length} virtual speakers active during playback. Tap any speaker dot to ping it individually with spatial HRTF sound.`;
+    note.textContent = `현재 위치(${where}) 기준으로 음향 시점이 맞춰져 있습니다. 스크린 뒤 전면(흰색) · 벽면 서라운드(회색) · 천장 레이어(파랑) · 바닥 서브우퍼(주황). 재생 시 ${AUDITORIUM_SPEAKERS.length}개 가상 스피커가 모두 동작하며, 각 점을 누르면 해당 위치의 3D 공간 사운드를 개별 테스트할 수 있습니다.`;
   }
 }
 
@@ -1187,19 +1187,19 @@ function paintAudioUi() {
   $("aVirtual").disabled = !active;
 
   $("aSurround").value = String(a.surroundIntensity ?? 0.85);
-  $("aSurroundLbl").textContent = `Surround intensity (${Math.round((a.surroundIntensity ?? 0.85) * 100)}%)`;
+  $("aSurroundLbl").textContent = `서라운드 강도 (${Math.round((a.surroundIntensity ?? 0.85) * 100)}%)`;
 
   $("aReflections").value = String(a.earlyReflections ?? 0.65);
-  $("aReflLbl").textContent = `Auditorium wall reflections (${Math.round((a.earlyReflections ?? 0.65) * 100)}%)`;
+  $("aReflLbl").textContent = `상영관 벽면 반사음 (${Math.round((a.earlyReflections ?? 0.65) * 100)}%)`;
 
   $("aBass").value = String(a.bass ?? 0.6);
-  $("aBassLbl").textContent = `Cinema bass impact (${Math.round((a.bass ?? 0.6) * 100)}%)`;
+  $("aBassLbl").textContent = `시네마 저음 타격감 (${Math.round((a.bass ?? 0.6) * 100)}%)`;
 
   $("aDialogue").value = String(a.dialogue ?? 0.65);
-  $("aDlgLbl").textContent = `Dialogue & Midrange (${Math.round((a.dialogue ?? 0.65) * 100)}%)`;
+  $("aDlgLbl").textContent = `대사 및 중음역 (${Math.round((a.dialogue ?? 0.65) * 100)}%)`;
 
   $("aTreble").value = String(a.treble ?? 0.5);
-  $("aTrebLbl").textContent = `Treble & High-End (${Math.round((a.treble ?? 0.5) * 100)}%)`;
+  $("aTrebLbl").textContent = `고음 및 공기감 (${Math.round((a.treble ?? 0.5) * 100)}%)`;
 
   $("aReverb").value = String(a.reverb ?? 0.16);
   $("aAmbience").checked = !!a.ambience && active;
@@ -1207,17 +1207,17 @@ function paintAudioUi() {
 
   const cv = Math.round((a.cheeringVolume ?? 1.0) * 100);
   $("aCheerVol").value = String(a.cheeringVolume ?? 1.0);
-  $("aCheerLbl").textContent = `Crowd Cheering volume (${cv}%)`;
-  $("aCheerUp").textContent = `🎉 + Vol (${cv}%)`;
+  $("aCheerLbl").textContent = `관객 환호성 음량 (${cv}%)`;
+  $("aCheerUp").textContent = `+ 음량 (${cv}%)`;
 
   const eq = a.eq || DEFAULT_AUDIO.eq;
   const fmtDb = (v) => (v >= 0 ? "+" : "") + Number(v).toFixed(1) + " dB";
-  $("aEqSub").value = String(eq.subBass);     $("aEqSubL").textContent = `Sub-bass (50 Hz) ${fmtDb(eq.subBass)}`;
-  $("aEqBass").value = String(eq.bass);       $("aEqBassL").textContent = `Bass (130 Hz) ${fmtDb(eq.bass)}`;
-  $("aEqLowMid").value = String(eq.lowMid);   $("aEqLowMidL").textContent = `Low-Mid (420 Hz) ${fmtDb(eq.lowMid)}`;
-  $("aEqPres").value = String(eq.presence);   $("aEqPresL").textContent = `Presence (2.5 kHz) ${fmtDb(eq.presence)}`;
-  $("aEqHighMid").value = String(eq.highMid); $("aEqHighMidL").textContent = `High-Mid (5.0 kHz) ${fmtDb(eq.highMid)}`;
-  $("aEqTreb").value = String(eq.treble);     $("aEqTrebL").textContent = `Treble / X-Curve (9.5 kHz) ${fmtDb(eq.treble)}`;
+  $("aEqSub").value = String(eq.subBass);     $("aEqSubL").textContent = `초저음 (50 Hz) ${fmtDb(eq.subBass)}`;
+  $("aEqBass").value = String(eq.bass);       $("aEqBassL").textContent = `저음 (130 Hz) ${fmtDb(eq.bass)}`;
+  $("aEqLowMid").value = String(eq.lowMid);   $("aEqLowMidL").textContent = `중저음 (420 Hz) ${fmtDb(eq.lowMid)}`;
+  $("aEqPres").value = String(eq.presence);   $("aEqPresL").textContent = `명료도 (2.5 kHz) ${fmtDb(eq.presence)}`;
+  $("aEqHighMid").value = String(eq.highMid); $("aEqHighMidL").textContent = `중고음 (5.0 kHz) ${fmtDb(eq.highMid)}`;
+  $("aEqTreb").value = String(eq.treble);     $("aEqTrebL").textContent = `고음 / X-커브 (9.5 kHz) ${fmtDb(eq.treble)}`;
 
   const chs = cinemaAudio.ctx ? cinemaAudio.outputChannels : 2;
   $("aRouteDisc").disabled = !(chs > 2);
@@ -1225,8 +1225,8 @@ function paintAudioUi() {
     b.setAttribute("aria-pressed", String(b.dataset.route === (a.mode || "virtual")));
   });
   $("aHwInfo").textContent = chs > 2
-    ? `Hardware output: ${chs} channels (multichannel capable)`
-    : "Hardware output: 2 channels (stereo headphones/speakers)";
+    ? `하드웨어 출력: ${chs}채널 (멀티채널 지원)`
+    : "하드웨어 출력: 2채널 (스테레오 이어폰·스피커)";
 
   paintAudioEmbedNotice();
   renderSpeakerSvg();
@@ -1260,7 +1260,7 @@ function selectAudioPreset(key) {
     reverb: p.reverb,
     eq: { ...p.eq },
   });
-  toast(`🎧 음향 프리셋: ${p.name}`);
+  toast(`음향 프리셋: ${p.name}`);
 }
 
 function stopSpeakerTest() {
@@ -1270,7 +1270,7 @@ function stopSpeakerTest() {
   cinemaAudio.stopEffects();
   $("aTestStop").hidden = true;
   $("aTestBanner").hidden = true;
-  $("aTestAll").textContent = "🔊 Test all speakers";
+  $("aTestAll").textContent = "전체 스피커 테스트";
   renderSpeakerSvg();
 }
 
@@ -1283,13 +1283,13 @@ async function runSpeakerTestAll() {
   const total = list.length + 1;
   $("aTestStop").hidden = false;
   $("aTestBanner").hidden = false;
-  $("aTestAll").textContent = "Testing…";
+  $("aTestAll").textContent = "테스트 중…";
 
   for (let i = 0; i < list.length; i++) {
     if (spTestCancel) break;
     const sp = list[i];
     spTestingId = sp.id;
-    $("aTestName").textContent = `Testing ${sp.label}`;
+    $("aTestName").textContent = `${sp.label} 테스트 중`;
     $("aTestIdx").textContent = `${i + 1} / ${total}`;
     $("aTestBar").style.width = `${Math.round(((i + 1) / total) * 100)}%`;
     renderSpeakerSvg();
@@ -1298,17 +1298,17 @@ async function runSpeakerTestAll() {
   }
   if (!spTestCancel) {
     spTestingId = "ALL";
-    $("aTestName").textContent = "Full Theater Ensemble — All 43 Speakers";
+    $("aTestName").textContent = "전체 극장 앙상블 — 43개 스피커 동시 출력";
     $("aTestIdx").textContent = `${total} / ${total}`;
     $("aTestBar").style.width = "100%";
-    $("aTestAll").textContent = "Full Ensemble…";
+    $("aTestAll").textContent = "전체 앙상블…";
     renderSpeakerSvg();
     cinemaAudio.testEnsemble(AUDITORIUM_SPEAKERS);
     await new Promise((r) => setTimeout(r, 2100));
   }
   const finished = !spTestCancel;
   stopSpeakerTest();
-  if (finished) toast(`🔊 전체 ${list.length}개 스피커 + 풀 앙상블 테스트 완료`);
+  if (finished) toast(`전체 ${list.length}개 스피커 및 앙상블 테스트 완료`);
 }
 
 function openAudioDialog() {
@@ -1326,7 +1326,7 @@ $("aEnabled").onchange = (e) => {
 };
 $("aReset").onclick = () => {
   patchAudio({ ...DEFAULT_AUDIO, eq: { ...DEFAULT_AUDIO.eq } });
-  toast("🎧 기본 THEATER 음향 설정으로 초기화했어요");
+  toast("기본 시어터 음향 설정으로 초기화했어요");
 };
 $("aMaster").oninput = (e) => patchAudio({ master: +e.target.value, muted: false });
 $("aMovie").oninput = (e) => patchAudio({ movie: +e.target.value });
@@ -1371,14 +1371,14 @@ $("aUnfoldBtn").onclick = async () => {
     unfoldRunning = false;
     cinemaAudio.cancelUnfold();
     $("aUnfoldBtn").classList.remove("on");
-    $("aUnfoldBtn").textContent = "▶ Audition Unfold";
+    $("aUnfoldBtn").textContent = "체험 재생";
     $("aUnfoldBox").hidden = true;
     return;
   }
   unfoldRunning = true;
   if (audioCfg.preset !== "atmos") selectAudioPreset("atmos");
   $("aUnfoldBtn").classList.add("on");
-  $("aUnfoldBtn").textContent = "Stop Unfold";
+  $("aUnfoldBtn").textContent = "체험 중지";
   $("aUnfoldBox").hidden = false;
   await cinemaAudio.playUnfoldSequence((info) => {
     if (!unfoldRunning) return;
@@ -1392,7 +1392,7 @@ $("aUnfoldBtn").onclick = async () => {
   });
   unfoldRunning = false;
   $("aUnfoldBtn").classList.remove("on");
-  $("aUnfoldBtn").textContent = "▶ Audition Unfold";
+  $("aUnfoldBtn").textContent = "체험 재생";
   setTimeout(() => { if (!unfoldRunning) $("aUnfoldBox").hidden = true; }, 1600);
 };
 
@@ -1413,17 +1413,17 @@ function paintVoiceUi() {
   const st = voice.status();
   const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
   if (bz) {
-    bz.textContent = inLounge ? "🎬 상영관으로" : "🎷 라운지";
+    bz.textContent = inLounge ? "상영관" : "라운지";
     bz.classList.toggle("in-lounge", inLounge);
   }
   if (bv) {
     bv.classList.toggle("on", inLounge && st.micOn);
-    bv.textContent = inLounge ? (st.micOn ? "🎤 마이크 켜짐" : "🎤 마이크 꺼짐") : "🎤 보이스";
+    bv.textContent = inLounge ? (st.micOn ? "마이크 켜짐" : "마이크 꺼짐") : "보이스";
   }
   if (vb) vb.hidden = !inLounge;
   if (vm) {
     vm.classList.toggle("on", st.micOn);
-    vm.textContent = st.micOn ? "🎤 음소거 (V)" : "🎤 마이크 켜기 (V)";
+    vm.textContent = st.micOn ? "음소거 (V)" : "마이크 켜기 (V)";
   }
   const dot = $("voiceDot");
   if (dot) dot.classList.toggle("live", st.micOn || st.peers > 0);
@@ -1440,7 +1440,7 @@ function paintVoiceUi() {
       const m = S.members.get(uid);
       if (!m) return;
       const b = document.createElement("b");
-      b.textContent = "🔊 " + m.name;
+      b.textContent = m.name;
       sp.appendChild(b);
     });
   }
@@ -1462,7 +1462,7 @@ async function toggleVoiceMic() {
   try {
     const on = await voice.toggleMic();
     refreshMicList();
-    toast(on ? "🎤 마이크가 켜졌어요 (이어폰·마이크로 대화하세요)" : "🔇 마이크를 껐어요");
+    toast(on ? "마이크가 켜졌어요 (이어폰·마이크로 대화하세요)" : "마이크를 껐어요");
   } catch (e) {
     toast(e.message || "마이크 권한을 허용해 주세요", 4500);
   }
@@ -1853,8 +1853,8 @@ function theaterWire() {
       applyVolume();
       paintHint();
       paintVoiceUi();
-      if (z === "lounge") toast("🎷 라운지에 나왔어요 — 보이스 대화 가능 · 영화 소리 잠시 음소거", 3200);
-      else toast("🎬 상영관으로 돌아왔어요 — 보이스 해제 · 영화 소리 복구", 2400);
+      if (z === "lounge") toast("라운지에 나왔어요 — 보이스 대화 가능 · 영화 소리 잠시 음소거", 3200);
+      else toast("상영관으로 돌아왔어요 — 보이스 해제 · 영화 소리 복구", 2400);
     });
     theater.on("fpslook", (on) => {
       document.body.classList.toggle("fps-look", on);

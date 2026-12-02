@@ -695,7 +695,7 @@ function makeSignPlane(title, sub, { w = 4.6, h = 1.0, bg = "#0c0d10", fg = "#f4
 }
 
 /* ──────────────────────────── 글자 스프라이트 ──────────────────────────── */
-function textSprite(text, { font = "600 30px sans-serif", color = "#fff", bg = "rgba(0,0,0,.55)", pad = 14, maxW = 420, lines = 1, scale = 0.0052 } = {}) {
+function textSprite(text, { font = "700 30px 'Noto Sans KR', sans-serif", color = "#fff", bg = "rgba(0,0,0,.55)", pad = 14, maxW = 420, lines = 1, scale = 0.0052 } = {}) {
   const c = document.createElement("canvas");
   const g = c.getContext("2d");
   g.font = font;
@@ -819,7 +819,7 @@ class Avatar {
     this.root.add(this.speakRing);
     this.speaking = false;
 
-    this.tag = textSprite(this.name, { font: "600 30px sans-serif", maxW: 360 });
+    this.tag = textSprite(this.name, { font: "700 30px 'Noto Sans KR', sans-serif", maxW: 360 });
     this.tag.position.y = 2.08;
     this.root.add(this.tag);
     this.bubble = null; this.bubbleT = 0;
@@ -873,7 +873,7 @@ class Avatar {
 
   say(text) {
     if (this.bubble) { this.root.remove(this.bubble); this.bubble.userData.dispose(); }
-    this.bubble = textSprite(text, { font: "500 28px sans-serif", maxW: 380, lines: 3, bg: "rgba(255,255,255,.94)", color: "#141414", scale: 0.0048 });
+    this.bubble = textSprite(text, { font: "600 28px 'Noto Sans KR', sans-serif", maxW: 380, lines: 3, bg: "rgba(255,255,255,.94)", color: "#141414", scale: 0.0048 });
     this.bubble.position.y = 2.38 + this.bubble.scale.y / 2;
     this.root.add(this.bubble);
     this.bubbleT = 6.5;
