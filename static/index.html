@@ -585,6 +585,23 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
   html[data-mode="light"] .sview .phead p{color:var(--mut)}
   html[data-mode="light"] .sview .pback{border-color:#9A988A;color:var(--ink)}
   html[data-mode="dark"] .sview .phead h2{color:#EDEBE0}
+
+  /* 검색 자동완성 — 입력하는 동안 이름이 비슷한 인물을 아래에 띄웁니다 */
+  .sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:90;
+    max-height:min(70vh,430px);overflow:auto;background:#FFFEF8;border:1px solid #DDDBC9;
+    border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:4px}
+  .sugg[hidden]{display:none}
+  .sugg .sg{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:0;
+    background:none;font-family:var(--sans);color:var(--ink);padding:7px 9px;border-radius:8px;cursor:pointer}
+  .sugg .sg:hover,.sugg .sg[aria-selected="true"]{background:rgba(120,118,100,.16)}
+  .sugg .sgf{width:30px;height:40px;border-radius:4px;object-fit:cover;flex:none;background:#E3E1CF;display:block}
+  .sugg .sgm{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .sugg .sgm b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sugg .sgm span{font-size:11.5px;color:#7A7869;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[data-mode="dark"] .sugg{background:#151513;border-color:#2A2A26}
+  html[data-mode="dark"] .sugg .sg{color:var(--cream)}
+  html[data-mode="dark"] .sugg .sgf{background:#262622}
+  html[data-mode="dark"] .sugg .sgm span{color:#8D8C7C}
 </style>
 </head>
 <body>
@@ -602,6 +619,7 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
         <input type="text" id="q" placeholder="영화 · 감독 · 배우 검색" autocomplete="off" aria-label="영화 · 감독 · 배우 검색">
         <button class="gbtn" id="qgo" aria-label="검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
       </div>
+      <div class="sugg" id="qsugg" role="listbox" aria-label="인물 추천" hidden></div>
     </div>
 
     <div class="topright">
@@ -9467,6 +9485,9 @@ window.addEventListener("message", function (e) {
   html[data-mode="light"] .stars .clr{color:#8E8C7E}
   html[data-mode="light"] .stars .clr:hover{color:#6E4416;background:none}
   html[data-mode="light"] .stars button:hover{background:none}
+  .plink{cursor:pointer;color:inherit;text-decoration:none}
+  .plink:hover{text-decoration:underline;text-underline-offset:3px}
+  .plink:focus-visible{outline:2px solid var(--lamp,#E3B168);outline-offset:2px;border-radius:2px}
 </style>
 
 <script>
@@ -9810,6 +9831,28 @@ window.addEventListener("message", function (e) {
   var $ = function(id){ return document.getElementById(id); };
   function say(m){ $("live").textContent = m; }
 
+  /* 감독·배우 이름 → 인물 화면(바깥의 검색 탭), 영화 제목 → 기록 상세.
+     이름에 따옴표가 섞여도 깨지지 않게 속성에는 인코딩해서 담습니다. */
+  function pAttr(v){ return encodeURIComponent(v); }
+  function dirIdOf(name){
+    for (var i = 0; i < FILMS.length; i++) {
+      if (FILMS[i].dir === name && FILMS[i].dirId) return FILMS[i].dirId;
+    }
+    return null;
+  }
+  function personLink(name, id, role){
+    return '<a class="plink" role="link" tabindex="0" data-p="'+pAttr(name)+'"'+
+      (id ? ' data-pid="'+id+'"' : '')+' data-role="'+(role||"dir")+'">'+name+'</a>';
+  }
+  function filmLink(title, attr, id){
+    return '<a class="plink" role="link" tabindex="0" '+attr+'="'+id+'">'+title+'</a>';
+  }
+  function crewRow(c){
+    var who = c[0] === "감독" ? personLink(c[1], c[2], "dir") : c[1];
+    return "<tr><th>"+c[0]+"</th><td>"+who+"</td></tr>";
+  }
+  function castLink(c){ return personLink(c[0], c[2], "cast"); }
+
   function save(){ APP.notify("taste"); }
   function load(){ return Promise.resolve(); }
 
@@ -9865,7 +9908,7 @@ window.addEventListener("message", function (e) {
   function svg(w,h,inner){ return '<svg viewBox="0 0 '+w+' '+h+'" role="img">'+inner+'</svg>'; }
   function txt(x,y,s,o){ o=o||{};
     return '<text x="'+x+'" y="'+y+'" fill="'+(o.fill||TXT)+'" font-size="'+(o.size||10)+'"'+
-      (o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.weight?' font-weight="'+o.weight+'"':'')+'>'+s+'</text>'; }
+      (o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.weight?' font-weight="'+o.weight+'"':'')+(o.attr?' '+o.attr:'')+'>'+s+'</text>'; }
   function rect(x,y,w,h,f,r){
     return '<rect x="'+x+'" y="'+y+'" width="'+Math.max(0,w)+'" height="'+Math.max(0,h)+
       '" fill="'+f+'" rx="'+(r===undefined?1:r)+'"/>'; }
@@ -9974,9 +10017,9 @@ window.addEventListener("message", function (e) {
         (d.overview ? '<p class="ov">' + d.overview.slice(0,200) +
           (d.overview.length > 200 ? "…" : "") + "</p>" : "") +
         (d.crew.length ? "<table>" + d.crew.map(function(c){
-          return "<tr><th>"+c[0]+"</th><td>"+c[1]+"</td></tr>"; }).join("") + "</table>" : "") +
+          return crewRow(c); }).join("") + "</table>" : "") +
         (d.cast.length ? '<p class="meta">출연 · ' +
-          d.cast.map(function(c){ return c[0]; }).join(", ") + "</p>" : "") +
+          d.cast.map(function(c){ return castLink(c); }).join(", ") + "</p>" : "") +
         (d.stills.length ? '<div class="sts">' + d.stills.map(function(u){
           return '<i style="background-image:url('+u+')"></i>'; }).join("") + "</div>" : "") +
         (d.trailer ? '<a href="https://www.youtube.com/watch?v=' + d.trailer +
@@ -9986,6 +10029,32 @@ window.addEventListener("message", function (e) {
       box.innerHTML = '<span class="load">' + err.message + "</span>";
     });
   }, true);
+
+  function goLink(t){
+    if (t.hasAttribute("data-p")) {
+      var nm = decodeURIComponent(t.getAttribute("data-p"));
+      var role = t.getAttribute("data-role") || "dir";
+      var pid = parseInt(t.getAttribute("data-pid"), 10) || (role === "dir" ? dirIdOf(nm) : null);
+      if (APP.openPerson) APP.openPerson(nm, { id: pid || null, role: role });
+      return;
+    }
+    var id = t.hasAttribute("data-film") ? t.getAttribute("data-film")
+                                         : parseInt(t.getAttribute("data-tm"), 10);
+    if (APP.openRecord) APP.openRecord(id);
+  }
+  document.addEventListener("click", function(e){
+    var t = e.target.closest && e.target.closest("[data-p],[data-film],[data-tm]");
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    goLink(t);
+  }, true);
+  document.addEventListener("keydown", function(e){
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var t = e.target.closest && e.target.closest(
+      '[role="link"][data-p],[role="link"][data-film],[role="link"][data-tm]');
+    if (!t) return;
+    e.preventDefault(); goLink(t);
+  });
 
   (function () {
     function watch(t) {
@@ -10119,7 +10188,8 @@ window.addEventListener("message", function (e) {
     var W=470,rh=26,H=keys.length*rh+10,L=92,R=48,s="";
     keys.forEach(function(k,i){
       var y=i*rh+10, a=avg(dirs[k]);
-      s+=txt(L-8,y+13,k,{anchor:"end",size:10.5,fill:INK});
+      s+=txt(L-8,y+13,k,{anchor:"end",size:10.5,fill:INK,
+        attr:'class="plink" data-p="'+pAttr(k)+'" data-role="dir"'});
       s+=rect(L,y+4,(W-L-R),14,TRACK);
       s+=rect(L,y+4,(W-L-R)*(a/5),14,LAMP);
       s+=txt(W-R+8,y+14,a.toFixed(2),{size:10,fill:LAMP,weight:500});
@@ -10152,7 +10222,7 @@ window.addEventListener("message", function (e) {
       var up = d.vsPub > 0;
       return '<div class="mrow">'+
         '<span class="rk">'+(i+1)+'</span>'+
-        '<span class="nm">'+d.name+'</span>'+
+        '<span class="nm">'+personLink(d.name, null, "dir")+'</span>'+
         '<span class="mt">'+d.n+'편</span>'+
         '<span class="sc">★ '+d.mean.toFixed(2)+'</span>'+
         '<span class="gp '+(up?'up':'dn')+'">'+(up?'+':'')+d.vsPub.toFixed(1)+'</span>'+
@@ -10171,7 +10241,7 @@ window.addEventListener("message", function (e) {
     return list.map(function(x){
       return '<div class="rrow">'+
         '<span class="sw" style="background:'+x.f.bg+'"></span>'+
-        '<span class="rm"><b>'+x.f.ko+' <span class="yr">'+x.f.year+'</span></b>'+
+        '<span class="rm"><b>'+filmLink(x.f.ko, "data-film", x.f.id)+' <span class="yr">'+x.f.year+'</span></b>'+
         '<span class="rw">'+x.why.join(" · ")+'</span></span>'+
       '</div>';
     }).join("") +
@@ -10238,7 +10308,7 @@ window.addEventListener("message", function (e) {
         outsideCache.list.map(function(x){
           return '<div class="orow">' +
             (x.poster ? '<img src="'+x.poster+'" alt="">' : '<span class="noimg"></span>') +
-            '<span class="om"><b>'+x.ko+'</b>' +
+            '<span class="om"><b>'+filmLink(x.ko, "data-tm", x.tmdbId)+'</b>' +
             '<span class="oy">'+(x.year||"—")+' · 대중 ★'+x.pub.toFixed(1)+
               (x.why.length ? ' · <em>'+x.why.join(" · ")+'</em>' : "") + '</span></span>' +
             '<button class="obtn" data-add="'+x.tmdbId+'">담기</button></div>';
@@ -10285,9 +10355,9 @@ window.addEventListener("message", function (e) {
         (d.overview ? '<p class="oov">' + d.overview.slice(0,240) +
           (d.overview.length > 240 ? "…" : "") + "</p>" : "") +
         (d.crew.length ? '<table class="ocrew">' + d.crew.map(function(c){
-          return "<tr><th>"+c[0]+"</th><td>"+c[1]+"</td></tr>"; }).join("") + "</table>" : "") +
+          return crewRow(c); }).join("") + "</table>" : "") +
         (d.cast.length ? '<p class="ometa">출연 · ' +
-          d.cast.map(function(c){ return c[0]; }).join(", ") + "</p>" : "") +
+          d.cast.map(function(c){ return castLink(c); }).join(", ") + "</p>" : "") +
         (d.stills.length ? '<div class="osts">' + d.stills.map(function(u){
           return '<i style="background-image:url('+u+')"></i>'; }).join("") + "</div>" : "") +
         (d.trailer ? '<a class="otr" href="https://www.youtube.com/watch?v=' + d.trailer +
@@ -21328,7 +21398,295 @@ function film(id) { return FILM_BY_ID[id]; }
   var S = null;             /* 지금 보여 주는 검색 결과 */
 
   $("qgo").addEventListener("click", function () { doSearch(); });
-  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+
+  /* ══ 인물 화면 바로 열기 ══
+     취향 분석의 감독 이름, 검색 자동완성에서 씁니다. 검색 탭을 열어
+     "인물 한 명의 연출작·출연작" 화면을 그대로 보여 줍니다.
+       opt.id   사람 번호를 알면 바로, 없으면 이름으로 찾습니다.
+       opt.role "dir"(감독) | "cast"(배우) — 동명이인을 가를 때 씁니다. */
+  function mergeInfo(p, info) {
+    if (!info) return;
+    if (info.profile && !p.profile_path) p.profile_path = info.profile;
+    if (S && S.direct && info.name) p.name = info.name;
+    if (!p.known_for_department && info.dep) p.known_for_department = info.dep;
+  }
+
+  function personSearchList(q, a) {
+    return retry(function () {
+      return tmdb("/search/person", a, "&query=" + encodeURIComponent(q) + "&include_adult=false");
+    }, 2).then(function (r) { return r.results || []; });
+  }
+
+  /* 이름 여러 개(한글·영문 표기)로 차례로 찾아, 이름이 가장 정확히 맞는 사람을 고릅니다. */
+  function findPersonAny(names, role, a) {
+    var wants = names.filter(Boolean).map(normT);
+    var best = null, bestS = -1;
+    var chain = Promise.resolve();
+    names.filter(Boolean).forEach(function (n) {
+      chain = chain.then(function () {
+        if (bestS >= 100) return;
+        return personSearchList(n, a).then(function (list) {
+          list.forEach(function (p) {
+            var sc = 0;
+            if (wants.indexOf(normT(p.name)) >= 0 || wants.indexOf(normT(p.original_name)) >= 0) sc += 100;
+            if (role === "dir" && p.known_for_department === "Directing") sc += 40;
+            if (role === "cast" && p.known_for_department === "Acting") sc += 40;
+            sc += Math.min(p.popularity || 0, 30);
+            if (sc > bestS) { best = p; bestS = sc; }
+          });
+        }).catch(function () {});
+      });
+    });
+    return chain.then(function () { return best; });
+  }
+
+  APP.openPerson = function (name, opt) {
+    opt = opt || {};
+    var role = opt.role === "cast" ? "cast" : "dir";
+    var from = (current === "search") ? ((S && S.from) || "rate") : current;
+    var prevS = (current === "search") ? S : null;
+    var key = ($("key").value || "").replace(/\s+/g, "");
+    var seq = ++qseq;
+
+    S = { a: null, titles: { list: [], page: 1, pages: 1, query: "" }, people: [], who: -1,
+          groups: null, info: null, pcache: {}, personFirst: true,
+          direct: true, from: from, prevS: prevS };
+    openSearchTab();
+    $("qres").innerHTML = "";
+    if (key.length < 20) {
+      qlog("먼저 오른쪽 위 <b>TMDB 연결</b>에서 API 키를 넣어주세요. 인물 정보도 같은 키를 씁니다.");
+      return;
+    }
+    var a = auth(key);
+    S.a = a;
+    qlog("<b>" + qesc(name) + "</b> 불러오는 중…");
+
+    var found = opt.id
+      ? Promise.resolve({ id: opt.id, name: name, profile_path: opt.photo || null,
+                          known_for_department: opt.dep || (role === "dir" ? "Directing" : "Acting"),
+                          known_for: [] })
+      : findPersonAny([name].concat(opt.names || []), role, a);
+
+    found.then(function (p) {
+      if (seq !== qseq) return;
+      if (!p) { qlog("<b>" + qesc(name) + "</b> 을(를) TMDB 에서 찾지 못했습니다."); return; }
+      S.people = [p];
+      qlog("");
+      loadPerson(0);
+    }).catch(function (e) { if (seq === qseq) qlog(explain(e, a)); });
+  };
+
+  /* ══ 검색 자동완성 ══
+     입력하는 동안 이름이 비슷한 인물을 아래에 띄웁니다.
+       1) 자주 찾는 감독·배우 목록과 내 서재의 감독·출연진 — 즉시, 앞글자만 맞아도 나옵니다.
+       2) TMDB 인물 검색 — 두 글자부터, 입력이 잠깐 멈추면.
+     두 가지를 합쳐 같은 사람은 하나로 묶습니다. */
+  var PEOPLE_HINT = [
+    ["크리스토퍼 놀란","Christopher Nolan","D",100],["스티븐 스필버그","Steven Spielberg","D",98],
+    ["마틴 스코세이지","Martin Scorsese","D",96,"마틴 스콜세지"],["쿠엔틴 타란티노","Quentin Tarantino","D",97],
+    ["봉준호","Bong Joon Ho","D",98],["박찬욱","Park Chan-wook","D",95],["이창동","Lee Chang-dong","D",70],
+    ["홍상수","Hong Sang-soo","D",66],["김기덕","Kim Ki-duk","D",58],["김지운","Kim Jee-woon","D",68],
+    ["나홍진","Na Hong-jin","D",70],["연상호","Yeon Sang-ho","D",60],["최동훈","Choi Dong-hoon","D",60],
+    ["류승완","Ryoo Seung-wan","D",60],["데이빗 핀처","David Fincher","D",92,"데이비드 핀처"],
+    ["데이빗 린치","David Lynch","D",80,"데이비드 린치"],["드니 빌뇌브","Denis Villeneuve","D",90],
+    ["리들리 스콧","Ridley Scott","D",88],["제임스 카메론","James Cameron","D",92],
+    ["피터 잭슨","Peter Jackson","D",85],["팀 버튼","Tim Burton","D",85],["웨스 앤더슨","Wes Anderson","D",88],
+    ["조엘 코엔","Joel Coen","D",70],["에단 코엔","Ethan Coen","D",65],["알프레드 히치콕","Alfred Hitchcock","D",85],
+    ["스탠리 큐브릭","Stanley Kubrick","D",90],["프랜시스 포드 코폴라","Francis Ford Coppola","D",85],
+    ["우디 앨런","Woody Allen","D",70],["클린트 이스트우드","Clint Eastwood","D",80],
+    ["폴 토마스 앤더슨","Paul Thomas Anderson","D",78],["그레타 거윅","Greta Gerwig","D",80],
+    ["조던 필","Jordan Peele","D",78],["가이 리치","Guy Ritchie","D",65],["대런 아로노프스키","Darren Aronofsky","D",75],
+    ["기예르모 델 토로","Guillermo del Toro","D",82],["알폰소 쿠아론","Alfonso Cuarón","D",75],
+    ["미야자키 하야오","Hayao Miyazaki","D",95],["고레에다 히로카즈","Hirokazu Kore-eda","D",70],
+    ["왕가위","Wong Kar-wai","D",80],["이안","Ang Lee","D",70,"리안"],["세르조 레오네","Sergio Leone","D",65],
+    ["라스 폰 트리에","Lars von Trier","D",60],["루카 구아다니노","Luca Guadagnino","D",65],
+    ["리처드 링클레이터","Richard Linklater","D",65],["샘 멘데스","Sam Mendes","D",65],
+    ["크리스 콜럼버스","Chris Columbus","D",50],["크리스토퍼 맥쿼리","Christopher McQuarrie","D",45],
+    ["크리스 프랫","Chris Pratt","A",92],["크리스 에반스","Chris Evans","A",94],
+    ["크리스 헴스워스","Chris Hemsworth","A",94],["크리스 파인","Chris Pine","A",78],["크리스 록","Chris Rock","A",66],
+    ["크리스찬 베일","Christian Bale","A",95,"크리스티안 베일"],["크리스틴 스튜어트","Kristen Stewart","A",75],
+    ["크리스틴 위그","Kristen Wiig","A",60],["크리스토퍼 워컨","Christopher Walken","A",65],
+    ["크리스토퍼 리","Christopher Lee","A",60],["크리스토프 왈츠","Christoph Waltz","A",75],
+    ["레오나르도 디카프리오","Leonardo DiCaprio","A",99],["브래드 피트","Brad Pitt","A",98],
+    ["톰 크루즈","Tom Cruise","A",96],["톰 행크스","Tom Hanks","A",96],["톰 홀랜드","Tom Holland","A",92],
+    ["톰 하디","Tom Hardy","A",94],["톰 히들스턴","Tom Hiddleston","A",86],
+    ["로버트 다우니 주니어","Robert Downey Jr.","A",96],["조니 뎁","Johnny Depp","A",90],
+    ["덴젤 워싱턴","Denzel Washington","A",90],["모건 프리먼","Morgan Freeman","A",88],
+    ["윌 스미스","Will Smith","A",88],["휴 잭맨","Hugh Jackman","A",90],["라이언 고슬링","Ryan Gosling","A",94],
+    ["라이언 레이놀즈","Ryan Reynolds","A",90],["마고 로비","Margot Robbie","A",94],["엠마 스톤","Emma Stone","A",92],
+    ["엠마 왓슨","Emma Watson","A",90],["엠마 톰슨","Emma Thompson","A",65],["스칼렛 요한슨","Scarlett Johansson","A",95],
+    ["안젤리나 졸리","Angelina Jolie","A",90],["나탈리 포트만","Natalie Portman","A",90],
+    ["메릴 스트립","Meryl Streep","A",90],["케이트 윈슬렛","Kate Winslet","A",88],
+    ["티모시 샬라메","Timothée Chalamet","A",94],["제니퍼 로렌스","Jennifer Lawrence","A",90],
+    ["안야 테일러조이","Anya Taylor-Joy","A",85,"안야 테일러 조이"],
+    ["송강호","Song Kang-ho","A",96],["이병헌","Lee Byung-hun","A",94],["최민식","Choi Min-sik","A",88],
+    ["황정민","Hwang Jung-min","A",80],["하정우","Ha Jung-woo","A",85],["마동석","Ma Dong-seok","A",90],
+    ["유아인","Yoo Ah-in","A",80],["전도연","Jeon Do-yeon","A",85],["김혜수","Kim Hye-soo","A",80],
+    ["배두나","Bae Doona","A",82],["공유","Gong Yoo","A",80],["정우성","Jung Woo-sung","A",78],
+    ["이정재","Lee Jung-jae","A",88],["박서준","Park Seo-joon","A",70],["손예진","Son Ye-jin","A",72],
+    ["윤여정","Youn Yuh-jung","A",78],["김윤석","Kim Yun-seok","A",75],["조인성","Jo In-sung","A",70],
+    ["이선균","Lee Sun-kyun","A",80],["박해일","Park Hae-il","A",65],["설경구","Sol Kyung-gu","A",65],
+    ["김태리","Kim Tae-ri","A",70]
+  ];
+
+  var sg = { items: [], at: -1, seq: 0, timer: null, cache: {} };
+  var SG_DEPT = { Directing: "감독", Acting: "배우" };
+
+  function normP(x) { return String(x || "").replace(/[\s·.\-'’]/g, "").toLowerCase(); }
+
+  /* 이름 전체의 앞부분이 맞으면 2, 이름 속 한 단어의 앞부분이 맞으면 1 (놀란 → 크리스토퍼 놀란) */
+  function nameHit(nq, names) {
+    var best = 0;
+    names.forEach(function (n) {
+      if (!n) return;
+      if (normP(n).indexOf(nq) === 0) { best = Math.max(best, 2); return; }
+      String(n).split(/[\s·.\-]+/).forEach(function (w) {
+        if (w && normP(w).indexOf(nq) === 0) best = Math.max(best, 1);
+      });
+    });
+    return best;
+  }
+
+  function localPeople(nq) {
+    var out = [];
+    PEOPLE_HINT.forEach(function (h) {
+      var o = { name: h[0], names: [h[0], h[4], h[1]].filter(Boolean), en: h[1],
+                dep: h[2] === "D" ? "Directing" : "Acting", id: null, photo: null,
+                pop: h[3], known: "", src: "hint" };
+      if (nameHit(nq, o.names)) out.push(o);
+    });
+    /* 내 서재의 감독·출연진 — 번호를 알고 있어 바로 열립니다. */
+    (APP.library || []).forEach(function (f) {
+      if (f.dir && f.dir !== "미상") {
+        var o = { name: f.dir, names: [f.dir], en: "", dep: "Directing", id: f.dirId || null,
+                  photo: null, pop: 60, known: f.ko || "", src: "lib" };
+        if (nameHit(nq, o.names)) out.push(o);
+      }
+      (f.cast || []).forEach(function (c) {
+        if (!c || !c[0]) return;
+        var o = { name: c[0], names: [c[0]], en: "", dep: "Acting", id: c[2] || null,
+                  photo: null, pop: 40, known: f.ko || "", src: "lib" };
+        if (nameHit(nq, o.names)) out.push(o);
+      });
+    });
+    return out;
+  }
+
+  function fromTmdbPerson(p) {
+    return { name: p.name, names: [p.name, p.original_name].filter(Boolean), en: p.original_name || "",
+             dep: p.known_for_department || "", id: p.id, photo: p.profile_path || null,
+             pop: p.popularity || 0, src: "tmdb",
+             known: (p.known_for || []).map(function (k) { return k.title || k.name || ""; })
+                      .filter(Boolean).slice(0, 2).join(", ") };
+  }
+
+  /* 같은 사람(이름 표기 하나라도 겹침)은 한 줄로 묶고, 번호·사진은 있는 쪽을 씁니다. */
+  function mergeSugg(nq, base, tm) {
+    var map = {}, list = [];
+    function put(o) {
+      var ks = o.names.map(normP), hit = null, i;
+      for (i = 0; i < ks.length; i++) if (map[ks[i]]) { hit = map[ks[i]]; break; }
+      if (hit) {
+        if (o.id && !hit.id) hit.id = o.id;
+        if (o.photo && !hit.photo) hit.photo = o.photo;
+        if (o.known && !hit.known) hit.known = o.known;
+        if (!hit.en && o.en) hit.en = o.en;
+        o.names.forEach(function (n) { if (hit.names.indexOf(n) < 0) hit.names.push(n); });
+        hit.pop = Math.max(hit.pop || 0, o.pop || 0);
+        hit.names.forEach(function (n) { map[normP(n)] = hit; });
+        return;
+      }
+      list.push(o);
+      ks.forEach(function (k) { map[k] = o; });
+    }
+    base.forEach(put);
+    tm.map(fromTmdbPerson).forEach(put);
+    list.forEach(function (o) { o.hit = nameHit(nq, o.names); });
+    list.sort(function (x, y) { return (y.hit * 1000 + (y.pop || 0)) - (x.hit * 1000 + (x.pop || 0)); });
+    return list.slice(0, 8);
+  }
+
+  function hideSugg() {
+    var box = $("qsugg");
+    if (box) box.hidden = true;
+    sg.at = -1; sg.seq++;
+    clearTimeout(sg.timer);
+  }
+
+  function paintSugg(items) {
+    var box = $("qsugg");
+    sg.items = items; sg.at = -1;
+    if (!items.length || document.activeElement !== $("q")) { box.hidden = true; return; }
+    box.innerHTML = items.map(function (o, i) {
+      var sub = [SG_DEPT[o.dep] || o.dep || "",
+                 o.en && o.en !== o.name ? o.en : "", o.known].filter(Boolean).join(" · ");
+      return '<button type="button" class="sg" role="option" aria-selected="false" data-i="' + i + '">' +
+        (o.photo ? '<img class="sgf" alt="" loading="lazy" src="' + IMG + "w92" + o.photo + '">'
+                 : '<span class="sgf"></span>') +
+        '<span class="sgm"><b>' + qesc(o.name) + "</b><span>" + qesc(sub) + "</span></span></button>";
+    }).join("");
+    box.hidden = false;
+  }
+
+  function moveSugg(d) {
+    var n = sg.items.length;
+    if (!n) return;
+    sg.at = (sg.at + d + n + 1) % (n + 1) - 1;          // -1(선택 없음) ~ n-1 을 돌아갑니다
+    Array.prototype.forEach.call($("qsugg").querySelectorAll(".sg"), function (b, i) {
+      b.setAttribute("aria-selected", i === sg.at ? "true" : "false");
+      if (i === sg.at) b.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function pickSugg(i) {
+    var o = sg.items[i];
+    if (!o) return;
+    hideSugg();
+    $("q").value = o.name;
+    $("q").blur();
+    APP.openPerson(o.name, { id: o.id, dep: o.dep, photo: o.photo, names: o.names,
+                             role: o.dep === "Directing" ? "dir" : "cast" });
+  }
+
+  function onTyping() {
+    var q = $("q").value.trim();
+    clearTimeout(sg.timer);
+    if (!q) { hideSugg(); return; }
+    var mine = ++sg.seq, nq = normP(q);
+    if (!nq) { hideSugg(); return; }
+    paintSugg(mergeSugg(nq, localPeople(nq), sg.cache[nq] || []));      // 즉시
+    var key = ($("key").value || "").replace(/\s+/g, "");
+    if (key.length < 20 || q.length < 2 || sg.cache[nq]) return;
+    sg.timer = setTimeout(function () {
+      personSearchList(q, auth(key)).then(function (list) {
+        sg.cache[nq] = list;
+        if (mine !== sg.seq) return;                                     // 그새 더 입력했으면 버립니다
+        paintSugg(mergeSugg(nq, localPeople(nq), list));
+      }).catch(function () {});
+    }, 220);
+  }
+
+  $("q").addEventListener("input", onTyping);
+  $("q").addEventListener("focus", function () { if ($("q").value.trim()) onTyping(); });
+  $("q").addEventListener("blur", function () { setTimeout(hideSugg, 150); });
+  $("q").addEventListener("keydown", function (e) {
+    var open = !$("qsugg").hidden && sg.items.length;
+    if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault(); moveSugg(e.key === "ArrowDown" ? 1 : -1); return;
+    }
+    if (e.key === "Escape") { hideSugg(); return; }
+    if (e.key === "Enter") {
+      if (open && sg.at >= 0) { e.preventDefault(); pickSugg(sg.at); return; }
+      doSearch();
+    }
+  });
+  $("qsugg").addEventListener("mousedown", function (e) { e.preventDefault(); });   // 입력칸 초점 유지
+  $("qsugg").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-i]");
+    if (b) pickSugg(parseInt(b.dataset.i, 10));
+  });
+  /* 화면 대부분이 iframe 이라 그 안을 누르면 바깥 click 이 오지 않습니다. 초점이 옮겨 가면 닫습니다. */
+  window.addEventListener("blur", hideSugg);
 
   function openSearchTab() {
     if (!searched) {
@@ -21401,7 +21759,8 @@ function film(id) { return FILM_BY_ID[id]; }
       .then(function (d) {
         var r = d.movie_credits || {};
         var info = { birthday: d.birthday || "", deathday: d.deathday || "",
-                     place: d.place_of_birth || "" };
+                     place: d.place_of_birth || "", profile: d.profile_path || "",
+                     name: d.name || "", dep: d.known_for_department || "" };
         function tidy(list) {
           var seen = {};
           return list.filter(function (m) {
@@ -21515,7 +21874,8 @@ function film(id) { return FILM_BY_ID[id]; }
     var dep = DEPT[p.known_for_department] || p.known_for_department || "";
     if (dep) bits.push(dep);
     if (info.birthday) bits.push(ymd(info.birthday) + (info.deathday ? " – " + ymd(info.deathday) : " 생"));
-    var head = '<button class="pback" data-pback>← 인물 목록</button>' +
+    var head = '<button class="pback" data-pback>' +
+      (S.direct ? "← 돌아가기" : "← 인물 목록") + "</button>" +
       '<div class="phead">' + faceHTML(p) + "<div><h2>" + qesc(p.name) + "</h2>" +
         (bits.length ? "<p>" + qesc(bits.join(" · ")) + "</p>" : "") +
         (info.place ? "<p>" + qesc(info.place) + "</p>" : "") +
@@ -21547,13 +21907,14 @@ function film(id) { return FILM_BY_ID[id]; }
     window.scrollTo(0, 0);
     if (S.pcache[p.id]) {
       S.groups = S.pcache[p.id].groups; S.info = S.pcache[p.id].info;
+      mergeInfo(p, S.info);
       paintSearch(); return;
     }
     S.groups = null; S.info = null; paintSearch();
     personGroups(p, a).then(function (g) {
       S.pcache[p.id] = g;
       if (seq !== qseq || S.who !== i) return;     /* 그새 목록으로 돌아갔으면 그리지 않습니다 */
-      S.groups = g.groups; S.info = g.info; paintSearch();
+      S.groups = g.groups; S.info = g.info; mergeInfo(p, g.info); paintSearch();
     }).catch(function (e) {
       if (seq !== qseq || S.who !== i) return;
       S.groups = []; S.info = null; paintSearch(); qlog(explain(e, a));
@@ -21561,6 +21922,13 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   function backToPeople() {
+    if (S && S.direct) {
+      /* 취향 분석·자동완성에서 바로 열었으면 그 앞 화면으로 돌아갑니다. */
+      if (S.prevS) { S = S.prevS; paintSearch(); window.scrollTo(0, 0); return; }
+      show(S.from || "rate");
+      window.scrollTo(0, 0);
+      return;
+    }
     S.who = -1; S.groups = null; S.info = null;
     paintSearch();
     window.scrollTo(0, 0);
@@ -21569,6 +21937,7 @@ function film(id) { return FILM_BY_ID[id]; }
   function doSearch() {
     var q = $("q").value.trim();
     if (!q) return;
+    hideSugg();
     $("q").blur();
     openSearchTab();
     var seq = ++qseq;
