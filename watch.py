@@ -46,7 +46,8 @@ EMPTY_ROOM_TTL = 600        # 아무도 없는 방은 10분 뒤에 지웁니다
 CHAT_KEEP = 60
 SUB_MAX_CUES = 30000
 SUB_MAX_BYTES = 3_000_000
-RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc")
+RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc",
+             "s-want", "s-offer", "s-answer", "s-ice")   # s- 는 파일 조각 스트리밍(stream.js)
 RTC_MAX_BYTES = 24_000      # SDP 한 통이 보통 3~10KB 입니다
 CODE_RE = re.compile(r"^[a-z0-9]{4,12}$")
 YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
