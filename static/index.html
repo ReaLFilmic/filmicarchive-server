@@ -528,13 +528,35 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
   .gbtn{flex:none;border:0;background:none;color:#7A7869;cursor:pointer;padding:0 13px;height:34px;display:flex;align-items:center}
   .gbtn:hover{color:var(--ink)}
   .gbtn svg{width:16px;height:16px}
-  .gdrop{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:60;max-height:min(70vh,560px);overflow:auto;
-    background:#FFFEF8;border:1px solid #DDDBC9;border-radius:10px;padding:12px 14px 10px;box-shadow:0 14px 34px rgba(0,0,0,.22)}
-  .gdrop[hidden]{display:none}
   html[data-mode="dark"] .gbar{background:#111110;border-color:#2A2A26}
   html[data-mode="dark"] .gbar input{color:var(--cream)}
-  html[data-mode="dark"] .gdrop{background:#1A1A18;border-color:#2A2A26}
   @media (max-width:760px){.gsearch{order:2;flex:1 1 100%;max-width:none;margin:0}}
+
+  /* 검색 결과 — 전체화면 탭 */
+  .sview{padding:6px 10px 30px;min-height:60vh}
+  .sview .sh{font-size:15px;font-weight:700;margin:26px 0 4px;color:var(--ink)}
+  .sview .sh em{font-style:normal;font-weight:400;font-size:12px;color:#8D8C7C;margin-left:8px}
+  .sview .qr{gap:16px;padding:11px 0;border-bottom:1px solid #2A2A26}
+  .sview .qr:last-child{border-bottom:0}
+  .sview .qr img{width:52px;height:76px}
+  .sview .qr .m b{font-size:15px}
+  .sview .qr .m span{font-size:12.5px;display:block}
+  .sview .qr .open{cursor:pointer}
+  .sview .qr .m b.open:hover{text-decoration:underline}
+  .sview .qr .open:focus-visible{outline:2px solid #E3B168;outline-offset:2px}
+  .sview .qr button,.sview .more,.sview .who,.sview .mini{font-family:var(--sans);font-size:12.5px;cursor:pointer;
+    border:1px solid #55554C;border-radius:6px;background:none;color:var(--cream);padding:6px 14px}
+  .sview .qr button:hover:not(:disabled),.sview .more:hover,.sview .who:hover,.sview .mini:hover{border-color:var(--cream)}
+  .sview .qr button:disabled{opacity:.45;cursor:default}
+  .sview .more{display:block;margin:12px auto 0}
+  .sview .whos{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 0}
+  .sview .who[aria-pressed="true"]{background:var(--cream);border-color:var(--cream);color:var(--ink)}
+  html[data-mode="light"] .sview .qr{border-bottom-color:#D2D3C1}
+  html[data-mode="light"] .sview .qr button,html[data-mode="light"] .sview .more,
+  html[data-mode="light"] .sview .who,
+  html[data-mode="light"] .sview .mini{border-color:#9A988A;color:var(--ink)}
+  html[data-mode="light"] .sview .who[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+  html[data-mode="dark"] .sview .sh{color:#EDEBE0}
 </style>
 </head>
 <body>
@@ -549,18 +571,8 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
 
     <div class="gsearch" id="gsearch">
       <div class="gbar">
-        <input type="text" id="q" placeholder="영화 검색" autocomplete="off" aria-label="영화 검색">
+        <input type="text" id="q" placeholder="영화 · 감독 · 배우 검색" autocomplete="off" aria-label="영화 · 감독 · 배우 검색">
         <button class="gbtn" id="qgo" aria-label="검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-      </div>
-      <div class="gdrop" id="gdrop" hidden>
-        <div class="seg" style="margin:0 0 8px">
-          <button data-qmode="title" aria-pressed="true">제목으로</button>
-          <button data-qmode="person" aria-pressed="false">감독으로</button>
-        </div>
-        <p class="hint" id="qlog"></p>
-        <div id="qres"></div>
-        <p class="hint">서재 <span id="libState"></span> ·
-          <button class="mini" id="seed">IMDb Top 250 중 36편 한 번에 담기</button></p>
       </div>
     </div>
 
@@ -784,6 +796,13 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
   <div class="subbar" id="subbar" hidden=""></div>
 
   <div class="frame" id="frame"></div>
+
+  <section class="sview" id="searchview" aria-label="검색 결과" hidden>
+    <p class="hint" id="qlog"></p>
+    <div id="qres"></div>
+    <p class="hint">서재 <span id="libState"></span> ·
+      <button class="mini" id="seed">IMDb Top 250 중 36편 한 번에 담기</button></p>
+  </section>
     </div>
 
     <aside class="rail" aria-label="화면 설정">
@@ -7221,11 +7240,16 @@ window.addEventListener("message", function (e) {
   /* 마이페이지나 다른 화면에서 특정 작품을 눌러 넘어온 경우,
      APP.pendingRecord 에 그 작품 id 가 담겨 옵니다.
      읽고 나면 비워야 다음에 이 탭을 열 때 엉뚱한 작품이 다시 열리지 않습니다. */
+  var waiting = 0;       /* TMDB 에서 받아오는 중인 작품 번호 */
+  function refresh(){ takePending(); if (!waiting) renderDetail(); }
+
   function takePending(){
     var want = null;
     try { want = APP.pendingRecord; } catch(e){}
     if (!want) return false;
     try { APP.pendingRecord = null; } catch(e){}
+    waiting = 0;
+    try { askScroll(0); } catch(e){}
 
     /* 서재의 내부 id 로 먼저 찾습니다 */
     var f = FILMS.filter(function(x){ return x.id === want; })[0];
@@ -7244,20 +7268,25 @@ window.addEventListener("message", function (e) {
       listMode = false; $("rated").hidden = true;
       $("detail").innerHTML =
         '<div class="loading"><b>불러오는 중</b><span>TMDB 에서 받아옵니다…</span></div>';
+      waiting = n;
       APP.preview(n).then(function(d){
+        if (waiting !== n) return;             /* 그새 다른 작품을 열었으면 버립니다 */
+        waiting = 0;
         listMode = false; $("rated").hidden = true; cur = asTemp(d, n); renderDetail();
         say(d.ko + " 정보를 열었습니다. 담기를 누르면 서재에 들어갑니다.");
       }).catch(function(){
+        if (waiting !== n) return;
+        waiting = 0;
         $("detail").innerHTML =
-          '<div class="loading"><b>담지 못했습니다</b><span>다시 시도해 주세요</span></div>';
+          '<div class="loading"><b>불러오지 못했습니다</b><span>다시 시도해 주세요</span></div>';
       });
       return true;
     }
     return false;
   }
 
-  APP.subscribe("record", function(){ takePending(); renderDetail(); });
-  Promise.resolve(load()).then(function(){ takePending(); renderDetail(); });
+  APP.subscribe("record", function(){ refresh(); });
+  Promise.resolve(load()).then(function(){ refresh(); });
 })();
 <\/script>
 </body>
@@ -21262,122 +21291,259 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function qlog(m) { $("qlog").innerHTML = m; }
 
-  var qmode = "title";
-  Array.prototype.forEach.call(document.querySelectorAll("[data-qmode]"), function (b) {
-    b.addEventListener("click", function () {
-      qmode = b.dataset.qmode;
-      Array.prototype.forEach.call(document.querySelectorAll("[data-qmode]"), function (o) {
-        o.setAttribute("aria-pressed", o.dataset.qmode === qmode ? "true" : "false");
-      });
-      $("q").placeholder = qmode === "person"
-        ? "감독 이름으로 검색 (예: 봉준호, Bong Joon Ho, Kurosawa)"
-        : "제목으로 검색 (예: 올드보이, Oldboy, 화양연화)";
-      $("qres").innerHTML = "";
-      qlog(qmode === "person"
-        ? "감독을 찾은 뒤, 그 감독의 작품 목록에서 골라 담습니다."
-        : "");
-    });
-  });
+  /* ══ 통합 검색 ══
+     제목 · 감독 · 배우를 고르지 않고 한 번에 찾습니다.
+     TMDB 의 영화 검색은 제목만 보므로, 인물 검색을 함께 돌려
+     그 사람의 작품까지 같은 화면에 보여 줍니다. */
+  var searched = false;     /* 한 번이라도 검색해야 "검색" 탭이 생깁니다 */
+  var qseq = 0;             /* 늦게 도착한 이전 검색 결과는 버립니다 */
+  var S = null;             /* 지금 보여 주는 검색 결과 */
 
-  var gs = document.getElementById("gsearch"), gd = document.getElementById("gdrop");
-  function gOpen(on) { gd.hidden = !on; }
-  $("qgo").addEventListener("click", function () { gOpen(true); doSearch(); });
-  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") { gOpen(true); doSearch(); } });
-  $("q").addEventListener("focus", function () { gOpen(true); });
-  document.addEventListener("pointerdown", function (e) { if (!gs.contains(e.target)) gOpen(false); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") gOpen(false); });
-  window.addEventListener("blur", function () { gOpen(false); });
+  $("qgo").addEventListener("click", function () { doSearch(); });
+  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
 
-  /* 사람으로 찾기 — TMDB 의 영화 검색은 제목만 봅니다.
-     그래서 인물을 먼저 찾고, 그 사람의 감독 작품 목록을 가져옵니다. */
-  function searchPerson(q, a) {
-    qlog("감독을 찾는 중…");
-    retry(function () {
-      return tmdb("/search/person", a, "&query=" + encodeURIComponent(q) + "&include_adult=false");
-    }, 2).then(function (r) {
-      var people = (r.results || []).slice(0, 8);
-      if (!people.length) { qlog("그런 이름을 찾지 못했습니다. 영문 표기로도 해보세요."); $("qres").innerHTML = ""; return; }
-      qlog("사람을 고르면 그가 <b>연출한 작품</b>이 나옵니다.");
-      $("qres").innerHTML = people.map(function (p) {
-        var known = (p.known_for || []).map(function (k) { return k.title || k.name; })
-                      .filter(Boolean).slice(0, 3).join(" · ");
-        return '<div class="qr">' +
-          (p.profile_path ? '<img src="' + IMG + "w92" + p.profile_path + '" alt="">' : '<img alt="">') +
-          '<span class="m"><b>' + p.name + "</b><span>" +
-          (p.known_for_department === "Directing" ? "연출" : (p.known_for_department || "")) +
-          (known ? " · " + known : "") + "</span></span>" +
-          '<button class="go" data-person="' + p.id + '" data-name="' + p.name + '">작품 보기</button>' +
-          "</div>";
-      }).join("");
-      Array.prototype.forEach.call($("qres").querySelectorAll("[data-person]"), function (b) {
-        b.addEventListener("click", function () {
-          personFilms(parseInt(b.dataset.person, 10), b.dataset.name, a);
-        });
-      });
-    }).catch(function (e) { qlog(explain(e, a)); });
+  function openSearchTab() {
+    if (!searched) {
+      searched = true;
+      SEC.search = { name: "검색 결과" };
+      MENUS.push({ id: "search", label: "검색", secs: ["search"] });
+    }
+    show("search");
+    window.scrollTo(0, 0);
   }
 
-  function personFilms(pid, name, a) {
-    qlog(name + " 의 작품을 불러오는 중…");
-    retry(function () { return tmdb("/person/" + pid + "/movie_credits", a, ""); }, 2)
-      .then(function (r) {
-        var seen = {}, films = (r.crew || []).filter(function (c) {
-          if (c.job !== "Director" || seen[c.id]) return false;
-          seen[c.id] = 1; return true;
-        }).sort(function (x, y) {
-          return String(y.release_date || "").localeCompare(String(x.release_date || ""));
-        });                       /* 연출작은 개수 제한 없이 전부 보여 줍니다 */
+  function qesc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
 
-        if (!films.length) { qlog(name + " 이(가) 연출한 작품이 TMDB 에 없습니다."); $("qres").innerHTML = ""; return; }
-        qlog("<b>" + name + "</b> 연출작 " + films.length + "편입니다. 담을 것을 고르세요.");
-        $("qres").innerHTML = films.map(function (h) {
-          var have = !!APP.findByTmdb(h.id);
-          return '<div class="qr">' +
-            (h.poster_path ? '<img src="' + IMG + "w92" + h.poster_path + '" alt="">' : '<img alt="">') +
-            '<span class="m"><b>' + (h.title || h.original_title) + "</b><span>" +
-            (h.original_title || "") + " · " + String(h.release_date || "").slice(0, 4) +
-            " · ★ " + (Math.round((h.vote_average || 0) * 10) / 10) + "</span></span>" +
-            (have ? "<button disabled>담김</button>"
-                  : '<button class="go" data-add="' + h.id + '">담기</button>') +
-            "</div>";
-        }).join("");
-        Array.prototype.forEach.call($("qres").querySelectorAll("[data-add]"), function (b) {
-          b.addEventListener("click", function () { addFilm(parseInt(b.dataset.add, 10), b, a); });
+  function searchMoviePage(q, a, page, extra) {
+    return retry(function () {
+      return tmdb("/search/movie", a, "&query=" + encodeURIComponent(q) +
+        "&include_adult=false&page=" + page + (extra || ""));
+    }, 2);
+  }
+
+  /* 제목 검색. "괴물 2006" 처럼 연도를 붙인 말과, 띄어쓰기 때문에
+     못 찾는 경우까지 한 번 더 시도합니다. */
+  function searchTitles(q, a) {
+    var ym = q.match(/^(.*\S)\s+\(?((?:19|20)\d{2})\)?$/);
+    var withYear = ym
+      ? searchMoviePage(ym[1], a, 1, "&primary_release_year=" + ym[2])
+      : Promise.resolve({ results: [] });
+    return Promise.all([searchMoviePage(q, a, 1), withYear]).then(function (x) {
+      var main = x[0], dated = x[1].results || [];
+      if (!(main.results || []).length && !dated.length && /\s/.test(q)) {
+        var tight = q.replace(/\s+/g, "");
+        return searchMoviePage(tight, a, 1).then(function (r) {
+          return { list: r.results || [], query: tight, page: 1, pages: r.total_pages || 1 };
         });
-      }).catch(function (e) { qlog(explain(e, a)); });
+      }
+      var seen = {};
+      var list = dated.concat(main.results || []).filter(function (h) {
+        if (seen[h.id]) return false;
+        seen[h.id] = 1; return true;
+      });
+      return { list: list, query: q, page: 1, pages: main.total_pages || 1 };
+    });
+  }
+
+  /* 인물 검색. 감독을 먼저, 그다음은 인기순입니다. */
+  function searchPeopleList(q, a) {
+    return retry(function () {
+      return tmdb("/search/person", a, "&query=" + encodeURIComponent(q) + "&include_adult=false");
+    }, 2).then(function (r) {
+      return (r.results || []).filter(function (p) { return (p.known_for || []).length; })
+        .sort(function (x, y) {
+          var dx = x.known_for_department === "Directing" ? 1 : 0;
+          var dy = y.known_for_department === "Directing" ? 1 : 0;
+          if (dx !== dy) return dy - dx;
+          return (y.popularity || 0) - (x.popularity || 0);
+        }).slice(0, 6);
+    });
+  }
+
+  /* 한 사람의 작품을 연출 · 출연 · 그 밖의 참여로 나눕니다. */
+  function personGroups(p, a) {
+    return retry(function () { return tmdb("/person/" + p.id + "/movie_credits", a, ""); }, 2)
+      .then(function (r) {
+        function tidy(list) {
+          var seen = {};
+          return list.filter(function (m) {
+            if (!m.id || seen[m.id]) return false;
+            seen[m.id] = 1; return true;
+          }).sort(function (x, y) {
+            return String(y.release_date || "").localeCompare(String(x.release_date || ""));
+          });
+        }
+        var dir = tidy((r.crew || []).filter(function (c) { return c.job === "Director"; }));
+        /* 본인 역으로 나온 다큐멘터리는 출연작에서 뺍니다. */
+        var cast = tidy((r.cast || []).filter(function (c) {
+          return !/^(self\b|himself|herself)|본인|자신/i.test(c.character || "");
+        }));
+        var dep = p.known_for_department;
+        var groups = [];
+        if (dir.length) groups.push({ label: "연출작", films: dir });
+        if (cast.length) groups.push({ label: "출연작", films: cast });
+        if (dep === "Acting") groups.sort(function (x) { return x.label === "출연작" ? -1 : 1; });
+        /* 각본 · 음악 · 촬영처럼 다른 일로 알려진 사람 */
+        if ((dep !== "Directing" && dep !== "Acting") || !groups.length) {
+          var etc = tidy((r.crew || []).filter(function (c) { return c.job !== "Director"; }));
+          if (etc.length) groups.unshift({ label: "참여작", films: etc });
+        }
+        return groups;
+      });
+  }
+
+  /* 이름으로 찾은 것인지 판단합니다. 맞으면 인물의 작품을 위에 둡니다. */
+  function looksLikePerson(q, titles, p) {
+    if (!p) return false;
+    if (titles.some(function (h) {
+      return normT(h.title) === normT(q) && (h.vote_count || 0) >= 20;
+    })) return false;
+    if (normT(p.name) === normT(q)) return true;
+    return !titles.some(function (h) { return (h.vote_count || 0) >= 200; });
+  }
+
+  function filmRow(h) {
+    var have = !!APP.findByTmdb(h.id);
+    var name = h.title || h.original_title || "";
+    var year = String(h.release_date || "").slice(0, 4);
+    var bits = [h.original_title || "", year, "★ " + (Math.round((h.vote_average || 0) * 10) / 10)];
+    if (h.job && h.job !== "Director") bits.push(h.job);
+    else if (h.character) bits.push(h.character + " 역");
+    return '<div class="qr">' +
+      '<img class="open" data-open="' + h.id + '" loading="lazy" alt=""' +
+        (h.poster_path ? ' src="' + IMG + "w154" + h.poster_path + '"' : "") + ">" +
+      '<span class="m"><b class="open" role="link" tabindex="0" data-open="' + h.id + '">' +
+        qesc(name) + "</b><span>" + qesc(bits.filter(Boolean).join(" · ")) + "</span></span>" +
+      (have ? '<button data-add="' + h.id + '" disabled>담김</button>'
+            : '<button data-add="' + h.id + '">담기</button>') +
+      "</div>";
+  }
+
+  function paintSearch() {
+    if (!S) return;
+    var titleHTML = "";
+    if (S.titles.list.length) {
+      titleHTML = '<h3 class="sh">제목<em>' + S.titles.list.length + "편" +
+        (S.titles.page < S.titles.pages ? " 이상" : "") + "</em></h3>" +
+        S.titles.list.map(filmRow).join("") +
+        (S.titles.page < S.titles.pages ? '<button class="more" data-more>더 보기</button>' : "");
+    }
+
+    var personHTML = "";
+    if (S.people.length) {
+      var p = S.people[S.who];
+      personHTML =
+        (S.people.length > 1
+          ? '<h3 class="sh">인물</h3><div class="whos">' + S.people.map(function (x, i) {
+              return '<button class="who" data-who="' + i + '" aria-pressed="' + (i === S.who) + '">' +
+                qesc(x.name) + "</button>";
+            }).join("") + "</div>"
+          : "") +
+        (S.groups === null
+          ? '<p class="hint">작품을 불러오는 중…</p>'
+          : S.groups.length
+            ? S.groups.map(function (g) {
+                return '<h3 class="sh">' + qesc(p.name) + " " + g.label + "<em>" + g.films.length +
+                  "편</em></h3>" + g.films.map(filmRow).join("");
+              }).join("")
+            : '<p class="hint">TMDB 에 등록된 작품이 없습니다.</p>');
+    }
+
+    $("qres").innerHTML = S.personFirst ? personHTML + titleHTML : titleHTML + personHTML;
+  }
+
+  /* 서재에 담은 상태를 단추에 다시 맞춥니다. */
+  function syncSearch() {
+    Array.prototype.forEach.call($("qres").querySelectorAll("[data-add]"), function (b) {
+      var have = !!APP.findByTmdb(parseInt(b.dataset.add, 10));
+      b.disabled = have;
+      b.textContent = have ? "담김" : "담기";
+    });
+  }
+
+  function loadPerson(i) {
+    var seq = qseq, a = S.a;
+    S.who = i; S.groups = null; paintSearch();
+    personGroups(S.people[i], a).then(function (g) {
+      if (seq !== qseq || S.who !== i) return;
+      S.groups = g; paintSearch();
+    }).catch(function (e) {
+      if (seq !== qseq || S.who !== i) return;
+      S.groups = []; paintSearch(); qlog(explain(e, a));
+    });
   }
 
   function doSearch() {
-    var key = ($("key").value || "").replace(/\s+/g, "");
-    if (key.length < 20) { qlog("먼저 오른쪽 위 <b>TMDB 연결</b>에서 API 키를 넣어주세요. 검색도 같은 키를 씁니다."); return; }
     var q = $("q").value.trim();
     if (!q) return;
+    $("q").blur();
+    openSearchTab();
+    var seq = ++qseq;
+    S = null;
+    $("qres").innerHTML = "";
+
+    var key = ($("key").value || "").replace(/\s+/g, "");
+    if (key.length < 20) { qlog("먼저 오른쪽 위 <b>TMDB 연결</b>에서 API 키를 넣어주세요. 검색도 같은 키를 씁니다."); return; }
     var a = auth(key);
-    if (qmode === "person") { searchPerson(q, a); return; }
-    qlog("검색 중…");
-    retry(function () {
-      return tmdb("/search/movie", a, "&query=" + encodeURIComponent(q) + "&include_adult=false");
-    }, 2).then(function (r) {
-      var hits = (r.results || []).slice(0, 12);
-      if (!hits.length) { qlog("결과가 없습니다. 원제나 영문 제목으로도 해보세요."); $("qres").innerHTML = ""; return; }
-      qlog("상위 " + hits.length + "편입니다. <b>담기</b>를 누르면 서재에 들어가고 모든 화면에 반영됩니다.");
-      $("qres").innerHTML = hits.map(function (h) {
-        var have = !!APP.findByTmdb(h.id);
-        return '<div class="qr">' +
-          (h.poster_path ? '<img src="' + IMG + "w92" + h.poster_path + '" alt="">' : '<img alt="">') +
-          '<span class="m"><b>' + (h.title || h.original_title) + "</b>" +
-          "<span>" + (h.original_title || "") + " · " +
-          String(h.release_date || "").slice(0, 4) + " · ★ " +
-          (Math.round((h.vote_average || 0) * 10) / 10) + "</span></span>" +
-          (have ? '<button disabled>담김</button>'
-                : '<button class="go" data-add="' + h.id + '">담기</button>') +
-          "</div>";
-      }).join("");
-      Array.prototype.forEach.call($("qres").querySelectorAll("[data-add]"), function (b) {
-        b.addEventListener("click", function () { addFilm(parseInt(b.dataset.add, 10), b, a); });
-      });
-    }).catch(function (e) { qlog(explain(e, a)); });
+    qlog("<b>" + qesc(q) + "</b> 검색 중…");
+
+    var people = searchPeopleList(q, a).catch(function () { return []; });
+    Promise.all([searchTitles(q, a), people]).then(function (x) {
+      if (seq !== qseq) return;
+      var titles = x[0], ppl = x[1];
+      if (!titles.list.length && !ppl.length) {
+        qlog("<b>" + qesc(q) + "</b> 검색 결과가 없습니다. 원제나 영문 표기로도 해보세요.");
+        return;
+      }
+      S = { a: a, titles: titles, people: ppl, who: 0, groups: null,
+            personFirst: looksLikePerson(q, titles.list, ppl[0]) };
+      qlog("<b>" + qesc(q) + "</b> 검색 결과입니다. 제목을 누르면 상세 정보가 열리고, <b>담기</b>를 누르면 서재에 들어갑니다.");
+      if (ppl.length) loadPerson(0); else paintSearch();
+    }).catch(function (e) { if (seq === qseq) qlog(explain(e, a)); });
   }
+
+  function moreTitles(btn) {
+    var seq = qseq, t = S.titles;
+    btn.disabled = true; btn.textContent = "불러오는 중…";
+    searchMoviePage(t.query, S.a, t.page + 1).then(function (r) {
+      if (seq !== qseq) return;
+      var seen = {};
+      t.list.forEach(function (h) { seen[h.id] = 1; });
+      t.list = t.list.concat((r.results || []).filter(function (h) { return !seen[h.id]; }));
+      t.page += 1;
+      paintSearch();
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = "더 보기";
+      qlog(explain(e, S.a));
+    });
+  }
+
+  /* 제목을 누르면 기록 화면의 상세를 엽니다. 서재에 없는 작품은 담지 않고 보여만 줍니다. */
+  function openFromSearch(tmdbId) {
+    var f = APP.findByTmdb(tmdbId);
+    APP.openRecord(f ? f.id : tmdbId);
+    window.scrollTo(0, 0);
+  }
+
+  $("qres").addEventListener("click", function (e) {
+    var t = e.target.closest("[data-add],[data-open],[data-who],[data-more]");
+    if (!t || !S) return;
+    if (t.hasAttribute("data-add")) addFilm(parseInt(t.dataset.add, 10), t, S.a);
+    else if (t.hasAttribute("data-open")) openFromSearch(parseInt(t.dataset.open, 10));
+    else if (t.hasAttribute("data-who")) loadPerson(parseInt(t.dataset.who, 10));
+    else moreTitles(t);
+  });
+  $("qres").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var t = e.target.closest('[role="link"][data-open]');
+    if (!t) return;
+    e.preventDefault();
+    openFromSearch(parseInt(t.dataset.open, 10));
+  });
 
   function addFilm(tmdbId, btn, a) {
     btn.disabled = true; btn.textContent = "…";
@@ -21404,6 +21570,7 @@ function film(id) { return FILM_BY_ID[id]; }
       }
       btn.textContent = "담김";
       libSave();
+      syncSearch();
       if ($("remember") && $("remember").checked) {
         Store.set("tmdb-media", JSON.stringify({ v: CACHE_VER, list: mediaList() }));
       }
@@ -22386,7 +22553,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function hashOf() {
     var h = (location.hash || "").replace(/^#/, "");
-    return KEYS.indexOf(h) >= 0 ? h : "";
+    return KEYS.indexOf(h) >= 0 || (h === "search" && searched) ? h : "";
   }
 
   window.addEventListener("hashchange", function () {
@@ -22401,7 +22568,11 @@ function film(id) { return FILM_BY_ID[id]; }
     current = k;
     var want = (k === "biff") ? biffSub : k;
     KEYS.forEach(function (n) { if (made[n]) made[n].hidden = (n !== want); });
-    if (!made[want]) build(want);
+    var finding = (k === "search");        /* 검색 결과는 iframe 이 아니라 본문에 있습니다 */
+    if (!finding && !made[want]) build(want);
+    frame.hidden = finding;
+    document.getElementById("searchview").hidden = !finding;
+    if (finding) syncSearch();
     renderSubBar(k);
     closeDrawers();
 
