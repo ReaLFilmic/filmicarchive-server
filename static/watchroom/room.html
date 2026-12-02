@@ -39,6 +39,7 @@
     <button id="btnPeople" class="chip" title="사람들 보기">👥 <span id="peopleCount">0</span></button>
     <button id="btnZone" class="chip" title="라운지 나가기 / 상영관 들어가기">🎷 라운지</button>
     <button id="btnVoice" class="chip" title="라운지 보이스 마이크 (V)">🎤 보이스</button>
+    <button id="btnAudio" class="chip" title="시네마 음향 · 서라운드 · EQ 설정">🎧 음향</button>
     <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">🎨 스타일</button>
     <button id="btnInvite" class="chip" title="초대 링크 복사">🔗 초대</button>
     <button id="btnSettings" class="ib" title="설정" aria-label="설정">⚙</button>
@@ -179,6 +180,204 @@
   </div>
 </dialog>
 
+<!-- 시네마 음향 설정 -->
+<dialog id="audioDlg" class="audio-dlg">
+  <form method="dialog" class="dhead">
+    <h2>🎧 시네마 음향 설정</h2>
+    <button class="ib" aria-label="닫기">✕</button>
+  </form>
+
+  <div class="au-wrap">
+    <p id="aEmbedNote" class="au-notice" hidden>
+      유튜브 영상은 브라우저 iframe 보안 정책으로 인해 직접 오디오 그래프 라우팅이 제한됩니다.
+      <b>내 파일(mp4·mkv) · 직링크 · 실시간 스트리밍</b> 재생 시 서라운드·6밴드 EQ·리버브가 실시간 적용되며,
+      아래 <b>Dolby Atmos Unfold · 스피커 테스트 · 관객 환호(C) · 룸 톤</b>은 언제든 체험할 수 있습니다.
+    </p>
+
+    <div class="au-master-card">
+      <div>
+        <b>Cinema Audio Processing</b>
+        <span>Multichannel spatialization, bass management &amp; EQ</span>
+      </div>
+      <label class="au-switch"><input type="checkbox" id="aEnabled" checked><i></i></label>
+    </div>
+
+    <div class="au-sec-hd">
+      <span>CINEMA SOUND PRESETS</span>
+      <button type="button" id="aReset" class="au-link">↺ Reset defaults</button>
+    </div>
+    <div id="aPresets" class="au-preset-grid"></div>
+    <p id="aTagline" class="au-tagline"></p>
+
+    <div id="aGrandBadge" class="au-grand" hidden>
+      <div class="au-grand-hd">🌊 MASSIVE 900-SEAT COMMERCIAL CINEMA DSP</div>
+      <div class="au-grand-grid">
+        <div><b>+6.0 dB @ 80 Hz</b><span>Horn Screen Subwoofers</span></div>
+        <div><b>10.8 kHz LPF</b><span>12 dB/oct Air Dispersion</span></div>
+        <div><b>2.8s RT60</b><span>35 ms Concrete Slapback</span></div>
+        <div><b>35% Wet / 65% Dry</b><span>Zero Crowd Noise</span></div>
+      </div>
+    </div>
+
+    <div class="au-unfold">
+      <div class="au-unfold-top">
+        <div>
+          <b>✦ DOLBY ATMOS 7.1 "UNFOLD"</b>
+          <span>Concentrated Node → Screen Stage → Wall Delays → Ceiling Planes → 7.1 Bloom</span>
+        </div>
+        <button type="button" id="aUnfoldBtn" class="au-unfold-btn">▶ Audition Unfold</button>
+      </div>
+      <div id="aUnfoldBox" class="au-unfold-prog" hidden>
+        <div class="au-unfold-meta"><span id="aUnfoldLabel"></span><b id="aUnfoldPct">0%</b></div>
+        <div class="au-bar"><i id="aUnfoldBar" style="width:0%"></i></div>
+        <div class="au-phases" id="aUnfoldPhases">
+          <span data-ph="1">1. Node</span>
+          <span data-ph="2">2. LCR</span>
+          <span data-ph="3">3. Walls</span>
+          <span data-ph="4">4. Height</span>
+          <span data-ph="5">5. 7.1 Sub</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="au-div"></div>
+
+    <div class="au-row">
+      <div class="au-lbl"><b>Master volume</b></div>
+      <input type="range" id="aMaster" class="au-range" min="0" max="1" step="0.01" value="0.85">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl"><b>Movie volume</b></div>
+      <input type="range" id="aMovie" class="au-range" min="0" max="1.5" step="0.01" value="1">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b>Virtual surround</b>
+        <span>Spatializes stereo into front, surround, height &amp; subwoofer channels using HRTF.</span>
+      </div>
+      <label class="au-switch"><input type="checkbox" id="aVirtual" checked><i></i></label>
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aSurroundLbl">Surround intensity (85%)</b>
+        <span>Controls auditorium width, decorrelation and rear sound-field energy.</span>
+      </div>
+      <input type="range" id="aSurround" class="au-range" min="0" max="1.5" step="0.05" value="0.85">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aReflLbl">Auditorium wall reflections (65%)</b>
+        <span>Discrete physical wall delays wrapping acoustic energy around walls and ceiling without comb filtering.</span>
+      </div>
+      <input type="range" id="aReflections" class="au-range" min="0" max="1.5" step="0.05" value="0.65">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aBassLbl">Cinema bass impact (60%)</b>
+        <span>80 Hz crossover sub-bass management without boomy speech or distortion.</span>
+      </div>
+      <input type="range" id="aBass" class="au-range" min="0" max="1.5" step="0.05" value="0.6">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aDlgLbl">Dialogue &amp; Midrange (65%)</b>
+        <span>3-stage matrix: 140 Hz clean-up, 380 Hz de-box, 2.4 kHz formant presence &amp; 4.5 kHz consonant clarity.</span>
+      </div>
+      <input type="range" id="aDialogue" class="au-range" min="0" max="1.5" step="0.05" value="0.65">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aTrebLbl">Treble &amp; High-End (50%)</b>
+        <span>Air dispersion, acoustic wall damping &amp; cinema X-curve roll-off.</span>
+      </div>
+      <input type="range" id="aTreble" class="au-range" min="0" max="1.5" step="0.05" value="0.5">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b>Auditorium acoustics</b>
+        <span>Impulse decay modeled after Grand Cinema Hall (2.8s RT60).</span>
+      </div>
+      <input type="range" id="aReverb" class="au-range" min="0" max="0.5" step="0.01" value="0.16">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b>Synthetic room tone</b>
+        <span>Subtle ambient air sound that ducks automatically during movie dialogue.</span>
+      </div>
+      <label class="au-switch"><input type="checkbox" id="aAmbience" checked><i></i></label>
+    </div>
+
+    <div class="au-row au-row-col">
+      <div class="au-row-top">
+        <div class="au-lbl">
+          <b id="aCheerLbl">Crowd Cheering volume (100%)</b>
+          <span>Audience celebration &amp; stadium confetti audio level (Press C in cinema to celebrate).</span>
+        </div>
+        <input type="range" id="aCheerVol" class="au-range" min="0.2" max="2.0" step="0.05" value="1.0">
+      </div>
+      <div class="au-cheer-btns">
+        <button type="button" id="aCheerUp" class="au-pill-red">🎉 + Vol (100%)</button>
+        <button type="button" id="aCheerDown" class="au-pill-dim">- Vol</button>
+        <button type="button" id="aCheerTest" class="au-pill-dim" style="margin-left:auto">🎉 Test Cheer (C)</button>
+      </div>
+    </div>
+
+    <div class="au-eq-wrap">
+      <button type="button" id="aEqToggle" class="au-eq-btn" aria-expanded="false">
+        <span>🎚 Advanced Cinema EQ (6-Band Parametric)</span>
+        <i id="aEqChev">▾</i>
+      </button>
+      <div id="aEqBody" class="au-eq-body" hidden>
+        <div class="au-eq-hd">
+          <span>EQ Curve Adjustment</span>
+          <button type="button" id="aEqFlat" class="au-link">Set Flat (0 dB)</button>
+        </div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqSubL">Sub-bass (50 Hz) +2.0 dB</b></div><input type="range" id="aEqSub" class="au-range" min="-6" max="8" step="0.5" value="2"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqBassL">Bass (130 Hz) +1.0 dB</b></div><input type="range" id="aEqBass" class="au-range" min="-6" max="6" step="0.5" value="1"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqLowMidL">Low-Mid (420 Hz) -0.8 dB</b><span>Reduces boxy auditorium resonance.</span></div><input type="range" id="aEqLowMid" class="au-range" min="-6" max="6" step="0.5" value="-0.8"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqPresL">Presence (2.5 kHz) +2.6 dB</b><span>Speech intelligibility and vocal consonants.</span></div><input type="range" id="aEqPres" class="au-range" min="-6" max="8" step="0.5" value="2.6"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqHighMidL">High-Mid (5.0 kHz) +1.2 dB</b></div><input type="range" id="aEqHighMid" class="au-range" min="-6" max="6" step="0.5" value="1.2"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqTrebL">Treble / X-Curve (9.5 kHz) -1.2 dB</b><span>Smooth roll-off to avoid digital harshness.</span></div><input type="range" id="aEqTreb" class="au-range" min="-6" max="6" step="0.5" value="-1.2"></div>
+      </div>
+    </div>
+
+    <div class="au-div"></div>
+
+    <div class="au-row">
+      <div class="au-lbl"><b>Hardware routing</b></div>
+      <div class="au-seg" id="aRouteSeg" role="radiogroup" aria-label="Hardware routing">
+        <button type="button" data-route="virtual" aria-pressed="true">Virtual HRTF</button>
+        <button type="button" data-route="stereo" aria-pressed="false">Stereo Direct</button>
+        <button type="button" data-route="discrete" aria-pressed="false" id="aRouteDisc">Device 5.1/7.1</button>
+      </div>
+    </div>
+    <p id="aHwInfo" class="au-hw-info">Hardware output: 2 channels (stereo headphones/speakers)</p>
+
+    <div class="au-sec-hd" style="margin-top:10px">
+      <span>AUDITORIUM SPEAKER LAYOUT</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" id="aTestStop" class="au-pill-red" hidden>Stop</button>
+        <button type="button" id="aTestAll" class="au-pill-dim">🔊 Test all speakers</button>
+      </div>
+    </div>
+
+    <div id="aTestBanner" class="au-test-banner" hidden>
+      <div class="au-test-top">
+        <span id="aTestName">Testing…</span>
+        <b id="aTestIdx">1 / 44</b>
+      </div>
+      <div class="au-bar"><i id="aTestBar" style="width:0%"></i></div>
+    </div>
+
+    <div class="au-map-box">
+      <svg id="aSpeakerSvg" viewBox="-22 -27 44 58" aria-label="Auditorium speaker layout"></svg>
+    </div>
+    <p id="aMapNote" class="au-map-note">
+      Listening perspective tuned for your current position. Screen channels behind screen (White) · Surrounds on walls (Grey) · Height layer on ceiling (Blue) · Subwoofers on floor (Amber). All 43 virtual speakers active during playback. Tap any speaker dot to ping it individually with spatial HRTF sound.
+    </p>
+  </div>
+</dialog>
+
 <!-- 설정 -->
 <dialog id="setDlg">
   <form method="dialog" class="dhead"><h2>설정 · 극장 스타일</h2><button class="ib" aria-label="닫기">✕</button></form>
@@ -199,7 +398,7 @@
     <li><b>둘러보기</b> 마우스 끌기 · 화면 더블클릭 FPS 시야 조작(ESC 해제) · 휠로 확대</li>
     <li><b>앉기</b> 빈 좌석 클릭(탭) 또는 가까이 가서 E &nbsp;<b>일어나기</b> E</li>
     <li><b>라운지 보이스</b> 뒤쪽 출입문(LOUNGE)으로 나가거나 상단 「🎷 라운지」 클릭 → <b>V</b> 마이크 켜기/끄기</li>
-    <li><b>F</b> 화면 맞추기 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
+    <li><b>F</b> 화면 맞추기 &nbsp;<b>C</b> 관객 환호 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
   </ul>
 </dialog>
 

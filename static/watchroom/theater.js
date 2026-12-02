@@ -158,8 +158,8 @@ const mixHex = (a, b, t) => {
   return `rgb(${r},${g},${bl})`;
 };
 
-/* ──────────────────────────── 절차적 텍스처 생성 ──────────────────────────── */
-function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 4, w = null, h = null } = {}) {
+/* ──────────────────────────── 실사풍 PBR 텍스처 생성 (Albedo + Normal + Roughness) ──────────────────────────── */
+function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 8, w = null, h = null } = {}) {
   const c = document.createElement("canvas");
   c.width = w || size;
   c.height = h || size;
@@ -172,218 +172,497 @@ function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 4,
   return tex;
 }
 
-function addGrain(g, w, h, amount = 18, step = 2) {
+function heightCanvasToNormalTex(srcCanvas, { strength = 2.6, repeat = [1, 1], aniso = 8 } = {}) {
+  const w = srcCanvas.width, h = srcCanvas.height;
+  const sData = srcCanvas.getContext("2d").getImageData(0, 0, w, h).data;
+  const outC = document.createElement("canvas");
+  outC.width = w; outC.height = h;
+  const oCtx = outC.getContext("2d");
+  const oImg = oCtx.createImageData(w, h);
+  const oData = oImg.data;
+  const H = (x, y) => sData[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = H(x - 1, y - 1), tc = H(x, y - 1), tr = H(x + 1, y - 1);
+      const ml = H(x - 1, y),                       mr = H(x + 1, y);
+      const bl = H(x - 1, y + 1), bc = H(x, y + 1), br = H(x + 1, y + 1);
+      const dx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+      const dy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+      let nx = -dx * strength;
+      let ny = -dy * strength;
+      let nz = 1.0;
+      const inv = 1.0 / Math.hypot(nx, ny, nz);
+      nx *= inv; ny *= inv; nz *= inv;
+      const idx = (y * w + x) * 4;
+      oData[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+      oData[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      oData[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      oData[idx + 3] = 255;
+    }
+  }
+  oCtx.putImageData(oImg, 0, 0);
+  const tex = new THREE.CanvasTexture(outC);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  tex.anisotropy = aniso;
+  return tex;
+}
+
+function addGrain(g, w, h, amount = 18, step = 1) {
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
   let seed = 1337;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   for (let y = 0; y < h; y += step) {
     for (let x = 0; x < w; x += step) {
       const v = (rnd() - 0.5) * amount;
-      g.fillStyle = v > 0 ? `rgba(255,255,255,${v / 255})` : `rgba(0,0,0,${-v / 255})`;
-      g.fillRect(x, y, step, step);
+      for (let sy = 0; sy < step && y + sy < h; sy++) {
+        for (let sx = 0; sx < step && x + sx < w; sx++) {
+          const idx = ((y + sy) * w + (x + sx)) * 4;
+          d[idx]     = Math.max(0, Math.min(255, d[idx] + v));
+          d[idx + 1] = Math.max(0, Math.min(255, d[idx + 1] + v));
+          d[idx + 2] = Math.max(0, Math.min(255, d[idx + 2] + v));
+        }
+      }
     }
   }
+  g.putImageData(img, 0, 0);
+}
+
+function makeGlowSpriteTex() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, "rgba(255,255,255,0.95)");
+  grd.addColorStop(0.22, "rgba(255,255,255,0.42)");
+  grd.addColorStop(0.58, "rgba(255,255,255,0.10)");
+  grd.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildCinemaEnvMap(renderer) {
+  if (!THREE.PMREMGenerator) return null;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x0c0b0e);
+  const scrPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 10),
+    new THREE.MeshBasicMaterial({ color: 0x7a92b8, side: THREE.DoubleSide }),
+  );
+  scrPlane.position.set(0, 3, -12);
+  envScene.add(scrPlane);
+  for (const sx of [-1, 1]) {
+    for (const z of [-6, 0, 6]) {
+      const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 4.5),
+        new THREE.MeshBasicMaterial({ color: 0xd9ab72, side: THREE.DoubleSide }),
+      );
+      strip.position.set(sx * 10, 2, z);
+      strip.rotation.y = sx * Math.PI / 2;
+      envScene.add(strip);
+    }
+  }
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt;
 }
 
 function buildThemeTextures(pal, aniso) {
   const list = [];
   const reg = (t) => { list.push(t); return t; };
+  const S = 512;
 
-  // 1. 카펫
-  const carpetMap = reg(makeCanvasTex(256, (g, S) => {
+  // ── 1. 실사풍 직조 시네마 카펫 (512px Albedo + Normal + Roughness) ──
+  const carpetHCanvas = document.createElement("canvas");
+  carpetHCanvas.width = carpetHCanvas.height = S;
+  const carpetMap = reg(makeCanvasTex(S, (g) => {
     g.fillStyle = hexCss(pal.carpet);
     g.fillRect(0, 0, S, S);
-    g.fillStyle = "rgba(0,0,0,0.12)";
-    for (let i = 0; i < S; i += 4) g.fillRect(0, i, S, 1);
-    g.fillStyle = "rgba(255,255,255,0.035)";
-    for (let i = 0; i < S; i += 4) g.fillRect(i, 0, 1, S);
-    g.strokeStyle = mixHex(pal.carpet, pal.carpetAcc, 0.72);
-    g.lineWidth = 2.2;
-    const step = 64;
-    for (let y = -step; y <= S + step; y += step) {
-      for (let x = -step; x <= S + step; x += step) {
-        g.beginPath();
-        g.moveTo(x, y - step / 2); g.lineTo(x + step / 2, y);
-        g.lineTo(x, y + step / 2); g.lineTo(x - step / 2, y);
-        g.closePath(); g.stroke();
-        g.fillStyle = mixHex(pal.carpetAcc, pal.accent, 0.18);
-        g.fillRect(x - 2, y - 2, 4, 4);
+    const hg = carpetHCanvas.getContext("2d");
+    hg.fillStyle = "#767676";
+    hg.fillRect(0, 0, S, S);
+
+    let sd = 9182;
+    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    for (let y = 0; y < S; y += 2) {
+      for (let x = 0; x < S; x += 2) {
+        const n = rnd();
+        if (n > 0.65) {
+          g.fillStyle = "rgba(255,255,255,0.045)";
+          g.fillRect(x, y, 2, 1);
+          hg.fillStyle = "#9e9e9e";
+          hg.fillRect(x, y, 2, 2);
+        } else if (n < 0.35) {
+          g.fillStyle = "rgba(0,0,0,0.10)";
+          g.fillRect(x, y, 2, 2);
+          hg.fillStyle = "#525252";
+          hg.fillRect(x, y, 2, 2);
+        }
       }
     }
-    addGrain(g, S, S, 24, 2);
-  }, { repeat: [18, 22], color: true, aniso }));
 
-  const carpetBump = reg(makeCanvasTex(256, (g, S) => {
-    g.fillStyle = "#808080";
+    const step = 128;
+    for (let y = -step; y <= S + step; y += step) {
+      for (let x = -step; x <= S + step; x += step) {
+        g.strokeStyle = mixHex(pal.carpet, pal.carpetAcc, 0.58);
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.moveTo(x, y - step * 0.48); g.lineTo(x + step * 0.48, y);
+        g.lineTo(x, y + step * 0.48); g.lineTo(x - step * 0.48, y);
+        g.closePath(); g.stroke();
+
+        hg.strokeStyle = "#b4b4b4";
+        hg.lineWidth = 3.6;
+        hg.stroke();
+
+        g.strokeStyle = mixHex(pal.carpet, pal.accent, 0.14);
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(x, y - step * 0.28); g.lineTo(x + step * 0.28, y);
+        g.lineTo(x, y + step * 0.28); g.lineTo(x - step * 0.28, y);
+        g.closePath(); g.stroke();
+
+        g.fillStyle = mixHex(pal.carpetAcc, pal.accent, 0.20);
+        g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
+      }
+    }
+    const vig = g.createRadialGradient(S * 0.5, S * 0.5, 20, S * 0.5, S * 0.5, S * 0.72);
+    vig.addColorStop(0, "rgba(255,255,255,0.03)");
+    vig.addColorStop(1, "rgba(0,0,0,0.07)");
+    g.fillStyle = vig;
     g.fillRect(0, 0, S, S);
-    g.strokeStyle = "#b0b0b0";
-    g.lineWidth = 3;
-    const step = 64;
-    for (let y = -step; y <= S + step; y += step) {
-      for (let x = -step; x <= S + step; x += step) {
-        g.beginPath();
-        g.moveTo(x, y - step / 2); g.lineTo(x + step / 2, y);
-        g.lineTo(x, y + step / 2); g.lineTo(x - step / 2, y);
-        g.closePath(); g.stroke();
-      }
-    }
-    addGrain(g, S, S, 44, 2);
-  }, { repeat: [18, 22], color: false, aniso }));
+    addGrain(g, S, S, 18, 1);
+  }, { repeat: [16, 20], color: true, aniso }));
 
-  // 2. 흡음 벽체 (IMAX GT관은 매트 차콜 사선/기하학 흡음 배플, 일반관은 세로 리브)
-  const wallMap = reg(makeCanvasTex(256, (g, S) => {
+  const carpetNormal = reg(heightCanvasToNormalTex(carpetHCanvas, { strength: 2.4, repeat: [16, 20], aniso }));
+  const carpetRough = reg(makeCanvasTex(256, (g, R) => {
+    g.fillStyle = "#e6e6e6";
+    g.fillRect(0, 0, R, R);
+    addGrain(g, R, R, 28, 2);
+  }, { repeat: [16, 20], color: false, aniso }));
+
+  // ── 2. 실사풍 건축 흡음 벽체 (512px Albedo + Normal + Roughness) ──
+  const wallHCanvas = document.createElement("canvas");
+  wallHCanvas.width = wallHCanvas.height = S;
+  const wallMap = reg(makeCanvasTex(S, (g) => {
+    const hg = wallHCanvas.getContext("2d");
     g.fillStyle = hexCss(pal.wall);
     g.fillRect(0, 0, S, S);
-    if (pal.imax) {
-      // IMAX GT 특유의 기하학 사선 매트 흡음 패널 패턴
-      const stripes = 8, sw = S / stripes;
-      for (let i = -stripes; i < stripes * 2; i++) {
-        g.fillStyle = i % 2 === 0 ? "#181a20" : "#101216";
-        g.beginPath();
-        g.moveTo(i * sw, 0); g.lineTo((i + 1) * sw, 0);
-        g.lineTo((i + 1) * sw - S * 0.25, S); g.lineTo(i * sw - S * 0.25, S);
-        g.closePath(); g.fill();
-        g.strokeStyle = "rgba(0,0,0,0.65)";
-        g.lineWidth = 2.5;
-        g.stroke();
-      }
-      g.strokeStyle = "rgba(255,255,255,0.04)";
-      g.lineWidth = 1;
-      for (let y = 0; y < S; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
-      addGrain(g, S, S, 14, 2);
-    } else {
-      const slats = 16, w = S / slats;
-      for (let i = 0; i < slats; i++) {
-        const grad = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
-        grad.addColorStop(0, mixHex(pal.wall, 0x000000, 0.45));
-        grad.addColorStop(0.18, mixHex(pal.wall, 0xffffff, 0.08));
-        grad.addColorStop(0.5, hexCss(pal.wall));
-        grad.addColorStop(0.85, mixHex(pal.wall, pal.wallAlt, 0.5));
-        grad.addColorStop(1, mixHex(pal.wall, 0x000000, 0.52));
-        g.fillStyle = grad;
-        g.fillRect(i * w, 0, w, S);
-      }
-      g.fillStyle = "rgba(0,0,0,0.22)";
-      g.fillRect(0, S / 2, S, 2);
-      addGrain(g, S, S, 16, 2);
-    }
-  }, { repeat: [14, 4], color: true, aniso }));
+    hg.fillStyle = "#808080";
+    hg.fillRect(0, 0, S, S);
 
-  const wallBump = reg(makeCanvasTex(256, (g, S) => {
     if (pal.imax) {
-      g.fillStyle = "#808080";
+      const stripes = 6, sw = S / stripes;
+      for (let i = -stripes; i < stripes * 2; i++) {
+        const x0 = i * sw;
+        const grad = g.createLinearGradient(x0, 0, x0 + sw, 0);
+        grad.addColorStop(0, "#0b0c10");
+        grad.addColorStop(0.14, "#1c1f26");
+        grad.addColorStop(0.55, "#15171d");
+        grad.addColorStop(0.92, "#0e1015");
+        grad.addColorStop(1, "#07080b");
+        g.fillStyle = grad;
+        g.beginPath();
+        g.moveTo(x0, 0); g.lineTo(x0 + sw, 0);
+        g.lineTo(x0 + sw - S * 0.25, S); g.lineTo(x0 - S * 0.25, S);
+        g.closePath(); g.fill();
+
+        hg.fillStyle = i % 2 === 0 ? "#bcbcbc" : "#868686";
+        hg.beginPath();
+        hg.moveTo(x0, 0); hg.lineTo(x0 + sw, 0);
+        hg.lineTo(x0 + sw - S * 0.25, S); hg.lineTo(x0 - S * 0.25, S);
+        hg.closePath(); hg.fill();
+        hg.strokeStyle = "#121212"; hg.lineWidth = 5; hg.stroke();
+      }
+      g.fillStyle = "rgba(0,0,0,0.42)";
+      hg.fillStyle = "#363636";
+      for (let y = 6; y < S; y += 12) {
+        for (let x = 6; x < S; x += 12) {
+          g.fillRect(x, y, 2, 2);
+          hg.fillRect(x, y, 2, 2);
+        }
+      }
+      g.strokeStyle = "rgba(0,0,0,0.55)"; g.lineWidth = 3;
+      for (let y = 128; y < S; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+      addGrain(g, S, S, 12, 1);
+    } else if (pal.wall === 0x453222) {
+      g.fillStyle = "#161210";
       g.fillRect(0, 0, S, S);
-      const stripes = 8, sw = S / stripes;
-      for (let i = -stripes; i < stripes * 2; i++) {
-        g.fillStyle = i % 2 === 0 ? "#b8b8b8" : "#686868";
-        g.beginPath();
-        g.moveTo(i * sw, 0); g.lineTo((i + 1) * sw, 0);
-        g.lineTo((i + 1) * sw - S * 0.25, S); g.lineTo(i * sw - S * 0.25, S);
-        g.closePath(); g.fill();
-        g.strokeStyle = "#181818"; g.lineWidth = 3; g.stroke();
-      }
-    } else {
-      const slats = 16, w = S / slats;
+      hg.fillStyle = "#1c1c1c";
+      hg.fillRect(0, 0, S, S);
+      const slats = 12, pitch = S / slats, slatW = pitch * 0.72;
       for (let i = 0; i < slats; i++) {
-        const grad = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
-        grad.addColorStop(0, "#202020");
-        grad.addColorStop(0.2, "#c8c8c8");
-        grad.addColorStop(0.8, "#b0b0b0");
-        grad.addColorStop(1, "#202020");
+        const x0 = i * pitch + (pitch - slatW) * 0.5;
+        const grad = g.createLinearGradient(x0, 0, x0 + slatW, 0);
+        grad.addColorStop(0, "#382618");
+        grad.addColorStop(0.15, "#6b4b32");
+        grad.addColorStop(0.55, "#5a3d27");
+        grad.addColorStop(0.88, "#472f1d");
+        grad.addColorStop(1, "#2a1b10");
         g.fillStyle = grad;
-        g.fillRect(i * w, 0, w, S);
+        g.fillRect(x0, 0, slatW, S);
+        g.strokeStyle = "rgba(25,14,6,0.22)";
+        g.lineWidth = 1;
+        for (let k = 0; k < 5; k++) {
+          const gx = x0 + 4 + k * (slatW - 8) / 4;
+          g.beginPath(); g.moveTo(gx, 0);
+          for (let y = 0; y <= S; y += 32) g.lineTo(gx + Math.sin(y * 0.02 + i * 2.1 + k) * 1.8, y);
+          g.stroke();
+        }
+        hg.fillStyle = "#d8d8d8";
+        hg.fillRect(x0 + 2, 0, slatW - 4, S);
       }
-    }
-    addGrain(g, S, S, 20, 2);
-  }, { repeat: [14, 4], color: false, aniso }));
+      addGrain(g, S, S, 14, 1);
+    } else {
+      const slats = 14, w = S / slats;
+      for (let i = 0; i < slats; i++) {
+        const x0 = i * w;
+        const grad = g.createLinearGradient(x0, 0, x0 + w, 0);
+        grad.addColorStop(0, mixHex(pal.wall, 0x000000, 0.58));
+        grad.addColorStop(0.16, mixHex(pal.wall, 0xffffff, 0.11));
+        grad.addColorStop(0.48, hexCss(pal.wall));
+        grad.addColorStop(0.84, mixHex(pal.wall, pal.wallAlt, 0.55));
+        grad.addColorStop(1, mixHex(pal.wall, 0x000000, 0.62));
+        g.fillStyle = grad;
+        g.fillRect(x0, 0, w, S);
 
-  // 3. 좌석 패브릭
-  const seatMap = reg(makeCanvasTex(256, (g, S) => {
-    const grad = g.createRadialGradient(S * 0.5, S * 0.42, S * 0.08, S * 0.5, S * 0.5, S * 0.72);
+        const hGrad = hg.createLinearGradient(x0, 0, x0 + w, 0);
+        hGrad.addColorStop(0, "#141414");
+        hGrad.addColorStop(0.18, "#d2d2d2");
+        hGrad.addColorStop(0.5, "#e6e6e6");
+        hGrad.addColorStop(0.82, "#c0c0c0");
+        hGrad.addColorStop(1, "#141414");
+        hg.fillStyle = hGrad;
+        hg.fillRect(x0, 0, w, S);
+      }
+      g.fillStyle = "rgba(255,255,255,0.025)";
+      for (let y = 0; y < S; y += 3) g.fillRect(0, y, S, 1);
+      g.fillStyle = "rgba(0,0,0,0.06)";
+      for (let x = 0; x < S; x += 3) g.fillRect(x, 0, 1, S);
+      g.fillStyle = "rgba(0,0,0,0.44)";
+      g.fillRect(0, S * 0.5 - 2, S, 4);
+      hg.fillStyle = "#181818";
+      hg.fillRect(0, S * 0.5 - 2, S, 4);
+      addGrain(g, S, S, 14, 1);
+    }
+  }, { repeat: [12, 3.5], color: true, aniso }));
+
+  const wallNormal = reg(heightCanvasToNormalTex(wallHCanvas, { strength: 3.0, repeat: [12, 3.5], aniso }));
+  const wallRough = reg(makeCanvasTex(256, (g, R) => {
+    g.fillStyle = pal.imax ? "#f0f0f0" : (pal.wall === 0x453222 ? "#a8a8a8" : "#d8d8d8");
+    g.fillRect(0, 0, R, R);
+    addGrain(g, R, R, 22, 2);
+  }, { repeat: [12, 3.5], color: false, aniso }));
+
+  // ── 3. 실사풍 플러시 벨벳 시네마 좌석 (512px Albedo + Normal + Roughness) ──
+  const seatHCanvas = document.createElement("canvas");
+  seatHCanvas.width = seatHCanvas.height = S;
+  const seatMap = reg(makeCanvasTex(S, (g) => {
+    const hg = seatHCanvas.getContext("2d");
+    const grad = g.createRadialGradient(S * 0.5, S * 0.42, S * 0.06, S * 0.5, S * 0.5, S * 0.72);
     grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.7, "#e2e2e2");
-    grad.addColorStop(1, "#b8b8b8");
+    grad.addColorStop(0.55, "#e6e6e6");
+    grad.addColorStop(0.86, "#c2c2c2");
+    grad.addColorStop(1, "#9a9a9a");
     g.fillStyle = grad;
     g.fillRect(0, 0, S, S);
-    g.strokeStyle = "rgba(0,0,0,0.16)";
-    g.lineWidth = 2;
-    for (const x of [S * 0.25, S * 0.5, S * 0.75]) {
-      g.beginPath(); g.moveTo(x, 12); g.lineTo(x, S - 12); g.stroke();
+
+    const hGrad = hg.createRadialGradient(S * 0.5, S * 0.46, S * 0.05, S * 0.5, S * 0.5, S * 0.7);
+    hGrad.addColorStop(0, "#e8e8e8");
+    hGrad.addColorStop(0.8, "#b0b0b0");
+    hGrad.addColorStop(1, "#555555");
+    hg.fillStyle = hGrad;
+    hg.fillRect(0, 0, S, S);
+
+    for (const frac of [0.24, 0.50, 0.76]) {
+      const sx = S * frac;
+      const sg = g.createLinearGradient(sx - 10, 0, sx + 10, 0);
+      sg.addColorStop(0, "rgba(0,0,0,0)");
+      sg.addColorStop(0.5, "rgba(0,0,0,0.28)");
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = sg;
+      g.fillRect(sx - 10, 26, 20, S - 52);
+
+      g.strokeStyle = "rgba(255,255,255,0.22)";
+      g.lineWidth = 1.5;
+      g.setLineDash([5, 5]);
+      g.beginPath(); g.moveTo(sx + 3, 28); g.lineTo(sx + 3, S - 28); g.stroke();
+      g.setLineDash([]);
+
+      hg.strokeStyle = "#202020";
+      hg.lineWidth = 7;
+      hg.beginPath(); hg.moveTo(sx, 24); hg.lineTo(sx, S - 24); hg.stroke();
     }
-    g.strokeStyle = "rgba(0,0,0,0.22)";
-    g.lineWidth = 6;
-    g.strokeRect(3, 3, S - 6, S - 6);
-    addGrain(g, S, S, 26, 2);
+    g.fillStyle = "rgba(0,0,0,0.22)";
+    g.fillRect(24, S * 0.22, S - 48, 4);
+    hg.fillStyle = "#282828";
+    hg.fillRect(24, S * 0.22 - 2, S - 48, 8);
+
+    g.strokeStyle = "rgba(0,0,0,0.34)";
+    g.lineWidth = 12;
+    g.strokeRect(6, 6, S - 12, S - 12);
+
+    g.fillStyle = "rgba(255,255,255,0.03)";
+    for (let y = 0; y < S; y += 2) g.fillRect(0, y, S, 1);
+    addGrain(g, S, S, 20, 1);
+    addGrain(hg, S, S, 24, 2);
   }, { repeat: [1, 1], color: true, aniso }));
 
-  const seatBump = reg(makeCanvasTex(256, (g, S) => {
-    g.fillStyle = "#909090";
-    g.fillRect(0, 0, S, S);
-    g.strokeStyle = "#303030";
-    g.lineWidth = 4;
-    for (const x of [S * 0.25, S * 0.5, S * 0.75]) {
-      g.beginPath(); g.moveTo(x, 10); g.lineTo(x, S - 10); g.stroke();
-    }
-    addGrain(g, S, S, 52, 2);
+  const seatNormal = reg(heightCanvasToNormalTex(seatHCanvas, { strength: 2.5, repeat: [1, 1], aniso }));
+  const seatRough = reg(makeCanvasTex(256, (g, R) => {
+    const gr = g.createRadialGradient(R * 0.5, R * 0.45, 10, R * 0.5, R * 0.5, R * 0.65);
+    gr.addColorStop(0, "#c8c8c8");
+    gr.addColorStop(1, "#ebebeb");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, R, R);
+    addGrain(g, R, R, 24, 2);
   }, { repeat: [1, 1], color: false, aniso }));
 
-  // 4. 커튼
-  const curtainMap = reg(makeCanvasTex(256, (g, S) => {
-    const folds = 6, fw = S / folds;
-    for (let i = 0; i < folds; i++) {
-      const grad = g.createLinearGradient(i * fw, 0, (i + 1) * fw, 0);
-      grad.addColorStop(0, mixHex(pal.curtain, 0x000000, 0.58));
-      grad.addColorStop(0.32, mixHex(pal.curtain, 0xffffff, 0.16));
-      grad.addColorStop(0.55, hexCss(pal.curtain));
-      grad.addColorStop(0.85, mixHex(pal.curtain, 0x000000, 0.42));
-      grad.addColorStop(1, mixHex(pal.curtain, 0x000000, 0.62));
-      g.fillStyle = grad;
-      g.fillRect(i * fw, 0, fw, S);
+  // ── 4. 실사풍 플리트 벨벳 무대 커튼 (512px Albedo + Normal + Roughness) ──
+  const curtHCanvas = document.createElement("canvas");
+  curtHCanvas.width = curtHCanvas.height = S;
+  const curtainMap = reg(makeCanvasTex(S, (g) => {
+    const hg = curtHCanvas.getContext("2d");
+    const img = g.createImageData(S, S);
+    const himg = hg.createImageData(S, S);
+    const cr = (pal.curtain >> 16) & 255, cg = (pal.curtain >> 8) & 255, cb = pal.curtain & 255;
+    for (let x = 0; x < S; x++) {
+      const u = (x / S) * Math.PI * 2;
+      const fold = 0.5 + 0.36 * Math.sin(u * 5.0) + 0.14 * Math.sin(u * 10.0 + 0.7);
+      const sheen = Math.pow(Math.max(0, fold), 2.4) * 0.34;
+      const ao = 0.28 + 0.72 * fold;
+      const hv = Math.round(fold * 255);
+      for (let y = 0; y < S; y++) {
+        const sway = 0.96 + 0.04 * Math.sin((y / S) * Math.PI * 2 + x * 0.03);
+        const idx = (y * S + x) * 4;
+        img.data[idx]     = Math.min(255, Math.round((cr * ao + 255 * sheen) * sway));
+        img.data[idx + 1] = Math.min(255, Math.round((cg * ao + 240 * sheen) * sway));
+        img.data[idx + 2] = Math.min(255, Math.round((cb * ao + 235 * sheen) * sway));
+        img.data[idx + 3] = 255;
+        himg.data[idx] = himg.data[idx + 1] = himg.data[idx + 2] = hv;
+        himg.data[idx + 3] = 255;
+      }
     }
-    addGrain(g, S, S, 20, 2);
-  }, { repeat: [2, 3], color: true, aniso }));
+    g.putImageData(img, 0, 0);
+    hg.putImageData(himg, 0, 0);
+    addGrain(g, S, S, 16, 1);
+  }, { repeat: [2, 2.5], color: true, aniso }));
 
-  const curtainBump = reg(makeCanvasTex(256, (g, S) => {
-    const folds = 6, fw = S / folds;
-    for (let i = 0; i < folds; i++) {
-      const grad = g.createLinearGradient(i * fw, 0, (i + 1) * fw, 0);
-      grad.addColorStop(0, "#151515");
-      grad.addColorStop(0.38, "#f0f0f0");
-      grad.addColorStop(1, "#151515");
-      g.fillStyle = grad;
-      g.fillRect(i * fw, 0, fw, S);
-    }
-  }, { repeat: [2, 3], color: false, aniso }));
+  const curtainNormal = reg(heightCanvasToNormalTex(curtHCanvas, { strength: 3.4, repeat: [2, 2.5], aniso }));
+  const curtainRough = reg(makeCanvasTex(256, (g, R) => {
+    g.fillStyle = "#d4d4d4";
+    g.fillRect(0, 0, R, R);
+    addGrain(g, R, R, 20, 2);
+  }, { repeat: [2, 2.5], color: false, aniso }));
 
-  // 5. 천장 코퍼
-  const ceilMap = reg(makeCanvasTex(256, (g, S) => {
+  // ── 5. 실사풍 흡음 천장 코퍼 타일 (512px Albedo + Normal) ──
+  const ceilHCanvas = document.createElement("canvas");
+  ceilHCanvas.width = ceilHCanvas.height = S;
+  const ceilMap = reg(makeCanvasTex(S, (g) => {
+    const hg = ceilHCanvas.getContext("2d");
     g.fillStyle = hexCss(pal.ceiling);
     g.fillRect(0, 0, S, S);
-    g.strokeStyle = mixHex(pal.ceiling, 0xffffff, 0.08);
-    g.lineWidth = 4;
-    g.strokeRect(4, 4, S - 8, S - 8);
-    g.strokeStyle = "rgba(0,0,0,0.45)";
-    g.lineWidth = 6;
-    g.strokeRect(14, 14, S - 28, S - 28);
-    addGrain(g, S, S, 12, 4);
-  }, { repeat: [12, 16], color: true, aniso }));
+    hg.fillStyle = "#909090";
+    hg.fillRect(0, 0, S, S);
 
-  // 6. 무대 플로어
-  const stageMap = reg(makeCanvasTex(256, (g, S) => {
-    g.fillStyle = hexCss(pal.stage);
-    g.fillRect(0, 0, S, S);
-    const planks = 8, ph = S / planks;
-    for (let i = 0; i < planks; i++) {
-      g.fillStyle = mixHex(pal.stage, i % 2 ? 0xffffff : 0x000000, 0.05 + (i % 3) * 0.02);
-      g.fillRect(0, i * ph, S, ph - 1);
-      g.fillStyle = "rgba(0,0,0,0.38)";
-      g.fillRect(0, (i + 1) * ph - 1, S, 1);
+    const tile = S / 2;
+    for (let ty = 0; ty < 2; ty++) {
+      for (let tx = 0; tx < 2; tx++) {
+        const x0 = tx * tile, y0 = ty * tile;
+        g.strokeStyle = mixHex(pal.ceiling, 0xffffff, 0.11);
+        g.lineWidth = 4;
+        g.strokeRect(x0 + 3, y0 + 3, tile - 6, tile - 6);
+        g.strokeStyle = "rgba(0,0,0,0.62)";
+        g.lineWidth = 10;
+        g.strokeRect(x0 + 14, y0 + 14, tile - 28, tile - 28);
+
+        hg.strokeStyle = "#e0e0e0";
+        hg.lineWidth = 6;
+        hg.strokeRect(x0 + 4, y0 + 4, tile - 8, tile - 8);
+        hg.strokeStyle = "#353535";
+        hg.lineWidth = 10;
+        hg.strokeRect(x0 + 16, y0 + 16, tile - 32, tile - 32);
+      }
     }
-    addGrain(g, S, S, 16, 2);
-  }, { repeat: [10, 2], color: true, aniso }));
+    g.fillStyle = "rgba(0,0,0,0.28)";
+    let sd = 331;
+    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    for (let i = 0; i < 900; i++) {
+      g.fillRect(rnd() * S, rnd() * S, 2, 2);
+    }
+    addGrain(g, S, S, 10, 2);
+  }, { repeat: [10, 14], color: true, aniso }));
+
+  const ceilNormal = reg(heightCanvasToNormalTex(ceilHCanvas, { strength: 2.2, repeat: [10, 14], aniso }));
+
+  // ── 6. 실사풍 원목 무대 마루 (512px Albedo + Normal + Roughness) ──
+  const stageHCanvas = document.createElement("canvas");
+  stageHCanvas.width = stageHCanvas.height = S;
+  const stageMap = reg(makeCanvasTex(S, (g) => {
+    const hg = stageHCanvas.getContext("2d");
+    const planks = 8, ph = S / planks;
+    let sd = 7711;
+    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+
+    for (let i = 0; i < planks; i++) {
+      const y0 = i * ph;
+      const tone = 0.88 + rnd() * 0.24;
+      const sr = Math.min(255, Math.round(((pal.stage >> 16) & 255) * tone));
+      const sg = Math.min(255, Math.round(((pal.stage >> 8) & 255) * tone));
+      const sb = Math.min(255, Math.round((pal.stage & 255) * tone));
+      g.fillStyle = `rgb(${sr},${sg},${sb})`;
+      g.fillRect(0, y0, S, ph);
+      hg.fillStyle = "#b4b4b4";
+      hg.fillRect(0, y0, S, ph);
+
+      for (let k = 0; k < 18; k++) {
+        g.strokeStyle = k % 2 ? "rgba(0,0,0,0.18)" : "rgba(255,230,200,0.06)";
+        g.lineWidth = 1.2;
+        g.beginPath();
+        const by = y0 + (k + 0.5) * (ph / 18);
+        g.moveTo(0, by);
+        for (let x = 0; x <= S; x += 24) {
+          g.lineTo(x, by + Math.sin(x * 0.02 + i * 2.3 + k * 0.6) * 2.4);
+        }
+        g.stroke();
+      }
+      g.fillStyle = "rgba(0,0,0,0.58)";
+      g.fillRect(0, y0 + ph - 2.5, S, 2.5);
+      g.fillStyle = "rgba(255,255,255,0.06)";
+      g.fillRect(0, y0 + 1, S, 1.5);
+      hg.fillStyle = "#181818";
+      hg.fillRect(0, y0 + ph - 3, S, 3);
+    }
+    addGrain(g, S, S, 12, 1);
+  }, { repeat: [9, 2], color: true, aniso }));
+
+  const stageNormal = reg(heightCanvasToNormalTex(stageHCanvas, { strength: 2.2, repeat: [9, 2], aniso }));
+  const stageRough = reg(makeCanvasTex(256, (g, R) => {
+    g.fillStyle = "#7a7a7a";
+    g.fillRect(0, 0, R, R);
+    const planks = 8, ph = R / planks;
+    for (let i = 0; i < planks; i++) {
+      g.fillStyle = i % 2 ? "#707070" : "#868686";
+      g.fillRect(0, i * ph, R, ph - 2);
+      g.fillStyle = "#dcdcdc";
+      g.fillRect(0, (i + 1) * ph - 2, R, 2);
+    }
+    addGrain(g, R, R, 16, 2);
+  }, { repeat: [9, 2], color: false, aniso }));
 
   return {
-    carpetMap, carpetBump, wallMap, wallBump, seatMap, seatBump,
-    curtainMap, curtainBump, ceilMap, stageMap,
+    carpetMap, carpetNormal, carpetRough,
+    wallMap, wallNormal, wallRough,
+    seatMap, seatNormal, seatRough,
+    curtainMap, curtainNormal, curtainRough,
+    ceilMap, ceilNormal,
+    stageMap, stageNormal, stageRough,
     dispose() { list.forEach((t) => t.dispose()); },
   };
 }
@@ -740,6 +1019,9 @@ export class Theater {
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
 
+    this.envRT = buildCinemaEnvMap(r);
+    if (this.envRT) this.scene.environment = this.envRT.texture;
+    this.glowSpriteTex = makeGlowSpriteTex();
     this.tex = buildThemeTextures(this.pal, this.maxAniso);
     this._build();
     this._buildCafeLounge();
@@ -785,22 +1067,27 @@ export class Theater {
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
 
     this.matCarpet = new THREE.MeshStandardMaterial({
-      map: tex.carpetMap, bumpMap: tex.carpetBump, bumpScale: 0.04, roughness: 0.92, metalness: 0.02,
+      map: tex.carpetMap, normalMap: tex.carpetNormal, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: tex.carpetRough, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.32,
     });
     this.matWall = new THREE.MeshStandardMaterial({
-      map: tex.wallMap, bumpMap: tex.wallBump, bumpScale: 0.08, roughness: 0.85, metalness: 0.04,
+      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: tex.wallRough, roughness: 0.88, metalness: 0.05, envMapIntensity: 0.42,
     });
     this.matCeil = new THREE.MeshStandardMaterial({
-      map: tex.ceilMap, roughness: 0.94, metalness: 0.02,
+      map: tex.ceilMap, normalMap: tex.ceilNormal, normalScale: new THREE.Vector2(0.75, 0.75),
+      roughness: 0.94, metalness: 0.04, envMapIntensity: 0.25,
     });
     this.matStage = new THREE.MeshStandardMaterial({
-      map: tex.stageMap, roughness: 0.55, metalness: 0.08,
+      map: tex.stageMap, normalMap: tex.stageNormal, normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: tex.stageRough, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.78,
     });
     this.matCurtain = new THREE.MeshStandardMaterial({
-      map: tex.curtainMap, bumpMap: tex.curtainBump, bumpScale: 0.09, roughness: 0.88, metalness: 0.03,
+      map: tex.curtainMap, normalMap: tex.curtainNormal, normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: tex.curtainRough, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.45,
     });
     this.matAccentMetal = new THREE.MeshStandardMaterial({
-      color: pal.accent, roughness: 0.35, metalness: 0.65,
+      color: pal.accent, roughness: 0.28, metalness: 0.78, envMapIntensity: 1.05,
     });
 
     // 바닥 + 30단 계단식 객석
@@ -953,7 +1240,7 @@ export class Theater {
     const panelGeo = new THREE.BoxGeometry(0.24, 15.5, 0.95);
     this.wallPanels = new THREE.InstancedMesh(
       panelGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex.wallMap, roughness: 0.82, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.84, metalness: 0.05, envMapIntensity: 0.42 }),
       2 * panelCount,
     );
     let pi = 0;
@@ -989,6 +1276,22 @@ export class Theater {
       }
     }
     scene.add(bracketMesh, sconceMesh);
+    this.sconceHaloMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: pal.sconce, transparent: true, opacity: 0.32,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    this.glowMats.push({ m: this.sconceHaloMat, base: new THREE.Color(pal.sconce), low: 0.06, kind: "sconce" });
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < sconceCount; i++) {
+        const z = ROOM.zMin + 4.5 + i * 4.8;
+        const y = groundY(z) + 4.3;
+        const halo = new THREE.Sprite(this.sconceHaloMat);
+        halo.position.set(sx * (ROOM.xMax - 0.52), y, z);
+        halo.scale.set(4.8, 6.2, 1);
+        scene.add(halo);
+      }
+    }
+    this._buildSpeakers3D();
 
     // 스크린 어셈블리 (16:9 ↔ 1.43:1 IMAX GT 실시간 전환 가능하도록 단위 기하 + 스케일 구성)
     this.hole = new THREE.Mesh(
@@ -1616,6 +1919,71 @@ export class Theater {
     this.wallPanels.instanceColor.needsUpdate = true;
   }
 
+  _buildSpeakers3D() {
+    const { scene } = this;
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.62, metalness: 0.35, envMapIntensity: 0.6 });
+    const grilleMat = new THREE.MeshStandardMaterial({ color: 0x202228, roughness: 0.48, metalness: 0.62, envMapIntensity: 0.85 });
+
+    const sideCabGeo = new THREE.BoxGeometry(0.42, 0.86, 0.56);
+    const sideGrilleGeo = new THREE.BoxGeometry(0.05, 0.74, 0.46);
+    const sideCabs = new THREE.InstancedMesh(sideCabGeo, cabMat, 16);
+    const sideGrilles = new THREE.InstancedMesh(sideGrilleGeo, grilleMat, 16);
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7;
+        const z = -11.5 + t * 37.5;
+        const y = Math.max(4.8, (t * 29) * 0.36 + 5.0);
+        dummy.position.set(sx * (ROOM.xMax - 0.25), y, z);
+        dummy.rotation.set(0, 0, sx * 0.18);
+        dummy.updateMatrix();
+        sideCabs.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(sx * (ROOM.xMax - 0.46), y - 0.04, z);
+        dummy.updateMatrix();
+        sideGrilles.setMatrixAt(idx, dummy.matrix);
+        idx++;
+      }
+    }
+    scene.add(sideCabs, sideGrilles);
+
+    const rearCabs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.82, 0.42), cabMat, 8);
+    let ri = 0;
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const x = 3.2 + (i / 3) * (ROOM.xMax - 4.8);
+        dummy.position.set(sx * x, 15.2, ROOM.zMax - 0.24);
+        dummy.rotation.set(0.22, 0, 0);
+        dummy.updateMatrix();
+        rearCabs.setMatrixAt(ri++, dummy.matrix);
+      }
+    }
+    scene.add(rearCabs);
+
+    const overCabs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.38, 0.68), cabMat, 12);
+    let oi = 0;
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        const z = -9.0 + (i / 5) * 32.0;
+        dummy.position.set(sx * 9.2, ROOM.h - 0.24, z);
+        dummy.rotation.set(0, 0, sx * 0.14);
+        dummy.updateMatrix();
+        overCabs.setMatrixAt(oi++, dummy.matrix);
+      }
+    }
+    scene.add(overCabs);
+
+    const subGeo = new THREE.BoxGeometry(1.55, 0.92, 0.85);
+    const subMesh = new THREE.InstancedMesh(subGeo, cabMat, 4);
+    [-9.6, -3.2, 3.2, 9.6].forEach((x, i) => {
+      dummy.position.set(x, 0.82, ROOM.zMin + 1.45);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      subMesh.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(subMesh);
+  }
+
   _buildSeats() {
     const { scene, tex } = this;
     const baseGeo = new THREE.BoxGeometry(0.32, 0.36, 0.34); baseGeo.translate(0, 0.18, 0.02);
@@ -1624,8 +1992,8 @@ export class Theater {
     const armGeo = new THREE.BoxGeometry(0.065, 0.075, 0.48); armGeo.translate(0, 0.63, 0.0);
 
     this.seatFabricMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: tex.seatMap, bumpMap: tex.seatBump, bumpScale: 0.035,
-      roughness: 0.86, metalness: 0.02,
+      color: 0xffffff, map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: tex.seatRough, roughness: 0.84, metalness: 0.03, envMapIntensity: 0.45,
     });
     this.seatCushion = new THREE.InstancedMesh(cushionGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
     this.seatBack = new THREE.InstancedMesh(backGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
@@ -1679,29 +2047,37 @@ export class Theater {
     this.tex = tex;
 
     this.matCarpet.map = tex.carpetMap;
-    this.matCarpet.bumpMap = tex.carpetBump;
+    this.matCarpet.normalMap = tex.carpetNormal;
+    this.matCarpet.roughnessMap = tex.carpetRough;
     this.matCarpet.needsUpdate = true;
 
     this.matWall.map = tex.wallMap;
-    this.matWall.bumpMap = tex.wallBump;
+    this.matWall.normalMap = tex.wallNormal;
+    this.matWall.roughnessMap = tex.wallRough;
     this.matWall.needsUpdate = true;
 
     this.wallPanels.material.map = tex.wallMap;
+    this.wallPanels.material.normalMap = tex.wallNormal;
     this.wallPanels.material.needsUpdate = true;
     this._paintWallPanels();
 
     this.matCeil.map = tex.ceilMap;
+    this.matCeil.normalMap = tex.ceilNormal;
     this.matCeil.needsUpdate = true;
 
     this.matStage.map = tex.stageMap;
+    this.matStage.normalMap = tex.stageNormal;
+    this.matStage.roughnessMap = tex.stageRough;
     this.matStage.needsUpdate = true;
 
     this.matCurtain.map = tex.curtainMap;
-    this.matCurtain.bumpMap = tex.curtainBump;
+    this.matCurtain.normalMap = tex.curtainNormal;
+    this.matCurtain.roughnessMap = tex.curtainRough;
     this.matCurtain.needsUpdate = true;
 
     this.seatFabricMat.map = tex.seatMap;
-    this.seatFabricMat.bumpMap = tex.seatBump;
+    this.seatFabricMat.normalMap = tex.seatNormal;
+    this.seatFabricMat.roughnessMap = tex.seatRough;
     this.seatFabricMat.needsUpdate = true;
 
     this.matAccentMetal.color.setHex(pal.accent);
@@ -2251,6 +2627,8 @@ export class Theater {
     this.running = false;
     window.removeEventListener("resize", this._onResize);
     if (this.tex) this.tex.dispose();
+    if (this.envRT) this.envRT.dispose();
+    if (this.glowSpriteTex) this.glowSpriteTex.dispose();
     this.renderer.dispose();
   }
 }
