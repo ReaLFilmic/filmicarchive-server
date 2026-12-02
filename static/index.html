@@ -616,7 +616,7 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
 
     <div class="gsearch" id="gsearch">
       <div class="gbar">
-        <input type="text" id="q" placeholder="영화 · 감독 · 배우 검색" autocomplete="off" aria-label="영화 · 감독 · 배우 검색">
+        <input type="text" id="q" autocomplete="off" aria-label="영화 · 감독 · 배우 검색">
         <button class="gbtn" id="qgo" aria-label="검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
       </div>
       <div class="sugg" id="qsugg" role="listbox" aria-label="인물 추천" hidden></div>
@@ -21532,7 +21532,38 @@ function film(id) { return FILM_BY_ID[id]; }
   var sg = { items: [], at: -1, seq: 0, timer: null, cache: {} };
   var SG_DEPT = { Directing: "감독", Acting: "배우" };
 
-  function normP(x) { return String(x || "").replace(/[\s·.\-'’]/g, "").toLowerCase(); }
+  /* 외래어 표기 차이를 무시하는 비교 키 — 데이빗 = 데이비드, 스티븐 = 스티브.
+       · 받침을 뗍니다 (빗 → 비)
+       · 외래어에서 끼워 넣는 "으" 모음 글자(드·트·스·크·프 …)를 뗍니다. 단, 단어 맨 앞 글자는 남깁니다.
+       · ㅐ 와 ㅔ 를 같게 봅니다 (브래드 = 브레드)
+       · 입력 도중의 낱자(ㅅ, ㅏ 등)는 무시해서 치는 중에도 목록이 깜빡이지 않게 합니다.
+     한글이 아닌 글자는 소문자로만 바꿉니다. */
+  function normP(x) {
+    var str = String(x || "").replace(/[\s·.\-'’]/g, "").toLowerCase(), out = "";
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c >= 0x3131 && c <= 0x3163) continue;                       // 낱자
+      if (c < 0xAC00 || c > 0xD7A3) { out += str.charAt(i); continue; }
+      var n = c - 0xAC00, jung = Math.floor(n / 28) % 21, cho = Math.floor(n / 588);
+      if (jung === 18 && out.length > 0) continue;                    // ㅡ 끼움 모음
+      if (jung === 1) jung = 5;                                       // ㅐ → ㅔ
+      else if (jung === 7) jung = 5;                                  // ㅖ → ㅔ
+      out += String.fromCharCode(0xAC00 + (cho * 21 + jung) * 28);    // 받침 없이
+    }
+    return out;
+  }
+
+  /* 입력한 이름과 같은 사람으로 볼 수 있는 다른 표기들(한글·영문). 통합 검색에서 함께 찾습니다. */
+  function altNames(q) {
+    var nq = normP(q), out = [];
+    if (nq.length < 2) return out;
+    PEOPLE_HINT.forEach(function (h) {
+      var names = [h[0], h[4], h[1]].filter(Boolean);
+      if (!names.some(function (n) { return normP(n) === nq; })) return;
+      names.forEach(function (n) { if (n !== q && out.indexOf(n) < 0) out.push(n); });
+    });
+    return out.slice(0, 3);
+  }
 
   /* 이름 전체의 앞부분이 맞으면 2, 이름 속 한 단어의 앞부분이 맞으면 1 (놀란 → 크리스토퍼 놀란) */
   function nameHit(nq, names) {
@@ -21949,7 +21980,21 @@ function film(id) { return FILM_BY_ID[id]; }
     var a = auth(key);
     qlog("<b>" + qesc(q) + "</b> 검색 중…");
 
-    var people = searchPeopleList(q, a).catch(function () { return []; });
+    var people = Promise.all([q].concat(altNames(q)).map(function (n) {
+      return searchPeopleList(n, a).catch(function () { return []; });
+    })).then(function (lists) {
+      var seen = {}, all = [];
+      lists.forEach(function (l) {
+        l.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; all.push(p); } });
+      });
+      if (lists.length < 2) return all;
+      return all.sort(function (x, y) {
+        var dx = x.known_for_department === "Directing" ? 1 : 0;
+        var dy = y.known_for_department === "Directing" ? 1 : 0;
+        if (dx !== dy) return dy - dx;
+        return (y.popularity || 0) - (x.popularity || 0);
+      }).slice(0, 6);
+    });
     Promise.all([searchTitles(q, a), people]).then(function (x) {
       if (seq !== qseq) return;
       var titles = x[0], ppl = x[1];
