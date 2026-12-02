@@ -138,7 +138,7 @@ export function seatPose(id) {
 }
 const SEATS = Array.from({ length: SEAT_COUNT }, (_, i) => seatPose(i));
 
-/* 바닥 높이: 상영관 30단 계단 + 카페 라운지 전체 평지 */
+/* 바닥 높이: 상영관 30단 계단 + 라운지 평지 */
 export function groundY(z) {
   if (z >= ROOM.zMax) return LOUNGE_FLOOR_Y;
   const rel = (z - (ROW0_Z - ROW_PITCH / 2)) / ROW_PITCH;
@@ -852,8 +852,9 @@ export class Theater {
     // 뒷벽(z = ROOM.zMax): x = ±8.5 에 실제 걸어 나갈 수 있는 오픈 출입구 2개 구성!
     const doorTopY = LOUNGE_FLOOR_Y + DOOR_H;
     const upperH = ROOM.h - doorTopY;
-    // 출입구 아래 기단벽 (계단 아래쪽 채우기)
-    slab(floorW + 1.0, LOUNGE_FLOOR_Y, 0.5, 0, LOUNGE_FLOOR_Y / 2, ROOM.zMax + 0.25, this.matWall);
+    // 출입구 아래 기단벽 (바닥판 두께 0.35m 아래까지만 올려 Z-fighting 원천 차단)
+    const underH = LOUNGE_FLOOR_Y - 0.35;
+    slab(floorW + 1.0, underH, 0.5, 0, underH / 2, ROOM.zMax + 0.25, this.matWall);
     // 출입구 위쪽 상단 벽
     slab(floorW + 1.0, upperH, 0.5, 0, doorTopY + upperH / 2, ROOM.zMax + 0.25, this.matWall);
     // 출입구 사이 3개 기둥 벽
@@ -864,52 +865,59 @@ export class Theater {
     const rightW = ROOM.xMax - (8.5 + DOOR_HALF_W);
     slab(rightW, DOOR_H, 0.5, ROOM.xMax - rightW / 2, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall);
 
-    // 출입구 프레임 + 실제 여닫이 양개 유리/원목 문 + 깔끔한 간판
+    // 출입구 프레임 + 100% 불투명 방음 원목 양개문 (Z-fighting 방지 비겹침 설계 + 황동 손잡이)
     this.cafeDoors = [];
-    const doorFrameDark = new THREE.MeshStandardMaterial({ color: 0x1e1f22, roughness: 0.45, metalness: 0.55 });
-    const doorWoodPanel = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.68, metalness: 0.06 });
-    const doorGlassMat = new THREE.MeshStandardMaterial({
-      color: 0xd8e6e2, transparent: true, opacity: 0.34, roughness: 0.12, metalness: 0.15,
-    });
-    const doorHandleMat = new THREE.MeshStandardMaterial({ color: 0xd8be8a, roughness: 0.28, metalness: 0.78 });
+    const doorFrameDark = new THREE.MeshStandardMaterial({ color: 0x161413, roughness: 0.52, metalness: 0.45 });
+    const doorWalnutMat = new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.62, metalness: 0.08 });
+    const doorMoldMat = new THREE.MeshStandardMaterial({ color: 0x1d110b, roughness: 0.58, metalness: 0.12 });
+    const doorBrassMat = new THREE.MeshStandardMaterial({ color: 0xb89254, roughness: 0.32, metalness: 0.72 });
+    const sillMat = new THREE.MeshStandardMaterial({ color: 0x1e1a17, roughness: 0.48, metalness: 0.35 });
+
+    // 문턱: 상영관 끝(z=28.80)과 라운지 바닥(z=29.30) 사이(z=28.80..29.30)를 깔끔하게 잇는 단차 없는 브론즈 스톤 문턱
+    slab(floorW, 0.35, 0.50, 0, LOUNGE_FLOOR_Y - 0.175, ROOM.zMax + 0.25, this.matCarpet);
+    for (const dx of DOOR_XS) {
+      slab(DOOR_HALF_W * 2 - 0.16, 0.016, 0.48, dx, LOUNGE_FLOOR_Y + 0.008, ROOM.zMax + 0.25, sillMat);
+    }
 
     const makeDoorLeaf = (side) => {
-      // side = -1 (왼쪽 경첩, +x 방향으로 뻗음), +1 (오른쪽 경첩, -x 방향으로 뻗음)
-      const leafW = DOOR_HALF_W - 0.05;
+      // side = -1 (왼쪽 경첩 → +x), +1 (오른쪽 경첩 → -x)
+      const leafW = DOOR_HALF_W - 0.09;
       const leafH = DOOR_H - 0.08;
       const pivot = new THREE.Group();
-      const dir = -side; // -1→+1, +1→-1
+      const dir = -side;
       const cx = dir * (leafW / 2);
 
-      // 하단 원목 킥패널
-      const kick = new THREE.Mesh(new THREE.BoxGeometry(leafW, 1.05, 0.09), doorWoodPanel);
-      kick.position.set(cx, 0.54, 0);
-      pivot.add(kick);
+      // 단일 100% 불투명 중후한 원목 방음 문짝 본체 (두께 0.09m, 면 겹침 없음)
+      const core = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.09), doorWalnutMat);
+      core.position.set(cx, leafH / 2 + 0.02, 0);
+      pivot.add(core);
 
-      // 상단 유리창 + 다크 알루미늄 프레임
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.22, leafH - 1.28, 0.03), doorGlassMat);
-      glass.position.set(cx, 1.08 + (leafH - 1.28) / 2, 0);
-      pivot.add(glass);
+      // 양면 입체 클래식 몰딩 패널 (본체 표면 ±0.045 바깥쪽으로 0.014m 돌출 → Z-fighting 제로)
+      const insetW = leafW - 0.34;
+      for (const fz of [-0.052, 0.052]) {
+        const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(insetW, 1.15, 0.014), doorMoldMat);
+        lowerPanel.position.set(cx, 0.78, fz);
+        const upperPanel = new THREE.Mesh(new THREE.BoxGeometry(insetW, 1.72, 0.014), doorMoldMat);
+        upperPanel.position.set(cx, 2.48, fz);
+        pivot.add(lowerPanel, upperPanel);
+      }
 
-      const stileOuter = new THREE.Mesh(new THREE.BoxGeometry(0.11, leafH, 0.10), doorFrameDark);
-      stileOuter.position.set(dir * 0.055, leafH / 2, 0);
-      const stileInner = new THREE.Mesh(new THREE.BoxGeometry(0.11, leafH, 0.10), doorFrameDark);
-      stileInner.position.set(dir * (leafW - 0.055), leafH / 2, 0);
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.13, 0.10), doorFrameDark);
-      topRail.position.set(cx, leafH - 0.065, 0);
-      const midRail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.11, 0.10), doorFrameDark);
-      midRail.position.set(cx, 1.08, 0);
-      pivot.add(stileOuter, stileInner, topRail, midRail);
+      // 하단 황동 킥플레이트 (본체보다 0.008m 바깥)
+      for (const fz of [-0.049, 0.049]) {
+        const kickPlate = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.06, 0.24, 0.008), doorBrassMat);
+        kickPlate.position.set(cx, 0.16, fz);
+        pivot.add(kickPlate);
+      }
 
-      // 양면 세로 손잡이 바
-      const hx = dir * (leafW - 0.20);
-      for (const hz of [-0.11, 0.11]) {
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.85, 10), doorHandleMat);
-        bar.position.set(hx, 1.22, hz);
+      // 양면 세로 황동 풀 핸들 바
+      const hx = dir * (leafW - 0.22);
+      for (const hz of [-0.115, 0.115]) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.88, 10), doorBrassMat);
+        bar.position.set(hx, 1.28, hz);
         pivot.add(bar);
-        for (const hy of [0.92, 1.52]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.08), doorHandleMat);
-          post.position.set(hx, hy, hz * 0.55);
+        for (const hy of [0.96, 1.60]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.07), doorBrassMat);
+          post.position.set(hx, hy, hz > 0 ? 0.08 : -0.08);
           pivot.add(post);
         }
       }
@@ -917,26 +925,26 @@ export class Theater {
     };
 
     for (const dx of DOOR_XS) {
-      slab(0.18, DOOR_H, 0.64, dx - DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, doorFrameDark);
-      slab(0.18, DOOR_H, 0.64, dx + DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, doorFrameDark);
-      slab(DOOR_HALF_W * 2 + 0.36, 0.18, 0.64, dx, doorTopY + 0.09, ROOM.zMax + 0.25, doorFrameDark);
+      slab(0.18, DOOR_H, 0.66, dx - DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, doorFrameDark);
+      slab(0.18, DOOR_H, 0.66, dx + DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, doorFrameDark);
+      slab(DOOR_HALF_W * 2 + 0.36, 0.18, 0.66, dx, doorTopY + 0.09, ROOM.zMax + 0.25, doorFrameDark);
 
       const leftLeaf = makeDoorLeaf(-1);
-      leftLeaf.position.set(dx - DOOR_HALF_W + 0.04, LOUNGE_FLOOR_Y, ROOM.zMax + 0.25);
+      leftLeaf.position.set(dx - DOOR_HALF_W + 0.08, LOUNGE_FLOOR_Y, ROOM.zMax + 0.25);
       const rightLeaf = makeDoorLeaf(1);
-      rightLeaf.position.set(dx + DOOR_HALF_W - 0.04, LOUNGE_FLOOR_Y, ROOM.zMax + 0.25);
+      rightLeaf.position.set(dx + DOOR_HALF_W - 0.08, LOUNGE_FLOOR_Y, ROOM.zMax + 0.25);
       scene.add(leftLeaf, rightLeaf);
       this.cafeDoors.push({ x: dx, z: ROOM.zMax + 0.25, left: leftLeaf, right: rightLeaf, open: 0 });
 
-      // 상영관 쪽 간판: "CAFE" 깔끔하게 표시
-      const signOut = makeSignPlane("CAFE", "", { w: 2.8, h: 0.72, bg: "#141414", fg: "#f5f5f5", accent: "#00704a" });
+      // 상영관 쪽 간판: "LOUNGE"
+      const signOut = makeSignPlane("LOUNGE", "", { w: 2.8, h: 0.68, bg: "#12100f", fg: "#e8d5b5", accent: "#a88248" });
       signOut.position.set(dx, doorTopY + 0.66, ROOM.zMax - 0.04);
       signOut.rotation.y = Math.PI;
       scene.add(signOut);
 
-      // 카페 쪽 간판: "THEATER"
-      const signIn = makeSignPlane("THEATER", "", { w: 2.8, h: 0.72, bg: "#1a1a1a", fg: "#f5f5f5", accent: "#b89566" });
-      signIn.position.set(dx, doorTopY + 0.66, ROOM.zMax + 0.54);
+      // 라운지 쪽 간판: "THEATER"
+      const signIn = makeSignPlane("THEATER", "", { w: 2.8, h: 0.68, bg: "#12100f", fg: "#e8d5b5", accent: "#a88248" });
+      signIn.position.set(dx, doorTopY + 0.66, ROOM.zMax + 0.56);
       scene.add(signIn);
     }
 
@@ -1082,13 +1090,15 @@ export class Theater {
     this.cssScene.add(this.cssObj);
   }
 
-  /* ── 스타벅스 스타일 카페 라운지 (상영관 뒤쪽 z = 28.8..54.0, 출입문으로 연결) ── */
+  /* ── 어둡고 분위기 있는 재즈바 / 바이닐 라운지 (z = 29.3..54.0, 극장 바닥과 자연 연결 · 흰색 배제) ── */
   _buildCafeLounge() {
     const { scene } = this;
     const fy = LOUNGE_FLOOR_Y;
     const lw = LOUNGE.xMax - LOUNGE.xMin;
-    const ld = LOUNGE.zMax - LOUNGE.zMin;
-    const midZ = (LOUNGE.zMax + LOUNGE.zMin) / 2;
+    const zStart = ROOM.zMax + 0.50;         // 29.30 — 상영관·문턱과 단 1mm도 겹치지 않아 Z-fighting 완전 제거
+    const zEnd = LOUNGE.zMax;                // 54.00
+    const ld = zEnd - zStart;
+    const midZ = (zStart + zEnd) / 2;
     const ceilY = fy + LOUNGE.h;
 
     const slab = (w, h, d, x, y, z, m) => {
@@ -1098,409 +1108,394 @@ export class Theater {
       return b;
     };
 
-    // 1. 스타벅스 느낌의 따뜻한 베이지 트래버틴 타일 바닥 + 내추럴 오크 원목 텍스처
-    const stoneFloorTex = makeCanvasTex(512, (g, S) => {
-      g.fillStyle = "#d9d0c1";
+    // 1. 재즈바 전용 텍스처 (다크 빈티지 벽돌 · 훈제 월넛 원목 · 밤비 내리는 시티뷰 — 흰색 0%)
+    const darkBrickTex = makeCanvasTex(512, (g, S) => {
+      g.fillStyle = "#17110e";
       g.fillRect(0, 0, S, S);
-      // 대형 매트 스톤 타일 (2×2)
-      const tiles = [
-        [0, 0, "#dcd3c4"], [256, 0, "#d4cab9"],
-        [0, 256, "#d5cbb9"], [256, 256, "#ddd4c5"],
-      ];
-      tiles.forEach(([x, y, col]) => {
-        g.fillStyle = col;
-        g.fillRect(x, y, 256, 256);
-      });
-      // 은은한 석재 결
-      let sd = 2211;
+      const rows = 12, cols = 6;
+      const rh = S / rows, cw = S / cols;
+      let sd = 4111;
       const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-      for (let i = 0; i < 180; i++) {
-        g.fillStyle = rnd() > 0.5 ? "rgba(255,252,245,0.14)" : "rgba(120,108,92,0.08)";
-        g.fillRect(rnd() * S, rnd() * S, 18 + rnd() * 54, 4 + rnd() * 14);
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cw + off;
+          const y = r * rh;
+          const shade = rnd();
+          const rv = Math.round(38 + shade * 24);
+          const gv = Math.round(22 + shade * 14);
+          const bv = Math.round(18 + shade * 11);
+          g.fillStyle = `rgb(${rv},${gv},${bv})`;
+          g.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+          g.fillStyle = "rgba(0,0,0,0.28)";
+          g.fillRect(x + 2, y + rh - 5, cw - 4, 3);
+        }
       }
-      g.strokeStyle = "rgba(115,105,90,0.34)";
-      g.lineWidth = 3;
-      g.strokeRect(1.5, 1.5, S - 3, S - 3);
-      g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.stroke();
-      addGrain(g, S, S, 10, 2);
-    }, { repeat: [14, 10], color: true, aniso: this.maxAniso });
+      addGrain(g, S, S, 18, 2);
+    }, { repeat: [10, 3], color: true, aniso: this.maxAniso });
 
-    const oakTex = makeCanvasTex(512, (g, S) => {
-      g.fillStyle = "#b57c46";
+    const darkBrickBump = makeCanvasTex(512, (g, S) => {
+      g.fillStyle = "#222222";
+      g.fillRect(0, 0, S, S);
+      const rows = 12, cols = 6;
+      const rh = S / rows, cw = S / cols;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          g.fillStyle = "#b8b8b8";
+          g.fillRect(c * cw + off + 3, r * rh + 3, cw - 6, rh - 6);
+        }
+      }
+      addGrain(g, S, S, 24, 2);
+    }, { repeat: [10, 3], color: false, aniso: this.maxAniso });
+
+    const smokedWalnutTex = makeCanvasTex(512, (g, S) => {
+      g.fillStyle = "#261810";
       g.fillRect(0, 0, S, S);
       const planks = 8, ph = S / planks;
       for (let i = 0; i < planks; i++) {
         const y0 = i * ph;
         const grad = g.createLinearGradient(0, y0, 0, y0 + ph);
-        grad.addColorStop(0, i % 2 ? "#ba8049" : "#aa723e");
-        grad.addColorStop(0.5, i % 2 ? "#c48b53" : "#b47b45");
-        grad.addColorStop(1, i % 2 ? "#9f6937" : "#966131");
+        grad.addColorStop(0, i % 2 ? "#2d1c13" : "#24160f");
+        grad.addColorStop(0.5, i % 2 ? "#362217" : "#2b1a11");
+        grad.addColorStop(1, "#1e120c");
         g.fillStyle = grad;
         g.fillRect(0, y0, S, ph);
-        // 섬세한 나뭇결 라인
-        for (let k = 0; k < 14; k++) {
-          g.strokeStyle = k % 2 ? "rgba(68,38,14,0.16)" : "rgba(255,232,196,0.10)";
+        for (let k = 0; k < 12; k++) {
+          g.strokeStyle = k % 2 ? "rgba(0,0,0,0.28)" : "rgba(180,126,76,0.08)";
           g.lineWidth = 1.2;
           g.beginPath();
-          const baseY = y0 + (k + 0.5) * (ph / 14);
-          g.moveTo(0, baseY);
-          for (let x = 0; x <= S; x += 32) {
-            g.lineTo(x, baseY + Math.sin(x * 0.025 + i * 1.9 + k * 0.7) * 2.4);
-          }
+          const by = y0 + (k + 0.5) * (ph / 12);
+          g.moveTo(0, by);
+          for (let x = 0; x <= S; x += 32) g.lineTo(x, by + Math.sin(x * 0.025 + i * 1.7 + k) * 2.2);
           g.stroke();
         }
-        g.fillStyle = "rgba(52,28,10,0.34)";
-        g.fillRect(0, y0 + ph - 1.5, S, 1.5);
+        g.fillStyle = "rgba(0,0,0,0.48)";
+        g.fillRect(0, y0 + ph - 2, S, 2);
       }
       addGrain(g, S, S, 12, 2);
     }, { repeat: [2, 2], color: true, aniso: this.maxAniso });
 
-    const plasterWallTex = makeCanvasTex(256, (g, S) => {
-      g.fillStyle = "#c9c1b4";
-      g.fillRect(0, 0, S, S);
-      let sd = 808;
-      const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-      for (let i = 0; i < 90; i++) {
-        g.fillStyle = rnd() > 0.5 ? "rgba(255,255,250,0.08)" : "rgba(90,82,70,0.07)";
-        g.fillRect(rnd() * S, rnd() * S, 24 + rnd() * 44, 24 + rnd() * 44);
-      }
-      g.strokeStyle = "rgba(80,74,64,0.18)";
-      g.lineWidth = 2;
-      g.strokeRect(1, 1, S - 2, S - 2);
-      addGrain(g, S, S, 10, 2);
-    }, { repeat: [10, 3], color: true, aniso: this.maxAniso });
-
-    const oakSlatTex = makeCanvasTex(256, (g, S) => {
+    const walnutRibTex = makeCanvasTex(256, (g, S) => {
       const slats = 14, sw = S / slats;
       for (let i = 0; i < slats; i++) {
         const grad = g.createLinearGradient(i * sw, 0, (i + 1) * sw, 0);
-        grad.addColorStop(0, "#4a2f18");
-        grad.addColorStop(0.18, "#c28b52");
-        grad.addColorStop(0.55, "#ae763f");
-        grad.addColorStop(0.88, "#8c5b2e");
-        grad.addColorStop(1, "#3d2511");
+        grad.addColorStop(0, "#120a07");
+        grad.addColorStop(0.22, "#382317");
+        grad.addColorStop(0.55, "#2b1a11");
+        grad.addColorStop(0.88, "#1e120b");
+        grad.addColorStop(1, "#0e0805");
         g.fillStyle = grad;
         g.fillRect(i * sw, 0, sw, S);
       }
-      addGrain(g, S, S, 12, 2);
-    }, { repeat: [4, 1], color: true, aniso: this.maxAniso });
+      addGrain(g, S, S, 10, 2);
+    }, { repeat: [5, 1], color: true, aniso: this.maxAniso });
 
-    const stoneFloorMat = new THREE.MeshStandardMaterial({ map: stoneFloorTex, roughness: 0.72, metalness: 0.04 });
-    const oakMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.56, metalness: 0.04 });
-    const oakDarkMat = new THREE.MeshStandardMaterial({ map: oakTex, color: 0xb68a62, roughness: 0.62, metalness: 0.05 });
-    const oakSlatMat = new THREE.MeshStandardMaterial({ map: oakSlatTex, roughness: 0.62, metalness: 0.05 });
-    const plasterMat = new THREE.MeshStandardMaterial({ map: plasterWallTex, roughness: 0.85, metalness: 0.02 });
-    const blackSteelMat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.42, metalness: 0.62 });
-    const sbGreenMat = new THREE.MeshStandardMaterial({ color: 0x006241, roughness: 0.58, metalness: 0.06 });
-    const counterTopMat = new THREE.MeshStandardMaterial({ color: 0xf2ede3, roughness: 0.28, metalness: 0.06 });
-    const darkCeilMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.9, metalness: 0.08 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd1b078, roughness: 0.34, metalness: 0.68 });
-    const plantLeafMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.76, metalness: 0.02 });
-    const plantLeafHiMat = new THREE.MeshStandardMaterial({ color: 0x45884e, roughness: 0.74, metalness: 0.02 });
+    const brickMat = new THREE.MeshStandardMaterial({ map: darkBrickTex, bumpMap: darkBrickBump, bumpScale: 0.06, roughness: 0.9, metalness: 0.04 });
+    const walnutMat = new THREE.MeshStandardMaterial({ map: smokedWalnutTex, roughness: 0.52, metalness: 0.08 });
+    const walnutDarkMat = new THREE.MeshStandardMaterial({ map: smokedWalnutTex, color: 0xb89e8a, roughness: 0.6, metalness: 0.06 });
+    const walnutRibMat = new THREE.MeshStandardMaterial({ map: walnutRibTex, roughness: 0.58, metalness: 0.08 });
+    const slateMat = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.34, metalness: 0.25 });
+    const blackIronMat = new THREE.MeshStandardMaterial({ color: 0x131315, roughness: 0.45, metalness: 0.62 });
+    const ceilDarkMat = new THREE.MeshStandardMaterial({ color: 0x0d0b0a, roughness: 0.92, metalness: 0.05 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc29855, roughness: 0.3, metalness: 0.78 });
+    const velvetStageMat = new THREE.MeshStandardMaterial({ color: 0x2a1014, roughness: 0.9, metalness: 0.04 });
+    const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb866 });
+    const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xffcf88 });
 
-    // 2. 바닥 · 천장 · 벽체 (밝고 따뜻한 카페 공간)
-    slab(lw + 0.6, 0.35, ld + 0.4, 0, fy - 0.175, midZ, stoneFloorMat);
-    slab(lw + 1.0, 0.4, ld + 1.0, 0, ceilY + 0.2, midZ, darkCeilMat);
-    // 왼쪽 벽 (에스프레소 바 뒤) + 뒤쪽 벽 (따뜻한 스톤/플라스터)
-    slab(0.5, LOUNGE.h, ld + 0.6, LOUNGE.xMin - 0.25, fy + LOUNGE.h / 2, midZ, plasterMat);
-    slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, LOUNGE.zMax + 0.25, plasterMat);
+    // 2. 바닥 · 천장 · 벽체
+    //    ★ 극장과 동일한 카펫 재질(this.matCarpet)을 사용해 바닥 색/질감이 완벽히 통일되며,
+    //      zStart(29.30)부터 시작해 상영관/문턱과 절대 겹치지 않습니다!
+    slab(lw, 0.35, ld, 0, fy - 0.175, midZ, this.matCarpet);
+    slab(lw + 1.0, 0.4, ld + 1.2, 0, ceilY + 0.2, midZ, ceilDarkMat);
 
-    // 노출 천장 블랙 철골 빔
-    for (const bz of [32.5, 37.5, 42.5, 47.5, 52.0]) {
-      slab(lw, 0.28, 0.22, 0, ceilY - 0.18, bz, blackSteelMat);
+    // 왼쪽 벽(에스프레소·위스키 바 뒤) + 뒤쪽 벽(재즈 코너 뒤): 다크 빈티지 벽돌 + 하단 월넛 웨인스코팅
+    slab(0.5, LOUNGE.h, ld + 0.8, LOUNGE.xMin - 0.25, fy + LOUNGE.h / 2, midZ, brickMat);
+    slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, zEnd + 0.25, brickMat);
+    slab(0.12, 1.35, ld, LOUNGE.xMin + 0.06, fy + 0.675, midZ, walnutRibMat);
+    slab(lw, 1.35, 0.12, 0, fy + 0.675, zEnd - 0.06, walnutRibMat);
+
+    // 노출 천장 다크 월넛 들보 & 블랙 철골 빔
+    for (const bz of [33.0, 37.8, 42.6, 47.4, 52.0]) {
+      slab(lw, 0.34, 0.28, 0, ceilY - 0.17, bz, walnutDarkMat);
     }
-    for (const bx of [-12, -4, 4, 12]) {
-      slab(0.2, 0.22, ld, bx, ceilY - 0.22, midZ, blackSteelMat);
+    for (const bx of [-12.5, -5.0, 5.0, 12.5]) {
+      slab(0.24, 0.24, ld, bx, ceilY - 0.24, midZ, blackIronMat);
     }
 
-    // 3. 스타벅스 시그니처: 천장 원목 육각형(허니콤) 우드 코퍼 & 따뜻한 매입등 (사진 참고!)
-    const hexRingGeo = new THREE.CylinderGeometry(1.75, 1.75, 0.44, 6, 1, true);
-    const hexCapGeo = new THREE.CircleGeometry(1.62, 6);
-    hexCapGeo.rotateX(Math.PI / 2);
-    const warmSpotMat = new THREE.MeshBasicMaterial({ color: 0xfff0d2 });
-    const spotDotGeo = new THREE.CircleGeometry(0.11, 12);
-    spotDotGeo.rotateX(Math.PI / 2);
-
-    const hexCoords = [
-      [-4.8, 35.2], [-1.6, 35.2], [1.6, 35.2], [4.8, 35.2],
-      [-3.2, 37.9], [0.0, 37.9], [3.2, 37.9],
-      [-4.8, 40.6], [-1.6, 40.6], [1.6, 40.6], [4.8, 40.6],
-      [-3.2, 43.3], [0.0, 43.3], [3.2, 43.3],
-      [-1.6, 46.0], [1.6, 46.0],
-    ];
-    hexCoords.forEach(([hx, hz], idx) => {
-      const hy = ceilY - (idx % 2 === 0 ? 1.15 : 1.42);
-      const ring = new THREE.Mesh(hexRingGeo, oakMat);
-      ring.position.set(hx, hy, hz);
-      scene.add(ring);
-      if (idx % 3 !== 1) {
-        const cap = new THREE.Mesh(hexCapGeo, oakDarkMat);
-        cap.position.set(hx, hy + 0.18, hz);
-        scene.add(cap);
-      }
-      const spot = new THREE.Mesh(spotDotGeo, warmSpotMat);
-      spot.position.set(hx, hy + 0.14, hz);
-      scene.add(spot);
-      // 매달린 와이어
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, ceilY - hy, 6), blackSteelMat);
-      rod.position.set(hx, (ceilY + hy) / 2, hz);
-      scene.add(rod);
-    });
-
-    // 4. 오른쪽 통유리 커튼월 창문 + 밝은 주간 공원·도심 뷰 (우주 창문 완전 제거!)
-    const parkViewTex = makeCanvasTex(1024, (g, W, H) => {
-      // 맑은 주간 하늘 그라데이션
-      const sky = g.createLinearGradient(0, 0, 0, H * 0.62);
-      sky.addColorStop(0, "#cfe4f7");
-      sky.addColorStop(0.65, "#e6f0f7");
-      sky.addColorStop(1, "#f3f6f4");
+    // 3. 오른쪽 벽: 비 오는 밤 도시 스카이라인 통유리 창문 (어둡고 차분한 재즈바 야경)
+    const nightCityTex = makeCanvasTex(1024, (g, W, H) => {
+      const sky = g.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#05070d");
+      sky.addColorStop(0.55, "#0b101d");
+      sky.addColorStop(1, "#12151f");
       g.fillStyle = sky;
       g.fillRect(0, 0, W, H);
-      // 먼 도심 밝은 고층 건물 실루엣
-      let sd = 5150;
+      let sd = 7741;
       const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-      for (let i = 0; i < 18; i++) {
-        const bx = i * 60 + rnd() * 14;
-        const bw = 34 + rnd() * 34;
-        const bh = 90 + rnd() * 190;
-        const by = H * 0.62 - bh;
-        g.fillStyle = i % 2 ? "#d7dde3" : "#cbd3dc";
+      // 어두운 도시 빌딩 실루엣 + 은은한 호박색 창문 불빛
+      for (let i = 0; i < 22; i++) {
+        const bx = i * 50 - 10 + rnd() * 12;
+        const bw = 34 + rnd() * 32;
+        const bh = 110 + rnd() * 230;
+        const by = H - bh;
+        g.fillStyle = i % 2 ? "#090c14" : "#0d111b";
         g.fillRect(bx, by, bw, bh);
-        g.fillStyle = "rgba(255,255,255,0.45)";
-        for (let wy = by + 10; wy < H * 0.58; wy += 16) {
-          for (let wx = bx + 6; wx < bx + bw - 8; wx += 11) {
-            g.fillRect(wx, wy, 6, 8);
+        for (let wy = by + 16; wy < H - 24; wy += 16) {
+          for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
+            if (rnd() > 0.78) {
+              g.fillStyle = rnd() > 0.25 ? "rgba(255,186,102,0.55)" : "rgba(145,186,230,0.42)";
+              g.fillRect(wx, wy, 5, 7);
+            }
           }
         }
       }
-      // 푸른 공원 잔디 & 나무 수풀
-      const park = g.createLinearGradient(0, H * 0.58, 0, H);
-      park.addColorStop(0, "#7ab267");
-      park.addColorStop(0.55, "#5c994c");
-      park.addColorStop(1, "#3f7536");
-      g.fillStyle = park;
-      g.fillRect(0, H * 0.58, W, H * 0.42);
-      for (let i = 0; i < 42; i++) {
-        const tx = rnd() * W;
-        const ty = H * (0.56 + rnd() * 0.22);
-        const tr = 24 + rnd() * 48;
-        g.fillStyle = rnd() > 0.45 ? "rgba(74,136,58,0.85)" : "rgba(104,162,76,0.82)";
-        g.beginPath(); g.arc(tx, ty, tr, 0, Math.PI * 2); g.fill();
+      // 먼 거리 따뜻한 야경 보케
+      for (let i = 0; i < 36; i++) {
+        const cx = rnd() * W, cy = H * (0.62 + rnd() * 0.34), rad = 6 + rnd() * 18;
+        const rg = g.createRadialGradient(cx, cy, 1, cx, cy, rad);
+        rg.addColorStop(0, rnd() > 0.3 ? "rgba(255,172,82,0.34)" : "rgba(130,175,235,0.22)");
+        rg.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = rg;
+        g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
+      }
+      // 은은한 빗줄기 사선
+      g.strokeStyle = "rgba(180,200,230,0.06)";
+      g.lineWidth = 1;
+      for (let i = 0; i < 120; i++) {
+        const rx = rnd() * W, ry = rnd() * H;
+        g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 8, ry + 34); g.stroke();
       }
     }, { w: 1024, h: 512, repeat: [1, 1], color: true, aniso: this.maxAniso });
 
-    // 오른쪽 통유리 바깥 풍경 + 블랙 스틸 격자 멀리온
-    const rightView = new THREE.Mesh(
-      new THREE.PlaneGeometry(ld - 0.8, LOUNGE.h - 0.8),
-      new THREE.MeshBasicMaterial({ map: parkViewTex }),
+    // 오른쪽 창문 벽(야경 배경 + 블랙 철제 격자 멀리온)
+    const nightView = new THREE.Mesh(
+      new THREE.PlaneGeometry(ld - 0.6, LOUNGE.h - 1.6),
+      new THREE.MeshBasicMaterial({ map: nightCityTex }),
     );
-    rightView.position.set(LOUNGE.xMax - 0.04, fy + LOUNGE.h / 2, midZ);
-    rightView.rotation.y = -Math.PI / 2;
-    scene.add(rightView);
-
-    const mullionCount = 12;
-    for (let i = 0; i <= mullionCount; i++) {
-      const mz = LOUNGE.zMin + 0.5 + i * ((ld - 1.0) / mullionCount);
-      slab(0.18, LOUNGE.h, 0.14, LOUNGE.xMax - 0.14, fy + LOUNGE.h / 2, mz, blackSteelMat);
+    nightView.position.set(LOUNGE.xMax - 0.04, fy + LOUNGE.h / 2 + 0.3, midZ);
+    nightView.rotation.y = -Math.PI / 2;
+    scene.add(nightView);
+    slab(0.22, 1.15, ld, LOUNGE.xMax - 0.12, fy + 0.575, midZ, walnutRibMat);
+    const mCnt = 10;
+    for (let i = 0; i <= mCnt; i++) {
+      const mz = zStart + 0.3 + i * ((ld - 0.6) / mCnt);
+      slab(0.18, LOUNGE.h, 0.14, LOUNGE.xMax - 0.14, fy + LOUNGE.h / 2, mz, blackIronMat);
     }
-    for (const my of [fy + 0.15, fy + 2.6, fy + 5.6, ceilY - 0.18]) {
-      slab(0.18, 0.12, ld, LOUNGE.xMax - 0.14, my, midZ, blackSteelMat);
+    for (const my of [fy + 1.15, fy + 3.8, fy + 6.5, ceilY - 0.2]) {
+      slab(0.18, 0.12, ld, LOUNGE.xMax - 0.14, my, midZ, blackIronMat);
     }
 
-    // 5. 뒤쪽 벽: 스타벅스 스타일 보태니컬/커피 원산지 아트워크 3폭 (사진 뒷벽 참고!)
-    const makeArtPanel = (title, sub, accentHex, seed) => {
-      const tex = makeCanvasTex(384, (g, W, H) => {
-        g.fillStyle = "#ece7dd";
-        g.fillRect(0, 0, W, H);
-        // 따뜻한 워터컬러 보태니컬/커피잎 모티프
-        let sd = seed;
-        const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-        g.fillStyle = accentHex;
-        g.globalAlpha = 0.16;
-        g.beginPath(); g.arc(W * 0.5, H * 0.42, W * 0.34, 0, Math.PI * 2); g.fill();
-        g.globalAlpha = 1;
-        g.strokeStyle = "#3a342c";
-        g.lineWidth = 4;
-        g.beginPath();
-        g.moveTo(W * 0.5, H * 0.78);
-        g.quadraticCurveTo(W * 0.46, H * 0.46, W * 0.52, H * 0.16);
-        g.stroke();
-        for (let i = 0; i < 9; i++) {
-          const ly = H * (0.22 + i * 0.058);
-          const side = i % 2 ? 1 : -1;
-          g.fillStyle = i % 3 === 0 ? accentHex : "#3d6b4c";
-          g.beginPath();
-          g.ellipse(W * 0.5 + side * 46, ly, 42, 16, side * -0.42, 0, Math.PI * 2);
-          g.fill();
-        }
-        for (let i = 0; i < 6; i++) {
-          g.fillStyle = "#6b3d22";
-          g.beginPath(); g.arc(W * (0.36 + rnd() * 0.28), H * (0.28 + rnd() * 0.38), 7, 0, Math.PI * 2); g.fill();
-        }
-        g.fillStyle = "#26231f";
-        g.textAlign = "center";
-        g.font = "700 28px 'Noto Sans KR', sans-serif";
-        g.fillText(title, W / 2, H * 0.87);
-        g.fillStyle = "#6c655b";
-        g.font = "500 18px 'Noto Sans KR', sans-serif";
-        g.fillText(sub, W / 2, H * 0.93);
-      }, { w: 384, h: 640, repeat: [1, 1], color: true, aniso: this.maxAniso });
-      return new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.2), new THREE.MeshBasicMaterial({ map: tex }));
-    };
-
-    const artSpecs = [
-      [-5.2, "ETHIOPIA", "WASHED ARABICA", "#00704a", 101],
-      [ 0.0, "ROASTERY", "RESERVE COFFEE", "#9c6334", 202],
-      [ 5.2, "COLOMBIA", "SINGLE ORIGIN", "#2d6a4f", 303],
-    ];
-    artSpecs.forEach(([ax, t, s, col, sd]) => {
-      slab(3.45, 5.45, 0.12, ax, fy + 4.3, LOUNGE.zMax - 0.08, oakDarkMat);
-      const p = makeArtPanel(t, s, col, sd);
-      p.position.set(ax, fy + 4.3, LOUNGE.zMax - 0.16);
-      p.rotation.y = Math.PI;
-      scene.add(p);
-    });
-
-    // 6. 우드 사각 기둥 4개 + 매거진 랙 & 화분
+    // 4. 다크 월넛 기둥 4개 + 따뜻한 황동 벽등
+    const sconceBarGeo = new THREE.BoxGeometry(0.06, 0.55, 0.06);
     for (const pl of CAFE_PILLARS) {
-      slab(1.05, LOUNGE.h, 1.05, pl.x, fy + LOUNGE.h / 2, pl.z, oakDarkMat);
-      slab(1.12, 0.18, 1.12, pl.x, fy + 0.09, pl.z, blackSteelMat);
-    }
-    // 기둥 옆 작은 매거진/MD 선반
-    slab(0.32, 1.65, 1.15, -6.12, fy + 1.05, 34.4, blackSteelMat);
-    for (let r = 0; r < 3; r++) {
-      slab(0.08, 0.38, 0.95, -5.94, fy + 0.55 + r * 0.48, 34.4,
-        new THREE.MeshStandardMaterial({ color: [0x006241, 0xc7925b, 0x3b4d3f][r], roughness: 0.7 }));
-    }
-
-    // 7. 왼쪽 스타벅스 스타일 에스프레소 바 카운터 & 메뉴보드 & 페이스트리 쇼케이스
-    slab(1.45, 1.06, 14.4, -14.8, fy + 0.53, 41.2, oakSlatMat);
-    slab(1.72, 0.10, 14.7, -14.8, fy + 1.10, 41.2, counterTopMat);
-    slab(1.50, 0.08, 14.5, -14.8, fy + 0.04, 41.2, blackSteelMat);
-    // 바 뒤 딥 포레스트 그린(#006241) 백월 + 우드 선반
-    slab(0.18, 5.4, 14.6, -19.15, fy + 2.7, 41.2, sbGreenMat);
-    slab(0.68, 1.0, 13.6, -18.7, fy + 0.5, 41.2, oakDarkMat);
-    slab(0.45, 0.07, 11.8, -18.85, fy + 2.35, 41.2, oakMat);
-    slab(0.45, 0.07, 11.8, -18.85, fy + 3.25, 41.2, oakMat);
-
-    // 커피 머신 · 그라인더 · 페이스트리 유리 쇼케이스
-    slab(0.76, 0.72, 1.55, -14.85, fy + 1.51, 37.8, blackSteelMat);
-    slab(0.28, 0.55, 0.28, -14.85, fy + 1.42, 39.6, brassMat);
-    // 유리 페이스트리 쇼케이스
-    const caseGlass = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, roughness: 0.1 });
-    slab(0.82, 0.85, 2.5, -14.75, fy + 1.56, 43.2, caseGlass);
-    slab(0.74, 0.04, 2.35, -14.75, fy + 1.52, 43.2, counterTopMat);
-    // 케이크/크루아상 소품
-    const pastryCols = [0xd99b52, 0x6b3e26, 0xf2dfc4, 0xc97b42, 0x5c3622];
-    for (let i = 0; i < 5; i++) {
-      const cake = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.16, 0.12, 12),
-        new THREE.MeshStandardMaterial({ color: pastryCols[i], roughness: 0.8 }),
-      );
-      cake.position.set(-14.72, fy + 1.24 + (i % 2) * 0.36, 42.35 + i * 0.42);
-      scene.add(cake);
+      slab(0.95, LOUNGE.h, 0.95, pl.x, fy + LOUNGE.h / 2, pl.z, walnutDarkMat);
+      slab(1.04, 0.18, 1.04, pl.x, fy + 0.09, pl.z, blackIronMat);
+      slab(1.02, 0.06, 1.02, pl.x, fy + 1.4, pl.z, brassMat);
+      // 기둥 안쪽 따뜻한 벽등
+      const sx = pl.x < 0 ? pl.x + 0.51 : pl.x - 0.51;
+      const sb = new THREE.Mesh(sconceBarGeo, amberGlowMat);
+      sb.position.set(sx, fy + 2.55, pl.z);
+      scene.add(sb);
     }
 
-    // 바 위 따뜻한 펜던트 조명 5개
-    const pendShadeGeo = new THREE.ConeGeometry(0.26, 0.28, 16, 1, true);
-    const pendBulbGeo = new THREE.SphereGeometry(0.08, 10, 8);
+    // 5. 왼쪽 재즈바 & 에스프레소 카운터 (다크 월넛 + 블랙 슬레이트 상판 + 백라이트 위스키/LP 선반)
+    slab(1.45, 1.06, 14.4, -14.8, fy + 0.53, 41.2, walnutRibMat);
+    slab(1.74, 0.10, 14.7, -14.8, fy + 1.10, 41.2, slateMat);
+    // 카운터 하단 따뜻한 간접등 + 황동 발걸이 레일
+    slab(0.04, 0.04, 14.0, -14.05, fy + 1.01, 41.2, amberGlowMat);
+    const footRail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 14.2, 10), brassMat);
+    footRail.rotation.x = Math.PI / 2;
+    footRail.position.set(-13.85, fy + 0.22, 41.2);
+    scene.add(footRail);
+
+    // 백바 (어두운 선반 + 따뜻한 앰버 백라이트 + 유리병 실루엣 + 에스프레소 머신)
+    slab(0.68, 1.05, 13.8, -18.75, fy + 0.525, 41.2, walnutDarkMat);
+    slab(0.74, 0.08, 14.0, -18.75, fy + 1.08, 41.2, slateMat);
+    for (const sy of [2.15, 3.05, 3.95]) {
+      slab(0.42, 0.06, 12.6, -18.85, fy + sy, 41.2, walnutMat);
+      slab(0.03, 0.03, 12.2, -19.04, fy + sy + 0.06, 41.2, amberGlowMat);
+    }
+    // 유리병들 (호박색/루비/에메랄드 톤)
+    const bottleGeo = new THREE.CylinderGeometry(0.055, 0.062, 0.36, 10);
+    const bottleCols = [0x9e561c, 0x6b221a, 0x1b4d33, 0xc27b2b, 0x452216, 0x82441c];
+    for (let row = 0; row < 3; row++) {
+      const by = fy + [2.36, 3.26, 4.16][row];
+      for (let i = 0; i < 18; i++) {
+        const b = new THREE.Mesh(
+          bottleGeo,
+          new THREE.MeshStandardMaterial({
+            color: bottleCols[(i + row * 2) % bottleCols.length],
+            roughness: 0.18, metalness: 0.12,
+          }),
+        );
+        b.position.set(-18.82, by, 35.4 + i * 0.68);
+        scene.add(b);
+      }
+    }
+    // 다크 에스프레소 머신 & 황동 그라인더
+    slab(0.76, 0.68, 1.45, -14.85, fy + 1.49, 37.6, blackIronMat);
+    slab(0.18, 0.14, 1.15, -14.48, fy + 1.56, 37.6, brassMat);
+    slab(0.28, 0.52, 0.28, -14.85, fy + 1.41, 39.4, brassMat);
+
+    // 바 상단 심플 빈티지 브라스 사인
+    const barSign = makeSignPlane("BLUE NOTE LOUNGE", "ESPRESSO · VINYL · COCKTAIL", {
+      w: 5.8, h: 1.15, bg: "#120d0a", fg: "#e8cfa2", accent: "#a87d43",
+    });
+    barSign.position.set(-19.02, fy + 5.25, 41.2);
+    barSign.rotation.y = Math.PI / 2;
+    scene.add(barSign);
+
+    // 바 위 낮게 내려온 따뜻한 앰버 펜던트 조명 5개
+    const pendShadeGeo = new THREE.ConeGeometry(0.24, 0.28, 16, 1, true);
+    const pendBulbGeo = new THREE.SphereGeometry(0.075, 10, 8);
     for (let i = 0; i < 5; i++) {
       const pz = 35.6 + i * 2.8;
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 4.4, 6), blackSteelMat);
-      cord.position.set(-14.7, ceilY - 2.2, pz);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 4.7, 6), blackIronMat);
+      cord.position.set(-14.7, ceilY - 2.35, pz);
       const shade = new THREE.Mesh(pendShadeGeo, brassMat);
-      shade.position.set(-14.7, ceilY - 4.4, pz);
-      const bulb = new THREE.Mesh(pendBulbGeo, warmSpotMat);
-      bulb.position.set(-14.7, ceilY - 4.5, pz);
+      shade.position.set(-14.7, ceilY - 4.7, pz);
+      const bulb = new THREE.Mesh(pendBulbGeo, warmBulbMat);
+      bulb.position.set(-14.7, ceilY - 4.78, pz);
       scene.add(cord, shade, bulb);
     }
 
-    // 바 뒤 심플 다크 슬레이트 메뉴보드 3개 + 원형 그린 엠블럼
-    const makeMenuBoard = (head, rows) => {
-      const tex = makeCanvasTex(384, (g, W, H) => {
-        g.fillStyle = "#1c1f1e";
-        g.fillRect(0, 0, W, H);
-        g.strokeStyle = "#3a423e"; g.lineWidth = 4; g.strokeRect(8, 8, W - 16, H - 16);
-        g.fillStyle = "#d9b97e";
-        g.font = "700 30px 'Noto Sans KR', sans-serif";
-        g.fillText(head, 28, 56);
-        g.fillStyle = "#eceae4";
-        g.font = "500 22px 'Noto Sans KR', sans-serif";
-        rows.forEach((r, idx) => g.fillText(r, 28, 106 + idx * 42));
-      }, { w: 384, h: 320, repeat: [1, 1], color: true, aniso: this.maxAniso });
-      return new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.15), new THREE.MeshBasicMaterial({ map: tex }));
-    };
-    const m1 = makeMenuBoard("ESPRESSO", ["Americano", "Caffe Latte", "Cappuccino", "Flat White"]);
-    m1.position.set(-19.0, fy + 4.45, 37.5); m1.rotation.y = Math.PI / 2;
-    const m2 = makeMenuBoard("COLD BREW", ["Reserve Cold Brew", "Dolce Cold Brew", "Vanilla Cream", "Oat Latte"]);
-    m2.position.set(-19.0, fy + 4.45, 41.2); m2.rotation.y = Math.PI / 2;
-    const m3 = makeMenuBoard("TEA & BAKERY", ["Chamomile Blend", "Matcha Latte", "Butter Croissant", "Cheesecake"]);
-    m3.position.set(-19.0, fy + 4.45, 44.9); m3.rotation.y = Math.PI / 2;
-    scene.add(m1, m2, m3);
-
-    // 바 스툴 4개 (원목 시트 + 블랙 스틸 다리)
-    const stoolTopGeo = new THREE.CylinderGeometry(0.22, 0.21, 0.06, 16);
-    const stoolLegGeo = new THREE.CylinderGeometry(0.035, 0.055, 0.74, 10);
-    for (let i = 0; i < 4; i++) {
-      const sz = 36.2 + i * 3.1;
-      const top = new THREE.Mesh(stoolTopGeo, oakMat);
-      top.position.set(-13.25, fy + 0.76, sz);
-      const leg = new THREE.Mesh(stoolLegGeo, blackSteelMat);
+    // 다크 버건디 가죽 바 스툴 5개
+    const stoolCushMat = new THREE.MeshStandardMaterial({ color: 0x4a1d1b, roughness: 0.72, metalness: 0.05 });
+    const stoolTopGeo = new THREE.CylinderGeometry(0.22, 0.21, 0.08, 16);
+    const stoolLegGeo = new THREE.CylinderGeometry(0.032, 0.05, 0.74, 10);
+    for (let i = 0; i < 5; i++) {
+      const sz = 35.6 + i * 2.8;
+      const top = new THREE.Mesh(stoolTopGeo, stoolCushMat);
+      top.position.set(-13.25, fy + 0.77, sz);
+      const leg = new THREE.Mesh(stoolLegGeo, brassMat);
       leg.position.set(-13.25, fy + 0.37, sz);
       scene.add(top, leg);
     }
 
-    // 8. 중앙 시그니처 원목 커뮤니티 테이블 (사진 앞쪽 긴 원목 테이블!)
-    slab(COMMUNAL_TABLE.w, 0.09, COMMUNAL_TABLE.d, COMMUNAL_TABLE.x, fy + 0.76, COMMUNAL_TABLE.z, oakMat);
-    for (const lx of [-3.15, 0, 3.15]) {
-      slab(0.10, 0.74, 1.25, COMMUNAL_TABLE.x + lx, fy + 0.37, COMMUNAL_TABLE.z, blackSteelMat);
+    // 6. 뒤쪽 벽: 작은 재즈 스테이지 코너 (업라이트 피아노 · 콘트라베이스 · 턴테이블 · 벨벳 커튼)
+    const stageZ = 51.6;
+    slab(11.6, 0.24, 4.2, 0, fy + 0.12, stageZ, walnutMat);
+    slab(11.64, 0.03, 0.04, 0, fy + 0.24, stageZ - 2.1, amberGlowMat);
+    // 뒤쪽 딥 버건디 벨벳 커튼 드레이프
+    const jCurtGeo = new THREE.CylinderGeometry(0.32, 0.32, 6.2, 10, 1, false, 0, Math.PI);
+    for (let i = 0; i < 18; i++) {
+      const c = new THREE.Mesh(jCurtGeo, velvetStageMat);
+      c.position.set(-5.4 + i * 0.635, fy + 3.3, zEnd - 0.26);
+      c.rotation.y = Math.PI;
+      scene.add(c);
     }
-    // 커뮤니티 테이블 중앙 작은 우드 램프 & 화분 2개
-    for (const tx of [-1.7, 1.7]) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.18, 12), counterTopMat);
-      pot.position.set(tx, fy + 0.90, COMMUNAL_TABLE.z);
-      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 1), plantLeafHiMat);
-      bush.position.set(tx, fy + 1.08, COMMUNAL_TABLE.z);
-      scene.add(pot, bush);
+    // 다크 유광 업라이트 피아노 (무대 왼쪽)
+    const pianoMat = new THREE.MeshStandardMaterial({ color: 0x100f10, roughness: 0.22, metalness: 0.18 });
+    slab(2.2, 1.38, 0.68, -2.8, fy + 0.24 + 0.69, 52.3, pianoMat);
+    slab(2.16, 0.12, 0.44, -2.8, fy + 0.24 + 0.74, 51.82, pianoMat);
+    slab(1.92, 0.04, 0.26, -2.8, fy + 0.24 + 0.81, 51.78, new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.4 }));
+    slab(0.85, 0.48, 0.38, -2.8, fy + 0.24 + 0.24, 51.05, stoolCushMat); // 피아노 의자
+    // 빈티지 스탠드 마이크 (무대 중앙)
+    const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.04, 16), blackIronMat);
+    micBase.position.set(0.2, fy + 0.26, 51.2);
+    const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.55, 8), brassMat);
+    micPole.position.set(0.2, fy + 1.03, 51.2);
+    const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), brassMat);
+    micHead.position.set(0.2, fy + 1.82, 51.2);
+    scene.add(micBase, micPole, micHead);
+    // 턴테이블 & 바이닐 리스닝 콘솔 (무대 오른쪽)
+    slab(2.6, 0.88, 0.82, 3.2, fy + 0.24 + 0.44, 52.2, walnutDarkMat);
+    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 20), slateMat);
+    platter.position.set(2.65, fy + 0.24 + 0.90, 52.2);
+    const labelDot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.035, 14), new THREE.MeshBasicMaterial({ color: 0xc27b2b }));
+    labelDot.position.set(2.65, fy + 0.24 + 0.905, 52.2);
+    // 빈티지 진공관 앰프 (은은한 주황빛)
+    slab(0.75, 0.24, 0.45, 3.8, fy + 0.24 + 1.0, 52.2, blackIronMat);
+    for (let t = 0; t < 4; t++) {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 8), amberGlowMat);
+      tube.position.set(3.55 + t * 0.16, fy + 0.24 + 1.17, 52.2);
+      scene.add(tube);
     }
+    scene.add(platter, labelDot);
 
-    // 9. 라운지 원목 테이블 4개 (창가 & 뒤쪽)
+    // 뒤쪽 양옆 액자 (모노크롬 필름/재즈 아트워크)
+    const makeJazzPoster = (title, sub, seed) => {
+      const tex = makeCanvasTex(320, (g, W, H) => {
+        g.fillStyle = "#161311";
+        g.fillRect(0, 0, W, H);
+        g.strokeStyle = "#8a6838"; g.lineWidth = 4; g.strokeRect(12, 12, W - 24, H - 24);
+        // 바이닐 레코드 그래픽
+        g.fillStyle = "#0b0a0a";
+        g.beginPath(); g.arc(W / 2, H * 0.42, W * 0.32, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "rgba(255,220,170,0.12)"; g.lineWidth = 2;
+        for (let r = 34; r < W * 0.30; r += 10) {
+          g.beginPath(); g.arc(W / 2, H * 0.42, r, 0, Math.PI * 2); g.stroke();
+        }
+        g.fillStyle = seed % 2 ? "#7a2c24" : "#8c6230";
+        g.beginPath(); g.arc(W / 2, H * 0.42, W * 0.11, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#e4d2b4";
+        g.textAlign = "center";
+        g.font = "700 26px 'Noto Sans KR', sans-serif";
+        g.fillText(title, W / 2, H * 0.80);
+        g.fillStyle = "#9e8868";
+        g.font = "500 16px 'Noto Sans KR', sans-serif";
+        g.fillText(sub, W / 2, H * 0.88);
+      }, { w: 320, h: 480, repeat: [1, 1], color: true, aniso: this.maxAniso });
+      return new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.3), new THREE.MeshBasicMaterial({ map: tex }));
+    };
+    const pL = makeJazzPoster("MIDNIGHT JAZZ", "LATE NIGHT SESSION", 1);
+    pL.position.set(-9.5, fy + 3.8, zEnd - 0.14); pL.rotation.y = Math.PI;
+    const pR = makeJazzPoster("CINEMA NOIR", "35MM SOUNDTRACKS", 2);
+    pR.position.set(9.5, fy + 3.8, zEnd - 0.14); pR.rotation.y = Math.PI;
+    scene.add(pL, pR);
+
+    // 7. 중앙 다크 월넛 롱 테이블 + 4개 라운지 비스트로 테이블 + 각 테이블 무드 램프
+    slab(COMMUNAL_TABLE.w, 0.09, COMMUNAL_TABLE.d, COMMUNAL_TABLE.x, fy + 0.76, COMMUNAL_TABLE.z, walnutMat);
+    for (const lx of [-3.15, 0, 3.15]) {
+      slab(0.10, 0.74, 1.25, COMMUNAL_TABLE.x + lx, fy + 0.37, COMMUNAL_TABLE.z, blackIronMat);
+    }
+    const lampBaseGeo = new THREE.CylinderGeometry(0.08, 0.10, 0.04, 14);
+    const lampStemGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.24, 8);
+    const lampDomeGeo = new THREE.CylinderGeometry(0.09, 0.14, 0.13, 14);
+    const addTableLamp = (lx, lz) => {
+      const lb = new THREE.Mesh(lampBaseGeo, brassMat); lb.position.set(lx, fy + 0.825, lz);
+      const ls = new THREE.Mesh(lampStemGeo, brassMat); ls.position.set(lx, fy + 0.94, lz);
+      const ld2 = new THREE.Mesh(lampDomeGeo, amberGlowMat); ld2.position.set(lx, fy + 1.07, lz);
+      scene.add(lb, ls, ld2);
+    };
+    addTableLamp(-1.9, COMMUNAL_TABLE.z);
+    addTableLamp(1.9, COMMUNAL_TABLE.z);
+
     const rTableTopGeo = new THREE.CylinderGeometry(0.76, 0.76, 0.07, 24);
     const rTableStemGeo = new THREE.CylinderGeometry(0.055, 0.075, 0.68, 12);
     const rTableFootGeo = new THREE.CylinderGeometry(0.38, 0.42, 0.05, 20);
     for (const tb of CAFE_TABLES) {
-      const top = new THREE.Mesh(rTableTopGeo, oakMat);
+      const top = new THREE.Mesh(rTableTopGeo, walnutMat);
       top.position.set(tb.x, fy + 0.71, tb.z);
-      const stem = new THREE.Mesh(rTableStemGeo, blackSteelMat);
+      const stem = new THREE.Mesh(rTableStemGeo, blackIronMat);
       stem.position.set(tb.x, fy + 0.36, tb.z);
-      const foot = new THREE.Mesh(rTableFootGeo, blackSteelMat);
+      const foot = new THREE.Mesh(rTableFootGeo, brassMat);
       foot.position.set(tb.x, fy + 0.025, tb.z);
       scene.add(top, stem, foot);
+      addTableLamp(tb.x, tb.z);
     }
 
-    // 10. 24개 스타벅스 우드·가죽·세이지 카페 의자 (InstancedMesh, 클릭해 앉기!)
-    const seatBaseGeo = new THREE.BoxGeometry(0.56, 0.11, 0.54);
+    // 8. 24개 다크 버건디 / 에스프레소 코냑 가죽 라운지 체어 (클릭 착석!)
+    const seatBaseGeo = new THREE.BoxGeometry(0.56, 0.12, 0.54);
     seatBaseGeo.translate(0, 0.45, 0);
-    const seatBackGeo = new THREE.BoxGeometry(0.56, 0.48, 0.10);
+    const seatBackGeo = new THREE.BoxGeometry(0.56, 0.50, 0.11);
     seatBackGeo.rotateX(-0.14);
     seatBackGeo.translate(0, 0.75, 0.25);
-    const chairFrameGeo = new THREE.BoxGeometry(0.60, 0.44, 0.56);
-    chairFrameGeo.translate(0, 0.22, 0);
-    // 4개 다리 묶음을 깔끔하게 표현하는 우드 프레임(좌우 측면 패널 + 팔걸이)
     const armGeo = new THREE.BoxGeometry(0.06, 0.58, 0.54);
     armGeo.translate(0, 0.34, 0);
 
     this.cafeChairCushion = new THREE.InstancedMesh(
       seatBaseGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.04 }),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.06 }),
       LOUNGE_SEAT_COUNT,
     );
     this.cafeChairShell = new THREE.InstancedMesh(
       seatBackGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.04 }),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.06 }),
       LOUNGE_SEAT_COUNT,
     );
-    const cafeChairArms = new THREE.InstancedMesh(armGeo, oakDarkMat, LOUNGE_SEAT_COUNT * 2);
+    const cafeChairArms = new THREE.InstancedMesh(armGeo, walnutDarkMat, LOUNGE_SEAT_COUNT * 2);
 
     const dummy = new THREE.Object3D();
     for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
@@ -1511,7 +1506,6 @@ export class Theater {
       this.cafeChairCushion.setMatrixAt(i, dummy.matrix);
       this.cafeChairShell.setMatrixAt(i, dummy.matrix);
 
-      // 좌우 원목 다리/팔걸이 프레임
       const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
       for (let side = 0; side < 2; side++) {
         const ox = side === 0 ? -0.30 : 0.30;
@@ -1526,43 +1520,16 @@ export class Theater {
     scene.add(this.cafeChairCushion, this.cafeChairShell, cafeChairArms);
     this._paintCafeChairs();
 
-    // 11. 실내 플랜터 & 화분 (우드 박스 + 초록 관엽식물)
-    const planters = [
-      [-11.2, 31.2, 2.2, 0.75],
-      [ 11.2, 31.2, 2.2, 0.75],
-      [  0.0, 51.6, 5.2, 0.85],
-      [ 17.8, 40.8, 0.85, 2.8],
-      [ 17.8, 49.4, 0.85, 2.6],
-    ];
-    planters.forEach(([px, pz, pw, pd]) => {
-      slab(pw, 0.68, pd, px, fy + 0.34, pz, oakDarkMat);
-      slab(pw - 0.14, 0.08, pd - 0.14, px, fy + 0.66, pz, new THREE.MeshStandardMaterial({ color: 0x30261d, roughness: 1 }));
-      const cnt = Math.max(2, Math.round(Math.max(pw, pd) * 1.4));
-      for (let k = 0; k < cnt; k++) {
-        const t = cnt === 1 ? 0.5 : k / (cnt - 1);
-        const lx = pw >= pd ? px - pw * 0.34 + t * pw * 0.68 : px;
-        const lz = pd > pw ? pz - pd * 0.34 + t * pd * 0.68 : pz;
-        const h1 = 0.45 + (k % 3) * 0.16;
-        const leaf = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.32 + (k % 2) * 0.08, 1),
-          k % 2 ? plantLeafMat : plantLeafHiMat,
-        );
-        leaf.position.set(lx, fy + 0.68 + h1, lz);
-        leaf.scale.set(1, 1.25, 1);
-        scene.add(leaf);
-      }
-    });
-
-    // 12. 스타벅스 카페 전용 밝고 따뜻한 조명 (주간 자연광 + 3000K 카페 조명)
-    const cafeSun = new THREE.PointLight(0xfffaf0, 180, 48, 1.2);
-    cafeSun.position.set(14.0, ceilY - 1.5, 41.0);
-    const cafeWarm1 = new THREE.PointLight(0xffe6c2, 145, 44, 1.25);
-    cafeWarm1.position.set(-2.0, ceilY - 1.8, 37.2);
-    const cafeWarm2 = new THREE.PointLight(0xffe6c2, 130, 44, 1.25);
-    cafeWarm2.position.set(-12.5, ceilY - 2.2, 41.0);
-    const cafeWarm3 = new THREE.PointLight(0xfff2dc, 125, 44, 1.25);
-    cafeWarm3.position.set(0.0, ceilY - 1.8, 47.5);
-    scene.add(cafeSun, cafeWarm1, cafeWarm2, cafeWarm3);
+    // 9. 은은하고 아늑한 재즈바 저조도 앰버 조명 (눈부신 흰 빛 배제, 깊은 그림자와 따뜻한 호박빛 무드)
+    const jazzBarLight = new THREE.PointLight(0xffa44a, 34, 24, 1.55);
+    jazzBarLight.position.set(-13.2, fy + 3.4, 41.2);
+    const jazzCenterLight = new THREE.PointLight(0xffaa55, 32, 26, 1.55);
+    jazzCenterLight.position.set(0.0, fy + 3.6, 37.4);
+    const jazzWindowLight = new THREE.PointLight(0xff9f45, 26, 24, 1.6);
+    jazzWindowLight.position.set(11.5, fy + 3.4, 41.5);
+    const jazzStageLight = new THREE.PointLight(0xff9b3d, 36, 22, 1.5);
+    jazzStageLight.position.set(0.0, fy + 4.4, 50.2);
+    scene.add(jazzBarLight, jazzCenterLight, jazzWindowLight, jazzStageLight);
   }
 
   _paintCafeChairs() {
@@ -1572,16 +1539,17 @@ export class Theater {
       const id = THEATER_SEAT_COUNT + i;
       const s = SEATS[id];
       const taken = this.occupied.has(id);
-      const baseHex = s.chairKind === "wood" ? 0xb87d48 : (s.chairKind === "leather" ? 0x8b5432 : 0x6f8573);
+      // 재즈바 다크 코냑 가죽 / 딥 버건디 / 다크 에스프레소
+      const baseHex = s.chairKind === "wood" ? 0x54311e : (s.chairKind === "leather" ? 0x5c2320 : 0x3b2a22);
       if (id === this.hoverSeat && !taken) {
-        sc.setHex(0x008248);
-        cc.setHex(0x22a666);
+        sc.setHex(0xc29252);
+        cc.setHex(0xd4a462);
       } else if (id === this.mySeat) {
-        sc.setHex(baseHex).multiplyScalar(1.22);
-        cc.setHex(baseHex).multiplyScalar(1.22);
+        sc.setHex(baseHex).multiplyScalar(1.28);
+        cc.setHex(baseHex).multiplyScalar(1.28);
       } else {
         sc.setHex(baseHex).multiplyScalar(taken ? 0.55 : 1.0);
-        cc.setHex(baseHex).multiplyScalar(taken ? 0.55 : 0.94);
+        cc.setHex(baseHex).multiplyScalar(taken ? 0.55 : 0.92);
       }
       this.cafeChairShell.setColorAt(i, sc);
       this.cafeChairCushion.setColorAt(i, cc);
@@ -2212,11 +2180,13 @@ export class Theater {
             const dx = nx - pl.x, dz = nz - pl.z, d = Math.hypot(dx, dz), R = 0.88;
             if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = pl.x + dx * u; nz = pl.z + (d > 1e-4 ? dz * u : R); }
           }
-          // 라운지 원목 테이블 4개 충돌
+          // 라운지 테이블 4개 충돌
           for (const tb of CAFE_TABLES) {
             const dx = nx - tb.x, dz = nz - tb.z, d = Math.hypot(dx, dz), R = 1.02;
             if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = tb.x + dx * u; nz = tb.z + (d > 1e-4 ? dz * u : R); }
           }
+          // 뒤쪽 재즈 스테이지 단 충돌
+          if (nz > 49.2 && Math.abs(nx) < 6.1) nz = 49.2;
         }
 
         me.x = nx; me.z = nz;
