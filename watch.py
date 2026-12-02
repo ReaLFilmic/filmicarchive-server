@@ -15,6 +15,7 @@
 #   SSE 연결이 일꾼을 붙잡으므로 스레드가 많아야 합니다 → 같은 폴더의 gunicorn.conf.py 가 그렇게 설정합니다.
 #   서버가 재시작되면 방은 사라집니다(DB 에 저장하지 않습니다).
 
+import html as _html
 import json
 import os
 import queue
@@ -23,7 +24,7 @@ import secrets
 import requests
 import threading
 import time
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus, unquote, urlparse
 from urllib.request import Request, urlopen
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
@@ -449,7 +450,7 @@ def delete_room(code):
     return jsonify({"ok": True})
 
 
-_YT_CACHE = {}  # query -> (ts, items)
+_YT_CACHE = {}  # query -> (ts, items, source)
 _YT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -474,7 +475,12 @@ def _walk_yt_videos(data, limit=10):
         if len(out) >= limit:
             return
         if isinstance(node, dict):
-            vr = node.get("videoRenderer") or node.get("videoWithContextRenderer") or node.get("compactVideoRenderer")
+            vr = (
+                node.get("videoRenderer")
+                or node.get("videoWithContextRenderer")
+                or node.get("compactVideoRenderer")
+                or node.get("gridVideoRenderer")
+            )
             if isinstance(vr, dict):
                 vid = vr.get("videoId")
                 if vid and YT_ID_RE.match(vid) and vid not in seen:
@@ -528,8 +534,8 @@ def _yt_search_api_v3(q, limit=10):
         if vid and YT_ID_RE.match(vid):
             out.append({
                 "id": vid,
-                "title": (sn.get("title") or "")[:100],
-                "channel": (sn.get("channelTitle") or "")[:50],
+                "title": _html.unescape(sn.get("title") or "")[:100],
+                "channel": _html.unescape(sn.get("channelTitle") or "")[:50],
                 "duration": "",
                 "views": "",
                 "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
@@ -537,7 +543,9 @@ def _yt_search_api_v3(q, limit=10):
     return out
 
 
-def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250301.00.00", limit=10):
+def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", client_id="1", ua=None, limit=10):
+    # 주의: JSON 본문에는 URL 인코딩된 params(%3D%3D)를 넣으면 0건 또는 400 오류가 납니다.
+    # params 없이 요청하고 _walk_yt_videos 에서 동영상만 걸러냅니다.
     payload = {
         "context": {
             "client": {
@@ -548,19 +556,21 @@ def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250301.00.00", li
             }
         },
         "query": q,
-        "params": "EgIQAQ%3D%3D",  # Videos only filter
+    }
+    headers = {
+        "User-Agent": ua or _YT_UA,
+        "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+        "Origin": "https://www.youtube.com",
+        "Referer": "https://www.youtube.com/",
+        "Content-Type": "application/json",
+        "X-YouTube-Client-Name": str(client_id),
+        "X-YouTube-Client-Version": client_ver,
     }
     r = requests.post(
         "https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
         json=payload,
-        headers={
-            "User-Agent": _YT_UA,
-            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-            "Origin": "https://www.youtube.com",
-            "Referer": "https://www.youtube.com/",
-            "Content-Type": "application/json",
-        },
-        timeout=7,
+        headers=headers,
+        timeout=6,
     )
     if not r.ok:
         return []
@@ -568,15 +578,15 @@ def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250301.00.00", li
 
 
 def _yt_search_html(q, limit=10):
-    url = "https://www.youtube.com/results?hl=ko&gl=KR&sp=EgIQAQ%253D%253D&search_query=" + quote_plus(q)
+    url = "https://www.youtube.com/results?hl=ko&gl=KR&search_query=" + quote_plus(q)
     r = requests.get(
         url,
         headers={
             "User-Agent": _YT_UA,
             "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-            "Cookie": "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmtvIAEaBgiA_LyaBg; CONSENT=YES+cb; PREF=hl=ko&gl=KR",
+            "Cookie": "SOCS=CAISNQgDEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjMwODI5LjA3X3AxGgJrbyADGgYIgJnPpwY; CONSENT=PENDING+987; PREF=hl=ko&gl=KR",
         },
-        timeout=7,
+        timeout=6,
     )
     if not r.ok:
         return []
@@ -600,6 +610,93 @@ def _yt_search_html(q, limit=10):
     return []
 
 
+def _yt_search_ddg(q, limit=10):
+    """YouTube 서버 IP 차단 시 DuckDuckGo HTML에서 site:youtube.com/watch 결과를 가져옵니다."""
+    r = requests.post(
+        "https://html.duckduckgo.com/html/",
+        data={"q": f"site:youtube.com/watch {q}", "kl": "kr-kr"},
+        headers={
+            "User-Agent": _YT_UA,
+            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+            "Referer": "https://html.duckduckgo.com/",
+        },
+        timeout=6,
+    )
+    if not r.ok:
+        return []
+    out, seen = [], set()
+    for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>', r.text):
+        href = _html.unescape(m.group(1))
+        if "uddg=" in href:
+            um = re.search(r"uddg=([^&]+)", href)
+            if um:
+                href = unquote(um.group(1))
+        vm = re.search(r"(?:youtube\.com/watch\?(?:[^#]*&)?v=|youtu\.be/)([A-Za-z0-9_-]{11})", href)
+        if not vm:
+            continue
+        vid = vm.group(1)
+        if vid in seen:
+            continue
+        seen.add(vid)
+        raw_title = re.sub(r"<[^>]+>", "", m.group(2))
+        title = _html.unescape(raw_title).strip()
+        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
+        if not title:
+            continue
+        out.append({
+            "id": vid,
+            "title": title[:100],
+            "channel": "YouTube",
+            "duration": "",
+            "views": "",
+            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _yt_search_bing(q, limit=10):
+    """Bing 검색에서 YouTube 영상 링크·제목을 추출합니다."""
+    r = requests.get(
+        "https://www.bing.com/search",
+        params={"q": f"site:youtube.com/watch {q}", "setlang": "ko", "cc": "KR"},
+        headers={
+            "User-Agent": _YT_UA,
+            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+        },
+        timeout=6,
+    )
+    if not r.ok:
+        return []
+    out, seen = [], set()
+    for m in re.finditer(r'<a[^>]+href="(https?://(?:www\.|m\.)?(?:youtube\.com/watch[^"]+|youtu\.be/[^"]+))"[^>]*>([\s\S]*?)</a>', r.text):
+        href = _html.unescape(m.group(1))
+        vm = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", href)
+        if not vm:
+            continue
+        vid = vm.group(1)
+        if vid in seen:
+            continue
+        raw_title = re.sub(r"<[^>]+>", "", m.group(2))
+        title = _html.unescape(raw_title).strip()
+        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
+        if len(title) < 2 or title.lower().startswith("http"):
+            continue
+        seen.add(vid)
+        out.append({
+            "id": vid,
+            "title": title[:100],
+            "channel": "YouTube",
+            "duration": "",
+            "views": "",
+            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
 def _fmt_sec(sec):
     try:
         s = int(sec)
@@ -613,50 +710,13 @@ def _fmt_sec(sec):
 
 
 def _yt_search_fallback_apis(q, limit=10):
-    # 1. Piped public API instances
-    for base_url in ("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de"):
-        try:
-            r = requests.get(
-                f"{base_url}/search",
-                params={"q": q, "filter": "videos"},
-                headers={"User-Agent": _YT_UA},
-                timeout=5,
-            )
-            if not r.ok:
-                continue
-            out = []
-            for it in (r.json().get("items") or []):
-                u = str(it.get("url") or "")
-                m = re.search(r"v=([A-Za-z0-9_-]{11})", u)
-                if not m:
-                    continue
-                vid = m.group(1)
-                title = str(it.get("title") or "").strip()
-                if not title:
-                    continue
-                out.append({
-                    "id": vid,
-                    "title": title[:100],
-                    "channel": str(it.get("uploaderName") or "")[:50],
-                    "duration": _fmt_sec(it.get("duration")),
-                    "views": "",
-                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-                })
-                if len(out) >= limit:
-                    break
-            if out:
-                return out
-        except Exception:
-            continue
-
-    # 2. Invidious public API instances
-    for base_url in ("https://inv.nadeko.net", "https://yewtu.be"):
+    for base_url in ("https://inv.nadeko.net", "https://invidious.nerdvpn.de", "https://yewtu.be"):
         try:
             r = requests.get(
                 f"{base_url}/api/v1/search",
                 params={"q": q, "type": "video", "region": "KR"},
                 headers={"User-Agent": _YT_UA},
-                timeout=5,
+                timeout=4,
             )
             if not r.ok:
                 continue
@@ -691,32 +751,46 @@ def yt_search():
     q = _clean(request.args.get("q", ""), 80)
     if not q:
         return _err("검색어를 입력해 주세요")
+    want_dbg = request.args.get("debug") == "1"
     now = _now()
     cached = _YT_CACHE.get(q.lower())
-    if cached and cached[1] and now - cached[0] < 300:
-        return jsonify({"ok": True, "items": cached[1]})
+    if not want_dbg and cached and cached[1] and now - cached[0] < 300:
+        return jsonify({"ok": True, "items": cached[1], "source": cached[2]})
 
-    items = []
+    items, source, diag = [], "", []
     strategies = (
-        lambda: _yt_search_api_v3(q, 10),
-        lambda: _yt_search_innertube(q, "WEB", "2.20250301.00.00", 10),
-        lambda: _yt_search_innertube(q, "MWEB", "2.20250301.00.00", 10),
-        lambda: _yt_search_html(q, 10),
-        lambda: _yt_search_fallback_apis(q, 10),
+        ("api_v3", lambda: _yt_search_api_v3(q, 10)),
+        ("innertube_web", lambda: _yt_search_innertube(q, "WEB", "2.20250501.00.00", "1", _YT_UA, 10)),
+        ("innertube_android", lambda: _yt_search_innertube(
+            q, "ANDROID", "19.29.37", "3",
+            "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip", 10)),
+        ("innertube_ios", lambda: _yt_search_innertube(
+            q, "IOS", "19.29.1", "5",
+            "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)", 10)),
+        ("yt_html", lambda: _yt_search_html(q, 10)),
+        ("ddg", lambda: _yt_search_ddg(q, 10)),
+        ("bing", lambda: _yt_search_bing(q, 10)),
+        ("invidious", lambda: _yt_search_fallback_apis(q, 10)),
     )
-    for fn in strategies:
+    for name, fn in strategies:
         try:
-            items = fn()
-            if items:
+            got = fn()
+            diag.append({"s": name, "n": len(got)})
+            if got:
+                items, source = got, name
                 break
-        except Exception:
-            continue
+        except Exception as e:
+            diag.append({"s": name, "err": str(e)[:80]})
 
     if items:
         if len(_YT_CACHE) > 200:
             _YT_CACHE.clear()
-        _YT_CACHE[q.lower()] = (now, items)
-    return jsonify({"ok": True, "items": items})
+        _YT_CACHE[q.lower()] = (now, items, source)
+
+    resp = {"ok": True, "items": items, "source": source}
+    if want_dbg:
+        resp["diag"] = diag
+    return jsonify(resp)
 
 
 @bp.route("/api/watch/ice", methods=["GET"])

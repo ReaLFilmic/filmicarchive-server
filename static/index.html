@@ -16049,7 +16049,13 @@ window.addEventListener("load",report);setInterval(report,350)})();
 
   .tinyb{background:transparent;border:1px solid var(--edge);color:var(--mut);border-radius:5px;padding:4px 10px;font-size:12px}
   .tinyb:hover{background:var(--panel2);border-color:var(--edge-hi);color:var(--paper)}
-  .nearbtn,.favbtn{background:var(--inv-bg) !important;border-color:var(--inv-bg) !important;color:var(--inv-fg) !important;font-weight:700 !important}
+  .favbtn{background:var(--inv-bg) !important;border-color:var(--inv-bg) !important;color:var(--inv-fg) !important;font-weight:700 !important}
+  .modebtn{background:transparent;border:1px solid var(--edge);color:var(--mut);border-radius:5px;padding:4px 10px;font-size:12px}
+  .modebtn:hover{background:var(--panel2);border-color:var(--edge-hi);color:var(--paper)}
+  .modebtn[aria-pressed="true"]{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg);font-weight:700}
+  .chip em{font-style:normal;font-size:10.5px;color:var(--mut);margin-left:4px;font-variant-numeric:tabular-nums}
+  .stact{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px;vertical-align:middle}
+  .stact button{font-size:11.5px;padding:2px 8px;border-radius:4px}
   .nearbtn:hover,.favbtn:hover{opacity:.88}
 
   .pick{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:12px 15px;margin:0 0 18px}
@@ -16471,8 +16477,11 @@ window.addEventListener("message", function (e) {
   <section class="pick" id="pick" aria-label="극장 고르기">
     <div class="pickhead">
       <b>극장</b><span class="pc" id="pickCount"></span>
-      <button type="button" class="tinyb nearbtn" id="pickNear" style="margin-left:auto">📍 주변 극장</button>
-      <button type="button" class="tinyb" id="pickToggle" aria-expanded="false">지역 고르기</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
+        <button type="button" class="modebtn" id="pickFavView" hidden aria-pressed="false">★ 즐겨찾기</button>
+        <button type="button" class="modebtn" id="pickNear" aria-pressed="false">📍 주변 극장</button>
+        <button type="button" class="tinyb" id="pickToggle" aria-expanded="false">지역 고르기</button>
+      </div>
     </div>
     <div class="chips" id="pickChips"></div>
     <p class="tnote" id="pickStatus" hidden style="margin-top:8px"></p>
@@ -16551,6 +16560,7 @@ window.addEventListener("message", function (e) {
   })();
   var ALL = null;
   var PK = { region: "", district: "", days: 7 };
+  var nearMode = false, nearDistMap = {}, lastNearList = [];
 
   function selCodesKey(list) {
     return (list || SEL).map(function (t) { return t.code; }).slice().sort().join(",");
@@ -16573,6 +16583,14 @@ window.addEventListener("message", function (e) {
   function updateFavUi() {
     var clr = $("pickFavClear");
     if (clr) clr.hidden = !FAV.length;
+    var fv = $("pickFavView");
+    if (fv) {
+      fv.hidden = !FAV.length;
+      fv.textContent = "★ 즐겨찾기 " + FAV.length;
+      fv.setAttribute("aria-pressed", String(!nearMode && isFavActive()));
+    }
+    var nb = $("pickNear");
+    if (nb) nb.setAttribute("aria-pressed", String(!!nearMode));
   }
   function isFavActive() {
     return FAV.length > 0 && SEL.length === FAV.length &&
@@ -16581,6 +16599,7 @@ window.addEventListener("message", function (e) {
   function distOf(t) { return t.district || NO_DIST; }
   function distLabel(d) { return d === NO_DIST ? "기타" : d; }
   function areaName() {
+    if (nearMode) return "📍 내 주변 극장";
     if (isFavActive()) return "★ 즐겨찾기";
     if (!PK.region) return "";
     var same = SEL.length > 0 && SEL.every(function (t) {
@@ -17074,16 +17093,20 @@ window.addEventListener("message", function (e) {
   function renderPick() {
     var label = "";
     if (SEL.length) {
-      label = isFavActive()
-        ? "★ 즐겨찾기 " + SEL.length + "곳"
-        : (areaName() ? areaName() + " · " + SEL.length + "곳" : "선택한 극장 " + SEL.length + "곳");
+      label = nearMode
+        ? "📍 주변 극장 " + SEL.length + "곳"
+        : (isFavActive()
+            ? "★ 즐겨찾기 " + SEL.length + "곳"
+            : (areaName() ? areaName() + " · " + SEL.length + "곳" : "선택한 극장 " + SEL.length + "곳"));
     }
     $("pickCount").textContent = label;
     $("pickChips").innerHTML = SEL.length ? SEL.map(function (t) {
-      return '<span class="chip">' + esc(t.name) +
+      var km = nearMode && nearDistMap[t.code] != null ? '<em>' + nearDistMap[t.code].toFixed(1) + 'km</em>' : '';
+      return '<span class="chip">' + esc(t.name) + km +
         '<button type="button" data-del="' + esc(t.code) + '" aria-label="' + esc(t.name) + ' 빼기">×</button></span>';
     }).join("") :
       '<span class="tnote" style="margin:0">지역·구를 열어 원하는 극장을 체크하거나 📍 주변 극장을 눌러 보세요.</span>';
+    updateFavUi();
   }
 
   function renderFilters() {
@@ -17202,17 +17225,35 @@ window.addEventListener("message", function (e) {
       if (near.length < 3) near = withDist.slice(0, 5);
       if (!near.length) throw new Error("좌표가 등록된 극장 데이터를 찾지 못했습니다.");
 
-      SEL = near.map(function (x) {
+      nearDistMap = {};
+      lastNearList = near.map(function (x) {
         var t = x.t;
+        nearDistMap[t.code] = x.km;
         return { code: t.code, name: t.name, region: t.region, district: t.district,
                  brand: t.brand, lat: t.lat, lng: t.lng };
       });
+      nearMode = true;
+      SEL = lastNearList.slice();
       PK.region = ""; PK.district = "";
       saveSel(); saveArea();
       openPick(false);
       renderPick(); renderFilters(); renderPickList();
-      var summary = near.slice(0, 3).map(function (x) { return x.t.name + " (" + x.km.toFixed(1) + "km)"; }).join(" · ");
-      setStatus("📍 내 주변 가까운 극장 " + near.length + "곳: " + esc(summary), false);
+      if (FAV.length) {
+        var extraCount = lastNearList.filter(function (nt) {
+          return !FAV.some(function (f) { return f.code === nt.code; });
+        }).length;
+        setStatus(
+          "📍 내 주변 가까운 극장 " + near.length + "곳만 임시로 보는 중 (기존 즐겨찾기 " + FAV.length + "곳 유지됨)" +
+          '<span class="stact">' +
+            '<button type="button" data-stact="backfav">★ 즐겨찾기(' + FAV.length + ')로 돌아가기</button>' +
+            (extraCount ? '<button type="button" data-stact="mergefav">+ 즐겨찾기에 합치기</button>' : '') +
+          '</span>',
+          false
+        );
+      } else {
+        var summary = near.slice(0, 3).map(function (x) { return x.t.name + " (" + x.km.toFixed(1) + "km)"; }).join(" · ");
+        setStatus("📍 내 주변 가까운 극장 " + near.length + "곳: " + esc(summary), false);
+      }
       syncNation();
     }).catch(function (err) {
       setStatus("📍 " + esc((err && err.message) || "주변 극장을 찾지 못했습니다."), true);
@@ -17262,7 +17303,46 @@ window.addEventListener("message", function (e) {
     if (SEL.length) resyncSoon();
   });
 
+  function switchToFavorites() {
+    if (!FAV.length) return;
+    nearMode = false;
+    SEL = FAV.slice();
+    PK.region = ""; PK.district = "";
+    saveSel(); saveArea();
+    openPick(false);
+    renderPick(); renderFilters(); renderPickList();
+    setStatus("", false);
+    syncNation();
+  }
+
+  $("pickFavView").addEventListener("click", switchToFavorites);
+
+  $("pickStatus").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-stact]");
+    if (!b) return;
+    var act = b.getAttribute("data-stact");
+    if (act === "backfav") {
+      switchToFavorites();
+    } else if (act === "mergefav") {
+      var added = 0;
+      lastNearList.forEach(function (t) {
+        if (FAV.length >= MAX_SEL) return;
+        if (!FAV.some(function (f) { return f.code === t.code; })) {
+          FAV.push(t);
+          added++;
+        }
+      });
+      nearMode = false;
+      SEL = FAV.slice();
+      saveFav(); saveSel();
+      renderPick(); renderPickList();
+      setStatus("★ 기존 즐겨찾기에 주변 극장 " + added + "곳을 합쳤습니다 (총 " + FAV.length + "곳).", false);
+      syncNation();
+    }
+  });
+
   $("pickFavSave").addEventListener("click", function () {
+    nearMode = false;
     if (!SEL.length) { pickMsg("먼저 즐겨찾기할 극장을 하나 이상 체크하세요.", true); return; }
     FAV = SEL.slice(0, MAX_SEL);
     saveFav(); saveSel(); updateFavUi(); renderPick();
@@ -17314,7 +17394,7 @@ window.addEventListener("message", function (e) {
   });
 
   $("pickClear").addEventListener("click", function () {
-    SEL = []; PK.district = ""; saveSel(); saveArea();
+    nearMode = false; setStatus("", false); SEL = []; PK.district = ""; saveSel(); saveArea();
     renderPick(); renderFilters(); renderPickList(); pickMsg("");
     showEmpty();
   });

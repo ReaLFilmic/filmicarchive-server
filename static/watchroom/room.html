@@ -98,19 +98,29 @@
 <dialog id="openDlg">
   <form method="dialog" class="dhead"><h2>영상 · 자막</h2><button class="ib" aria-label="닫기">✕</button></form>
   <div class="tabs" role="tablist">
-    <button class="tab on" data-tab="link" role="tab">유튜브 · 주소</button>
-    <button class="tab" data-tab="file" role="tab">내 파일 (mp4 · mkv)</button>
+    <button class="tab on" data-tab="yt" role="tab">유튜브 검색</button>
+    <button class="tab" data-tab="link" role="tab">주소 붙여넣기</button>
+    <button class="tab" data-tab="file" role="tab">내 파일</button>
     <button class="tab" data-tab="sub" role="tab">자막</button>
   </div>
 
-  <section class="pane on" id="paneLink">
-    <p class="sub">유튜브 링크나 <code>.mp4 .webm .mkv</code> 주소를 붙여넣거나, <b>유튜브 검색어</b>를 입력해 바로 틀 수 있어요.</p>
+  <section class="pane on" id="paneYt">
+    <p class="sub">보고 싶은 영화 예고편 · 음악 · 영상 제목을 검색해서 바로 틀 수 있어요.</p>
     <div class="row">
-      <input id="linkIn" placeholder="유튜브 검색어 또는 링크 붙여넣기…" spellcheck="false">
-      <button id="linkGo" class="chip gold">검색 · 틀기</button>
+      <input id="ytSearchIn" placeholder="유튜브 검색어 입력 (예: 베로니카의 이중생활)…" autocomplete="off" spellcheck="false">
+      <button id="ytSearchGo" class="chip gold">검색</button>
+    </div>
+    <p class="err" id="ytSearchErr"></p>
+    <div id="ytResults" class="yt-results" hidden></div>
+  </section>
+
+  <section class="pane" id="paneLink">
+    <p class="sub">유튜브 링크(<code>youtu.be</code>, <code>shorts</code>, 시작시각 <code>t=</code>) 또는 <code>.mp4 .webm .mkv</code> 영상 주소를 붙여넣으세요.</p>
+    <div class="row">
+      <input id="linkIn" type="url" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false">
+      <button id="linkGo" class="chip gold">틀기</button>
     </div>
     <p class="err" id="linkErr"></p>
-    <div id="ytResults" class="yt-results" hidden></div>
   </section>
 
   <section class="pane" id="paneFile">

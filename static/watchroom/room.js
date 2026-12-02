@@ -631,7 +631,7 @@ $("pLights").onclick = () => {
 };
 $("setLights").onchange = (e) => setLights(e.target.value === "1");
 paintLights();
-$("pOpen").onclick = () => openDialog("link");
+$("pOpen").onclick = () => openDialog("yt");
 $("pFocus").onclick = () => theater && theater.focusScreen();
 
 let vol = +store.get("wr_vol", "80");
@@ -649,98 +649,166 @@ applyVolume();
 /* ── 대화상자 ── */
 function openDialog(tab) {
   const dlg = $("openDlg");
-  selectTab(tab);
+  selectTab(tab || "yt");
   paintSubUi();
-  $("linkErr").textContent = ""; $("fileErr").textContent = "";
+  $("ytSearchErr").textContent = "";
+  $("linkErr").textContent = "";
+  $("fileErr").textContent = "";
   if (!dlg.open) dlg.showModal();
-  if (tab === "link") setTimeout(() => $("linkIn").focus(), 50);
+  if (tab === "yt") setTimeout(() => $("ytSearchIn").focus(), 50);
+  else if (tab === "link") setTimeout(() => $("linkIn").focus(), 50);
 }
 function selectTab(t) {
   document.querySelectorAll("#openDlg .tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  $("paneYt").classList.toggle("on", t === "yt");
   $("paneLink").classList.toggle("on", t === "link");
   $("paneFile").classList.toggle("on", t === "file");
   $("paneSub").classList.toggle("on", t === "sub");
+  if (t === "yt") setTimeout(() => $("ytSearchIn").focus(), 30);
+  else if (t === "link") setTimeout(() => $("linkIn").focus(), 30);
 }
 document.querySelectorAll("#openDlg .tab").forEach((b) => { b.onclick = () => selectTab(b.dataset.tab); });
 
 async function playYouTubeResult(item) {
-  if (!canControl()) { $("linkErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
-  $("linkErr").textContent = "";
+  if (!canControl()) { $("ytSearchErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
+  $("ytSearchErr").textContent = "";
   const r = await net.act("load", { kind: "youtube", id: item.id, title: item.title, start: 0 }, true);
   if (r.ok) {
     $("openDlg").close();
-    $("linkIn").value = "";
+    $("ytSearchIn").value = "";
     const box = $("ytResults");
     if (box) { box.hidden = true; box.textContent = ""; }
   } else {
-    $("linkErr").textContent = r.error || "영상을 열지 못했어요";
+    $("ytSearchErr").textContent = r.error || "영상을 열지 못했어요";
   }
 }
 
-async function searchYouTubeInRoom(query) {
+/* 브라우저 측 CORS 보조 검색: 클라우드 서버 IP가 유튜브에 막혔을 때 사용자 브라우저에서 직접 조회 */
+async function clientFallbackYtSearch(query) {
+  const nodes = [
+    { kind: "inv", url: "https://inv.nadeko.net/api/v1/search?type=video&region=KR&q=" },
+    { kind: "inv", url: "https://invidious.nerdvpn.de/api/v1/search?type=video&region=KR&q=" },
+    { kind: "piped", url: "https://pipedapi.kavin.rocks/search?filter=videos&q=" },
+  ];
+  for (const n of nodes) {
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 4500);
+      const res = await fetch(n.url + encodeURIComponent(query), { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const out = [];
+      if (n.kind === "inv" && Array.isArray(data)) {
+        for (const it of data) {
+          if (!it || !it.videoId || !it.title) continue;
+          const s = it.lengthSeconds || 0;
+          const dur = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
+          out.push({
+            id: it.videoId, title: it.title, channel: it.author || "",
+            duration: dur, views: "", thumb: `https://i.ytimg.com/vi/${it.videoId}/mqdefault.jpg`,
+          });
+          if (out.length >= 10) break;
+        }
+      } else if (n.kind === "piped" && data && Array.isArray(data.items)) {
+        for (const it of data.items) {
+          const m = String(it.url || "").match(/v=([A-Za-z0-9_-]{11})/);
+          if (!m || !it.title) continue;
+          const s = it.duration || 0;
+          const dur = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
+          out.push({
+            id: m[1], title: it.title, channel: it.uploaderName || "",
+            duration: dur, views: "", thumb: `https://i.ytimg.com/vi/${m[1]}/mqdefault.jpg`,
+          });
+          if (out.length >= 10) break;
+        }
+      }
+      if (out.length) return out;
+    } catch (_) {}
+  }
+  return [];
+}
+
+function renderYtResults(items, query) {
   const box = $("ytResults");
-  const goBtn = $("linkGo");
   if (!box) return;
   box.hidden = false;
-  box.innerHTML = '<p class="sub" style="margin:6px 2px">유튜브에서 검색하는 중…</p>';
+  box.textContent = "";
+  if (!items.length) {
+    const p = document.createElement("p");
+    p.className = "sub";
+    p.style.margin = "6px 2px";
+    p.textContent = "검색 결과를 불러오지 못했어요. ";
+    const a = document.createElement("a");
+    a.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
+    a.target = "_blank"; a.rel = "noopener";
+    a.style.color = "#fff"; a.style.textDecoration = "underline";
+    a.textContent = "유튜브에서 직접 찾아 링크 복사 ↗";
+    p.appendChild(a);
+    box.appendChild(p);
+    return;
+  }
+  items.forEach((it) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "yt-item";
+    const th = document.createElement("div");
+    th.className = "yt-thumb";
+    const img = document.createElement("img");
+    img.src = it.thumb; img.alt = ""; img.loading = "lazy";
+    th.appendChild(img);
+    if (it.duration) {
+      const d = document.createElement("span");
+      d.className = "yt-dur"; d.textContent = it.duration;
+      th.appendChild(d);
+    }
+    const meta = document.createElement("div");
+    meta.className = "yt-meta";
+    const b = document.createElement("b");
+    b.textContent = it.title;
+    const sp = document.createElement("span");
+    sp.textContent = [it.channel, it.views].filter(Boolean).join(" · ");
+    meta.append(b, sp);
+    const pl = document.createElement("span");
+    pl.className = "yt-play"; pl.textContent = "재생";
+    btn.append(th, meta, pl);
+    btn.onclick = () => playYouTubeResult(it);
+    box.appendChild(btn);
+  });
+}
+
+async function runYtSearch() {
+  const raw = $("ytSearchIn").value.trim();
+  $("ytSearchErr").textContent = "";
+  if (!raw) return;
+  if (!canControl()) { $("ytSearchErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
+  const directYt = parseYouTube(raw);
+  if (directYt) {
+    const r = await net.act("load", { kind: "youtube", id: directYt.id, start: directYt.start }, true);
+    if (r.ok) { $("openDlg").close(); $("ytSearchIn").value = ""; }
+    else $("ytSearchErr").textContent = r.error || "영상을 열지 못했어요";
+    return;
+  }
+  const box = $("ytResults");
+  const goBtn = $("ytSearchGo");
+  if (box) { box.hidden = false; box.innerHTML = '<p class="sub" style="margin:6px 2px">유튜브에서 검색하는 중…</p>'; }
   if (goBtn) { goBtn.disabled = true; goBtn.textContent = "검색 중…"; }
   try {
-    const res = await fetch("/api/watch/ytsearch?q=" + encodeURIComponent(query));
-    const j = await res.json();
-    if (!res.ok || !j.ok) {
-      box.hidden = true;
-      $("linkErr").textContent = (j && j.error) || "유튜브 검색에 실패했어요";
-      return;
-    }
-    const items = j.items || [];
+    let items = [];
+    try {
+      const res = await fetch("/api/watch/ytsearch?q=" + encodeURIComponent(raw));
+      const j = await res.json();
+      if (res.ok && j && j.ok && Array.isArray(j.items)) items = j.items;
+    } catch (_) {}
     if (!items.length) {
-      box.textContent = "";
-      const p = document.createElement("p");
-      p.className = "sub";
-      p.style.margin = "6px 2px";
-      p.textContent = "검색 결과를 불러오지 못했어요. ";
-      const a = document.createElement("a");
-      a.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
-      a.target = "_blank"; a.rel = "noopener";
-      a.style.color = "#fff"; a.style.textDecoration = "underline";
-      a.textContent = "유튜브에서 직접 열기 ↗";
-      p.appendChild(a);
-      box.appendChild(p);
-      return;
+      items = await clientFallbackYtSearch(raw);
     }
-    box.textContent = "";
-    items.forEach((it) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "yt-item";
-      const th = document.createElement("div");
-      th.className = "yt-thumb";
-      const img = document.createElement("img");
-      img.src = it.thumb; img.alt = ""; img.loading = "lazy";
-      th.appendChild(img);
-      if (it.duration) {
-        const d = document.createElement("span");
-        d.className = "yt-dur"; d.textContent = it.duration;
-        th.appendChild(d);
-      }
-      const meta = document.createElement("div");
-      meta.className = "yt-meta";
-      const b = document.createElement("b");
-      b.textContent = it.title;
-      const sp = document.createElement("span");
-      sp.textContent = [it.channel, it.views].filter(Boolean).join(" · ");
-      meta.append(b, sp);
-      const pl = document.createElement("span");
-      pl.className = "yt-play"; pl.textContent = "재생";
-      btn.append(th, meta, pl);
-      btn.onclick = () => playYouTubeResult(it);
-      box.appendChild(btn);
-    });
+    renderYtResults(items, raw);
   } catch (e) {
-    box.hidden = true;
-    $("linkErr").textContent = "유튜브 검색 서버에 연결하지 못했어요. 링크를 직접 붙여넣어 보세요.";
+    $("ytSearchErr").textContent = "유튜브 검색에 실패했어요. 「주소 붙여넣기」 탭에서 링크를 넣어 보세요.";
+    if (box) box.hidden = true;
   } finally {
-    if (goBtn) { goBtn.disabled = false; goBtn.textContent = "검색 · 틀기"; }
+    if (goBtn) { goBtn.disabled = false; goBtn.textContent = "검색"; }
   }
 }
 
@@ -759,18 +827,15 @@ async function submitLink() {
     if (location.protocol === "https:" && raw.startsWith("http://")) { $("linkErr").textContent = "https:// 주소만 쓸 수 있어요 (이 사이트가 https 라서 http 영상은 막혀요)"; return; }
     body = { kind: "url", url: raw };
   } else {
-    // 링크가 아니면 유튜브 검색어로 바로 검색!
-    await searchYouTubeInRoom(raw);
+    $("linkErr").textContent = "유튜브 링크나 http(s) 영상 주소를 넣어 주세요. 검색하려면 왼쪽 「유튜브 검색」 탭을 쓰세요.";
     return;
   }
   const r = await net.act("load", body, true);
-  if (r.ok) {
-    $("openDlg").close();
-    $("linkIn").value = "";
-    const box = $("ytResults");
-    if (box) { box.hidden = true; box.textContent = ""; }
-  } else $("linkErr").textContent = r.error || "영상을 열지 못했어요";
+  if (r.ok) { $("openDlg").close(); $("linkIn").value = ""; }
+  else $("linkErr").textContent = r.error || "영상을 열지 못했어요";
 }
+$("ytSearchGo").onclick = runYtSearch;
+$("ytSearchIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runYtSearch(); } });
 $("linkGo").onclick = submitLink;
 $("linkIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitLink(); } });
 
