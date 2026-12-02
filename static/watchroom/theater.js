@@ -182,6 +182,8 @@ class Avatar {
     this.movingUntil = 0;
     this.phase = Math.random() * 6;
     this.sitBlend = 0;
+    this.jy = 0;
+    this.vy = 0;
     if (info.seat >= 0) this.sit(info.seat, true);
     this._apply(0);
   }
@@ -205,6 +207,11 @@ class Avatar {
   stand(x, z) {
     this.seat = -1;
     if (x !== undefined) { this.target.x = x; this.target.z = z; }
+  }
+
+  jump() {
+    if (this.seat >= 0 || this.jy > 0.02) return;
+    this.vy = 5.6;
   }
 
   say(text) {
@@ -233,6 +240,13 @@ class Avatar {
     const walking = !seated && (dist > 0.05 || performance.now() < this.movingUntil);
     const targetY = seated ? s.y : groundY(this.pos.z);
     this.pos.y += (targetY - this.pos.y) * (1 - Math.exp(-9 * dt));
+    if (seated) {
+      this.jy = 0; this.vy = 0;
+    } else if (this.jy > 0 || this.vy > 0) {
+      this.vy -= 16.0 * dt;
+      this.jy += this.vy * dt;
+      if (this.jy <= 0) { this.jy = 0; this.vy = 0; }
+    }
 
     this.sitBlend += ((seated ? 1 : 0) - this.sitBlend) * (1 - Math.exp(-10 * dt));
     if (seated) {
@@ -271,7 +285,7 @@ class Avatar {
 
   _apply(dt, walking = false) {
     const sb = this.sitBlend;
-    this.root.position.set(this.pos.x, this.pos.y - 0.38 * sb, this.pos.z);
+    this.root.position.set(this.pos.x, this.pos.y + this.jy - 0.38 * sb, this.pos.z);
     this.phase += dt * 9 * (walking ? 1 : 0);
     const sw = walking && sb < 0.5 ? Math.sin(this.phase) * 0.7 : 0;
     this.legs[0].thigh.rotation.x = sw * (1 - sb) + (Math.PI / 2) * sb;
@@ -339,8 +353,9 @@ export class Theater {
     this.baseFov = 72;
 
     // 내 상태
-    this.me = { x: 0, z: 7.6, yaw: 0, pitch: 0.0, seat: -1 };
-    this.cam = new THREE.Vector3(0, groundY(7.6) + EYE_STAND, 7.6);
+    this.me = { x: 0, z: 7.6, yaw: 0, pitch: 0.0, seat: -1, jy: 0, vy: 0 };
+    this.baseCamY = groundY(7.6) + EYE_STAND;
+    this.cam = new THREE.Vector3(0, this.baseCamY, 7.6);
 
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
@@ -658,7 +673,17 @@ export class Theater {
   /* ── 나 자신 ── */
   setMe(x, z, yaw = 0) {
     this.me.x = x; this.me.z = z; this.me.yaw = yaw; this.me.pitch = 0;
-    this.cam.set(x, groundY(z) + EYE_STAND, z);
+    this.me.jy = 0; this.me.vy = 0;
+    this.baseCamY = groundY(z) + EYE_STAND;
+    this.cam.set(x, this.baseCamY, z);
+  }
+
+  jump() {
+    if (this.me.seat >= 0) return false;
+    if (this.me.jy > 0.02) return false;
+    this.me.vy = 5.6;
+    this.emit("jump");
+    return true;
   }
 
   sitLocal(seat) {
@@ -938,9 +963,19 @@ export class Theater {
       }
     }
 
-    // 카메라 위치(높이는 부드럽게, 앉기·일어나기 이동은 점점 따라붙게)
+    // 점프 물리 (서 있을 때만)
+    if (seated) {
+      me.jy = 0; me.vy = 0;
+    } else if (me.jy > 0 || me.vy > 0) {
+      me.vy -= 16.0 * dt;
+      me.jy += me.vy * dt;
+      if (me.jy <= 0) { me.jy = 0; me.vy = 0; }
+    }
+
+    // 카메라 위치(바닥 높이는 부드럽게, 점프는 즉각 반영)
     const eye = seated ? SEATS[me.seat].y + EYE_SEAT : groundY(me.z) + EYE_STAND;
-    this.cam.y += (eye - this.cam.y) * (1 - Math.exp(-10 * dt));
+    this.baseCamY += (eye - this.baseCamY) * (1 - Math.exp(-10 * dt));
+    this.cam.y = this.baseCamY + me.jy;
     this.disp.multiplyScalar(Math.exp(-7 * dt));
     this.cam.x = me.x + this.disp.x;
     this.cam.z = me.z + this.disp.z;

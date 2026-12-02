@@ -612,6 +612,15 @@ def _a_move(room, m, b):
     return jsonify({"ok": True})
 
 
+def _a_jump(room, m, b):
+    if not _allow(m, "jump", 3, 6):
+        return jsonify({"ok": True, "skipped": True})
+    if m.seat >= 0:
+        return jsonify({"ok": True, "skipped": True})
+    _broadcast(room, "jump", {"uid": m.uid}, skip_mid=m.mid)
+    return jsonify({"ok": True})
+
+
 def _a_sit(room, m, b):
     try:
         seat = int(b.get("seat"))
@@ -870,7 +879,7 @@ def _a_close(room, m, b):
 
 
 ACTIONS = {
-    "ping": _a_ping, "move": _a_move, "sit": _a_sit, "stand": _a_stand,
+    "ping": _a_ping, "move": _a_move, "jump": _a_jump, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
     "load": _a_load, "unload": _a_unload,
     "play": lambda r, m, b: _playback(r, m, b, "play"),
