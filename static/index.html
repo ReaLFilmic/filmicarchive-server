@@ -15174,6 +15174,9 @@ window.addEventListener("message", function (e) {
   .room span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .room .cnt{font-size:12.5px;color:var(--lamp);flex:none}
   .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-right:5px}
+  .room .del{flex:none;height:32px;padding:0 10px;background:none;border:1px solid var(--edge);border-radius:4px;color:var(--mut);cursor:pointer;font-size:12px}
+  .room .del:hover{border-color:var(--bad);color:var(--bad)}
+  .room .mine{font-style:normal;display:inline-block;font-size:10.5px;color:var(--lamp);border:1px solid var(--lamp-deep);border-radius:3px;padding:0 5px;margin-right:6px;vertical-align:1px}
   .empty{padding:34px 10px;text-align:center;color:var(--dim);border:1px dashed var(--edge);border-radius:6px}
   .row{display:flex;gap:8px}.row > *{flex:1}
   .err{color:var(--bad);font-size:12.5px;min-height:1.2em}
@@ -15218,7 +15221,8 @@ window.addEventListener("message", function (e) {
         <ul class="how">
           <li>방을 만들고 <b>초대 링크</b>를 친구에게 보내요.</li>
           <li><b>유튜브</b> 링크는 붙여넣기만 하면 모두에게 같이 재생돼요.</li>
-          <li><b>mp4 · mkv 파일</b>은 서버에 올리지 않아요. 같이 보는 사람이 <b>같은 파일</b>을 각자 고르면 재생 위치만 맞춰요.</li>
+          <li><b>mp4 · mkv 파일</b>은 연 사람의 화면이 <b>실시간으로</b> 전송돼요. 다른 사람은 파일이 없어도 들어오기만 하면 같이 봐요.</li>
+          <li>내가 만든 방은 목록에서 <b>삭제</b>할 수 있어요.</li>
         </ul>
       </div>
     </div>
@@ -15229,17 +15233,41 @@ var MODKEY = "together";
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var NAMES={classic:"클래식",noir:"누아르",midnight:"미드나잇"};
+function hostKey(c){try{return localStorage.getItem("wr_host_"+c)||""}catch(e){return ""}}
+function myCodes(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("wr_host_")===0)out.push(k.slice(8))}}catch(e){}return out}
+function forget(c){try{localStorage.removeItem("wr_host_"+c)}catch(e){}}
+function roomRow(r){
+  var th=r.vid?'style="background-image:url(https://i.ytimg.com/vi/'+esc(r.vid)+'/mqdefault.jpg)"':'';
+  var mine=!!hostKey(r.code);
+  return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'🎬')+'</div><div class="info"><b>'+(mine?'<i class="mine">내 방</i>':'')+esc(r.title)+'</b><span>'+
+    (r.live?'<i class="live"></i>':'')+(r.playing?esc(r.playing):'영상 선택 전')+' · '+esc(NAMES[r.theme]||'')+(r.public?'':' · 비공개')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div>'+
+    (mine?'<button class="del" type="button" data-del="'+esc(r.code)+'" title="방 삭제">🗑 삭제</button>':'')+'</div>';
+}
 function load(){
-  fetch("/api/watch/rooms").then(function(r){return r.json()}).then(function(j){
-    var rs=j.rooms||[]; $("cnt").textContent="열린 방 "+rs.length+"개";
+  // 공개 방 목록 + 내가 만든 방(비공개 포함)
+  var mineReq=myCodes().map(function(c){
+    return fetch("/api/watch/"+c).then(function(r){ if(r.status===404){forget(c);return null} return r.ok?r.json():null }).catch(function(){return null});
+  });
+  Promise.all([fetch("/api/watch/rooms").then(function(r){return r.json()})].concat(mineReq)).then(function(all){
+    var rs=(all[0].rooms||[]).slice(), seen={};
+    rs.forEach(function(r){seen[r.code]=1});
+    all.slice(1).forEach(function(r){ if(r&&r.ok&&!seen[r.code]){seen[r.code]=1;rs.unshift(r)} });
+    rs.sort(function(a,b){return (hostKey(b.code)?1:0)-(hostKey(a.code)?1:0)});
+    $("cnt").textContent="열린 방 "+rs.length+"개";
     if(!rs.length){$("list").innerHTML='<div class="empty">지금 열린 공개 방이 없어요.<br>오른쪽에서 새 방을 만들어 보세요.</div>';return}
-    $("list").innerHTML=rs.map(function(r){
-      var th=r.vid?'style="background-image:url(https://i.ytimg.com/vi/'+esc(r.vid)+'/mqdefault.jpg)"':'';
-      return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'🎬')+'</div><div class="info"><b>'+esc(r.title)+'</b><span>'+
-        (r.live?'<i class="live"></i>':'')+(r.playing?esc(r.playing):'영상 선택 전')+' · '+esc(NAMES[r.theme]||'')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div></div>';
-    }).join("");
+    $("list").innerHTML=rs.map(roomRow).join("");
     [].forEach.call(document.querySelectorAll(".room"),function(el){el.onclick=function(){go(el.dataset.c)}});
+    [].forEach.call(document.querySelectorAll(".room .del"),function(b){b.onclick=function(e){e.stopPropagation();del(b.dataset.del,b)}});
   }).catch(function(){$("list").innerHTML='<div class="empty">방 목록을 불러오지 못했어요. 서버를 깨우는 중일 수 있어요.</div>'});
+}
+function del(c,btn){
+  if(!confirm("이 방을 삭제할까요?\n안에 있는 사람들도 모두 나가게 돼요."))return;
+  btn.disabled=true;
+  fetch("/api/watch/"+c+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host_key:hostKey(c)})})
+  .then(function(r){return r.json()}).then(function(j){
+    if(!j.ok){alert(j.error||"방을 삭제하지 못했어요");btn.disabled=false;return}
+    forget(c); load();
+  }).catch(function(){alert("서버에 연결하지 못했어요");btn.disabled=false});
 }
 function go(c){ try{ window.top.location.href="/watch/"+c; }catch(e){ location.href="/watch/"+c; } }
 $("make").onclick=function(){
