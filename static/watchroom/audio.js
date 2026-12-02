@@ -5,7 +5,7 @@ export const AUDIO_PRESETS = {
     id: "theater",
     name: "시어터",
     label: "기본 추천",
-    tagline: "균형 잡힌 몰입형 극장 음향 — 선명한 대사와 정돈된 서브베이스",
+    tagline: "기본 추천 프로필 — 또렷한 대사와 균형 잡힌 저음의 몰입형 영화관 사운드",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -26,8 +26,8 @@ export const AUDIO_PRESETS = {
   atmos: {
     id: "atmos",
     name: "돌비 애트모스 7.1",
-    label: "입체 공간 음향",
-    tagline: "7.1 서라운드, 천장 오버헤드 레이어, 벽면 반사음과 깊은 저음역 확장",
+    label: "입체 음향",
+    tagline: "7.1 서라운드 · 천장 높이 채널 · 벽면 반사음 · 깊은 초저음이 어우러진 입체 공간 음향",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -47,9 +47,9 @@ export const AUDIO_PRESETS = {
   },
   grand_cinema: {
     id: "grand_cinema",
-    name: "대형 상영관 900",
-    label: "900석 대형 홀",
-    tagline: "40m 깊이 대형 상영관 — 2.8초 홀 잔향, 35ms 후면 반사, 80Hz 서브우퍼 강화 및 10.8kHz 공기 감쇠",
+    name: "그랜드 시네마 900",
+    label: "대형 상영관",
+    tagline: "대형 900석 상영관 음향 — 2.8초 홀 잔향, 35ms 후벽 반사, +6 dB 80 Hz 혼 서브우퍼",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -71,7 +71,7 @@ export const AUDIO_PRESETS = {
     id: "big_room",
     name: "빅 룸",
     label: "넓은 공간감",
-    tagline: "울림이 번지지 않으면서 넓은 음장과 깊이 있는 초기 반사음 구현",
+    tagline: "탁한 울림 없이 넓은 음장감과 확장된 공간 깊이를 구현하는 프로필",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -92,8 +92,8 @@ export const AUDIO_PRESETS = {
   action: {
     id: "action",
     name: "시네마 액션",
-    label: "강력한 타격감",
-    tagline: "최대 다이내믹 임팩트, 묵직한 저음 에너지와 또렷한 효과음",
+    label: "강렬한 저음",
+    tagline: "강력한 다이내믹 임팩트, 깊은 초저음 에너지와 선명한 효과음 강조",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -113,9 +113,9 @@ export const AUDIO_PRESETS = {
   },
   dialogue: {
     id: "dialogue",
-    name: "대사 집중",
+    name: "대사 강조",
     label: "음성 명료도",
-    tagline: "대사 전달 중심 — 목소리 대역 강화, 웅웅거림 억제 및 잔향 최소화",
+    tagline: "대사 전달력 중심 — 중저역 공명 억제, 2.4 kHz 음성 대역 강조, 최소 잔향",
     enabled: true,
     mode: "virtual",
     virtualSurround: true,
@@ -137,7 +137,7 @@ export const AUDIO_PRESETS = {
     id: "original",
     name: "오리지널",
     label: "원본 스테레오",
-    tagline: "공간 처리·EQ·잔향 없이 원본 사운드를 그대로 출력",
+    tagline: "순수 스테레오 바이패스 — 공간 처리와 EQ 없이 원본 사운드를 그대로 재생",
     enabled: false,
     mode: "stereo",
     virtualSurround: false,
@@ -163,7 +163,7 @@ export const DEFAULT_AUDIO = {
   master: 0.85,
   movie: 1.0,
   muted: false,
-  mode: "virtual",
+  mode: "virtual", // virtual | stereo | discrete
   virtualSurround: true,
   surroundIntensity: 0.85,
   earlyReflections: 0.65,
@@ -177,47 +177,52 @@ export const DEFAULT_AUDIO = {
   eq: { subBass: 2.0, bass: 1.0, lowMid: -0.8, presence: 2.6, highMid: 1.2, treble: -1.2 },
 };
 
-/* ── 1,200석 상영관 43채널 가상 스피커 배치 ── */
+/* ── 1,200석 상영관 43채널 가상 스피커 배치 (실제 3D 좌표: x ∈ [-19.6, 19.6], z ∈ [-25, 28.8]) ── */
 function buildAuditoriumSpeakers() {
   const list = [];
   const W = 39.2;
-  const xHalf = W / 2 - 0.35;
+  const xHalf = W / 2 - 0.35; // 19.25m
 
-  list.push({ id: "FL", ch: "L", label: "전면 좌측", group: "front", pos: [-11.5, 11.2, -24.4] });
-  list.push({ id: "FC", ch: "C", label: "전면 중앙", group: "front", pos: [0.0, 11.2, -24.4] });
-  list.push({ id: "FR", ch: "R", label: "전면 우측", group: "front", pos: [11.5, 11.2, -24.4] });
+  // 1. 스크린 뒤 Front LCR (3개)
+  list.push({ id: "FL", ch: "L", label: "전면 왼쪽 (FL)", group: "front", pos: [-11.5, 11.2, -24.4] });
+  list.push({ id: "FC", ch: "C", label: "전면 중앙 (FC)", group: "front", pos: [0.0, 11.2, -24.4] });
+  list.push({ id: "FR", ch: "R", label: "전면 오른쪽 (FR)", group: "front", pos: [11.5, 11.2, -24.4] });
 
+  // 2. 바닥 혼 서브우퍼 어레이 (4개)
   [-9.6, -3.2, 3.2, 9.6].forEach((sx, i) => {
     list.push({ id: `SUB${i + 1}`, ch: "LFE", label: `서브우퍼 ${i + 1}`, group: "sub", pos: [sx, 0.8, -23.0] });
   });
 
+  // 3. 좌·우 벽면 서라운드 어레이 (각 8개 = 16개)
   const sideCount = 8;
   for (let i = 0; i < sideCount; i++) {
     const t = i / (sideCount - 1);
-    const z = -11.5 + t * 37.5;
+    const z = -11.5 + t * 37.5; // -11.5 .. 26.0
     const y = Math.max(4.8, (t * 29) * 0.36 + 5.0);
     list.push({ id: `SL${i + 1}`, ch: "SL", label: `좌측 서라운드 ${i + 1}`, group: "side", pos: [-xHalf, y, z] });
     list.push({ id: `SR${i + 1}`, ch: "SR", label: `우측 서라운드 ${i + 1}`, group: "side", pos: [xHalf, y, z] });
   }
 
+  // 4. 뒷벽 리어 서라운드 어레이 (좌 4 + 우 4 = 8개)
   const rearHalf = 4;
   for (let i = 0; i < rearHalf; i++) {
     const x = 3.2 + (i / (rearHalf - 1)) * (xHalf - 4.4);
-    list.push({ id: `RL${i + 1}`, ch: "RL", label: `후면 좌측 ${i + 1}`, group: "rear", pos: [-x, 15.2, 28.4] });
-    list.push({ id: `RR${i + 1}`, ch: "RR", label: `후면 우측 ${i + 1}`, group: "rear", pos: [x, 15.2, 28.4] });
+    list.push({ id: `RL${i + 1}`, ch: "RL", label: `후면 왼쪽 ${i + 1}`, group: "rear", pos: [-x, 15.2, 28.4] });
+    list.push({ id: `RR${i + 1}`, ch: "RR", label: `후면 오른쪽 ${i + 1}`, group: "rear", pos: [x, 15.2, 28.4] });
   }
 
+  // 5. 천장 Atmos 오버헤드 어레이 (좌 6 + 우 6 = 12개)
   const overCount = 6;
   for (let i = 0; i < overCount; i++) {
     const t = i / (overCount - 1);
     const z = -9.0 + t * 32.0;
-    list.push({ id: `TL${i + 1}`, ch: "TL", label: `천장 좌측 ${i + 1}`, group: "overhead", pos: [-9.2, 26.1, z] });
-    list.push({ id: `TR${i + 1}`, ch: "TR", label: `천장 우측 ${i + 1}`, group: "overhead", pos: [9.2, 26.1, z] });
+    list.push({ id: `TL${i + 1}`, ch: "TL", label: `천장 왼쪽 ${i + 1}`, group: "overhead", pos: [-9.2, 26.1, z] });
+    list.push({ id: `TR${i + 1}`, ch: "TR", label: `천장 오른쪽 ${i + 1}`, group: "overhead", pos: [9.2, 26.1, z] });
   }
   return list;
 }
 
-export const AUDITORIUM_SPEAKERS = buildAuditoriumSpeakers();
+export const AUDITORIUM_SPEAKERS = buildAuditoriumSpeakers(); // 총 43개
 
 export function getOrderedSpeakers(speakers = AUDITORIUM_SPEAKERS) {
   const fl = speakers.find((s) => s.id === "FL");
@@ -233,6 +238,7 @@ export function getOrderedSpeakers(speakers = AUDITORIUM_SPEAKERS) {
   return [fl, fc, fr, ...sl, ...rl, ...rr, ...sr, ...tl, ...tr, ...subs].filter(Boolean);
 }
 
+/* ── 합성 노이즈 & 그랜드 시네마 홀 컨볼루션 임펄스(2.8s RT60 + 35ms 슬랩백) ── */
 function createNoiseBuffer(ctx, seconds = 2.0, mode = "pink") {
   const sr = ctx.sampleRate;
   const len = Math.max(1, Math.floor(sr * seconds));
@@ -271,7 +277,7 @@ function generateGrandCinemaImpulse(ctx, seconds = 2.8, preDelayMs = 35) {
     { ms: 11, l: 0.42, r: 0.18 },
     { ms: 17, l: 0.19, r: 0.44 },
     { ms: 24, l: 0.30, r: 0.26 },
-    { ms: 35, l: 0.34, r: 0.31 },
+    { ms: 35, l: 0.34, r: 0.31 }, // concrete rear-wall slapback
     { ms: 47, l: 0.22, r: 0.25 },
     { ms: 63, l: 0.17, r: 0.16 },
   ];
@@ -337,11 +343,13 @@ export class CinemaAudioEngine {
     this.ctx = ctx;
     this.outputChannels = ctx.destination.maxChannelCount || 2;
 
+    // ── 마스터 체인 ──
     this.inputBus = ctx.createGain();
     this.movieGain = ctx.createGain();
     this.masterGain = ctx.createGain();
     this.fxGain = ctx.createGain();
 
+    // 소프트 시네마 리미터
     this.limiter = ctx.createDynamicsCompressor();
     this.limiter.threshold.value = -2.5;
     this.limiter.knee.value = 10;
@@ -349,11 +357,13 @@ export class CinemaAudioEngine {
     this.limiter.attack.value = 0.003;
     this.limiter.release.value = 0.16;
 
+    // 바이패스(Stereo Direct / Original) 경로
     this.bypassGain = ctx.createGain();
     this.bypassGain.gain.value = 0;
     this.dspEnableGain = ctx.createGain();
     this.dspEnableGain.gain.value = 1;
 
+    // ── 6-Band Parametric Cinema EQ ──
     this.eqSub = ctx.createBiquadFilter();      this.eqSub.type = "lowshelf";   this.eqSub.frequency.value = 50;
     this.eqBass = ctx.createBiquadFilter();     this.eqBass.type = "peaking";   this.eqBass.frequency.value = 130; this.eqBass.Q.value = 0.9;
     this.eqLowMid = ctx.createBiquadFilter();   this.eqLowMid.type = "peaking"; this.eqLowMid.frequency.value = 420; this.eqLowMid.Q.value = 1.1;
@@ -361,12 +371,14 @@ export class CinemaAudioEngine {
     this.eqHighMid = ctx.createBiquadFilter();  this.eqHighMid.type = "peaking"; this.eqHighMid.frequency.value = 5000; this.eqHighMid.Q.value = 1.1;
     this.eqTreble = ctx.createBiquadFilter();   this.eqTreble.type = "highshelf"; this.eqTreble.frequency.value = 9500;
 
+    // ── 3-Stage Dialogue & Midrange Matrix + Cinema Bass/Treble ──
     this.dlgDeBox = ctx.createBiquadFilter(); this.dlgDeBox.type = "peaking"; this.dlgDeBox.frequency.value = 380; this.dlgDeBox.Q.value = 1.4;
     this.dlgFormant = ctx.createBiquadFilter(); this.dlgFormant.type = "peaking"; this.dlgFormant.frequency.value = 2400; this.dlgFormant.Q.value = 1.2;
     this.dlgAir = ctx.createBiquadFilter(); this.dlgAir.type = "peaking"; this.dlgAir.frequency.value = 4500; this.dlgAir.Q.value = 1.3;
     this.subCrossover = ctx.createBiquadFilter(); this.subCrossover.type = "lowshelf"; this.subCrossover.frequency.value = 80;
     this.airRollOff = ctx.createBiquadFilter(); this.airRollOff.type = "lowpass"; this.airRollOff.frequency.value = 16000; this.airRollOff.Q.value = 0.7;
 
+    // ── 스테레오 L/R 분리 → 10채널 가상 HRTF 서라운드 매트릭스 ──
     this.splitter = ctx.createChannelSplitter(2);
     this.dspOutBus = ctx.createGain();
     this.dryDirectGain = ctx.createGain();
@@ -398,6 +410,7 @@ export class CinemaAudioEngine {
       this.panners[ch] = p;
     }
 
+    // 서라운드용 비상관(decorrelation) 미세 지연 & 대역 필터
     const makeSurrBranch = (delaySec, hpHz, lpHz) => {
       const d = ctx.createDelay(0.15);
       d.delayTime.value = delaySec;
@@ -414,6 +427,7 @@ export class CinemaAudioEngine {
     const bTR = makeSurrBranch(0.029, 220, 9500);
     const lfeLP = ctx.createBiquadFilter(); lfeLP.type = "lowpass"; lfeLP.frequency.value = 95;
 
+    // ── 물리 벽면 초기 반사음 (Early Wall Reflections) ──
     this.reflGain = ctx.createGain();
     this.reflGain.gain.value = 0.25;
     const reflTaps = [
@@ -433,6 +447,7 @@ export class CinemaAudioEngine {
     });
     this.reflGain.connect(this.dspOutBus);
 
+    // ── 그랜드 시네마 홀 컨볼루션 리버브 (2.8s RT60 + 35ms 슬랩백) ──
     this.convolver = ctx.createConvolver();
     this.convolver.buffer = generateGrandCinemaImpulse(ctx, 2.8, 35);
     this.reverbSend = ctx.createGain();
@@ -440,9 +455,13 @@ export class CinemaAudioEngine {
     const revHP = ctx.createBiquadFilter(); revHP.type = "highpass"; revHP.frequency.value = 140;
     this.reverbSend.connect(revHP).connect(this.convolver).connect(this.dspOutBus);
 
+    // ── 전체 배선 연결 ──
     this.inputBus.connect(this.movieGain);
+
+    // 바이패스 경로
     this.movieGain.connect(this.bypassGain).connect(this.limiter);
 
+    // DSP 경로
     this.movieGain
       .connect(this.dspEnableGain)
       .connect(this.eqSub)
@@ -457,6 +476,7 @@ export class CinemaAudioEngine {
       .connect(this.subCrossover)
       .connect(this.airRollOff);
 
+    // Direct Stereo + Spatial Matrix + Wall Reflections + Convolution Reverb
     this.airRollOff.connect(this.dryDirectGain).connect(this.dspOutBus);
     this.airRollOff.connect(this.reflIn);
     this.airRollOff.connect(this.reverbSend);
@@ -480,6 +500,7 @@ export class CinemaAudioEngine {
     this.fxGain.connect(this.limiter);
     this.limiter.connect(this.masterGain).connect(ctx.destination);
 
+    // ── Synthetic Room Tone (극장 공조 미세 에어 노이즈 — 재생 시 자동 덕킹) ──
     this._setupRoomTone();
 
     this.ready = true;
@@ -509,6 +530,7 @@ export class CinemaAudioEngine {
     }
   }
 
+  /** <video id="vid"> 를 Web Audio 시네마 DSP 에 연결합니다. */
   attachVideo(videoEl) {
     if (!videoEl) return false;
     this.activeMediaEl = videoEl;
@@ -531,6 +553,7 @@ export class CinemaAudioEngine {
     return !!(videoEl && this.routedElements.has(videoEl));
   }
 
+  /** P2P 실시간 스트리밍(live.js) 오디오 스트림도 시네마 DSP 로 라우팅합니다. */
   attachStream(stream, liveVideoEl) {
     if (!stream || !stream.getAudioTracks().length) return false;
     const ctx = this.ensure();
@@ -554,6 +577,7 @@ export class CinemaAudioEngine {
     }
   }
 
+  /** 내 아바타의 3D 좌석·보행 위치와 시선에 맞춰 HRTF 리스너를 실시간 갱신합니다. */
   setListener(x, y, z, yaw = 0, pitch = 0) {
     this.listenerPos = [x, y, z];
     if (!this.ctx || !this.ctx.listener) return;
@@ -615,6 +639,7 @@ export class CinemaAudioEngine {
     this.bypassGain.gain.setTargetAtTime(active ? 0 : 1, t, 0.04);
     this.dspEnableGain.gain.setTargetAtTime(active ? 1 : 0, t, 0.04);
 
+    // 6-Band Parametric EQ
     const eq = a.eq || DEFAULT_AUDIO.eq;
     this.eqSub.gain.setTargetAtTime(eq.subBass ?? 0, t, 0.04);
     this.eqBass.gain.setTargetAtTime(eq.bass ?? 0, t, 0.04);
@@ -623,11 +648,13 @@ export class CinemaAudioEngine {
     this.eqHighMid.gain.setTargetAtTime(eq.highMid ?? 0, t, 0.04);
     this.eqTreble.gain.setTargetAtTime(eq.treble ?? 0, t, 0.04);
 
+    // Dialogue & Midrange 3-Stage Matrix
     const dlgAmt = a.dialogue ?? 0.65;
     this.dlgDeBox.gain.setTargetAtTime(-2.2 * dlgAmt, t, 0.05);
     this.dlgFormant.gain.setTargetAtTime(4.2 * dlgAmt, t, 0.05);
     this.dlgAir.gain.setTargetAtTime(2.0 * dlgAmt, t, 0.05);
 
+    // Cinema Bass Impact (80 Hz sub-shelf) & Treble / Air Dispersion LPF
     const bassAmt = a.bass ?? 0.6;
     const subBoost = (bassAmt - 0.35) * 6.5 + (a.preset === "grand_cinema" ? 2.0 : 0);
     this.subCrossover.gain.setTargetAtTime(Math.max(-4, Math.min(8, subBoost)), t, 0.05);
@@ -637,6 +664,7 @@ export class CinemaAudioEngine {
     const cutHz = Math.max(7000, Math.min(20000, baseCut + (trebleAmt - 0.5) * 7500));
     this.airRollOff.frequency.setTargetAtTime(cutHz, t, 0.05);
 
+    // Virtual HRTF Surround Channels
     const si = spatialOn ? Math.max(0, Math.min(1.5, a.surroundIntensity ?? 0.85)) : 0;
     this.dryDirectGain.gain.setTargetAtTime(spatialOn ? Math.max(0.32, 0.72 - si * 0.22) : 1.0, t, 0.05);
 
@@ -652,12 +680,14 @@ export class CinemaAudioEngine {
     setCh("TR", si * (a.preset === "atmos" ? 0.26 : 0.17));
     setCh("LFE", spatialOn ? Math.max(0, bassAmt * 0.38) : 0);
 
+    // Auditorium Wall Reflections & Convolution Reverb
     const reflAmt = active ? Math.max(0, Math.min(1.5, a.earlyReflections ?? 0.65)) : 0;
     this.reflGain.gain.setTargetAtTime(reflAmt * 0.22, t, 0.05);
 
     const revAmt = active ? Math.max(0, Math.min(0.5, a.reverb ?? preset.reverb ?? 0.16)) : 0;
     this.reverbSend.gain.setTargetAtTime(revAmt * 0.75, t, 0.05);
 
+    // Synthetic Room Tone (상영관 안에서만, 영화 재생 중 자동 덕킹)
     if (this.roomToneGain) {
       const toneOn = active && !!a.ambience && !this.inLounge;
       const baseAmb = Math.max(0, Math.min(0.5, a.ambient ?? 0.22));
@@ -666,6 +696,7 @@ export class CinemaAudioEngine {
     }
   }
 
+  /* ── 3D HRTF 공간 오디오 테스트 신호 (개별 스피커 / 전체 앙상블 / Atmos Unfold / 관객 환호) ── */
   _makeSpatialNode(pos) {
     const ctx = this.ensure();
     try {
@@ -707,6 +738,7 @@ export class CinemaAudioEngine {
     this.fxNodes.clear();
   }
 
+  /** 특정 스피커 위치에서 3D HRTF 핑 사운드 재생 */
   testSpeaker(sp) {
     const ctx = this.ensure();
     if (!ctx || !sp) return;
@@ -761,6 +793,7 @@ export class CinemaAudioEngine {
     this._trackFx(chime);
   }
 
+  /** 전체 43스피커 풀 시어터 앙상블 피날레 */
   testEnsemble(speakers = AUDITORIUM_SPEAKERS) {
     const ctx = this.ensure();
     if (!ctx) return;
@@ -794,6 +827,7 @@ export class CinemaAudioEngine {
     }
   }
 
+  /** Dolby Atmos 7.1 "Unfold" 5단계 인터랙티브 시퀀스 */
   async playUnfoldSequence(onProgress) {
     const ctx = this.ensure();
     if (!ctx) return;
@@ -802,11 +836,11 @@ export class CinemaAudioEngine {
     this.unfoldAbort = false;
 
     const phases = [
-      { phase: 1, label: "1. 전면 중앙 점음원", dur: 1100, pos: [0, 11.2, -24], hz: 220 },
-      { phase: 2, label: "2. 와이드 스크린 전면 3채널", dur: 1200, pos: [-12, 11.2, -24], hz: 277.18 },
-      { phase: 3, label: "3. 상영관 좌·우 벽면 반사", dur: 1300, pos: [19, 9.5, 6], hz: 329.63 },
-      { phase: 4, label: "4. 천장 오버헤드 공간 레이어", dur: 1300, pos: [-9, 26, 4], hz: 440 },
-      { phase: 5, label: "5. 7.1 전체 서브우퍼 확장", dur: 1800, pos: [0, 0.8, -22.5], hz: 55 },
+      { phase: 1, label: "1. 전면 집중 사운드", dur: 1100, pos: [0, 11.2, -24], hz: 220 },
+      { phase: 2, label: "2. 스크린 전면 LCR 확장", dur: 1200, pos: [-12, 11.2, -24], hz: 277.18 },
+      { phase: 3, label: "3. 상영관 벽면 반사음", dur: 1300, pos: [19, 9.5, 6], hz: 329.63 },
+      { phase: 4, label: "4. 천장 애트모스 높이 채널", dur: 1300, pos: [-9, 26, 4], hz: 440 },
+      { phase: 5, label: "5. 7.1 풀 룸 서브우퍼 전개", dur: 1800, pos: [0, 0.8, -22.5], hz: 55 },
     ];
     for (let i = 0; i < phases.length; i++) {
       if (this.unfoldAbort) return;
@@ -838,6 +872,7 @@ export class CinemaAudioEngine {
     this.stopEffects();
   }
 
+  /** 관객 환호성 & 박수 (C 키 또는 Test Cheer 버튼) */
   playCrowdCheer(duration = 4.5, customVolume = null) {
     const ctx = this.ensure();
     if (!ctx) return;

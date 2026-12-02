@@ -101,7 +101,6 @@ function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 
   if (mode === "video") {
     cinemaAudio.detachStream();
     cinemaAudio.attachVideo($("vid"));
-    cinemaAudio.resume();
   } else if (mode !== "live") {
     cinemaAudio.detachStream();
   }
@@ -109,10 +108,13 @@ function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 
   try { paintAudioEmbedNotice(); } catch (_) {}
 }
 function idle(title, sub) {
-  const isImax = (theater && theater.themeKey === "imax") || S.theme === "imax";
-  if (isImax && title === "온라인 시네마") {
+  const th = (theater && theater.themeKey) || S.theme;
+  if (th === "imax" && title === "온라인 시네마") {
     $("idleTitle").textContent = "IMAX GT";
     $("idleSub").textContent = "";
+  } else if (th === "chanel" && title === "온라인 시네마") {
+    $("idleTitle").textContent = "CHANEL";
+    $("idleSub").textContent = "AND CINEMA";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -295,7 +297,7 @@ function noSource() {
     [{ label: "내 파일 고르기", gold: true, fn: pickMatchFile }, { label: "닫기" }]);
 }
 
-live.on("stream", (st) => { if (player === lp) { lp.setStream(st); cinemaAudio.attachStream(st, $("live")); cinemaAudio.resume(); applyVolume(); } });
+live.on("stream", (st) => { if (player === lp) { lp.setStream(st); cinemaAudio.attachStream(st, $("live")); applyVolume(); } });
 live.on("count", () => paintRoomBar());
 live.on("unsupported", () => toast("이 브라우저는 다른 사람에게 영상을 보낼 수 없어요. Chrome · Edge 로 열어야 파일 없는 사람도 같이 볼 수 있어요", 9000));
 live.on("state", (d) => {
@@ -533,7 +535,7 @@ function paintPeople() {
       li.appendChild(s);
     } else if (m.zone === "lounge") {
       const s = document.createElement("span"); s.className = "seat";
-      s.textContent = m.mic ? "라운지 · 마이크" : "라운지";
+      s.textContent = m.mic ? "라운지 · 마이크 켜짐" : "라운지";
       li.appendChild(s);
     }
     if (isHost() && S.me && m.uid !== S.me.uid) {
@@ -684,8 +686,8 @@ function applyVolume() {
   $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : "음량");
   if ($("aMaster")) $("aMaster").value = String(audioCfg.master);
 }
-$("pVol").oninput = (e) => { vol = +e.target.value; store.set("wr_vol", vol); saveAudioCfg(); cinemaAudio.resume(); applyVolume(); };
-$("pVolBtn").onclick = () => { vol = vol === 0 ? 85 : 0; store.set("wr_vol", vol); saveAudioCfg(); cinemaAudio.resume(); applyVolume(); };
+$("pVol").oninput = (e) => { vol = +e.target.value; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
+$("pVolBtn").onclick = () => { vol = vol === 0 ? 85 : 0; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
 applyVolume();
 
 /* ── 대화상자 ── */
@@ -1138,7 +1140,7 @@ function renderSpeakerSvg() {
       spTestingId = sp.id;
       renderSpeakerSvg();
       cinemaAudio.testSpeaker(sp);
-      toast(`${sp.label} 테스트`, 1200);
+      toast(`스피커 테스트: ${sp.label}`, 1200);
       setTimeout(() => { if (spTestingId === sp.id) { spTestingId = null; renderSpeakerSvg(); } }, 850);
     };
     svg.appendChild(g);
@@ -1151,12 +1153,12 @@ function renderSpeakerSvg() {
 
   const note = $("aMapNote");
   if (note && theater) {
-    let where = "서 있는 위치";
+    let where = "현재 서 있는 위치";
     if (theater.me.seat >= 0 && theater.me.seat < THEATER_SEAT_COUNT) {
       const p = seatPose(theater.me.seat);
-      where = `${p.row + 1}열 ${p.col + 1}번 좌석`;
+      where = `${p.row + 1}줄 ${p.col + 1}번 좌석`;
     }
-    note.textContent = `현재 위치(${where}) 기준으로 음향 시점이 맞춰져 있습니다. 스크린 뒤 전면(흰색) · 벽면 서라운드(회색) · 천장 레이어(파랑) · 바닥 서브우퍼(주황). 재생 시 ${AUDITORIUM_SPEAKERS.length}개 가상 스피커가 모두 동작하며, 각 점을 누르면 해당 위치의 3D 공간 사운드를 개별 테스트할 수 있습니다.`;
+    note.textContent = `${where} 기준으로 청취 시점이 맞춰져 있습니다. 스크린 뒤 전면(흰색) · 벽면 서라운드(회색) · 천장 높이(파란색) · 바닥 서브우퍼(주황색) 총 ${AUDITORIUM_SPEAKERS.length}개 가상 스피커가 동작합니다. 점을 누르면 개별 HRTF 테스트음이 재생됩니다.`;
   }
 }
 
@@ -1193,13 +1195,13 @@ function paintAudioUi() {
   $("aReflLbl").textContent = `상영관 벽면 반사음 (${Math.round((a.earlyReflections ?? 0.65) * 100)}%)`;
 
   $("aBass").value = String(a.bass ?? 0.6);
-  $("aBassLbl").textContent = `시네마 저음 타격감 (${Math.round((a.bass ?? 0.6) * 100)}%)`;
+  $("aBassLbl").textContent = `시네마 저음 임팩트 (${Math.round((a.bass ?? 0.6) * 100)}%)`;
 
   $("aDialogue").value = String(a.dialogue ?? 0.65);
-  $("aDlgLbl").textContent = `대사 및 중음역 (${Math.round((a.dialogue ?? 0.65) * 100)}%)`;
+  $("aDlgLbl").textContent = `대사 및 중음역 명료도 (${Math.round((a.dialogue ?? 0.65) * 100)}%)`;
 
   $("aTreble").value = String(a.treble ?? 0.5);
-  $("aTrebLbl").textContent = `고음 및 공기감 (${Math.round((a.treble ?? 0.5) * 100)}%)`;
+  $("aTrebLbl").textContent = `고음역 및 공기감 (${Math.round((a.treble ?? 0.5) * 100)}%)`;
 
   $("aReverb").value = String(a.reverb ?? 0.16);
   $("aAmbience").checked = !!a.ambience && active;
@@ -1215,7 +1217,7 @@ function paintAudioUi() {
   $("aEqSub").value = String(eq.subBass);     $("aEqSubL").textContent = `초저음 (50 Hz) ${fmtDb(eq.subBass)}`;
   $("aEqBass").value = String(eq.bass);       $("aEqBassL").textContent = `저음 (130 Hz) ${fmtDb(eq.bass)}`;
   $("aEqLowMid").value = String(eq.lowMid);   $("aEqLowMidL").textContent = `중저음 (420 Hz) ${fmtDb(eq.lowMid)}`;
-  $("aEqPres").value = String(eq.presence);   $("aEqPresL").textContent = `명료도 (2.5 kHz) ${fmtDb(eq.presence)}`;
+  $("aEqPres").value = String(eq.presence);   $("aEqPresL").textContent = `프레즌스 (2.5 kHz) ${fmtDb(eq.presence)}`;
   $("aEqHighMid").value = String(eq.highMid); $("aEqHighMidL").textContent = `중고음 (5.0 kHz) ${fmtDb(eq.highMid)}`;
   $("aEqTreb").value = String(eq.treble);     $("aEqTrebL").textContent = `고음 / X-커브 (9.5 kHz) ${fmtDb(eq.treble)}`;
 
@@ -1226,7 +1228,7 @@ function paintAudioUi() {
   });
   $("aHwInfo").textContent = chs > 2
     ? `하드웨어 출력: ${chs}채널 (멀티채널 지원)`
-    : "하드웨어 출력: 2채널 (스테레오 이어폰·스피커)";
+    : "하드웨어 출력: 2채널 (스테레오 헤드폰 · 스피커)";
 
   paintAudioEmbedNotice();
   renderSpeakerSvg();
@@ -1298,17 +1300,17 @@ async function runSpeakerTestAll() {
   }
   if (!spTestCancel) {
     spTestingId = "ALL";
-    $("aTestName").textContent = "전체 극장 앙상블 — 43개 스피커 동시 출력";
+    $("aTestName").textContent = "전체 43채널 풀 시어터 앙상블";
     $("aTestIdx").textContent = `${total} / ${total}`;
     $("aTestBar").style.width = "100%";
-    $("aTestAll").textContent = "전체 앙상블…";
+    $("aTestAll").textContent = "풀 앙상블…";
     renderSpeakerSvg();
     cinemaAudio.testEnsemble(AUDITORIUM_SPEAKERS);
     await new Promise((r) => setTimeout(r, 2100));
   }
   const finished = !spTestCancel;
   stopSpeakerTest();
-  if (finished) toast(`전체 ${list.length}개 스피커 및 앙상블 테스트 완료`);
+  if (finished) toast(`전체 ${list.length}개 스피커 + 풀 앙상블 테스트를 마쳤어요`);
 }
 
 function openAudioDialog() {
@@ -1371,14 +1373,14 @@ $("aUnfoldBtn").onclick = async () => {
     unfoldRunning = false;
     cinemaAudio.cancelUnfold();
     $("aUnfoldBtn").classList.remove("on");
-    $("aUnfoldBtn").textContent = "체험 재생";
+    $("aUnfoldBtn").textContent = "언폴드 시연";
     $("aUnfoldBox").hidden = true;
     return;
   }
   unfoldRunning = true;
   if (audioCfg.preset !== "atmos") selectAudioPreset("atmos");
   $("aUnfoldBtn").classList.add("on");
-  $("aUnfoldBtn").textContent = "체험 중지";
+  $("aUnfoldBtn").textContent = "시연 중지";
   $("aUnfoldBox").hidden = false;
   await cinemaAudio.playUnfoldSequence((info) => {
     if (!unfoldRunning) return;
@@ -1392,7 +1394,7 @@ $("aUnfoldBtn").onclick = async () => {
   });
   unfoldRunning = false;
   $("aUnfoldBtn").classList.remove("on");
-  $("aUnfoldBtn").textContent = "체험 재생";
+  $("aUnfoldBtn").textContent = "언폴드 시연";
   setTimeout(() => { if (!unfoldRunning) $("aUnfoldBox").hidden = true; }, 1600);
 };
 
@@ -1413,7 +1415,7 @@ function paintVoiceUi() {
   const st = voice.status();
   const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
   if (bz) {
-    bz.textContent = inLounge ? "상영관" : "라운지";
+    bz.textContent = inLounge ? "상영관으로" : "라운지";
     bz.classList.toggle("in-lounge", inLounge);
   }
   if (bv) {
@@ -1609,7 +1611,6 @@ function wake() {
   }, 4500);
 }
 ["pointermove", "pointerdown", "keydown", "touchstart"].forEach((n) => window.addEventListener(n, wake, { passive: true }));
-["pointerdown", "keydown", "touchstart"].forEach((n) => window.addEventListener(n, () => cinemaAudio.resume(), { passive: true }));
 
 /* ── 서버 이벤트 ── */
 function addMember(m) {

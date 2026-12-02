@@ -15828,7 +15828,7 @@ window.addEventListener("message", function (e) {
 <style>
   :root{--room:transparent;--panel:#171717;--edge:#2D2D2D;--lamp:#F2F2F2;--lamp-deep:#8C8C8C;--paper:#F0F0F0;--mut:#8A8A8A;--dim:#6C6C6C;--bad:#C4685F;
     --bx-panel:#171717;--bx-edge:#2E2E2E;--bx-mut:#949494;--bx-field:#101010;
-    --sans:"Noto Sans KR",system-ui,sans-serif}
+    --sans:"Archivo","Noto Sans KR",system-ui,sans-serif}
   *{box-sizing:border-box}
   body{margin:0;background:var(--room);color:var(--paper);font-family:var(--sans);font-size:14px;line-height:1.7}
   .wrap{max-width:1100px;margin:0 auto;padding:4px 22px 40px}
@@ -15922,7 +15922,7 @@ window.addEventListener("message", function (e) {
           <div><label for="ctl">조작 권한</label><select id="ctl"><option value="all">모두 가능</option><option value="host">방장만</option></select></div>
         </div>
         <div class="row">
-          <div><label for="theme">극장</label><select id="theme"><option value="classic">클래식 (와인)</option><option value="imax">IMAX GT관 (1.43:1)</option><option value="noir">누아르 (모노크롬)</option><option value="midnight">미드나잇 (딥 블루)</option><option value="emerald">에메랄드 (벨벳 그린)</option><option value="ivory">아트하우스 (오크 우드)</option></select></div>
+          <div><label for="theme">극장</label><select id="theme"><option value="classic">클래식 (와인)</option><option value="chanel">샤넬 시네마</option><option value="imax">IMAX GT관 (1.43:1)</option><option value="noir">누아르 (모노크롬)</option><option value="midnight">미드나잇 (딥 블루)</option><option value="emerald">에메랄드 (벨벳 그린)</option><option value="ivory">아트하우스 (오크 우드)</option></select></div>
           <div><label for="max">최대 인원</label><select id="max"><option>10</option><option selected>30</option><option>60</option><option>100</option></select></div>
         </div>
         <button class="go" id="make">방 만들고 입장</button>
@@ -15948,14 +15948,14 @@ window.addEventListener("message", function (e) {
 var MODKEY = "together";
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-var NAMES={classic:"클래식",imax:"IMAX GT 1.43:1",noir:"누아르",midnight:"미드나잇",emerald:"에메랄드",ivory:"아트하우스"};
+var NAMES={classic:"클래식",chanel:"샤넬 시네마",imax:"IMAX GT 1.43:1",noir:"누아르",midnight:"미드나잇",emerald:"에메랄드",ivory:"아트하우스"};
 function hostKey(c){try{return localStorage.getItem("wr_host_"+c)||""}catch(e){return ""}}
 function myCodes(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("wr_host_")===0)out.push(k.slice(8))}}catch(e){}return out}
 function forget(c){try{localStorage.removeItem("wr_host_"+c)}catch(e){}}
 function roomRow(r){
   var th=r.vid?'style="background-image:url(https://i.ytimg.com/vi/'+esc(r.vid)+'/mqdefault.jpg)"':'';
   var mine=!!hostKey(r.code);
-  return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'CINEMA')+'</div><div class="info"><b>'+(mine?'<i class="mine">내 방</i>':'')+esc(r.title)+'</b><span>'+
+  return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'상영관')+'</div><div class="info"><b>'+(mine?'<i class="mine">내 방</i>':'')+esc(r.title)+'</b><span>'+
     (r.live?'<i class="live"></i>':'')+(r.playing?esc(r.playing):'영상 선택 전')+' · '+esc(NAMES[r.theme]||'')+(r.public?'':' · 비공개')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div>'+
     (mine?'<button class="del" type="button" data-del="'+esc(r.code)+'" title="방 삭제">삭제</button>':'')+'</div>';
 }

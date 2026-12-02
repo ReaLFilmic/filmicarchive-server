@@ -41,6 +41,15 @@ export const THEMES = {
     curtain: 0x731826, stage: 0x221712, sconce: 0xffd79e, light: 0xffc47d,
     hemiSky: 0xd0d8ff, hemiGround: 0x3b181c,
   },
+  chanel: {
+    name: "샤넬 시네마",
+    swatch: "#8f131b",
+    chanel: true,
+    wall: 0x1c1d20, wallAlt: 0x141518, carpet: 0x8e1316, carpetAcc: 0xb01b1e,
+    seat: 0xffffff, hover: 0xd94854, accent: 0xf4c97a, ceiling: 0x1a1b1e,
+    curtain: 0x6b0d14, stage: 0x9c1618, sconce: 0xffd599, light: 0xffc67c,
+    hemiSky: 0xd8dce8, hemiGround: 0x450d10,
+  },
   imax: {
     name: "IMAX GT관 (1.43:1)",
     swatch: "#1258b8",
@@ -172,6 +181,7 @@ function makeCanvasTex(size, drawFn, { repeat = [1, 1], color = true, aniso = 8,
   return tex;
 }
 
+/** 높이맵 캔버스에서 Sobel 필터로 탄젠트 공간 Normal Map 을 생성합니다 (입체적 실사 질감의 핵심). */
 function heightCanvasToNormalTex(srcCanvas, { strength = 2.6, repeat = [1, 1], aniso = 8 } = {}) {
   const w = srcCanvas.width, h = srcCanvas.height;
   const sData = srcCanvas.getContext("2d").getImageData(0, 0, w, h).data;
@@ -230,6 +240,7 @@ function addGrain(g, w, h, amount = 18, step = 1) {
   g.putImageData(img, 0, 0);
 }
 
+/** 부드러운 원형 방사광 글로우 텍스처 (벽 조명 · 천장 다운라이트 후광용) */
 function makeGlowSpriteTex() {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -246,6 +257,7 @@ function makeGlowSpriteTex() {
   return tex;
 }
 
+/** 영화관 실내 반사용 경량 프로시저럴 환경맵 (PMREM) */
 function buildCinemaEnvMap(renderer) {
   if (!THREE.PMREMGenerator) return null;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -273,7 +285,59 @@ function buildCinemaEnvMap(renderer) {
   return rt;
 }
 
+function loadPbrTex(url, { repeat = [1, 1], color = true, aniso = 8 } = {}) {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  tex.anisotropy = aniso;
+  if (color) tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildChanelTextures(aniso) {
+  const list = [];
+  const reg = (t) => { list.push(t); return t; };
+  const B = "/watchroom/textures/chanel/";
+
+  const carpetMap    = reg(loadPbrTex(B + "crimson_carpet_albedo.jpg",  { repeat: [14, 18], color: true,  aniso }));
+  const carpetNormal = reg(loadPbrTex(B + "crimson_carpet_normal.jpg",  { repeat: [14, 18], color: false, aniso }));
+  const carpetRough  = reg(loadPbrTex(B + "crimson_carpet_rough.jpg",   { repeat: [14, 18], color: false, aniso }));
+
+  const wallMap      = reg(loadPbrTex(B + "vault_concrete_albedo.jpg",  { repeat: [8, 3],   color: true,  aniso }));
+  const wallNormal   = reg(loadPbrTex(B + "vault_concrete_normal.jpg",  { repeat: [8, 3],   color: false, aniso }));
+  const wallRough    = reg(loadPbrTex(B + "vault_concrete_rough.jpg",   { repeat: [8, 3],   color: false, aniso }));
+
+  // 실제 샤넬 마틀라쎄 퀄팅 가죽 (좌석: 딥 옥스블러드 버건디 퀄팅 가죽)
+  const seatMap      = reg(loadPbrTex(B + "quilted_oxblood_albedo.jpg", { repeat: [1.3, 1.3], color: true,  aniso }));
+  const seatNormal   = reg(loadPbrTex(B + "quilted_leather_normal.jpg", { repeat: [1.3, 1.3], color: false, aniso }));
+  const seatRough    = reg(loadPbrTex(B + "quilted_leather_rough.jpg",  { repeat: [1.3, 1.3], color: false, aniso }));
+
+  const ceilMap      = reg(loadPbrTex(B + "vault_concrete_albedo.jpg",  { repeat: [6, 8],   color: true,  aniso }));
+  const ceilNormal   = reg(loadPbrTex(B + "vault_concrete_normal.jpg",  { repeat: [6, 8],   color: false, aniso }));
+
+  // 무대도 사진과 동일한 크림슨 레드 플러시 카펫 마감
+  const stageMap     = reg(loadPbrTex(B + "crimson_carpet_albedo.jpg",  { repeat: [10, 2],  color: true,  aniso }));
+  const stageNormal  = reg(loadPbrTex(B + "crimson_carpet_normal.jpg",  { repeat: [10, 2],  color: false, aniso }));
+  const stageRough   = reg(loadPbrTex(B + "crimson_carpet_rough.jpg",   { repeat: [10, 2],  color: false, aniso }));
+
+  const curtainMap    = reg(loadPbrTex(B + "crimson_canopy_albedo.jpg", { repeat: [2, 2],   color: true,  aniso }));
+  const curtainNormal = reg(loadPbrTex(B + "crimson_canopy_normal.jpg", { repeat: [2, 2],   color: false, aniso }));
+  const curtainRough  = reg(loadPbrTex(B + "crimson_carpet_rough.jpg",  { repeat: [2, 2],   color: false, aniso }));
+
+  return {
+    carpetMap, carpetNormal, carpetRough,
+    wallMap, wallNormal, wallRough,
+    seatMap, seatNormal, seatRough,
+    curtainMap, curtainNormal, curtainRough,
+    ceilMap, ceilNormal,
+    stageMap, stageNormal, stageRough,
+    dispose() { list.forEach((t) => t.dispose()); },
+  };
+}
+
 function buildThemeTextures(pal, aniso) {
+  if (pal && pal.chanel) return buildChanelTextures(aniso);
   const list = [];
   const reg = (t) => { list.push(t); return t; };
   const S = 512;
@@ -460,7 +524,7 @@ function buildThemeTextures(pal, aniso) {
     addGrain(g, R, R, 22, 2);
   }, { repeat: [12, 3.5], color: false, aniso }));
 
-  // ── 3. 실사풍 플러시 벨벳 시네마 좌석 (512px Albedo + Normal + Roughness) ──
+  // ── 3. 실사풍 플러시 벨벳/가죽 시네마 좌석 (512px Albedo + Normal + Roughness) ──
   const seatHCanvas = document.createElement("canvas");
   seatHCanvas.width = seatHCanvas.height = S;
   const seatMap = reg(makeCanvasTex(S, (g) => {
@@ -524,7 +588,7 @@ function buildThemeTextures(pal, aniso) {
     addGrain(g, R, R, 24, 2);
   }, { repeat: [1, 1], color: false, aniso }));
 
-  // ── 4. 실사풍 플리트 벨벳 무대 커튼 (512px Albedo + Normal + Roughness) ──
+  // ── 4. 실사풍 중후한 플리트 벨벳 무대 커튼 (512px Albedo + Normal + Roughness) ──
   const curtHCanvas = document.createElement("canvas");
   curtHCanvas.width = curtHCanvas.height = S;
   const curtainMap = reg(makeCanvasTex(S, (g) => {
@@ -695,7 +759,7 @@ function makeSignPlane(title, sub, { w = 4.6, h = 1.0, bg = "#0c0d10", fg = "#f4
 }
 
 /* ──────────────────────────── 글자 스프라이트 ──────────────────────────── */
-function textSprite(text, { font = "700 30px 'Noto Sans KR', sans-serif", color = "#fff", bg = "rgba(0,0,0,.55)", pad = 14, maxW = 420, lines = 1, scale = 0.0052 } = {}) {
+function textSprite(text, { font = "600 30px sans-serif", color = "#fff", bg = "rgba(0,0,0,.55)", pad = 14, maxW = 420, lines = 1, scale = 0.0052 } = {}) {
   const c = document.createElement("canvas");
   const g = c.getContext("2d");
   g.font = font;
@@ -819,7 +883,7 @@ class Avatar {
     this.root.add(this.speakRing);
     this.speaking = false;
 
-    this.tag = textSprite(this.name, { font: "700 30px 'Noto Sans KR', sans-serif", maxW: 360 });
+    this.tag = textSprite(this.name, { font: "600 30px sans-serif", maxW: 360 });
     this.tag.position.y = 2.08;
     this.root.add(this.tag);
     this.bubble = null; this.bubbleT = 0;
@@ -873,7 +937,7 @@ class Avatar {
 
   say(text) {
     if (this.bubble) { this.root.remove(this.bubble); this.bubble.userData.dispose(); }
-    this.bubble = textSprite(text, { font: "600 28px 'Noto Sans KR', sans-serif", maxW: 380, lines: 3, bg: "rgba(255,255,255,.94)", color: "#141414", scale: 0.0048 });
+    this.bubble = textSprite(text, { font: "500 28px sans-serif", maxW: 380, lines: 3, bg: "rgba(255,255,255,.94)", color: "#141414", scale: 0.0048 });
     this.bubble.position.y = 2.38 + this.bubble.scale.y / 2;
     this.root.add(this.bubble);
     this.bubbleT = 6.5;
@@ -1292,6 +1356,7 @@ export class Theater {
       }
     }
     this._buildSpeakers3D();
+    this._buildChanelArchitecture();
 
     // 스크린 어셈블리 (16:9 ↔ 1.43:1 IMAX GT 실시간 전환 가능하도록 단위 기하 + 스케일 구성)
     this.hole = new THREE.Mesh(
@@ -1895,8 +1960,10 @@ export class Theater {
     setBox(this.trimLeft, trimT, h + fT * 2, 0.46, -w / 2 - fT - trimT / 2, 0, -0.02);
     setBox(this.trimRight, trimT, h + fT * 2, 0.46, w / 2 + fT + trimT / 2, 0, -0.02);
 
-    this.curtMesh.visible = !isImax;
-    this.valanceMesh.visible = !isImax;
+    const isChanel = !!this.pal.chanel;
+    this.curtMesh.visible = !isImax && !isChanel;
+    this.valanceMesh.visible = !isImax && !isChanel;
+    if (this.chanelGroup) this.chanelGroup.visible = isChanel;
 
     this.glow.position.set(0, y - 0.5, z + 6.0);
     if (this.beam) {
@@ -1907,6 +1974,7 @@ export class Theater {
     this.cssObj.position.set(x, y, z);
     this.cssObj.scale.setScalar(w / cssW);
     this.o.screenEl.classList.toggle("is-imax", isImax);
+    this.o.screenEl.classList.toggle("is-chanel", isChanel);
   }
 
   _paintWallPanels() {
@@ -1919,6 +1987,126 @@ export class Theater {
     this.wallPanels.instanceColor.needsUpdate = true;
   }
 
+  /** 샤넬 시네마 전용 3D 건축 (아치형 볼트 천장 · 비대칭 크림슨 삼각 어쿠스틱 캐노피 · 블랙 퀄팅 가죽 웨인스코팅 · 좌측 스포트라이트 리그 · 우측 타공 패널/비상구/소화기) */
+  _buildChanelArchitecture() {
+    const g = new THREE.Group();
+    const B = "/watchroom/textures/chanel/";
+    const aniso = this.maxAniso;
+
+    const vaultAlb = loadPbrTex(B + "vault_concrete_albedo.jpg", { repeat: [6, 8], color: true, aniso });
+    const vaultNrm = loadPbrTex(B + "vault_concrete_normal.jpg", { repeat: [6, 8], color: false, aniso });
+    const vaultRgh = loadPbrTex(B + "vault_concrete_rough.jpg",  { repeat: [6, 8], color: false, aniso });
+    const vaultMat = new THREE.MeshStandardMaterial({
+      map: vaultAlb, normalMap: vaultNrm, normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: vaultRgh, roughness: 0.86, metalness: 0.06, side: THREE.BackSide, envMapIntensity: 0.5,
+    });
+
+    // 1. 아치형 배럴 볼트 천장 (사진 상단의 회색 곡면 아치 천장)
+    const vaultR = 20.0;
+    const vaultLen = ROOM.zMax - ROOM.zMin;
+    const vaultGeo = new THREE.CylinderGeometry(vaultR, vaultR, vaultLen, 36, 1, true, -Math.PI / 2, Math.PI);
+    vaultGeo.rotateZ(Math.PI / 2);
+    vaultGeo.rotateY(Math.PI / 2);
+    const vaultMesh = new THREE.Mesh(vaultGeo, vaultMat);
+    vaultMesh.scale.set(1.0, 0.52, 1.0);
+    vaultMesh.position.set(0, 16.5, (ROOM.zMin + ROOM.zMax) / 2);
+    g.add(vaultMesh);
+
+    // 2. 스크린 위 상징적인 비대칭 크림슨 삼각 어쿠스틱 캐노피 (사진 중앙 상단!)
+    const canAlb = loadPbrTex(B + "crimson_canopy_albedo.jpg", { repeat: [0.16, 0.16], color: true, aniso });
+    const canNrm = loadPbrTex(B + "crimson_canopy_normal.jpg", { repeat: [0.16, 0.16], color: false, aniso });
+    const canopyMat = new THREE.MeshStandardMaterial({
+      map: canAlb, normalMap: canNrm, normalScale: new THREE.Vector2(1.4, 1.4),
+      roughness: 0.84, metalness: 0.04, envMapIntensity: 0.4,
+    });
+    const triShape = new THREE.Shape();
+    triShape.moveTo(-16.2, 0);
+    triShape.lineTo(16.2, 0);
+    triShape.lineTo(4.2, 8.8); // 사진처럼 오른쪽으로 치우친 비대칭 꼭짓점!
+    triShape.closePath();
+    const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 });
+    const triMesh = new THREE.Mesh(triGeo, canopyMat);
+    triMesh.position.set(0, SCREEN_169.y + SCREEN_169.h / 2 + 0.35, SCREEN_169.z - 0.1);
+    g.add(triMesh);
+
+    // 3. 양옆 벽면 하단 샤넬 블랙 마틀라쎄 퀄팅 가죽 웨인스코팅 + 크림슨 하부 몰딩
+    const qBlkAlb = loadPbrTex(B + "quilted_black_albedo.jpg",   { repeat: [12, 2.2], color: true, aniso });
+    const qNrm    = loadPbrTex(B + "quilted_leather_normal.jpg", { repeat: [12, 2.2], color: false, aniso });
+    const qRgh    = loadPbrTex(B + "quilted_leather_rough.jpg",  { repeat: [12, 2.2], color: false, aniso });
+    const qBlkMat = new THREE.MeshStandardMaterial({
+      map: qBlkAlb, normalMap: qNrm, normalScale: new THREE.Vector2(1.6, 1.6),
+      roughnessMap: qRgh, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.85,
+    });
+    const redDadoMat = new THREE.MeshStandardMaterial({ color: 0x6e0b10, roughness: 0.82, metalness: 0.04 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.38, metalness: 0.72, envMapIntensity: 0.9 });
+
+    for (const sx of [-1, 1]) {
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 46), redDadoMat);
+      dado.position.set(sx * (ROOM.xMax - 0.28), 4.2, 2.0);
+      g.add(dado);
+
+      const qWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.4, 38), qBlkMat);
+      qWall.position.set(sx * (ROOM.xMax - 0.26), 8.2, 6.0);
+      g.add(qWall);
+    }
+
+    // 4. 오른쪽 벽: 따뜻한 조명이 비치는 타공 어쿠스틱 패널 + 블랙 스틸 비상구 문 + 빨간 소화기 (사진 우측 디테일!)
+    const perfAlb = loadPbrTex(B + "perf_panel_albedo.jpg", { repeat: [5, 4], color: true, aniso });
+    const perfNrm = loadPbrTex(B + "perf_panel_normal.jpg", { repeat: [5, 4], color: false, aniso });
+    const perfMat = new THREE.MeshStandardMaterial({
+      map: perfAlb, normalMap: perfNrm, normalScale: new THREE.Vector2(1.2, 1.2),
+      roughness: 0.76, metalness: 0.05,
+    });
+    const perfPanel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.6, 14.0), perfMat);
+    perfPanel.position.set(ROOM.xMax - 0.24, 9.5, -10.0);
+    g.add(perfPanel);
+
+    const perfLight = new THREE.PointLight(0xffcf8b, 48, 20, 1.5);
+    perfLight.position.set(ROOM.xMax - 1.6, 12.6, -10.0);
+    g.add(perfLight);
+
+    // 우측 앞쪽 블랙 스틸 비상구 문 + 붉은 비상구 표시등 + 빨간 소화기
+    const exitDoor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.6, 2.2), darkMetal);
+    exitDoor.position.set(ROOM.xMax - 0.24, 2.5, -20.5);
+    g.add(exitDoor);
+    const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.85), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+    exitSign.position.set(ROOM.xMax - 0.32, 5.15, -20.5);
+    g.add(exitSign);
+
+    const extMat = new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.32, metalness: 0.35 });
+    const extBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 14), extMat);
+    extBody.position.set(ROOM.xMax - 0.45, 1.15, -18.5);
+    const extTop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.16, 10), darkMetal);
+    extTop.position.set(ROOM.xMax - 0.45, 1.58, -18.5);
+    g.add(extBody, extTop);
+
+    // 5. 좌측 벽 앞쪽: 무대용 블랙 스포트라이트 리그 4기 (사진 좌측 디테일!)
+    const rigPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 7.5, 10), darkMetal);
+    rigPipe.position.set(ROOM.xMin + 0.55, 11.2, -20.2);
+    g.add(rigPipe);
+    const lensMat = new THREE.MeshBasicMaterial({ color: 0xffe4b3 });
+    for (let i = 0; i < 4; i++) {
+      const sy = 8.4 + i * 1.65;
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.68, 14), darkMetal);
+      can.position.set(ROOM.xMin + 0.95, sy, -20.0);
+      can.rotation.set(0.15, 0, -1.15);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.20, 14), lensMat);
+      lens.position.set(ROOM.xMin + 1.24, sy - 0.14, -19.95);
+      lens.rotation.y = Math.PI / 2;
+      g.add(can, lens);
+    }
+
+    // 6. 샤넬 시네마 전용 스크린 하단 웜 골드 무대 조명
+    const stageWarm = new THREE.PointLight(0xffcb78, 95, 36, 1.35);
+    stageWarm.position.set(0, 4.2, -20.0);
+    g.add(stageWarm);
+
+    g.visible = !!this.pal.chanel;
+    this.scene.add(g);
+    this.chanelGroup = g;
+  }
+
+  /** 43채널 음향 배치와 시각적으로 일치하는 3D 상영관 스피커 캐비닛(측면·후면·천장 Atmos·바닥 서브우퍼) */
   _buildSpeakers3D() {
     const { scene } = this;
     const cabMat = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.62, metalness: 0.35, envMapIntensity: 0.6 });

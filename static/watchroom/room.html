@@ -6,8 +6,6 @@
 <meta name="theme-color" content="#0d0b08">
 <title>온라인 시네마 · FILM ARCHIVE</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111111'/%3E%3Cpath d='M7 25V14a9 9 0 0 1 18 0v11' fill='none' stroke='%23F2F2F2' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/watchroom/room.css">
 <script type="importmap">
@@ -46,7 +44,7 @@
     <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">스타일</button>
     <button id="btnInvite" class="chip" title="초대 링크 복사">초대</button>
     <button id="btnSettings" class="chip" title="설정" aria-label="설정">설정</button>
-    <button id="btnFull" class="chip" title="전체 화면" aria-label="전체 화면">전체화면</button>
+    <button id="btnFull" class="ib" title="전체 화면" aria-label="전체 화면">⛶</button>
   </header>
 
   <div id="subs" aria-live="off"></div>
@@ -91,7 +89,7 @@
     <button id="pCC" class="chip" title="자막 켜기/끄기 (유튜브 자막 포함)">CC</button>
     <button id="pLights" class="chip" title="재생 중 극장 불 끄기" aria-label="재생 중 극장 불 끄기" aria-pressed="false">조명</button>
     <button id="pOpen" class="chip gold" title="영상 · 자막 열기">영상 열기</button>
-    <button id="pFocus" class="chip" title="화면 맞추기 (F)" aria-label="화면 맞추기">화면맞춤</button>
+    <button id="pFocus" class="ib" title="화면 맞추기 (F)" aria-label="화면 맞추기">◱</button>
   </footer>
 
   <div id="joy" aria-hidden="true"><div class="knob"></div></div>
@@ -183,7 +181,7 @@
   </div>
 </dialog>
 
-<!-- 시네마 음향 설정 -->
+<!-- 시네마 음향 설정 (cinemaplay 스타일) -->
 <dialog id="audioDlg" class="audio-dlg">
   <form method="dialog" class="dhead">
     <h2>시네마 음향 설정</h2>
@@ -192,15 +190,15 @@
 
   <div class="au-wrap">
     <p id="aEmbedNote" class="au-notice" hidden>
-      유튜브 영상은 브라우저 보안 정책으로 인해 직접 오디오 그래프 라우팅이 제한됩니다.
+      유튜브 영상은 브라우저 iframe 보안 정책으로 직접 오디오 그래프 라우팅이 제한됩니다.
       <b>내 파일(mp4·mkv) · 직링크 · 실시간 스트리밍</b> 재생 시 서라운드·6밴드 EQ·리버브가 실시간 적용되며,
-      아래 <b>돌비 애트모스 체험 · 스피커 테스트 · 관객 환호(C) · 룸 톤</b>은 언제든 사용할 수 있습니다.
+      아래 <b>돌비 애트모스 언폴드 · 스피커 테스트 · 관객 환호(C) · 룸 톤</b>은 언제든 체험할 수 있습니다.
     </p>
 
     <div class="au-master-card">
       <div>
         <b>시네마 음향 프로세싱</b>
-        <span>멀티채널 공간 음향, 저음 관리 및 EQ 보정</span>
+        <span>멀티채널 공간 음향 · 저음 관리 · 6밴드 EQ</span>
       </div>
       <label class="au-switch"><input type="checkbox" id="aEnabled" checked><i></i></label>
     </div>
@@ -213,31 +211,31 @@
     <p id="aTagline" class="au-tagline"></p>
 
     <div id="aGrandBadge" class="au-grand" hidden>
-      <div class="au-grand-hd">대형 상영관 음향 DSP 특성</div>
+      <div class="au-grand-hd">900석 대형 상영관 전용 DSP</div>
       <div class="au-grand-grid">
-        <div><b>+6.0 dB (80 Hz)</b><span>전면 혼 서브우퍼</span></div>
-        <div><b>10.8 kHz 저역 통과</b><span>12 dB/oct 공기 감쇠</span></div>
-        <div><b>2.8초 잔향 (RT60)</b><span>35 ms 후면 벽 반사</span></div>
-        <div><b>잔향 35% / 직접음 65%</b><span>관객 소음 없음</span></div>
+        <div><b>+6.0 dB @ 80 Hz</b><span>스크린 혼 서브우퍼</span></div>
+        <div><b>10.8 kHz LPF</b><span>12 dB/oct 공기 감쇠</span></div>
+        <div><b>2.8초 RT60</b><span>35 ms 후벽 반사</span></div>
+        <div><b>잔향 35% / 원음 65%</b><span>순수 홀 음향</span></div>
       </div>
     </div>
 
     <div class="au-unfold">
       <div class="au-unfold-top">
         <div>
-          <b>돌비 애트모스 7.1 공간 확장 체험</b>
-          <span>중앙 점음원 → 전면 스크린 → 벽면 반사 → 천장 레이어 → 7.1 전체 확장</span>
+          <b>돌비 애트모스 7.1 "언폴드"</b>
+          <span>전면 집중 → 스크린 LCR → 벽면 반사 → 천장 높이 → 7.1 서브우퍼</span>
         </div>
-        <button type="button" id="aUnfoldBtn" class="au-unfold-btn">체험 재생</button>
+        <button type="button" id="aUnfoldBtn" class="au-unfold-btn">언폴드 시연</button>
       </div>
       <div id="aUnfoldBox" class="au-unfold-prog" hidden>
         <div class="au-unfold-meta"><span id="aUnfoldLabel"></span><b id="aUnfoldPct">0%</b></div>
         <div class="au-bar"><i id="aUnfoldBar" style="width:0%"></i></div>
         <div class="au-phases" id="aUnfoldPhases">
-          <span data-ph="1">1. 점음원</span>
-          <span data-ph="2">2. 전면 3채널</span>
-          <span data-ph="3">3. 벽면 반사</span>
-          <span data-ph="4">4. 천장 높이</span>
+          <span data-ph="1">1. 전면</span>
+          <span data-ph="2">2. LCR</span>
+          <span data-ph="3">3. 벽면</span>
+          <span data-ph="4">4. 천장</span>
           <span data-ph="5">5. 7.1 저음</span>
         </div>
       </div>
@@ -255,57 +253,57 @@
     </div>
     <div class="au-row">
       <div class="au-lbl">
-        <b>가상 서라운드</b>
-        <span>HRTF 공간 음향으로 스테레오를 전면·서라운드·천장·서브우퍼 채널로 확장합니다.</span>
+        <b>가상 서라운드 (HRTF)</b>
+        <span>스테레오를 전면 · 측면 · 천장 · 서브우퍼 채널로 입체 공간화합니다.</span>
       </div>
       <label class="au-switch"><input type="checkbox" id="aVirtual" checked><i></i></label>
     </div>
     <div class="au-row">
       <div class="au-lbl">
         <b id="aSurroundLbl">서라운드 강도 (85%)</b>
-        <span>상영관 좌우 폭, 공간 분리도 및 후면 음장 에너지를 조절합니다.</span>
+        <span>상영관 음장 폭과 후면 서라운드 에너지를 조절합니다.</span>
       </div>
       <input type="range" id="aSurround" class="au-range" min="0" max="1.5" step="0.05" value="0.85">
     </div>
     <div class="au-row">
       <div class="au-lbl">
         <b id="aReflLbl">상영관 벽면 반사음 (65%)</b>
-        <span>벽과 천장을 감싸는 물리적 초기 반사 지연을 자연스럽게 구현합니다.</span>
+        <span>벽면과 천장의 물리적 초기 반사음을 자연스럽게 감싸 줍니다.</span>
       </div>
       <input type="range" id="aReflections" class="au-range" min="0" max="1.5" step="0.05" value="0.65">
     </div>
     <div class="au-row">
       <div class="au-lbl">
-        <b id="aBassLbl">시네마 저음 타격감 (60%)</b>
-        <span>대사가 뭉개지지 않도록 80 Hz 크로스오버로 서브베이스를 제어합니다.</span>
+        <b id="aBassLbl">시네마 저음 임팩트 (60%)</b>
+        <span>대사 왜곡 없이 80 Hz 크로스오버 서브우퍼 저음을 보강합니다.</span>
       </div>
       <input type="range" id="aBass" class="au-range" min="0" max="1.5" step="0.05" value="0.6">
     </div>
     <div class="au-row">
       <div class="au-lbl">
-        <b id="aDlgLbl">대사 및 중음역 (65%)</b>
-        <span>3단계 매트릭스: 140 Hz 정리, 380 Hz 웅웅거림 제거, 2.4 kHz·4.5 kHz 발음 명료도 강화.</span>
+        <b id="aDlgLbl">대사 및 중음역 명료도 (65%)</b>
+        <span>3단계 매트릭스: 140 Hz 정리 · 380 Hz 먹먹함 제거 · 2.4 kHz 대사 강조 · 4.5 kHz 자음 선명도</span>
       </div>
       <input type="range" id="aDialogue" class="au-range" min="0" max="1.5" step="0.05" value="0.65">
     </div>
     <div class="au-row">
       <div class="au-lbl">
-        <b id="aTrebLbl">고음 및 공기감 (50%)</b>
-        <span>공기 중 고역 감쇠, 벽면 흡음 및 극장 X-커브 롤오프를 조절합니다.</span>
+        <b id="aTrebLbl">고음역 및 공기감 (50%)</b>
+        <span>공기 감쇠 · 벽면 흡음 · 시네마 X-커브 고역 롤오프를 조절합니다.</span>
       </div>
       <input type="range" id="aTreble" class="au-range" min="0" max="1.5" step="0.05" value="0.5">
     </div>
     <div class="au-row">
       <div class="au-lbl">
-        <b>상영관 공간 잔향</b>
-        <span>대형 상영관(2.8초 RT60)의 음향 임펄스 감쇠를 모델링합니다.</span>
+        <b>상영관 홀 잔향</b>
+        <span>대형 상영관 홀 잔향 특성(2.8초 RT60)을 반영한 컨볼루션 리버브</span>
       </div>
       <input type="range" id="aReverb" class="au-range" min="0" max="0.5" step="0.01" value="0.16">
     </div>
     <div class="au-row">
       <div class="au-lbl">
-        <b>극장 실내 룸 톤</b>
-        <span>영화관 특유의 은은한 공기음을 더하며, 영화 재생 시 자동으로 줄어듭니다.</span>
+        <b>상영관 룸 톤 (공기음)</b>
+        <span>미세한 상영관 공간음으로, 영화 재생 중에는 자동으로 낮아집니다.</span>
       </div>
       <label class="au-switch"><input type="checkbox" id="aAmbience" checked><i></i></label>
     </div>
@@ -314,47 +312,47 @@
       <div class="au-row-top">
         <div class="au-lbl">
           <b id="aCheerLbl">관객 환호성 음량 (100%)</b>
-          <span>상영관 내 환호 및 박수 효과음 크기입니다. (단축키 C)</span>
+          <span>상영관에서 C 키를 누르면 관객 박수·환호 효과가 재생됩니다.</span>
         </div>
         <input type="range" id="aCheerVol" class="au-range" min="0.2" max="2.0" step="0.05" value="1.0">
       </div>
       <div class="au-cheer-btns">
         <button type="button" id="aCheerUp" class="au-pill-red">+ 음량 (100%)</button>
         <button type="button" id="aCheerDown" class="au-pill-dim">- 음량</button>
-        <button type="button" id="aCheerTest" class="au-pill-dim" style="margin-left:auto">환호 테스트 (C)</button>
+        <button type="button" id="aCheerTest" class="au-pill-dim" style="margin-left:auto">환호성 테스트 (C)</button>
       </div>
     </div>
 
     <div class="au-eq-wrap">
       <button type="button" id="aEqToggle" class="au-eq-btn" aria-expanded="false">
-        <span>세부 시네마 EQ (6밴드 파라메트릭)</span>
+        <span>고급 시네마 EQ (6밴드 파라메트릭)</span>
         <i id="aEqChev">▾</i>
       </button>
       <div id="aEqBody" class="au-eq-body" hidden>
         <div class="au-eq-hd">
-          <span>EQ 곡선 조절</span>
-          <button type="button" id="aEqFlat" class="au-link">평탄화 (0 dB)</button>
+          <span>EQ 커브 세부 조절</span>
+          <button type="button" id="aEqFlat" class="au-link">플랫 초기화 (0 dB)</button>
         </div>
         <div class="au-row compact"><div class="au-lbl"><b id="aEqSubL">초저음 (50 Hz) +2.0 dB</b></div><input type="range" id="aEqSub" class="au-range" min="-6" max="8" step="0.5" value="2"></div>
         <div class="au-row compact"><div class="au-lbl"><b id="aEqBassL">저음 (130 Hz) +1.0 dB</b></div><input type="range" id="aEqBass" class="au-range" min="-6" max="6" step="0.5" value="1"></div>
-        <div class="au-row compact"><div class="au-lbl"><b id="aEqLowMidL">중저음 (420 Hz) -0.8 dB</b><span>상영관 특유의 답답한 공명음을 줄입니다.</span></div><input type="range" id="aEqLowMid" class="au-range" min="-6" max="6" step="0.5" value="-0.8"></div>
-        <div class="au-row compact"><div class="au-lbl"><b id="aEqPresL">명료도 (2.5 kHz) +2.6 dB</b><span>대사 전달력과 자음 발음을 또렷하게 합니다.</span></div><input type="range" id="aEqPres" class="au-range" min="-6" max="8" step="0.5" value="2.6"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqLowMidL">중저음 (420 Hz) -0.8 dB</b><span>상영관 특유의 먹먹한 공명을 줄입니다.</span></div><input type="range" id="aEqLowMid" class="au-range" min="-6" max="6" step="0.5" value="-0.8"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqPresL">프레즌스 (2.5 kHz) +2.6 dB</b><span>대사 전달력과 자음 명료도를 높입니다.</span></div><input type="range" id="aEqPres" class="au-range" min="-6" max="8" step="0.5" value="2.6"></div>
         <div class="au-row compact"><div class="au-lbl"><b id="aEqHighMidL">중고음 (5.0 kHz) +1.2 dB</b></div><input type="range" id="aEqHighMid" class="au-range" min="-6" max="6" step="0.5" value="1.2"></div>
-        <div class="au-row compact"><div class="au-lbl"><b id="aEqTrebL">고음 / X-커브 (9.5 kHz) -1.2 dB</b><span>디지털 치찰음을 줄이는 부드러운 고역 롤오프입니다.</span></div><input type="range" id="aEqTreb" class="au-range" min="-6" max="6" step="0.5" value="-1.2"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqTrebL">고음 / X-커브 (9.5 kHz) -1.2 dB</b><span>디지털 치찰음을 부드럽게 다듬습니다.</span></div><input type="range" id="aEqTreb" class="au-range" min="-6" max="6" step="0.5" value="-1.2"></div>
       </div>
     </div>
 
     <div class="au-div"></div>
 
     <div class="au-row">
-      <div class="au-lbl"><b>출력 라우팅</b></div>
-      <div class="au-seg" id="aRouteSeg" role="radiogroup" aria-label="출력 라우팅">
+      <div class="au-lbl"><b>하드웨어 출력 라우팅</b></div>
+      <div class="au-seg" id="aRouteSeg" role="radiogroup" aria-label="하드웨어 출력 라우팅">
         <button type="button" data-route="virtual" aria-pressed="true">가상 HRTF</button>
         <button type="button" data-route="stereo" aria-pressed="false">스테레오 직결</button>
         <button type="button" data-route="discrete" aria-pressed="false" id="aRouteDisc">기기 5.1/7.1</button>
       </div>
     </div>
-    <p id="aHwInfo" class="au-hw-info">하드웨어 출력: 2채널 (스테레오 이어폰·스피커)</p>
+    <p id="aHwInfo" class="au-hw-info">하드웨어 출력: 2채널 (스테레오 헤드폰 · 스피커)</p>
 
     <div class="au-sec-hd" style="margin-top:10px">
       <span>상영관 스피커 배치도</span>
@@ -376,7 +374,7 @@
       <svg id="aSpeakerSvg" viewBox="-22 -27 44 58" aria-label="상영관 스피커 배치도"></svg>
     </div>
     <p id="aMapNote" class="au-map-note">
-      현재 위치 기준으로 음향 시점이 맞춰져 있습니다. 스크린 뒤 전면(흰색) · 벽면 서라운드(회색) · 천장 레이어(파랑) · 바닥 서브우퍼(주황). 재생 시 43개 가상 스피커가 모두 동작하며, 각 점을 누르면 해당 위치의 3D 공간 사운드를 개별 테스트할 수 있습니다.
+      현재 위치 기준으로 청취 시점이 맞춰져 있습니다. 스크린 뒤 전면 채널(흰색) · 벽면 서라운드(회색) · 천장 높이 채널(파란색) · 바닥 서브우퍼(주황색). 각 스피커 점을 누르면 해당 위치에서 HRTF 공간 테스트음이 재생됩니다.
     </p>
   </div>
 </dialog>
