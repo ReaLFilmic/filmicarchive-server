@@ -602,6 +602,7 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
   html[data-mode="dark"] .sugg .sg{color:var(--cream)}
   html[data-mode="dark"] .sugg .sgf{background:#262622}
   html[data-mode="dark"] .sugg .sgm span{color:#8D8C7C}
+  .sugg .sgl{font-size:11px;font-weight:600;color:#8D8C7C;padding:7px 9px 3px;letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -619,7 +620,7 @@ html[data-mode="light"] .impfind input{border-color:#CFCDB8}
         <input type="text" id="q" autocomplete="off" aria-label="영화 · 감독 · 배우 검색">
         <button class="gbtn" id="qgo" aria-label="검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
       </div>
-      <div class="sugg" id="qsugg" role="listbox" aria-label="인물 추천" hidden></div>
+      <div class="sugg" id="qsugg" role="listbox" aria-label="검색 추천" hidden></div>
     </div>
 
     <div class="topright">
@@ -21644,18 +21645,70 @@ function film(id) { return FILM_BY_ID[id]; }
     clearTimeout(sg.timer);
   }
 
+  /* 서재에 있는 영화 중 앞글자가 맞는 것 — 즉시 나옵니다. */
+  function localMovies(nq) {
+    var out = [];
+    (APP.library || []).forEach(function (f) {
+      var hit = nameHit(nq, [f.ko, f.en]);
+      if (!hit) return;
+      var m = APP.media[f.id];
+      out.push({ kind: "m", id: f.tmdbId || (m && m.tmdbId) || null, libId: f.id, name: f.ko,
+                 en: f.en || "", year: f.year || "", img: (m && m.poster) || null, hit: hit, src: "lib" });
+    });
+    out.sort(function (x, y) { return y.hit - x.hit; });
+    return out.slice(0, 3);
+  }
+
+  /* 서재의 영화를 먼저, 그 뒤에 TMDB 결과(관련도 순). 같은 작품은 하나로. */
+  function mergeMovies(local, tm) {
+    var seen = {}, out = [];
+    function key(o) { return o.id ? "t" + o.id : "n" + normP(o.name) + o.year; }
+    local.forEach(function (o) { seen[key(o)] = o; out.push(o); });
+    tm.slice(0, 8).forEach(function (h) {
+      var o = { kind: "m", id: h.id, libId: null, name: h.title || h.original_title || "",
+                en: h.original_title || "", year: String(h.release_date || "").slice(0, 4),
+                img: h.poster_path ? IMG + "w92" + h.poster_path : null, src: "tmdb" };
+      if (!o.name) return;
+      var k = key(o);
+      if (seen[k]) { if (!seen[k].img && o.img) seen[k].img = o.img; return; }
+      seen[k] = o; out.push(o);
+    });
+    return out.slice(0, 5);
+  }
+
+  /* 인물이 먼저, 영화가 그 아래. 영화가 있으면 인물은 5명까지만 보여 목록이 길어지지 않게 합니다. */
+  function buildItems(nq, tmP, tmM) {
+    var ppl = mergeSugg(nq, localPeople(nq), tmP);
+    var mov = mergeMovies(localMovies(nq), tmM);
+    return mov.length ? ppl.slice(0, 5).concat(mov) : ppl;
+  }
+
   function paintSugg(items) {
     var box = $("qsugg");
     sg.items = items; sg.at = -1;
     if (!items.length || document.activeElement !== $("q")) { box.hidden = true; return; }
-    box.innerHTML = items.map(function (o, i) {
-      var sub = [SG_DEPT[o.dep] || o.dep || "",
-                 o.en && o.en !== o.name ? o.en : "", o.known].filter(Boolean).join(" · ");
-      return '<button type="button" class="sg" role="option" aria-selected="false" data-i="' + i + '">' +
-        (o.photo ? '<img class="sgf" alt="" loading="lazy" src="' + IMG + "w92" + o.photo + '">'
-                 : '<span class="sgf"></span>') +
+    var hasM = items.some(function (o) { return o.kind === "m"; });
+    var hasP = items.some(function (o) { return o.kind !== "m"; });
+    var html = "", last = "";
+    items.forEach(function (o, i) {
+      var isM = o.kind === "m", sub, img;
+      if (hasM && hasP) {
+        var g = isM ? "영화" : "인물";
+        if (g !== last) { html += '<div class="sgl">' + g + "</div>"; last = g; }
+      }
+      if (isM) {
+        sub = [o.en && o.en !== o.name ? o.en : "", o.year || ""].filter(Boolean).join(" · ");
+        img = o.img;
+      } else {
+        sub = [SG_DEPT[o.dep] || o.dep || "",
+               o.en && o.en !== o.name ? o.en : "", o.known].filter(Boolean).join(" · ");
+        img = o.photo ? IMG + "w92" + o.photo : null;
+      }
+      html += '<button type="button" class="sg" role="option" aria-selected="false" data-i="' + i + '">' +
+        (img ? '<img class="sgf" alt="" loading="lazy" src="' + qesc(img) + '">' : '<span class="sgf"></span>') +
         '<span class="sgm"><b>' + qesc(o.name) + "</b><span>" + qesc(sub) + "</span></span></button>";
-    }).join("");
+    });
+    box.innerHTML = html;
     box.hidden = false;
   }
 
@@ -21675,6 +21728,10 @@ function film(id) { return FILM_BY_ID[id]; }
     hideSugg();
     $("q").value = o.name;
     $("q").blur();
+    if (o.kind === "m") {                       // 영화는 상세 화면으로 (서재에 없으면 담지 않고 보여만 줍니다)
+      if (o.id) openFromSearch(o.id); else APP.openRecord(o.libId);
+      return;
+    }
     APP.openPerson(o.name, { id: o.id, dep: o.dep, photo: o.photo, names: o.names,
                              role: o.dep === "Directing" ? "dir" : "cast" });
   }
@@ -21683,17 +21740,22 @@ function film(id) { return FILM_BY_ID[id]; }
     var q = $("q").value.trim();
     clearTimeout(sg.timer);
     if (!q) { hideSugg(); return; }
-    var mine = ++sg.seq, nq = normP(q);
+    var mine = ++sg.seq, nq = normP(q), ck = q.toLowerCase();
     if (!nq) { hideSugg(); return; }
-    paintSugg(mergeSugg(nq, localPeople(nq), sg.cache[nq] || []));      // 즉시
+    var c = sg.cache[ck] || { p: [], m: [] };
+    paintSugg(buildItems(nq, c.p, c.m));                                  // 즉시
     var key = ($("key").value || "").replace(/\s+/g, "");
-    if (key.length < 20 || q.length < 2 || sg.cache[nq]) return;
+    if (key.length < 20 || q.length < 2 || sg.cache[ck]) return;
+    var a = auth(key);
     sg.timer = setTimeout(function () {
-      personSearchList(q, auth(key)).then(function (list) {
-        sg.cache[nq] = list;
-        if (mine !== sg.seq) return;                                     // 그새 더 입력했으면 버립니다
-        paintSugg(mergeSugg(nq, localPeople(nq), list));
-      }).catch(function () {});
+      Promise.all([
+        personSearchList(q, a).catch(function () { return []; }),
+        searchTitles(q, a).then(function (r) { return r.list || []; }).catch(function () { return []; })
+      ]).then(function (x) {
+        sg.cache[ck] = { p: x[0], m: x[1] };
+        if (mine !== sg.seq) return;                                      // 그새 더 입력했으면 버립니다
+        paintSugg(buildItems(nq, x[0], x[1]));
+      });
     }, 220);
   }
 
