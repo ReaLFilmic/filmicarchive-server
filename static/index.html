@@ -6345,8 +6345,18 @@ window.addEventListener("message", function (e) {
   html[data-mode="light"] .stars .clr{color:#8B8B8B}
   html[data-mode="light"] .stars .clr:hover{color:#2E2E2E;background:none}
   html[data-mode="light"] .stars button:hover{background:none}
-  .rated h3{font-size:15px;font-weight:600;margin:0 0 16px;color:var(--paper)}
+  .rhead{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:0 0 16px}
+  .rated h3{font-size:15px;font-weight:600;margin:0;color:var(--paper)}
   .rated h3 em{font-style:normal;font-weight:400;color:var(--dim);font-size:12.5px;margin-left:7px}
+  .rsort{display:flex;gap:6px;flex-wrap:wrap}
+  .rsort button{font-family:var(--sans);font-size:12px;font-weight:500;padding:5px 11px;border-radius:4px;
+    border:1px solid var(--edge);background:transparent;color:var(--mut);cursor:pointer;
+    transition:background .14s,border-color .14s,color .14s}
+  .rsort button:hover{background:#222222;border-color:#4A4A4A;color:var(--paper)}
+  .rsort button[aria-pressed="true"]{background:var(--lamp);border-color:var(--lamp);color:#111111;font-weight:700}
+  html[data-mode="light"] .rsort button{border-color:#DADADA;color:#555555}
+  html[data-mode="light"] .rsort button:hover{background:#EFEFEF;border-color:#B8B8B8;color:#111111}
+  html[data-mode="light"] .rsort button[aria-pressed="true"]{background:#161616;border-color:#161616;color:#FFFFFF}
   .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:20px 14px}
   .rcard{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font-family:inherit;display:block;min-width:0}
   .rcard .poster{box-shadow:0 2px 10px rgba(0,0,0,.35);transition:transform .15s}
@@ -6945,6 +6955,12 @@ window.addEventListener("message", function (e) {
   var rec = APP.records;              // 부모 창과 공유합니다
   var cur = FILMS[0] || null;
    var listMode = true;      // 처음에는 평가한 영화 목록을 보여줍니다
+  var ratedSort = (function(){
+    try {
+      var v = window.localStorage.getItem("record-rated-sort");
+      return (v === "score" || v === "recent" || v === "year") ? v : "recent";
+    } catch (e) { return "recent"; }
+  })();
   var hover = 0;
   var backTo = null;               // 필모그래피에서 돌아갈 작품
   var $ = function(id){ return document.getElementById(id); };
@@ -7193,17 +7209,52 @@ window.addEventListener("message", function (e) {
     $("detail").innerHTML = "";
     var list = LIB.filter(function(f){ var r = APP.records[f.id]; return r && Number(r.score) > 0; });
     list.sort(function(a,b){
-      var ra = APP.records[a.id], rb = APP.records[b.id];
-      var x = String(rb.at||""), y = String(ra.at||"");
-      return x < y ? -1 : x > y ? 1 : Number(rb.score) - Number(ra.score);
+      var ra = APP.records[a.id] || {}, rb = APP.records[b.id] || {};
+      var sa = Number(ra.score) || 0, sb = Number(rb.score) || 0;
+      var ta = String(ra.at || ""), tb = String(rb.at || "");
+      var ya = parseInt(a.year, 10) || 0, yb = parseInt(b.year, 10) || 0;
+      if (ratedSort === "score") {
+        if (sb !== sa) return sb - sa;
+        if (tb !== ta) return tb < ta ? -1 : 1;
+        return yb - ya;
+      }
+      if (ratedSort === "year") {
+        if (yb !== ya) return yb - ya;
+        if (sb !== sa) return sb - sa;
+        return tb < ta ? -1 : tb > ta ? 1 : 0;
+      }
+      if (tb !== ta) return tb < ta ? -1 : 1;
+      if (sb !== sa) return sb - sa;
+      return yb - ya;
     });
-    box.innerHTML = '<h3>평가한 영화<em>'+list.length+'편</em></h3>' + (list.length
+    var sortBtns = [
+      { k: "score",  label: "별점 순" },
+      { k: "recent", label: "최근 매긴 순" },
+      { k: "year",   label: "연도순" }
+    ].map(function(o){
+      return '<button type="button" data-rsort="'+o.k+'" aria-pressed="'+(ratedSort===o.k)+'">'+o.label+'</button>';
+    }).join("");
+    box.innerHTML =
+      '<div class="rhead"><h3>평가한 영화<em>'+list.length+'편</em></h3>' +
+        (list.length ? '<div class="rsort" role="group" aria-label="정렬 기준">'+sortBtns+'</div>' : '') +
+      '</div>' + (list.length
       ? '<div class="rgrid">'+list.map(function(f){
           return '<button class="rcard" data-rid="'+f.id+'" aria-label="'+f.ko+' 상세 열기">'+
             '<div class="poster">'+coverHTML(f,{titleSize:"13px",subSize:"9px",yearSize:"9px"})+'</div>'+
-            '<span class="rt">'+f.ko+'</span><span class="rs">★ '+Number(APP.records[f.id].score).toFixed(1)+'</span></button>';
+            '<span class="rt">'+f.ko+'</span><span class="rs">★ '+Number(APP.records[f.id].score).toFixed(1)+
+            (ratedSort === "year" && f.year ? ' · '+f.year : '')+'</span></button>';
         }).join("")+'</div>'
       : '<div class="emptybox"><b>아직 별점을 매긴 영화가 없습니다</b>평가 탭에서 별점을 매기면 여기에 쌓입니다.</div>');
+    Array.prototype.forEach.call(box.querySelectorAll("[data-rsort]"), function(b){
+      b.addEventListener("click", function(){
+        var next = b.getAttribute("data-rsort");
+        if (!next || next === ratedSort) return;
+        ratedSort = next;
+        try { window.localStorage.setItem("record-rated-sort", ratedSort); } catch(e){}
+        renderRated();
+        say(b.textContent + "으로 정렬했습니다.");
+      });
+    });
     Array.prototype.forEach.call(box.querySelectorAll("[data-rid]"), function(b){
       b.addEventListener("click", function(){
         var f = LIB.filter(function(x){ return x.id === b.dataset.rid; })[0];
