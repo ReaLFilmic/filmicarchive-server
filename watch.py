@@ -1,0 +1,788 @@
+# watch.py — 온라인 시네마(같이 보기) 방 서버
+#
+# 한 줄 요약
+#   방을 만들면 3D 극장이 열리고, 들어온 사람들이 좌석에 앉아 같은 영상을 같은 순간에 봅니다.
+#   이 파일은 "방" 의 상태(누가 어디 앉았는지, 지금 몇 초를 재생 중인지, 자막, 채팅)를 들고 있다가
+#   방 안의 모든 사람에게 전달하는 일만 합니다. 영상 파일 자체는 서버를 지나가지 않습니다.
+#
+# 통신 방식
+#   서버 → 브라우저 : SSE (EventSource).  GET  /api/watch/<방>/events?mid=…
+#   브라우저 → 서버 : 일반 POST.          POST /api/watch/<방>/act
+#   WebSocket 을 쓰지 않은 이유 — 새 라이브러리 없이 Flask 만으로 돌아가서 배포할 때 걸릴 게 없습니다.
+#
+# 주의 (배포)
+#   방 상태는 이 프로세스의 메모리에 있습니다. 그래서 gunicorn 일꾼(worker)이 반드시 1개여야 하고,
+#   SSE 연결이 일꾼을 붙잡으므로 스레드가 많아야 합니다 → 같은 폴더의 gunicorn.conf.py 가 그렇게 설정합니다.
+#   서버가 재시작되면 방은 사라집니다(DB 에 저장하지 않습니다).
+
+import json
+import queue
+import re
+import secrets
+import threading
+import time
+from urllib.parse import urlparse
+
+from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
+
+bp = Blueprint("watch", __name__)
+
+# ── 극장 규격 (클라이언트 theater.js 의 좌석 배치와 같아야 합니다) ──
+SEAT_ROWS = 6
+SEAT_COLS = 12
+SEAT_COUNT = SEAT_ROWS * SEAT_COLS
+
+THEMES = ("classic", "noir", "midnight")
+CONTROLS = ("all", "host")
+EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
+AVATAR_COLORS = 10
+
+MAX_ROOMS = 300
+MAX_ROOMS_PER_IP = 5
+DEFAULT_MAX_PEOPLE = 30
+GRACE_SECONDS = 20          # 연결이 끊겨도 이 시간 안에 돌아오면 자리를 지켜 줍니다
+EMPTY_ROOM_TTL = 600        # 아무도 없는 방은 10분 뒤에 지웁니다
+CHAT_KEEP = 60
+SUB_MAX_CUES = 30000
+SUB_MAX_BYTES = 3_000_000
+CODE_RE = re.compile(r"^[a-z0-9]{4,12}$")
+YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+CTRL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f<>]")
+# 자막 대사는 줄바꿈(\n)과 부등호를 그대로 둡니다. 화면에 그릴 때 글자로만 그리기 때문에 안전합니다.
+CUE_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+LOCK = threading.RLock()
+ROOMS = {}          # 방 코드 → Room
+_gc_started = False
+
+
+# ──────────────────────────── 데이터 ────────────────────────────
+
+class Member:
+    def __init__(self, name, color, cid, ip):
+        self.mid = secrets.token_hex(16)       # 비밀 번호표. 본인만 압니다
+        self.uid = secrets.token_hex(3)        # 다른 사람에게 보이는 번호
+        self.name = name
+        self.color = color
+        self.cid = cid
+        self.ip = ip
+        self.x, self.z, self.ry, self.hp = 0.0, 7.6, 0.0, 0.0   # ry 0 = 화면(앞쪽) 보기
+        self.seat = -1
+        self.queues = []                        # 열려 있는 SSE 연결들
+        self.joined = time.time()
+        self.last_seen = time.time()
+        self.buckets = {}
+
+    def public(self, room):
+        return {
+            "uid": self.uid, "name": self.name, "color": self.color,
+            "x": round(self.x, 2), "z": round(self.z, 2),
+            "ry": round(self.ry, 2), "hp": round(self.hp, 2),
+            "seat": self.seat, "host": room.host_mid == self.mid,
+        }
+
+
+class Room:
+    def __init__(self, code, title, public, control, theme, max_people, ip):
+        self.code = code
+        self.title = title
+        self.public = public
+        self.control = control
+        self.theme = theme
+        self.max = max_people
+        self.ip = ip
+        self.host_key = secrets.token_hex(12)   # 만든 사람만 가진 열쇠(새로고침해도 방장 복귀)
+        self.host_mid = None
+        self.created = time.time()
+        self.empty_since = time.time()
+        self.members = {}                       # mid → Member
+        self.banned = set()                     # 강퇴된 cid
+        self.media = None
+        self.media_v = 0
+        self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
+        self.sub = None                         # {"name","v","by","offset","cues"}
+        self.sub_v = 0
+        self.chat = []
+
+    # 사람 목록을 uid 로 찾기
+    def by_uid(self, uid):
+        for m in self.members.values():
+            if m.uid == uid:
+                return m
+        return None
+
+    def seat_map(self):
+        return {m.seat: m.uid for m in self.members.values() if m.seat >= 0}
+
+    def host_uid(self):
+        h = self.members.get(self.host_mid)
+        return h.uid if h else None
+
+
+# ──────────────────────────── 도우미 ────────────────────────────
+
+def _now():
+    return time.time()
+
+
+def _clean(s, n):
+    s = CTRL_CHARS.sub("", str(s or ""))
+    return re.sub(r"\s+", " ", s).strip()[:n]
+
+
+def _ip():
+    # Render 같은 프록시 뒤에서는 실제 접속자 주소가 X-Forwarded-For 첫 칸에 있습니다.
+    fwd = request.headers.get("X-Forwarded-For", "")
+    return (fwd.split(",")[0].strip() or request.remote_addr or "?")[:64]
+
+
+def _num(v, lo, hi, default=0.0):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    if f != f or f in (float("inf"), float("-inf")):
+        return default
+    return max(lo, min(hi, f))
+
+
+def _allow(m, key, per_sec, burst):
+    """아주 단순한 토큰 통. 한 사람이 요청을 쏟아붓는 것을 막습니다."""
+    t = time.monotonic()
+    last, tok = m.buckets.get(key, (t, burst))
+    tok = min(burst, tok + (t - last) * per_sec)
+    if tok < 1:
+        m.buckets[key] = (t, tok)
+        return False
+    m.buckets[key] = (t, tok - 1)
+    return True
+
+
+def _expected(room, at=None):
+    """지금(또는 at) 시점에 재생 위치가 몇 초여야 하는지."""
+    p = room.play
+    at = _now() if at is None else at
+    if not p["playing"]:
+        return p["pos"]
+    return p["pos"] + (at - p["ref"]) * p["rate"]
+
+
+def _sse(event, data):
+    return "event: %s\ndata: %s\n\n" % (
+        event, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
+def _broadcast(room, event, data, skip_mid=None):
+    msg = _sse(event, data)
+    for m in list(room.members.values()):
+        if m.mid == skip_mid:
+            continue
+        for q in list(m.queues):
+            try:
+                q.put_nowait(msg)
+            except queue.Full:
+                # 너무 밀린 연결은 끊습니다. 브라우저가 알아서 다시 붙고, 그때 전체 상태를 새로 받습니다.
+                try:
+                    q.put_nowait(None)
+                except queue.Full:
+                    pass
+
+
+def _snapshot(room):
+    sub = room.sub
+    return {
+        "code": room.code, "title": room.title, "public": room.public,
+        "control": room.control, "theme": room.theme, "max": room.max,
+        "host": room.host_uid(),
+        "members": [m.public(room) for m in room.members.values()],
+        "media": room.media,
+        "play": {"playing": room.play["playing"], "pos": room.play["pos"],
+                 "ref": room.play["ref"], "rate": room.play["rate"]},
+        "sub": ({"name": sub["name"], "v": sub["v"], "by": sub["by"],
+                 "offset": sub["offset"], "count": len(sub["cues"])} if sub else None),
+        "chat": room.chat[-30:],
+        "t": _now(),
+    }
+
+
+def _pick_host(room):
+    """방장이 나가면 가장 오래 있던 사람에게 넘깁니다."""
+    if room.host_mid in room.members:
+        return
+    room.host_mid = None
+    if room.members:
+        nxt = min(room.members.values(), key=lambda m: m.joined)
+        room.host_mid = nxt.mid
+        _broadcast(room, "host", {"uid": nxt.uid})
+
+
+def _remove_member(room, m, why="leave"):
+    if m.mid not in room.members:
+        return
+    del room.members[m.mid]
+    for q in list(m.queues):
+        try:
+            q.put_nowait(None)
+        except queue.Full:
+            pass
+    m.queues.clear()
+    _broadcast(room, "leave", {"uid": m.uid, "why": why})
+    _pick_host(room)
+    if not room.members:
+        room.empty_since = _now()
+
+
+def _gc_loop():
+    while True:
+        time.sleep(5)
+        try:
+            with LOCK:
+                now = _now()
+                for code in list(ROOMS):
+                    room = ROOMS[code]
+                    for m in list(room.members.values()):
+                        gone = (not m.queues) and (now - m.last_seen > GRACE_SECONDS)
+                        if gone:
+                            _remove_member(room, m, "timeout")
+                    if not room.members and now - room.empty_since > EMPTY_ROOM_TTL:
+                        del ROOMS[code]
+        except Exception as e:                              # 청소 실패가 서버를 죽이면 안 됩니다
+            print("[watch] gc 오류:", e, flush=True)
+
+
+def _ensure_gc():
+    global _gc_started
+    if not _gc_started:
+        _gc_started = True
+        threading.Thread(target=_gc_loop, daemon=True, name="watch-gc").start()
+
+
+def _err(msg, code=400):
+    return jsonify({"ok": False, "error": msg}), code
+
+
+def _find(code):
+    return ROOMS.get(code) if CODE_RE.match(code or "") else None
+
+
+def _member(room, mid):
+    m = room.members.get(mid or "")
+    if m:
+        m.last_seen = _now()
+    return m
+
+
+def _can_control(room, m):
+    return room.control == "all" or room.host_mid == m.mid
+
+
+def _new_code():
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    for _ in range(20):
+        c = "".join(secrets.choice(alphabet) for _ in range(6))
+        if c not in ROOMS:
+            return c
+    return secrets.token_hex(5)
+
+
+# ──────────────────────────── 영상 정보 검사 ────────────────────────────
+
+def _clean_media(body):
+    """클라이언트가 보낸 영상 정보를 검사해 저장할 모양으로 돌려줍니다."""
+    kind = body.get("kind")
+    start = _num(body.get("start"), 0, 86400 * 2, 0.0)
+
+    if kind == "youtube":
+        vid = str(body.get("id", ""))
+        if not YT_ID_RE.match(vid):
+            return None, "유튜브 주소를 알아볼 수 없어요"
+        return {"kind": "youtube", "id": vid, "title": _clean(body.get("title"), 120),
+                "start": start}, None
+
+    if kind == "url":
+        url = str(body.get("url", "")).strip()
+        try:
+            u = urlparse(url)
+        except ValueError:
+            return None, "주소가 올바르지 않아요"
+        if u.scheme not in ("http", "https") or not u.netloc or len(url) > 800:
+            return None, "http:// 또는 https:// 로 시작하는 영상 주소만 쓸 수 있어요"
+        name = _clean(body.get("title"), 120) or _clean(u.path.rsplit("/", 1)[-1], 120) or u.netloc
+        return {"kind": "url", "url": url, "title": name, "start": start}, None
+
+    if kind == "file":
+        name = _clean(body.get("name"), 200)
+        if not name:
+            return None, "파일 이름이 없어요"
+        size = int(_num(body.get("size"), 0, 1 << 50, 0))
+        dur = _num(body.get("duration"), 0, 86400, 0.0)
+        return {"kind": "file", "name": name, "size": size, "duration": dur,
+                "title": name, "start": start}, None
+
+    return None, "지원하지 않는 영상 종류예요"
+
+
+def _clean_cues(raw):
+    if not isinstance(raw, list) or not raw:
+        return None, "자막 내용이 비어 있어요"
+    if len(raw) > SUB_MAX_CUES:
+        return None, "자막이 너무 길어요 (%d줄까지)" % SUB_MAX_CUES
+    out = []
+    for c in raw:
+        if not isinstance(c, (list, tuple)) or len(c) < 3:
+            continue
+        s, e = _num(c[0], 0, 86400 * 2, -1), _num(c[1], 0, 86400 * 2, -1)
+        if s < 0 or e < s:
+            continue
+        text = CUE_CTRL.sub("", str(c[2]))[:500]
+        if text.strip():
+            out.append([round(s, 3), round(e, 3), text])
+    if not out:
+        return None, "읽을 수 있는 자막 줄이 없어요"
+    return out, None
+
+
+# ──────────────────────────── 방 목록 · 만들기 ────────────────────────────
+
+def _brief(room):
+    media = room.media
+    return {
+        "code": room.code, "title": room.title, "count": len(room.members),
+        "max": room.max, "theme": room.theme, "public": room.public,
+        "control": room.control,
+        "playing": (media or {}).get("title") if media else None,
+        "kind": (media or {}).get("kind") if media else None,
+        "vid": (media or {}).get("id") if media and media.get("kind") == "youtube" else None,
+        "live": bool(room.play["playing"]),
+    }
+
+
+@bp.route("/api/watch/rooms", methods=["GET"])
+def list_rooms():
+    with LOCK:
+        rows = [_brief(r) for r in ROOMS.values() if r.public]
+    rows.sort(key=lambda r: (-r["count"], r["title"]))
+    return jsonify({"rooms": rows[:60]})
+
+
+@bp.route("/api/watch/rooms", methods=["POST"])
+def create_room():
+    _ensure_gc()
+    body = request.get_json(silent=True) or {}
+    title = _clean(body.get("title"), 40) or "같이 영화 봐요"
+    public = bool(body.get("public", True))
+    control = body.get("control") if body.get("control") in CONTROLS else "all"
+    theme = body.get("theme") if body.get("theme") in THEMES else "classic"
+    max_people = int(_num(body.get("max"), 2, 60, DEFAULT_MAX_PEOPLE))
+    ip = _ip()
+
+    with LOCK:
+        if len(ROOMS) >= MAX_ROOMS:
+            return _err("지금은 방이 너무 많아요. 잠시 뒤에 다시 만들어 주세요", 503)
+        mine = sum(1 for r in ROOMS.values() if r.ip == ip)
+        if mine >= MAX_ROOMS_PER_IP:
+            return _err("한 번에 만들 수 있는 방은 %d개까지예요" % MAX_ROOMS_PER_IP, 429)
+        room = Room(_new_code(), title, public, control, theme, max_people, ip)
+        ROOMS[room.code] = room
+        return jsonify({"ok": True, "code": room.code, "host_key": room.host_key})
+
+
+@bp.route("/api/watch/<code>", methods=["GET"])
+def room_info(code):
+    with LOCK:
+        room = _find(code)
+        if not room:
+            return _err("방을 찾을 수 없어요. 이미 닫혔을 수 있어요", 404)
+        return jsonify({"ok": True, **_brief(room)})
+
+
+# ──────────────────────────── 입장 · 퇴장 ────────────────────────────
+
+@bp.route("/api/watch/<code>/join", methods=["POST"])
+def join(code):
+    _ensure_gc()
+    body = request.get_json(silent=True) or {}
+    with LOCK:
+        room = _find(code)
+        if not room:
+            return _err("방을 찾을 수 없어요. 이미 닫혔을 수 있어요", 404)
+
+        cid = _clean(body.get("cid"), 40)
+        if cid and cid in room.banned:
+            return _err("이 방에서 내보내진 사람은 다시 들어올 수 없어요", 403)
+        if len(room.members) >= room.max:
+            return _err("방이 가득 찼어요 (%d/%d)" % (len(room.members), room.max), 403)
+
+        name = _clean(body.get("name"), 16) or "손님%03d" % secrets.randbelow(1000)
+        color = int(_num(body.get("color"), 0, AVATAR_COLORS - 1, secrets.randbelow(AVATAR_COLORS)))
+        m = Member(name, color, cid, _ip())
+        # 입구(뒤쪽 문) 근처에서 흩어져 시작합니다
+        m.x = round((secrets.randbelow(900) - 450) / 100.0, 2)
+        m.z = 7.6
+        room.members[m.mid] = m
+
+        if body.get("host_key") and secrets.compare_digest(str(body["host_key"]), room.host_key):
+            room.host_mid = m.mid
+        elif room.host_mid not in room.members:
+            room.host_mid = m.mid
+        room.empty_since = None
+
+        _broadcast(room, "join", m.public(room), skip_mid=m.mid)
+        return jsonify({"ok": True, "mid": m.mid, "uid": m.uid, "snapshot": _snapshot(room), "t": _now()})
+
+
+@bp.route("/api/watch/<code>/leave", methods=["POST"])
+def leave(code):
+    # 탭을 닫을 때 sendBeacon 으로 옵니다. 본문이 text/plain 일 수도 있어 직접 읽습니다.
+    try:
+        body = json.loads(request.get_data(as_text=True) or "{}")
+    except ValueError:
+        body = {}
+    with LOCK:
+        room = _find(code)
+        if room:
+            m = room.members.get(str(body.get("mid", "")))
+            if m:
+                _remove_member(room, m, "leave")
+    return jsonify({"ok": True})
+
+
+# ──────────────────────────── 실시간 스트림 (SSE) ────────────────────────────
+
+@bp.route("/api/watch/<code>/events")
+def events(code):
+    mid = request.args.get("mid", "")
+    with LOCK:
+        room = _find(code)
+        if not room:
+            return _err("방을 찾을 수 없어요", 404)
+        m = _member(room, mid)
+        if not m:
+            return _err("입장 정보가 만료됐어요", 401)
+        q = queue.Queue(maxsize=400)
+        m.queues.append(q)
+        first = _sse("snapshot", _snapshot(room))
+
+    def stream():
+        try:
+            yield "retry: 1500\n\n"
+            yield first
+            while True:
+                try:
+                    item = q.get(timeout=12)
+                except queue.Empty:
+                    with LOCK:
+                        m.last_seen = _now()
+                    yield ": ping\n\n"          # 프록시가 놀고 있는 연결을 끊지 않게
+                    continue
+                if item is None:
+                    yield _sse("bye", {})
+                    return
+                yield item
+        finally:
+            with LOCK:
+                if q in m.queues:
+                    m.queues.remove(q)
+                m.last_seen = _now()
+
+    return Response(
+        stream_with_context(stream()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no",
+                 "Connection": "keep-alive"},
+    )
+
+
+@bp.route("/api/watch/<code>/sub", methods=["GET"])
+def get_sub(code):
+    with LOCK:
+        room = _find(code)
+        if not room or not room.sub:
+            return _err("공유된 자막이 없어요", 404)
+        sub = room.sub
+        resp = jsonify({"ok": True, "name": sub["name"], "v": sub["v"],
+                        "offset": sub["offset"], "cues": sub["cues"]})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ──────────────────────────── 행동 (재생 · 자리 · 채팅 …) ────────────────────────────
+
+@bp.route("/api/watch/<code>/act", methods=["POST"])
+def act(code):
+    if request.content_length and request.content_length > SUB_MAX_BYTES + 4096:
+        return _err("보내는 내용이 너무 커요", 413)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return _err("요청 형식이 올바르지 않아요")
+    kind = str(body.get("type", ""))
+
+    with LOCK:
+        room = _find(code)
+        if not room:
+            return _err("방이 닫혔어요", 404)
+        m = _member(room, body.get("mid"))
+        if not m:
+            return _err("입장 정보가 만료됐어요", 401)
+
+        handler = ACTIONS.get(kind)
+        if not handler:
+            return _err("알 수 없는 동작이에요")
+        return handler(room, m, body)
+
+
+def _a_ping(room, m, b):
+    return jsonify({"ok": True, "t": _now()})
+
+
+def _a_move(room, m, b):
+    if not _allow(m, "move", 8, 12):
+        return jsonify({"ok": True, "skipped": True})
+    if m.seat < 0:
+        m.x = _num(b.get("x"), -14, 14, m.x)
+        m.z = _num(b.get("z"), -9, 12, m.z)
+    m.ry = _num(b.get("ry"), -7, 7, m.ry)
+    m.hp = _num(b.get("hp"), -1.5, 1.5, m.hp)
+    _broadcast(room, "move", {"uid": m.uid, "x": round(m.x, 2), "z": round(m.z, 2),
+                              "ry": round(m.ry, 2), "hp": round(m.hp, 2),
+                              "mv": bool(b.get("mv"))}, skip_mid=m.mid)
+    return jsonify({"ok": True})
+
+
+def _a_sit(room, m, b):
+    try:
+        seat = int(b.get("seat"))
+    except (TypeError, ValueError):
+        return _err("좌석 번호가 올바르지 않아요")
+    if not (0 <= seat < SEAT_COUNT):
+        return _err("없는 좌석이에요")
+    holder = room.seat_map().get(seat)
+    if holder and holder != m.uid:
+        return _err("이미 다른 사람이 앉아 있어요", 409)
+    m.seat = seat
+    m.ry = _num(b.get("ry"), -7, 7, m.ry)
+    _broadcast(room, "seat", {"uid": m.uid, "seat": seat, "ry": round(m.ry, 2)})
+    return jsonify({"ok": True})
+
+
+def _a_stand(room, m, b):
+    if m.seat >= 0:
+        m.seat = -1
+        m.x = _num(b.get("x"), -14, 14, m.x)
+        m.z = _num(b.get("z"), -9, 12, m.z)
+        _broadcast(room, "seat", {"uid": m.uid, "seat": -1, "x": round(m.x, 2), "z": round(m.z, 2)})
+    return jsonify({"ok": True})
+
+
+def _a_chat(room, m, b):
+    if not _allow(m, "chat", 0.8, 4):
+        return _err("조금만 천천히 보내 주세요", 429)
+    text = _clean(b.get("text"), 200)
+    if not text:
+        return jsonify({"ok": True})
+    msg = {"uid": m.uid, "name": m.name, "text": text, "at": _now()}
+    room.chat.append(msg)
+    del room.chat[:-CHAT_KEEP]
+    _broadcast(room, "chat", msg)
+    return jsonify({"ok": True})
+
+
+def _a_react(room, m, b):
+    if not _allow(m, "react", 2, 6):
+        return jsonify({"ok": True, "skipped": True})
+    e = b.get("emoji")
+    if e not in EMOJIS:
+        return _err("쓸 수 없는 반응이에요")
+    _broadcast(room, "react", {"uid": m.uid, "emoji": e})
+    return jsonify({"ok": True})
+
+
+def _need_control(room, m):
+    if not _can_control(room, m):
+        return _err("이 방은 방장만 조작할 수 있어요", 403)
+    return None
+
+
+def _a_load(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    media, err = _clean_media(b)
+    if err:
+        return _err(err)
+    room.media_v += 1
+    media["v"] = room.media_v
+    media["by"] = m.uid
+    room.media = media
+    room.play = {"playing": False, "pos": media.get("start", 0.0), "ref": _now(), "rate": 1.0}
+    room.sub = None                                # 새 영상에 옛 자막은 맞지 않습니다
+    _broadcast(room, "media", {"media": media, "play": room.play, "sub": None, "t": _now()})
+    return jsonify({"ok": True})
+
+
+def _a_unload(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    room.media = None
+    room.sub = None
+    room.play = {"playing": False, "pos": 0.0, "ref": _now(), "rate": 1.0}
+    _broadcast(room, "media", {"media": None, "play": room.play, "sub": None, "t": _now()})
+    return jsonify({"ok": True})
+
+
+def _playback(room, m, b, mode):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    if not room.media:
+        return _err("먼저 영상을 골라 주세요")
+    if not _allow(m, "play", 4, 8):
+        return _err("조작이 너무 빨라요", 429)
+    pos = _num(b.get("pos"), 0, 86400 * 2, _expected(room))
+    p = room.play
+    if mode == "play":
+        p.update(playing=True, pos=pos, ref=_now())
+    elif mode == "pause":
+        p.update(playing=False, pos=pos, ref=_now())
+    elif mode == "seek":
+        p.update(pos=pos, ref=_now())
+    elif mode == "rate":
+        rate = _num(b.get("rate"), 0.25, 2.0, 1.0)
+        # 배속을 바꾸기 직전까지의 위치를 고정해 두어야 위치가 튀지 않습니다
+        p.update(pos=_expected(room), ref=_now(), rate=rate)
+    _broadcast(room, "play", {"play": dict(p), "by": m.uid, "mode": mode, "t": _now()})
+    return jsonify({"ok": True, "t": _now()})
+
+
+def _a_ended(room, m, b):
+    # 누구든 "끝났어요" 를 알려 올 수 있습니다. 실제 위치가 끝에 닿았을 때만 받아줍니다.
+    p = room.play
+    if not room.media or not p["playing"]:
+        return jsonify({"ok": True})
+    pos = _num(b.get("pos"), 0, 86400 * 2, 0.0)
+    if pos >= _expected(room) - 5:
+        p.update(playing=False, pos=pos, ref=_now())
+        _broadcast(room, "play", {"play": dict(p), "by": m.uid, "mode": "ended", "t": _now()})
+    return jsonify({"ok": True})
+
+
+def _a_sub(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    cues, err = _clean_cues(b.get("cues"))
+    if err:
+        return _err(err)
+    room.sub_v += 1
+    room.sub = {"name": _clean(b.get("name"), 120) or "자막", "v": room.sub_v, "by": m.uid,
+                "offset": _num(b.get("offset"), -600, 600, 0.0), "cues": cues}
+    _broadcast(room, "sub", {"name": room.sub["name"], "v": room.sub_v, "by": m.uid,
+                             "offset": room.sub["offset"], "count": len(cues)})
+    return jsonify({"ok": True, "v": room.sub_v})
+
+
+def _a_subclear(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    room.sub = None
+    _broadcast(room, "sub", None)
+    return jsonify({"ok": True})
+
+
+def _a_suboffset(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    if room.sub:
+        room.sub["offset"] = _num(b.get("offset"), -600, 600, 0.0)
+        _broadcast(room, "suboffset", {"v": room.sub["v"], "offset": room.sub["offset"]})
+    return jsonify({"ok": True})
+
+
+def _host_only(room, m):
+    if room.host_mid != m.mid:
+        return _err("방장만 할 수 있어요", 403)
+    return None
+
+
+def _a_settings(room, m, b):
+    bad = _host_only(room, m)
+    if bad:
+        return bad
+    if b.get("control") in CONTROLS:
+        room.control = b["control"]
+    if "title" in b:
+        room.title = _clean(b.get("title"), 40) or room.title
+    if "public" in b:
+        room.public = bool(b["public"])
+    _broadcast(room, "settings", {"control": room.control, "title": room.title, "public": room.public})
+    return jsonify({"ok": True})
+
+
+def _a_kick(room, m, b):
+    bad = _host_only(room, m)
+    if bad:
+        return bad
+    target = room.by_uid(str(b.get("uid", "")))
+    if not target or target.mid == m.mid:
+        return _err("내보낼 수 없는 대상이에요")
+    if target.cid:
+        room.banned.add(target.cid)
+    _remove_member(room, target, "kick")
+    return jsonify({"ok": True})
+
+
+def _a_transfer(room, m, b):
+    bad = _host_only(room, m)
+    if bad:
+        return bad
+    target = room.by_uid(str(b.get("uid", "")))
+    if not target:
+        return _err("넘길 사람을 찾을 수 없어요")
+    room.host_mid = target.mid
+    _broadcast(room, "host", {"uid": target.uid})
+    return jsonify({"ok": True})
+
+
+def _a_seatall(room, m, b):
+    """방장이 '모두 자리에 앉히기' 를 눌렀을 때. 빈 좌석을 앞줄부터 채웁니다."""
+    bad = _host_only(room, m)
+    if bad:
+        return bad
+    taken = set(room.seat_map())
+    free = [s for s in range(SEAT_COUNT) if s not in taken]
+    # 가운데 열을 먼저 쓰도록 정렬(앞줄 → 가운데에 가까운 순)
+    free.sort(key=lambda s: (s // SEAT_COLS, abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
+    for mem in room.members.values():
+        if mem.seat < 0 and free:
+            mem.seat = free.pop(0)
+            mem.ry = 0.0
+            _broadcast(room, "seat", {"uid": mem.uid, "seat": mem.seat, "ry": 0, "forced": True})
+    return jsonify({"ok": True})
+
+
+ACTIONS = {
+    "ping": _a_ping, "move": _a_move, "sit": _a_sit, "stand": _a_stand,
+    "chat": _a_chat, "react": _a_react,
+    "load": _a_load, "unload": _a_unload,
+    "play": lambda r, m, b: _playback(r, m, b, "play"),
+    "pause": lambda r, m, b: _playback(r, m, b, "pause"),
+    "seek": lambda r, m, b: _playback(r, m, b, "seek"),
+    "rate": lambda r, m, b: _playback(r, m, b, "rate"),
+    "ended": _a_ended,
+    "sub": _a_sub, "subclear": _a_subclear, "suboffset": _a_suboffset,
+    "settings": _a_settings, "kick": _a_kick, "transfer": _a_transfer, "seatall": _a_seatall,
+}
+
+
+# ──────────────────────────── 방 화면 ────────────────────────────
+
+@bp.route("/watch/<code>")
+def room_page(code):
+    if not CODE_RE.match(code):
+        return "방 주소가 올바르지 않아요", 404
+    resp = current_app.send_static_file("watchroom/room.html")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
