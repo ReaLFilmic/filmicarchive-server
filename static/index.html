@@ -690,12 +690,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .mtop-tabs::-webkit-scrollbar{display:none}
     .mtop-tabs button{
       flex:none;background:none;border:0;padding:4px 0;margin:0;cursor:pointer;
-      font-family:var(--sans);font-size:18px;font-weight:800;letter-spacing:-.03em;line-height:1.25;
+      font-family:var(--sans);font-size:16px;font-weight:800;letter-spacing:-.035em;line-height:1.25;
       color:var(--m-mut);white-space:nowrap;transition:color .14s;
     }
     .mtop-tabs button[aria-current="true"]{color:var(--m-ink)}
     .mtop-sep{
-      flex:none;width:1px;height:14px;background:var(--m-line);margin:0 12px;opacity:.9;
+      flex:none;width:1px;height:13px;background:var(--m-line);margin:0 8px;opacity:.9;
     }
     .mtop-acts{
       flex:none;display:flex;align-items:center;gap:6px;margin-left:4px;
@@ -1370,9 +1370,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -2230,9 +2233,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -2994,9 +3000,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -4568,9 +4577,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -6427,9 +6439,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -8278,9 +8293,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -10064,9 +10082,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -11522,11 +11543,19 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
+  }
+
+  @media (max-width:760px){
+    .bar .chipbtn{font-size:12.5px !important;padding:6px 11px !important;min-height:36px !important;border-radius:6px !important}
+    .bar .stat{font-size:12.5px !important;margin-left:0 !important}
   }
 </style>
 
@@ -14121,9 +14150,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -15006,9 +15038,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -15846,9 +15881,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -17667,9 +17705,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -18416,9 +18457,12 @@ window.addEventListener("message", function (e) {
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
@@ -19155,9 +19199,12 @@ pickPreset("imax-yongsan");
     .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
     button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
     input,select,textarea{font-size:16px !important;min-height:42px}
-    .tabs,.houses,.bar,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
-    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.bar::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
-    .tabs button,.houses button,.bar .chipbtn,.pf button{flex:none !important;white-space:nowrap !important}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
