@@ -5,7 +5,7 @@
 //     "서버 기준 지금" 을 모두가 같은 값으로 알아야 재생 위치를 맞출 수 있습니다.
 
 const EVENTS = ["snapshot", "join", "leave", "move", "seat", "chat", "react", "media", "play",
-                "sub", "suboffset", "settings", "host", "bye"];
+                "sub", "suboffset", "settings", "host", "rtc", "source", "closed", "bye"];
 
 export class Net {
   constructor(code) {
@@ -115,6 +115,16 @@ export class Net {
     }
     if (!j.ok && !quiet && j.error) this.emit("error", j.error);
     return j;
+  }
+
+  async iceServers() {
+    if (this._ice) return this._ice;
+    try {
+      const r = await fetch("/api/watch/ice", { cache: "no-store" });
+      const j = await r.json();
+      if (Array.isArray(j.iceServers) && j.iceServers.length) this._ice = j.iceServers;
+    } catch (e) { /* 아래 기본값 */ }
+    return this._ice || [{ urls: ["stun:stun.l.google.com:19302"] }];
   }
 
   async getSub() {

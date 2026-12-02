@@ -6,6 +6,7 @@ import { Net } from "/watchroom/net.js";
 import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
+import { LivePlayer, LiveShare } from "/watchroom/live.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -30,7 +31,10 @@ const S = {
   local: null,          // { name, track }             내가 직접 연 자막
   myOffset: 0,
   ccOn: true,
+  ytCC: store.get("wr_ytcc", "1") !== "0",          // 유튜브 자체 자막
+  lightsOff: store.get("wr_lights", "0") === "1",    // 재생 중 극장 불 끄기
   joined: false,
+  roomClosed: false,
   endedSent: false,
 };
 
@@ -56,6 +60,7 @@ function toast(msg, ms = 2600) {
 /* 가운데 알림 카드. buttons: [{label, gold, fn}] */
 function notice(title, body, buttons = []) {
   $("noticeTitle").textContent = title;
+  delete $("noticeTitle").dataset.live;
   $("noticeBody").textContent = body;
   const row = $("noticeBtns");
   row.textContent = "";
@@ -75,12 +80,17 @@ const screenEl = $("screen");
 const vp = new VideoPlayer($("vid"));
 const yp = new YouTubePlayer($("yt"));
 const engine = new SyncEngine(() => net.serverNow());
+// 파일 영상을 직접 갖고 있지 않은 사람은 파일을 연 사람의 화면을 실시간으로 받아 봅니다 (live.js)
+const lp = new LivePlayer($("live"), () => ({ pos: engine.target ? engine.expected() : 0, playing: !!(engine.target && engine.target.playing) }));
+const live = new LiveShare(net);
+yp.setCaptions(S.ytCC);
 let player = null;                                 // 지금 쓰는 플레이어(vp 또는 yp)
 let theater = null;
 
-function setScreenMode(mode) {                     // 'none' | 'video' | 'yt'
+function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 'live'
   screenEl.classList.toggle("is-video", mode === "video");
   screenEl.classList.toggle("is-yt", mode === "yt");
+  screenEl.classList.toggle("is-live", mode === "live");
 }
 function idle(title, sub) {
   $("idleTitle").textContent = title;
@@ -88,7 +98,7 @@ function idle(title, sub) {
   screenEl.classList.remove("playing");
 }
 
-[vp, yp].forEach((p) => {
+[vp, yp, lp].forEach((p) => {
   p.on("ready", () => {
     if (p !== player) return;
     screenEl.classList.add("playing");
@@ -126,7 +136,8 @@ async function applyMedia(media, play) {
   engine.setTarget(null);
   hideNotice();
   gestureShown = false;
-  vp.unload(); yp.unload();
+  vp.unload(); yp.unload(); lp.unload();
+  live.stopWatch(); live.stopSource();
   player = null; engine.attach(null);
   theater && theater.setPlaying(false);
   paintRoomBar();
@@ -151,16 +162,13 @@ async function applyMedia(media, play) {
     player = vp; engine.attach(vp);
     vp.loadUrl(media.url);
   } else if (media.kind === "file") {
-    setScreenMode("video");
-    player = vp; engine.attach(vp);
     const lf = S.localFile;
     if (lf && lf.file.name === media.name && lf.file.size === media.size) {
       lf.v = media.v;
-      vp.loadFile(lf.file);
+      playLocalFile(lf.file);
     } else {
       S.localFile = null;
-      idle("같은 영상 파일을 골라 주세요", media.name + " · " + fmtSize(media.size));
-      askForFile(media);
+      watchLive();
     }
   }
   engine.setTarget(S.play);
@@ -169,11 +177,76 @@ async function applyMedia(media, play) {
   syncMkvProbe();
 }
 
-function askForFile(media) {
-  notice("영상 파일이 필요해요",
-    `「${media.name}」 (${fmtSize(media.size)})\n방 사람들과 같은 파일을 골라 주세요. 파일은 서버에 올라가지 않고 내 컴퓨터에서만 재생돼요.`,
-    [{ label: "파일 고르기", gold: true, fn: () => { $("fileIn").dataset.mode = "match"; $("fileIn").click(); } }, { label: "나중에" }]);
+/* ── 파일 영상: 내 파일로 재생 / 실시간으로 받아 보기 ── */
+const pickMatchFile = () => { $("fileIn").dataset.mode = "match"; $("fileIn").click(); };
+
+function playLocalFile(file) {
+  setScreenMode("video");
+  player = vp; engine.attach(vp);
+  vp.loadFile(file);
+  ensureSource();
 }
+
+/* 내가 파일을 갖고 있으면 다른 사람들에게 보내는 쪽이 됩니다.
+   보통은 파일을 연 사람이 보내고, 그 사람이 나갔을 때만 같은 파일을 가진 사람이 이어받습니다. */
+function ensureSource() {
+  const m = S.media;
+  if (!m || m.kind !== "file" || !S.localFile || !S.me) return;
+  if (m.by === S.me.uid) { live.startSource(m.v, $("vid")); return; }
+  if ((!m.by || !S.members.has(m.by)) && LiveShare.canSend($("vid"))) net.act("source", { v: m.v }, true);
+}
+
+function watchLive() {
+  const m = S.media;
+  if (!m || m.kind !== "file") return;
+  setScreenMode("live");
+  player = lp; engine.attach(lp);
+  lp.setDuration(m.duration || 0);
+  if (m.by && S.me && m.by !== S.me.uid && S.members.has(m.by)) {
+    const who = S.members.get(m.by);
+    idle("영상을 받아오는 중…", `${who ? who.name + " 님의 " : ""}「${m.name}」`);
+    live.watch(m.v, m.by);
+  } else {
+    noSource();
+  }
+}
+
+function noSource() {
+  const m = S.media;
+  if (!m || player !== lp) return;
+  live.stopWatch();
+  lp.unload();
+  screenEl.classList.remove("playing");
+  idle("영상을 보내 줄 사람이 없어요", `「${m.name}」을(를) 연 사람이 나갔어요`);
+  notice("파일을 연 사람이 나갔어요",
+    "같은 파일을 가진 사람이 방에 있으면 자동으로 이어서 보내 줘요. 내 컴퓨터에 같은 파일이 있다면 직접 골라서 볼 수도 있어요.",
+    [{ label: "내 파일 고르기", gold: true, fn: pickMatchFile }, { label: "닫기" }]);
+}
+
+live.on("stream", (st) => { if (player === lp) lp.setStream(st); });
+live.on("count", () => paintRoomBar());
+live.on("unsupported", () => toast("이 브라우저는 다른 사람에게 영상을 보낼 수 없어요. Chrome · Edge 로 열어야 파일 없는 사람도 같이 볼 수 있어요", 9000));
+live.on("state", (d) => {
+  if (player !== lp || !S.media) return;
+  const m = S.media;
+  if (d.state === "connecting") return;
+  if (d.state === "connected") { if (!$("notice").hidden && $("noticeTitle").dataset.live) hideNotice(); return; }
+  if (d.state === "retry") {
+    if (!lp.ready) $("idleSub").textContent = "연결을 다시 시도하는 중…";
+    else toast("연결이 불안정해서 다시 연결하는 중…", 3000);
+    return;
+  }
+  if (d.state === "nosrc" && d.reason === "left") { noSource(); return; }
+  const title = d.state === "nosrc" ? "보내는 쪽 브라우저가 지원하지 않아요" : "영상을 받지 못했어요";
+  const body = d.state === "nosrc"
+    ? "파일을 연 사람의 브라우저(Safari 등)는 영상을 보낼 수 없어요. 그 사람이 Chrome · Edge 로 다시 열거나, 같은 파일을 직접 골라 주세요."
+    : "파일을 연 사람과 연결되지 않았어요. 회사·학교 인터넷처럼 막힌 곳이면 연결이 안 될 수 있어요. 다시 시도하거나, 같은 파일이 있으면 직접 골라 주세요.";
+  if (!lp.ready) idle(title, m.name);
+  notice(title, body, [
+    ...(d.state === "failed" ? [{ label: "다시 연결", gold: true, fn: () => { idle("영상을 받아오는 중…", m.name); live.retryNow(); } }] : []),
+    { label: "내 파일 고르기", fn: pickMatchFile }, { label: "닫기" }]);
+  $("noticeTitle").dataset.live = "1";
+});
 
 function useFileForMedia(file) {
   const m = S.media;
@@ -182,9 +255,11 @@ function useFileForMedia(file) {
   const go = () => {
     S.localFile = { file, v: m.v };
     syncMkvProbe();
-    $("idleTitle").textContent = "불러오는 중…";
-    vp.loadFile(file);
-    engine.attach(vp); player = vp;
+    hideNotice();
+    live.stopWatch(); lp.unload();
+    screenEl.classList.remove("playing");
+    idle("불러오는 중…", file.name);
+    playLocalFile(file);
     engine.setTarget(S.play);
     theater && theater.setPlaying(true);
   };
@@ -352,7 +427,9 @@ function paintSubUi() {
   $("subName").textContent = a;
   const off = (S.shared && !S.local ? S.shared.offset || 0 : 0) + S.myOffset;
   $("subOffVal").textContent = (off >= 0 ? "+" : "") + off.toFixed(1) + "초";
-  $("pCC").classList.toggle("on", !!(S.local || S.shared) && S.ccOn);
+  const ytMode = player === yp;
+  $("pCC").classList.toggle("on", (ytMode && S.ytCC) || (!!(S.local || S.shared) && S.ccOn));
+  $("pCC").title = ytMode ? "자막 켜기/끄기 (유튜브 자막 포함)" : "자막 켜기/끄기";
   $("subShareNote").textContent = canControl() ? "" : "(방장만 공유할 수 있어요)";
   $("subShare").disabled = !canControl();
 }
@@ -362,7 +439,8 @@ function paintRoomBar() {
   const title = S.title || "";
   $("roomTitle").textContent = title;
   const mt = S.media ? (S.media.title || (S.media.kind === "youtube" ? "유튜브" : "")) : "";
-  $("roomMeta").textContent = mt ? "재생: " + mt : "영상 없음";
+  const n = live.src ? live.sending : 0;
+  $("roomMeta").textContent = (mt ? "재생: " + mt : "영상 없음") + (live.src ? ` · 📡 ${n}명에게 보내는 중` : "");
   $("peopleCount").textContent = S.members.size;
   document.title = (title ? title + " · " : "") + "온라인 시네마";
 }
@@ -422,6 +500,7 @@ function updatePlayerUi() {
 }
 
 function tickPlayerUi() {
+  if (theater) theater.setLightsOff(S.lightsOff && !!S.media && !!(engine.target && engine.target.playing));
   if (!player || !player.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
   const dur = player.duration(), t = engine.target ? Math.min(engine.expected(), dur || 1e9) : player.time();
   $("pDur").textContent = fmtTime(dur);
@@ -454,13 +533,40 @@ $("pSeek").addEventListener("change", (e) => {
   if (d) net.act("seek", { pos: (e.target.value / 1000) * d });
 });
 $("pRate").onchange = (e) => net.act("rate", { rate: +e.target.value });
-$("pCC").onclick = () => { S.ccOn = !S.ccOn; paintSubUi(); renderSubs(); };
+$("pCC").onclick = () => {
+  if (player === yp) {
+    // 유튜브일 땐 유튜브 자체 자막과 불러온 자막을 함께 켜고 끕니다
+    const on = !$("pCC").classList.contains("on");
+    S.ytCC = on; S.ccOn = on;
+    store.set("wr_ytcc", on ? "1" : "0");
+    yp.setCaptions(on);
+    toast(on ? "자막을 켰어요" : "유튜브 자막을 껐어요", 1600);
+  } else S.ccOn = !S.ccOn;
+  paintSubUi(); renderSubs();
+};
+function paintLights() {
+  $("pLights").classList.toggle("on", S.lightsOff);
+  $("pLights").setAttribute("aria-pressed", String(S.lightsOff));
+  $("pLights").title = S.lightsOff ? "재생 중 불 끄기: 켜짐 (누르면 불을 켜 둬요)" : "재생 중 극장 불 끄기";
+  $("setLights").value = S.lightsOff ? "1" : "0";
+}
+function setLights(off) {
+  S.lightsOff = !!off;
+  store.set("wr_lights", S.lightsOff ? "1" : "0");
+  paintLights(); tickPlayerUi();
+}
+$("pLights").onclick = () => {
+  setLights(!S.lightsOff);
+  toast(S.lightsOff ? "재생하는 동안 극장 불을 꺼요 (멈추면 다시 켜져요)" : "극장 불을 켜 둘게요", 2200);
+};
+$("setLights").onchange = (e) => setLights(e.target.value === "1");
+paintLights();
 $("pOpen").onclick = () => openDialog("link");
 $("pFocus").onclick = () => theater && theater.focusScreen();
 
 let vol = +store.get("wr_vol", "80");
 function applyVolume() {
-  vp.setVolume(vol / 100); yp.setVolume(vol / 100);
+  vp.setVolume(vol / 100); yp.setVolume(vol / 100); lp.setVolume(vol / 100); live.setMonitorVolume(vol / 100);
   $("pVol").value = vol; setRange($("pVol"), vol);
   $("pVolBtn").textContent = vol === 0 ? "🔇" : vol < 50 ? "🔉" : "🔊";
 }
@@ -508,9 +614,14 @@ $("linkGo").onclick = submitLink;
 $("linkIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitLink(); } });
 
 const VIDEO_RE = /\.(mp4|m4v|mkv|webm|mov|ogv)$/i;
+/* 방에서 틀고 있는 파일과 같은 파일이면 "내 파일로 보기", 아니면 "새 영상 열기" */
+const sameAsRoom = (f) => !!(f && S.media && S.media.kind === "file" && !S.localFile && f.size === S.media.size);
+const dropMode = (f) => (sameAsRoom(f) || (S.media && S.media.kind === "file" && !S.localFile && !canControl()) ? "match" : "new");
 function onVideoFile(file, mode) {
   if (!file) return;
   if (!(file.type.startsWith("video/") || VIDEO_RE.test(file.name))) { $("fileErr").textContent = "영상 파일이 아니에요 (mp4 · mkv · webm · mov)"; return; }
+  if (mode === "new" && sameAsRoom(file) && file.name === S.media.name) mode = "match";
+  if (mode === "new" && !canControl() && S.media && S.media.kind === "file" && !S.localFile) mode = "match";
   if (mode === "match") { $("openDlg").open && $("openDlg").close(); useFileForMedia(file); return; }
   if (!canControl()) { $("fileErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
   openFileAsNew(file);
@@ -521,7 +632,7 @@ function wireDrop(el, handler) {
   ["dragleave", "drop"].forEach((n) => el.addEventListener(n, (e) => { e.preventDefault(); el.classList.remove("over"); }));
   el.addEventListener("drop", (e) => handler(e.dataTransfer.files[0]));
 }
-wireDrop($("drop"), (f) => onVideoFile(f, S.media && S.media.kind === "file" && !S.localFile && !canControl() ? "match" : "new"));
+wireDrop($("drop"), (f) => onVideoFile(f, dropMode(f)));
 wireDrop($("subDrop"), (f) => f && loadSubFile(f));
 $("subIn").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadSubFile(f); };
 
@@ -532,8 +643,7 @@ window.addEventListener("drop", (e) => {
   const f = e.dataTransfer && e.dataTransfer.files[0];
   if (!f || !S.joined) return;
   if (/\.(srt|vtt|smi|sami|ass|ssa)$/i.test(f.name)) loadSubFile(f);
-  else if (S.media && S.media.kind === "file" && !S.localFile) onVideoFile(f, "match");
-  else onVideoFile(f, "new");
+  else onVideoFile(f, dropMode(f));
 });
 
 $("subOff").onclick = () => {
@@ -559,6 +669,15 @@ applySubSize();
 $("btnPeople").onclick = () => { paintPeople(); $("peopleDlg").showModal(); };
 $("optHostOnly").onchange = (e) => net.act("settings", { control: e.target.checked ? "host" : "all" });
 $("btnSeatAll").onclick = () => net.act("seatall");
+$("btnDelete").onclick = async () => {
+  if (!confirm("이 방을 삭제할까요?\n안에 있는 모든 사람이 나가고, 되돌릴 수 없어요.")) return;
+  S.roomClosed = true;
+  const r = await net.act("close", {}, true);
+  if (!r.ok) { S.roomClosed = false; toast(r.error || "방을 삭제하지 못했어요"); return; }
+  try { localStorage.removeItem("wr_host_" + code); } catch (e) { /* 무시 */ }
+  net.leaveBeacon();
+  location.href = "/#together";
+};
 $("btnSettings").onclick = () => { $("setQ").value = theater ? theater.quality : "high"; $("setDlg").showModal(); };
 $("setQ").onchange = (e) => { store.set("wr_q", e.target.value); theater && theater.setQuality(e.target.value); };
 $("setTags").onchange = (e) => { store.set("wr_tags", e.target.value); if (theater) theater.showTags(e.target.value === "1"); };
@@ -677,6 +796,11 @@ net.on("join", (m) => { addMember(m); paintRoomBar(); chatLine("", `${m.name} �
 net.on("leave", (d) => {
   const m = S.members.get(d.uid);
   S.members.delete(d.uid);
+  if (S.media && S.media.kind === "file" && d.uid === S.media.by) {
+    // 파일을 보내 주던 사람이 나갔어요 → 내가 같은 파일을 갖고 있으면 이어서 보내고, 아니면 기다립니다
+    if (S.localFile) ensureSource();
+    else if (player === lp) noSource();
+  }
   theater && theater.removeAvatar(d.uid);
   if (m) chatLine("", `${m.name} 님이 나갔어요`, true);
   paintRoomBar();
@@ -712,6 +836,22 @@ net.on("play", (d) => {
   }
 });
 net.on("sub", (d) => fetchSharedSub(d));
+net.on("source", (d) => {
+  if (!S.media || S.media.kind !== "file" || S.media.v !== d.v) return;
+  S.media.by = d.uid;
+  if (S.me && d.uid === S.me.uid) { if (S.localFile) live.startSource(d.v, $("vid")); return; }
+  if (player === lp) {
+    hideNotice();
+    const who = S.members.get(d.uid);
+    if (!lp.ready) idle("영상을 받아오는 중…", `${who ? who.name + " 님의 " : ""}「${S.media.name}」`);
+    live.watch(d.v, d.uid);
+  }
+});
+net.on("closed", () => {
+  if (S.roomClosed) return;            // 내가 지운 경우는 위에서 바로 방 목록으로 갑니다
+  S.roomClosed = true;
+  gone("방이 삭제됐어요", "방장이 이 방을 삭제했어요.");
+});
 net.on("suboffset", (d) => { if (S.shared && S.shared.v === d.v) { S.shared.offset = d.offset; paintSubUi(); } });
 net.on("settings", (d) => {
   S.control = d.control; S.title = d.title; paintRoomBar(); updatePlayerUi(); paintPeople();
@@ -724,8 +864,8 @@ net.on("host", (d) => {
 });
 net.on("error", (m) => toast(m));
 net.on("online", (on) => { if (S.joined) { if (!on) toast("연결이 끊겼어요. 다시 연결하는 중…", 4000); } });
-net.on("bye", () => gone("방에서 내보내졌어요", "방장이 이 방에서 내보냈어요."));
-net.on("gone", (m) => gone("방을 찾을 수 없어요", m || "방이 닫혔거나 서버와 연결이 끊겼어요."));
+net.on("bye", () => { if (!S.roomClosed) gone("방에서 내보내졌어요", "방장이 이 방에서 내보냈어요."); });
+net.on("gone", (m) => S.roomClosed || gone("방을 찾을 수 없어요", m || "방이 닫혔거나 서버와 연결이 끊겼어요."));
 net.on("rejoined", (snap) => {
   S.me = { uid: net.uid, name: S.me.name };
   loadSnapshot(snap);
@@ -736,7 +876,9 @@ net.on("rejoined", (snap) => {
 
 function gone(title, body) {
   net.closed = true;
-  engine.stop(); vp.unload(); yp.unload();
+  if (net.es) net.es.close();
+  engine.stop(); vp.unload(); yp.unload(); lp.unload();
+  live.stopWatch(); live.stopSource();
   notice(title, body, [{ label: "방 목록으로", gold: true, fn: () => { location.href = "/#together"; }, keep: true }]);
 }
 
@@ -838,5 +980,5 @@ function theaterWire() {
 
 window.addEventListener("pagehide", () => net.leaveBeacon());
 window.__S = S;
-window.__dbg = { vp, yp, engine, net };
+window.__dbg = { vp, yp, lp, live, engine, net };
 boot();

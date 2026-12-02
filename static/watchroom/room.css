@@ -17,11 +17,13 @@ input,select{user-select:text;-webkit-user-select:text}
 
 /* 스크린 안쪽 (1280×720 로 그려진 뒤 3D 로 줄어듭니다) */
 #screen{width:1280px;height:720px;background:#000;position:relative;overflow:hidden;pointer-events:none}
-#yt,#vid{position:absolute;inset:0;width:100%;height:100%;background:#000}
+#yt,#vid,#live{position:absolute;inset:0;width:100%;height:100%;background:#000}
 #yt iframe{width:100%;height:100%;border:0;pointer-events:none}
 #vid{object-fit:contain;display:none;pointer-events:none}
 #screen.is-video #vid{display:block}
 #screen.is-yt #yt{display:block}
+#live{object-fit:contain;display:none;pointer-events:none}
+#screen.is-live #live{display:block}
 #yt{display:none}
 #idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   background:radial-gradient(ellipse at 50% 40%,#2a2016 0,#0c0a07 70%);text-align:center;padding:60px}
@@ -49,6 +51,8 @@ body.immersive #chat{opacity:0;pointer-events:none}
 .chip.gold{background:var(--lamp);border-color:var(--lamp);color:#2A1C08;font-weight:700}
 .chip.gold:hover{background:#efc07a;color:#2A1C08}
 .chip.wide{width:100%;height:44px;font-size:15px}
+.chip.danger{border-color:#6b2e29;color:var(--bad)}
+.chip.danger:hover{background:#4a1d19;border-color:var(--bad);color:#fff}
 .ib:disabled,.chip:disabled{opacity:.4;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 
@@ -119,6 +123,7 @@ body.idle #subs,body.immersive #subs{bottom:34px}
 #pRate{flex:none;background:transparent;border:1px solid transparent;border-radius:999px;height:34px;padding:0 4px;cursor:pointer}
 #pRate option{background:#241D14}
 #pRate:hover{border-color:var(--lamp)}
+#pLights.on{background:rgba(227,177,104,.18);border-color:var(--lamp-deep)}
 #pCC.on{background:var(--lamp);color:#2A1C08;border-color:var(--lamp)}
 input[type=range]{-webkit-appearance:none;appearance:none;height:22px;background:transparent;cursor:pointer;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:linear-gradient(to right,var(--lamp) var(--p,0%),#4a3f30 var(--p,0%))}

@@ -21,6 +21,7 @@
 <div id="screen">
   <div id="yt"></div>
   <video id="vid" playsinline preload="auto"></video>
+  <video id="live" playsinline autoplay></video>
   <div id="idle">
     <div class="mark">FILM ARCHIVE</div>
     <div class="big" id="idleTitle">온라인 시네마</div>
@@ -73,7 +74,8 @@
     <button id="pVolBtn" class="ib" aria-label="소리" title="소리">🔊</button>
     <input id="pVol" type="range" min="0" max="100" value="80" aria-label="볼륨">
     <select id="pRate" aria-label="배속"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
-    <button id="pCC" class="chip" title="자막 켜기/끄기">CC</button>
+    <button id="pCC" class="chip" title="자막 켜기/끄기 (유튜브 자막 포함)">CC</button>
+    <button id="pLights" class="ib" title="재생 중 극장 불 끄기" aria-label="재생 중 극장 불 끄기" aria-pressed="false">💡</button>
     <button id="pOpen" class="chip gold" title="영상 · 자막 열기">🎬 영상 열기</button>
     <button id="pFocus" class="ib" title="화면 맞추기 (F)" aria-label="화면 맞추기">◱</button>
   </footer>
@@ -104,8 +106,9 @@
       <span>mp4 · mkv · webm · mov</span>
     </label>
     <ul class="notes">
-      <li>파일은 <b>서버에 올라가지 않아요.</b> 내 컴퓨터에서 바로 재생되고, 재생 위치만 서로 맞춰요.</li>
-      <li>같이 보는 사람도 <b>같은 파일</b>을 각자 골라야 해요. (파일 크기로 같은 파일인지 확인해요)</li>
+      <li>파일은 <b>서버에 올라가지 않아요.</b> 내 화면을 방 사람들에게 <b>실시간으로 보내 줘서</b>, 다른 사람은 파일이 없어도 들어오기만 하면 같이 봐요.</li>
+      <li>보내는 동안 <b>이 탭을 닫지 마세요.</b> 사람 수만큼 내 인터넷 업로드를 쓰니, 여럿이 볼 땐 유선 인터넷이 좋아요.</li>
+      <li>같은 파일을 가진 사람은 직접 골라서 원본 화질로 볼 수도 있어요.</li>
       <li>mkv 는 Chrome · Edge 에서 H.264/AAC 파일이 가장 잘 돼요. HEVC · AC3 · DTS 는 안 나올 수 있어요.</li>
       <li>mkv 안에 글자 자막(SRT · ASS)이 들어 있으면 <b>자막 탭</b>에서 바로 불러올 수 있어요.</li>
     </ul>
@@ -148,7 +151,7 @@
   <div id="hostTools" hidden>
     <h3>방장 도구</h3>
     <label class="chk"><input type="checkbox" id="optHostOnly"> 재생 · 영상 · 자막 조작을 방장만</label>
-    <div class="row"><button class="chip" id="btnSeatAll">모두 자리에 앉히기</button></div>
+    <div class="row"><button class="chip" id="btnSeatAll">모두 자리에 앉히기</button><button class="chip danger" id="btnDelete">🗑 방 삭제</button></div>
   </div>
 </dialog>
 
@@ -157,6 +160,8 @@
   <form method="dialog" class="dhead"><h2>설정</h2><button class="ib" aria-label="닫기">✕</button></form>
   <div class="row between"><span>그래픽</span>
     <select id="setQ"><option value="high">고화질</option><option value="low">가볍게 (폰·노트북)</option></select></div>
+  <div class="row between"><span>재생 중 불 끄기</span>
+    <select id="setLights"><option value="1">끄기 (영화관처럼)</option><option value="0">켜 두기</option></select></div>
   <div class="row between"><span>이름 표시</span>
     <select id="setTags"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
   <h3>조작법</h3>

@@ -7,7 +7,7 @@
 //   time() duration() playing() buffering() seeking() play() pause() seek(t) setRate(r) setVolume(v) setMuted(b)
 //   on("ready" | "ended" | "error" | "warn" | "title" | "blocked", fn)
 
-class Emitter {
+export class Emitter {
   constructor() { this._h = {}; }
   on(n, f) { (this._h[n] = this._h[n] || []).push(f); return this; }
   emit(n, d) { (this._h[n] || []).forEach((f) => { try { f(d); } catch (e) { console.error(e); } }); }
@@ -140,6 +140,28 @@ export class YouTubePlayer extends Emitter {
     this._vol = 1;
     this._muted = false;
     this._token = 0;
+    this._cc = true;          // 유튜브 자체 자막(CC). false 면 꺼 둡니다
+    this._ccTouched = false;  // 우리가 한 번이라도 껐는지 (안 껐으면 유튜브 기본 동작을 그대로 둡니다)
+  }
+
+  /* 유튜브 자체 자막 켜기/끄기. controls:0 이라 유튜브 화면에는 CC 단추가 없어서 여기서 대신 합니다. */
+  setCaptions(on) {
+    this._cc = !!on;
+    if (!on) this._ccTouched = true;
+    this._applyCaptions();
+  }
+
+  _applyCaptions() {
+    if (!this.ready || !this.p) return;
+    try {
+      if (this._cc) {
+        if (this._ccTouched) { this.p.loadModule("captions"); this.p.loadModule("cc"); }
+      } else {
+        try { this.p.setOption("captions", "track", {}); } catch (e) { /* 무시 */ }
+        this.p.unloadModule("captions");
+        this.p.unloadModule("cc");
+      }
+    } catch (e) { /* 이전 API */ }
   }
 
   async load(id, start = 0) {
@@ -159,13 +181,18 @@ export class YouTubePlayer extends Emitter {
           this.ready = true;
           this.p.setVolume(this._vol * 100);
           if (this._muted) this.p.mute();
+          this._applyCaptions();
           this.emit("ready");
           this._title();
         },
         onStateChange: (e) => {
           this.state = e.data;
           if (e.data === 0) this.emit("ended");
-          if (e.data === 1) this._title();
+          if (e.data === 1) {
+            this._title();
+            // 자막 모듈은 재생이 시작될 때 다시 켜지므로, 꺼 둔 상태면 그때마다 한 번 더 끕니다
+            if (!this._cc) { this._applyCaptions(); setTimeout(() => this._applyCaptions(), 800); }
+          }
         },
         onError: (e) => {
           const c = e.data;

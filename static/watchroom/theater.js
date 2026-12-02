@@ -318,6 +318,8 @@ export class Theater {
     this.focusAnim = null;
     this.disp = new THREE.Vector3();
     this.beamOn = false;
+    this.dim = 0;              // 0 = 불 켜짐, 1 = 불 꺼짐 (부드럽게 바뀝니다)
+    this.dimTarget = 0;
     this.quality = "high";
     this.tagsOn = store0("wr_tags") !== "0";
 
@@ -359,8 +361,10 @@ export class Theater {
     const { scene, pal } = this;
     const L = lambert;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    scene.add(new THREE.HemisphereLight(0xb9c4ff, 0x3a1b1b, 0.55));
+    this.ambient = new THREE.AmbientLight(0xffffff, 0.55);
+    this.hemi = new THREE.HemisphereLight(0xb9c4ff, 0x3a1b1b, 0.55);
+    scene.add(this.ambient, this.hemi);
+    this.glowMats = [];          // 스스로 빛나는 것들(계단 불빛·벽등·천장 점) — 불을 끄면 어둡게
 
     // 스크린이 방을 비추는 빛
     this.glow = new THREE.PointLight(0xcfdcff, 40, 30, 1.6);
@@ -388,7 +392,9 @@ export class Theater {
       step.position.set(0, (r * TIER) / 2, (z0 + zEnd) / 2);
       scene.add(step);
       // 계단 앞면 조명(발밑 불빛)
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(floorW - 0.4, 0.035, 0.03), new THREE.MeshBasicMaterial({ color: pal.accent }));
+      const stripMat = new THREE.MeshBasicMaterial({ color: pal.accent });
+      this.glowMats.push({ m: stripMat, base: new THREE.Color(pal.accent), low: 0.35 });   // 발밑 불빛은 어둡게라도 남깁니다
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(floorW - 0.4, 0.035, 0.03), stripMat);
       strip.position.set(0, r * TIER - 0.05, z0 + 0.016);
       scene.add(strip);
     }
@@ -427,6 +433,7 @@ export class Theater {
     // 벽 조명 장식(빛나는 막대)
     const sconceGeo = new THREE.BoxGeometry(0.08, 0.9, 0.14);
     const sconceMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+    this.glowMats.push({ m: sconceMat, base: new THREE.Color(0xffd9a0), low: 0.08 });
     for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
       const s = new THREE.Mesh(sconceGeo, sconceMat);
       s.position.set(sx * (ROOM.xMax - 0.25), 2.6, ROOM.zMin + 2.2 + i * 3.1);
@@ -470,19 +477,17 @@ export class Theater {
       ci++;
     }
     scene.add(curt);
-    // 스크린 위 장식(커튼 가로대 + 간판)
+    // 스크린 위 장식(커튼 가로대)
     slab(floorW - 0.4, 1.9, 0.5, 0, ROOM.h - 0.95, ROOM.zMin + 0.35, new THREE.MeshLambertMaterial({ color: pal.curtain }));
-    const sign = textSprite("FILM ARCHIVE  ·  ONLINE CINEMA", { font: "700 54px 'Noto Sans KR', sans-serif", color: "#" + new THREE.Color(pal.accent).getHexString(), bg: "rgba(0,0,0,0)", pad: 6, maxW: 1200, scale: 0.0058 });
-    sign.material.depthTest = true;
-    sign.position.set(0, ROOM.h - 1.0, ROOM.zMin + 0.7);
-    scene.add(sign);
 
     // 천장 조명(빛나는 점)
     const dots = [];
     for (let x = -7; x <= 7; x += 2.8) for (let z = -8; z <= 8; z += 3.2) dots.push(x, ROOM.h - 0.05, z);
     const dg = new THREE.BufferGeometry();
     dg.setAttribute("position", new THREE.Float32BufferAttribute(dots, 3));
-    scene.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xffe2b0, size: 0.16, sizeAttenuation: true })));
+    const dotMat = new THREE.PointsMaterial({ color: 0xffe2b0, size: 0.16, sizeAttenuation: true });
+    this.glowMats.push({ m: dotMat, base: new THREE.Color(0xffe2b0), low: 0.04 });
+    scene.add(new THREE.Points(dg, dotMat));
 
     // 출입문(뒷벽)
     slab(2.0, 3.0, 0.08, 0, groundY(9) + 1.5, ROOM.zMax - 0.04, new THREE.MeshLambertMaterial({ color: 0x120d0a }));
@@ -653,6 +658,21 @@ export class Theater {
   }
 
   setPlaying(on) { this.beamOn = !!on; if (this.beam) this.beam.visible = this.beamOn; }
+
+  /** 극장 불 끄기(true) / 켜기(false). 스크린 빛만 남기고 천천히 어두워집니다. */
+  setLightsOff(off) { this.dimTarget = off ? 1 : 0; }
+
+  _applyDim(dt) {
+    if (Math.abs(this.dim - this.dimTarget) < 0.002) { if (this.dim === this.dimTarget) return; this.dim = this.dimTarget; }
+    else this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-2.2 * dt));     // 실제 극장처럼 1~2초에 걸쳐
+    const d = this.dim, on = 1 - d;
+    this.ambient.intensity = 0.55 * on + 0.05 * d;
+    this.hemi.intensity = 0.55 * on + 0.04 * d;
+    this.sconceLights.forEach((l) => { l.intensity = 18 * on; });
+    this.glow.intensity = 40 * on + 26 * d;            // 스크린에서 나오는 빛은 남깁니다
+    for (const g of this.glowMats) g.m.color.copy(g.base).multiplyScalar(on + g.low * d);
+    this.renderer.toneMappingExposure = 1.15 * on + 0.9 * d;
+  }
 
   /* ── 입력 ── */
   _typing() {
@@ -846,7 +866,8 @@ export class Theater {
     for (const a of this.avatars.values()) a.update(dt, this.cam);
 
     // 영사기 빛은 천천히 깜빡
-    if (this.beam && this.beam.visible) this.beam.material.opacity = 0.022 + Math.sin(performance.now() / 700) * 0.004;
+    if (this.beam && this.beam.visible) this.beam.material.opacity = (0.022 + this.dim * 0.004) + Math.sin(performance.now() / 700) * 0.004;
+    this._applyDim(dt);
 
     this._broadcastMove(moving);
   }
