@@ -7365,6 +7365,7 @@ window.addEventListener("message", function (e) {
   h1{font-family:var(--serif);font-size:27px;font-weight:700;margin:0 0 4px}
   .sub{color:var(--mut);font-size:13px;margin:0 0 22px}
 
+  .hgroup{flex-basis:100%;font-size:11.5px;font-weight:600;color:var(--dim);letter-spacing:.04em;margin:2px 0 -2px}
   .cols{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:22px;align-items:start}
   @media (max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
 
@@ -19360,6 +19361,707 @@ window.addEventListener("message", function (e) {
 </html>
 </script>
 
+<script type="text/html" id="src-seatview"><!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --room:transparent; --panel:#191916; --panel2:#1F1F1B; --edge:#2C2C26;
+    --lamp:#E3B168; --lamp-deep:#B07B32;
+    --paper:#EDEBE0; --mut:#8D8C7C; --dim:#6E6D61;
+    --sans:"Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --panel:#FFFDF4; --panel2:#F2EFE2; --edge:#DDD9C8;
+    --paper:#22221C; --mut:#6E6C60; --dim:#8E8C7E;
+    --lamp:#8A5A20; --lamp-deep:#6E4416;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--room);color:var(--paper);
+    font-family:var(--sans);font-size:14px;line-height:1.7}
+  .wrap{padding:6px 0 30px}
+  h1{font-size:22px;font-weight:700;margin:0 0 4px}
+  h3{font-size:12.5px;font-weight:600;color:var(--mut);margin:20px 0 8px;letter-spacing:.02em}
+  .lead{font-size:13px;color:var(--mut);margin:0 0 16px;word-break:keep-all}
+
+  button{font-family:var(--sans)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+  .chip{font-size:13px;padding:7px 14px;border-radius:999px;border:1px solid var(--edge);
+    background:none;color:var(--mut);cursor:pointer;word-break:keep-all}
+  .chip:hover{color:var(--paper)}
+  .chip[aria-pressed="true"]{background:var(--lamp);border-color:var(--lamp);
+    color:#2A1C08;font-weight:600}
+  .chip:focus-visible,.seat:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  @media (min-width:900px){.cols{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:16px}
+  .card > h2{font-size:15px;font-weight:700;margin:0 0 2px}
+  .sub{font-size:12px;color:var(--dim);margin:0 0 12px}
+
+  /* 좌석 배치 */
+  .scrlabel{text-align:center;font-size:10.5px;color:var(--dim);letter-spacing:.3em;margin:0 0 3px}
+  .screenbar{height:5px;border-radius:3px;margin:0 auto 14px;width:72%;
+    background:linear-gradient(90deg,transparent,var(--mut),transparent);opacity:.75}
+  .srow{display:flex;align-items:center;gap:4px;margin-bottom:3px}
+  .rl{width:16px;flex:none;font-size:10.5px;color:var(--dim);text-align:center}
+  .seats{display:flex;flex:1;gap:2px;justify-content:center;min-width:0}
+  .seat{flex:1 1 0;max-width:24px;aspect-ratio:1;border:0;padding:0;cursor:pointer;
+    border-radius:4px 4px 2px 2px;opacity:.88;transition:transform .08s}
+  .seat:hover{opacity:1;transform:scale(1.14)}
+  .seat[aria-pressed="true"]{outline:2px solid var(--paper);outline-offset:1px;opacity:1;
+    position:relative;z-index:1}
+  .gap{flex:0 0 9px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:12px;color:var(--mut)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .legend b{color:var(--paper);font-weight:600}
+
+  /* 선택한 좌석 */
+  .hd{display:flex;align-items:center;gap:14px;margin:0 0 4px}
+  .big{font-size:44px;font-weight:700;line-height:1;letter-spacing:-.02em}
+  .big small{font-size:15px;font-weight:500;color:var(--mut);margin-left:2px}
+  .gtag{display:inline-block;font-size:12px;font-weight:700;color:#1B1B16;
+    padding:2px 10px;border-radius:999px}
+  .seatname{font-size:15px;font-weight:600;margin-top:3px}
+  .range{font-size:12px;color:var(--dim);margin:2px 0 0}
+  .chk{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--edge)}
+  .chk li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:2px 12px;
+    padding:9px 0;border-bottom:1px solid var(--edge)}
+  .chk .k{font-size:12.5px;color:var(--mut);font-weight:600}
+  .chk .v{font-size:13px;word-break:keep-all}
+  .chk .v em{font-style:normal;color:var(--dim);font-size:12px;margin-left:4px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:0}
+
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin:0}
+  .kv div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;
+    border-bottom:1px solid var(--edge);font-size:12.5px}
+  .kv dt{color:var(--mut)} .kv dd{margin:0;font-weight:600;white-space:nowrap}
+
+  /* 시야 그림 */
+  .viewbox{position:relative;border-radius:10px;overflow:hidden;background:#0B0B09;
+    border:1px solid var(--edge)}
+  canvas{display:block;width:100%;height:auto}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+  .seg .chip{padding:5px 12px;font-size:12px}
+  .cap{font-size:11.5px;color:var(--dim);margin:8px 0 0;word-break:keep-all}
+  #side{width:100%;height:auto;display:block;margin-top:4px}
+  #side .fl{fill:var(--panel2);stroke:var(--edge)}
+  #side .scr{stroke:var(--lamp);stroke-width:4;stroke-linecap:round}
+  #side .eye{fill:var(--dim)}
+  #side .me{fill:var(--lamp)}
+  #side .cone{fill:var(--lamp);opacity:.14}
+  #side .ray{stroke:var(--lamp);stroke-width:1;opacity:.8}
+  #side .hd2{fill:#D98A80}
+  #side text{fill:var(--dim);font-size:9px;font-family:var(--sans)}
+
+  /* 근거와 설정 */
+  .basis{width:100%;border-collapse:collapse;font-size:12.5px}
+  .basis td{padding:6px 0;border-bottom:1px solid var(--edge)}
+  .basis td:nth-child(2){text-align:right;font-weight:600;white-space:nowrap;padding-left:10px}
+  .basis td:nth-child(3){text-align:right;width:54px}
+  .badge{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--edge);color:var(--dim)}
+  .badge.in{color:var(--lamp);border-color:var(--lamp)}
+  details{margin-top:14px}
+  summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mut)}
+  .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .form label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mut)}
+  .form input{font-family:var(--sans);font-size:13px;padding:7px 9px;border:1px solid var(--edge);
+    border-radius:8px;background:var(--panel2);color:var(--paper);width:100%}
+  .note{font-size:12px;color:var(--dim);margin:14px 0 0;line-height:1.75;word-break:keep-all}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>좌석 시야</h1>
+  <p class="lead">IMAX 극장을 고르고 좌석을 누르면, 그 자리에서 화면이 어떻게 보이는지 시야각으로 계산해 보여줍니다.</p>
+
+  <h3 style="margin:0 0 8px">상영관 목록 <span id="hallcount"></span></h3>
+  <div class="chips" id="halls" role="group" aria-label="CGV IMAX 상영관"></div>
+  <p class="sub" id="hallnote" style="margin:-6px 0 16px"></p>
+
+  <div class="cols">
+    <section class="card" aria-label="좌석 선택">
+      <h2>좌석 선택</h2>
+      <p class="sub" id="mapsub"></p>
+      <div class="scrlabel">SCREEN</div>
+      <div class="screenbar"></div>
+      <div id="map"></div>
+      <div class="legend" id="legend"></div>
+      <button class="chip" id="best" style="margin-top:14px">계산상 가장 좋은 자리로</button>
+    </section>
+
+    <section class="card" aria-label="선택한 좌석">
+      <div class="hd">
+        <div class="big"><span id="score">–</span><small>점</small></div>
+        <div>
+          <span class="gtag" id="grade">–</span>
+          <div class="seatname" id="seatname">–</div>
+        </div>
+      </div>
+      <p class="range" id="range"></p>
+
+      <div class="viewbox" style="margin-top:14px"><canvas id="cv" width="640" height="360"></canvas></div>
+      <div class="seg" role="group" aria-label="시야 그림 설정">
+        <button class="chip" id="mFit" aria-pressed="false">화면 전체 맞춤</button>
+        <button class="chip" id="mReal" aria-pressed="true">실제 시야(약 100°)</button>
+        <button class="chip" id="mHeads" aria-pressed="true">앞사람 보기</button>
+      </div>
+      <p class="cap" id="cap"></p>
+
+      <ul class="chk" id="chk"></ul>
+
+      <h3>옆에서 본 그림</h3>
+      <svg id="side" viewBox="0 0 360 170" role="img" aria-label="객석 단면과 시선"></svg>
+
+      <h3>이 좌석의 측정값</h3>
+      <dl class="kv" id="kv"></dl>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px" aria-label="계산에 쓴 값">
+    <h2>이 숫자는 어디서 왔나</h2>
+    <p class="sub">보도·공식 자료로 확인한 값은 <b>확인</b>, 나머지는 같은 유형의 대표값으로 잡은 <b>추정</b>입니다. 직접 재거나 확인한 값으로 고치면 <b>입력</b>으로 바뀌고, 그 값은 오차 범위 계산에서 고정됩니다.</p>
+    <table class="basis" id="basis"></table>
+    <details>
+      <summary>수치 직접 고치기</summary>
+      <div class="form" id="form"></div>
+    </details>
+    <p class="note">
+      점수는 몰입(수평 시야각), 목 편안함(화면 중심을 올려다보는 각), 정면성(중앙에서 벗어난 각), 앞사람 여유, 자막 높이를
+      30·25·20·15·10 비율로 합친 이 서비스 나름의 기준이며, 사람마다 선호가 달라 참고용입니다.
+      앞사람은 같은 줄 번호에 앉았다고 가정하고(어긋나게 앉으면 여유가 더 생깁니다), 스크린은 평면으로 계산합니다.
+    </p>
+  </section>
+  <p aria-live="polite" class="sr" id="live"></p>
+</div>
+
+<script>
+/* 부모 창에 높이를 알려 iframe 이 내용만큼 늘어나게 합니다. */
+(function(){
+  var KEY = "seatview";
+  function report(){
+    try{
+      var el = document.querySelector(".wrap");
+      var h = Math.max(el ? el.scrollHeight : 0, 200) + 24;
+      parent.postMessage({ tag:"proto-height", k:KEY, h:h }, "*");
+    }catch(e){}
+  }
+  window.addEventListener("load", report);
+  setInterval(report, 350);
+  window.addEventListener("message", function(e){
+    var d = e.data;
+    if (d && d.tag === "proto-mode")
+      document.documentElement.setAttribute("data-mode", d.mode || "dark");
+  });
+})();
+<\/script>
+
+<script>
+(function(){
+"use strict";
+
+/* ═══════════ 모델: 좌석에서 스크린이 어떻게 보이는지 계산 ═══════════
+   좌표: X = 객석 오른쪽(+), Y = 스크린에서 객석 쪽으로 멀어진 거리, Z = 높이(앞줄 바닥이 0).
+   스크린은 Y=0 평면에 있고, 아래 끝이 sb, 위 끝이 sb+sh 높이입니다. */
+/*MODEL-START*/
+var D2R = Math.PI / 180;
+var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+var HEAD_TOP = 0.13;                 /* 눈에서 정수리까지 */
+
+var GRADES = [
+  { k: "명당",   min: 85, c: "#6FBF8B" },
+  { k: "준명당", min: 72, c: "#A9C46C" },
+  { k: "무난",   min: 58, c: "#E3B168" },
+  { k: "아쉬움", min: 42, c: "#D9895A" },
+  { k: "비추천", min: 0,  c: "#C8605A" }
+];
+function gradeOf(s){
+  for (var i = 0; i < GRADES.length; i++) if (s >= GRADES[i].min) return GRADES[i];
+  return GRADES[GRADES.length - 1];
+}
+
+/* 유형 대표값입니다. 실제 극장 값을 알면 아래 항목을 고쳐 쓰세요.
+   sw·sh 스크린 가로·세로(m) / sb 스크린 아래 끝 높이(m) / rows·cols 열·열당 좌석 /
+   aisles 이 좌석 번호 뒤에 통로 / seatW·aisleW 좌석·통로 폭(m) / pitch 열 간격(m) /
+   rake 객석 경사(°) / front A열~스크린(m) / eye 앉은 눈높이(m) / band 몰입하기 좋은 수평 시야각 */
+/* CGV IMAX 목록. [지역, 극장, 스크린 가로(m), 세로(m), 총 좌석] — movieseatview 상영관 목록 기준.
+   열 수·열당 좌석·통로·경사·열 간격은 확인하지 못해 스크린 폭과 총 좌석에서 추정한 값입니다. */
+var IMAX_DATA = [
+  ["서울", "용산아이파크몰", 31, 22.4, 624], ["서울", "천호", 24.7, 18.7, 323],
+  ["서울", "왕십리", 22, 13.3, 268], ["서울", "압구정", 15.5, 8.5, 170],
+  ["경기", "광교", 20, 12, 282], ["경기", "일산", 21, 11.5, 250], ["경기", "동탄", 19, 11, 246],
+  ["경기", "소풍", 16.1, 9, 346], ["경기", "스타필드시티위례", 14.8, 8, 207],
+  ["경기", "의정부", 16.09, 8.86, 266], ["경기", "평택", 14.2, 7.8, 228],
+  ["인천", "인천", 17.2, 9.2, 321],
+  ["강원", "춘천", 16.8, 9.4, 321],
+  ["대전충청", "대전", 16, 8.5, 364], ["대전충청", "대전터미널", 13.5, 7.5, 225],
+  ["대전충청", "천안터미널", 15.7, 8.2, 210], ["대전충청", "천안펜타포트", 13.5, 7.5, 167],
+  ["대전충청", "청주(서문)", 18.4, 9.9, 258],
+  ["대구", "대구", 17.5, 8.9, 241],
+  ["부산울산", "서면", 19, 11.2, 358], ["부산울산", "센텀시티", 30.2, 15.7, 422],
+  ["부산울산", "울산삼산", 24.4, 14.1, 441],
+  ["경상", "창원더시티", 15.6, 8.8, 304],
+  ["전라", "순천신대", 18.5, 9.5, 213], ["전라", "전주효자", 24.4, 14.1, 373]
+];
+var HALLS = IMAX_DATA.map(function(d, i){
+  var sw = d[2], sh = d[3], n = d[4];
+  var cols = Math.max(12, Math.round(0.55 * sw + 8.5));
+  var rows = Math.max(6, Math.round(n / cols));
+  var a1 = Math.max(3, Math.round(cols * 0.22));
+  return {
+    id: i === 0 ? "imax-yongsan" : "imax-" + i, region: d[0], name: d[1],
+    desc: "CGV " + d[1] + " IMAX · " + sw + "×" + sh + "m · " + n + "석",
+    sw: sw, sh: sh, sb: sw >= 22 ? 1.0 : 0.9, rows: rows, cols: cols, aisles: [a1, cols - a1],
+    seats: n, known: { sw: 1, sh: 1 },
+    seatW: 0.54, aisleW: 1.2, pitch: 1.2, rake: sw >= 22 ? 24 : 22, front: 3.2 + 0.14 * sw, eye: 1.1,
+    band: [64, 84],
+    note: "스크린 크기와 총 좌석 수는 movieseatview 목록 기준입니다. 열·좌석 배열과 경사는 추정입니다."
+  };
+});
+
+/* 값이 [lo, hi] 안이면 1, 벗어나면 soft 만큼 가서 0 이 됩니다. */
+function tri(v, lo, hi, soft){
+  if (v < lo) return Math.max(0, 1 - (lo - v) / soft);
+  if (v > hi) return Math.max(0, 1 - (v - hi) / soft);
+  return 1;
+}
+
+/* 한 열의 좌석 가로 위치(스크린 중앙 기준, m) */
+function layoutX(h){
+  var xs = [], x = 0, c;
+  for (c = 0; c < h.cols; c++) {
+    xs.push(x + h.seatW / 2);
+    x += h.seatW;
+    if (h.aisles.indexOf(c + 1) >= 0 && c + 1 < h.cols) x += h.aisleW;
+  }
+  for (c = 0; c < xs.length; c++) xs[c] -= x / 2;
+  return xs;
+}
+
+function riseOf(h){ return h.pitch * Math.tan(h.rake * D2R); }
+
+function evalSeat(h, r, c, xs){
+  var ex = xs[c];
+  var d  = h.front + r * h.pitch;
+  var rise = riseOf(h);
+  var ez = r * rise + h.eye;
+  var top = h.sb + h.sh;
+
+  var hfov = (Math.atan((h.sw / 2 - ex) / d) + Math.atan((h.sw / 2 + ex) / d)) / D2R;
+  var aTop = Math.atan2(top - ez, d) / D2R;
+  var aBot = Math.atan2(h.sb - ez, d) / D2R;
+  var aMid = Math.atan2(h.sb + h.sh / 2 - ez, d) / D2R;
+  var aSub = Math.atan2(h.sb + 0.1 * h.sh - ez, d) / D2R;      /* 자막은 화면 아래 10% 쯤 */
+  var vfov = aTop - aBot;
+  var off  = Math.atan2(Math.abs(ex), d) / D2R;
+
+  /* 앞사람 머리 끝과 스크린 아래 끝을 잇는 시선의 각도 차 (+ 면 머리가 화면에 닿지 않음) */
+  var clear = 99;
+  if (r > 0) {
+    var headA = Math.atan2((r - 1) * rise + h.eye + HEAD_TOP - ez, h.pitch) / D2R;
+    clear = aBot - headA;
+  }
+
+  var sImm   = tri(hfov, h.band[0], h.band[1], 18) * (0.7 + 0.3 * tri(vfov, 0, 42, 14));
+  var sNeck  = tri(aMid, -90, 9, 22);
+  var sFront = tri(off, 0, 6, 24);
+  var sClear = tri(clear, 2, 1e9, 5.5);
+  var sSub   = tri(aSub, -90, 8, 18);
+  var w = 0.30 * sImm + 0.25 * sNeck + 0.20 * sFront + 0.15 * sClear + 0.10 * sSub;
+  var score = 100 * Math.pow(w, 1.5);          /* 만점 근처에서 변별력을 주려고 곡선을 줍니다 */
+
+  return {
+    r: r, c: c, ex: ex, d: d, ez: ez,
+    hfov: hfov, vfov: vfov, aTop: aTop, aBot: aBot, aMid: aMid, aSub: aSub,
+    off: off, clear: clear,
+    s: { imm: sImm, neck: sNeck, front: sFront, clear: sClear, sub: sSub },
+    score: Math.round(score)
+  };
+}
+
+function copyHall(h){
+  var o = {}; for (var k in h) o[k] = h[k];
+  o.aisles = h.aisles.slice(); o.band = h.band.slice();
+  return o;
+}
+
+/* 추정값이 조금씩 틀렸을 때 점수가 얼마나 흔들리는지 */
+function scoreRange(h, r, c, edited){
+  var base = evalSeat(h, r, c, layoutX(h)).score, lo = base, hi = base;
+  var tw = [["pitch", "*", 0.95], ["pitch", "*", 1.05], ["rake", "+", -2], ["rake", "+", 2],
+            ["front", "+", -0.8], ["front", "+", 0.8], ["sb", "+", -0.15], ["sb", "+", 0.15]];
+  var any = false;
+  for (var i = 0; i < tw.length; i++) {
+    if (edited[tw[i][0]]) continue;
+    any = true;
+    var h2 = copyHall(h);
+    if (tw[i][1] === "*") h2[tw[i][0]] *= tw[i][2]; else h2[tw[i][0]] += tw[i][2];
+    var s = evalSeat(h2, r, c, layoutX(h2)).score;
+    if (s < lo) lo = s; if (s > hi) hi = s;
+  }
+  return any ? [lo, hi] : null;
+}
+/*MODEL-END*/
+
+/* ═══════════ 화면 ═══════════ */
+var $ = function(id){ return document.getElementById(id); };
+function say(m){ var e = $("live"); if (e) e.textContent = m; }
+
+var st = { hall: null, preset: "std", edited: {}, grid: [], r: 0, c: 0, real: true, heads: true };
+
+var FIELDS = [
+  { k: "sw",    label: "스크린 가로(m)",  step: 0.1, min: 2,   max: 40 },
+  { k: "sh",    label: "스크린 세로(m)",  step: 0.1, min: 1,   max: 25 },
+  { k: "sb",    label: "스크린 아래 높이(m)", step: 0.05, min: 0, max: 4 },
+  { k: "rows",  label: "열 수",           step: 1,   min: 2,   max: 26, int: true },
+  { k: "cols",  label: "열당 좌석 수",    step: 1,   min: 4,   max: 40, int: true },
+  { k: "pitch", label: "열 간격(m)",      step: 0.05, min: 0.8, max: 1.6 },
+  { k: "rake",  label: "객석 경사(°)",    step: 1,   min: 0,   max: 40 },
+  { k: "front", label: "A열~스크린(m)",   step: 0.1, min: 1,   max: 15 },
+  { k: "eye",   label: "앉은 눈높이(m)",  step: 0.05, min: 0.9, max: 1.3 },
+  { k: "aisles", label: "통로 위치(번호 뒤, 쉼표)", text: true }
+];
+var BASIS = [
+  ["sw", "스크린 가로", "m"], ["sh", "스크린 세로", "m"], ["sb", "스크린 아래 끝 높이", "m"],
+  ["rows", "열 수", "열"], ["cols", "열당 좌석", "석"], ["aisles", "통로 위치", ""],
+  ["pitch", "열 간격", "m"], ["rake", "객석 경사", "°"], ["front", "A열~스크린 거리", "m"],
+  ["eye", "앉은 눈높이", "m"]
+];
+
+function pickPreset(id){
+  var p = HALLS.filter(function(x){ return x.id === id; })[0] || HALLS[0];
+  st.preset = p.id; st.hall = copyHall(p); st.edited = {};
+  recompute();
+  var b = bestSeat(); st.r = b.r; st.c = b.c;
+  renderAll();
+  say(p.name + "으로 바꿨습니다");
+}
+
+function recompute(){
+  var h = st.hall, xs = layoutX(h);
+  st.xs = xs; st.grid = [];
+  for (var r = 0; r < h.rows; r++) {
+    var row = [];
+    for (var c = 0; c < h.cols; c++) row.push(evalSeat(h, r, c, xs));
+    st.grid.push(row);
+  }
+}
+function bestSeat(){
+  var b = st.grid[0][0];
+  st.grid.forEach(function(row){ row.forEach(function(s){
+    if (s.score > b.score || (s.score === b.score && Math.abs(s.ex) < Math.abs(b.ex))) b = s;
+  }); });
+  return b;
+}
+function seatLabel(r, c){ return LETTERS.charAt(r) + "열 " + (c + 1) + "번"; }
+function f1(v){ return (Math.round(v * 10) / 10).toFixed(1); }
+
+/* ── 상영관 고르는 칩 ── */
+function renderHalls(){
+  var html = "", last = "", cnt = {};
+  HALLS.forEach(function(p){ cnt[p.region] = (cnt[p.region] || 0) + 1; });
+  HALLS.forEach(function(p){
+    if (p.region !== last) { html += '<span class="hgroup">' + p.region + " " + cnt[p.region] + "</span>"; last = p.region; }
+    html += '<button class="chip" data-id="' + p.id + '" aria-pressed="' + (p.id === st.preset) +
+            '" title="' + p.desc + '">' + p.name + "</button>";
+  });
+  $("halls").innerHTML = html;
+  $("hallcount").textContent = HALLS.length;
+  var cur = HALLS.filter(function(x){ return x.id === st.preset; })[0];
+  $("hallnote").textContent = cur ? cur.desc + " — " + cur.note : "";
+}
+
+/* ── 좌석 배치 ── */
+function renderMap(){
+  var h = st.hall, html = "";
+  for (var r = 0; r < h.rows; r++) {
+    html += '<div class="srow"><span class="rl">' + LETTERS.charAt(r) + '</span><div class="seats">';
+    for (var c = 0; c < h.cols; c++) {
+      var s = st.grid[r][c], g = gradeOf(s.score);
+      html += '<button class="seat" data-r="' + r + '" data-c="' + c + '" style="background:' + g.c +
+              '" aria-pressed="' + (r === st.r && c === st.c) + '" aria-label="' +
+              seatLabel(r, c) + " " + s.score + "점 " + g.k + '"></button>';
+      if (h.aisles.indexOf(c + 1) >= 0 && c + 1 < h.cols) html += '<i class="gap"></i>';
+    }
+    html += "</div></div>";
+  }
+  $("map").innerHTML = html;
+
+  var n = h.rows * h.cols, tally = {};
+  st.grid.forEach(function(row){ row.forEach(function(s){
+    var k = gradeOf(s.score).k; tally[k] = (tally[k] || 0) + 1;
+  }); });
+  $("legend").innerHTML = GRADES.map(function(g){
+    var t = tally[g.k] || 0;
+    return '<span><i style="background:' + g.c + '"></i>' + g.k + " <b>" + t + "</b> (" +
+           Math.round(100 * t / n) + "%)</span>";
+  }).join("");
+  $("mapsub").textContent = h.rows + "열 · " + n + "석 · 색은 점수 등급입니다" + (h.seats && h.seats !== n ? " · 보도된 총 좌석 " + h.seats + "석" : "");
+}
+function markSelected(){
+  Array.prototype.forEach.call($("map").querySelectorAll(".seat"), function(b){
+    b.setAttribute("aria-pressed", (+b.dataset.r === st.r && +b.dataset.c === st.c) ? "true" : "false");
+  });
+}
+
+/* ── 점수·평가 문장 ── */
+function verdicts(s, h){
+  var out = [];
+  var imm = s.hfov < h.band[0] - 8 ? "화면이 작게 느껴집니다"
+          : s.hfov > h.band[1] + 8 ? "화면이 시야를 가득 채워 가장자리는 고개를 돌려야 합니다"
+          : (s.hfov >= h.band[0] && s.hfov <= h.band[1]) ? "몰입하기 좋은 크기입니다" : "무난한 크기입니다";
+  out.push(["몰입", s.s.imm, imm, "수평 " + Math.round(s.hfov) + "°"]);
+
+  var neck = s.aMid <= 5 ? "화면을 편하게 바라봅니다" : s.aMid <= 12 ? "화면을 다소 올려다봅니다"
+           : s.aMid <= 20 ? "목이 조금 피곤할 수 있습니다" : "꽤 올려다봐야 합니다";
+  out.push(["목 편안함", s.s.neck, neck, "중심 " + Math.round(s.aMid) + "°"]);
+
+  var sub = s.aSub <= 5 ? "자막이 자연스러운 높이에 옵니다" : s.aSub <= 14 ? "자막이 약간 높습니다"
+          : "자막을 올려다봐야 합니다";
+  out.push(["자막", s.s.sub, sub, "자막선 " + Math.round(s.aSub) + "°"]);
+
+  var fr = s.off <= 5 ? "화면이 반듯하게 보입니다" : s.off <= 12 ? "화면이 약간 비껴 보입니다"
+         : "화면이 비스듬히 보입니다";
+  out.push(["정면성", s.s.front, fr, "중심에서 " + Math.round(s.off) + "°"]);
+
+  var cl, cv;
+  if (s.r === 0) { cl = "앞이 트여 있습니다"; cv = "맨 앞줄"; }
+  else {
+    cl = s.clear >= 1.5 ? "앞사람 머리가 화면에 닿지 않습니다"
+       : s.clear >= -0.5 ? "앞사람 머리가 화면 아랫단에 닿을 듯합니다"
+       : "앞사람 머리가 화면 아랫부분을 가립니다";
+    cv = "여유 " + (s.clear >= 0 ? "+" : "") + f1(s.clear) + "°";
+  }
+  out.push(["앞사람", s.s.clear, cl, cv]);
+  return out;
+}
+function dotColor(v){ return v >= 0.8 ? "#6FBF8B" : v >= 0.5 ? "#E3B168" : "#C8605A"; }
+
+function renderInfo(){
+  var h = st.hall, s = st.grid[st.r][st.c], g = gradeOf(s.score);
+  $("score").textContent = s.score;
+  var gt = $("grade"); gt.textContent = g.k; gt.style.background = g.c;
+  $("seatname").textContent = seatLabel(s.r, s.c) + " · 스크린까지 " + f1(s.d) + "m";
+  var rg = scoreRange(h, s.r, s.c, st.edited);
+  $("range").textContent = rg && rg[0] !== rg[1] ? "추정값을 흔들면 " + rg[0] + "~" + rg[1] + "점" : "";
+
+  $("chk").innerHTML = verdicts(s, h).map(function(v){
+    return '<li><span class="k">' + v[0] + '</span><span class="v"><i class="dot" style="background:' +
+           dotColor(v[1]) + '"></i>' + v[2] + "<em>" + v[3] + "</em></span></li>";
+  }).join("");
+
+  var lr = s.ex === 0 ? "중앙" : (s.ex < 0 ? "왼쪽 " : "오른쪽 ") + f1(Math.abs(s.ex)) + "m";
+  var rows = [
+    ["수평 시야각", f1(s.hfov) + "°"], ["수직 시야각", f1(s.vfov) + "°"],
+    ["화면 중심 시선", f1(s.aMid) + "°"], ["스크린 상단", f1(s.aTop) + "°"],
+    ["자막선", f1(s.aSub) + "°"], ["스크린까지", f1(s.d) + "m"],
+    ["중앙에서 좌우", lr], ["앞사람 머리", s.r === 0 ? "없음" : (s.clear >= 0 ? "여유 " : "가림 ") + f1(Math.abs(s.clear)) + "°"]
+  ];
+  $("kv").innerHTML = rows.map(function(x){
+    return "<div><dt>" + x[0] + "</dt><dd>" + x[1] + "</dd></div>";
+  }).join("");
+}
+
+/* ── 시야 그림 (캔버스) ── */
+function dot3(a, b){ return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function sub3(a, b){ return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function cross3(a, b){ return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function norm3(a){ var l = Math.sqrt(dot3(a, a)) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+
+function drawView(){
+  var h = st.hall, s = st.grid[st.r][st.c], cv = $("cv");
+  var W = cv.clientWidth || 640, H = Math.round(W * 0.5625), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  var ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.fillStyle = "#0B0B09"; ctx.fillRect(0, 0, W, H);
+
+  var E = [s.ex, s.d, s.ez], C = [0, 0, h.sb + h.sh / 2];
+  var f = norm3(sub3(C, E)), rv = norm3(cross3([0, 0, 1], f)), uv = cross3(f, rv);
+  var cx = W / 2, cy = H / 2;
+
+  function cam(P){
+    var v = sub3(P, E);
+    return [dot3(v, rv), dot3(v, uv), dot3(v, f)];
+  }
+  var L = -h.sw / 2, R = h.sw / 2, B = h.sb, T = h.sb + h.sh;
+  var corners = [[L, 0, T], [R, 0, T], [R, 0, B], [L, 0, B]].map(cam);
+
+  var k;
+  if (st.real) {
+    k = (W / 2) / Math.tan(50 * D2R);                 /* 가로 100° 가 화면 폭 */
+  } else {
+    var mx = 0, my = 0;
+    corners.forEach(function(q){ mx = Math.max(mx, Math.abs(q[0] / q[2])); my = Math.max(my, Math.abs(q[1] / q[2])); });
+    k = Math.min((W * 0.44) / mx, (H * 0.40) / my);
+  }
+  function proj(q){ return [cx + k * q[0] / q[2], cy - k * q[1] / q[2]]; }
+
+  /* 스크린 */
+  var pts = corners.map(proj);
+  var gr = ctx.createLinearGradient(0, pts[0][1], 0, pts[3][1]);
+  gr.addColorStop(0, "#E9E6D6"); gr.addColorStop(1, "#BDBAA9");
+  ctx.beginPath();
+  pts.forEach(function(p, i){ if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+  ctx.closePath(); ctx.fillStyle = gr; ctx.fill();
+
+  /* 자막선 */
+  var zs = h.sb + 0.1 * h.sh;
+  var a = proj(cam([L, 0, zs])), b = proj(cam([R, 0, zs]));
+  ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(180,100,40,.85)"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = "rgba(160,90,35,.95)"; ctx.font = "10px sans-serif";
+  ctx.fillText("자막선", Math.min(Math.max(a[0] + 6, 4), W - 40), a[1] - 4);
+
+  /* 앞사람(두 줄) */
+  if (st.heads && s.r > 0) {
+    var rise = riseOf(h);
+    for (var q = Math.min(2, s.r); q >= 1; q--) {
+      var rr = s.r - q, dd = h.front + rr * h.pitch, zz = rr * rise + h.eye;
+      for (var c = 0; c < h.cols; c++) {
+        var hc = cam([st.xs[c], dd, zz + 0.04]);
+        if (hc[2] < 0.15) continue;
+        var pc = proj(hc), rad = k * 0.095 / hc[2];
+        var sh = cam([st.xs[c], dd, zz - 0.30]), ps = proj(sh);
+        ctx.fillStyle = q === 1 ? "rgba(6,6,10,.96)" : "rgba(10,10,16,.9)";
+        ctx.beginPath(); ctx.ellipse(ps[0], ps[1] + rad * 0.9, rad * 2.3, rad * 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pc[0], pc[1], rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  /* 화면 가장자리 안내 */
+  ctx.fillStyle = "rgba(237,235,224,.55)"; ctx.font = "11px sans-serif";
+  ctx.fillText(seatLabel(s.r, s.c), 10, 18);
+
+  $("cap").textContent = st.real
+    ? "사람 눈이 한 번에 보는 폭(약 100°)에 맞춘 그림입니다. 화면이 잘리면 그만큼 시야를 넘치는 자리입니다."
+    : "화면 전체가 담기도록 화각을 넓힌 그림입니다. 실제 사람 시야보다 넓습니다.";
+}
+
+/* ── 옆에서 본 그림 (SVG) ── */
+function drawSide(){
+  var h = st.hall, s = st.grid[st.r][st.c], rise = riseOf(h);
+  var maxY = h.front + (h.rows - 1) * h.pitch + h.pitch;
+  var maxZ = Math.max(h.sb + h.sh, (h.rows - 1) * rise + h.eye) + 0.6;
+  var Wv = 360, Hv = 170, pad = 16;
+  var sc = Math.min((Wv - pad * 2) / maxY, (Hv - pad * 2) / maxZ);
+  function X(y){ return pad + y * sc; }
+  function Z(z){ return Hv - pad - z * sc; }
+
+  var path = "M" + X(0) + "," + Z(0) + " L" + X(h.front - h.pitch / 2) + "," + Z(0);
+  for (var r = 0; r < h.rows; r++) {
+    var y = h.front + r * h.pitch, z = r * rise;
+    path += " L" + X(y - h.pitch / 2) + "," + Z(z) + " L" + X(y + h.pitch / 2) + "," + Z(z);
+  }
+  path += " L" + X(h.front + (h.rows - 1) * h.pitch + h.pitch / 2) + "," + Z(-0.0) + " L" + X(0) + "," + Z(0) + " Z";
+
+  var svg = '<path class="fl" d="' + path + '"/>';
+  svg += '<line class="scr" x1="' + X(0) + '" y1="' + Z(h.sb) + '" x2="' + X(0) + '" y2="' + Z(h.sb + h.sh) + '"/>';
+  for (var i = 0; i < h.rows; i++) {
+    var yy = h.front + i * h.pitch, zz = i * rise + h.eye;
+    svg += '<circle class="' + (i === st.r ? "me" : "eye") + '" cx="' + X(yy) + '" cy="' + Z(zz) +
+           '" r="' + (i === st.r ? 4 : 1.8) + '"/>';
+  }
+  var ex = X(s.d), ez = Z(s.ez);
+  svg += '<polygon class="cone" points="' + ex + "," + ez + " " + X(0) + "," + Z(h.sb + h.sh) + " " + X(0) + "," + Z(h.sb) + '"/>';
+  svg += '<line class="ray" x1="' + ex + '" y1="' + ez + '" x2="' + X(0) + '" y2="' + Z(h.sb + h.sh) + '"/>';
+  svg += '<line class="ray" x1="' + ex + '" y1="' + ez + '" x2="' + X(0) + '" y2="' + Z(h.sb) + '"/>';
+  if (s.r > 0) {
+    var hy = h.front + (s.r - 1) * h.pitch, hz = (s.r - 1) * rise + h.eye + HEAD_TOP;
+    svg += '<circle class="' + (s.clear >= 0 ? "eye" : "hd2") + '" cx="' + X(hy) + '" cy="' + Z(hz) + '" r="3"/>';
+  }
+  svg += '<text x="' + (X(0) + 6) + '" y="' + (Z(h.sb + h.sh) + 3) + '">스크린</text>';
+  svg += '<text x="' + (Wv - pad) + '" y="' + (Hv - 3) + '" text-anchor="end">뒤쪽 →</text>';
+  $("side").innerHTML = svg;
+}
+
+/* ── 근거 표와 설정 ── */
+function fmtVal(k, v){
+  if (k === "aisles") return v.length ? v.join(", ") + "번 뒤" : "없음";
+  return (Math.round(v * 100) / 100);
+}
+function renderBasis(){
+  var h = st.hall;
+  $("basis").innerHTML = BASIS.map(function(b){
+    var ed = st.edited[b[0]];
+    return "<tr><td>" + b[1] + "</td><td>" + fmtVal(b[0], h[b[0]]) + (b[2] ? " " + b[2] : "") +
+           '</td><td><span class="badge' + (ed || (h.known && h.known[b[0]]) ? " in" : "") + '">' + (ed ? "입력" : (h.known && h.known[b[0]] ? "확인" : "추정")) + "</span></td></tr>";
+  }).join("");
+}
+function renderForm(){
+  var h = st.hall;
+  $("form").innerHTML = FIELDS.map(function(f){
+    var v = f.k === "aisles" ? h.aisles.join(",") : h[f.k];
+    return '<label>' + f.label + '<input data-k="' + f.k + '" ' +
+      (f.text ? 'type="text"' : 'type="number" step="' + f.step + '" min="' + f.min + '" max="' + f.max + '"') +
+      ' value="' + v + '"></label>';
+  }).join("");
+}
+
+function renderAll(){
+  renderHalls(); renderMap(); renderInfo(); drawView(); drawSide(); renderBasis(); renderForm();
+  $("mFit").setAttribute("aria-pressed", String(!st.real));
+  $("mReal").setAttribute("aria-pressed", String(st.real));
+  $("mHeads").setAttribute("aria-pressed", String(st.heads));
+}
+function renderSeat(){
+  markSelected(); renderInfo(); drawView(); drawSide();
+}
+
+/* ── 이벤트 ── */
+$("halls").addEventListener("click", function(e){
+  var b = e.target.closest("[data-id]"); if (b) pickPreset(b.dataset.id);
+});
+$("map").addEventListener("click", function(e){
+  var b = e.target.closest(".seat"); if (!b) return;
+  st.r = +b.dataset.r; st.c = +b.dataset.c; renderSeat();
+  say(seatLabel(st.r, st.c) + " " + st.grid[st.r][st.c].score + "점");
+});
+$("best").addEventListener("click", function(){
+  var b = bestSeat(); st.r = b.r; st.c = b.c; renderSeat();
+  say("가장 좋은 자리는 " + seatLabel(b.r, b.c));
+});
+$("mFit").addEventListener("click", function(){ st.real = false; renderAll(); });
+$("mReal").addEventListener("click", function(){ st.real = true; renderAll(); });
+$("mHeads").addEventListener("click", function(){ st.heads = !st.heads; renderAll(); });
+
+var tmr = null;
+$("form").addEventListener("input", function(e){
+  var inp = e.target; if (!inp.dataset || !inp.dataset.k) return;
+  var k = inp.dataset.k, f = FIELDS.filter(function(x){ return x.k === k; })[0];
+  clearTimeout(tmr);
+  tmr = setTimeout(function(){
+    var h = st.hall;
+    if (k === "aisles") {
+      h.aisles = inp.value.split(",").map(function(t){ return parseInt(t, 10); })
+        .filter(function(n){ return n > 0 && n < h.cols; });
+    } else {
+      var v = parseFloat(inp.value);
+      if (!isFinite(v)) return;
+      v = Math.min(f.max, Math.max(f.min, v));
+      if (f.int) v = Math.round(v);
+      h[k] = v;
+      if (k === "cols") h.aisles = h.aisles.filter(function(n){ return n < h.cols; });
+    }
+    st.edited[k] = true;
+    st.r = Math.min(st.r, h.rows - 1); st.c = Math.min(st.c, h.cols - 1);
+    recompute(); renderHalls(); renderMap(); renderInfo(); drawView(); drawSide(); renderBasis();
+  }, 220);
+});
+
+var rz = null;
+window.addEventListener("resize", function(){
+  clearTimeout(rz); rz = setTimeout(drawView, 120);
+});
+
+pickPreset("imax-yongsan");
+})();
+<\/script>
+</body></html>
+</script>
 <script type="text/html" id="src-board">
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -22761,7 +23463,7 @@ function film(id) { return FILM_BY_ID[id]; }
   var BUILD = "0906-1004";
   (function(){ var e=document.getElementById("buildStamp"); if(e) e.textContent = "build " + BUILD; })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "collection", "calendar", "biff", "schedule", "cinema", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "collection", "calendar", "biff", "schedule", "cinema", "seatview", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -22977,7 +23679,7 @@ function film(id) { return FILM_BY_ID[id]; }
     { id: "log",  label: "기록",
       secs: ["rate", "shelf", "record", "collage", "taste"] },
     { id: "show", label: "상영",
-      secs: ["cinema", "calendar", "biff"] },
+      secs: ["cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션",
       secs: ["collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
@@ -22991,6 +23693,7 @@ function film(id) { return FILM_BY_ID[id]; }
     collage:    { name: "콜라주" },
     taste:      { name: "취향 분석" },
     cinema:     { name: "극장 시간표" },
+    seatview:   { name: "좌석 시야" },
     calendar:   { name: "개봉 달력" },
     biff:       { name: "부산국제영화제" },
     collection: { name: "선정 목록" },
