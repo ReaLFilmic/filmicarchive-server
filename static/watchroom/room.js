@@ -679,9 +679,11 @@ async function playYouTubeResult(item) {
 
 async function searchYouTubeInRoom(query) {
   const box = $("ytResults");
+  const goBtn = $("linkGo");
   if (!box) return;
   box.hidden = false;
   box.innerHTML = '<p class="sub" style="margin:6px 2px">유튜브에서 검색하는 중…</p>';
+  if (goBtn) { goBtn.disabled = true; goBtn.textContent = "검색 중…"; }
   try {
     const res = await fetch("/api/watch/ytsearch?q=" + encodeURIComponent(query));
     const j = await res.json();
@@ -692,7 +694,18 @@ async function searchYouTubeInRoom(query) {
     }
     const items = j.items || [];
     if (!items.length) {
-      box.innerHTML = '<p class="sub" style="margin:6px 2px">검색 결과가 없어요. 다른 키워드로 검색하거나 유튜브 링크를 붙여넣어 보세요.</p>';
+      box.textContent = "";
+      const p = document.createElement("p");
+      p.className = "sub";
+      p.style.margin = "6px 2px";
+      p.textContent = "검색 결과를 불러오지 못했어요. ";
+      const a = document.createElement("a");
+      a.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
+      a.target = "_blank"; a.rel = "noopener";
+      a.style.color = "#fff"; a.style.textDecoration = "underline";
+      a.textContent = "유튜브에서 직접 열기 ↗";
+      p.appendChild(a);
+      box.appendChild(p);
       return;
     }
     box.textContent = "";
@@ -726,6 +739,8 @@ async function searchYouTubeInRoom(query) {
   } catch (e) {
     box.hidden = true;
     $("linkErr").textContent = "유튜브 검색 서버에 연결하지 못했어요. 링크를 직접 붙여넣어 보세요.";
+  } finally {
+    if (goBtn) { goBtn.disabled = false; goBtn.textContent = "검색 · 틀기"; }
   }
 }
 

@@ -16712,7 +16712,11 @@ window.addEventListener("message", function (e) {
   var POSTERS = (function () {
     try {
       var raw = JSON.parse(window.localStorage.getItem(POSTER_CACHE_KEY) || "{}");
-      return (raw && typeof raw === "object") ? raw : {};
+      if (!raw || typeof raw !== "object") return {};
+      Object.keys(raw).forEach(function (k) {
+        if (!raw[k] || !raw[k].poster) delete raw[k];
+      });
+      return raw;
     } catch (e) { return {}; }
   })();
   var posterSaveTimer = null;
@@ -16720,18 +16724,20 @@ window.addEventListener("message", function (e) {
     clearTimeout(posterSaveTimer);
     posterSaveTimer = setTimeout(function () {
       try {
-        var keys = Object.keys(POSTERS);
-        if (keys.length > 260) {
-          keys.slice(0, keys.length - 200).forEach(function (k) { delete POSTERS[k]; });
-        }
-        window.localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(POSTERS));
+        var clean = {};
+        var keys = Object.keys(POSTERS).filter(function (k) { return POSTERS[k] && POSTERS[k].poster; });
+        if (keys.length > 260) keys = keys.slice(keys.length - 220);
+        keys.forEach(function (k) { clean[k] = POSTERS[k]; });
+        window.localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(clean));
       } catch (e) {}
-    }, 800);
+    }, 600);
   }
 
   var FILM_DETAIL = {};
   var FILM_HITS = {};
-  var posterQueue = [], posterBusy = false, posterQueued = {};
+  var posterQueue = [], posterActive = 0, posterQueued = {}, posterMissed = {};
+  var MAX_POSTER_WORKERS = 6;
+  var nowPlayingIndex = null, nowPlayingReady = null;
 
   function getParentApp() {
     try { return (typeof APP !== "undefined" && APP) || (window.parent && window.parent.APP) || null; } catch (e) { return null; }
@@ -16739,7 +16745,7 @@ window.addEventListener("message", function (e) {
   function cleanMovieTitle(raw) {
     return String(raw || "")
       .replace(/\[[^\]]*\]/g, " ")
-      .replace(/\([^)]*(더빙|자막|4K|IMAX|돌비|Dolby|GV|무대인사|재개봉|디렉터스|확장판|특별판|2D|3D|리마스터|시사회|상영회)[^)]*\)/gi, " ")
+      .replace(/\([^)]*(더빙|자막|4K|IMAX|돌비|Dolby|GV|무대인사|재개봉|디렉터스|확장판|특별판|2D|3D|리마스터|시사회|상영회|광음)[^)]*\)/gi, " ")
       .replace(/\b(4K|IMAX|2D|3D|ATMOS|DOLBY|GV)\b/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -16781,6 +16787,86 @@ window.addEventListener("message", function (e) {
     return step();
   }
 
+  /* 0ms 즉시 매칭 1: 내 서재(APP.library + APP.media)에 이미 있는 작품이면 바로 포스터 재사용 */
+  function matchFromLibrary(title) {
+    var parentApp = getParentApp();
+    if (!parentApp || !parentApp.library || !parentApp.media) return null;
+    var target = normTitle(cleanMovieTitle(title) || title);
+    if (!target) return null;
+    for (var i = 0; i < parentApp.library.length; i++) {
+      var f = parentApp.library[i];
+      if (!f) continue;
+      if (normTitle(f.ko) === target || normTitle(f.en) === target) {
+        var md = parentApp.media[f.id];
+        if (md && md.poster) {
+          return {
+            id: f.tmdbId || md.tmdbId || 0,
+            poster: md.poster,
+            year: f.year ? String(f.year) : "",
+            vote: f.imdb || 0
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  /* 0.25초 일괄 매칭 2: TMDB 한국 현재 상영작·개봉 예정작(약 80편) 인덱스 */
+  function ensureNowPlaying() {
+    if (nowPlayingReady) return nowPlayingReady;
+    var parentApp = getParentApp();
+    if (!parentApp || typeof parentApp.nowPlaying !== "function") {
+      nowPlayingIndex = {};
+      nowPlayingReady = Promise.resolve(nowPlayingIndex);
+      return nowPlayingReady;
+    }
+    nowPlayingReady = parentApp.nowPlaying().then(function (list) {
+      var idx = {};
+      (list || []).forEach(function (m) {
+        if (!m || !m.poster_path) return;
+        var entry = {
+          id: m.id,
+          poster: "https://image.tmdb.org/t/p/w342" + m.poster_path,
+          year: String(m.release_date || "").slice(0, 4),
+          vote: m.vote_average ? Math.round(m.vote_average * 10) / 10 : 0
+        };
+        var k1 = normTitle(m.title), k2 = normTitle(m.original_title);
+        if (k1 && !idx[k1]) idx[k1] = entry;
+        if (k2 && !idx[k2]) idx[k2] = entry;
+      });
+      nowPlayingIndex = idx;
+      return idx;
+    }).catch(function () {
+      nowPlayingIndex = {};
+      return nowPlayingIndex;
+    });
+    return nowPlayingReady;
+  }
+  ensureNowPlaying();
+
+  function matchFromNowPlaying(title) {
+    if (!nowPlayingIndex) return null;
+    var q1 = cleanMovieTitle(title) || title;
+    var k1 = normTitle(q1);
+    if (k1 && nowPlayingIndex[k1]) return nowPlayingIndex[k1];
+    var k2 = normTitle(q1.replace(/<[^>]*>/g, " "));
+    if (k2 && nowPlayingIndex[k2]) return nowPlayingIndex[k2];
+    var k3 = normTitle(q1.replace(/^극장판\s*/, "").split(":")[0]);
+    if (k3 && k3.length >= 2 && nowPlayingIndex[k3]) return nowPlayingIndex[k3];
+    return null;
+  }
+
+  function resolvePosterInstant(title) {
+    if (POSTERS[title] && POSTERS[title].poster) return POSTERS[title];
+    var hit = matchFromNowPlaying(title) || matchFromLibrary(title);
+    if (hit && hit.poster) {
+      POSTERS[title] = hit;
+      savePosterCache();
+      return hit;
+    }
+    return null;
+  }
+
   function applyPosterToGrid(title, entry) {
     if (!entry || !entry.poster) return;
     var cards = $("movieGrid").querySelectorAll('[data-mtitle]');
@@ -16794,41 +16880,74 @@ window.addEventListener("message", function (e) {
     });
   }
 
+  /* 병렬 6워커 풀: nowPlaying/캐시에서 못 찾은 나머지 작품만 동시에 빠르게 받습니다 */
   function pumpPosters() {
-    if (posterBusy || !posterQueue.length) return;
     var parentApp = getParentApp();
     if (!parentApp || typeof parentApp.searchMovies !== "function") return;
-    posterBusy = true;
-    var title = posterQueue.shift();
-    searchWithFallbacks(parentApp, title).then(function (res) {
-      if (res && res.list && res.list.length) {
-        var ranked = pickBestHit(res.list, res.q);
-        FILM_HITS[title] = ranked;
-        var hit = ranked[0];
-        var entry = {
-          id: hit.id,
-          poster: hit.poster_path ? "https://image.tmdb.org/t/p/w342" + hit.poster_path : "",
-          year: String(hit.release_date || "").slice(0, 4),
-          vote: hit.vote_average ? Math.round(hit.vote_average * 10) / 10 : 0
-        };
-        POSTERS[title] = entry;
-        savePosterCache();
-        applyPosterToGrid(title, entry);
-      } else {
-        POSTERS[title] = { id: 0, poster: "" };
-        savePosterCache();
+    while (posterActive < MAX_POSTER_WORKERS && posterQueue.length) {
+      var title = posterQueue.shift();
+      if (POSTERS[title] && POSTERS[title].poster) {
+        applyPosterToGrid(title, POSTERS[title]);
+        continue;
       }
-    }).catch(function () {}).then(function () {
-      posterBusy = false;
-      if (posterQueue.length) setTimeout(pumpPosters, 90);
-    });
+      var fastHit = matchFromNowPlaying(title) || matchFromLibrary(title);
+      if (fastHit && fastHit.poster) {
+        POSTERS[title] = fastHit;
+        savePosterCache();
+        applyPosterToGrid(title, fastHit);
+        continue;
+      }
+      (function (t) {
+        posterActive++;
+        searchWithFallbacks(parentApp, t).then(function (res) {
+          if (res && res.list && res.list.length) {
+            var ranked = pickBestHit(res.list, res.q);
+            FILM_HITS[t] = ranked;
+            var hit = ranked[0];
+            var entry = {
+              id: hit.id,
+              poster: hit.poster_path ? "https://image.tmdb.org/t/p/w342" + hit.poster_path : "",
+              year: String(hit.release_date || "").slice(0, 4),
+              vote: hit.vote_average ? Math.round(hit.vote_average * 10) / 10 : 0
+            };
+            if (entry.poster) {
+              POSTERS[t] = entry;
+              savePosterCache();
+              applyPosterToGrid(t, entry);
+            } else {
+              posterMissed[t] = 1;
+            }
+          } else {
+            posterMissed[t] = 1;
+          }
+        }).catch(function () {
+          posterMissed[t] = 1;
+        }).then(function () {
+          posterActive--;
+          pumpPosters();
+        });
+      })(title);
+    }
   }
 
-  function queuePoster(title) {
-    if (!title || POSTERS[title] || posterQueued[title]) return;
-    posterQueued[title] = 1;
-    posterQueue.push(title);
-    pumpPosters();
+  function queuePostersBatch(titles) {
+    ensureNowPlaying().then(function () {
+      var changed = false;
+      titles.forEach(function (title) {
+        if (!title || (POSTERS[title] && POSTERS[title].poster) || posterMissed[title]) return;
+        var hit = matchFromNowPlaying(title) || matchFromLibrary(title);
+        if (hit && hit.poster) {
+          POSTERS[title] = hit;
+          applyPosterToGrid(title, hit);
+          changed = true;
+        } else if (!posterQueued[title]) {
+          posterQueued[title] = 1;
+          posterQueue.push(title);
+        }
+      });
+      if (changed) savePosterCache();
+      pumpPosters();
+    });
   }
 
   /* ---------- 서버 동기화 (/api/theaters, /api/cinema/nation) ---------- */
@@ -17275,7 +17394,7 @@ window.addEventListener("message", function (e) {
     });
 
     host.innerHTML = '<div class="mgrid">' + movies.map(function (m) {
-      var cached = POSTERS[m.title];
+      var cached = resolvePosterInstant(m.title);
       var postHtml = (cached && cached.poster)
         ? '<img src="' + esc(cached.poster) + '" alt="' + esc(m.title) + '" loading="lazy">'
         : '<div class="mpost-ph"><b>' + esc(m.title) + '</b>' + (m.runtime ? '<span>' + m.runtime + '분</span>' : '') + '</div>';
@@ -17287,7 +17406,9 @@ window.addEventListener("message", function (e) {
       '</button>';
     }).join("") + '</div>';
 
-    movies.forEach(function (m) { queuePoster(m.title); });
+    var need = movies.filter(function (m) { return !(POSTERS[m.title] && POSTERS[m.title].poster); })
+      .map(function (m) { return m.title; });
+    if (need.length) queuePostersBatch(need);
   }
 
   $("movieGrid").addEventListener("click", function (e) {
@@ -21078,6 +21199,36 @@ function film(id) { return FILM_BY_ID[id]; }
     return retry(function () {
       return tmdb("/discover/movie", auth(key), q);
     }, 2).then(function (r) { return r.results || []; });
+  };
+
+  /* 현재 한국 극장 상영작·개봉 예정작(약 80편)을 병렬 4요청으로 한 번에 받아 캐시합니다.
+     극장 시간표 포스터를 한 편씩 찾지 않고 0.3초 만에 대부분 채우는 데 씁니다. */
+  var NOW_PLAYING_PROM = null;
+  APP.nowPlaying = function () {
+    if (NOW_PLAYING_PROM) return NOW_PLAYING_PROM;
+    var key = ($("key").value || "").replace(/\s+/g, "");
+    if (key.length < 20) return Promise.resolve([]);
+    var a = auth(key);
+    var calls = [
+      tmdb("/movie/now_playing", a, "&region=KR&page=1").catch(function () { return {}; }),
+      tmdb("/movie/now_playing", a, "&region=KR&page=2").catch(function () { return {}; }),
+      tmdb("/movie/now_playing", a, "&region=KR&page=3").catch(function () { return {}; }),
+      tmdb("/movie/upcoming",    a, "&region=KR&page=1").catch(function () { return {}; })
+    ];
+    NOW_PLAYING_PROM = Promise.all(calls).then(function (arr) {
+      var out = [], seen = {};
+      arr.forEach(function (r) {
+        (r && r.results || []).forEach(function (m) {
+          if (m && m.id && !seen[m.id]) { seen[m.id] = 1; out.push(m); }
+        });
+      });
+      if (!out.length) NOW_PLAYING_PROM = null;
+      return out;
+    }).catch(function () {
+      NOW_PLAYING_PROM = null;
+      return [];
+    });
+    return NOW_PLAYING_PROM;
   };
 
   /* 감독 이름만 가볍게 가져옵니다. 상세 전체를 받으면 목록이 느려집니다. */

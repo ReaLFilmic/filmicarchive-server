@@ -20,6 +20,7 @@ import os
 import queue
 import re
 import secrets
+import requests
 import threading
 import time
 from urllib.parse import quote_plus, urlparse
@@ -449,37 +450,43 @@ def delete_room(code):
 
 
 _YT_CACHE = {}  # query -> (ts, items)
+_YT_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 
-def _extract_yt_results(html_text, limit=10):
-    m = re.search(r"var\s+ytInitialData\s*=\s*(\{.*?\});\s*</script>", html_text, re.S)
-    if not m:
-        m = re.search(r'window\["ytInitialData"\]\s*=\s*(\{.*?\});', html_text, re.S)
-    if not m:
-        return []
-    try:
-        data = json.loads(m.group(1))
-    except Exception:
-        return []
+def _yt_text(obj):
+    if not isinstance(obj, dict):
+        return ""
+    if obj.get("simpleText"):
+        return str(obj["simpleText"]).strip()
+    runs = obj.get("runs")
+    if isinstance(runs, list):
+        return "".join(str(r.get("text", "")) for r in runs if isinstance(r, dict)).strip()
+    return ""
+
+
+def _walk_yt_videos(data, limit=10):
     out, seen = [], set()
 
     def walk(node):
         if len(out) >= limit:
             return
         if isinstance(node, dict):
-            vr = node.get("videoRenderer")
+            vr = node.get("videoRenderer") or node.get("videoWithContextRenderer") or node.get("compactVideoRenderer")
             if isinstance(vr, dict):
                 vid = vr.get("videoId")
                 if vid and YT_ID_RE.match(vid) and vid not in seen:
                     seen.add(vid)
-                    runs = (vr.get("title") or {}).get("runs") or []
-                    title = "".join(r.get("text", "") for r in runs).strip()
-                    if not title:
-                        title = ((vr.get("title") or {}).get("simpleText") or "").strip()
-                    ch_runs = (vr.get("ownerText") or {}).get("runs") or []
-                    channel = "".join(r.get("text", "") for r in ch_runs).strip()
-                    dur = ((vr.get("lengthText") or {}).get("simpleText") or "").strip()
-                    views = ((vr.get("shortViewCountText") or {}).get("simpleText") or "").strip()
+                    title = _yt_text(vr.get("title")) or _yt_text(vr.get("headline"))
+                    channel = (
+                        _yt_text(vr.get("ownerText"))
+                        or _yt_text(vr.get("longBylineText"))
+                        or _yt_text(vr.get("shortBylineText"))
+                    )
+                    dur = _yt_text(vr.get("lengthText"))
+                    views = _yt_text(vr.get("shortViewCountText")) or _yt_text(vr.get("viewCountText"))
                     if title:
                         out.append({
                             "id": vid,
@@ -500,6 +507,185 @@ def _extract_yt_results(html_text, limit=10):
     return out
 
 
+def _yt_search_api_v3(q, limit=10):
+    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if not api_key:
+        return []
+    r = requests.get(
+        "https://www.googleapis.com/youtube/v3/search",
+        params={
+            "part": "snippet", "type": "video", "maxResults": limit,
+            "q": q, "relevanceLanguage": "ko", "regionCode": "KR", "key": api_key,
+        },
+        timeout=6,
+    )
+    if not r.ok:
+        return []
+    out = []
+    for it in (r.json().get("items") or []):
+        vid = ((it.get("id") or {}).get("videoId") or "").strip()
+        sn = it.get("snippet") or {}
+        if vid and YT_ID_RE.match(vid):
+            out.append({
+                "id": vid,
+                "title": (sn.get("title") or "")[:100],
+                "channel": (sn.get("channelTitle") or "")[:50],
+                "duration": "",
+                "views": "",
+                "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+            })
+    return out
+
+
+def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250301.00.00", limit=10):
+    payload = {
+        "context": {
+            "client": {
+                "clientName": client_name,
+                "clientVersion": client_ver,
+                "hl": "ko",
+                "gl": "KR",
+            }
+        },
+        "query": q,
+        "params": "EgIQAQ%3D%3D",  # Videos only filter
+    }
+    r = requests.post(
+        "https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
+        json=payload,
+        headers={
+            "User-Agent": _YT_UA,
+            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+            "Origin": "https://www.youtube.com",
+            "Referer": "https://www.youtube.com/",
+            "Content-Type": "application/json",
+        },
+        timeout=7,
+    )
+    if not r.ok:
+        return []
+    return _walk_yt_videos(r.json(), limit=limit)
+
+
+def _yt_search_html(q, limit=10):
+    url = "https://www.youtube.com/results?hl=ko&gl=KR&sp=EgIQAQ%253D%253D&search_query=" + quote_plus(q)
+    r = requests.get(
+        url,
+        headers={
+            "User-Agent": _YT_UA,
+            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+            "Cookie": "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmtvIAEaBgiA_LyaBg; CONSENT=YES+cb; PREF=hl=ko&gl=KR",
+        },
+        timeout=7,
+    )
+    if not r.ok:
+        return []
+    text = r.text
+    dec = json.JSONDecoder()
+    for pat in (r"var\s+ytInitialData\s*=\s*", r'window\["ytInitialData"\]\s*=\s*', r"ytInitialData\s*=\s*"):
+        m = re.search(pat, text)
+        if not m:
+            continue
+        start = m.end()
+        while start < len(text) and text[start] != "{":
+            start += 1
+        if start < len(text):
+            try:
+                data, _ = dec.raw_decode(text, start)
+                items = _walk_yt_videos(data, limit=limit)
+                if items:
+                    return items
+            except Exception:
+                pass
+    return []
+
+
+def _fmt_sec(sec):
+    try:
+        s = int(sec)
+        if s <= 0:
+            return ""
+        h, rem = divmod(s, 3600)
+        m, x = divmod(rem, 60)
+        return f"{h}:{m:02d}:{x:02d}" if h else f"{m}:{x:02d}"
+    except Exception:
+        return ""
+
+
+def _yt_search_fallback_apis(q, limit=10):
+    # 1. Piped public API instances
+    for base_url in ("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de"):
+        try:
+            r = requests.get(
+                f"{base_url}/search",
+                params={"q": q, "filter": "videos"},
+                headers={"User-Agent": _YT_UA},
+                timeout=5,
+            )
+            if not r.ok:
+                continue
+            out = []
+            for it in (r.json().get("items") or []):
+                u = str(it.get("url") or "")
+                m = re.search(r"v=([A-Za-z0-9_-]{11})", u)
+                if not m:
+                    continue
+                vid = m.group(1)
+                title = str(it.get("title") or "").strip()
+                if not title:
+                    continue
+                out.append({
+                    "id": vid,
+                    "title": title[:100],
+                    "channel": str(it.get("uploaderName") or "")[:50],
+                    "duration": _fmt_sec(it.get("duration")),
+                    "views": "",
+                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                })
+                if len(out) >= limit:
+                    break
+            if out:
+                return out
+        except Exception:
+            continue
+
+    # 2. Invidious public API instances
+    for base_url in ("https://inv.nadeko.net", "https://yewtu.be"):
+        try:
+            r = requests.get(
+                f"{base_url}/api/v1/search",
+                params={"q": q, "type": "video", "region": "KR"},
+                headers={"User-Agent": _YT_UA},
+                timeout=5,
+            )
+            if not r.ok:
+                continue
+            rows = r.json()
+            if not isinstance(rows, list):
+                continue
+            out = []
+            for it in rows:
+                vid = str(it.get("videoId") or "").strip()
+                title = str(it.get("title") or "").strip()
+                if not (vid and YT_ID_RE.match(vid) and title):
+                    continue
+                out.append({
+                    "id": vid,
+                    "title": title[:100],
+                    "channel": str(it.get("author") or "")[:50],
+                    "duration": _fmt_sec(it.get("lengthSeconds")),
+                    "views": "",
+                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                })
+                if len(out) >= limit:
+                    break
+            if out:
+                return out
+        except Exception:
+            continue
+    return []
+
+
 @bp.route("/api/watch/ytsearch", methods=["GET"])
 def yt_search():
     q = _clean(request.args.get("q", ""), 80)
@@ -507,23 +693,30 @@ def yt_search():
         return _err("검색어를 입력해 주세요")
     now = _now()
     cached = _YT_CACHE.get(q.lower())
-    if cached and now - cached[0] < 300:
+    if cached and cached[1] and now - cached[0] < 300:
         return jsonify({"ok": True, "items": cached[1]})
-    try:
-        url = "https://www.youtube.com/results?hl=ko&gl=KR&search_query=" + quote_plus(q)
-        req = Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-        })
-        with urlopen(req, timeout=8) as r:
-            body = r.read().decode("utf-8", errors="ignore")
-        items = _extract_yt_results(body, limit=10)
+
+    items = []
+    strategies = (
+        lambda: _yt_search_api_v3(q, 10),
+        lambda: _yt_search_innertube(q, "WEB", "2.20250301.00.00", 10),
+        lambda: _yt_search_innertube(q, "MWEB", "2.20250301.00.00", 10),
+        lambda: _yt_search_html(q, 10),
+        lambda: _yt_search_fallback_apis(q, 10),
+    )
+    for fn in strategies:
+        try:
+            items = fn()
+            if items:
+                break
+        except Exception:
+            continue
+
+    if items:
         if len(_YT_CACHE) > 200:
             _YT_CACHE.clear()
         _YT_CACHE[q.lower()] = (now, items)
-        return jsonify({"ok": True, "items": items})
-    except Exception:
-        return _err("유튜브 검색에 실패했어요. 링크를 직접 붙여넣어 보세요.", 502)
+    return jsonify({"ok": True, "items": items})
 
 
 @bp.route("/api/watch/ice", methods=["GET"])
