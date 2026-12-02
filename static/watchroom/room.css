@@ -217,3 +217,25 @@ code{background:#101010;padding:1px 6px;border-radius:5px;font-size:12px;color:v
 .style-btn:disabled{opacity:.45;cursor:default}
 .style-btn i{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.28)}
 .style-btn[aria-checked="true"] i{border-color:rgba(0,0,0,.35)}
+
+/* 모바일 온라인 상영관 HUD 가독성 개선 */
+@media (max-width:760px){
+  #roomBar{flex-wrap:wrap;gap:6px;left:8px;right:8px}
+  #roomBar .rt{flex:1 1 calc(100% - 50px);max-width:none;padding:6px 13px}
+  #roomBar .rt b{font-size:14.5px}
+  #roomBar .rt span{font-size:12px}
+  #roomBar .ib,#roomBar .chip{min-height:38px;height:38px;font-size:13px}
+  #player{width:calc(100vw - 16px);padding:8px 10px;gap:6px}
+  #player .ib{min-width:38px;height:38px}
+  #player .ib.big{min-width:42px;height:42px}
+  #player .chip{height:36px;padding:0 11px;font-size:12.5px}
+  #hint{bottom:206px;font-size:12.5px;padding:6px 13px}
+  #btnStand{bottom:198px;right:10px;height:40px;padding:0 16px;font-size:13.5px}
+  #joy{bottom:198px;left:14px;width:104px;height:104px}
+  #chat{left:8px;bottom:136px;width:min(300px,calc(100vw - 16px))}
+  #chatIn{height:40px;font-size:16px}
+  #subs{bottom:142px}
+  dialog{padding:16px 15px 18px;width:95vw}
+  dialog input[type=text],dialog input:not([type]),dialog input[type=url],dialog select{font-size:16px;height:42px}
+  .style-grid{grid-template-columns:1fr 1fr}
+}
