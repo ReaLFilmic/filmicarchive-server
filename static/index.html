@@ -3303,21 +3303,11 @@ window.addEventListener("message", function (e) {
     it:"이탈리아", es:"스페인어권", de:"독일", ru:"러시아", hi:"인도", th:"태국",
     da:"덴마크", sv:"스웨덴", pt:"포르투갈어권", tr:"터키", fa:"이란", pl:"폴란드" };
 
-  function isMobRate() {
-    try { return (window.parent && window.parent.innerWidth ? window.parent.innerWidth : window.innerWidth) <= 760; }
-    catch (e) { return window.innerWidth <= 760; }
-  }
-  var MODES_PC = [
+  var MODES = [
     { k:"all",  label:"전체",       o:{} },
     { k:"ko",   label:"한국영화",    o:{ lang:"ko", minVotes:80 } },
     { k:"new",  label:"최신 화제작", o:{ sort:"popularity.desc", minVotes:150 } },
   ];
-  var MODES_MOB = [
-    { k:"all",  label:"가장 평가가 많이 된 영화", o:{} },
-    { k:"new",  label:"지금 인기 있는 영화",      o:{ sort:"popularity.desc", minVotes:150 } },
-    { k:"ko",   label:"한국영화 추천",           o:{ lang:"ko", minVotes:80 } },
-  ];
-  var MODES = isMobRate() ? MODES_MOB : MODES_PC;
   var mode = "all", page = 1, seen = {}, rows = [];
 
   /* 이미 서재에 있는 작품이면 그 별점을 그대로 보여줍니다. */
@@ -3358,7 +3348,6 @@ window.addEventListener("message", function (e) {
   }
 
   function renderBar() {
-    MODES = isMobRate() ? MODES_MOB : MODES_PC;
     var n = rows.filter(function (r) { return mine(r.id) > 0; }).length;
     $("bar").innerHTML = MODES.map(function (m) {
       return '<button class="chipbtn" data-m="' + m.k + '" aria-pressed="' +
@@ -3579,7 +3568,6 @@ window.addEventListener("message", function (e) {
 
   renderBar();
   load();
-  window.addEventListener("resize", renderBar);
 })();
 <\/script>
 </body>
