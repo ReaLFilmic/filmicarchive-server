@@ -1129,7 +1129,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <section class="sview" id="searchview" aria-label="검색 결과" hidden>
     <p class="hint" id="qlog"></p>
     <div id="qres"></div>
-
+    <p class="hint">서재 <span id="libState"></span> ·
+      <button class="mini" id="seed">IMDb Top 250 중 36편 한 번에 담기</button></p>
   </section>
     </div>
 
@@ -3304,9 +3305,9 @@ window.addEventListener("message", function (e) {
     da:"덴마크", sv:"스웨덴", pt:"포르투갈어권", tr:"터키", fa:"이란", pl:"폴란드" };
 
   var MODES = [
-    { k:"all",  label:"가장 평가가 많이 된 영화", o:{} },
-    { k:"new",  label:"지금 인기 있는 영화",      o:{ sort:"popularity.desc", minVotes:150 } },
-    { k:"ko",   label:"한국영화 추천",           o:{ lang:"ko", minVotes:80 } },
+    { k:"all",  label:"전체",   o:{} },
+    { k:"ko",   label:"한국영화", o:{ lang:"ko", minVotes:80 } },
+    { k:"new",  label:"최신 화제작", o:{ sort:"popularity.desc", minVotes:150 } },
   ];
   var mode = "all", page = 1, seen = {}, rows = [];
 
@@ -4583,23 +4584,6 @@ window.addEventListener("message", function (e) {
     .sleeve h2{font-size:18px !important}
     .sleeve p,.sleeve .ov{font-size:14px !important;line-height:1.7 !important}
   }
-
-  /* 진열장 툴바 버튼 높이/줄바꿈 통일 + 5페이지 단위 페이지네이션 정리 */
-  .bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .bar button,.bar .bar-label{flex:none !important;white-space:nowrap !important}
-  .bar button{height:34px;min-height:34px !important;padding:0 12px !important;line-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}
-  .pager{gap:5px;margin:16px 0 6px}
-  .pager button{min-width:34px;height:34px;min-height:34px !important;padding:0 10px !important;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}
-  @media (max-width:760px){
-    .bar{flex-wrap:nowrap !important;overflow-x:auto !important;gap:6px !important;padding:0 0 10px !important;margin:10px 0 12px !important;align-items:center !important}
-    .bar > span[style*="width:1px"]{flex:none !important;height:18px !important}
-    .bar .bar-label{font-size:12px !important;margin:0 2px 0 4px !important}
-    .bar button{height:36px !important;min-height:36px !important;font-size:12.5px !important;padding:0 12px !important;line-height:1 !important}
-    .bar .fold.on{display:inline-flex !important;flex-wrap:nowrap !important;width:auto !important;margin-top:0 !important;gap:6px !important;align-items:center !important}
-    .pager{flex-wrap:wrap !important;gap:5px !important}
-    .pager button{min-width:36px !important;height:36px !important;min-height:36px !important;font-size:13px !important;padding:0 9px !important}
-    .pager .info{width:100%;text-align:center;margin:4px 0 0 !important}
-  }
 </style>
 
 <script>
@@ -5436,34 +5420,21 @@ window.addEventListener("message", function (e) {
     if (!el) return;
     if (pages <= 1) { el.innerHTML = ""; return; }
 
-    var WIN = 5;
-    var grpStart = Math.floor(page / WIN) * WIN;
-    var grpEnd = Math.min(pages, grpStart + WIN);
     var from = page * PER + 1, to = Math.min(total, (page + 1) * PER);
-
-    var html = '';
-    if (pages > WIN) {
-      html += '<button data-go="prevgrp"' + (grpStart === 0 ? " disabled" : "") + ' aria-label="이전 5페이지">«</button>';
-    }
-    html += '<button data-go="prev"' + (page === 0 ? " disabled" : "") + ">이전</button>";
-    for (var i = grpStart; i < grpEnd; i++) {
+    var html = '<button data-go="prev"' + (page === 0 ? " disabled" : "") + ">이전</button>";
+    for (var i = 0; i < pages; i++) {
       html += '<button data-go="' + i + '"' +
               (i === page ? ' aria-current="true"' : "") + ">" + (i + 1) + "</button>";
     }
-    html += '<button data-go="next"' + (page >= pages - 1 ? " disabled" : "") + ">다음</button>";
-    if (pages > WIN) {
-      html += '<button data-go="nextgrp"' + (grpEnd >= pages ? " disabled" : "") + ' aria-label="다음 5페이지">»</button>';
-    }
-    html += '<span class="info">' + (page + 1) + ' / ' + pages + '페이지 · ' + from + "–" + to + " / " + total + "편</span>";
+    html += '<button data-go="next"' + (page >= pages - 1 ? " disabled" : "") + ">다음</button>" +
+            '<span class="info">' + from + "–" + to + " / " + total + "편</span>";
     el.innerHTML = html;
 
     Array.prototype.forEach.call(el.querySelectorAll("[data-go]"), function (b) {
       b.addEventListener("click", function () {
         var g = b.dataset.go;
-        if (g === "prev") page = Math.max(0, page - 1);
-        else if (g === "next") page = Math.min(pages - 1, page + 1);
-        else if (g === "prevgrp") page = Math.max(0, grpStart - WIN);
-        else if (g === "nextgrp") page = Math.min(pages - 1, grpEnd);
+        if (g === "prev") page--;
+        else if (g === "next") page++;
         else page = parseInt(g, 10);
         selected = null;
         renderShelf(); renderSleeve();
@@ -6566,7 +6537,7 @@ function trailerHTML(f, cls) {
     '<span class="glow" style="background:radial-gradient(circle at 50% 50%,' +
       f.fg + '55,' + f.bg + ' 70%)"></span><span class="play"></span>' +
     '<span class="' + (cls === "trailer" ? "tt" : "trailer-tag") + '">' +
-    (md ? "예고편 없음" : (APP.canSearch && APP.canSearch() ? "예고편 · 스틸컷 불러오는 중…" : "예고편 없음")) + '</span></div>';
+    (md ? "예고편 없음" : "예고편 자리 — 위에서 TMDB 를 연결하세요") + '</span></div>';
 }
 function stillsHTML(f, n) {
   var md = MED(f);
@@ -7315,40 +7286,6 @@ window.addEventListener("message", function (e) {
     });
   }
 
-  var hydratedIds = {};
-  function ensureRecordMedia(f) {
-    if (!f || f.temp || hydratedIds[f.id]) return;
-    var md = MED(f);
-    if (md && md.poster && ((md.stills && md.stills.length) || md.trailer)) return;
-    if (!APP.canSearch || !APP.canSearch()) return;
-    hydratedIds[f.id] = 1;
-    var tid = (typeof APP.tmdbIdOf === "function" && APP.tmdbIdOf(f.id)) || f.tmdbId || (md && md.tmdbId) || 0;
-    var findId = tid
-      ? Promise.resolve(tid)
-      : APP.searchMovies(f.ko || f.en || "", f.year || undefined).then(function (list) {
-          return (list && list[0] && list[0].id) || 0;
-        }).catch(function () { return 0; });
-    findId.then(function (id) {
-      if (!id) return;
-      return APP.preview(id).then(function (d) {
-        if (!d) return;
-        f.tmdbId = id;
-        if (!f.en && d.en) f.en = d.en;
-        if (!f.runtime && d.runtime) f.runtime = d.runtime;
-        if (!f.dir && d.crew && d.crew[0]) f.dir = d.crew[0][1];
-        if (!APP.media) APP.media = {};
-        var prev = APP.media[f.id] || {};
-        APP.media[f.id] = {
-          id: f.id, tmdbId: id, how: prev.how || "자동 불러오기",
-          poster: prev.poster || d.poster || null,
-          stills: (prev.stills && prev.stills.length) ? prev.stills : (d.stills || []),
-          trailer: prev.trailer || d.trailer || null
-        };
-        if (cur && cur.id === f.id && !listMode) renderDetail();
-      });
-    }).catch(function () {});
-  }
-
   function renderDetail(){
     if (listMode) { renderRated(); return; }
     $("rated").hidden = true;
@@ -7360,7 +7297,6 @@ window.addEventListener("message", function (e) {
       return;
     }
     var f = cur, r = R(f.id);
-    ensureRecordMedia(f);
     $("detail").innerHTML =
       '<button class="backlist" id="backList">← 평가한 영화 목록</button>'+
       '<div class="hero">'+
@@ -16727,28 +16663,6 @@ window.addEventListener("load",report);setInterval(report,350)})();
     .fsub,.fcrew,.fshows{font-size:12.5px !important;line-height:1.6 !important}
     .fdesc{font-size:13.5px !important;max-height:none !important}
   }
-
-  /* 모바일 영화별 그룹 컴팩트 카드 + 주변 극장 버튼 */
-  .mgroup{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:11px 12px;margin:0 0 9px}
-  .mg-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
-  .mg-t{font-size:14.5px;font-weight:700;color:var(--paper);line-height:1.3;word-break:keep-all;cursor:pointer}
-  .mg-sub{font-size:11.5px;color:var(--mut);white-space:nowrap;flex:none}
-  .mtimes{display:flex;flex-wrap:wrap;gap:6px}
-  .mtchip{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;
-    min-width:74px;min-height:42px !important;padding:5px 9px !important;border-radius:6px;
-    background:#101010;border:1px solid var(--edge);color:var(--paper);cursor:pointer;line-height:1.25}
-  .mtchip b{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--paper)}
-  .mtchip span{font-size:10.5px;color:var(--mut);white-space:nowrap}
-  .mtchip.on{background:var(--inv-bg) !important;border-color:var(--inv-bg) !important}
-  .mtchip.on b{color:var(--inv-fg) !important}
-  .mtchip.on span{color:rgba(17,17,17,.7) !important}
-  .mtchip.bad{background:#211414;border-color:#6E3A36}
-  .mtchip.bad b{color:#E8B5B0}
-  .mtchip.dim{opacity:.55;border-style:dashed}
-  html[data-mode="light"] .mtchip{background:#FFFFFF;border-color:#DADADA;color:#141414}
-  html[data-mode="light"] .mtchip.on b{color:#FFFFFF !important}
-  html[data-mode="light"] .mtchip.on span{color:rgba(255,255,255,.78) !important}
-  .nearbtn{background:var(--inv-bg) !important;border-color:var(--inv-bg) !important;color:var(--inv-fg) !important;font-weight:700 !important}
 </style>
 
 <script>
@@ -17026,8 +16940,7 @@ window.addEventListener("message", function (e) {
   <section class="pick" id="pick" aria-label="극장 고르기">
     <div class="pickhead">
       <b>극장</b><span class="pc" id="pickCount"></span>
-      <button type="button" class="tinyb nearbtn" id="pickNear" style="margin-left:auto">📍 주변 극장</button>
-      <button type="button" class="tinyb" id="pickToggle" aria-expanded="false" style="margin-left:0">지역 고르기</button>
+      <button type="button" class="tinyb" id="pickToggle" aria-expanded="false">지역 · 구 고르기</button>
     </div>
     <div class="chips" id="pickChips"></div>
     <div class="pickbody" id="pickBody" hidden>
@@ -17732,57 +17645,6 @@ window.addEventListener("message", function (e) {
 
   $("pickToggle").addEventListener("click", function () { openPick($("pickBody").hidden); });
 
-  $("pickNear").addEventListener("click", function () {
-    var btn = this;
-    if (!navigator.geolocation) {
-      pickMsg("이 브라우저에서는 위치 기능을 지원하지 않습니다.", true);
-      syncNote("위치 기능을 지원하지 않는 브라우저입니다.");
-      return;
-    }
-    btn.disabled = true;
-    var oldTxt = btn.textContent;
-    btn.textContent = "📍 위치 확인 중…";
-    syncNote("현재 위치를 확인하고 주변 극장을 찾고 있습니다…");
-    navigator.geolocation.getCurrentPosition(function (pos) {
-      var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      loadTheaters().then(function (data) {
-        var withDist = (data.theaters || []).filter(function (t) {
-          return t.lat != null && t.lng != null && isFinite(+t.lat) && isFinite(+t.lng);
-        }).map(function (t) {
-          return { t: t, km: distKm(me, { lat: +t.lat, lng: +t.lng }) };
-        }).sort(function (a, b) { return a.km - b.km; });
-
-        var near = withDist.filter(function (x) { return x.km <= 6; }).slice(0, 6);
-        if (near.length < 3) near = withDist.slice(0, 5);
-        if (!near.length) throw new Error("주변 극장 좌표 정보가 없습니다");
-
-        SEL = near.map(function (x) {
-          var t = x.t;
-          return { code: t.code, name: t.name, region: t.region, district: t.district,
-                   brand: t.brand, lat: t.lat, lng: t.lng };
-        });
-        PK.region = ""; PK.district = "";
-        saveSel(); saveArea();
-        openPick(false);
-        renderPick(); renderFilters(); renderPickList();
-        var summary = near.slice(0, 3).map(function (x) { return x.t.name + "(" + x.km.toFixed(1) + "km)"; }).join(", ");
-        pickMsg("내 주변 가까운 극장 " + near.length + "곳을 불러옵니다: " + esc(summary));
-        syncNation();
-      }).catch(function (err) {
-        pickMsg("주변 극장을 찾지 못했습니다 — " + esc(err && err.message || "오류"), true);
-      }).then(function () {
-        btn.disabled = false; btn.textContent = oldTxt;
-      });
-    }, function (err) {
-      btn.disabled = false; btn.textContent = oldTxt;
-      var msg = err && err.code === 1
-        ? "위치 권한이 거부되었습니다. 브라우저 설정에서 위치 허용을 켜 주세요."
-        : "현재 위치를 가져오지 못했습니다. 다시 시도해 주세요.";
-      pickMsg(msg, true);
-      syncNote(msg);
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 180000 });
-  });
-
   $("pickRegions").addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-region]");
     if (!b) return;
@@ -18072,6 +17934,9 @@ window.addEventListener("message", function (e) {
   }
 
   function renderList(){
+    /* 좁은 화면도 고른 극장만 보여야 합니다.
+       예전에는 여기에 극장 조건이 없어, 폰에서는 탭을 눌러도
+       네 극장 회차가 시간순으로 뒤섞여 나왔습니다. */
     var list = houseList();
     if (list.length > 1 && list.indexOf(house) < 0) house = list[0];
 
@@ -18087,51 +17952,40 @@ window.addEventListener("message", function (e) {
       return;
     }
 
-    // 모바일은 작품별로 묶어 카드 수를 대폭 줄이고 시간 칩을 한눈에 보여줍니다
-    var order = [], groups = {};
-    todays.forEach(function(s){
-      if (!groups[s.title]) { groups[s.title] = []; order.push(s.title); }
-      groups[s.title].push(s);
-    });
+    var prev = null;
+    host.innerHTML = '<div class="mlist">' + todays.map(function(s){
+      var on = !!picked[s.id];
+      var gap = "";
+      if (prev && on) {
+        /* 앞서 담은 회차와의 간격이 이동시간보다 짧으면 갈 수 없습니다. */
+        var need = travel(prev.venue, s.venue) + BUF;
+        var have = s.start - endOf(prev);
+        if (have < need) {
+          gap = '<div class="mgap bad">앞 회차에서 ' + have + '분 뒤 — ' +
+                esc(prev.venue) + " → " + esc(s.venue) + " 이동에 " + need + "분 필요</div>";
+        } else if (prev.venue !== s.venue) {
+          gap = '<div class="mgap">이동 ' + travel(prev.venue, s.venue) + '분 · 여유 ' +
+                (have - need) + "분</div>";
+        }
+      }
+      if (on) prev = s;
 
-    host.innerHTML = '<div class="mlist">' + order.map(function(title){
-      var shows = groups[title];
-      var rt = shows[0].runtime;
-      var chips = shows.map(function(s){
-        var cls = "mtchip";
-        if (picked[s.id]) cls += " on";
-        else if (blockedBy(s)) cls += " bad";
-        else if (sameTitlePicked(s)) cls += " dim";
-        var hall = house ? String(s.venue).slice(house.length).trim() || s.venue : s.venue;
-        var seat = (s.left === null || isNaN(s.left)) ? "" : (s.left <= 0 ? "매진" : s.left + "석");
-        var sub = [hall, seat].filter(Boolean).join(" · ");
-        return '<button type="button" class="' + cls + '" data-id="' + s.id + '">' +
-          '<b>' + hhmm(s.start) + '</b>' +
-          '<span>' + esc(sub || ("~" + hhmm(endOf(s)))) + '</span></button>';
-      }).join("");
-      return '<div class="mgroup">' +
-        '<div class="mg-hd"><span class="mg-t" data-mtitle="' + esc(title) + '">' + esc(title) + '</span>' +
-        '<span class="mg-sub">' + rt + '분 · ' + shows.length + '회</span></div>' +
-        '<div class="mtimes">' + chips + '</div></div>';
-    }).join("") + '</div>';
+      return gap + '<button class="mrow' + (on ? " on" : "") + '" data-id="' + s.id + '">' +
+        '<span class="mt">' + hhmm(s.start) + "</span>" +
+        '<span class="mm"><b>' + esc(s.title) + "</b>" +
+        '<span class="mv">' + esc(s.venue) + " · " + s.runtime + "분 · ~" + hhmm(endOf(s)) +
+        (s.fmt ? " · " + esc(s.fmt) : "") +
+        (s.left === null || isNaN(s.left) ? "" : (s.left <= 0 ? " · 매진" : " · 잔여 " + s.left + "석")) +
+        "</span></span>" +
+        '<span class="mk">' + (on ? "담김" : "담기") + "</span></button>";
+    }).join("") + "</div>";
 
     host.onclick = function(e){
       var b = e.target.closest && e.target.closest("[data-id]");
-      if (b) {
-        var s = S.filter(function(x){ return String(x.id) === b.dataset.id; })[0];
-        if (s) { showFilmInfo(s); toggle(s); }
-        return;
-      }
-      var t = e.target.closest && e.target.closest("[data-mtitle]");
-      if (t) {
-        var title = t.getAttribute("data-mtitle");
-        var first = todays.filter(function(x){ return x.title === title; })[0];
-        if (first) {
-          showFilmInfo(first);
-          var fi = $("filmInfo");
-          if (fi) fi.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-      }
+      if (!b) return;
+      /* toggle 은 회차 객체를 받습니다. id 만 넘기면 아무 일도 일어나지 않습니다. */
+      var s = S.filter(function(x){ return String(x.id) === b.dataset.id; })[0];
+      if (s) { showFilmInfo(s); toggle(s); }
     };
   }
 
@@ -20762,34 +20616,20 @@ window.addEventListener("message", function (e) {
     } catch (e) { return null; }
   }
 
-  var quizRound = 0;
-
-  /* 오늘의 영화 — 뻔한 블록버스터만이 아니라 명작·작가주의·한국영화까지 폭넓게 출제합니다. */
-  function pickQuizFilm(roundSeed) {
-    var s = roundSeed != null ? roundSeed : seed(todayKST());
-    var pools = [
-      { sort: "vote_average.desc", minVotes: 1200, maxPage: 16 },
-      { sort: "vote_average.desc", minVotes: 600,  maxPage: 20, to: "2005-12-31" },
-      { sort: "vote_average.desc", minVotes: 400,  maxPage: 10, lang: "ko" },
-      { sort: "vote_count.desc",   minVotes: 2000, maxPage: 18 }
-    ];
-    var p = pools[s % pools.length];
-    var page = ((s >> 3) % p.maxPage) + 1;
-    return APP.popular(page, p)
+  /* 오늘의 영화 — 평가가 많은(널리 알려진) 작품 중에서 날짜로 고릅니다. */
+  function pickToday() {
+    var s = seed(todayKST());
+    var page = (s % 8) + 1;                 // 상위 160편 안에서
+    return APP.popular(page, { sort: "vote_count.desc", minVotes: 3000 })
       .then(function (list) {
         var ok = (list || []).filter(function (d) {
           return d.poster_path && d.backdrop_path;
         });
-        if (!ok.length) return APP.popular(1, { sort: "vote_average.desc", minVotes: 1500 });
-        return ok;
-      })
-      .then(function (ok) {
-        if (!ok || !ok.length) throw new Error("문제를 가져오지 못했습니다");
-        var d = ok[(s >> 5) % ok.length];
+        if (!ok.length) throw new Error("문제를 가져오지 못했습니다");
+        var d = ok[s % ok.length];
         return APP.preview(d.id);
       });
   }
-  function pickToday() { return pickQuizFilm(null); }
 
   function render() {
     if (!film) return;
@@ -20923,7 +20763,6 @@ window.addEventListener("message", function (e) {
                 'href="https://www.youtube.com/watch?v=' + film.trailer +
                 '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
               '<button class="chipbtn" id="add">서재에 담기</button>' +
-              '<button class="primary" id="nextQuiz" style="margin-left:auto">다른 스틸컷 문제 →</button>' +
             "</div>" +
           "</div>" +
         "</div>" +
@@ -20943,25 +20782,6 @@ window.addEventListener("message", function (e) {
         }).catch(function () { ab.disabled = false; ab.textContent = "실패"; });
       });
     }
-    var nb = $("nextQuiz");
-    if (nb) nb.addEventListener("click", function () { startRandomQuiz(); });
-  }
-
-  function startRandomQuiz() {
-    quizRound++;
-    step = 0; tries = []; over = false;
-    $("stage").innerHTML = '<p class="load">새로운 영화 스틸컷을 고르는 중…</p>';
-    var rndSeed = Math.floor(Math.random() * 1e7) + quizRound * 97;
-    pickQuizFilm(rndSeed).then(function (d) {
-      film = d;
-      return APP.stills(d.tmdbId, MAX, { quiz: true });
-    }).then(function (list) {
-      stills = (list && list.length) ? list : (film.stills || []);
-      if (!stills.length) return startRandomQuiz();
-      render();
-    }).catch(function (e) {
-      $("stage").innerHTML = '<p class="load">' + (e && e.message || "불러오지 못했습니다") + '</p>';
-    });
   }
 
   /* ── 시작 ── */
@@ -20978,7 +20798,7 @@ window.addEventListener("message", function (e) {
       if (saved && saved.id === d.tmdbId) {
         step = saved.step || 0; tries = saved.tries || []; over = !!saved.over;
       }
-      return APP.stills(d.tmdbId, MAX, { quiz: true });
+      return APP.stills(d.tmdbId, MAX);
     }).then(function (list) {
       stills = (list && list.length) ? list : (film.stills || []);
       if (!stills.length) throw new Error("이 작품은 스틸컷이 없습니다");
@@ -21196,25 +21016,6 @@ window.addEventListener("message", function (e) {
     .kv{grid-template-columns:1fr !important}
     .chk li{grid-template-columns:72px minmax(0,1fr) !important;font-size:13.5px !important}
   }
-
-  /* 모바일 좌석 시야 대폭 단순화: 좌석 크기 복구 + 1줄 상영관 드롭다운 */
-  .mhallpick{display:none}
-  @media (max-width:760px){
-    .lead{display:none !important}
-    .hdir{display:none !important}
-    .mhallpick{display:grid !important;grid-template-columns:1fr 1.6fr;gap:8px;margin:0 0 10px}
-    .mhallpick select{width:100%;height:42px;padding:0 10px;border-radius:6px;
-      border:1px solid var(--edge);background:var(--panel);color:var(--paper);font-size:14px !important}
-    #hallnote{font-size:11.5px !important;padding:7px 10px !important;margin:0 0 12px !important}
-    .card{padding:12px 10px !important}
-    .srow{gap:3px !important;margin-bottom:2px !important}
-    .rl{width:14px !important;font-size:9.5px !important}
-    .seats{gap:1.5px !important}
-    .seat{min-height:0 !important;height:auto !important;max-width:18px !important;font-size:0 !important;border-radius:2px !important}
-    .gap{flex:0 0 5px !important}
-    .legend{gap:4px 10px !important;font-size:11px !important;margin-top:10px !important}
-    #best{min-height:36px !important;font-size:12.5px !important;padding:6px 12px !important;margin-top:10px !important}
-  }
 </style>
 </head>
 <body>
@@ -21223,10 +21024,6 @@ window.addEventListener("message", function (e) {
   <p class="lead">IMAX 극장을 고르고 좌석을 누르면, 그 자리에서 화면이 어떻게 보이는지 시야각으로 계산해 보여줍니다.</p>
 
   <h3 style="margin:0 0 8px">상영관 목록 <span id="hallcount"></span></h3>
-  <div class="mhallpick" id="mHallPick">
-    <select id="mHallReg" aria-label="지역 선택"></select>
-    <select id="mHallSel" aria-label="상영관 선택"></select>
-  </div>
   <div class="hdir" id="halls" role="group" aria-label="CGV IMAX 상영관"></div>
   <p class="sub" id="hallnote" style="margin:-6px 0 16px"></p>
 
@@ -21530,15 +21327,6 @@ function renderHalls(){
   $("hallcount").textContent = HALLS.length + "개관";
   var cur = HALLS.filter(function(x){ return x.id === st.preset; })[0];
   $("hallnote").textContent = cur ? cur.desc + " — " + cur.note : "";
-  var mReg = $("mHallReg"), mSel = $("mHallSel");
-  if (mReg && mSel && cur) {
-    mReg.innerHTML = order.map(function(r){
-      return '<option value="' + r + '"' + (r === cur.region ? " selected" : "") + '>' + regLabel(r) + " (" + groups[r].length + ")</option>";
-    }).join("");
-    mSel.innerHTML = (groups[cur.region] || []).map(function(p){
-      return '<option value="' + p.id + '"' + (p.id === cur.id ? " selected" : "") + '>' + p.name + "</option>";
-    }).join("");
-  }
 }
 
 /* ── 좌석 배치 ── */
@@ -21783,14 +21571,6 @@ function renderSeat(){
 /* ── 이벤트 ── */
 $("halls").addEventListener("click", function(e){
   var b = e.target.closest("[data-id]"); if (b) pickPreset(b.dataset.id);
-});
-if ($("mHallReg")) $("mHallReg").addEventListener("change", function(){
-  var r = this.value;
-  var first = HALLS.filter(function(x){ return x.region === r; })[0];
-  if (first) pickPreset(first.id);
-});
-if ($("mHallSel")) $("mHallSel").addEventListener("change", function(){
-  if (this.value) pickPreset(this.value);
 });
 $("map").addEventListener("click", function(e){
   var b = e.target.closest(".seat"); if (!b) return;
@@ -23188,7 +22968,7 @@ function film(id) { return FILM_BY_ID[id]; }
     $("libState").textContent = APP.library.length ? APP.library.length + "편" : "";
   }
 
-  if ($("seed")) $("seed").addEventListener("click", function () {
+  $("seed").addEventListener("click", function () {
     var added = 0;
     FILMS.forEach(function (f) {
       if (REMOVED[f.id]) delete REMOVED[f.id];
@@ -23830,26 +23610,14 @@ function film(id) { return FILM_BY_ID[id]; }
   };
 
   /* 퀴즈용 — 스틸컷을 여러 장 가져옵니다. */
-  APP.stills = function (tmdbId, n, opts) {
+  APP.stills = function (tmdbId, n) {
     var key = ($("key").value || "").replace(/\s+/g, "");
     if (!tmdbId || key.length < 20) return Promise.resolve([]);
-    var need = n || 5;
     return retry(function () {
       return tmdb("/movie/" + tmdbId + "/images", auth(key), "&include_image_language=null");
     }, 2).then(function (d) {
-      var raw = (d.backdrops || []).filter(function (b) { return b && b.file_path && !b.iso_639_1; });
-      if (!raw.length) raw = (d.backdrops || []).filter(function (b) { return b && b.file_path; });
-      if (opts && opts.quiz && raw.length > need) {
-        var deeper = raw.slice(2, Math.min(raw.length, 22));
-        var picks = [];
-        var step = Math.max(1, Math.floor(deeper.length / Math.max(1, need - 1)));
-        for (var i = deeper.length - 1; i >= 0 && picks.length < need - 1; i -= step) {
-          picks.push(deeper[i]);
-        }
-        picks.push(raw[Math.min(1, raw.length - 1)]);
-        return picks.slice(0, need).map(function (b) { return IMG + "w780" + b.file_path; });
-      }
-      return raw.slice(0, need).map(function (b) { return IMG + "w780" + b.file_path; });
+      return (d.backdrops || []).slice(0, n || 5)
+        .map(function (b) { return IMG + "w780" + b.file_path; });
     }).catch(function () { return []; });
   };
 
@@ -25652,8 +25420,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
-  var mMostRatedCache = null, mTrendingCache = null, mKoCache = null, mTopRatedCache = null, mPredCache = null;
-  var mHomeLoading = false, mPredKey = "";
+  var mPopCache = null, mKoCache = null, mHomeLoading = false;
   var mSheetItem = null;
 
   function mEsc(s) {
@@ -25684,13 +25451,6 @@ function film(id) { return FILM_BY_ID[id]; }
 
   var mHomeRows = {};
 
-  function computePredictedScore(m, userAvg) {
-    var base = (m.vote_average || 7.2) / 2.0;
-    var boost = userAvg ? ((userAvg - 3.5) * 0.25) : 0.15;
-    var val = Math.max(3.6, Math.min(4.9, base + boost + (m._simBoost || 0)));
-    return Math.round(val * 10) / 10;
-  }
-
   function renderMobileHome() {
     var host = document.getElementById("mhome");
     if (!host || host.hidden) return;
@@ -25699,10 +25459,8 @@ function film(id) { return FILM_BY_ID[id]; }
     var lib = (APP.library || []).slice();
     var rated = lib.filter(function (f) { return APP.score(f.id) > 0; });
     rated.sort(function (a, b) { return APP.score(b.id) - APP.score(a.id); });
-    var userAvg = rated.length
-      ? rated.reduce(function (acc, f) { return acc + APP.score(f.id); }, 0) / rated.length
-      : 0;
 
+    // 선호 감독 추출 (2편 이상 평가한 감독 중 평균 별점 최고)
     var dirMap = {};
     rated.forEach(function (f) {
       var d = (f.dir || "").split(",")[0].trim();
@@ -25719,6 +25477,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!topDir || g.avg > topDir.avg || (g.avg === topDir.avg && g.films.length > topDir.films.length)) topDir = g;
     });
 
+    // 최근 기록한 영화
     var recent = lib.filter(function (f) {
       var r = APP.records && APP.records[f.id];
       return r && (r.at || r.score > 0 || r.comment);
@@ -25734,14 +25493,14 @@ function film(id) { return FILM_BY_ID[id]; }
         kind: "lib", id: f.id, tmdbId: APP.tmdbIdOf(f.id),
         title: f.ko || f.en || "", year: f.year || "", dir: f.dir || "",
         poster: mPosterOf(f), score: sc,
-        rateText: sc ? (prefix || "★ ") + sc.toFixed(1) : (f.year ? f.year + "년" : "기록하기"),
+        rateText: sc ? (prefix || "내 별점 ★ ") + sc.toFixed(1) : (f.year ? f.year + "년" : "기록하기"),
         dimRate: !sc
       };
     }
 
-    function fromTmdb(m, predMode) {
+    function fromTmdb(m) {
       var yr = String(m.release_date || "").slice(0, 4);
-      var sc = predMode ? computePredictedScore(m, userAvg) : (m.vote_average ? Math.round(m.vote_average * 5) / 10 : 0);
+      var sc = m.vote_average ? Math.round(m.vote_average * 5) / 10 : 0;
       return {
         kind: "tmdb", id: null, tmdbId: m.id,
         title: m.title || m.original_title || "", year: yr, dir: "",
@@ -25752,95 +25511,44 @@ function film(id) { return FILM_BY_ID[id]; }
       };
     }
 
-    if ((!mMostRatedCache || !mTrendingCache || !mKoCache || !mTopRatedCache) && !mHomeLoading && typeof APP.popular === "function") {
-      mHomeLoading = true;
-      Promise.all([
-        APP.popular(1, { sort: "vote_count.desc", minVotes: 300 }).catch(function () { return []; }),
-        APP.popular(1, { sort: "popularity.desc", minVotes: 150 }).catch(function () { return []; }),
-        APP.popular(1, { lang: "ko", minVotes: 80 }).catch(function () { return []; }),
-        APP.popular(1, { sort: "vote_average.desc", minVotes: 1500 }).catch(function () { return []; })
-      ]).then(function (res) {
-        mMostRatedCache = res[0] || [];
-        mTrendingCache = res[1] || [];
-        mKoCache = res[2] || [];
-        mTopRatedCache = res[3] || [];
-        mHomeLoading = false;
-        renderMobileHome();
-      });
-    }
-
-    var seedIds = rated.slice(0, 4).map(function (f) { return APP.tmdbIdOf(f.id); }).filter(Boolean);
-    var curPredKey = seedIds.join(",");
-    if (seedIds.length >= 2 && curPredKey !== mPredKey && typeof APP.similarTo === "function") {
-      mPredKey = curPredKey;
-      APP.similarTo(seedIds).then(function (list) {
-        mPredCache = (list || []).filter(function (m) {
-          return m && m.poster_path && (m.vote_average || 0) >= 6.8 && !APP.findByTmdb(m.id);
-        }).map(function (m) {
-          return Object.assign({}, m, { _simBoost: 0.35 });
-        }).sort(function (a, b) {
-          return (b.vote_average || 0) - (a.vote_average || 0);
-        }).slice(0, 14);
-        renderMobileHome();
-      }).catch(function () {});
-    }
-
     var sections = [];
-
-    // 1. 예상 별점이 높은 작품
-    var predPool = (mPredCache && mPredCache.length)
-      ? mPredCache
-      : (mTopRatedCache || []).filter(function (m) { return !APP.findByTmdb(m.id); });
-    if (predPool.length) {
-      sections.push({
-        id: "pred", title: "예상 별점이 높은 작품", target: "taste",
-        items: predPool.slice(0, 14).map(function (m) { return fromTmdb(m, true); })
-      });
-    }
-
-    // 2. 높은 별점을 준 작품 & 선호 감독 작품
     if (rated.length >= 3) {
-      sections.push({
-        id: "top", title: "높은 별점을 준 작품", target: "record",
-        items: rated.slice(0, 14).map(function (f) { return fromLib(f, "★ "); })
-      });
+      sections.push({ id: "top", title: "높은 별점을 준 작품", target: "shelf", items: rated.slice(0, 14).map(function (f) { return fromLib(f, "★ "); }) });
+    } else if (mPopCache && mPopCache.length) {
+      sections.push({ id: "pop", title: "지금 인기 있는 영화", target: "rate", items: mPopCache.slice(0, 14).map(fromTmdb) });
+    } else if (lib.length) {
+      sections.push({ id: "lib", title: "내 서재 작품", target: "shelf", items: lib.slice(0, 14).map(function (f) { return fromLib(f, "★ "); }) });
     }
+
     if (topDir) {
       sections.push({
         id: "dir", title: "선호하는 감독 " + topDir.name + "의 작품", target: "taste",
         items: topDir.films.slice(0, 12).map(function (f) { return fromLib(f, "★ "); })
       });
+    } else if (mKoCache && mKoCache.length) {
+      sections.push({ id: "ko", title: "한국영화 추천", target: "rate", items: mKoCache.slice(0, 14).map(fromTmdb) });
     }
 
-    // 3. 지금 인기 있는 영화 (popularity.desc)
-    if (mTrendingCache && mTrendingCache.length) {
-      sections.push({
-        id: "trending", title: "지금 인기 있는 영화", target: "rate",
-        items: mTrendingCache.slice(0, 14).map(function (m) { return fromTmdb(m, false); })
-      });
-    }
-
-    // 4. 가장 평가가 많이 된 영화 (vote_count.desc)
-    if (mMostRatedCache && mMostRatedCache.length) {
-      sections.push({
-        id: "most", title: "가장 평가가 많이 된 영화", target: "rate",
-        items: mMostRatedCache.slice(0, 14).map(function (m) { return fromTmdb(m, false); })
-      });
-    }
-
-    // 5. 한국영화 추천
-    if (mKoCache && mKoCache.length) {
-      sections.push({
-        id: "ko", title: "한국영화 추천", target: "rate",
-        items: mKoCache.slice(0, 14).map(function (m) { return fromTmdb(m, false); })
-      });
-    }
-
-    // 6. 최근 기록한 영화
     if (recent.length >= 3) {
       sections.push({
         id: "rec", title: "최근 기록한 영화", target: "record",
         items: recent.slice(0, 14).map(function (f) { return fromLib(f, "★ "); })
+      });
+    } else if (mPopCache && mPopCache.length && rated.length >= 3) {
+      sections.push({ id: "pop2", title: "화제의 인기 작품", target: "rate", items: mPopCache.slice(0, 14).map(fromTmdb) });
+    }
+
+    // TMDB 인기/한국영화 데이터가 아직 없고 필요한 경우 조용히 불러오기
+    if ((!mPopCache || !mKoCache) && !mHomeLoading && typeof APP.popular === "function") {
+      mHomeLoading = true;
+      Promise.all([
+        APP.popular(1, {}).catch(function () { return []; }),
+        APP.popular(1, { lang: "ko", minVotes: 80 }).catch(function () { return []; })
+      ]).then(function (res) {
+        mPopCache = res[0] || [];
+        mKoCache = res[1] || [];
+        mHomeLoading = false;
+        renderMobileHome();
       });
     }
 
@@ -25861,15 +25569,15 @@ function film(id) { return FILM_BY_ID[id]; }
 
     out += '<div class="mpromo-list">' +
       '<button type="button" class="mpromo" data-mgo="cinema">' +
-        '<div><b>내 주변 극장 시간표 · 좌석 시야</b><span>위치 허용으로 가까운 극장 시간표와 IMAX 명당을 바로 확인해 보세요.</span></div>' +
+        '<div><b>극장 시간표 · 좌석 시야</b><span>내 즐겨찾기 극장의 상영 시간표와 IMAX 명당을 바로 확인해 보세요.</span></div>' +
         '<i>›</i>' +
       '</button>' +
       '<button type="button" class="mpromo" data-mgo="together">' +
         '<div><b>온라인 시네마 · 재즈 라운지</b><span>1,200석 3D 상영관과 보이스 라운지에서 친구들과 함께 감상해 보세요.</span></div>' +
         '<i>›</i>' +
       '</button>' +
-      '<button type="button" class="mpromo" data-mgo="quiz">' +
-        '<div><b>영화 스틸컷 퀴즈</b><span>장면 한 컷만 보고 영화 제목을 맞혀 보세요.</span></div>' +
+      '<button type="button" class="mpromo" data-mact="imp">' +
+        '<div><b>왓챠 · 레터박스 기록 가져오기</b><span>기존에 매겨 둔 별점과 코멘트를 한 번에 불러와 내 서재를 채워 보세요.</span></div>' +
         '<i>›</i>' +
       '</button>' +
     '</div>';
@@ -26102,16 +25810,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var card = e.target.closest && e.target.closest(".mcard");
       if (card) {
         var r = card.getAttribute("data-mrow"), i = parseInt(card.getAttribute("data-midx"), 10);
-        var it = mHomeRows[r] && mHomeRows[r][i];
-        if (it) {
-          var targetId = it.id || it.tmdbId;
-          if (targetId && typeof APP.openRecord === "function") {
-            APP.openRecord(targetId);
-            window.scrollTo(0, 0);
-          } else {
-            openMobileSheet(it);
-          }
-        }
+        if (mHomeRows[r] && mHomeRows[r][i]) openMobileSheet(mHomeRows[r][i]);
         return;
       }
       var go = e.target.closest && e.target.closest("[data-mgo]");
@@ -26170,7 +25869,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
     /* 자유게시판·모바일 홈은 영화 서랍(영화 추가·가져오기)을 숨깁니다. */
     var pn = document.querySelector(".panels");
-    if (pn) pn.hidden = (k === "board" || isMHome || (isMobileUI() && k !== "mypage"));
+    if (pn) pn.hidden = (k === "board" || isMHome);
 
     if (!muteHash) {
       try {

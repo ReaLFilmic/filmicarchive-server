@@ -663,72 +663,6 @@ function selectTab(t) {
 }
 document.querySelectorAll("#openDlg .tab").forEach((b) => { b.onclick = () => selectTab(b.dataset.tab); });
 
-async function playYouTubeResult(item) {
-  if (!canControl()) { $("linkErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
-  $("linkErr").textContent = "";
-  const r = await net.act("load", { kind: "youtube", id: item.id, title: item.title, start: 0 }, true);
-  if (r.ok) {
-    $("openDlg").close();
-    $("linkIn").value = "";
-    const box = $("ytResults");
-    if (box) { box.hidden = true; box.textContent = ""; }
-  } else {
-    $("linkErr").textContent = r.error || "영상을 열지 못했어요";
-  }
-}
-
-async function searchYouTubeInRoom(query) {
-  const box = $("ytResults");
-  if (!box) return;
-  box.hidden = false;
-  box.innerHTML = '<p class="sub" style="margin:6px 2px">유튜브에서 검색하는 중…</p>';
-  try {
-    const res = await fetch("/api/watch/ytsearch?q=" + encodeURIComponent(query));
-    const j = await res.json();
-    if (!res.ok || !j.ok) {
-      box.hidden = true;
-      $("linkErr").textContent = (j && j.error) || "유튜브 검색에 실패했어요";
-      return;
-    }
-    const items = j.items || [];
-    if (!items.length) {
-      box.innerHTML = '<p class="sub" style="margin:6px 2px">검색 결과가 없어요. 다른 키워드로 검색하거나 유튜브 링크를 붙여넣어 보세요.</p>';
-      return;
-    }
-    box.textContent = "";
-    items.forEach((it) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "yt-item";
-      const th = document.createElement("div");
-      th.className = "yt-thumb";
-      const img = document.createElement("img");
-      img.src = it.thumb; img.alt = ""; img.loading = "lazy";
-      th.appendChild(img);
-      if (it.duration) {
-        const d = document.createElement("span");
-        d.className = "yt-dur"; d.textContent = it.duration;
-        th.appendChild(d);
-      }
-      const meta = document.createElement("div");
-      meta.className = "yt-meta";
-      const b = document.createElement("b");
-      b.textContent = it.title;
-      const sp = document.createElement("span");
-      sp.textContent = [it.channel, it.views].filter(Boolean).join(" · ");
-      meta.append(b, sp);
-      const pl = document.createElement("span");
-      pl.className = "yt-play"; pl.textContent = "재생";
-      btn.append(th, meta, pl);
-      btn.onclick = () => playYouTubeResult(it);
-      box.appendChild(btn);
-    });
-  } catch (e) {
-    box.hidden = true;
-    $("linkErr").textContent = "유튜브 검색 서버에 연결하지 못했어요. 링크를 직접 붙여넣어 보세요.";
-  }
-}
-
 async function submitLink() {
   const raw = $("linkIn").value.trim();
   $("linkErr").textContent = "";
@@ -743,18 +677,10 @@ async function submitLink() {
   } else if (/^https?:\/\//i.test(raw)) {
     if (location.protocol === "https:" && raw.startsWith("http://")) { $("linkErr").textContent = "https:// 주소만 쓸 수 있어요 (이 사이트가 https 라서 http 영상은 막혀요)"; return; }
     body = { kind: "url", url: raw };
-  } else {
-    // 링크가 아니면 유튜브 검색어로 바로 검색!
-    await searchYouTubeInRoom(raw);
-    return;
-  }
+  } else { $("linkErr").textContent = "유튜브 링크나 http(s) 영상 주소를 넣어 주세요"; return; }
   const r = await net.act("load", body, true);
-  if (r.ok) {
-    $("openDlg").close();
-    $("linkIn").value = "";
-    const box = $("ytResults");
-    if (box) { box.hidden = true; box.textContent = ""; }
-  } else $("linkErr").textContent = r.error || "영상을 열지 못했어요";
+  if (r.ok) { $("openDlg").close(); $("linkIn").value = ""; }
+  else $("linkErr").textContent = r.error || "영상을 열지 못했어요";
 }
 $("linkGo").onclick = submitLink;
 $("linkIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitLink(); } });

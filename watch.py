@@ -22,8 +22,7 @@ import re
 import secrets
 import threading
 import time
-from urllib.parse import quote_plus, urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
 
@@ -446,84 +445,6 @@ def delete_room(code):
             return _err("방을 만든 사람이나 방장만 지울 수 있어요", 403)
         _close_room(room, "deleted")
     return jsonify({"ok": True})
-
-
-_YT_CACHE = {}  # query -> (ts, items)
-
-
-def _extract_yt_results(html_text, limit=10):
-    m = re.search(r"var\s+ytInitialData\s*=\s*(\{.*?\});\s*</script>", html_text, re.S)
-    if not m:
-        m = re.search(r'window\["ytInitialData"\]\s*=\s*(\{.*?\});', html_text, re.S)
-    if not m:
-        return []
-    try:
-        data = json.loads(m.group(1))
-    except Exception:
-        return []
-    out, seen = [], set()
-
-    def walk(node):
-        if len(out) >= limit:
-            return
-        if isinstance(node, dict):
-            vr = node.get("videoRenderer")
-            if isinstance(vr, dict):
-                vid = vr.get("videoId")
-                if vid and YT_ID_RE.match(vid) and vid not in seen:
-                    seen.add(vid)
-                    runs = (vr.get("title") or {}).get("runs") or []
-                    title = "".join(r.get("text", "") for r in runs).strip()
-                    if not title:
-                        title = ((vr.get("title") or {}).get("simpleText") or "").strip()
-                    ch_runs = (vr.get("ownerText") or {}).get("runs") or []
-                    channel = "".join(r.get("text", "") for r in ch_runs).strip()
-                    dur = ((vr.get("lengthText") or {}).get("simpleText") or "").strip()
-                    views = ((vr.get("shortViewCountText") or {}).get("simpleText") or "").strip()
-                    if title:
-                        out.append({
-                            "id": vid,
-                            "title": title[:100],
-                            "channel": channel[:50],
-                            "duration": dur[:20],
-                            "views": views[:30],
-                            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-                        })
-                return
-            for v in node.values():
-                walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v)
-
-    walk(data)
-    return out
-
-
-@bp.route("/api/watch/ytsearch", methods=["GET"])
-def yt_search():
-    q = _clean(request.args.get("q", ""), 80)
-    if not q:
-        return _err("검색어를 입력해 주세요")
-    now = _now()
-    cached = _YT_CACHE.get(q.lower())
-    if cached and now - cached[0] < 300:
-        return jsonify({"ok": True, "items": cached[1]})
-    try:
-        url = "https://www.youtube.com/results?hl=ko&gl=KR&search_query=" + quote_plus(q)
-        req = Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-            "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-        })
-        with urlopen(req, timeout=8) as r:
-            body = r.read().decode("utf-8", errors="ignore")
-        items = _extract_yt_results(body, limit=10)
-        if len(_YT_CACHE) > 200:
-            _YT_CACHE.clear()
-        _YT_CACHE[q.lower()] = (now, items)
-        return jsonify({"ok": True, "items": items})
-    except Exception:
-        return _err("유튜브 검색에 실패했어요. 링크를 직접 붙여넣어 보세요.", 502)
 
 
 @bp.route("/api/watch/ice", methods=["GET"])
