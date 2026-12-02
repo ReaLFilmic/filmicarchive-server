@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, AVATAR_COLORS, SEAT_COLS, seatPose } from "/watchroom/theater.js";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, seatPose } from "/watchroom/theater.js";
 import { Net } from "/watchroom/net.js";
 import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
@@ -24,6 +24,7 @@ const S = {
   members: new Map(),   // uid → { uid, name, color, seat, host }
   host: null,
   control: "all",
+  theme: "classic",
   media: null,
   play: { playing: false, pos: 0, ref: 0, rate: 1 },
   localFile: null,      // { file, v }  내가 고른 영상 파일
@@ -731,7 +732,48 @@ $("btnDelete").onclick = async () => {
   net.leaveBeacon();
   location.href = "/#together";
 };
-$("btnSettings").onclick = () => { $("setQ").value = theater ? theater.quality : "high"; $("setDlg").showModal(); };
+function paintStyleGrid() {
+  const grid = $("styleGrid");
+  if (!grid) return;
+  const ok = canControl();
+  const cur = (theater && theater.themeKey) || S.theme || "classic";
+  grid.textContent = "";
+  Object.entries(THEMES).forEach(([key, t]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "style-btn";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(key === cur));
+    b.disabled = !ok;
+    const sw = document.createElement("i");
+    sw.style.background = t.swatch;
+    const lb = document.createElement("span");
+    lb.textContent = t.name;
+    b.append(sw, lb);
+    b.onclick = async () => {
+      if (!canControl() || key === cur) return;
+      const r = await net.act("settings", { theme: key }, true);
+      if (r.ok) {
+        S.theme = key;
+        theater && theater.setTheme(key);
+        paintStyleGrid();
+        toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
+      } else {
+        toast(r.error || "스타일을 바꾸지 못했어요");
+      }
+    };
+    grid.appendChild(b);
+  });
+  const note = $("styleNote");
+  if (note) note.textContent = ok ? "누르면 방 안 모든 사람의 극장 인테리어가 즉시 바뀌어요." : "방장만 극장 스타일을 바꿀 수 있어요.";
+}
+function openSettings() {
+  $("setQ").value = theater ? theater.quality : "high";
+  paintStyleGrid();
+  $("setDlg").showModal();
+}
+$("btnSettings").onclick = openSettings;
+$("btnStyle").onclick = openSettings;
 $("setQ").onchange = (e) => { store.set("wr_q", e.target.value); theater && theater.setQuality(e.target.value); };
 $("setTags").onchange = (e) => { store.set("wr_tags", e.target.value); if (theater) theater.showTags(e.target.value === "1"); };
 $("btnInvite").onclick = async () => {
@@ -841,7 +883,8 @@ function addMember(m) {
 }
 
 function loadSnapshot(snap) {
-  S.title = snap.title; S.control = snap.control; S.host = snap.host;
+  S.title = snap.title; S.control = snap.control; S.theme = snap.theme || S.theme; S.host = snap.host;
+  if (theater && snap.theme) theater.setTheme(snap.theme);
   S.members.clear();
   if (theater) [...theater.avatars.keys()].forEach((u) => theater.removeAvatar(u));
   snap.members.forEach((m) => addMember(m));
@@ -917,8 +960,19 @@ net.on("closed", () => {
 });
 net.on("suboffset", (d) => { if (S.shared && S.shared.v === d.v) { S.shared.offset = d.offset; paintSubUi(); } });
 net.on("settings", (d) => {
-  S.control = d.control; S.title = d.title; paintRoomBar(); updatePlayerUi(); paintPeople();
-  toast(d.control === "host" ? "이제 방장만 재생을 조작해요" : "모두가 재생을 조작할 수 있어요");
+  const prevControl = S.control;
+  const prevTheme = S.theme;
+  S.control = d.control;
+  S.title = d.title;
+  if (d.theme && d.theme !== prevTheme) {
+    S.theme = d.theme;
+    if (theater) theater.setTheme(d.theme);
+    const info = THEMES[d.theme];
+    if (info) toast(`극장 스타일이 「${info.name}」으로 바뀌었어요`);
+  } else if (d.control && d.control !== prevControl) {
+    toast(d.control === "host" ? "이제 방장만 재생을 조작해요" : "모두가 재생을 조작할 수 있어요");
+  }
+  paintRoomBar(); updatePlayerUi(); paintPeople(); paintStyleGrid();
 });
 net.on("host", (d) => {
   S.host = d.uid; paintPeople(); updatePlayerUi();
@@ -974,7 +1028,7 @@ async function boot() {
   });
   const q = store.get("wr_q", null);
   if (q) theater.setQuality(q);
-  theater.setMe(0, 7.6, 0);
+  theater.setMe(0, 26.6, 0);
   theater.start();
   window.__theater = theater;
 
@@ -1021,7 +1075,6 @@ async function enter() {
     engine.start();
     paintHint();
     wake();
-    $("hint").textContent = "WASD 이동 · 드래그로 둘러보기 · 빈 좌석을 눌러 앉기";
     snap.chat.slice(-6).forEach((c) => chatLine(c.name, c.text));
     applyMedia(null);          // 시계가 맞을 때까지 빈 화면, 곧 위 syncClock 이 실제 영상을 적용합니다
   } catch (e) {

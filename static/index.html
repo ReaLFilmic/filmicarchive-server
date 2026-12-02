@@ -15206,8 +15206,8 @@ window.addEventListener("message", function (e) {
           <div><label for="ctl">조작 권한</label><select id="ctl"><option value="all">모두 가능</option><option value="host">방장만</option></select></div>
         </div>
         <div class="row">
-          <div><label for="theme">극장</label><select id="theme"><option value="classic">클래식 (와인)</option><option value="noir">누아르 (블랙)</option><option value="midnight">미드나잇 (블루)</option></select></div>
-          <div><label for="max">최대 인원</label><select id="max"><option>10</option><option selected>30</option><option>60</option></select></div>
+          <div><label for="theme">극장</label><select id="theme"><option value="classic">클래식 (와인)</option><option value="noir">누아르 (모노크롬)</option><option value="midnight">미드나잇 (딥 블루)</option><option value="emerald">에메랄드 (벨벳 그린)</option><option value="ivory">아트하우스 (오크 우드)</option></select></div>
+          <div><label for="max">최대 인원</label><select id="max"><option>10</option><option selected>30</option><option>60</option><option>100</option></select></div>
         </div>
         <button class="go" id="make">방 만들고 입장</button>
         <p class="err" id="err"></p>
@@ -15232,7 +15232,7 @@ window.addEventListener("message", function (e) {
 var MODKEY = "together";
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-var NAMES={classic:"클래식",noir:"누아르",midnight:"미드나잇"};
+var NAMES={classic:"클래식",noir:"누아르",midnight:"미드나잇",emerald:"에메랄드",ivory:"아트하우스"};
 function hostKey(c){try{return localStorage.getItem("wr_host_"+c)||""}catch(e){return ""}}
 function myCodes(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("wr_host_")===0)out.push(k.slice(8))}}catch(e){}return out}
 function forget(c){try{localStorage.removeItem("wr_host_"+c)}catch(e){}}

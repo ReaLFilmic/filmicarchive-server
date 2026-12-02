@@ -29,11 +29,11 @@ from flask import Blueprint, Response, current_app, jsonify, request, stream_wit
 bp = Blueprint("watch", __name__)
 
 # ── 극장 규격 (클라이언트 theater.js 의 좌석 배치와 같아야 합니다) ──
-SEAT_ROWS = 6
-SEAT_COLS = 12
+SEAT_ROWS = 30
+SEAT_COLS = 40
 SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 
-THEMES = ("classic", "noir", "midnight")
+THEMES = ("classic", "noir", "midnight", "emerald", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -70,7 +70,7 @@ class Member:
         self.color = color
         self.cid = cid
         self.ip = ip
-        self.x, self.z, self.ry, self.hp = 0.0, 7.6, 0.0, 0.0   # ry 0 = 화면(앞쪽) 보기
+        self.x, self.z, self.ry, self.hp = 0.0, 26.6, 0.0, 0.0   # ry 0 = 화면(앞쪽) 보기
         self.seat = -1
         self.queues = []                        # 열려 있는 SSE 연결들
         self.joined = time.time()
@@ -480,8 +480,8 @@ def join(code):
         color = int(_num(body.get("color"), 0, AVATAR_COLORS - 1, secrets.randbelow(AVATAR_COLORS)))
         m = Member(name, color, cid, _ip())
         # 입구(뒤쪽 문) 근처에서 흩어져 시작합니다
-        m.x = round((secrets.randbelow(900) - 450) / 100.0, 2)
-        m.z = 7.6
+        m.x = round((secrets.randbelow(1600) - 800) / 100.0, 2)
+        m.z = 26.6
         room.members[m.mid] = m
 
         if body.get("host_key") and secrets.compare_digest(str(body["host_key"]), room.host_key):
@@ -602,8 +602,8 @@ def _a_move(room, m, b):
     if not _allow(m, "move", 8, 12):
         return jsonify({"ok": True, "skipped": True})
     if m.seat < 0:
-        m.x = _num(b.get("x"), -14, 14, m.x)
-        m.z = _num(b.get("z"), -9, 12, m.z)
+        m.x = _num(b.get("x"), -22, 22, m.x)
+        m.z = _num(b.get("z"), -24, 30, m.z)
     m.ry = _num(b.get("ry"), -7, 7, m.ry)
     m.hp = _num(b.get("hp"), -1.5, 1.5, m.hp)
     _broadcast(room, "move", {"uid": m.uid, "x": round(m.x, 2), "z": round(m.z, 2),
@@ -640,8 +640,8 @@ def _a_sit(room, m, b):
 def _a_stand(room, m, b):
     if m.seat >= 0:
         m.seat = -1
-        m.x = _num(b.get("x"), -14, 14, m.x)
-        m.z = _num(b.get("z"), -9, 12, m.z)
+        m.x = _num(b.get("x"), -22, 22, m.x)
+        m.z = _num(b.get("z"), -24, 30, m.z)
         _broadcast(room, "seat", {"uid": m.uid, "seat": -1, "x": round(m.x, 2), "z": round(m.z, 2)})
     return jsonify({"ok": True})
 
@@ -780,16 +780,32 @@ def _host_only(room, m):
 
 
 def _a_settings(room, m, b):
-    bad = _host_only(room, m)
-    if bad:
-        return bad
+    host_fields = any(k in b for k in ("control", "title", "public"))
+    if host_fields:
+        bad = _host_only(room, m)
+        if bad:
+            return bad
+    elif "theme" in b:
+        if room.control == "host":
+            bad = _host_only(room, m)
+            if bad:
+                return bad
+    else:
+        bad = _host_only(room, m)
+        if bad:
+            return bad
     if b.get("control") in CONTROLS:
         room.control = b["control"]
     if "title" in b:
         room.title = _clean(b.get("title"), 40) or room.title
     if "public" in b:
         room.public = bool(b["public"])
-    _broadcast(room, "settings", {"control": room.control, "title": room.title, "public": room.public})
+    if b.get("theme") in THEMES:
+        room.theme = b["theme"]
+    _broadcast(room, "settings", {
+        "control": room.control, "title": room.title,
+        "public": room.public, "theme": room.theme,
+    })
     return jsonify({"ok": True})
 
 
@@ -825,8 +841,8 @@ def _a_seatall(room, m, b):
         return bad
     taken = set(room.seat_map())
     free = [s for s in range(SEAT_COUNT) if s not in taken]
-    # 가운데 열을 먼저 쓰도록 정렬(앞줄 → 가운데에 가까운 순)
-    free.sort(key=lambda s: (s // SEAT_COLS, abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
+    # IMAX 명당 구역(13열 중앙 부근)부터 먼저 채우도록 정렬
+    free.sort(key=lambda s: (abs((s // SEAT_COLS) - 12), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
     for mem in room.members.values():
         if mem.seat < 0 and free:
             mem.seat = free.pop(0)
