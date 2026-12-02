@@ -955,6 +955,64 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     font-size:13px;font-weight:800;cursor:pointer;
   }
   html[data-mode="light"] .md-save{background:#141416;color:#ffffff}
+
+  /* ── 작품 상세 모달: 진열장에 담기 · 감독/배우 필모 · 추천 작품 ── */
+  .md-shelf-btn{
+    margin-top:10px;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;
+    border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);
+    color:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;
+  }
+  .md-shelf-btn:hover{background:rgba(255,255,255,.15)}
+  .md-shelf-btn[aria-pressed="true"]{background:#f4f4f5;border-color:#f4f4f5;color:#111113}
+  html[data-mode="light"] .md-shelf-btn{border-color:#d4d4d8;background:#f4f4f6;color:#141416}
+  html[data-mode="light"] .md-shelf-btn[aria-pressed="true"]{background:#141416;border-color:#141416;color:#ffffff}
+
+  .md-pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .md-pchip{
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:inherit;
+    border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer;
+    transition:background .14s,border-color .14s;
+  }
+  .md-pchip:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+  .md-pchip small{opacity:.65;font-weight:400;margin-left:4px;font-size:11px}
+  html[data-mode="light"] .md-pchip{border-color:#dcdce0;background:#ffffff;color:#18181b}
+  html[data-mode="light"] .md-pchip:hover{background:#f0f0f3}
+
+  .md-prow-lbl{font-size:11.5px;font-weight:700;color:#8e8e98;margin-top:8px}
+  .md-prow-lbl:first-child{margin-top:0}
+
+  .md-rec-rail{
+    display:grid;grid-auto-flow:column;grid-auto-columns:108px;gap:10px;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;scrollbar-width:thin;
+  }
+  .md-rec-card{
+    border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;
+    display:flex;flex-direction:column;gap:5px;
+  }
+  .md-rec-post{
+    width:100%;aspect-ratio:2/3;border-radius:7px;overflow:hidden;
+    background:#1e1e22;border:1px solid rgba(255,255,255,.08);
+  }
+  .md-rec-post img{width:100%;height:100%;object-fit:cover;display:block}
+  .md-rec-t{
+    font-size:12px;font-weight:700;line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;
+  }
+  .md-rec-s{font-size:11px;color:#8e8e98;line-height:1.2}
+
+  .md-filmo-hero{display:flex;align-items:center;gap:14px;padding-bottom:4px}
+  .md-filmo-photo{
+    width:64px;height:64px;border-radius:50%;overflow:hidden;flex:none;
+    background:#1e1e22;border:1px solid rgba(255,255,255,.12);
+    display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#8e8e98;
+  }
+  .md-filmo-photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .md-filmo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+  @media (min-width:761px){
+    .md-filmo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px}
+    .md-rec-rail{grid-auto-columns:124px;gap:12px}
+  }
+
   /* ── PC(761px 이상)에서는 독립 작품 상세(#mdetail)를 깔끔한 중앙 모달로 표시 ── */
   @media (min-width:761px){
     #mdetail.mover{
@@ -23885,6 +23943,85 @@ function film(id) { return FILM_BY_ID[id]; }
       }
     });
 
+    function openPersonFilmo(pid, role, name, fromTmdbId, prevItem) {
+      var dv = document.getElementById("mdetail");
+      if (!dv) return;
+      var seq = ++mDetailSeq;
+      dv.hidden = false;
+      dv.scrollTop = 0;
+
+      function renderFilmo(data, loading) {
+        if (seq !== mDetailSeq) return;
+        var titleTxt = (data && data.name) || name || "필모그래피";
+        var roleTxt = (data && data.job) || (role === "dir" ? "감독" : "출연");
+        var films = (data && data.films) || [];
+        var photoHtml = (data && data.photo)
+          ? '<img src="' + mEsc(data.photo) + '" alt="' + mEsc(titleTxt) + '">'
+          : mEsc(titleTxt.slice(0, 1));
+
+        var bodyHtml = loading
+          ? '<p class="md-ov" style="color:#8e8e98">필모그래피를 불러오는 중…</p>'
+          : (films.length
+              ? '<div class="md-filmo-grid">' + films.map(function (m, idx) {
+                  var sub = [m.year ? m.year + "년" : "", m.job && m.job !== "Director" ? m.job : ""].filter(Boolean).join(" · ");
+                  return '<button type="button" class="md-rec-card" data-fidx="' + idx + '">' +
+                    '<div class="md-rec-post">' + (m.poster ? '<img src="' + mEsc(m.poster) + '" alt="' + mEsc(m.title) + '" loading="lazy">' : '') + '</div>' +
+                    '<span class="md-rec-t">' + mEsc(m.title) + '</span>' +
+                    (sub ? '<span class="md-rec-s">' + mEsc(sub) + '</span>' : '') +
+                  '</button>';
+                }).join("") + '</div>'
+              : '<p class="md-ov" style="color:#8e8e98">표시할 필모그래피가 없습니다.</p>');
+
+        dv.innerHTML =
+          '<div class="md-shell">' +
+            '<div class="mover-hd">' +
+              '<button type="button" class="mover-back" id="mFilmoBack" aria-label="뒤로">←</button>' +
+              '<h2>' + mEsc(titleTxt) + ' 필모그래피</h2>' +
+              (films.length ? '<span class="mover-cnt">' + films.length + '편</span>' : '') +
+            '</div>' +
+            '<div class="md-body">' +
+              '<div class="md-filmo-hero">' +
+                '<div class="md-filmo-photo">' + photoHtml + '</div>' +
+                '<div>' +
+                  '<h1 class="md-title" style="margin:0 0 2px">' + mEsc(titleTxt) + '</h1>' +
+                  '<p class="md-meta" style="margin:0">' + mEsc(roleTxt) + (films.length ? ' · ' + films.length + '편' : '') + '</p>' +
+                '</div>' +
+              '</div>' +
+              bodyHtml +
+            '</div>' +
+          '</div>';
+
+        var bk = document.getElementById("mFilmoBack");
+        if (bk) bk.onclick = function () {
+          if (prevItem) openMobileDetail(prevItem);
+          else { dv.hidden = true; renderMobileHome(); }
+        };
+
+        Array.prototype.forEach.call(dv.querySelectorAll("[data-fidx]"), function (b) {
+          b.onclick = function () {
+            var m = films[parseInt(b.getAttribute("data-fidx"), 10)];
+            if (m && m.id) {
+              openMobileDetail({
+                kind: "tmdb", id: null, tmdbId: m.id,
+                title: m.title, year: m.year, poster: m.poster || ""
+              });
+            }
+          };
+        });
+      }
+
+      renderFilmo(null, true);
+      if (typeof APP.personCredits === "function") {
+        APP.personCredits(pid || 0, role, name, fromTmdbId || 0).then(function (data) {
+          renderFilmo(data, false);
+        }).catch(function () {
+          renderFilmo(null, false);
+        });
+      } else {
+        renderFilmo(null, false);
+      }
+    }
+
     function openMobileDetail(item) {
       var dv = document.getElementById("mdetail");
       if (!dv || !item) return;
@@ -23896,6 +24033,8 @@ function film(id) { return FILM_BY_ID[id]; }
         ? (APP.library || []).filter(function (x) { return x.id === item.id; })[0]
         : (item.tmdbId ? APP.findByTmdb(item.tmdbId) : null);
       var tid = (libFilm && APP.tmdbIdOf(libFilm.id)) || item.tmdbId || 0;
+      var curInfo = null;
+      var curRecs = null; // null = loading, [] = empty
 
       function ensureLibFilm() {
         if (libFilm) return Promise.resolve(libFilm);
@@ -23905,6 +24044,9 @@ function film(id) { return FILM_BY_ID[id]; }
 
       function paint(info) {
         if (seq !== mDetailSeq) return;
+        if (info) curInfo = info;
+        else info = curInfo;
+
         var rec = libFilm ? APP.rec(libFilm.id) : { score: 0, status: "", comment: "" };
         var sc = rec.score || 0;
         var title = (info && info.ko) || (libFilm && libFilm.ko) || item.title || "";
@@ -23912,7 +24054,6 @@ function film(id) { return FILM_BY_ID[id]; }
         var year = (info && info.year) || (libFilm && libFilm.year) || item.year || "";
         var rt = (info && info.runtime) || (libFilm && libFilm.runtime) || 0;
         var genres = (info && info.genres) || (libFilm && libFilm.genre) || "";
-        var dir = (info && info.crew && info.crew[0] && info.crew[0][1]) || (libFilm && libFilm.dir) || "";
         var poster = (info && info.poster) || (libFilm && mPosterOf(libFilm)) || item.poster || "";
         var ov = (info && info.overview) || item.overview || "";
         var stills = (info && info.stills) || [];
@@ -23930,14 +24071,30 @@ function film(id) { return FILM_BY_ID[id]; }
           return '<button type="button" class="md-stbtn" data-mdst="' + pair[0] + '" aria-pressed="' + (rec.status === pair[0]) + '">' + pair[1] + '</button>';
         }).join("");
 
+        // 감독 · 출연 클릭 버튼 (누르면 필모그래피 열림)
+        var dirRow = info && info.crew ? info.crew.filter(function (c) { return c[0] === "감독"; })[0] : null;
+        var dirName = (dirRow && dirRow[1]) || (libFilm && libFilm.dir) || "";
+        var dirPid = (dirRow && dirRow[2]) || 0;
+        var castList = (info && info.cast) || [];
+
         var peopleHtml = "";
-        if (dir || (info && info.cast && info.cast.length)) {
-          peopleHtml = '<div class="md-card"><h3>감독 · 출연</h3><div class="md-people">' +
-            (dir ? '<div><b>감독</b>' + mEsc(dir) + '</div>' : '') +
-            (info && info.cast && info.cast.length
-              ? '<div><b>출연</b>' + mEsc(info.cast.slice(0, 6).map(function (c) { return c[0]; }).join(", ")) + '</div>'
-              : '') +
-          '</div></div>';
+        if (dirName || castList.length) {
+          peopleHtml = '<div class="md-card"><h3>감독 · 출연 <small style="font-weight:400;opacity:.65">(누르면 필모그래피)</small></h3>';
+          if (dirName) {
+            peopleHtml += '<div class="md-prow-lbl">감독</div><div class="md-pchips">' +
+              '<button type="button" class="md-pchip" data-pid="' + dirPid + '" data-prole="dir" data-pname="' + mEsc(dirName) + '">' + mEsc(dirName) + '</button>' +
+            '</div>';
+          }
+          if (castList.length) {
+            peopleHtml += '<div class="md-prow-lbl">출연</div><div class="md-pchips">' +
+              castList.map(function (c) {
+                return '<button type="button" class="md-pchip" data-pid="' + (c[2] || 0) + '" data-prole="cast" data-pname="' + mEsc(c[0]) + '">' +
+                  mEsc(c[0]) + (c[1] ? '<small>' + mEsc(c[1]) + '</small>' : '') +
+                '</button>';
+              }).join("") +
+            '</div>';
+          }
+          peopleHtml += '</div>';
         }
 
         var mediaHtml = "";
@@ -23947,6 +24104,32 @@ function film(id) { return FILM_BY_ID[id]; }
             (stills.length ? '<div class="md-stills">' + stills.slice(0, 3).map(function (u) { return '<img src="' + mEsc(u) + '" alt="" loading="lazy">'; }).join("") + '</div>' : '') +
           '</div>';
         }
+
+        // 추천 작품 섹션
+        var recsHtml = "";
+        if (tid) {
+          if (curRecs === null) {
+            recsHtml = '<div class="md-card"><h3>추천 작품</h3><p class="md-ov" style="color:#8e8e98;font-size:12.5px">추천 작품을 불러오는 중…</p></div>';
+          } else if (curRecs.length) {
+            recsHtml = '<div class="md-card"><h3>추천 작품</h3><div class="md-rec-rail">' +
+              curRecs.slice(0, 12).map(function (r, idx) {
+                var sub = [r.year ? r.year + "년" : "", r.pub ? "★ " + r.pub : ""].filter(Boolean).join(" · ");
+                return '<button type="button" class="md-rec-card" data-ridx="' + idx + '">' +
+                  '<div class="md-rec-post">' + (r.poster ? '<img src="' + mEsc(r.poster) + '" alt="' + mEsc(r.ko) + '" loading="lazy">' : '') + '</div>' +
+                  '<span class="md-rec-t">' + mEsc(r.ko) + '</span>' +
+                  (sub ? '<span class="md-rec-s">' + mEsc(sub) + '</span>' : '') +
+                '</button>';
+              }).join("") +
+            '</div></div>';
+          }
+        }
+
+        var inShelf = !!libFilm;
+        var shelfBtnHtml = (tid || libFilm)
+          ? '<button type="button" class="md-shelf-btn" id="mdShelfBtn" aria-pressed="' + inShelf + '">' +
+              (inShelf ? '✓ 진열장에 담김 (빼기)' : '+ 진열장에 담기') +
+            '</button>'
+          : '';
 
         dv.innerHTML =
           '<div class="md-shell">' +
@@ -23962,8 +24145,9 @@ function film(id) { return FILM_BY_ID[id]; }
                 (metaParts.length ? '<p class="md-meta">' + mEsc(metaParts.join(" · ")) + '</p>' : '') +
                 '<div class="md-badges">' +
                   (imdb ? '<span class="md-badge">평점 ★ ' + mEsc(imdb) + '</span>' : '') +
-                  (libFilm ? '<span class="md-badge">내 서재</span>' : '') +
+                  (inShelf ? '<span class="md-badge">내 진열장</span>' : '') +
                 '</div>' +
+                shelfBtnHtml +
               '</div>' +
             '</div>' +
             '<div class="md-card">' +
@@ -23978,6 +24162,7 @@ function film(id) { return FILM_BY_ID[id]; }
             (ov ? '<div class="md-card"><h3>줄거리</h3><p class="md-ov">' + mEsc(ov) + '</p></div>' : '') +
             peopleHtml +
             mediaHtml +
+            recsHtml +
             '<div class="md-card">' +
               '<h3>코멘트</h3>' +
               '<textarea class="md-cmt" id="mdCmtIn" placeholder="이 작품에 대한 감상을 남겨 보세요…">' + mEsc(rec.comment || "") + '</textarea>' +
@@ -23991,6 +24176,48 @@ function film(id) { return FILM_BY_ID[id]; }
           dv.hidden = true;
           renderMobileHome();
         };
+
+        var sb = document.getElementById("mdShelfBtn");
+        if (sb) sb.onclick = function () {
+          sb.disabled = true;
+          if (libFilm) {
+            APP.removeFilm(libFilm.id);
+            libFilm = null;
+            paint(info);
+          } else if (tid) {
+            sb.textContent = "담는 중…";
+            APP.addByTmdbId(tid).then(function (f) {
+              libFilm = f;
+              paint(info);
+            }).catch(function () {
+              sb.disabled = false;
+              sb.textContent = "+ 진열장에 담기";
+            });
+          }
+        };
+
+        // 감독 · 출연 클릭 → 필모그래피
+        Array.prototype.forEach.call(dv.querySelectorAll(".md-pchip"), function (b) {
+          b.onclick = function () {
+            var pid = parseInt(b.getAttribute("data-pid"), 10) || 0;
+            var prole = b.getAttribute("data-prole") || "cast";
+            var pname = b.getAttribute("data-pname") || "";
+            openPersonFilmo(pid, prole, pname, tid, item);
+          };
+        });
+
+        // 추천 작품 클릭 → 해당 작품 상세
+        Array.prototype.forEach.call(dv.querySelectorAll("[data-ridx]"), function (b) {
+          b.onclick = function () {
+            var r = curRecs && curRecs[parseInt(b.getAttribute("data-ridx"), 10)];
+            if (r && r.tmdbId) {
+              openMobileDetail({
+                kind: "tmdb", id: null, tmdbId: r.tmdbId,
+                title: r.ko, year: r.year ? String(r.year) : "", poster: r.poster || ""
+              });
+            }
+          };
+        });
 
         var starsBox = document.getElementById("mdStars");
         if (starsBox) starsBox.onclick = function (e) {
@@ -24044,6 +24271,17 @@ function film(id) { return FILM_BY_ID[id]; }
         APP.preview(tid).then(function (detail) {
           if (detail) paint(detail);
         }).catch(function () {});
+      }
+      if (tid && typeof APP.similarTo === "function") {
+        APP.similarTo([{ tmdbId: tid, ko: item.title || "" }]).then(function (list) {
+          if (seq !== mDetailSeq) return;
+          curRecs = Array.isArray(list) ? list : [];
+          paint(curInfo);
+        }).catch(function () {
+          if (seq !== mDetailSeq) return;
+          curRecs = [];
+          paint(curInfo);
+        });
       }
     }
 
