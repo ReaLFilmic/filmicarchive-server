@@ -7,6 +7,7 @@ import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare } from "/watchroom/live.js";
+import { FileStream } from "/watchroom/stream.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -83,6 +84,7 @@ const engine = new SyncEngine(() => net.serverNow());
 // 파일 영상을 직접 갖고 있지 않은 사람은 파일을 연 사람의 화면을 실시간으로 받아 봅니다 (live.js)
 const lp = new LivePlayer($("live"), () => ({ pos: engine.target ? engine.expected() : 0, playing: !!(engine.target && engine.target.playing) }));
 const live = new LiveShare(net);
+const stream = new FileStream(net);
 yp.setCaptions(S.ytCC);
 let player = null;                                 // 지금 쓰는 플레이어(vp 또는 yp)
 let theater = null;
@@ -112,6 +114,7 @@ function idle(title, sub) {
   });
   p.on("error", (m) => {
     if (p !== player) return;
+    if (p === vp && S.streaming) { fallbackLive(); return; }
     notice("재생할 수 없어요", m, [{ label: "영상 다시 고르기", gold: true, fn: () => openDialog("file") }, { label: "닫기" }]);
   });
   p.on("warn", (m) => toast(m, 6000));
@@ -138,6 +141,7 @@ async function applyMedia(media, play) {
   gestureShown = false;
   vp.unload(); yp.unload(); lp.unload();
   live.stopWatch(); live.stopSource();
+  stopStreaming(); stream.stopServe();
   player = null; engine.attach(null);
   theater && theater.setPlaying(false);
   paintRoomBar();
@@ -168,7 +172,7 @@ async function applyMedia(media, play) {
       playLocalFile(lf.file);
     } else {
       S.localFile = null;
-      watchLive();
+      watchStream();
     }
   }
   engine.setTarget(S.play);
@@ -192,8 +196,52 @@ function playLocalFile(file) {
 function ensureSource() {
   const m = S.media;
   if (!m || m.kind !== "file" || !S.localFile || !S.me) return;
-  if (m.by === S.me.uid) { live.startSource(m.v, $("vid")); return; }
+  if (m.by === S.me.uid) { startSending(m.v); return; }
   if ((!m.by || !S.members.has(m.by)) && LiveShare.canSend($("vid"))) net.act("source", { v: m.v }, true);
+}
+
+/* 파일을 갖고 보내는 쪽: 조각 스트리밍이 기본, 화면 보내기(live)는 파일을 직접 못 트는 사람을 위한 예비 */
+function startSending(v) {
+  stream.serve(v, S.localFile.file);
+  live.startSource(v, $("vid"));
+}
+
+function stopStreaming() {
+  S.streaming = false;
+  vp.streaming = false;
+  stream.close();
+}
+
+/* 파일 없는 사람: 원본 파일을 필요한 만큼씩 받아 내 브라우저에서 재생 */
+async function watchStream() {
+  const m = S.media;
+  if (!m || m.kind !== "file") return;
+  if (!FileStream.supported() || !(m.by && S.me && m.by !== S.me.uid && S.members.has(m.by))) { watchLive(); return; }
+  stopStreaming();
+  setScreenMode("video");
+  player = vp; engine.attach(vp);
+  S.streaming = vp.streaming = true;
+  idle("스트리밍 연결 중…", `「${m.name}」`);
+  const by = m.by;
+  const stale = () => S.media !== m || m.by !== by || player !== vp || !S.streaming || S.localFile;
+  try {
+    const url = await stream.open(m.v, by, m.size, m.name);
+    if (stale()) return;
+    vp.loadUrl(url);
+  } catch (e) {
+    console.warn("stream", e);
+    if (!stale()) fallbackLive();
+  }
+}
+
+/* 연결이 안 되거나 이 브라우저가 파일의 코덱을 못 풀면 예전 방식(화면 받아 보기)으로 */
+function fallbackLive() {
+  stopStreaming();
+  vp.unload();
+  screenEl.classList.remove("playing");
+  toast("원본 스트리밍이 안 돼서 화면 전송 방식으로 바꿔요", 5000);
+  watchLive();
+  engine.setTarget(S.play);
 }
 
 function watchLive() {
@@ -213,7 +261,8 @@ function watchLive() {
 
 function noSource() {
   const m = S.media;
-  if (!m || player !== lp) return;
+  if (!m || (player !== lp && !S.streaming)) return;
+  if (S.streaming) { stopStreaming(); vp.unload(); setScreenMode("live"); player = lp; engine.attach(lp); }
   live.stopWatch();
   lp.unload();
   screenEl.classList.remove("playing");
@@ -256,7 +305,7 @@ function useFileForMedia(file) {
     S.localFile = { file, v: m.v };
     syncMkvProbe();
     hideNotice();
-    live.stopWatch(); lp.unload();
+    live.stopWatch(); lp.unload(); stopStreaming();
     screenEl.classList.remove("playing");
     idle("불러오는 중…", file.name);
     playLocalFile(file);
@@ -439,7 +488,7 @@ function paintRoomBar() {
   const title = S.title || "";
   $("roomTitle").textContent = title;
   const mt = S.media ? (S.media.title || (S.media.kind === "youtube" ? "유튜브" : "")) : "";
-  const n = live.src ? live.sending : 0;
+  const n = live.src ? live.sending + stream.serving : 0;
   $("roomMeta").textContent = (mt ? "재생: " + mt : "영상 없음") + (live.src ? ` · 📡 ${n}명에게 보내는 중` : "");
   $("peopleCount").textContent = S.members.size;
   document.title = (title ? title + " · " : "") + "온라인 시네마";
@@ -799,7 +848,7 @@ net.on("leave", (d) => {
   if (S.media && S.media.kind === "file" && d.uid === S.media.by) {
     // 파일을 보내 주던 사람이 나갔어요 → 내가 같은 파일을 갖고 있으면 이어서 보내고, 아니면 기다립니다
     if (S.localFile) ensureSource();
-    else if (player === lp) noSource();
+    else if (player === lp || S.streaming) noSource();
   }
   theater && theater.removeAvatar(d.uid);
   if (m) chatLine("", `${m.name} 님이 나갔어요`, true);
@@ -839,8 +888,10 @@ net.on("sub", (d) => fetchSharedSub(d));
 net.on("source", (d) => {
   if (!S.media || S.media.kind !== "file" || S.media.v !== d.v) return;
   S.media.by = d.uid;
-  if (S.me && d.uid === S.me.uid) { if (S.localFile) live.startSource(d.v, $("vid")); return; }
-  if (player === lp) {
+  if (S.me && d.uid === S.me.uid) { if (S.localFile) startSending(d.v); return; }
+  if (S.localFile) return;
+  if (player === lp || S.streaming) {
+    if (FileStream.supported()) { hideNotice(); live.stopWatch(); lp.unload(); vp.unload(); screenEl.classList.remove("playing"); watchStream(); engine.setTarget(S.play); return; }
     hideNotice();
     const who = S.members.get(d.uid);
     if (!lp.ready) idle("영상을 받아오는 중…", `${who ? who.name + " 님의 " : ""}「${S.media.name}」`);
@@ -879,6 +930,7 @@ function gone(title, body) {
   if (net.es) net.es.close();
   engine.stop(); vp.unload(); yp.unload(); lp.unload();
   live.stopWatch(); live.stopSource();
+  stopStreaming(); stream.stopServe();
   notice(title, body, [{ label: "방 목록으로", gold: true, fn: () => { location.href = "/#together"; }, keep: true }]);
 }
 

@@ -289,10 +289,10 @@ export class SyncEngine extends Emitter {
       }
       if (nowMs < this.coolUntil || p.seeking() || p.buffering()) return;
       const drift = p.time() - want;                     // 양수 = 내가 앞서 있음
-      const hard = p.kind === "youtube" ? 1.6 : 1.0;
+      const hard = p.kind === "youtube" ? 1.6 : p.streaming ? 3.0 : 1.0;   // 스트리밍은 잦은 이동이 버퍼링을 부릅니다
       if (Math.abs(drift) > hard) {
-        p.seek(want + (p.kind === "youtube" ? 0.4 : 0.1));
-        this.coolUntil = nowMs + 1800;
+        p.seek(want + (p.kind === "youtube" ? 0.4 : p.streaming ? 1.0 : 0.1));
+        this.coolUntil = nowMs + (p.streaming ? 4000 : 1800);
         p.setRate(t.rate);
         this.emit("resync", drift);
       } else if (p.supportsNudge && Math.abs(drift) > 0.2) {
