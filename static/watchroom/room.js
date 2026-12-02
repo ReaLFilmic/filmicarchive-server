@@ -223,11 +223,14 @@ async function watchStream() {
   S.streaming = vp.streaming = true;
   idle("스트리밍 연결 중…", `「${m.name}」`);
   const by = m.by;
-  const stale = () => S.media !== m || m.by !== by || player !== vp || !S.streaming || S.localFile;
+  const tok = S.streamTok = (S.streamTok || 0) + 1;
+  const stale = () => S.streamTok !== tok || S.media !== m || m.by !== by || player !== vp || !S.streaming || S.localFile;
   try {
     const url = await stream.open(m.v, by, m.size, m.name);
     if (stale()) return;
-    vp.loadUrl(url);
+    vp.loadUrl(url, { video: true });
+    // 휴대폰 브라우저가 mkv 를 열지도 못하고 오류도 안 내는 경우를 위해, 일정 시간 안에 준비가 안 되면 화면 전송으로 바꿉니다
+    setTimeout(() => { if (!stale() && !vp.ready) fallbackLive(); }, 15000);
   } catch (e) {
     console.warn("stream", e);
     if (!stale()) fallbackLive();
@@ -239,7 +242,7 @@ function fallbackLive() {
   stopStreaming();
   vp.unload();
   screenEl.classList.remove("playing");
-  toast("원본 스트리밍이 안 돼서 화면 전송 방식으로 바꿔요", 5000);
+  toast("이 기기에서 원본 영상을 못 풀어서, 파일을 연 사람의 화면을 받아 보는 방식으로 바꿔요", 6000);
   watchLive();
   engine.setTarget(S.play);
 }

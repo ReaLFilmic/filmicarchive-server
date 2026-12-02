@@ -48,11 +48,42 @@ export class VideoPlayer extends Emitter {
     this.ready = false;
     this.blobUrl = null;
     this._audioChecked = false;
+    this._frameChecked = false;
+    this._failed = false;
     const v = video;
     v.addEventListener("loadedmetadata", () => { this.ready = true; this.emit("ready"); });
     v.addEventListener("ended", () => this.emit("ended"));
-    v.addEventListener("error", () => this.emit("error", this._explain()));
-    v.addEventListener("playing", () => this._watchAudio());
+    v.addEventListener("error", () => this._fail(this._explain()));
+    v.addEventListener("playing", () => { this._watchAudio(); this._watchFrames(); });
+  }
+
+  /* 오류를 한 번만 알립니다. (error 이벤트와 아래 화면 검사가 겹쳐서 두 번 울리지 않게) */
+  _fail(msg) {
+    if (this._failed) return;
+    this._failed = true;
+    this.emit("error", msg);
+  }
+
+  /* 소리는 나오는데 화면이 까맣게 되는 경우를 잡습니다.
+     PC Chrome 은 HEVC · 10bit H.264 같은 영상도 풀지만 휴대폰 브라우저는 못 푸는 일이 많은데,
+     이때 <video> 는 오류를 내지 않고 소리만 재생하면서 시간만 흘러갑니다.
+     재생이 시작되고 몇 초 뒤에도 그려진 화면이 하나도 없으면 실패로 보고, 방에서는 화면 전송 방식으로 바꿉니다. */
+  _watchFrames() {
+    if (this._frameChecked || !this.expectVideo) return;
+    this._frameChecked = true;
+    const t0 = this.v.currentTime;
+    setTimeout(() => {
+      const v = this.v;
+      if (this._failed || v.paused || v.ended) { this._frameChecked = false; return; }
+      if (document.visibilityState !== "visible") { this._frameChecked = false; return; }   // 숨은 탭은 화면을 안 그립니다
+      if (v.currentTime - t0 < 1) { this._frameChecked = false; return; }                      // 버퍼링 중이었으면 다음에 다시
+      let frames = -1;
+      try { const q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality(); if (q) frames = q.totalVideoFrames; } catch (e) { /* 무시 */ }
+      if (frames < 0 && typeof v.webkitDecodedFrameCount === "number") frames = v.webkitDecodedFrameCount;
+      if (!v.videoWidth || frames === 0) {
+        this._fail("이 기기는 이 영상의 화면 코덱(HEVC · 10bit 등)을 풀지 못해요. 소리만 재생되고 화면이 나오지 않아요.");
+      }
+    }, 3000);
   }
 
   _explain() {
@@ -77,9 +108,10 @@ export class VideoPlayer extends Emitter {
     }, 3500);
   }
 
-  loadUrl(url) { this._reset(); this.v.src = url; this.v.load(); }
+  loadUrl(url, opts) { this._reset(); this.expectVideo = !!(opts && opts.video); this.v.src = url; this.v.load(); }
   loadFile(file) {
     this._reset();
+    this.expectVideo = true;
     this.blobUrl = URL.createObjectURL(file);
     this.v.src = this.blobUrl;
     this.v.load();
@@ -87,6 +119,8 @@ export class VideoPlayer extends Emitter {
   _reset() {
     this.ready = false;
     this._audioChecked = false;
+    this._frameChecked = false;
+    this._failed = false;
     try { this.v.pause(); } catch (e) { /* 무시 */ }
     if (this.blobUrl) { URL.revokeObjectURL(this.blobUrl); this.blobUrl = null; }
     this.v.removeAttribute("src");
