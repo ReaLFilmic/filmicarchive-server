@@ -15136,6 +15136,132 @@ window.addEventListener("message", function (e) {
 </body>
 </html>
 </script>
+<script type="text/html" id="src-together"><!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온라인 시네마</title>
+<style>
+  :root{--room:#1B1610;--panel:#241D14;--edge:#3A2E20;--lamp:#E3B168;--lamp-deep:#B07B32;--paper:#EFE9DD;--mut:#8E8271;--dim:#6E6455;--bad:#C4685F;
+    --sans:"Noto Sans KR",system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--room);color:var(--paper);font-family:var(--sans);font-size:14px;line-height:1.7}
+  .wrap{max-width:1100px;margin:0 auto;padding:4px 22px 40px}
+  h1{font-size:27px;font-weight:700;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 20px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+  @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+  .box{background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:16px 18px}
+  .box h2{font-size:14px;margin:0 0 12px;color:var(--lamp)}
+  button,input,select{font-family:var(--sans);font-size:13px;color:var(--paper)}
+  input,select{width:100%;height:38px;padding:0 10px;background:#15110b;border:1px solid var(--edge);border-radius:4px;margin-bottom:10px}
+  label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+  .go{width:100%;height:42px;background:var(--lamp);border:1px solid var(--lamp);color:#2A1C08;font-weight:700;border-radius:4px;cursor:pointer;font-size:14px}
+  .go:hover{background:#EFC07A}.go:disabled{opacity:.5;cursor:default}
+  .ghost{background:none;border:1px solid var(--edge);border-radius:4px;height:38px;padding:0 14px;cursor:pointer}
+  .ghost:hover{border-color:var(--lamp);color:var(--lamp)}
+  .room{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:8px;background:var(--panel);border:1px solid var(--edge);border-radius:6px;cursor:pointer;transition:border-color .15s}
+  .room:hover{border-color:var(--lamp)}
+  .room .th{width:84px;height:48px;flex:none;border-radius:4px;background:#0c0a07 center/cover;border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;color:var(--lamp);font-size:11px}
+  .room .info{flex:1;min-width:0}
+  .room b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room .cnt{font-size:12.5px;color:var(--lamp);flex:none}
+  .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-right:5px}
+  .empty{padding:34px 10px;text-align:center;color:var(--dim);border:1px dashed var(--edge);border-radius:6px}
+  .row{display:flex;gap:8px}.row > *{flex:1}
+  .err{color:var(--bad);font-size:12.5px;min-height:1.2em}
+  ul.how{margin:0;padding-left:18px;color:var(--mut);font-size:12.5px;line-height:1.8}
+  html[data-mode="light"]{--room:transparent;--panel:#FFFDF4;--edge:#DDD9C8;--paper:#22221C;--mut:#6E6C60;--dim:#8E8C7E;--lamp:#8A5A20;--lamp-deep:#6E4416}
+  html[data-mode="light"] input,html[data-mode="light"] select{background:#FFFDF4;color:#22221C}
+  html[data-mode="light"] .go{background:#22221C;border-color:#22221C;color:#F4F2E7}
+  html[data-mode="light"] button{color:#3A382E}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>온라인 시네마</h1>
+  <p class="sub">3D 극장에 들어가 좌석에 앉아 친구들과 같은 장면을 같은 순간에. 유튜브 링크, mp4 · mkv 파일, 자막(srt · smi · vtt · ass)을 지원해요.</p>
+  <div class="cols">
+    <div>
+      <div class="row" style="margin-bottom:12px;align-items:center"><div style="flex:1"><b id="cnt">열린 방</b></div><button class="ghost" id="refresh" style="flex:none">새로고침</button></div>
+      <div id="list"></div>
+    </div>
+    <div>
+      <div class="box" style="margin-bottom:14px">
+        <h2>방 만들기</h2>
+        <label for="title">방 이름</label><input id="title" maxlength="40" placeholder="같이 영화 봐요" value="">
+        <div class="row">
+          <div><label for="vis">공개</label><select id="vis"><option value="1">공개 (목록에 보임)</option><option value="0">비공개 (링크로만)</option></select></div>
+          <div><label for="ctl">조작 권한</label><select id="ctl"><option value="all">모두 가능</option><option value="host">방장만</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="theme">극장</label><select id="theme"><option value="classic">클래식 (와인)</option><option value="noir">누아르 (블랙)</option><option value="midnight">미드나잇 (블루)</option></select></div>
+          <div><label for="max">최대 인원</label><select id="max"><option>10</option><option selected>30</option><option>60</option></select></div>
+        </div>
+        <button class="go" id="make">방 만들고 입장</button>
+        <p class="err" id="err"></p>
+      </div>
+      <div class="box" style="margin-bottom:14px">
+        <h2>코드로 입장</h2>
+        <div class="row"><input id="code" placeholder="방 코드 또는 주소" style="margin:0"><button class="ghost" id="join" style="flex:none">입장</button></div>
+      </div>
+      <div class="box">
+        <h2>이렇게 써요</h2>
+        <ul class="how">
+          <li>방을 만들고 <b>초대 링크</b>를 친구에게 보내요.</li>
+          <li><b>유튜브</b> 링크는 붙여넣기만 하면 모두에게 같이 재생돼요.</li>
+          <li><b>mp4 · mkv 파일</b>은 서버에 올리지 않아요. 같이 보는 사람이 <b>같은 파일</b>을 각자 고르면 재생 위치만 맞춰요.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+var MODKEY = "together";
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var NAMES={classic:"클래식",noir:"누아르",midnight:"미드나잇"};
+function load(){
+  fetch("/api/watch/rooms").then(function(r){return r.json()}).then(function(j){
+    var rs=j.rooms||[]; $("cnt").textContent="열린 방 "+rs.length+"개";
+    if(!rs.length){$("list").innerHTML='<div class="empty">지금 열린 공개 방이 없어요.<br>오른쪽에서 새 방을 만들어 보세요.</div>';return}
+    $("list").innerHTML=rs.map(function(r){
+      var th=r.vid?'style="background-image:url(https://i.ytimg.com/vi/'+esc(r.vid)+'/mqdefault.jpg)"':'';
+      return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':'🎬')+'</div><div class="info"><b>'+esc(r.title)+'</b><span>'+
+        (r.live?'<i class="live"></i>':'')+(r.playing?esc(r.playing):'영상 선택 전')+' · '+esc(NAMES[r.theme]||'')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div></div>';
+    }).join("");
+    [].forEach.call(document.querySelectorAll(".room"),function(el){el.onclick=function(){go(el.dataset.c)}});
+  }).catch(function(){$("list").innerHTML='<div class="empty">방 목록을 불러오지 못했어요. 서버를 깨우는 중일 수 있어요.</div>'});
+}
+function go(c){ try{ window.top.location.href="/watch/"+c; }catch(e){ location.href="/watch/"+c; } }
+$("make").onclick=function(){
+  $("make").disabled=true; $("err").textContent="";
+  fetch("/api/watch/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    title:$("title").value,public:$("vis").value==="1",control:$("ctl").value,theme:$("theme").value,max:+$("max").value})})
+  .then(function(r){return r.json()}).then(function(j){
+    if(!j.ok){$("err").textContent=j.error||"방을 만들지 못했어요";$("make").disabled=false;return}
+    try{localStorage.setItem("wr_host_"+j.code,j.host_key)}catch(e){}
+    go(j.code);
+  }).catch(function(){$("err").textContent="서버에 연결하지 못했어요";$("make").disabled=false});
+};
+$("join").onclick=function(){
+  var v=$("code").value.trim(); var m=v.match(/watch\/([a-z0-9]{4,12})/i)||v.match(/^([a-z0-9]{4,12})$/i);
+  if(m) go(m[1].toLowerCase()); else $("err").textContent="방 코드를 확인해 주세요";
+};
+$("code").addEventListener("keydown",function(e){if(e.key==="Enter")$("join").click()});
+$("refresh").onclick=load;
+load(); setInterval(load,8000);
+
+window.addEventListener("message",function(e){var d=e.data;if(d&&d.tag==="proto-mode")document.documentElement.setAttribute("data-mode",d.mode||"dark")});
+(function(){var last=0;function report(){try{var el=document.querySelector(".wrap");var h=Math.ceil(el.offsetTop+el.offsetHeight+24);if(Math.abs(h-last)<8)return;last=h;parent.postMessage({tag:"proto-height",k:MODKEY,h:h},"*")}catch(e){}}
+window.addEventListener("load",report);setInterval(report,350)})();
+<\/script>
+</body>
+</html>
+</script>
+
 <script type="text/html" id="src-cinema"><!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -19585,43 +19711,39 @@ function gradeOf(s){
    sw·sh 스크린 가로·세로(m) / sb 스크린 아래 끝 높이(m) / rows·cols 열·열당 좌석 /
    aisles 이 좌석 번호 뒤에 통로 / seatW·aisleW 좌석·통로 폭(m) / pitch 열 간격(m) /
    rake 객석 경사(°) / front A열~스크린(m) / eye 앉은 눈높이(m) / band 몰입하기 좋은 수평 시야각 */
-/* CGV IMAX 목록. [지역, 극장, 스크린 가로(m), 세로(m), 총 좌석, 열 수(A열~마지막 열)] — movieseatview 상영관 목록 기준.
+/* CGV IMAX 목록. [지역, 극장, 스크린 가로(m), 세로(m), 총 좌석] — movieseatview 상영관 목록 기준.
    열 수·열당 좌석·통로·경사·열 간격은 확인하지 못해 스크린 폭과 총 좌석에서 추정한 값입니다. */
 var IMAX_DATA = [
-  ["서울", "용산아이파크몰", 31, 22.4, 624, 16], ["서울", "천호", 24.7, 18.7, 323, 11],
-  ["서울", "왕십리", 22, 13.3, 268, 10], ["서울", "압구정", 15.5, 8.5, 170, 8],
-  ["경기", "광교", 20, 12, 282, 11], ["경기", "일산", 21, 11.5, 250, 10], ["경기", "동탄", 19, 11, 246, 11],
-  ["경기", "소풍", 16.1, 9, 346, 15], ["경기", "스타필드시티위례", 14.8, 8, 207, 12],
-  ["경기", "의정부", 16.09, 8.86, 266, 12], ["경기", "평택", 14.2, 7.8, 228, 13],
-  ["인천", "인천", 17.2, 9.2, 321, 15],
-  ["강원", "춘천", 16.8, 9.4, 321, 13],
-  ["대전충청", "대전", 16, 8.5, 364, 16], ["대전충청", "대전터미널", 13.5, 7.5, 225, 14],
-  ["대전충청", "천안터미널", 15.7, 8.2, 210, 10], ["대전충청", "천안펜타포트", 13.5, 7.5, 167, 9],
-  ["대전충청", "청주(서문)", 18.4, 9.9, 258, 12],
-  ["대구", "대구", 17.5, 8.9, 241, 11],
-  ["부산울산", "서면", 19, 11.2, 358, 15], ["부산울산", "센텀시티", 30.2, 15.7, 422, 12],
-  ["부산울산", "울산삼산", 24.4, 14.1, 441, 13],
-  ["경상", "창원더시티", 15.6, 8.8, 304, 13],
-  ["전라", "순천신대", 18.5, 9.5, 213, 10], ["전라", "전주효자", 24.4, 14.1, 373, 12]
+  ["서울", "용산아이파크몰", 31, 22.4, 624], ["서울", "천호", 24.7, 18.7, 323],
+  ["서울", "왕십리", 22, 13.3, 268], ["서울", "압구정", 15.5, 8.5, 170],
+  ["경기", "광교", 20, 12, 282], ["경기", "일산", 21, 11.5, 250], ["경기", "동탄", 19, 11, 246],
+  ["경기", "소풍", 16.1, 9, 346], ["경기", "스타필드시티위례", 14.8, 8, 207],
+  ["경기", "의정부", 16.09, 8.86, 266], ["경기", "평택", 14.2, 7.8, 228],
+  ["인천", "인천", 17.2, 9.2, 321],
+  ["강원", "춘천", 16.8, 9.4, 321],
+  ["대전충청", "대전", 16, 8.5, 364], ["대전충청", "대전터미널", 13.5, 7.5, 225],
+  ["대전충청", "천안터미널", 15.7, 8.2, 210], ["대전충청", "천안펜타포트", 13.5, 7.5, 167],
+  ["대전충청", "청주(서문)", 18.4, 9.9, 258],
+  ["대구", "대구", 17.5, 8.9, 241],
+  ["부산울산", "서면", 19, 11.2, 358], ["부산울산", "센텀시티", 30.2, 15.7, 422],
+  ["부산울산", "울산삼산", 24.4, 14.1, 441],
+  ["경상", "창원더시티", 15.6, 8.8, 304],
+  ["전라", "순천신대", 18.5, 9.5, 213], ["전라", "전주효자", 24.4, 14.1, 373]
 ];
 var HALLS = IMAX_DATA.map(function(d, i){
   var sw = d[2], sh = d[3], n = d[4];
   var cols = Math.max(12, Math.round(0.55 * sw + 8.5));
-  var rows = d[5] || Math.max(6, Math.round(n / cols));
-  if (d[5]) cols = Math.round(n / rows);   /* 열 수를 아는 극장은 총 좌석에서 열당 좌석을 역산 */
+  var rows = Math.max(6, Math.round(n / cols));
   var a1 = Math.max(3, Math.round(cols * 0.22));
-  var geo = d[1] === "용산아이파크몰" ? { pitch: 1.15, rake: 25, front: 7.84, sb: 0.8, aisleW: 1.26, eye: 1.17 } : {};
-  var h = {
+  return {
     id: i === 0 ? "imax-yongsan" : "imax-" + i, region: d[0], name: d[1],
     desc: "CGV " + d[1] + " IMAX · " + sw + "×" + sh + "m · " + n + "석",
     sw: sw, sh: sh, sb: sw >= 22 ? 1.0 : 0.9, rows: rows, cols: cols, aisles: [a1, cols - a1],
-    seats: n, known: { sw: 1, sh: 1, rows: 1 },
+    seats: n, known: { sw: 1, sh: 1 },
     seatW: 0.54, aisleW: 1.2, pitch: 1.2, rake: sw >= 22 ? 24 : 22, front: 3.2 + 0.14 * sw, eye: 1.1,
     band: [64, 84],
-    note: "스크린 크기·총 좌석 수·열 수는 movieseatview 기준입니다. 열 수는 좌석 배치 데이터 기준이고, 열당 좌석 수·통로 위치·경사는 추정입니다."
+    note: "스크린 크기와 총 좌석 수는 movieseatview 목록 기준입니다. 열·좌석 배열과 경사는 추정입니다."
   };
-  Object.keys(geo).forEach(function(k){ h[k] = geo[k]; });
-  return h;
 });
 
 /* 값이 [lo, hi] 안이면 1, 벗어나면 soft 만큼 가서 0 이 됩니다. */
@@ -19719,7 +19841,7 @@ var FIELDS = [
   { k: "sh",    label: "스크린 세로(m)",  step: 0.1, min: 1,   max: 25 },
   { k: "sb",    label: "스크린 아래 높이(m)", step: 0.05, min: 0, max: 4 },
   { k: "rows",  label: "열 수",           step: 1,   min: 2,   max: 26, int: true },
-  { k: "cols",  label: "열당 좌석 수",    step: 1,   min: 4,   max: 48, int: true },
+  { k: "cols",  label: "열당 좌석 수",    step: 1,   min: 4,   max: 40, int: true },
   { k: "pitch", label: "열 간격(m)",      step: 0.05, min: 0.8, max: 1.6 },
   { k: "rake",  label: "객석 경사(°)",    step: 1,   min: 0,   max: 40 },
   { k: "front", label: "A열~스크린(m)",   step: 0.1, min: 1,   max: 15 },
@@ -23467,7 +23589,7 @@ function film(id) { return FILM_BY_ID[id]; }
   var BUILD = "0906-1004";
   (function(){ var e=document.getElementById("buildStamp"); if(e) e.textContent = "build " + BUILD; })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "collection", "calendar", "biff", "schedule", "cinema", "seatview", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "collection", "calendar", "biff", "schedule", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -23683,7 +23805,7 @@ function film(id) { return FILM_BY_ID[id]; }
     { id: "log",  label: "기록",
       secs: ["rate", "shelf", "record", "collage", "taste"] },
     { id: "show", label: "상영",
-      secs: ["cinema", "seatview", "calendar", "biff"] },
+      secs: ["cinema", "seatview", "calendar", "biff", "together"] },
     { id: "coll", label: "컬렉션",
       secs: ["collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
@@ -23700,6 +23822,7 @@ function film(id) { return FILM_BY_ID[id]; }
     seatview:   { name: "좌석 시야" },
     calendar:   { name: "개봉 달력" },
     biff:       { name: "부산국제영화제" },
+    together:   { name: "온라인 시네마" },
     collection: { name: "선정 목록" },
     quiz:       { name: "영화 퀴즈" },
     shop:       { name: "영화 게임" },
