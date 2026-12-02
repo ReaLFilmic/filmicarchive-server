@@ -15416,7 +15416,28 @@ window.addEventListener("load",report);setInterval(report,350)})();
   html[data-mode="light"] .pickact select{background:#FFFDF4;color:#22221C;border-color:#DDD9C8}
 
   /* 사이드 */
-  .side{background:var(--panel);border:1px solid var(--edge);border-radius:4px;padding:15px 16px 17px;position:sticky;top:22px}
+  .side{background:var(--panel);border:1px solid var(--edge);border-radius:4px;padding:15px 16px 17px;position:sticky;top:22px;will-change:transform}
+  .scr.s-focus{outline:1.5px solid var(--lamp);outline-offset:-1px;z-index:2}
+  .finfo{display:none}
+  .finfo.on{display:block}
+  .fheadrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+  .fhead{display:flex;gap:11px;align-items:flex-start}
+  .fpost{width:76px;height:112px;flex:none;border-radius:3px;object-fit:cover;background:#12100C;border:1px solid var(--edge)}
+  .fmeta{flex:1;min-width:0}
+  .ftitle{font-size:15px;font-weight:700;line-height:1.35;color:var(--paper);margin:0 0 3px;word-break:keep-all}
+  .fsub{font-size:11px;color:var(--mut);line-height:1.5}
+  .fscore{display:inline-block;margin-top:5px;font-size:11px;color:var(--lamp);background:rgba(227,177,104,.14);border:1px solid rgba(227,177,104,.35);border-radius:3px;padding:1px 6px}
+  .fdesc{font-size:12px;color:#CFC6B4;line-height:1.65;margin:10px 0 0;max-height:140px;overflow:auto;word-break:keep-all}
+  .fcrew{font-size:11px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+  .fcrew b{color:var(--paper);font-weight:500;margin-right:4px}
+  .fshows{margin:9px 0 0;padding:8px 0 0;border-top:1px solid var(--edge);font-size:11px;color:var(--mut);line-height:1.6}
+  .fshows b{display:block;color:var(--lamp);margin-bottom:3px;font-weight:600}
+  .falts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  .falts button{font-size:10.5px;padding:2px 7px;border-radius:999px}
+  .favbtn{background:var(--lamp);border-color:var(--lamp);color:#2A1C08;font-weight:700}
+  .favbtn:hover{background:#EFC07A;color:#2A1C08}
+  html[data-mode="light"] .fdesc{color:#3A382E}
+  html[data-mode="light"] .favbtn{background:#22221C;border-color:#22221C;color:#F4F2E7}
   .grp{margin-bottom:15px;padding-bottom:15px;border-bottom:1px solid #2E251A}
   .grp:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
   .lab{font-size:11.5px;color:var(--mut);margin-bottom:7px}
@@ -16063,6 +16084,9 @@ window.addEventListener("message", function (e) {
             <option value="7" selected>7일</option><option value="10">10일</option>
             <option value="14">14일</option>
           </select></label>
+        <button type="button" class="tinyb" id="pickAreaAll">이 구 전체 선택</button>
+        <button type="button" class="tinyb favbtn" id="pickFavSave">★ 즐겨찾기 등록</button>
+        <button type="button" class="tinyb" id="pickFavClear" hidden>즐겨찾기 해제</button>
         <button type="button" class="tinyb" id="pickClear">선택 비우기</button>
       </div>
       <p class="tnote" id="pickNote"></p>
@@ -16086,7 +16110,15 @@ window.addEventListener("message", function (e) {
       </div>
     </div>
 
-    <div class="side">
+    <div class="side" id="side">
+      <div class="grp finfo" id="filmInfo" aria-live="polite">
+        <div class="fheadrow">
+          <div class="lab" style="margin:0">작품 상세 정보</div>
+          <button type="button" class="tinyb" id="filmInfoClose" style="margin:0">닫기</button>
+        </div>
+        <div id="filmInfoBody"></div>
+      </div>
+
       <div class="grp">
         <button class="primary" id="auto">자동 편성</button>
         <label class="chk"><input type="checkbox" id="autoDay"> 보고 있는 날만 편성</label>
@@ -16198,13 +16230,41 @@ window.addEventListener("message", function (e) {
   /* ---------- 전국 극장 고르기: 상태 ---------- */
   /* 고른 극장은 브라우저에 적어 둡니다. 이름과 위치까지 함께 적어 두어
      극장 목록을 다시 받지 않아도 칩과 이동시간 계산이 됩니다. */
-  var SELKEY = "cinema-picks", MAX_SEL = 40;
+  var SELKEY = "cinema-picks", FAVKEY = "cinema-favs", CODESKEY = "cinema-codes", MAX_SEL = 40;
+  var FAV = (function () {
+    try {
+      var a = JSON.parse(window.localStorage.getItem(FAVKEY) || "[]");
+      return Array.isArray(a) ? a.filter(function (t) { return t && t.code && t.name; }).slice(0, MAX_SEL) : [];
+    } catch (e) { return []; }
+  })();
   var SEL = (function () {
+    if (FAV.length) {
+      var cp = FAV.slice(0, MAX_SEL);
+      try { window.localStorage.setItem(SELKEY, JSON.stringify(cp)); } catch (e) {}
+      return cp;
+    }
     try {
       var a = JSON.parse(window.localStorage.getItem(SELKEY) || "[]");
       return Array.isArray(a) ? a.filter(function (t) { return t && t.code && t.name; }).slice(0, MAX_SEL) : [];
     } catch (e) { return []; }
   })();
+  function selCodesKey(list) {
+    return (list || SEL).map(function (t) { return t.code; }).slice().sort().join(",");
+  }
+  function saveFav() {
+    try {
+      if (FAV.length) window.localStorage.setItem(FAVKEY, JSON.stringify(FAV));
+      else window.localStorage.removeItem(FAVKEY);
+    } catch (e) {}
+  }
+  function updateFavUi() {
+    var clr = $("pickFavClear");
+    if (clr) clr.hidden = !FAV.length;
+  }
+  function isFavActive() {
+    return FAV.length > 0 && SEL.length === FAV.length &&
+      FAV.every(function (f) { return SEL.some(function (s) { return s.code === f.code; }); });
+  }
   var ALL = null;                              /* /api/theaters 로 받은 전체 극장 */
   var PK = { region: "", district: "", days: 7 };
   var AREAKEY = "cinema-area";                 /* 마지막으로 고른 지역·구 */
@@ -16412,9 +16472,14 @@ window.addEventListener("message", function (e) {
     if (SEL.length) syncNation(); else showEmpty();
   }
 
-  /* 지금 고른 곳의 이름 — "서울 강남구" */
+  /* 지금 고른 곳의 이름 — 즐겨찾기거나 여러 지역이면 "즐겨찾기" / "선택한 극장" */
   function areaName() {
+    if (isFavActive()) return "★ 즐겨찾기";
     if (!PK.region) return "";
+    var same = SEL.length > 0 && SEL.every(function (t) {
+      return t.region === PK.region && (!PK.district || distOf(t) === PK.district);
+    });
+    if (!same) return "";
     return PK.region + (PK.district && PK.district !== NO_DIST ? " " + PK.district : "");
   }
 
@@ -16446,15 +16511,17 @@ window.addEventListener("message", function (e) {
     }, 60000);
 
     if (!SEL.length) return;
-    var day = "", last = 0;
+    var day = "", last = 0, savedCodes = "";
     try {
       day = window.localStorage.getItem("cinema-day") || "";
       last = parseInt(window.localStorage.getItem("cinema-synced"), 10) || 0;
+      savedCodes = window.localStorage.getItem(CODESKEY) || "";
     } catch (e) {}
     var cur = ($("csv").value || "").trim();
     var empty = !cur || cur.split("\n").length < 3;
+    var codesMismatch = savedCodes !== selCodesKey(SEL);
 
-    if (day !== todayKST() || empty) { setTimeout(syncNation, 500); return; }
+    if (day !== todayKST() || empty || codesMismatch) { setTimeout(syncNation, 300); return; }
 
     var h = Math.round((Date.now() - last) / 3600000);
     syncNote((areaName() || "고른 극장 " + SEL.length + "곳") + " 시간표 · " +
@@ -16532,6 +16599,7 @@ window.addEventListener("message", function (e) {
         try {
           window.localStorage.setItem("cinema-synced", String(Date.now()));
           window.localStorage.setItem("cinema-day", todayKST());
+          window.localStorage.setItem(CODESKEY, selCodesKey(SEL));
         } catch (e) {}
         $("autoDay").checked = DAYS.length > 1;
 
@@ -16605,15 +16673,18 @@ window.addEventListener("message", function (e) {
   }
 
   function renderPick() {
-    var area = SEL.length && PK.region && PK.district
-      ? PK.region + (PK.district === NO_DIST ? "" : " " + PK.district) + " · " + SEL.length + "곳"
-      : "전국 " + SEL.length + "곳 선택";
-    $("pickCount").textContent = SEL.length ? area : "";
+    var label = "";
+    if (SEL.length) {
+      label = isFavActive()
+        ? "★ 즐겨찾기 " + SEL.length + "곳"
+        : (areaName() ? areaName() + " · " + SEL.length + "곳" : "선택한 극장 " + SEL.length + "곳");
+    }
+    $("pickCount").textContent = label;
     $("pickChips").innerHTML = SEL.length ? SEL.map(function (t) {
       return '<span class="chip">' + esc(t.name) +
         '<button type="button" data-del="' + esc(t.code) + '" aria-label="' + esc(t.name) + ' 빼기">×</button></span>';
     }).join("") :
-      '<span class="tnote" style="margin:0">지역과 구를 고르면 그 구의 극장 시간표가 나옵니다.</span>';
+      '<span class="tnote" style="margin:0">지역·구를 열어 원하는 극장을 체크하고 ★ 즐겨찾기 등록을 누르면 다음부터 그 극장만 바로 뜹니다.</span>';
   }
 
   function renderFilters() {
@@ -16713,18 +16784,53 @@ window.addEventListener("message", function (e) {
     if (r === PK.region) return;
     PK.region = r; PK.district = "";
     saveArea(); renderFilters(); renderPickList();
-    /* 구 정보가 하나도 없는 지역이면 구를 고를 수 없으니 지역 전체를 바로 담습니다. */
+    /* 구 정보가 하나도 없는 지역이면 구 단계를 건너뛰고 목록을 바로 보여 줍니다. (기존 체크 유지) */
     var ds = {};
     ALL.theaters.forEach(function (t) { if (t.region === r) ds[distOf(t)] = 1; });
     var keys = Object.keys(ds);
-    if (keys.length === 1 && keys[0] === NO_DIST) { PK.district = NO_DIST; applyArea(); }
+    if (keys.length === 1 && keys[0] === NO_DIST) {
+      PK.district = NO_DIST;
+      saveArea(); renderFilters(); renderPickList();
+    }
   });
 
+  /* 구를 눌러도 다른 지역에서 체크한 극장을 지우지 않고, 해당 구 목록만 열어 추가로 체크할 수 있습니다. */
   $("pickDistricts").addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-district]");
     if (!b) return;
     PK.district = b.getAttribute("data-district");
-    applyArea();
+    saveArea(); renderFilters(); renderPickList();
+  });
+
+  $("pickAreaAll").addEventListener("click", function () {
+    var list = areaTheaters();
+    if (!list.length) { pickMsg("먼저 지역과 구를 고르세요.", true); return; }
+    var added = 0, clipped = false;
+    list.forEach(function (t) {
+      if (SEL.some(function (x) { return x.code === t.code; })) return;
+      if (SEL.length >= MAX_SEL) { clipped = true; return; }
+      SEL.push({ code: t.code, name: t.name, region: t.region, district: t.district,
+                 brand: t.brand, lat: t.lat, lng: t.lng });
+      added++;
+    });
+    saveSel(); renderPick(); renderPickList();
+    if (clipped) pickMsg("최대 " + MAX_SEL + "곳까지만 고를 수 있어 일부만 추가했습니다.", true);
+    else pickMsg(added ? "이 구 극장 " + added + "곳을 추가했습니다." : "이 구의 극장이 이미 모두 체크되어 있습니다.");
+    if (SEL.length) resyncSoon();
+  });
+
+  $("pickFavSave").addEventListener("click", function () {
+    if (!SEL.length) { pickMsg("먼저 즐겨찾기할 극장을 하나 이상 체크하세요.", true); return; }
+    FAV = SEL.slice(0, MAX_SEL);
+    saveFav(); saveSel(); updateFavUi(); renderPick();
+    pickMsg("★ " + FAV.length + "곳을 즐겨찾기로 등록했습니다. 다음부터 이 극장들만 바로 뜹니다.");
+    syncNation();
+  });
+
+  $("pickFavClear").addEventListener("click", function () {
+    FAV = [];
+    saveFav(); updateFavUi(); renderPick();
+    pickMsg("즐겨찾기를 해제했습니다.");
   });
 
   $("pickList").addEventListener("change", function (e) {
@@ -16774,10 +16880,15 @@ window.addEventListener("message", function (e) {
     try {
       var d = parseInt(window.localStorage.getItem("cinema-days"), 10);
       if (d >= 1 && d <= 14) { PK.days = d; $("pickDays").value = String(d); }
-      var ar = JSON.parse(window.localStorage.getItem(AREAKEY) || "null");
-      if (SEL.length && ar && ar.region) { PK.region = String(ar.region); PK.district = String(ar.district || ""); }
+      if (FAV.length) {
+        PK.region = ""; PK.district = "";
+      } else {
+        var ar = JSON.parse(window.localStorage.getItem(AREAKEY) || "null");
+        if (SEL.length && ar && ar.region) { PK.region = String(ar.region); PK.district = String(ar.district || ""); }
+      }
       window.localStorage.removeItem("cinema-travel");     /* 예전에 켜 둔 값이 남지 않게 */
     } catch (e) {}
+    updateFavUi();
     renderPick();
     if (!SEL.length) openPick(true);        /* 고른 극장이 없으면 처음부터 지역·구 고르기를 펼쳐 둡니다 */
   })();
@@ -17007,7 +17118,7 @@ window.addEventListener("message", function (e) {
       if (!b) return;
       /* toggle 은 회차 객체를 받습니다. id 만 넘기면 아무 일도 일어나지 않습니다. */
       var s = S.filter(function(x){ return String(x.id) === b.dataset.id; })[0];
-      if (s) toggle(s);
+      if (s) { showFilmInfo(s); toggle(s); }
     };
   }
 
@@ -17203,7 +17314,8 @@ window.addEventListener("message", function (e) {
 
     Array.prototype.forEach.call($("board").querySelectorAll(".scr"), function(el){
       var s = S.filter(function(x){ return x.id===el.dataset.id; })[0];
-      var go = function(){ toggle(s); };
+      if (s && activeFilmTitle && s.title === activeFilmTitle) el.classList.add("s-focus");
+      var go = function(){ showFilmInfo(s); toggle(s); };
       el.addEventListener("click", go);
       el.addEventListener("keydown", function(e){
         if (e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); }
@@ -17233,6 +17345,218 @@ window.addEventListener("message", function (e) {
     }
     renderBoard();
   }
+
+  /* ── 작품 상세 정보 (시간표 바로 옆에 표시) ── */
+  var FILM_CACHE = {};
+  var FILM_HITS = {};
+  var filmReqSeq = 0;
+  var activeFilmTitle = "";
+  var activeFilmShow = null;
+
+  function syncSidePos() {
+    var side = $("side"), cols = document.querySelector(".cols");
+    if (!side || !cols) return;
+    if (window.innerWidth <= 980) { side.style.transform = ""; return; }
+    var scrollTop = (OUTER && typeof OUTER.top === "number" && OUTER.top > 0) ? OUTER.top : (window.scrollY || 0);
+    var colsTop = cols.getBoundingClientRect().top + (window.scrollY || 0);
+    var maxShift = Math.max(0, cols.offsetHeight - side.offsetHeight);
+    var shift = Math.max(0, Math.min(maxShift, scrollTop - colsTop + 16));
+    side.style.transform = shift > 0 ? "translateY(" + Math.round(shift) + "px)" : "";
+  }
+  onOuterScroll(syncSidePos);
+  window.addEventListener("scroll", syncSidePos, { passive: true });
+  window.addEventListener("resize", syncSidePos);
+
+  function cleanMovieTitle(raw) {
+    return String(raw || "")
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\([^)]*(더빙|자막|4K|IMAX|돌비|Dolby|GV|무대인사|재개봉|디렉터스|확장판|특별판|2D|3D|리마스터|시사회|상영회)[^)]*\)/gi, " ")
+      .replace(/\b(4K|IMAX|2D|3D|ATMOS|DOLBY|GV)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function normTitle(t) {
+    return String(t || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+  }
+
+  function sameDayShowsHtml(title) {
+    var list = S.filter(function (x) { return x.date === day && x.title === title; })
+      .sort(function (a, b) { return a.start - b.start; });
+    if (!list.length) return "";
+    return '<div class="fshows"><b>' + esc(String(day || "").replace("-", "월 ") + "일 상영 (" + list.length + "회)") + "</b>" +
+      list.slice(0, 8).map(function (x) {
+        var st = (x.left === null || isNaN(x.left)) ? "" : (x.left <= 0 ? " · 매진" : " · 잔여 " + x.left + "석");
+        return esc(hhmm(x.start) + "–" + hhmm(endOf(x)) + " · " + x.venue + st);
+      }).join("<br>") +
+      (list.length > 8 ? "<br>외 " + (list.length - 8) + "회차" : "") + "</div>";
+  }
+
+  function renderFilmCard(s, info, errMsg, alts) {
+    var box = $("filmInfo"), body = $("filmInfoBody");
+    if (!box || !body) return;
+    box.classList.add("on");
+    if (!info) {
+      body.innerHTML =
+        '<div class="ftitle">' + esc(s.title) + "</div>" +
+        '<div class="fsub">' + esc(s.venue) + " · " + hhmm(s.start) + "–" + hhmm(endOf(s)) + " (" + s.runtime + "분)</div>" +
+        '<p class="tnote">' + esc(errMsg || "상세 정보를 불러오는 중…") + "</p>" +
+        sameDayShowsHtml(s.title);
+      syncSidePos();
+      return;
+    }
+    var poster = info.poster
+      ? '<img class="fpost" src="' + esc(info.poster) + '" alt="' + esc(info.ko || s.title) + '">'
+      : "";
+    var subParts = [
+      info.en && info.en !== info.ko ? info.en : "",
+      info.year ? info.year + "년" : "",
+      (info.runtime || s.runtime) ? (info.runtime || s.runtime) + "분" : "",
+      info.genres
+    ].filter(Boolean);
+    var crewHtml = "";
+    if ((info.crew && info.crew.length) || (info.cast && info.cast.length)) {
+      crewHtml = '<div class="fcrew">' +
+        (info.crew || []).slice(0, 3).map(function (c) {
+          return "<div><b>" + esc(c[0]) + "</b>" + esc(c[1]) + "</div>";
+        }).join("") +
+        (info.cast && info.cast.length
+          ? "<div><b>출연</b>" + esc(info.cast.slice(0, 4).map(function (c) { return c[0]; }).join(", ")) + "</div>"
+          : "") +
+        "</div>";
+    }
+    var altHtml = "";
+    if (alts && alts.length > 1) {
+      altHtml = '<div class="falts">' + alts.slice(0, 4).map(function (m) {
+        var yr = String(m.release_date || "").slice(0, 4);
+        var pressed = m.id === info.tmdbId;
+        return '<button type="button" data-alt-tmdb="' + m.id + '" aria-pressed="' + pressed + '">' +
+          esc((m.title || m.original_title || "") + (yr ? " (" + yr + ")" : "")) + "</button>";
+      }).join("") + "</div>";
+    }
+    body.innerHTML =
+      '<div class="fhead">' + poster +
+        '<div class="fmeta">' +
+          '<div class="ftitle">' + esc(info.ko || s.title) + "</div>" +
+          '<div class="fsub">' + esc(subParts.join(" · ")) + "</div>" +
+          (info.imdb ? '<span class="fscore">TMDB ★ ' + esc(info.imdb) + "</span>" : "") +
+        "</div>" +
+      "</div>" +
+      (info.overview ? '<div class="fdesc">' + esc(info.overview) + "</div>" : '<p class="tnote">등록된 줄거리가 없습니다.</p>') +
+      crewHtml +
+      sameDayShowsHtml(s.title) +
+      altHtml;
+    syncSidePos();
+  }
+
+  function loadFilmByTmdbId(s, tmdbId, seq, alts) {
+    var parentApp = null;
+    try { parentApp = (typeof APP !== "undefined" && APP) || (window.parent && window.parent.APP); } catch (e) {}
+    if (!parentApp || typeof parentApp.preview !== "function") {
+      renderFilmCard(s, null, "TMDB 연결을 찾지 못했습니다.");
+      return;
+    }
+    var ckey = "id:" + tmdbId;
+    if (FILM_CACHE[ckey]) {
+      FILM_CACHE[s.title] = FILM_CACHE[ckey];
+      renderFilmCard(s, FILM_CACHE[ckey], null, alts);
+      return;
+    }
+    parentApp.preview(tmdbId).then(function (detail) {
+      if (seq !== filmReqSeq) return;
+      FILM_CACHE[ckey] = detail;
+      FILM_CACHE[s.title] = detail;
+      renderFilmCard(s, detail, null, alts);
+    }).catch(function (err) {
+      if (seq !== filmReqSeq) return;
+      renderFilmCard(s, null, "상세 정보를 불러오지 못했습니다 (" + ((err && err.message) || "오류") + ")");
+    });
+  }
+
+  function pickBestHit(list, q) {
+    var target = normTitle(q);
+    var scored = list.map(function (m, idx) {
+      var nt = normTitle(m.title), no = normTitle(m.original_title);
+      var exact = (nt === target || no === target) ? 1000 : 0;
+      var yr = parseInt(String(m.release_date || "").slice(0, 4), 10) || 0;
+      var recent = yr >= 2022 ? 220 : (yr >= 2018 ? 80 : 0);
+      var pop = Math.min(120, Math.round(m.popularity || 0));
+      var poster = m.poster_path ? 30 : 0;
+      return { m: m, score: exact + recent + pop + poster - idx * 5 };
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.map(function (x) { return x.m; });
+  }
+
+  function searchWithFallbacks(parentApp, rawTitle) {
+    var q1 = cleanMovieTitle(rawTitle) || rawTitle;
+    var candidates = [q1];
+    var q2 = q1.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (q2 && candidates.indexOf(q2) < 0) candidates.push(q2);
+    var q3 = q2.replace(/^극장판\s*/, "").split(":")[0].trim();
+    if (q3 && candidates.indexOf(q3) < 0) candidates.push(q3);
+
+    var i = 0;
+    function step() {
+      if (i >= candidates.length) return Promise.resolve({ q: q1, list: [] });
+      var q = candidates[i++];
+      return parentApp.searchMovies(q).then(function (list) {
+        if (list && list.length) return { q: q, list: list };
+        return step();
+      });
+    }
+    return step();
+  }
+
+  function showFilmInfo(s) {
+    if (!s) return;
+    activeFilmTitle = s.title;
+    activeFilmShow = s;
+    var seq = ++filmReqSeq;
+    if (FILM_CACHE[s.title]) {
+      renderFilmCard(s, FILM_CACHE[s.title], null, FILM_HITS[s.title] || []);
+      return;
+    }
+    renderFilmCard(s, null, '"' + s.title + '" 상세 정보를 불러오는 중…');
+    var parentApp = null;
+    try { parentApp = (typeof APP !== "undefined" && APP) || (window.parent && window.parent.APP); } catch (e) {}
+    if (!parentApp || typeof parentApp.searchMovies !== "function") {
+      renderFilmCard(s, null, "TMDB 검색 연결을 찾지 못했습니다.");
+      return;
+    }
+    searchWithFallbacks(parentApp, s.title).then(function (res) {
+      if (seq !== filmReqSeq) return;
+      if (!res.list || !res.list.length) {
+        renderFilmCard(s, null, "TMDB에서 일치하는 작품을 찾지 못했습니다.");
+        return;
+      }
+      var ranked = pickBestHit(res.list, res.q);
+      FILM_HITS[s.title] = ranked;
+      loadFilmByTmdbId(s, ranked[0].id, seq, ranked);
+    }).catch(function (err) {
+      if (seq !== filmReqSeq) return;
+      renderFilmCard(s, null, "상세 정보를 불러오지 못했습니다 (" + ((err && err.message) || "오류") + ")");
+    });
+  }
+
+  $("filmInfoClose").addEventListener("click", function () {
+    $("filmInfo").classList.remove("on");
+    activeFilmTitle = "";
+    activeFilmShow = null;
+    Array.prototype.forEach.call(document.querySelectorAll(".scr.s-focus"), function (el) {
+      el.classList.remove("s-focus");
+    });
+    syncSidePos();
+  });
+
+  $("filmInfoBody").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-alt-tmdb]");
+    if (!b || !activeFilmShow) return;
+    var tid = parseInt(b.getAttribute("data-alt-tmdb"), 10);
+    if (!tid) return;
+    var seq = ++filmReqSeq;
+    loadFilmByTmdbId(activeFilmShow, tid, seq, FILM_HITS[activeFilmShow.title] || []);
+  });
 
   function renderPlan(){
     var p = picks().slice().sort(function(a,b){
@@ -17298,10 +17622,15 @@ window.addEventListener("message", function (e) {
   /* 곧 새로 받아올 참이면 저장분(며칠 전 날짜)을 먼저 그리지 않습니다.
      엉뚱한 날짜가 잠깐 보였다가 바뀌면 잘못 읽기 쉽습니다. */
   var willSync = SEL.length && webOK() && (function () {
-    var last = 0;
-    try { last = parseInt(window.localStorage.getItem("cinema-synced"), 10) || 0; } catch (e) {}
+    var last = 0, savedCodes = "", d0 = "";
+    try {
+      last = parseInt(window.localStorage.getItem("cinema-synced"), 10) || 0;
+      savedCodes = window.localStorage.getItem(CODESKEY) || "";
+      d0 = window.localStorage.getItem("cinema-day") || "";
+    } catch (e) {}
     var cur = (startCSV || "").trim();
-    return (Date.now() - last) > 24 * 60 * 60 * 1000 || !cur || cur.split("\n").length < 3;
+    return d0 !== todayKST() || savedCodes !== selCodesKey(SEL) ||
+      (Date.now() - last) > 24 * 60 * 60 * 1000 || !cur || cur.split("\n").length < 3;
   })();
 
   if (willSync) {

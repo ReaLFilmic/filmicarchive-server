@@ -313,6 +313,7 @@ export class Theater {
     this.keys = new Set();
     this.joy = { x: 0, y: 0, id: null };
     this.drag = null;
+    this.fpsLook = false;
     this.lastSent = { x: 1e9, z: 1e9, yaw: 1e9, pitch: 1e9, at: 0, mv: false };
     this.running = false;
     this.focusAnim = null;
@@ -718,6 +719,12 @@ export class Theater {
   }
 
   /* ── 입력 ── */
+  exitFpsLook() {
+    if (document.pointerLockElement === this.o.canvas && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+  }
+
   _typing() {
     const a = document.activeElement;
     return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable);
@@ -734,13 +741,15 @@ export class Theater {
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener("blur", () => this.keys.clear());
 
-    // 마우스 끌기 = 둘러보기. 거의 안 움직였으면 클릭(좌석 고르기)
+    // 마우스 끌기 = 둘러보기. 더블 클릭 = FPS 마우스 시선 조작(Pointer Lock) 켜기/끄기
     cv.addEventListener("pointerdown", (e) => {
+      if (this.fpsLook) return;
       if (e.pointerType === "touch" && this.joy.id === e.pointerId) return;
       cv.setPointerCapture(e.pointerId);
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0 };
     });
     cv.addEventListener("pointermove", (e) => {
+      if (this.fpsLook) return;
       if (this.drag && this.drag.id === e.pointerId) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         this.drag.x = e.clientX; this.drag.y = e.clientY;
@@ -752,13 +761,45 @@ export class Theater {
         this._hover(e.clientX, e.clientY);
       }
     });
+    document.addEventListener("mousemove", (e) => {
+      if (!this.fpsLook) return;
+      const dx = e.movementX || 0, dy = e.movementY || 0;
+      if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
+      const sens = (this.camera.fov / 72) * 0.0022;
+      this._look(-dx * sens, -dy * sens);
+      this.focusAnim = null;
+    });
     const up = (e) => {
+      if (this.fpsLook) return;
       if (!this.drag || this.drag.id !== e.pointerId) return;
       const d = this.drag; this.drag = null;
       if (d.moved < 8) this.emit("click", this.pickSeat(e.clientX, e.clientY));
     };
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", () => { this.drag = null; });
+    cv.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      this.focusAnim = null;
+      if (document.pointerLockElement === cv) {
+        if (document.exitPointerLock) document.exitPointerLock();
+      } else if (cv.requestPointerLock) {
+        try {
+          const p = cv.requestPointerLock();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch (_) {}
+      }
+    });
+    document.addEventListener("pointerlockchange", () => {
+      const on = document.pointerLockElement === cv;
+      if (on === this.fpsLook) return;
+      this.fpsLook = on;
+      this.drag = null;
+      if (on) {
+        this.hoverSeat = -1;
+        this._paintSeats();
+      }
+      this.emit("fpslook", on);
+    });
     cv.addEventListener("wheel", (e) => {
       e.preventDefault();
       this.camera.fov = clamp(this.camera.fov + e.deltaY * 0.03, 32, 90);

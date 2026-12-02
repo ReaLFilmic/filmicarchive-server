@@ -793,10 +793,17 @@ function doInteract() {
 function paintHint(hoverSeat = -1) {
   if (!theater) return;
   const seated = theater.me.seat >= 0;
+  const fps = theater.fpsLook;
   $("btnStand").hidden = !seated;
-  if (seated) { $("hint").textContent = "드래그로 둘러보기 · F 화면 맞추기 · E 일어나기"; return; }
+  if (fps) {
+    $("hint").textContent = seated
+      ? "마우스로 시야 조작 중 · F 화면 맞추기 · E 일어나기 · ESC 또는 더블클릭으로 해제"
+      : "WASD 이동 · 마우스로 시야 조작 중 · E 앉기 · ESC 또는 더블클릭으로 해제";
+    return;
+  }
+  if (seated) { $("hint").textContent = "드래그로 둘러보기 · 더블클릭 FPS 시야 · F 화면 맞추기 · E 일어나기"; return; }
   if (hoverSeat >= 0) { const p = seatPose(hoverSeat); $("hint").textContent = `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`; return; }
-  $("hint").textContent = "WASD 이동 · 드래그로 둘러보기 · 빈 좌석을 눌러 앉기";
+  $("hint").textContent = "WASD 이동 · 드래그/더블클릭으로 시야 조작 · 빈 좌석을 눌러 앉기";
 }
 
 /* ── 키보드 ── */
@@ -805,7 +812,7 @@ window.addEventListener("keydown", (e) => {
   const a = document.activeElement;
   const typing = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT");
   if (document.querySelector("dialog[open]")) return;
-  if (e.key === "Enter" && !typing) { e.preventDefault(); $("chatIn").focus(); return; }
+  if (e.key === "Enter" && !typing) { e.preventDefault(); theater && theater.exitFpsLook(); $("chatIn").focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "f") theater && theater.focusScreen();
@@ -1031,6 +1038,11 @@ function theaterWire() {
     theater.on("click", (seat) => { if (seat >= 0 && S.joined) sitAt(seat); });
     theater.on("hover", (seat) => paintHint(seat));
     theater.on("interact", () => { if (S.joined) doInteract(); });
+    theater.on("fpslook", (on) => {
+      document.body.classList.toggle("fps-look", on);
+      toast(on ? "FPS 시야 조작 켜짐 (마우스 이동으로 회전 · ESC 또는 더블클릭 해제)" : "FPS 시야 조작 해제");
+      paintHint();
+    });
   }, 50);
 }
 
