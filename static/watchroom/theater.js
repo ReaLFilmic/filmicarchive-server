@@ -449,6 +449,20 @@ export class Theater {
     scene.add(hole);
     this.hole = hole;
 
+    // 영상(<video>)은 CSS3D 가 아니라 WebGL 텍스처로 직접 그립니다.
+    // 폰 브라우저는 3D 로 줄여 놓은 <video> 를 까맣게 그리는 일이 있어서(자막·소리는 정상), 구멍 앞에 영상 평면을 덧댑니다.
+    // 유튜브 iframe 은 텍스처로 못 쓰므로 계속 CSS3D 를 씁니다.
+    const vscreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    );
+    vscreen.position.set(SCREEN.x, SCREEN.y, SCREEN.z + 0.03);
+    vscreen.visible = false;
+    scene.add(vscreen);
+    this.vscreen = vscreen;
+    this.vtex = null;
+    this.vel = null;
+
     const frameMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
     const fT = 0.35;
     const frame = (w, h, x, y) => { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), frameMat); f.position.set(SCREEN.x + x, SCREEN.y + y, SCREEN.z - 0.02); scene.add(f); };
@@ -558,6 +572,35 @@ export class Theater {
   }
 
   /* ── 화질 ── */
+  /* 영상 요소(<video>)를 스크린에 텍스처로 붙입니다. null 이면 떼어내고 CSS3D 스크린만 씁니다. */
+  setVideoScreen(el) {
+    if (this.vel === el) return;
+    if (this.vtex) { this.vtex.dispose(); this.vtex = null; }
+    this.vel = el || null;
+    this.vscreen.visible = false;
+    this.vscreen.material.map = null;
+    this.vscreen.material.needsUpdate = true;
+    if (!el) return;
+    const tex = new THREE.VideoTexture(el);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    this.vtex = tex;
+    this.vscreen.material.map = tex;
+    this.vscreen.material.needsUpdate = true;
+  }
+
+  _fitVideoScreen() {
+    const v = this.vel, m = this.vscreen;
+    if (!v) return;
+    const ok = v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0;
+    m.visible = ok;
+    if (!ok) return;
+    // object-fit: contain 처럼 비율을 지켜 스크린 안에 맞춥니다 (남는 곳은 뒤의 검은 스크린)
+    const ar = v.videoWidth / v.videoHeight, sa = SCREEN.w / SCREEN.h;
+    m.scale.set(ar > sa ? 1 : ar / sa, ar > sa ? sa / ar : 1, 1);
+  }
+
   setQuality(q) {
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
@@ -800,6 +843,7 @@ export class Theater {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       this.update(dt);
+      this._fitVideoScreen();
       this.renderer.render(this.scene, this.camera);
       this.cssRenderer.render(this.cssScene, this.camera);
     };

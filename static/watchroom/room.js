@@ -93,6 +93,7 @@ function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 
   screenEl.classList.toggle("is-video", mode === "video");
   screenEl.classList.toggle("is-yt", mode === "yt");
   screenEl.classList.toggle("is-live", mode === "live");
+  if (theater) theater.setVideoScreen(mode === "video" ? $("vid") : mode === "live" ? $("live") : null);
 }
 function idle(title, sub) {
   $("idleTitle").textContent = title;
