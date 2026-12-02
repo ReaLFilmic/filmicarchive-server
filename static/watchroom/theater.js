@@ -379,35 +379,91 @@ function buildThemeTextures(pal, aniso) {
   };
 }
 
-function makeSignPlane(title, sub, { w = 4.6, h = 1.0, bg = "#0c0d10", fg = "#f4f4f4", accent = "#8fbfff" } = {}) {
+function makeSignPlane(title, sub, { w = 4.6, h = 1.0, bg = "#0e0c0a", fg = "#f2e6d0", accent = "#c69c58" } = {}) {
   const c = document.createElement("canvas");
-  c.width = 768; c.height = Math.round(768 * (h / w));
+  c.width = 1024;
+  c.height = Math.max(160, Math.round(1024 * (h / w)));
   const g = c.getContext("2d");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, c.width, c.height);
-  g.strokeStyle = accent;
-  g.lineWidth = 6;
-  g.strokeRect(6, 6, c.width - 12, c.height - 12);
-  g.fillStyle = fg;
+  const W = c.width, H = c.height;
+
+  // 1) 다크 아노다이징 브론즈 / 브러시드 옵시디언 베이스 + 상단 스포트라이트 그라데이션
+  const bgGrad = g.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, "#1c1815");
+  bgGrad.addColorStop(0.45, bg);
+  bgGrad.addColorStop(1, "#070606");
+  g.fillStyle = bgGrad;
+  g.fillRect(0, 0, W, H);
+
+  // 2) 가로 미세 브러시드 메탈 결
+  g.fillStyle = "rgba(255,255,255,0.022)";
+  for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+  g.fillStyle = "rgba(0,0,0,0.12)";
+  for (let y = 1; y < H; y += 4) g.fillRect(0, y, W, 1);
+
+  // 3) 중앙 상단 은은한 갤러리 조명 광택
+  const sheen = g.createRadialGradient(W * 0.5, H * 0.12, 10, W * 0.5, H * 0.25, W * 0.55);
+  sheen.addColorStop(0, "rgba(255,232,190,0.14)");
+  sheen.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = sheen;
+  g.fillRect(0, 0, W, H);
+
+  // 4) 이중 헤어라인 브라스 인레이 테두리 + 모서리 브라스 리벳 4개
+  g.strokeStyle = "rgba(206,166,104,0.68)";
+  g.lineWidth = 3;
+  g.strokeRect(18, 16, W - 36, H - 32);
+  g.strokeStyle = "rgba(206,166,104,0.24)";
+  g.lineWidth = 1.5;
+  g.strokeRect(26, 24, W - 52, H - 48);
+  for (const [rx, ry] of [[38, 36], [W - 38, 36], [38, H - 36], [W - 38, H - 36]]) {
+    const rg = g.createRadialGradient(rx - 2, ry - 2, 1, rx, ry, 7);
+    rg.addColorStop(0, "#f5d79c");
+    rg.addColorStop(0.6, "#9c7438");
+    rg.addColorStop(1, "#2a1e0e");
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(rx, ry, 6.5, 0, Math.PI * 2); g.fill();
+  }
+
+  // 5) 음각 그림자 + Archivo / Noto Sans KR 볼드 타이포그래피
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.font = "700 54px 'Noto Sans KR', sans-serif";
-  g.fillText(title, c.width / 2, sub ? c.height * 0.42 : c.height * 0.52);
+  const titleSize = sub ? Math.round(H * 0.30) : Math.round(H * 0.42);
+  g.font = `800 ${titleSize}px 'Archivo', 'Noto Sans KR', sans-serif`;
+  g.shadowColor = "rgba(0,0,0,0.75)";
+  g.shadowBlur = 8;
+  g.shadowOffsetY = 3;
+  g.fillStyle = fg;
+  g.fillText(title, W / 2, sub ? H * 0.42 : H * 0.52);
+
   if (sub) {
+    g.shadowBlur = 4;
+    g.shadowOffsetY = 2;
     g.fillStyle = accent;
-    g.font = "500 30px 'Noto Sans KR', sans-serif";
-    g.fillText(sub, c.width / 2, c.height * 0.76);
+    g.font = `700 ${Math.round(H * 0.145)}px 'Archivo', 'Noto Sans KR', sans-serif`;
+    g.fillText(sub, W / 2, H * 0.74);
   }
+  g.shadowColor = "transparent";
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide }),
-  );
+  tex.anisotropy = 8;
+
+  // 3D 브러시드 브라스 베젤 프레임 + 리세스드 메탈 명판
+  const grp = new THREE.Group();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xb88e4c, roughness: 0.28, metalness: 0.86, envMapIntensity: 1.2 });
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.36, metalness: 0.32, envMapIntensity: 0.75,
+    emissive: new THREE.Color(0x221a12), emissiveMap: tex, emissiveIntensity: 0.28,
+  });
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.10, h + 0.10, 0.08), frameMat);
+  backing.position.z = -0.04;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+  face.position.z = 0.004;
+  grp.add(backing, face);
+  return grp;
 }
 
 /* ──────────────────────────── 글자 스프라이트 ──────────────────────────── */
-function textSprite(text, { font = "600 30px sans-serif", color = "#fff", bg = "rgba(0,0,0,.55)", pad = 14, maxW = 420, lines = 1, scale = 0.0052 } = {}) {
+function textSprite(text, { font = "700 30px 'Archivo', 'Noto Sans KR', sans-serif", color = "#fff", bg = "rgba(0,0,0,.55)", pad = 14, maxW = 420, lines = 1, scale = 0.0052 } = {}) {
   const c = document.createElement("canvas");
   const g = c.getContext("2d");
   g.font = font;
@@ -1496,27 +1552,103 @@ export class Theater {
     scene.add(platter, labelDot);
 
     const makeJazzPoster = (title, sub, seed) => {
-      const tex = makeCanvasTex(320, (g, W, H) => {
-        g.fillStyle = "#161311";
+      const tex = makeCanvasTex(512, (g, W, H) => {
+        // 1) 고급 코튼 랙 갤러리 매트 종이 배경 + 은은한 조명 그라데이션
+        const paper = g.createLinearGradient(0, 0, W, H);
+        paper.addColorStop(0, "#191614");
+        paper.addColorStop(0.5, "#110f0e");
+        paper.addColorStop(1, "#090808");
+        g.fillStyle = paper;
         g.fillRect(0, 0, W, H);
-        g.strokeStyle = "#8a6838"; g.lineWidth = 4; g.strokeRect(12, 12, W - 24, H - 24);
-        g.fillStyle = "#0b0a0a";
-        g.beginPath(); g.arc(W / 2, H * 0.42, W * 0.32, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = "rgba(255,220,170,0.12)"; g.lineWidth = 2;
-        for (let r = 34; r < W * 0.30; r += 10) {
-          g.beginPath(); g.arc(W / 2, H * 0.42, r, 0, Math.PI * 2); g.stroke();
+
+        // 미세 종이 질감 노이즈
+        let sd = 409 + seed * 97;
+        const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+        for (let i = 0; i < 3200; i++) {
+          g.fillStyle = rnd() > 0.5 ? "rgba(255,245,230,0.025)" : "rgba(0,0,0,0.08)";
+          g.fillRect(rnd() * W, rnd() * H, 2, 2);
         }
-        g.fillStyle = seed % 2 ? "#7a2c24" : "#8c6230";
-        g.beginPath(); g.arc(W / 2, H * 0.42, W * 0.11, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#e4d2b4";
+
+        // 안쪽 매트 베벨 라인
+        g.strokeStyle = "rgba(205,168,110,0.42)";
+        g.lineWidth = 2;
+        g.strokeRect(24, 24, W - 48, H - 48);
+
+        // 2) 실사풍 광택 바이닐 LP 레코드 (미세 음구 + 대각선 광택 반사 + 인쇄 라벨)
+        const cx = W / 2, cy = H * 0.41, rad = W * 0.34;
+        // 레코드 드롭 섀도우
+        const sh = g.createRadialGradient(cx, cy + 12, rad * 0.7, cx, cy + 12, rad * 1.16);
+        sh.addColorStop(0, "rgba(0,0,0,0.85)");
+        sh.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = sh;
+        g.beginPath(); g.arc(cx, cy + 12, rad * 1.16, 0, Math.PI * 2); g.fill();
+
+        // 바이닐 디스크 본체
+        const discGrad = g.createRadialGradient(cx - rad * 0.25, cy - rad * 0.25, 10, cx, cy, rad);
+        discGrad.addColorStop(0, "#242224");
+        discGrad.addColorStop(0.55, "#0d0c0e");
+        discGrad.addColorStop(1, "#050506");
+        g.fillStyle = discGrad;
+        g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
+
+        // 대각선 바이닐 광택 셰인(실제 LP 빛 반사)
+        g.save();
+        g.beginPath(); g.arc(cx, cy, rad - 2, 0, Math.PI * 2); g.clip();
+        const sheenG = g.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
+        sheenG.addColorStop(0, "rgba(255,240,215,0)");
+        sheenG.addColorStop(0.42, "rgba(255,240,215,0.03)");
+        sheenG.addColorStop(0.50, "rgba(255,240,215,0.14)");
+        sheenG.addColorStop(0.58, "rgba(255,240,215,0.03)");
+        sheenG.addColorStop(1, "rgba(255,240,215,0)");
+        g.fillStyle = sheenG;
+        g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        g.restore();
+
+        // 정밀 음구(그루브)
+        for (let r = rad * 0.42; r < rad - 6; r += 4.5) {
+          g.strokeStyle = (Math.floor(r) % 9 === 0) ? "rgba(255,235,205,0.12)" : "rgba(255,255,255,0.045)";
+          g.lineWidth = 1;
+          g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+        }
+
+        // 중앙 레코드 라벨 + 스핀들 홀
+        const lblGrad = g.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, rad * 0.34);
+        lblGrad.addColorStop(0, seed % 2 ? "#b83c30" : "#cfa058");
+        lblGrad.addColorStop(1, seed % 2 ? "#691812" : "#785320");
+        g.fillStyle = lblGrad;
+        g.beginPath(); g.arc(cx, cy, rad * 0.33, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "rgba(255,240,210,0.45)";
+        g.lineWidth = 1.5;
+        g.beginPath(); g.arc(cx, cy, rad * 0.27, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = "#0a0909";
+        g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
+
+        // 3) Archivo 에디토리얼 타이포그래피
         g.textAlign = "center";
-        g.font = "700 26px 'Noto Sans KR', sans-serif";
-        g.fillText(title, W / 2, H * 0.80);
-        g.fillStyle = "#9e8868";
-        g.font = "500 16px 'Noto Sans KR', sans-serif";
-        g.fillText(sub, W / 2, H * 0.88);
-      }, { w: 320, h: 480, repeat: [1, 1], color: true, aniso });
-      return new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.3), new THREE.MeshBasicMaterial({ map: tex }));
+        g.fillStyle = "#f0e6d6";
+        g.font = "800 38px 'Archivo', 'Noto Sans KR', sans-serif";
+        g.fillText(title, W / 2, H * 0.815);
+        g.fillStyle = "#b89662";
+        g.font = "700 18px 'Archivo', 'Noto Sans KR', sans-serif";
+        g.fillText(sub, W / 2, H * 0.885);
+      }, { w: 512, h: 768, repeat: [1, 1], color: true, aniso });
+
+      // 3D 월넛 액자 + 내부 브라스 필렛 + 유리 코팅 프린트
+      const grp = new THREE.Group();
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.38, 3.48, 0.09), walnutDarkMat);
+      frame.position.z = -0.045;
+      const fillet = new THREE.Mesh(new THREE.BoxGeometry(2.24, 3.34, 0.04), brassMat);
+      fillet.position.z = -0.015;
+      const art = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.18, 3.28),
+        new THREE.MeshStandardMaterial({
+          map: tex, roughness: 0.24, metalness: 0.06, envMapIntensity: 0.85,
+          emissive: new THREE.Color(0x1c1712), emissiveMap: tex, emissiveIntensity: 0.22,
+        }),
+      );
+      art.position.z = 0.008;
+      grp.add(frame, fillet, art);
+      return grp;
     };
     const pL = makeJazzPoster("MIDNIGHT JAZZ", "LATE NIGHT SESSION", 1);
     pL.position.set(-9.5, fy + 3.8, zEnd - 0.14); pL.rotation.y = Math.PI;
