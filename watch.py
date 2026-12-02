@@ -598,8 +598,153 @@ def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", cl
     return _walk_yt_videos(r.json(), limit=limit)
 
 
+_DURATION_ONLY_RE = re.compile(
+    r"^(?:재생시간\s*)?(?:\d{1,2}:)?\d{1,2}:\d{2}(?:\s*(?:재생시간|재생|HD|4K|LIVE|실시간))?$",
+    re.I,
+)
+_JUNK_TITLE_RE = re.compile(
+    r"^(?:youtube|유튜브|동영상|재생|미리보기|영상|바로가기|더보기|play|video|watch|shorts?|live|hd|4k)$",
+    re.I,
+)
+
+
+def _clean_yt_title(t):
+    t = re.sub(r"\s+", " ", str(t or "")).strip()
+    t = re.sub(r"^(?:재생시간\s*)?(?:\d{1,2}:)?\d{1,2}:\d{2}\s+", "", t).strip()
+    t = re.sub(r"\s+(?:\d{1,2}:)?\d{1,2}:\d{2}$", "", t).strip()
+    t = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", t, flags=re.I).strip()
+    if len(t) < 2 or t.lower().startswith("http"):
+        return ""
+    if _DURATION_ONLY_RE.match(t) or _JUNK_TITLE_RE.match(t):
+        return ""
+    return t
+
+
+def _extract_yt_from_anchors(html_text, limit=10, decode_fn=None):
+    """같은 영상에 대해 썸네일 <a>(재생시간 01:01:25)와 제목 <a>가 따로 있을 때
+    vid 별로 묶어서 재생시간은 duration 으로, 실제 텍스트는 title 로 정확히 분리합니다."""
+    by_id = {}
+    order = []
+
+    for m in re.finditer(r"<a\b([^>]*)>([\s\S]*?)</a>", html_text):
+        attrs = m.group(1)
+        body = m.group(2)
+        urls = re.findall(r'(?:href|data-url|data-link|data-rurl)="([^"]+)"', attrs)
+        vid = None
+        for u in urls:
+            hu = _html.unescape(u)
+            if decode_fn:
+                hu = decode_fn(hu)
+            vm = _YT_ID_EXTRACT_RE.search(hu) or _YT_ID_EXTRACT_RE.search(unquote(hu))
+            if vm:
+                vid = vm.group(1)
+                break
+        if not vid:
+            continue
+
+        entry = by_id.get(vid)
+        if entry is None:
+            if len(order) >= limit * 2:
+                continue
+            entry = {
+                "id": vid,
+                "title": "",
+                "alt": "",
+                "channel": "YouTube",
+                "duration": "",
+                "views": "",
+                "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+            }
+            by_id[vid] = entry
+            order.append(vid)
+
+        raw_txt = re.sub(r"<[^>]+>", " ", body)
+        txt = re.sub(r"\s+", " ", _html.unescape(raw_txt)).strip()
+
+        # 1) 재생시간만 들어있는 썸네일 링크 처리 (예: "01:01:25", "재생시간 19:00")
+        if txt and _DURATION_ONLY_RE.match(txt):
+            dm = re.search(r"(?:\d{1,2}:)?\d{1,2}:\d{2}", txt)
+            if dm and not entry["duration"]:
+                entry["duration"] = dm.group(0)
+        else:
+            # 텍스트 안쪽에 재생시간이 섞여 있으면 duration 만 추출해 두고 제목에서 제거
+            if not entry["duration"]:
+                dm = re.search(r"\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b", txt)
+                if dm:
+                    entry["duration"] = dm.group(0)
+            cand = _clean_yt_title(txt)
+            if cand and len(cand) > len(entry["title"]):
+                entry["title"] = cand
+
+        # 2) 속성(title/aria-label) 및 내부 <img alt="..."> 보조 제목 추출
+        for am in re.finditer(r'(?:title|aria-label)="([^"]+)"', attrs):
+            cand = _clean_yt_title(_html.unescape(am.group(1)))
+            if cand and len(cand) > len(entry["title"]):
+                entry["title"] = cand
+        if not entry["alt"]:
+            im = re.search(r'<img\b[^>]+alt="([^"]+)"', body)
+            if im:
+                alt_cand = _clean_yt_title(_html.unescape(im.group(1)))
+                if alt_cand:
+                    entry["alt"] = alt_cand
+
+    out = []
+    for vid in order:
+        e = by_id[vid]
+        title = e["title"] or e["alt"]
+        out.append({
+            "id": vid,
+            "title": title[:100],
+            "channel": e["channel"][:50],
+            "duration": e["duration"][:20],
+            "views": e["views"][:30],
+            "thumb": e["thumb"],
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _enrich_yt_oembed(items):
+    """제목이 비어 있거나 채널명이 기본값('YouTube')인 항목을 YouTube 공식 oEmbed 로 빠르게 보강합니다."""
+    if not items:
+        return items
+    targets = [
+        it for it in items
+        if (not it.get("title")) or _DURATION_ONLY_RE.match(it.get("title", "")) or it.get("channel") == "YouTube"
+    ]
+    if not targets:
+        return items
+
+    def fetch_one(it):
+        try:
+            r = requests.get(
+                "https://www.youtube.com/oembed",
+                params={"url": f"https://www.youtube.com/watch?v={it['id']}", "format": "json"},
+                headers={"User-Agent": _YT_UA},
+                timeout=2.5,
+            )
+            if r.ok:
+                j = r.json()
+                t = str(j.get("title") or "").strip()
+                au = str(j.get("author_name") or "").strip()
+                if t:
+                    it["title"] = t[:100]
+                if au:
+                    it["channel"] = au[:50]
+        except Exception:
+            pass
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(targets))) as pool:
+        futs = [pool.submit(fetch_one, it) for it in targets]
+        concurrent.futures.wait(futs, timeout=3.0)
+
+    # 끝까지 제목이 없는 항목(삭제·비공개 영상 등)은 제외
+    return [it for it in items if it.get("title") and not _DURATION_ONLY_RE.match(it["title"])]
+
+
 def _yt_search_naver(q, limit=10):
-    """네이버 동영상 검색에서 유튜브 영상(href · data-url · JSON)을 추출합니다."""
+    """네이버 동영상 검색에서 유튜브 영상(제목·재생시간 정확 분리)을 추출합니다."""
     r = requests.get(
         "https://search.naver.com/search.naver",
         params={"where": "video", "sm": "tab_jum", "query": q},
@@ -612,41 +757,7 @@ def _yt_search_naver(q, limit=10):
     )
     if not r.ok:
         return []
-    text = r.text
-    out, seen = [], set()
-    for m in re.finditer(r'<a\b([^>]*)>([\s\S]*?)</a>', text):
-        attrs = m.group(1)
-        urls = re.findall(r'(?:href|data-url|data-link)="([^"]+)"', attrs)
-        vid = None
-        for u in urls:
-            hu = _html.unescape(u)
-            vm = _YT_ID_EXTRACT_RE.search(hu) or _YT_ID_EXTRACT_RE.search(unquote(hu))
-            if vm:
-                vid = vm.group(1)
-                break
-        if not vid or vid in seen:
-            continue
-        raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
-        title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
-        if len(title) < 2:
-            tm = re.search(r'(?:title|aria-label|alt)="([^"]+)"', attrs)
-            if tm:
-                title = _html.unescape(tm.group(1)).strip()
-        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
-        if len(title) < 2 or title.lower().startswith("http"):
-            continue
-        seen.add(vid)
-        out.append({
-            "id": vid,
-            "title": title[:100],
-            "channel": "YouTube",
-            "duration": "",
-            "views": "",
-            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-        })
-        if len(out) >= limit:
-            break
-    return out
+    return _extract_yt_from_anchors(r.text, limit=limit)
 
 
 def _yt_search_daum(q, limit=10):
@@ -663,40 +774,7 @@ def _yt_search_daum(q, limit=10):
     )
     if not r.ok:
         return []
-    out, seen = [], set()
-    for m in re.finditer(r'<a\b([^>]*)>([\s\S]*?)</a>', r.text):
-        attrs = m.group(1)
-        hm = re.search(r'href="([^"]+)"', attrs)
-        if not hm:
-            continue
-        href = _html.unescape(hm.group(1))
-        vm = _YT_ID_EXTRACT_RE.search(href) or _YT_ID_EXTRACT_RE.search(unquote(href))
-        if not vm:
-            continue
-        vid = vm.group(1)
-        if vid in seen:
-            continue
-        raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
-        title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
-        if len(title) < 2:
-            tm = re.search(r'title="([^"]+)"', attrs)
-            if tm:
-                title = _html.unescape(tm.group(1)).strip()
-        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
-        if len(title) < 2 or title.lower().startswith("http"):
-            continue
-        seen.add(vid)
-        out.append({
-            "id": vid,
-            "title": title[:100],
-            "channel": "YouTube",
-            "duration": "",
-            "views": "",
-            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-        })
-        if len(out) >= limit:
-            break
-    return out
+    return _extract_yt_from_anchors(r.text, limit=limit)
 
 
 def _decode_bing_ck_url(href):
@@ -722,7 +800,6 @@ def _yt_search_bing_videos(q, limit=10):
         "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
     }
 
-    # 1) Bing Videos (m="{...}" JSON 블록에 murl/purl/tit/ch 포함)
     try:
         r = requests.get(
             "https://www.bing.com/videos/search",
@@ -731,7 +808,6 @@ def _yt_search_bing_videos(q, limit=10):
             timeout=5,
         )
         if r.ok:
-            # JSON 메타 속성 m="{&quot;murl&quot;:...}"
             for m in re.finditer(r'\bm="(\{&quot;[^"]+\})"', r.text):
                 try:
                     meta = json.loads(_html.unescape(m.group(1)))
@@ -744,9 +820,8 @@ def _yt_search_bing_videos(q, limit=10):
                 vid = vm.group(1)
                 if vid in seen:
                     continue
-                title = str(meta.get("tit") or meta.get("title") or meta.get("desc") or "").strip()
-                title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
-                if len(title) < 2:
+                title = _clean_yt_title(meta.get("tit") or meta.get("title") or meta.get("desc") or "")
+                if not title:
                     continue
                 seen.add(vid)
                 out.append({
@@ -762,7 +837,6 @@ def _yt_search_bing_videos(q, limit=10):
     except Exception:
         pass
 
-    # 2) Bing Web 검색 (ck/a?u=a1<base64> 디코딩 포함)
     try:
         r2 = requests.get(
             "https://www.bing.com/search",
@@ -771,33 +845,21 @@ def _yt_search_bing_videos(q, limit=10):
             timeout=5,
         )
         if r2.ok:
-            for m in re.finditer(r'<a\b[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>', r2.text):
-                href = _decode_bing_ck_url(_html.unescape(m.group(1)))
-                vm = _YT_ID_EXTRACT_RE.search(href) or _YT_ID_EXTRACT_RE.search(unquote(href))
-                if not vm:
-                    continue
-                vid = vm.group(1)
-                if vid in seen:
-                    continue
-                raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
-                title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
-                title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
-                if len(title) < 2 or title.lower().startswith("http"):
-                    continue
-                seen.add(vid)
-                out.append({
-                    "id": vid,
-                    "title": title[:100],
-                    "channel": "YouTube",
-                    "duration": "",
-                    "views": "",
-                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-                })
-                if len(out) >= limit:
-                    break
+            extra = _extract_yt_from_anchors(r2.text, limit=limit, decode_fn=_decode_bing_ck_url)
+            for it in extra:
+                if it["id"] not in seen:
+                    seen.add(it["id"])
+                    out.append(it)
+                    if len(out) >= limit:
+                        break
     except Exception:
         pass
     return out
+
+
+def _decode_yahoo_ru(href):
+    ru = re.search(r"/RU=([^/]+)/", href)
+    return unquote(ru.group(1)) if ru else href
 
 
 def _yt_search_yahoo(q, limit=10):
@@ -810,43 +872,7 @@ def _yt_search_yahoo(q, limit=10):
     )
     if not r.ok:
         return []
-    out, seen = [], set()
-    for m in re.finditer(r'<a\b([^>]*)>([\s\S]*?)</a>', r.text):
-        attrs = m.group(1)
-        hm = re.search(r'(?:data-rurl|href)="([^"]+)"', attrs)
-        if not hm:
-            continue
-        href = _html.unescape(hm.group(1))
-        ru = re.search(r"/RU=([^/]+)/", href)
-        if ru:
-            href = unquote(ru.group(1))
-        vm = _YT_ID_EXTRACT_RE.search(href) or _YT_ID_EXTRACT_RE.search(unquote(href))
-        if not vm:
-            continue
-        vid = vm.group(1)
-        if vid in seen:
-            continue
-        raw_t = re.sub(r"<[^>]+>", " ", m.group(2))
-        title = re.sub(r"\s+", " ", _html.unescape(raw_t)).strip()
-        if len(title) < 2:
-            tm = re.search(r'(?:aria-label|title)="([^"]+)"', attrs)
-            if tm:
-                title = _html.unescape(tm.group(1)).strip()
-        title = re.sub(r"\s*[-–—|]\s*YouTube\s*$", "", title, flags=re.I).strip()
-        if len(title) < 2 or title.lower().startswith("http"):
-            continue
-        seen.add(vid)
-        out.append({
-            "id": vid,
-            "title": title[:100],
-            "channel": "YouTube",
-            "duration": "",
-            "views": "",
-            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-        })
-        if len(out) >= limit:
-            break
-    return out
+    return _extract_yt_from_anchors(r.text, limit=limit, decode_fn=_decode_yahoo_ru)
 
 
 def _norm_ko(s):
@@ -1028,8 +1054,11 @@ def yt_search():
     for name, _ in providers:
         got = results_by_name.get(name) or []
         if got:
-            items, source = got, name
-            break
+            if name in ("naver", "daum", "bing", "yahoo"):
+                got = _enrich_yt_oembed(got)
+            if got:
+                items, source = got, name
+                break
 
     if items:
         if len(_YT_CACHE) > 200:
