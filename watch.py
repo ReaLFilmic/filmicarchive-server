@@ -16,6 +16,7 @@
 #   서버가 재시작되면 방은 사라집니다(DB 에 저장하지 않습니다).
 
 import json
+import os
 import queue
 import re
 import secrets
@@ -45,6 +46,8 @@ EMPTY_ROOM_TTL = 600        # 아무도 없는 방은 10분 뒤에 지웁니다
 CHAT_KEEP = 60
 SUB_MAX_CUES = 30000
 SUB_MAX_BYTES = 3_000_000
+RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc")
+RTC_MAX_BYTES = 24_000      # SDP 한 통이 보통 3~10KB 입니다
 CODE_RE = re.compile(r"^[a-z0-9]{4,12}$")
 YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 CTRL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f<>]")
@@ -186,6 +189,30 @@ def _broadcast(room, event, data, skip_mid=None):
                     q.put_nowait(None)
                 except queue.Full:
                     pass
+
+
+def _send_to(m, event, data):
+    """한 사람에게만 보냅니다 (WebRTC 연결 신호처럼 둘만 알면 되는 것)."""
+    msg = _sse(event, data)
+    for q in list(m.queues):
+        try:
+            q.put_nowait(msg)
+        except queue.Full:
+            pass
+
+
+def _close_room(room, why="deleted"):
+    """방을 지웁니다. 안에 있던 사람들에게 알리고 연결을 끊습니다."""
+    _broadcast(room, "closed", {"why": why})
+    for m in list(room.members.values()):
+        for q in list(m.queues):
+            try:
+                q.put_nowait(None)
+            except queue.Full:
+                pass
+        m.queues.clear()
+    room.members.clear()
+    ROOMS.pop(room.code, None)
 
 
 def _snapshot(room):
@@ -394,6 +421,41 @@ def room_info(code):
         if not room:
             return _err("방을 찾을 수 없어요. 이미 닫혔을 수 있어요", 404)
         return jsonify({"ok": True, **_brief(room)})
+
+
+@bp.route("/api/watch/<code>/delete", methods=["POST"])
+def delete_room(code):
+    """방 지우기. 방을 만든 사람(host_key)이나 지금 방장(mid)만 할 수 있습니다."""
+    body = request.get_json(silent=True) or {}
+    with LOCK:
+        room = _find(code)
+        if not room:
+            return jsonify({"ok": True, "gone": True})        # 이미 없으면 지운 것과 같습니다
+        key = str(body.get("host_key") or "")
+        mid = str(body.get("mid") or "")
+        ok = (key and secrets.compare_digest(key, room.host_key)) or \
+             (mid and room.host_mid and secrets.compare_digest(mid, room.host_mid))
+        if not ok:
+            return _err("방을 만든 사람이나 방장만 지울 수 있어요", 403)
+        _close_room(room, "deleted")
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/watch/ice", methods=["GET"])
+def ice_servers():
+    """WebRTC 연결에 쓸 STUN/TURN 서버 목록.
+    TURN 이 있으면 회사·학교망처럼 막힌 곳에서도 연결이 잘 됩니다. 환경 변수로 넣습니다:
+      WATCH_TURN_URLS="turn:turn.example.com:3478,turns:turn.example.com:5349"
+      WATCH_TURN_USER="..."   WATCH_TURN_PASS="..."
+    """
+    servers = [{"urls": ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]}]
+    urls = [u.strip() for u in os.environ.get("WATCH_TURN_URLS", "").split(",") if u.strip()]
+    if urls:
+        servers.append({"urls": urls, "username": os.environ.get("WATCH_TURN_USER", ""),
+                        "credential": os.environ.get("WATCH_TURN_PASS", "")})
+    resp = jsonify({"iceServers": servers})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # ──────────────────────────── 입장 · 퇴장 ────────────────────────────
@@ -763,6 +825,49 @@ def _a_seatall(room, m, b):
     return jsonify({"ok": True})
 
 
+def _a_rtc(room, m, b):
+    """파일 영상을 연 사람 ↔ 보는 사람 사이의 WebRTC 연결 신호를 전달만 합니다.
+    영상 자체는 서버를 지나가지 않고 두 브라우저가 직접 주고받습니다."""
+    if not _allow(m, "rtc", 40, 240):
+        return jsonify({"ok": True, "skipped": True})
+    kind = b.get("kind")
+    if kind not in RTC_KINDS:
+        return _err("알 수 없는 연결 신호예요")
+    target = room.by_uid(str(b.get("to", "")))
+    if not target or target.mid == m.mid:
+        return _err("상대가 방에 없어요", 404)
+    data = b.get("data")
+    if data is not None and len(json.dumps(data, ensure_ascii=False)) > RTC_MAX_BYTES:
+        return _err("연결 신호가 너무 커요", 413)
+    _send_to(target, "rtc", {"from": m.uid, "kind": kind, "v": int(_num(b.get("v"), 0, 1e9, 0)),
+                             "data": data})
+    return jsonify({"ok": True})
+
+
+def _a_source(room, m, b):
+    """파일 영상을 다른 사람들에게 보내 줄 사람(보내는 쪽)을 정합니다.
+    처음엔 파일을 연 사람이 보내는 쪽입니다. 그 사람이 나가면, 같은 파일을 가진 다른 사람이 이어받습니다."""
+    media = room.media
+    if not media or media.get("kind") != "file":
+        return jsonify({"ok": False})
+    if int(_num(b.get("v"), 0, 1e9, -1)) != media.get("v"):
+        return jsonify({"ok": False})
+    cur = room.by_uid(str(media.get("by") or ""))
+    if cur and cur.mid != m.mid:
+        return jsonify({"ok": False, "by": cur.uid})            # 이미 보내는 사람이 있어요
+    media["by"] = m.uid
+    _broadcast(room, "source", {"v": media["v"], "uid": m.uid})
+    return jsonify({"ok": True})
+
+
+def _a_close(room, m, b):
+    bad = _host_only(room, m)
+    if bad:
+        return bad
+    _close_room(room, "deleted")
+    return jsonify({"ok": True})
+
+
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -774,6 +879,7 @@ ACTIONS = {
     "ended": _a_ended,
     "sub": _a_sub, "subclear": _a_subclear, "suboffset": _a_suboffset,
     "settings": _a_settings, "kick": _a_kick, "transfer": _a_transfer, "seatall": _a_seatall,
+    "rtc": _a_rtc, "source": _a_source, "close": _a_close,
 }
 
 
