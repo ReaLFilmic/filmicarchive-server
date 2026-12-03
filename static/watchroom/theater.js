@@ -103,6 +103,66 @@ export const THEMES = {
   },
 };
 
+/* ── 상영관별 시네마 포토그래픽 빛 설계 프로파일 ── */
+const LIGHTING_PROFILES = {
+  classic: {
+    ambOn: 0.11, ambOff: 0.022, hemiOn: 0.24, hemiOff: 0.032, keyOn: 0.78, keyOff: 0.08,
+    keyColor: 0xffdfba, sconceOn: 46, washOn: 0.56,
+    glowOn: 145, glowOff: 165, sideOn: 62, sideOff: 78, ceilOn: 68, ceilOff: 84,
+    screenC: 0xffe4c2, screenL: 0xd4e4ff, screenR: 0xffd7ad,
+    fogColor: 0x0b0507, fogDensity: 0.0068, expOn: 1.06, expOff: 0.92,
+  },
+  chanel: {
+    ambOn: 0.13, ambOff: 0.024, hemiOn: 0.26, hemiOff: 0.032, keyOn: 0.88, keyOff: 0.09,
+    keyColor: 0xffe4c4, sconceOn: 42, washOn: 0.50,
+    glowOn: 148, glowOff: 165, sideOn: 64, sideOff: 80, ceilOn: 74, ceilOff: 90,
+    screenC: 0xfff0dc, screenL: 0xffe2c8, screenR: 0xffdfc4,
+    fogColor: 0x090709, fogDensity: 0.0062, expOn: 1.08, expOff: 0.93,
+  },
+  imax: {
+    ambOn: 0.06, ambOff: 0.015, hemiOn: 0.16, hemiOff: 0.022, keyOn: 0.64, keyOff: 0.06,
+    keyColor: 0xd6e8ff, sconceOn: 36, washOn: 0.44,
+    glowOn: 170, glowOff: 195, sideOn: 76, sideOff: 92, ceilOn: 90, ceilOff: 112,
+    screenC: 0xdceeff, screenL: 0xb8dcff, screenR: 0xd2e8ff,
+    fogColor: 0x04060b, fogDensity: 0.0065, expOn: 1.05, expOff: 0.94,
+  },
+  sphere: {
+    ambOn: 0.07, ambOff: 0.016, hemiOn: 0.18, hemiOff: 0.024, keyOn: 0.56, keyOff: 0.05,
+    keyColor: 0xdbe8ff, sconceOn: 24, washOn: 0.34,
+    glowOn: 165, glowOff: 205, sideOn: 74, sideOff: 96, ceilOn: 88, ceilOff: 116,
+    screenC: 0xd6e8ff, screenL: 0xb6d8ff, screenR: 0xdcebff,
+    fogColor: 0x040509, fogDensity: 0.0052, expOn: 1.04, expOff: 0.94,
+  },
+  noir: {
+    ambOn: 0.08, ambOff: 0.016, hemiOn: 0.20, hemiOff: 0.025, keyOn: 0.84, keyOff: 0.07,
+    keyColor: 0xeef2fa, sconceOn: 40, washOn: 0.52,
+    glowOn: 155, glowOff: 178, sideOn: 66, sideOff: 84, ceilOn: 76, ceilOff: 96,
+    screenC: 0xe8edf5, screenL: 0xd4dceb, screenR: 0xe2e7f0,
+    fogColor: 0x060608, fogDensity: 0.0074, expOn: 1.04, expOff: 0.91,
+  },
+  midnight: {
+    ambOn: 0.09, ambOff: 0.018, hemiOn: 0.22, hemiOff: 0.028, keyOn: 0.72, keyOff: 0.07,
+    keyColor: 0xcce0ff, sconceOn: 42, washOn: 0.52,
+    glowOn: 152, glowOff: 176, sideOn: 68, sideOff: 86, ceilOn: 76, ceilOff: 96,
+    screenC: 0xcfe4ff, screenL: 0x9ecaff, screenR: 0xc8e0ff,
+    fogColor: 0x040812, fogDensity: 0.0070, expOn: 1.06, expOff: 0.92,
+  },
+  emerald: {
+    ambOn: 0.10, ambOff: 0.020, hemiOn: 0.22, hemiOff: 0.028, keyOn: 0.76, keyOff: 0.07,
+    keyColor: 0xffe4bd, sconceOn: 46, washOn: 0.56,
+    glowOn: 146, glowOff: 168, sideOn: 62, sideOff: 78, ceilOn: 68, ceilOff: 86,
+    screenC: 0xffe9ca, screenL: 0xc8ebd8, screenR: 0xffdeb4,
+    fogColor: 0x040b08, fogDensity: 0.0068, expOn: 1.06, expOff: 0.92,
+  },
+  ivory: {
+    ambOn: 0.15, ambOff: 0.025, hemiOn: 0.28, hemiOff: 0.034, keyOn: 0.86, keyOff: 0.08,
+    keyColor: 0xffe7c6, sconceOn: 48, washOn: 0.58,
+    glowOn: 142, glowOff: 162, sideOn: 60, sideOff: 76, ceilOn: 66, ceilOff: 82,
+    screenC: 0xffebd0, screenL: 0xf4dec0, screenR: 0xffe3be,
+    fogColor: 0x0f0b08, fogDensity: 0.0060, expOn: 1.08, expOff: 0.92,
+  },
+};
+
 export const AVATAR_COLORS = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a594", "#0091ff", "#6e56cf", "#d6409f", "#8d8d8d", "#e3b168"];
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -333,30 +393,170 @@ function makeGlowSpriteTex() {
   return tex;
 }
 
-/** 영화관 실내 반사용 경량 프로시저럴 환경맵 (PMREM) */
-function buildCinemaEnvMap(renderer) {
+/** 건축용 상·하향 모래시계(IES) 벽등 워시 텍스처 — 실제 영화관 어쿠스틱 벽면의 빛 퍼짐 재현 */
+function makeSconceWashTex() {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 512;
+  const g = c.getContext("2d");
+  const W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+
+  // 1) 상향(Up-wash) 포물선 광원 팬
+  g.save();
+  const upGrad = g.createRadialGradient(W * 0.5, H * 0.44, 4, W * 0.5, H * 0.14, H * 0.44);
+  upGrad.addColorStop(0.0, "rgba(255,255,255,0.88)");
+  upGrad.addColorStop(0.28, "rgba(255,244,225,0.44)");
+  upGrad.addColorStop(0.68, "rgba(255,232,200,0.12)");
+  upGrad.addColorStop(1.0, "rgba(255,220,180,0)");
+  g.fillStyle = upGrad;
+  g.beginPath();
+  g.moveTo(W * 0.40, H * 0.46);
+  g.quadraticCurveTo(W * 0.14, H * 0.24, W * 0.04, 0);
+  g.lineTo(W * 0.96, 0);
+  g.quadraticCurveTo(W * 0.86, H * 0.24, W * 0.60, H * 0.46);
+  g.closePath();
+  g.fill();
+  g.restore();
+
+  // 2) 하향(Down-wash) 포물선 광원 팬
+  g.save();
+  const dnGrad = g.createRadialGradient(W * 0.5, H * 0.56, 4, W * 0.5, H * 0.86, H * 0.44);
+  dnGrad.addColorStop(0.0, "rgba(255,255,255,0.85)");
+  dnGrad.addColorStop(0.28, "rgba(255,244,225,0.40)");
+  dnGrad.addColorStop(0.68, "rgba(255,232,200,0.10)");
+  dnGrad.addColorStop(1.0, "rgba(255,220,180,0)");
+  g.fillStyle = dnGrad;
+  g.beginPath();
+  g.moveTo(W * 0.40, H * 0.54);
+  g.quadraticCurveTo(W * 0.14, H * 0.76, W * 0.04, H);
+  g.lineTo(W * 0.96, H);
+  g.quadraticCurveTo(W * 0.86, H * 0.76, W * 0.60, H * 0.54);
+  g.closePath();
+  g.fill();
+  g.restore();
+
+  // 3) 유리관 바로 뒤쪽 세로 코어 하이라이트
+  const coreGrad = g.createRadialGradient(W * 0.5, H * 0.5, 4, W * 0.5, H * 0.5, W * 0.44);
+  coreGrad.addColorStop(0.0, "rgba(255,255,255,0.75)");
+  coreGrad.addColorStop(0.45, "rgba(255,245,230,0.22)");
+  coreGrad.addColorStop(1.0, "rgba(255,240,220,0)");
+  g.fillStyle = coreGrad;
+  g.fillRect(0, H * 0.22, W, H * 0.56);
+
+  // 좌우 가장자리 부드럽게 페더링
+  g.globalCompositeOperation = "destination-in";
+  const maskX = g.createLinearGradient(0, 0, W, 0);
+  maskX.addColorStop(0.0, "rgba(255,255,255,0)");
+  maskX.addColorStop(0.18, "rgba(255,255,255,1)");
+  maskX.addColorStop(0.82, "rgba(255,255,255,1)");
+  maskX.addColorStop(1.0, "rgba(255,255,255,0)");
+  g.fillStyle = maskX;
+  g.fillRect(0, 0, W, H);
+
+  const maskY = g.createLinearGradient(0, 0, 0, H);
+  maskY.addColorStop(0.0, "rgba(255,255,255,0)");
+  maskY.addColorStop(0.10, "rgba(255,255,255,1)");
+  maskY.addColorStop(0.90, "rgba(255,255,255,1)");
+  maskY.addColorStop(1.0, "rgba(255,255,255,0)");
+  g.fillStyle = maskY;
+  g.fillRect(0, 0, W, H);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** 영사기 볼류메트릭 빛줄기 텍스처 (영사실 창에서 강하게 출발해 스크린으로 갈수록 자연스럽게 감쇠) */
+function makeBeamTex() {
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 512;
+  const g = c.getContext("2d");
+  const W = c.width, H = c.height;
+  // ConeGeometry: v=1(y=0, 위쪽 꼭짓점=영사실) → v=0(y=H, 아래쪽 넓은 면=스크린)
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0.0, "rgba(255,255,255,0.0)");
+  grd.addColorStop(0.04, "rgba(255,255,255,0.92)");
+  grd.addColorStop(0.28, "rgba(255,255,255,0.42)");
+  grd.addColorStop(0.72, "rgba(255,255,255,0.12)");
+  grd.addColorStop(1.0, "rgba(255,255,255,0.0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, W, H);
+
+  // 미세한 공기 중 먼지·광속 결
+  let sd = 31337;
+  const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  for (let i = 0; i < 24; i++) {
+    const x = rnd() * W;
+    const lg = g.createLinearGradient(0, 0, 0, H);
+    lg.addColorStop(0.05, "rgba(255,255,255,0.14)");
+    lg.addColorStop(0.85, "rgba(255,255,255,0.0)");
+    g.fillStyle = lg;
+    g.fillRect(x, 0, 2 + rnd() * 5, H);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** 천장 매입형 다운라이트 글로우 텍스처 (각진 점 대신 실제 광원 조리개와 부드러운 헤일로) */
+function makeDownlightTex() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 62);
+  grd.addColorStop(0.0, "rgba(255,255,255,1.0)");
+  grd.addColorStop(0.18, "rgba(255,248,236,0.92)");
+  grd.addColorStop(0.32, "rgba(255,235,205,0.34)");
+  grd.addColorStop(0.65, "rgba(255,220,180,0.08)");
+  grd.addColorStop(1.0, "rgba(255,220,180,0.0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** 상영관 테마의 광원 색온도·스크린 반사를 반영한 실사 PMREM 환경맵 */
+function buildCinemaEnvMap(renderer, pal) {
   if (!THREE.PMREMGenerator) return null;
+  const prof = LIGHTING_PROFILES[(pal && pal.imax) ? "imax" : (pal && pal.sphere) ? "sphere" : (pal && pal.chanel) ? "chanel" : "classic"] || LIGHTING_PROFILES.classic;
+  const sconceHex = (pal && pal.sconce) || 0xffd79e;
+  const scrHex = prof.screenC || 0xdce8ff;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x0c0b0e);
+  envScene.background = new THREE.Color(prof.fogColor || 0x08080b);
+
+  // 대형 스크린 발광면 (앞쪽 금속·가죽·벨벳 스페큘러 하이라이트의 핵심)
   const scrPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(18, 10),
-    new THREE.MeshBasicMaterial({ color: 0x7a92b8, side: THREE.DoubleSide }),
+    new THREE.PlaneGeometry(22, 12),
+    new THREE.MeshBasicMaterial({ color: scrHex, side: THREE.DoubleSide }),
   );
-  scrPlane.position.set(0, 3, -12);
+  scrPlane.position.set(0, 3.5, -12);
   envScene.add(scrPlane);
+
+  // 좌우 벽등 워시 띠
   for (const sx of [-1, 1]) {
-    for (const z of [-6, 0, 6]) {
+    for (const z of [-7, -2, 3, 8]) {
       const strip = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.2, 4.5),
-        new THREE.MeshBasicMaterial({ color: 0xd9ab72, side: THREE.DoubleSide }),
+        new THREE.PlaneGeometry(1.1, 4.8),
+        new THREE.MeshBasicMaterial({ color: sconceHex, side: THREE.DoubleSide }),
       );
-      strip.position.set(sx * 10, 2, z);
+      strip.position.set(sx * 10.5, 2.2, z);
       strip.rotation.y = sx * Math.PI / 2;
       envScene.add(strip);
     }
   }
-  const rt = pmrem.fromScene(envScene, 0.04);
+  // 천장 은은한 반사광 띠
+  const ceilBounce = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 12),
+    new THREE.MeshBasicMaterial({ color: scrHex, side: THREE.DoubleSide }),
+  );
+  ceilBounce.material.color.multiplyScalar(0.28);
+  ceilBounce.position.set(0, 9.5, -4);
+  ceilBounce.rotation.x = Math.PI / 2;
+  envScene.add(ceilBounce);
+
+  const rt = pmrem.fromScene(envScene, 0.045);
   pmrem.dispose();
   return rt;
 }
@@ -925,12 +1125,17 @@ export class Theater {
     const r = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !mobile, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
     r.setClearColor(0x000000, 0);
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.15;
+    r.toneMappingExposure = 1.06;
+    r.shadowMap.enabled = !mobile;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer = r;
     this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4);
 
     this.cssRenderer = new CSS3DRenderer({ element: o.cssHost });
     this.scene = new THREE.Scene();
+    const initProf = LIGHTING_PROFILES[this.themeKey] || LIGHTING_PROFILES.classic;
+    this.lightProf = initProf;
+    this.scene.fog = new THREE.FogExp2(initProf.fogColor, initProf.fogDensity);
     this.cssScene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(68, 1, 0.08, 220);
     this.camera.rotation.order = "YXZ";
@@ -943,13 +1148,36 @@ export class Theater {
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
 
-    this.envRT = buildCinemaEnvMap(r);
+    this.envRT = buildCinemaEnvMap(r, this.pal);
     if (this.envRT) this.scene.environment = this.envRT.texture;
     this.glowSpriteTex = makeGlowSpriteTex();
+    this.sconceWashTex = makeSconceWashTex();
+    this.beamTex = makeBeamTex();
+    this.downlightTex = makeDownlightTex();
+    // 실시간 영상 프레임 색·밝기 샘플러 (스크린 반사광 동적 동기화)
+    this._sampCanvas = document.createElement("canvas");
+    this._sampCanvas.width = 16;
+    this._sampCanvas.height = 9;
+    this._sampCtx = this._sampCanvas.getContext("2d", { willReadFrequently: true });
+    this._sampLast = 0;
+    this._dynScr = {
+      c: new THREE.Color(initProf.screenC),
+      l: new THREE.Color(initProf.screenL),
+      r: new THREE.Color(initProf.screenR),
+      t: new THREE.Color(initProf.screenC),
+      lum: 1.0,
+      tgtC: new THREE.Color(initProf.screenC),
+      tgtL: new THREE.Color(initProf.screenL),
+      tgtR: new THREE.Color(initProf.screenR),
+      tgtT: new THREE.Color(initProf.screenC),
+      tgtLum: 1.0,
+    };
     this.tex = buildThemeTextures(this.pal, this.maxAniso);
     this._build();
     this._buildCafeLounge();
     this._applyScreenLayout();
+    this._forceDimSync = true;
+    this._applyDim(0.016);
     this._bindInput();
     this.setQuality(mobile ? "low" : "high");
     this.resize();
@@ -965,27 +1193,43 @@ export class Theater {
   _build() {
     const { scene, pal, tex } = this;
 
-    this.ambient = new THREE.AmbientLight(0xdce2f0, 0.32);
-    this.hemi = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, 0.46);
-    this.dirLight = new THREE.DirectionalLight(0xfff0d8, 0.28);
-    this.dirLight.position.set(6, 22, -16);
-    scene.add(this.ambient, this.hemi, this.dirLight);
+    const lp = this.lightProf || LIGHTING_PROFILES.classic;
+    this.ambient = new THREE.AmbientLight(0xdce2f0, lp.ambOn);
+    this.hemi = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, lp.hemiOn);
+    // 그림자를 드리우는 주 건축 키 라이트 (좌석·팔걸이·계단에 자연스러운 접촉 음영 형성)
+    this.dirLight = new THREE.DirectionalLight(lp.keyColor, lp.keyOn);
+    this.dirLight.position.set(3, 25, -18);
+    this.dirLight.target.position.set(0, 4.5, 8);
+    this.dirLight.castShadow = true;
+    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.camera.left = -22;
+    this.dirLight.shadow.camera.right = 22;
+    this.dirLight.shadow.camera.top = 24;
+    this.dirLight.shadow.camera.bottom = -20;
+    this.dirLight.shadow.camera.near = 2;
+    this.dirLight.shadow.camera.far = 72;
+    this.dirLight.shadow.bias = -0.0006;
+    this.dirLight.shadow.normalBias = 0.04;
+    scene.add(this.ambient, this.hemi, this.dirLight, this.dirLight.target);
     this.glowMats = [];
 
-    // 실사 극장 스크린 반사광 리그 (천장 그리드 · 양옆 벽면 · 좌석 헤드레스트 상단에 부드러운 간접광 형성)
-    this.glow = new THREE.PointLight(0xffe9c8, 175, 85, 1.32);
-    this.glow.position.set(0, this.screen.y + 1.0, this.screen.z + 7.5);
-    this.glowL = new THREE.PointLight(0xdce8ff, 75, 65, 1.4);
-    this.glowL.position.set(-10.5, this.screen.y - 1.0, this.screen.z + 6.5);
-    this.glowR = new THREE.PointLight(0xffe2be, 75, 65, 1.4);
-    this.glowR.position.set(10.5, this.screen.y - 1.0, this.screen.z + 6.5);
-    scene.add(this.glow, this.glowL, this.glowR);
+    // 실사 극장 다중 스크린 반사광 리그 (중앙 키 · 좌/우 벽면 림 · 상단 천장 그라데이션 바운스)
+    this.glow = new THREE.PointLight(lp.screenC, lp.glowOn, 82, 1.48);
+    this.glow.position.set(0, this.screen.y + 0.5, this.screen.z + 7.2);
+    this.glowL = new THREE.PointLight(lp.screenL, lp.sideOn, 56, 1.62);
+    this.glowL.position.set(-11.5, this.screen.y - 0.8, this.screen.z + 6.2);
+    this.glowR = new THREE.PointLight(lp.screenR, lp.sideOn, 56, 1.62);
+    this.glowR.position.set(11.5, this.screen.y - 0.8, this.screen.z + 6.2);
+    this.ceilBounce = new THREE.PointLight(lp.screenC, lp.ceilOn, 52, 1.55);
+    this.ceilBounce.position.set(0, ROOM.h - 2.4, this.screen.z + 9.0);
+    scene.add(this.glow, this.glowL, this.glowR, this.ceilBounce);
 
+    // 벽등 물리 감쇠 포인트 라이트 (decay 2.0: 벽면 근처는 따뜻하게 밝고 객석 중앙은 깊은 음영 유지)
     this.sconceLights = [];
     for (const sx of [-1, 1]) {
-      for (const z of [-14, -2, 10, 22]) {
-        const pl = new THREE.PointLight(pal.light, 28, 30, 1.6);
-        pl.position.set(sx * (ROOM.xMax - 1.4), groundY(z) + 5.2, z);
+      for (const z of [-13, -1, 11, 22]) {
+        const pl = new THREE.PointLight(pal.light, lp.sconceOn, 21, 2.0);
+        pl.position.set(sx * (ROOM.xMax - 1.15), groundY(z) + 4.8, z);
         scene.add(pl);
         this.sconceLights.push(pl);
       }
@@ -1050,6 +1294,7 @@ export class Theater {
                 : new THREE.BoxGeometry(w, h, d);
       const b = new THREE.Mesh(geo, m);
       b.position.set(x, y, z);
+      if (m === this.matWall || m === this.matCarpet || m === this.matStage) b.receiveShadow = true;
       parent.add(b);
       return b;
     };
@@ -1303,9 +1548,37 @@ export class Theater {
       }
     }
     this.boxShellGroup.add(bracketMesh, capsMesh, sconceMesh);
+    // 건축용 상·하향 모래시계(IES) 벽면 라이트 워시 — 어쿠스틱 벽면 위로 실제 빛이 부채꼴로 퍼짐
+    const washGeo = new THREE.PlaneGeometry(3.4, 7.6);
+    this.sconceWashMat = new THREE.MeshBasicMaterial({
+      map: this.sconceWashTex,
+      color: pal.sconce,
+      transparent: true,
+      opacity: lp.washOn,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.glowMats.push({ m: this.sconceWashMat, base: new THREE.Color(pal.sconce), low: 0.04, kind: "sconce" });
+    const sconceWashMesh = new THREE.InstancedMesh(washGeo, this.sconceWashMat, 2 * sconceCount);
+    const wDum = new THREE.Object3D();
+    let wi = 0;
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < sconceCount; i++) {
+        const z = -16.4 + i * 4.75;
+        const y = groundY(z) + 4.35;
+        wDum.position.set(sx * (ROOM.xMax - 0.04), y, z);
+        wDum.rotation.set(0, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+        wDum.updateMatrix();
+        sconceWashMesh.setMatrixAt(wi++, wDum.matrix);
+      }
+    }
+    this.boxShellGroup.add(sconceWashMesh);
+
+    // 유리관 바로 주위의 정밀 광학 블룸 (과한 뭉개짐 대신 또렷한 실사 헤일로)
     this.sconceHaloMat = new THREE.SpriteMaterial({
-      map: this.glowSpriteTex, color: pal.sconce, transparent: true, opacity: 0.28,
-      blending: THREE.AdditiveBlending, depthWrite: false,
+      map: this.glowSpriteTex, color: pal.sconce, transparent: true, opacity: 0.24,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     });
     this.glowMats.push({ m: this.sconceHaloMat, base: new THREE.Color(pal.sconce), low: 0.05, kind: "sconce" });
     for (const sx of [-1, 1]) {
@@ -1313,8 +1586,8 @@ export class Theater {
         const z = -16.4 + i * 4.75;
         const y = groundY(z) + 4.35;
         const halo = new THREE.Sprite(this.sconceHaloMat);
-        halo.position.set(sx * (ROOM.xMax - 0.50), y, z);
-        halo.scale.set(4.6, 6.0, 1);
+        halo.position.set(sx * (ROOM.xMax - 0.36), y, z);
+        halo.scale.set(1.9, 3.4, 1);
         this.boxShellGroup.add(halo);
       }
     }
@@ -1325,13 +1598,13 @@ export class Theater {
     // 스크린 어셈블리 (16:9 ↔ 1.43:1 IMAX GT 실시간 전환 가능하도록 단위 기하 + 스케일 구성)
     this.hole = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, fog: false }),
     );
     scene.add(this.hole);
 
     this.vscreen = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }),
     );
     this.vscreen.visible = false;
     scene.add(this.vscreen);
@@ -1356,6 +1629,7 @@ export class Theater {
         depthTest: true,
         depthWrite: false,
         toneMapped: false,
+        fog: false,
       }),
     );
     this.subPlane.visible = false;
@@ -1410,8 +1684,11 @@ export class Theater {
     }
     const dg = new THREE.BufferGeometry();
     dg.setAttribute("position", new THREE.Float32BufferAttribute(dots, 3));
-    this.dotMat = new THREE.PointsMaterial({ color: pal.sconce, size: 0.24, sizeAttenuation: true });
-    this.glowMats.push({ m: this.dotMat, base: new THREE.Color(pal.sconce), low: 0.04, kind: "sconce" });
+    this.dotMat = new THREE.PointsMaterial({
+      color: pal.sconce, map: this.downlightTex, size: 0.72, sizeAttenuation: true,
+      transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    this.glowMats.push({ m: this.dotMat, base: new THREE.Color(pal.sconce), low: 0.03, kind: "sconce" });
     this.boxShellGroup.add(new THREE.Points(dg, this.dotMat));
 
     // 영사실 부스 & 유리창 (뒷벽 상단)
@@ -1426,13 +1703,13 @@ export class Theater {
 
     this._buildSeats();
 
-    // 영사기 빛줄기
+    // 영사기 볼류메트릭 빛줄기 (영사실 창에서 부드럽게 감쇠하는 그라데이션 광속 + 실시간 화면 색 연동)
     const beamLen = ROOM.zMax - this.screen.z - 0.6;
     const beam = new THREE.Mesh(
-      new THREE.ConeGeometry(7.6, beamLen, 28, 1, true),
+      new THREE.ConeGeometry(7.8, beamLen, 32, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0xc2d6ff, transparent: true, opacity: 0.036,
-        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+        color: lp.screenC, map: this.beamTex, transparent: true, opacity: 0.095,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
       }),
     );
     beam.rotation.x = -Math.PI / 2;
@@ -2129,7 +2406,10 @@ export class Theater {
     if (this.sphereGroup) this.sphereGroup.visible = isSphere;
     if (this.sphereScreen && !isSphere) this.sphereScreen.visible = false;
 
-    this.glow.position.set(0, isSphere ? 13.0 : y - 0.5, z + 6.0);
+    this.glow.position.set(0, isSphere ? 14.5 : y + 0.4, z + 7.2);
+    if (this.glowL) this.glowL.position.set(isSphere ? -14.0 : -11.5, isSphere ? 12.5 : y - 0.8, z + 6.2);
+    if (this.glowR) this.glowR.position.set(isSphere ?  14.0 :  11.5, isSphere ? 12.5 : y - 0.8, z + 6.2);
+    if (this.ceilBounce) this.ceilBounce.position.set(0, isSphere ? 28.5 : ROOM.h - 2.4, isSphere ? 2.5 : z + 9.0);
     if (this.beam) {
       this.beam.position.set(0, (ROOM.h - 4.4 + y) / 2, (ROOM.zMax + z) / 2);
       this.beam.scale.set(isImax ? 2.45 : 2.05, 1, isImax ? 1.75 : 1.25);
@@ -2301,6 +2581,7 @@ export class Theater {
     const floorCenterZ = ROOM.zMax - floorD / 2;
     const baseFloor = new THREE.Mesh(makeWorldBoxGeo(floorW + (isSphere ? 28 : 0), 0.4, floorD, 2.4, 2.4), this.matCarpet);
     baseFloor.position.set(0, baseFloorY - 0.2, floorCenterZ);
+    baseFloor.receiveShadow = true;
     this.stepGroup.add(baseFloor);
 
     const m4 = new THREE.Matrix4();
@@ -2325,12 +2606,14 @@ export class Theater {
           const dSeg = Math.max(0.5, z1 - z0);
           const box = new THREE.Mesh(makeWorldBoxGeo(segW + 0.06, stepH, dSeg, 2.4, 2.4), this.matCarpet);
           box.position.set(sx, baseFloorY + stepH / 2, (z0 + z1) / 2);
+          box.receiveShadow = true;
           this.stepGroup.add(box);
         }
       } else {
         const dSeg = Math.max(0.5, zBackCenter - zFrontCenter);
         const step = new THREE.Mesh(makeWorldBoxGeo(floorW, stepH, dSeg, 2.4, 2.4), this.matCarpet);
         step.position.set(0, baseFloorY + stepH / 2, (zFrontCenter + zBackCenter) / 2);
+        step.receiveShadow = true;
         this.stepGroup.add(step);
       }
 
@@ -2603,7 +2886,7 @@ export class Theater {
     this.sphereIdleDome = null;
     this.sphereScreen = new THREE.Mesh(
       domeScreenGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, toneMapped: false, fog: false }),
     );
     this.sphereScreen.position.set(DOME_CX, DOME_CY, DOME_CZ);
     this.sphereScreen.visible = false;
@@ -2620,7 +2903,7 @@ export class Theater {
       subGeo,
       new THREE.MeshBasicMaterial({
         map: this.subTex, transparent: true, side: THREE.BackSide,
-        depthTest: true, depthWrite: false, toneMapped: false,
+        depthTest: true, depthWrite: false, toneMapped: false, fog: false,
       }),
     );
     this.sphereSubMesh.position.set(DOME_CX, DOME_CY, DOME_CZ);
@@ -2852,6 +3135,10 @@ export class Theater {
     this.seatBase = new THREE.InstancedMesh(baseGeo, baseMat, THEATER_SEAT_COUNT);
     this.seatArms = new THREE.InstancedMesh(armGeo, this.seatArmMat, THEATER_SEAT_COUNT * 2);
     this.seatCups = new THREE.InstancedMesh(cupGeo, cupMat, THEATER_SEAT_COUNT * 2);
+    [this.seatCushion, this.seatBack, this.seatHead, this.seatBase, this.seatArms].forEach((im) => {
+      im.castShadow = true;
+      im.receiveShadow = true;
+    });
 
     this._applySeatMatrices();
     scene.add(this.seatCushion, this.seatBack, this.seatHead, this.seatBase, this.seatArms, this.seatCups);
@@ -2964,10 +3251,30 @@ export class Theater {
     this.seatFabricMat.roughnessMap = tex.seatRough;
     this.seatFabricMat.needsUpdate = true;
 
+    const lp = LIGHTING_PROFILES[key] || LIGHTING_PROFILES.classic;
+    this.lightProf = lp;
+    if (this.scene.fog) {
+      this.scene.fog.color.setHex(lp.fogColor);
+      this.scene.fog.density = lp.fogDensity;
+    }
+    if (this._dynScr) {
+      this._dynScr.tgtC.setHex(lp.screenC);
+      this._dynScr.tgtL.setHex(lp.screenL);
+      this._dynScr.tgtR.setHex(lp.screenR);
+      this._dynScr.tgtT.setHex(lp.screenC);
+    }
+    const oldEnv = this.envRT;
+    this.envRT = buildCinemaEnvMap(this.renderer, pal);
+    if (this.envRT) this.scene.environment = this.envRT.texture;
+    if (oldEnv) oldEnv.dispose();
+
     this.matAccentMetal.color.setHex(pal.accent);
     this.hemi.color.setHex(pal.hemiSky);
     this.hemi.groundColor.setHex(pal.hemiGround);
+    this.dirLight.color.setHex(lp.keyColor);
     this.sconceLights.forEach((l) => l.color.setHex(pal.light));
+    if (this.sconceWashMat) this.sconceWashMat.opacity = lp.washOn * (1 - this.dim * 0.92);
+    this._forceDimSync = true;
 
     for (const g of this.glowMats) {
       const hex = g.kind === "accent" ? pal.accent : pal.sconce;
@@ -3230,9 +3537,12 @@ export class Theater {
 
   setQuality(q) {
     this.quality = q;
+    const high = q === "high";
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === "high" ? Math.min(dpr, 2) : 1);
-    this.sconceLights.forEach((l) => { l.visible = q === "high"; });
+    this.renderer.setPixelRatio(high ? Math.min(dpr, 2) : 1);
+    this.renderer.shadowMap.enabled = high;
+    if (this.dirLight) this.dirLight.castShadow = high;
+    this.sconceLights.forEach((l) => { l.visible = high; });
     this.resize();
   }
 
@@ -3394,27 +3704,136 @@ export class Theater {
 
   setLightsOff(off) { this.dimTarget = off ? 1 : 0; }
 
-  _applyDim(dt) {
-    if (Math.abs(this.dim - this.dimTarget) < 0.002) { if (this.dim === this.dimTarget) return; this.dim = this.dimTarget; }
-    else this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-2.2 * dt));
+  /** 재생 중인 영상 프레임을 초경량 16×9 캔버스로 샘플링해 스크린 반사광·벽면 림·천장·영사기 빛줄기 색을 실시간 동기화합니다. */
+  _sampleScreenLight(dt) {
+    const ds = this._dynScr;
+    const lp = this.lightProf || LIGHTING_PROFILES.classic;
+    if (!ds) return;
+    const now = performance.now();
+    const v = this.vel;
+    const canSample = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && !v.paused && this._sampCtx);
+
+    if (now - this._sampLast > 70) {
+      this._sampLast = now;
+      let sampled = false;
+      if (canSample) {
+        try {
+          const ctx = this._sampCtx;
+          ctx.drawImage(v, 0, 0, 16, 9);
+          const data = ctx.getImageData(0, 0, 16, 9).data;
+          let lr = 0, lg = 0, lb = 0, ln = 0;
+          let cr = 0, cg = 0, cb = 0, cn = 0;
+          let rr = 0, rg = 0, rb = 0, rn = 0;
+          let tr = 0, tg = 0, tb = 0, tn = 0;
+          for (let y = 0; y < 9; y++) {
+            for (let x = 0; x < 16; x++) {
+              const i = (y * 16 + x) * 4;
+              const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+              if (x < 5) { lr += r; lg += g; lb += b; ln++; }
+              else if (x > 10) { rr += r; rg += g; rb += b; rn++; }
+              else { cr += r; cg += g; cb += b; cn++; }
+              if (y < 4) { tr += r; tg += g; tb += b; tn++; }
+            }
+          }
+          const avgCol = (r, g, b, n, target) => {
+            const nr = r / n, ng = g / n, nb = b / n;
+            // 어두운 장면에서도 색온도 정체성을 잃지 않도록 최소 채도·하한 보정
+            const lum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+            const boost = lum > 0.04 ? Math.min(2.2, 0.82 / Math.max(0.22, lum)) : 1.0;
+            target.setRGB(
+              clamp(nr * boost * 0.82 + 0.12, 0.08, 1.0),
+              clamp(ng * boost * 0.82 + 0.12, 0.08, 1.0),
+              clamp(nb * boost * 0.82 + 0.12, 0.08, 1.0),
+            );
+            return lum;
+          };
+          const lumC = avgCol(cr, cg, cb, cn, ds.tgtC);
+          const lumL = avgCol(lr, lg, lb, ln, ds.tgtL);
+          const lumR = avgCol(rr, rg, rb, rn, ds.tgtR);
+          avgCol(tr, tg, tb, tn, ds.tgtT);
+          const meanLum = (lumC * 0.5 + lumL * 0.25 + lumR * 0.25);
+          ds.tgtLum = clamp(0.28 + meanLum * 1.45, 0.28, 1.48);
+          sampled = true;
+        } catch (_) {
+          // CORS 외부 URL 영상은 기본 시네마 영사 색온도로 자연 폴백
+        }
+      }
+      if (!sampled) {
+        ds.tgtC.setHex(lp.screenC);
+        ds.tgtL.setHex(lp.screenL);
+        ds.tgtR.setHex(lp.screenR);
+        ds.tgtT.setHex(lp.screenC);
+        ds.tgtLum = this.beamOn ? (0.94 + Math.sin(now / 1150) * 0.06) : 0.72;
+      }
+    }
+
+    const k = 1 - Math.exp(-5.2 * dt);
+    ds.c.lerp(ds.tgtC, k);
+    ds.l.lerp(ds.tgtL, k);
+    ds.r.lerp(ds.tgtR, k);
+    ds.t.lerp(ds.tgtT, k);
+    ds.lum += (ds.tgtLum - ds.lum) * k;
+
     const d = this.dim, on = 1 - d;
-    this.ambient.intensity = 0.58 * on + 0.07 * d;
-    this.hemi.intensity = 0.62 * on + 0.06 * d;
-    this.dirLight.intensity = 0.42 * on + 0.03 * d;
-    this.sconceLights.forEach((l) => { l.intensity = 42 * on; });
-    if (this.sphereLights) this.sphereLights.forEach((sl) => { sl.l.intensity = sl.base * (on + 0.12 * d); });
-    this.glow.intensity = 175 * on + 130 * d;
-    if (this.glowL) this.glowL.intensity = 75 * on + 55 * d;
-    if (this.glowR) this.glowR.intensity = 75 * on + 55 * d;
+    const isSphere = !!(this.pal && this.pal.sphere);
+    const bounceMult = ds.lum;
+    this.glow.color.copy(ds.c);
+    this.glow.intensity = (lp.glowOn * on + lp.glowOff * d) * bounceMult;
+    if (this.glowL) {
+      this.glowL.color.copy(ds.l);
+      this.glowL.intensity = (lp.sideOn * on + lp.sideOff * d) * bounceMult;
+    }
+    if (this.glowR) {
+      this.glowR.color.copy(ds.r);
+      this.glowR.intensity = (lp.sideOn * on + lp.sideOff * d) * bounceMult;
+    }
+    if (this.ceilBounce) {
+      this.ceilBounce.color.copy(ds.t);
+      this.ceilBounce.intensity = (lp.ceilOn * on + lp.ceilOff * d) * bounceMult;
+    }
+    if (this.beam && this.beam.visible) {
+      this.beam.material.color.copy(ds.c);
+      this.beam.material.opacity = (0.068 + d * 0.048) * clamp(bounceMult, 0.55, 1.25) + Math.sin(now / 750) * 0.005;
+    }
+    if (isSphere && this.sphereLights) {
+      this.sphereLights.forEach((sl, idx) => {
+        const col = idx === 1 ? ds.l : (idx === 2 ? ds.r : ds.c);
+        sl.l.color.copy(col);
+        sl.l.intensity = sl.base * (on * 0.85 + d * 0.52 * bounceMult);
+      });
+    }
+  }
+
+  _applyDim(dt) {
+    const lp = this.lightProf || LIGHTING_PROFILES.classic;
+    const moving = Math.abs(this.dim - this.dimTarget) >= 0.002;
+    if (moving) {
+      this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-2.2 * dt));
+    } else if (this.dim !== this.dimTarget || this._forceDimSync) {
+      this.dim = this.dimTarget;
+    } else {
+      return;
+    }
+    this._forceDimSync = false;
+
+    const d = this.dim, on = 1 - d;
+    this.ambient.intensity = lp.ambOn * on + lp.ambOff * d;
+    this.hemi.intensity = lp.hemiOn * on + lp.hemiOff * d;
+    this.dirLight.intensity = lp.keyOn * on + lp.keyOff * d;
+    const isSphere = !!(this.pal && this.pal.sphere);
+    this.sconceLights.forEach((l) => { l.intensity = (isSphere ? 0 : lp.sconceOn) * on; });
+    if (this.sconceWashMat) {
+      this.sconceWashMat.opacity = lp.washOn * (on + 0.05 * d);
+    }
     for (const g of this.glowMats) {
       const k = on + g.low * d;
       g.m.color.copy(g.base).multiplyScalar(k);
       if (g.m.emissive) {
         g.m.emissive.copy(g.base);
-        g.m.emissiveIntensity = 1.15 * k;
+        g.m.emissiveIntensity = 1.25 * k;
       }
     }
-    this.renderer.toneMappingExposure = 1.15 * on + 0.92 * d;
+    this.renderer.toneMappingExposure = lp.expOn * on + lp.expOff * d;
   }
 
   /* ── 입력 ── */
@@ -3761,8 +4180,8 @@ export class Theater {
       }
     }
 
-    if (this.beam && this.beam.visible) this.beam.material.opacity = (0.022 + this.dim * 0.005) + Math.sin(performance.now() / 700) * 0.004;
     this._applyDim(dt);
+    this._sampleScreenLight(dt);
 
     this._broadcastMove(moving);
   }
@@ -3783,6 +4202,9 @@ export class Theater {
     if (this.tex) this.tex.dispose();
     if (this.envRT) this.envRT.dispose();
     if (this.glowSpriteTex) this.glowSpriteTex.dispose();
+    if (this.sconceWashTex) this.sconceWashTex.dispose();
+    if (this.beamTex) this.beamTex.dispose();
+    if (this.downlightTex) this.downlightTex.dispose();
     this.renderer.dispose();
   }
 }

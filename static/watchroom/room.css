@@ -506,3 +506,10 @@ body.is-pres #pCC{display:none !important}
 #screen.is-sphere #idle .mark{letter-spacing:.45em;font-size:20px;color:#9ea4b2;opacity:.85}
 #screen.is-sphere #idle .big{font-size:104px;font-weight:900;letter-spacing:.14em;color:#ffffff}
 #screen.is-sphere #idle .sm{font-size:26px;color:#9a9fa8;letter-spacing:.16em}
+
+/* 미세한 시네마 렌즈 비네팅 (주변부 대비·깊이감 강화, 중앙 시야·스크린 영향 없음) */
+#gl::after{content:""}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(ellipse at 50% 48%,rgba(0,0,0,0) 56%,rgba(0,0,0,.36) 100%);
+}
