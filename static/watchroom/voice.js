@@ -1,9 +1,9 @@
-// voice.js — 카페 라운지 실시간 보이스 대화 (WebRTC Mesh Audio)
+// voice.js — 상영관 · 라운지 실시간 보이스 대화 (WebRTC Mesh Audio)
 //
-//   · 영화관 상영관 밖 '카페 라운지'에 있을 때 이어폰·마이크로 방 사람들과 대화합니다.
+//   · 상영관과 라운지 어디서나 공간 이동 없이 보이스 버튼을 누르거나 V 키로 대화할 수 있습니다.
 //   · 연결 신호(v-join / v-leave / v-offer / v-answer / v-ice)는 서버 /act {type:"rtc"} 를 사용합니다.
-//   · 마이크를 켜지 않아도(듣기 전용) 라운지에 있는 다른 사람의 목소리를 들을 수 있고,
-//     마이크를 켜면 즉시 replaceTrack 으로 송출되어 끊김 없이 대화할 수 있습니다.
+//   · 방에 입장하면 듣기 전용으로 자동 연결되어, 다른 사람(발표자 등)이 마이크를 켜면 즉시 들리고
+//     내가 마이크를 켜면 replaceTrack 으로 끊김 없이 송출됩니다.
 
 import { Emitter } from "/watchroom/players.js";
 
@@ -12,7 +12,8 @@ export class VoiceChat extends Emitter {
     super();
     this.net = net;
     this.myUid = null;
-    this.inLounge = false;
+    this.active = false;
+    this.zone = "theater";          // "theater" | "lounge"
     this.micOn = false;
     this.deviceId = "";
     this.volume = 1.0;
@@ -22,8 +23,8 @@ export class VoiceChat extends Emitter {
     this.localAnalyser = null;
     this.localSpeaking = false;
 
-    this.loungeUids = new Set();     // 현재 카페 라운지에 있는 다른 사람들 uid
-    this.peers = new Map();          // uid → { pc, sender, audio, chain, analyser, speaking, closed }
+    this.roomUids = new Set();      // 방에 있는 다른 참여자들 uid
+    this.peers = new Map();         // uid → { pc, sender, audio, chain, analyser, speaking, distGain, closed }
     this.audioCtx = null;
 
     net.on("rtc", (m) => {
@@ -53,6 +54,18 @@ export class VoiceChat extends Emitter {
       this.audioCtx.resume().catch(() => {});
     }
     return this.audioCtx;
+  }
+
+  /** 모바일 등 자동 재생 제한 환경에서 사용자 터치 시 원격 음성 오디오를 깨웁니다. */
+  unlockAudio() {
+    if (this.audioCtx && this.audioCtx.state === "suspended") {
+      this.audioCtx.resume().catch(() => {});
+    }
+    for (const p of this.peers.values()) {
+      if (p.audio && p.audio.srcObject && p.audio.paused) {
+        p.audio.play().catch(() => {});
+      }
+    }
   }
 
   _send(to, kind, data) {
@@ -148,10 +161,8 @@ export class VoiceChat extends Emitter {
 
   async setMic(on) {
     const want = !!on;
-    if (want && !this.inLounge) {
-      throw new Error("카페 라운지에서만 마이크를 켤 수 있어요");
-    }
     if (want) {
+      if (!this.active) this.setActive(true);
       this._ensureCtx();
       await this._acquireMic(false);
       this.localTrack.enabled = true;
@@ -160,12 +171,13 @@ export class VoiceChat extends Emitter {
     } else {
       this.micOn = false;
       if (this.localTrack) this.localTrack.enabled = false;
+      await this._pushTrackToPeers();
       if (this.localSpeaking) {
         this.localSpeaking = false;
         this.emit("speaking", { uid: this.myUid, on: false });
       }
     }
-    this.net.act("voice", { zone: this.inLounge ? "lounge" : "theater", mic: this.micOn }, true);
+    this.net.act("voice", { zone: this.zone, mic: this.micOn }, true);
     this.emit("state", this.status());
     return this.micOn;
   }
@@ -174,50 +186,15 @@ export class VoiceChat extends Emitter {
     return this.setMic(!this.micOn);
   }
 
-  /** 서버 스냅샷/이벤트로 다른 사람의 구역(lounge/theater) 변경을 알립니다. */
-  syncLoungeMembers(uids) {
-    const next = new Set(uids.filter((u) => u && u !== this.myUid));
-    for (const u of [...this.loungeUids]) {
-      if (!next.has(u)) {
-        this.loungeUids.delete(u);
-        this._dropPeer(u);
-      }
-    }
-    for (const u of next) {
-      this.loungeUids.add(u);
-      if (this.inLounge && !this.peers.has(u)) this._connectPeer(u);
-    }
-    this.emit("state", this.status());
-  }
-
-  memberZone(uid, zone) {
-    if (!uid || uid === this.myUid) return;
-    if (zone === "lounge") {
-      this.loungeUids.add(uid);
-      if (this.inLounge && !this.peers.has(uid)) this._connectPeer(uid);
-    } else {
-      this.loungeUids.delete(uid);
-      this._dropPeer(uid);
-    }
-    this.emit("state", this.status());
-  }
-
-  memberLeft(uid) {
-    this.loungeUids.delete(uid);
-    this._dropPeer(uid);
-    this.emit("state", this.status());
-  }
-
-  /** 카페 라운지 입장(true) / 상영관 복귀(false) */
-  setInLounge(on) {
+  /** 방 전체 보이스 채널 활성화/비활성화 */
+  setActive(on) {
     const next = !!on;
-    if (next === this.inLounge) return;
-    this.inLounge = next;
+    if (next === this.active) return;
+    this.active = next;
     if (next) {
       this._ensureCtx();
-      this.net.act("voice", { zone: "lounge", mic: this.micOn }, true);
-      for (const uid of this.loungeUids) {
-        this._connectPeer(uid);
+      for (const uid of this.roomUids) {
+        if (!this.peers.has(uid)) this._connectPeer(uid);
       }
     } else {
       this.micOn = false;
@@ -226,14 +203,64 @@ export class VoiceChat extends Emitter {
         this._send(uid, "v-leave");
         this._dropPeer(uid);
       }
-      this.net.act("voice", { zone: "theater", mic: false }, true);
     }
     this.emit("state", this.status());
   }
 
-  /** 거리에 따라 라운지 안 상대 음량을 자연스럽게(0.55~1.0) 조절합니다. */
+  /** 현재 구역 갱신 (상영관 ↔ 라운지 이동 시에도 보이스·마이크 유지) */
+  setZone(z) {
+    const next = z === "lounge" ? "lounge" : "theater";
+    this.zone = next;
+    if (next === "theater") {
+      // 상영관에서는 발표·대화 목소리가 모든 좌석에서 또렷하게 들리도록 원음량 복원
+      for (const p of this.peers.values()) {
+        p.distGain = 1;
+        if (p.audio) p.audio.volume = this.volume;
+      }
+    }
+    if (this.active) {
+      this.net.act("voice", { zone: this.zone, mic: this.micOn }, true);
+    }
+    this.emit("state", this.status());
+  }
+
+  /** 방 전체 참여자 목록 동기화 */
+  syncMembers(uids) {
+    const next = new Set((uids || []).filter((u) => u && u !== this.myUid));
+    for (const u of [...this.roomUids]) {
+      if (!next.has(u)) {
+        this.roomUids.delete(u);
+        this._dropPeer(u);
+      }
+    }
+    for (const u of next) {
+      this.roomUids.add(u);
+      if (this.active && !this.peers.has(u)) this._connectPeer(u);
+    }
+    this.emit("state", this.status());
+  }
+
+  memberJoined(uid) {
+    if (!uid || uid === this.myUid) return;
+    this.roomUids.add(uid);
+    if (this.active && !this.peers.has(uid)) this._connectPeer(uid);
+    this.emit("state", this.status());
+  }
+
+  memberLeft(uid) {
+    this.roomUids.delete(uid);
+    this._dropPeer(uid);
+    this.emit("state", this.status());
+  }
+
+  // 기존 호출 호환용 별칭
+  syncLoungeMembers(uids) { this.syncMembers(uids); }
+  setInLounge(on) { this.setZone(on ? "lounge" : "theater"); }
+  memberZone() {}
+
+  /** 라운지에서는 거리에 따라 상대 음량을 자연스럽게(0.55~1.0) 조절합니다. */
   updateSpatial(myPos, avatars) {
-    if (!this.inLounge || !myPos) return;
+    if (!this.active || this.zone !== "lounge" || !myPos) return;
     for (const [uid, p] of this.peers) {
       if (!p.audio) continue;
       const a = avatars.get(uid);
@@ -247,9 +274,11 @@ export class VoiceChat extends Emitter {
 
   status() {
     return {
-      inLounge: this.inLounge,
+      active: this.active,
+      inLounge: this.zone === "lounge",
+      zone: this.zone,
       micOn: this.micOn,
-      peers: this.loungeUids.size,
+      peers: this.roomUids.size,
       connected: [...this.peers.values()].filter((p) => p.pc && p.pc.connectionState === "connected").length,
     };
   }
@@ -262,7 +291,7 @@ export class VoiceChat extends Emitter {
   async _createPeer(uid) {
     this._dropPeer(uid);
     const ice = await this.net.iceServers();
-    if (!this.inLounge) return null;
+    if (!this.active) return null;
 
     const pc = new RTCPeerConnection({ iceServers: ice });
     const tr = pc.addTransceiver("audio", { direction: "sendrecv" });
@@ -293,8 +322,8 @@ export class VoiceChat extends Emitter {
       if (peer.closed) return;
       if (pc.connectionState === "failed") {
         this._dropPeer(uid);
-        if (this.inLounge && this.loungeUids.has(uid)) {
-          setTimeout(() => { if (this.inLounge && this.loungeUids.has(uid)) this._connectPeer(uid); }, 2500);
+        if (this.active && this.roomUids.has(uid)) {
+          setTimeout(() => { if (this.active && this.roomUids.has(uid)) this._connectPeer(uid); }, 2500);
         }
       }
       this.emit("state", this.status());
@@ -316,7 +345,7 @@ export class VoiceChat extends Emitter {
   }
 
   async _connectPeer(uid) {
-    if (!this.inLounge || !uid || uid === this.myUid) return;
+    if (!this.active || !uid || uid === this.myUid) return;
     if (this._shouldOffer(uid)) {
       const peer = await this._createPeer(uid);
       if (!peer || peer.closed) return;
@@ -327,7 +356,6 @@ export class VoiceChat extends Emitter {
         this._send(uid, "v-offer", { type: "offer", sdp: peer.pc.localDescription.sdp });
       }).catch((e) => console.warn("voice offer", e));
     } else {
-      // 상대(작은 uid)가 offer 를 보내도록 알림
       this._send(uid, "v-join");
     }
   }
@@ -342,8 +370,8 @@ export class VoiceChat extends Emitter {
       return;
     }
 
-    if (!this.inLounge) return;
-    this.loungeUids.add(uid);
+    if (!this.active) return;
+    this.roomUids.add(uid);
 
     if (m.kind === "v-join") {
       if (this._shouldOffer(uid)) {
@@ -393,7 +421,7 @@ export class VoiceChat extends Emitter {
   }
 
   _pollSpeaking() {
-    if (!this.inLounge) return;
+    if (!this.active) return;
     const measure = (an, buf) => {
       an.getByteTimeDomainData(buf);
       let sum = 0;
@@ -423,7 +451,7 @@ export class VoiceChat extends Emitter {
 
   dispose() {
     clearInterval(this._meterTimer);
-    this.setInLounge(false);
+    this.setActive(false);
     if (this.audioCtx) { try { this.audioCtx.close(); } catch (e) {} this.audioCtx = null; }
   }
 }

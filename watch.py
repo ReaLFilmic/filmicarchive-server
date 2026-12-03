@@ -1261,8 +1261,6 @@ def _a_voice(room, m, b):
         m.zone = b["zone"]
     if "mic" in b:
         m.mic = bool(b.get("mic"))
-    if m.zone != "lounge":
-        m.mic = False
     _broadcast(room, "voice", {"uid": m.uid, "zone": m.zone, "mic": m.mic})
     return jsonify({"ok": True})
 

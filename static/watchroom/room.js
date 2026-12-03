@@ -571,11 +571,12 @@ function paintPeople() {
     if (m.uid === S.host) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방장"; li.appendChild(t); }
     if (m.seat >= 0) {
       const s = document.createElement("span"); s.className = "seat"; const p = seatPose(m.seat);
-      s.textContent = p.zone === "lounge" ? (p.row === 0 ? "라운지 롱 테이블" : `라운지 ${p.row}번 테이블`) : `${p.row + 1}줄 ${p.col + 1}번`;
+      const seatTxt = p.zone === "lounge" ? (p.row === 0 ? "라운지 롱 테이블" : `라운지 ${p.row}번 테이블`) : `${p.row + 1}줄 ${p.col + 1}번`;
+      s.textContent = m.mic ? `${seatTxt} · 마이크 켜짐` : seatTxt;
       li.appendChild(s);
-    } else if (m.zone === "lounge") {
+    } else if (m.zone === "lounge" || m.mic) {
       const s = document.createElement("span"); s.className = "seat";
-      s.textContent = m.mic ? "라운지 · 마이크 켜짐" : "라운지";
+      s.textContent = m.zone === "lounge" ? (m.mic ? "라운지 · 마이크 켜짐" : "라운지") : "상영관 · 마이크 켜짐";
       li.appendChild(s);
     }
     if (isHost() && S.me && m.uid !== S.me.uid) {
@@ -1597,27 +1598,31 @@ const speakingUids = new Set();
 function paintVoiceUi() {
   const inLounge = !!(theater && theater.zone === "lounge");
   const st = voice.status();
+  const anyMicOn = st.micOn || [...S.members.values()].some((m) => m && m.mic);
   const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
   if (bz) {
     bz.textContent = inLounge ? "상영관으로" : "라운지";
     bz.classList.toggle("in-lounge", inLounge);
   }
   if (bv) {
-    bv.classList.toggle("on", inLounge && st.micOn);
-    bv.textContent = inLounge ? (st.micOn ? "마이크 켜짐" : "마이크 꺼짐") : "보이스";
+    bv.classList.toggle("on", st.micOn);
+    bv.textContent = st.micOn ? "마이크 켜짐" : "보이스";
+    bv.title = st.micOn ? "마이크 끄기 (V)" : "보이스 마이크 켜기 (V) — 상영관·라운지 어디서나 가능";
   }
-  if (vb) vb.hidden = !inLounge;
+  if (vb) vb.hidden = !(inLounge || anyMicOn || speakingUids.size > 0);
   if (vm) {
     vm.classList.toggle("on", st.micOn);
     vm.textContent = st.micOn ? "음소거 (V)" : "마이크 켜기 (V)";
   }
   const dot = $("voiceDot");
-  if (dot) dot.classList.toggle("live", st.micOn || st.peers > 0);
+  if (dot) dot.classList.toggle("live", anyMicOn || speakingUids.size > 0);
   const vt = $("voiceText");
   if (vt) {
-    vt.textContent = st.peers > 0
-      ? `재즈 라운지 보이스 · ${st.peers + 1}명 참여 중`
-      : "재즈 라운지 보이스 · 혼자 있음 (친구가 나오면 대화 가능)";
+    const place = inLounge ? "라운지 보이스" : "상영관 보이스";
+    const total = Math.max(1, S.members.size);
+    vt.textContent = st.micOn
+      ? `${place} · 마이크 켜짐 (${total}명)`
+      : (anyMicOn ? `${place} · 대화 듣는 중 (${total}명)` : `${place} · ${total}명 참여 중`);
   }
   const sp = $("voiceSpeakers");
   if (sp) {
@@ -1641,17 +1646,17 @@ async function toggleZone() {
 
 async function toggleVoiceMic() {
   if (!theater || !S.joined) return;
-  if (theater.zone !== "lounge") {
-    toast("라운지로 이동해서 보이스를 켜 볼게요", 2200);
-    await toggleZone();
-  }
   try {
+    voice.unlockAudio();
     const on = await voice.toggleMic();
+    const meM = S.me && S.members.get(S.me.uid);
+    if (meM) meM.mic = on;
     refreshMicList();
-    toast(on ? "마이크가 켜졌어요 (이어폰·마이크로 대화하세요)" : "마이크를 껐어요");
+    toast(on ? "마이크가 켜졌어요 (V 키로 끌 수 있어요)" : "마이크를 껐어요");
   } catch (e) {
     toast(e.message || "마이크 권한을 허용해 주세요", 4500);
   }
+  paintPeople();
   paintVoiceUi();
 }
 
@@ -1762,8 +1767,8 @@ function paintHint(hoverSeat = -1) {
       : "라운지 · V 마이크 켜기/끄기 · 라운지 의자를 눌러 앉기 · 문으로 돌아가면 상영관";
     return;
   }
-  if (seated) { $("hint").textContent = "드래그로 둘러보기 · 더블클릭 FPS 시야 · F 화면 맞추기 · E 일어나기"; return; }
-  $("hint").textContent = "WASD 이동 · Space 점프 · 뒤쪽 출입문(라운지) · 빈 좌석 눌러 앉기";
+  if (seated) { $("hint").textContent = "드래그로 둘러보기 · F 화면 맞추기 · V 마이크 · E 일어나기"; return; }
+  $("hint").textContent = "WASD 이동 · Space 점프 · V 마이크 · 빈 좌석 눌러 앉기";
 }
 
 /* ── 키보드 ── */
@@ -1779,7 +1784,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "h") document.body.classList.toggle("immersive");
   else if (e.code === "Space" || k === " ") { e.preventDefault(); if (a && a.tagName === "BUTTON") a.blur(); theater && theater.jump(); }
   else if (k === "c") { triggerCrowdCheer(); }
-  else if (k === "v") { if (theater && theater.zone === "lounge") toggleVoiceMic(); else toast("라운지로 나가면 V 키로 마이크를 켤 수 있어요"); }
+  else if (k === "v") { toggleVoiceMic(); }
   else if (k === "[" ) shiftSub(-0.5);
   else if (k === "]" ) shiftSub(0.5);
   else if (isPres() && canControl()) {
@@ -1804,6 +1809,7 @@ function wake() {
   }, 4500);
 }
 ["pointermove", "pointerdown", "keydown", "touchstart"].forEach((n) => window.addEventListener(n, wake, { passive: true }));
+["pointerdown", "touchstart"].forEach((n) => window.addEventListener(n, () => voice.unlockAudio(), { passive: true }));
 
 /* ── 서버 이벤트 ── */
 function addMember(m) {
@@ -1821,7 +1827,9 @@ function loadSnapshot(snap) {
   snap.members.forEach((m) => { if (m.seat >= 0) seatMap[m.seat] = m.uid; });
   theater && theater.setOccupancy(seatMap);
   voice.setMyUid(S.me && S.me.uid);
-  voice.syncLoungeMembers(snap.members.filter((m) => m.zone === "lounge").map((m) => m.uid));
+  voice.setZone(theater ? theater.zone : "theater");
+  voice.setActive(true);
+  voice.syncMembers(snap.members.map((m) => m.uid));
   paintRoomBar(); paintPeople(); updatePlayerUi(); paintVoiceUi();
 }
 
@@ -1831,17 +1839,16 @@ net.on("move", (d) => {
   const m = S.members.get(d.uid);
   if (m && d.z !== undefined) {
     const nextZ = d.z > 28.8 ? "lounge" : "theater";
-    if (m.zone !== nextZ) { m.zone = nextZ; voice.memberZone(d.uid, nextZ); paintPeople(); }
+    if (m.zone !== nextZ) { m.zone = nextZ; paintPeople(); }
   }
 });
 net.on("voice", (d) => {
   const m = S.members.get(d.uid);
   if (m) { m.zone = d.zone || m.zone; m.mic = !!d.mic; }
-  if (d.uid !== (S.me && S.me.uid)) voice.memberZone(d.uid, d.zone);
   paintPeople(); paintVoiceUi();
 });
 net.on("jump", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.jump(); });
-net.on("join", (m) => { addMember(m); paintRoomBar(); chatLine("", `${m.name} 님이 입장했어요`, true); });
+net.on("join", (m) => { addMember(m); voice.memberJoined(m.uid); paintRoomBar(); paintVoiceUi(); chatLine("", `${m.name} 님이 입장했어요`, true); });
 net.on("leave", (d) => {
   const m = S.members.get(d.uid);
   S.members.delete(d.uid);
@@ -2051,12 +2058,12 @@ function theaterWire() {
     theater.on("hover", (seat) => paintHint(seat));
     theater.on("interact", () => { if (S.joined) doInteract(); });
     theater.on("zone", (z) => {
-      voice.setInLounge(z === "lounge");
+      voice.setZone(z);
       applyVolume();
       paintHint();
       paintVoiceUi();
-      if (z === "lounge") toast("라운지에 나왔어요 — 보이스 대화 가능 · 영화 소리 잠시 음소거", 3200);
-      else toast("상영관으로 돌아왔어요 — 보이스 해제 · 영화 소리 복구", 2400);
+      if (z === "lounge") toast("라운지에 나왔어요 — 영화 소리 잠시 음소거", 2400);
+      else toast("상영관으로 돌아왔어요 — 영화 소리 복구", 2200);
     });
     theater.on("fpslook", (on) => {
       document.body.classList.toggle("fps-look", on);
