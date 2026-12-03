@@ -989,15 +989,28 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-mode="light"] .md-card h3{color:#27272a}
 
   .md-stars-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .md-stars{display:inline-flex;gap:4px}
-  .md-star{
-    position:relative;width:36px;height:36px;border:0;background:none;padding:0;cursor:pointer;
-    font-size:28px;line-height:36px;color:#333338;display:inline-flex;align-items:center;justify-content:center;
+  .md-stars{
+    --md-st-fill:#F2F2F2; --md-st-empty:#333338;
+    display:inline-flex;align-items:center;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;
   }
-  .md-star.full{color:#ff2f6e}
-  .md-star.half{color:#ff2f6e;opacity:.62}
-  .md-score-txt{font-size:14px;font-weight:700;color:#ff2f6e;font-variant-numeric:tabular-nums}
+  html[data-mode="light"] .md-stars{--md-st-fill:#141416; --md-st-empty:#D4D4DC}
+  .md-st{
+    position:relative;width:38px;height:38px;border:0;background:none;padding:0;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:transform .13s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent;
+  }
+  .md-st svg{width:34px;height:34px;display:block;pointer-events:none}
+  .md-st .half{position:absolute;left:0;top:0;width:50%;height:100%;cursor:pointer}
+  .md-stars[data-hover] .md-st{transform:scale(1.07)}
+  .md-stars[data-hover] .md-st[data-cur="1"]{transform:scale(1.16)}
+  @media (prefers-reduced-motion: reduce){
+    .md-st,.md-stars[data-hover] .md-st,.md-stars[data-hover] .md-st[data-cur="1"]{transition:none;transform:none}
+  }
+  .md-score-txt{font-size:14px;font-weight:700;color:#F2F2F2;font-variant-numeric:tabular-nums;min-width:52px}
+  html[data-mode="light"] .md-score-txt{color:#141416}
+  .md-score-txt.dim{color:#8e8e98;font-weight:500}
   .md-clear-btn{border:1px solid rgba(255,255,255,.15);background:none;color:#9b9ba6;font-size:11.5px;padding:4px 9px;border-radius:6px;cursor:pointer}
+  html[data-mode="light"] .md-clear-btn{border-color:#d4d4d8;color:#666670}
 
   .md-status-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
   .md-stbtn{
@@ -3110,14 +3123,15 @@ window.addEventListener("message", function (e) {
   .it .meta{font-size:12px;color:var(--dim);margin:1px 0 8px}
   .it .meta em{font-style:normal;color:var(--mut)}
 
-  .stars{display:flex;gap:2px;align-items:center}
+  .stars{display:flex;gap:2px;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
   .st{position:relative;width:32px;height:32px;border:0;background:none;padding:0;
-    cursor:pointer;flex:none}
-  .st svg{width:30px;height:30px;display:block}
+    cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+  .st svg{width:30px;height:30px;display:block;pointer-events:none}
   .st .half{position:absolute;left:0;top:0;width:50%;height:100%;cursor:pointer}
   /* 미리보기 중에는 별을 살짝 키워, 지금 고르는 중임을 알립니다. */
-  .st{transition:transform .12s}
+  .st{transition:transform .13s cubic-bezier(.2,.8,.2,1)}
   .stars[data-hover] .st{transform:scale(1.07)}
+  .stars[data-hover] .st[data-cur="1"]{transform:scale(1.16)}
   @media (prefers-reduced-motion: reduce){ .stars[data-hover] .st{transform:none} }
   .clr{margin-left:8px;font-size:11.5px;color:var(--dim);background:none;border:0;
     cursor:pointer;padding:4px 6px}
@@ -3897,37 +3911,57 @@ window.addEventListener("message", function (e) {
   /* ── 마우스를 올리면 별이 따라옵니다 ──
      실제로 점수를 매기지 않고 그림만 바꿔 미리 보여 줍니다.
      별 색은 SVG 그라디언트의 두 stop 위치로 정해지므로 그 값만 옮깁니다. */
-  function paintStars(row, value) {
+  var touchRow = null, touchVal = null, touchTid = 0, touchBlockUntil = 0;
+
+  function paintStars(row, value, hoverMode) {
     var stars = row.querySelectorAll(".st");
+    var activeIdx = hoverMode && value > 0 ? Math.min(4, Math.max(0, Math.ceil(value) - 1)) : -1;
     for (var i = 0; i < stars.length; i++) {
       var fill = value >= i + 1 ? 100 : (value >= i + 0.5 ? 50 : 0);
       var stops = stars[i].querySelectorAll("stop");
-      if (stops.length < 2) continue;
-      stops[0].setAttribute("offset", fill + "%");
-      stops[1].setAttribute("offset", fill + "%");
+      if (stops.length >= 2) {
+        stops[0].setAttribute("offset", fill + "%");
+        stops[1].setAttribute("offset", fill + "%");
+      }
+      if (i === activeIdx) stars[i].setAttribute("data-cur", "1");
+      else stars[i].removeAttribute("data-cur");
     }
+    var mEl = row.querySelector(".mine");
+    if (mEl) mEl.textContent = value > 0 ? value.toFixed(1) : "";
+  }
+
+  function rowValFromX(row, clientX) {
+    var stars = row.querySelectorAll(".st");
+    if (!stars.length) return 0;
+    var first = stars[0].getBoundingClientRect();
+    var last = stars[stars.length - 1].getBoundingClientRect();
+    var w = last.right - first.left;
+    if (w <= 0) return 0;
+    var rel = (clientX - first.left) / w;
+    if (rel <= 0.02) return 0;
+    var raw = Math.ceil(Math.min(1, Math.max(0.05, rel)) * 10) / 2;
+    return Math.max(0.5, Math.min(5, raw));
   }
 
   /* 저장된 점수로 되돌립니다. */
   function restoreStars(row) {
     var any = row.querySelector("[data-r]");
     if (!any) return;
-    paintStars(row, mine(parseInt(any.dataset.r, 10)));
+    paintStars(row, mine(parseInt(any.dataset.r, 10)), false);
   }
 
   /* 별 위를 지날 때. .half 위면 그 별의 0.5점, 아니면 1점입니다. */
   $("list").addEventListener("mousemove", function (e) {
+    if (Date.now() < touchBlockUntil) return;
     var hit = e.target.closest && e.target.closest("[data-v]");
     if (!hit) return;
     var row = hit.closest(".stars");
     if (!row) return;
     row.dataset.hover = "1";
-    paintStars(row, parseFloat(hit.dataset.v));
+    paintStars(row, parseFloat(hit.dataset.v), true);
   });
 
-  /* 별 줄을 벗어나면 원래 점수로 되돌립니다.
-     mouseout 은 별과 별 사이를 오갈 때도 터지므로,
-     정말 줄 밖으로 나갔는지 relatedTarget 으로 확인합니다. */
+  /* 별 줄을 벗어나면 원래 점수로 되돌립니다. */
   $("list").addEventListener("mouseout", function (e) {
     var row = e.target.closest && e.target.closest(".stars");
     if (!row) return;
@@ -3936,19 +3970,60 @@ window.addEventListener("message", function (e) {
     restoreStars(row);
   });
 
-  /* 손가락으로 쓰는 화면에서는 미리보기가 남지 않게 합니다. */
+  /* 모바일 터치 슬라이드 — 손가락으로 좌우로 훑으면 0.5점 단위로 별이 커지며 채워집니다. */
   $("list").addEventListener("touchstart", function (e) {
-    var row = e.target.closest && e.target.closest(".stars");
-    if (row) delete row.dataset.hover;
+    var st = e.target.closest && e.target.closest(".st");
+    if (!st || !e.touches || !e.touches.length) return;
+    var row = st.closest(".stars");
+    if (!row) return;
+    touchBlockUntil = Date.now() + 700;
+    touchRow = row;
+    touchTid = parseInt(st.dataset.r, 10);
+    row.dataset.hover = "1";
+    touchVal = rowValFromX(row, e.touches[0].clientX);
+    paintStars(row, touchVal, true);
   }, { passive: true });
+
+  $("list").addEventListener("touchmove", function (e) {
+    if (!touchRow || !e.touches || !e.touches.length) return;
+    e.preventDefault();
+    touchBlockUntil = Date.now() + 700;
+    touchVal = rowValFromX(touchRow, e.touches[0].clientX);
+    paintStars(touchRow, touchVal, true);
+  }, { passive: false });
+
+  $("list").addEventListener("touchend", function () {
+    if (!touchRow) return;
+    touchBlockUntil = Date.now() + 700;
+    var row = touchRow, tid = touchTid, v = touchVal;
+    touchRow = null; touchVal = null; touchTid = 0;
+    delete row.dataset.hover;
+    if (tid && v !== null) {
+      var curSc = mine(tid);
+      rate(tid, curSc === v ? 0 : v);
+    } else {
+      restoreStars(row);
+    }
+  });
+
+  $("list").addEventListener("touchcancel", function () {
+    if (!touchRow) return;
+    var row = touchRow;
+    touchRow = null; touchVal = null; touchTid = 0;
+    delete row.dataset.hover;
+    restoreStars(row);
+  });
 
   $("list").addEventListener("click", function (e) {
     var st = e.target.closest && e.target.closest("[data-r]");
     if (st) {
       e.preventDefault();
+      if (Date.now() < touchBlockUntil && !st.classList.contains("clr")) return;
       var srow = st.closest(".stars");
       if (srow) delete srow.dataset.hover;
-      rate(parseInt(st.dataset.r, 10), parseFloat(st.dataset.v));
+      var tid = parseInt(st.dataset.r, 10);
+      var val = parseFloat(st.dataset.v);
+      rate(tid, (val > 0 && mine(tid) === val) ? 0 : val);
       return;
     }
     /* 제목이나 표지를 누르면 기록 화면으로 넘어갑니다.
@@ -24846,8 +24921,18 @@ function film(id) { return FILM_BY_ID[id]; }
 
         var metaParts = [en && en !== title ? en : "", year ? year + "년" : "", rt ? rt + "분" : "", genres].filter(Boolean);
         var starsHtml = [1, 2, 3, 4, 5].map(function (n) {
-          var cls = sc >= n ? "md-star full" : (sc >= n - 0.5 ? "md-star half" : "md-star");
-          return '<button type="button" class="' + cls + '" data-mdstar="' + n + '" aria-label="' + n + '점">★</button>';
+          var fill = sc >= n ? 100 : (sc >= n - 0.5 ? 50 : 0);
+          var gid = "mdsg" + seq + "_" + n;
+          return '<button type="button" class="md-st" data-v="' + n + '" aria-label="' + n + '점">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+              '<defs><linearGradient id="' + gid + '">' +
+                '<stop offset="' + fill + '%" stop-color="var(--md-st-fill)"/>' +
+                '<stop offset="' + fill + '%" stop-color="var(--md-st-empty)"/>' +
+              '</linearGradient></defs>' +
+              '<path fill="url(#' + gid + ')" d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.4 6.2 20.4l1.1-6.4L2.6 9.4l6.5-.9z"/>' +
+            '</svg>' +
+            '<span class="half" data-v="' + (n - 0.5) + '"></span>' +
+          '</button>';
         }).join("");
 
         var statuses = [["wish", "보고싶어요"], ["watching", "보는 중"], ["done", "봤어요"]];
@@ -24943,7 +25028,7 @@ function film(id) { return FILM_BY_ID[id]; }
               '<h3>내 평가 · 관람 상태</h3>' +
               '<div class="md-stars-row">' +
                 '<div class="md-stars" id="mdStars">' + starsHtml + '</div>' +
-                '<span class="md-score-txt">' + (sc ? "★ " + sc.toFixed(1) : "평가 전") + '</span>' +
+                '<span class="md-score-txt' + (sc ? '' : ' dim') + '" id="mdScoreTxt">' + (sc ? "★ " + sc.toFixed(1) : "평가 전") + '</span>' +
                 (sc ? '<button type="button" class="md-clear-btn" id="mdClearScore">지우기</button>' : '') +
               '</div>' +
               '<div class="md-status-row">' + stHtml + '</div>' +
@@ -25011,17 +25096,113 @@ function film(id) { return FILM_BY_ID[id]; }
         });
 
         var starsBox = document.getElementById("mdStars");
-        if (starsBox) starsBox.onclick = function (e) {
-          var b = e.target.closest && e.target.closest("[data-mdstar]");
-          if (!b) return;
-          if (!APP.requireLogin("별점 평가")) return;
-          var n = parseInt(b.getAttribute("data-mdstar"), 10);
-          var nextScore = (sc === n) ? (n - 0.5) : n;
-          ensureLibFilm().then(function (f) {
-            APP.setScore(f.id, nextScore);
-            paint(info);
-          }).catch(function () {});
-        };
+        if (starsBox) (function bindMdStars(box, savedScore) {
+          var scoreTxt = document.getElementById("mdScoreTxt");
+          var touchVal = null, touchBlockUntil = 0;
+
+          function paintVal(val, hoverMode) {
+            var sts = box.querySelectorAll(".md-st");
+            var activeIdx = hoverMode && val > 0 ? Math.min(4, Math.max(0, Math.ceil(val) - 1)) : -1;
+            for (var i = 0; i < sts.length; i++) {
+              var fill = val >= i + 1 ? 100 : (val >= i + 0.5 ? 50 : 0);
+              var stops = sts[i].querySelectorAll("stop");
+              if (stops.length >= 2) {
+                stops[0].setAttribute("offset", fill + "%");
+                stops[1].setAttribute("offset", fill + "%");
+              }
+              if (i === activeIdx) sts[i].setAttribute("data-cur", "1");
+              else sts[i].removeAttribute("data-cur");
+            }
+            if (scoreTxt) {
+              if (val > 0) {
+                scoreTxt.textContent = "★ " + val.toFixed(1);
+                scoreTxt.classList.remove("dim");
+              } else {
+                scoreTxt.textContent = "평가 전";
+                scoreTxt.classList.add("dim");
+              }
+            }
+          }
+
+          function valFromClientX(clientX) {
+            var r = box.getBoundingClientRect();
+            if (!r.width) return savedScore;
+            var rel = (clientX - r.left) / r.width;
+            if (rel <= 0.02) return 0;
+            var raw = Math.ceil(Math.min(1, Math.max(0.05, rel)) * 10) / 2;
+            return Math.max(0.5, Math.min(5, raw));
+          }
+
+          function commitScore(picked) {
+            if (!APP.requireLogin("별점 평가")) {
+              delete box.dataset.hover;
+              paintVal(savedScore, false);
+              return;
+            }
+            var nextScore = (savedScore === picked) ? 0 : picked;
+            delete box.dataset.hover;
+            paintVal(nextScore, false);
+            ensureLibFilm().then(function (f) {
+              APP.setScore(f.id, nextScore);
+              paint(info);
+            }).catch(function () {
+              paintVal(savedScore, false);
+            });
+          }
+
+          box.addEventListener("mousemove", function (e) {
+            if (Date.now() < touchBlockUntil) return;
+            var hit = e.target.closest && e.target.closest("[data-v]");
+            if (!hit) return;
+            box.dataset.hover = "1";
+            paintVal(parseFloat(hit.getAttribute("data-v")), true);
+          });
+
+          box.addEventListener("mouseout", function (e) {
+            if (e.relatedTarget && box.contains(e.relatedTarget)) return;
+            delete box.dataset.hover;
+            paintVal(savedScore, false);
+          });
+
+          box.addEventListener("touchstart", function (e) {
+            if (!e.touches || !e.touches.length) return;
+            touchBlockUntil = Date.now() + 700;
+            box.dataset.hover = "1";
+            touchVal = valFromClientX(e.touches[0].clientX);
+            paintVal(touchVal, true);
+          }, { passive: true });
+
+          box.addEventListener("touchmove", function (e) {
+            if (!e.touches || !e.touches.length) return;
+            e.preventDefault();
+            touchBlockUntil = Date.now() + 700;
+            box.dataset.hover = "1";
+            touchVal = valFromClientX(e.touches[0].clientX);
+            paintVal(touchVal, true);
+          }, { passive: false });
+
+          box.addEventListener("touchend", function () {
+            touchBlockUntil = Date.now() + 700;
+            if (touchVal === null) return;
+            var v = touchVal;
+            touchVal = null;
+            commitScore(v);
+          });
+
+          box.addEventListener("touchcancel", function () {
+            touchVal = null;
+            delete box.dataset.hover;
+            paintVal(savedScore, false);
+          });
+
+          box.addEventListener("click", function (e) {
+            if (Date.now() < touchBlockUntil) return;
+            var hit = e.target.closest && e.target.closest("[data-v]");
+            if (!hit) return;
+            e.preventDefault();
+            commitScore(parseFloat(hit.getAttribute("data-v")));
+          });
+        })(starsBox, sc);
 
         var clr = document.getElementById("mdClearScore");
         if (clr) clr.onclick = function () {
