@@ -38,9 +38,10 @@ google = oauth.register(
 
 @app.route("/")
 def home():
-    # 웹사이트를 서버가 직접 내보냅니다. 같은 주소에서 나오므로
-    # 쿠키가 자동으로 붙고 CORS 를 신경 쓸 일이 없습니다.
-    return app.send_static_file("index.html")
+    # 웹사이트를 서버가 직접 내보냅니다. 배포 직후 구버전 캐시가 남지 않게 no-cache 헤더를 붙입니다.
+    resp = app.send_static_file("index.html")
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return resp
 
 
 @app.route("/healthz")
