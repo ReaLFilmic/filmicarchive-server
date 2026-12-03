@@ -39,6 +39,10 @@ const S = {
   ccOn: true,
   ytCC: store.get("wr_ytcc", "1") !== "0",          // 유튜브 자체 자막
   lightsOff: store.get("wr_lights", "0") === "1",    // 재생 중 극장 불 끄기
+  uiLocked: false,                                   // 화면 모든 버튼 완전 잠금
+  fileOpenMode: store.get("wr_file_mode", "broadcast") === "local" ? "local" : "broadcast",
+  localSolo: null,                                   // 개인 4K 파일 재생 { file, name, size, width, height, is4k, rate }
+  roomMediaCache: null,                              // 개인 재생 중 방의 최신 송출 상태 임시 보관
   joined: false,
   roomClosed: false,
   endedSent: false,
@@ -174,11 +178,24 @@ function idle(title, sub) {
   p.on("ready", () => {
     if (p !== player) return;
     screenEl.classList.add("playing");
+    if (S.localSolo && p === vp) {
+      const v = $("vid");
+      S.localSolo.width = v.videoWidth || S.localSolo.width;
+      S.localSolo.height = v.videoHeight || S.localSolo.height;
+      S.localSolo.is4k = S.localSolo.width >= 3840 || S.localSolo.height >= 2160;
+      if (theater) theater.set4kMode(S.localSolo.is4k || S.localSolo.width >= 2560);
+      vp.setRate(S.localSolo.rate || 1);
+      paintRoomBar();
+      updatePlayerUi();
+      return;
+    }
     engine.tick();
     updatePlayerUi();
   });
   p.on("ended", () => {
-    if (p !== player || S.endedSent) return;
+    if (p !== player) return;
+    if (S.localSolo) { updatePlayerUi(); return; }
+    if (S.endedSent) return;
     S.endedSent = true;
     net.act("ended", { pos: p.duration() }, true);
   });
@@ -203,6 +220,12 @@ function needGesture() {
 
 /* ── 영상 적용 ── */
 async function applyMedia(media, play) {
+  S.roomMediaCache = { media, play: play || S.play };
+  if (S.localSolo) {
+    S.media = media;
+    S.play = play || S.play;
+    return;
+  }
   S.endedSent = false;
   S.media = media;
   S.play = play || S.play;
@@ -427,9 +450,90 @@ async function openFileAsNew(file) {
   }
   S.localFile = { file, v: null };
   syncMkvProbe();
+  clearLocalSoloState();
   const r = await net.act("load", { kind: "file", name: file.name, size: file.size, duration: ok === "timeout" ? 0 : ok.dur });
   if (r.ok) $("openDlg").close();
 }
+
+function formatResTag(w, h) {
+  if (!(w > 0 && h > 0)) return "원본";
+  if (w >= 3840 || h >= 2160) return `4K UHD (${w}×${h})`;
+  if (w >= 2560 || h >= 1440) return `QHD (${w}×${h})`;
+  if (w >= 1920 || h >= 1080) return `1080p (${w}×${h})`;
+  return `${w}×${h}`;
+}
+
+function clearLocalSoloState() {
+  if (!S.localSolo) return;
+  S.localSolo = null;
+  if (theater) theater.set4kMode(false);
+  paintFileModeUi();
+}
+
+/* 개인 파일 재생 (송출·캡처 없이 내 기기 하드웨어 디코더로 최대 4K UHD 재생) */
+async function openPersonalLocalFile(file) {
+  $("fileErr").textContent = "";
+  const probe = document.createElement("video");
+  const url = URL.createObjectURL(file);
+  const ok = await new Promise((res) => {
+    const t = setTimeout(() => res("timeout"), 8000);
+    probe.onloadedmetadata = () => { clearTimeout(t); res({ dur: probe.duration, w: probe.videoWidth, h: probe.videoHeight }); };
+    probe.onerror = () => { clearTimeout(t); res(null); };
+    probe.preload = "metadata";
+    probe.src = url;
+  });
+  URL.revokeObjectURL(url);
+  if (!ok) {
+    $("fileErr").textContent = "이 브라우저가 이 4K/영상 파일의 코덱을 열지 못해요. Chrome · Edge 최신 버전을 사용하거나 H.264/HEVC/VP9/AV1(AAC) 파일인지 확인해 주세요.";
+    return;
+  }
+  if (ok !== "timeout" && !ok.w) {
+    $("fileErr").textContent = "영상 화면을 읽지 못했어요. 소리만 있는 파일이거나 브라우저가 지원하지 않는 비디오 코덱일 수 있어요.";
+    return;
+  }
+  const w = ok === "timeout" ? 0 : (ok.w || 0);
+  const h = ok === "timeout" ? 0 : (ok.h || 0);
+  const is4k = w >= 3840 || h >= 2160;
+  if (!S.localSolo) S.roomMediaCache = { media: S.media, play: S.play };
+  engine.setTarget(null);
+  hideNotice();
+  gestureShown = false;
+  vp.unload(); yp.unload(); lp.unload();
+  theater && theater.setSubtitles([]);
+  slides.unload(); stopAutoSlide();
+  if ($("presNotes")) $("presNotes").hidden = true;
+  live.stopWatch(); live.stopSource();
+  stopStreaming(); stream.stopServe();
+  engine.attach(null);
+  S.localSolo = { file, name: file.name, size: file.size, width: w, height: h, is4k, rate: 1 };
+  setScreenMode("video");
+  player = vp;
+  if (theater) {
+    theater.set4kMode(is4k || w >= 2560);
+    theater.setPlaying(true);
+  }
+  idle("개인 파일 불러오는 중…", file.name);
+  vp.loadFile(file);
+  syncMkvProbe();
+  paintRoomBar();
+  paintFileModeUi();
+  updatePlayerUi();
+  if ($("openDlg").open) $("openDlg").close();
+  vp.play();
+  toast(`개인 파일 재생 · ${formatResTag(w, h)} · 송출 꺼짐`, 3000);
+}
+
+function exitPersonalLocalMode() {
+  if (!S.localSolo) return;
+  clearLocalSoloState();
+  const cached = S.roomMediaCache || { media: S.media, play: S.play };
+  applyMedia(cached.media, cached.play);
+  toast("개인 파일 재생을 종료하고 방 화면으로 돌아왔어요", 2200);
+}
+
+["play", "pause"].forEach((ev) => {
+  $("vid").addEventListener(ev, () => { if (S.localSolo) updatePlayerUi(); });
+});
 
 /* ── 자막 ── */
 const activeSub = () => (S.local && S.ccOn ? { track: S.local.track, offset: 0 } : (S.shared && S.ccOn ? { track: S.shared.track, offset: S.shared.offset || 0 } : null));
@@ -473,7 +577,7 @@ const MKV_RE = /\.(mkv|webm|mka)$/i;
 const mkv = { file: null, tracks: [], full: false, busy: false, abort: null };
 
 function syncMkvProbe() {
-  const f = S.localFile ? S.localFile.file : null;
+  const f = (S.localSolo && S.localSolo.file) || (S.localFile && S.localFile.file) || null;
   if (f !== mkv.file) probeMkvSubs(f);
 }
 
@@ -580,8 +684,12 @@ function paintSubUi() {
 function paintRoomBar() {
   const title = S.title || "";
   $("roomTitle").textContent = title;
-  const mt = S.media ? (S.media.title || (S.media.kind === "youtube" ? "유튜브" : "")) : "";
-  $("roomMeta").textContent = mt ? "재생: " + mt : "영상 없음";
+  if (S.localSolo) {
+    $("roomMeta").textContent = `개인 재생 · ${formatResTag(S.localSolo.width, S.localSolo.height)} · ${S.localSolo.name}`;
+  } else {
+    const mt = S.media ? (S.media.title || (S.media.kind === "youtube" ? "유튜브" : "")) : "";
+    $("roomMeta").textContent = mt ? "송출/재생: " + mt : "영상 없음";
+  }
   $("peopleCount").textContent = S.members.size;
   document.title = (title ? title + " · " : "") + "온라인 시네마";
 }
@@ -648,11 +756,13 @@ function gotoSlide(p) {
 }
 
 function updatePlayerUi() {
-  const ok = canControl();
-  const has = !!S.media;
-  const pres = isPres();
-  const playing = pres ? false : (engine.target ? engine.target.playing : false);
+  const solo = !!S.localSolo;
+  const ok = solo || canControl();
+  const has = solo || !!S.media;
+  const pres = !solo && isPres();
+  const playing = solo ? vp.playing() : (pres ? false : (engine.target ? engine.target.playing : false));
   cinemaAudio.apply(null, { playing, inLounge: !!(theater && theater.zone === "lounge") });
+  if ($("pExitLocal")) $("pExitLocal").hidden = !solo;
 
   if (pres) {
     const pg = Math.max(1, Number(S.media.page) || 1);
@@ -690,7 +800,7 @@ function updatePlayerUi() {
 
   $("pOpen").title = ok ? "영상 · 발표 자료 · 자막 열기" : "이 방은 방장만 영상·발표를 열 수 있어요 (자막은 내 화면에만 열 수 있어요)";
   $("pOpen").disabled = false;
-  $("pRate").value = String(S.play.rate || 1);
+  $("pRate").value = String(S.localSolo ? (S.localSolo.rate || 1) : (S.play.rate || 1));
   $("optHostOnly").checked = S.control === "host";
   paintQualityUi();
   paintSubUi();
@@ -712,6 +822,15 @@ const YT_QUAL_LABELS = {
 function paintQualityUi() {
   const sel = $("pQual");
   if (!sel) return;
+  if (S.localSolo) {
+    const tag = formatResTag(S.localSolo.width, S.localSolo.height);
+    sel.hidden = false;
+    sel.disabled = true;
+    sel.title = "개인 파일 원본 화질 (최대 4K UHD · 송출 없음)";
+    sel.innerHTML = `<option value="local4k">개인 ${tag}</option>`;
+    sel.value = "local4k";
+    return;
+  }
   const m = S.media;
   if (!m || m.kind === "slides" || m.kind === "url") {
     sel.hidden = true;
@@ -806,6 +925,17 @@ if ($("pQual")) $("pQual").onchange = (e) => {
 };
 
 function tickPlayerUi() {
+  if (S.localSolo) {
+    if (theater) theater.setLightsOff(S.lightsOff && vp.playing());
+    if (!vp.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
+    const dur = vp.duration(), t = vp.time();
+    $("pDur").textContent = fmtTime(dur);
+    if (!seeking) {
+      $("pCur").textContent = fmtTime(t);
+      setRange($("pSeek"), dur ? (t / dur) * 1000 : 0);
+    }
+    return;
+  }
   if (isPres()) {
     if (theater) theater.setLightsOff(S.lightsOff);
     return;
@@ -830,6 +960,11 @@ setInterval(tickPlayerUi, 250);
 const nowPos = () => (engine.target ? engine.expected() : (player ? player.time() : 0));
 
 $("pPlay").onclick = () => {
+  if (S.localSolo) {
+    if (vp.playing()) vp.pause(); else vp.play();
+    updatePlayerUi();
+    return;
+  }
   if (!S.media) return;
   if (isPres()) {
     if (!canControl()) return;
@@ -852,22 +987,25 @@ $("pPlay").onclick = () => {
   net.act(playing ? "pause" : "play", { pos: nowPos() });
 };
 $("pBack").onclick = () => {
+  if (S.localSolo) { vp.seek(Math.max(0, vp.time() - 10)); return; }
   if (isPres()) { stopAutoSlide(); gotoSlide((Number(S.media.page) || 1) - 1); return; }
   net.act("seek", { pos: Math.max(0, nowPos() - 10) });
 };
 $("pFwd").onclick = () => {
+  if (S.localSolo) { vp.seek(Math.min(vp.duration() || 1e9, vp.time() + 10)); return; }
   if (isPres()) { stopAutoSlide(); gotoSlide((Number(S.media.page) || 1) + 1); return; }
   net.act("seek", { pos: nowPos() + 10 });
 };
 $("pSeek").addEventListener("input", (e) => {
   seeking = true;
   setRange(e.target, +e.target.value);
-  if (isPres()) { $("pCur").textContent = String(Math.round(+e.target.value)); return; }
+  if (!S.localSolo && isPres()) { $("pCur").textContent = String(Math.round(+e.target.value)); return; }
   const d = player ? player.duration() : 0;
   $("pCur").textContent = fmtTime((e.target.value / 1000) * d);
 });
 $("pSeek").addEventListener("change", (e) => {
   seeking = false;
+  if (S.localSolo) { const d = vp.duration(); if (d) vp.seek((e.target.value / 1000) * d); return; }
   if (isPres()) { stopAutoSlide(); gotoSlide(+e.target.value); return; }
   const d = player ? player.duration() : 0;
   if (d) net.act("seek", { pos: (e.target.value / 1000) * d });
@@ -887,7 +1025,10 @@ if ($("pNotesClose")) $("pNotesClose").onclick = () => {
   if ($("presNotes")) $("presNotes").hidden = true;
   if ($("pNotes")) $("pNotes").classList.remove("on");
 };
-$("pRate").onchange = (e) => net.act("rate", { rate: +e.target.value });
+$("pRate").onchange = (e) => {
+  if (S.localSolo) { S.localSolo.rate = +e.target.value; vp.setRate(+e.target.value); return; }
+  net.act("rate", { rate: +e.target.value });
+};
 $("pCC").onclick = () => {
   if (player === yp) {
     // 유튜브일 땐 유튜브 자체 자막과 불러온 자막을 함께 켜고 끕니다
@@ -956,7 +1097,7 @@ function applyVolume() {
     lp.setVolume(eff);
   }
   live.setMonitorVolume(eff);
-  const playingNow = !!(engine.target && engine.target.playing);
+  const playingNow = S.localSolo ? vp.playing() : !!(engine.target && engine.target.playing);
   cinemaAudio.apply(audioCfg, { inLounge, playing: playingNow });
   $("pVol").value = vol; setRange($("pVol"), vol);
   $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : `음량 ${vol}%`);
@@ -997,6 +1138,7 @@ document.querySelectorAll("#openDlg .tab").forEach((b) => { b.onclick = () => se
 async function playYouTubeResult(item) {
   if (!canControl()) { $("ytSearchErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
   $("ytSearchErr").textContent = "";
+  clearLocalSoloState();
   const r = await net.act("load", { kind: "youtube", id: item.id, title: item.title, start: 0 }, true);
   if (r.ok) {
     $("openDlg").close();
@@ -1186,6 +1328,7 @@ async function runYtSearch() {
   if (!canControl()) { $("ytSearchErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
   const directYt = parseYouTube(raw);
   if (directYt) {
+    clearLocalSoloState();
     const r = await net.act("load", { kind: "youtube", id: directYt.id, start: directYt.start }, true);
     if (r.ok) { $("openDlg").close(); $("ytSearchIn").value = ""; }
     else $("ytSearchErr").textContent = r.error || "영상을 열지 못했어요";
@@ -1232,6 +1375,7 @@ async function submitLink() {
     $("linkErr").textContent = "유튜브 링크나 http(s) 영상 주소를 넣어 주세요. 검색하려면 왼쪽 「유튜브 검색」 탭을 쓰세요.";
     return;
   }
+  clearLocalSoloState();
   const r = await net.act("load", body, true);
   if (r.ok) { $("openDlg").close(); $("linkIn").value = ""; }
   else $("linkErr").textContent = r.error || "영상을 열지 못했어요";
@@ -1245,13 +1389,48 @@ const VIDEO_RE = /\.(mp4|m4v|mkv|webm|mov|ogv)$/i;
 /* 방에서 틀고 있는 파일과 같은 파일이면 "내 파일로 보기", 아니면 "새 영상 열기" */
 const sameAsRoom = (f) => !!(f && S.media && S.media.kind === "file" && !S.localFile && f.size === S.media.size);
 const dropMode = (f) => (sameAsRoom(f) || (S.media && S.media.kind === "file" && !S.localFile && !canControl()) ? "match" : "new");
+function paintFileModeUi() {
+  const local = S.fileOpenMode === "local";
+  document.querySelectorAll("#fileModeSeg .fm-btn").forEach((b) => {
+    const on = b.dataset.fmode === S.fileOpenMode;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  if ($("fileDropTitle")) $("fileDropTitle").textContent = local
+    ? "개인 감상할 4K/영상 파일을 끌어다 놓거나 눌러서 고르기"
+    : "송출할 영상 파일을 끌어다 놓거나 눌러서 고르기";
+  if ($("fileDropSub")) $("fileDropSub").textContent = local
+    ? "mp4 · mkv · webm · mov — 송출 없음 · 최대 4K UHD 원본 재생"
+    : "mp4 · mkv · webm · mov — 방 참여자와 실시간 공유 (최대 1080p)";
+  if ($("fileNotesBroadcast")) $("fileNotesBroadcast").hidden = local;
+  if ($("fileNotesLocal")) $("fileNotesLocal").hidden = !local;
+  if ($("localFileStatusRow")) {
+    $("localFileStatusRow").hidden = !S.localSolo;
+    if (S.localSolo && $("localFileBadge")) {
+      $("localFileBadge").textContent = `재생 중: ${S.localSolo.name} · ${formatResTag(S.localSolo.width, S.localSolo.height)}`;
+    }
+  }
+}
+document.querySelectorAll("#fileModeSeg .fm-btn").forEach((b) => {
+  b.onclick = () => {
+    S.fileOpenMode = b.dataset.fmode === "local" ? "local" : "broadcast";
+    store.set("wr_file_mode", S.fileOpenMode);
+    $("fileErr").textContent = "";
+    paintFileModeUi();
+  };
+});
+if ($("pExitLocal")) $("pExitLocal").onclick = exitPersonalLocalMode;
+if ($("btnStopLocalInDlg")) $("btnStopLocalInDlg").onclick = () => { exitPersonalLocalMode(); $("openDlg").close(); };
+paintFileModeUi();
+
 function onVideoFile(file, mode) {
   if (!file) return;
   if (!(file.type.startsWith("video/") || VIDEO_RE.test(file.name))) { $("fileErr").textContent = "영상 파일이 아니에요 (mp4 · mkv · webm · mov)"; return; }
+  if (mode !== "match" && S.fileOpenMode === "local") { openPersonalLocalFile(file); return; }
   if (mode === "new" && sameAsRoom(file) && file.name === S.media.name) mode = "match";
   if (mode === "new" && !canControl() && S.media && S.media.kind === "file" && !S.localFile) mode = "match";
-  if (mode === "match") { $("openDlg").open && $("openDlg").close(); useFileForMedia(file); return; }
-  if (!canControl()) { $("fileErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
+  if (mode === "match") { clearLocalSoloState(); $("openDlg").open && $("openDlg").close(); useFileForMedia(file); return; }
+  if (!canControl()) { $("fileErr").textContent = "이 방은 방장만 송출 영상을 고를 수 있어요 (개인 파일 재생 모드는 누구나 가능해요)"; return; }
   openFileAsNew(file);
 }
 async function uploadPresentationFiles(fileList) {
@@ -1277,6 +1456,7 @@ async function uploadPresentationFiles(fileList) {
 
   if (bar) bar.hidden = true;
   if (r.ok) {
+    clearLocalSoloState();
     $("presStatus").textContent = "";
     $("openDlg").close();
     toast(`발표 자료를 열었어요 (${r.media.total}장)`, 2400);
@@ -2191,10 +2371,12 @@ window.addEventListener("keydown", (e) => {
   const a = document.activeElement;
   const typing = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT");
   if (document.querySelector("dialog[open]")) return;
-  if (e.key === "Enter" && !typing) { e.preventDefault(); theater && theater.exitFpsLook(); $("chatIn").focus(); return; }
+  if (e.key === "Enter" && !typing && !S.uiLocked) { e.preventDefault(); theater && theater.exitFpsLook(); $("chatIn").focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === "f") theater && theater.focusScreen();
+  if (k === "l") { e.preventDefault(); setUiLocked(!S.uiLocked); }
+  else if (e.key === "Escape" && S.uiLocked && !(theater && theater.fpsLook)) { e.preventDefault(); setUiLocked(false); }
+  else if (k === "f") theater && theater.focusScreen();
   else if (k === "h") document.body.classList.toggle("immersive");
   else if (e.code === "Space" || k === " ") { e.preventDefault(); if (a && a.tagName === "BUTTON") a.blur(); theater && theater.jump(); }
   else if (k === "c") { triggerCrowdCheer(); }
@@ -2213,12 +2395,52 @@ window.addEventListener("keydown", (e) => {
 });
 
 /* 마우스를 안 쓰면 메뉴가 사라집니다 */
+let unlockPeekT = null;
+function setUiLocked(locked) {
+  S.uiLocked = !!locked;
+  document.body.classList.toggle("ui-locked", S.uiLocked);
+  if ($("btnUiLock")) {
+    $("btnUiLock").classList.toggle("on", S.uiLocked);
+    $("btnUiLock").setAttribute("aria-pressed", String(S.uiLocked));
+  }
+  if ($("pLock")) {
+    $("pLock").classList.toggle("on", S.uiLocked);
+    $("pLock").setAttribute("aria-pressed", String(S.uiLocked));
+  }
+  if ($("btnUiUnlock")) {
+    $("btnUiUnlock").hidden = !S.uiLocked;
+    $("btnUiUnlock").classList.remove("peek");
+  }
+  if (S.uiLocked) {
+    clearTimeout(idleT);
+    if (document.activeElement === $("chatIn")) $("chatIn").blur();
+    toast("화면 버튼이 잠겼어요 (L 키 또는 우하단 모서리로 해제)", 2200);
+  } else {
+    wake();
+    toast("화면 잠금이 해제됐어요", 1400);
+  }
+}
+if ($("btnUiLock")) $("btnUiLock").onclick = () => setUiLocked(!S.uiLocked);
+if ($("pLock")) $("pLock").onclick = () => setUiLocked(!S.uiLocked);
+if ($("btnUiUnlock")) $("btnUiUnlock").onclick = () => setUiLocked(false);
+window.addEventListener("touchstart", (e) => {
+  if (!S.uiLocked || !$("btnUiUnlock")) return;
+  const t = e.touches && e.touches[0];
+  if (!t) return;
+  if (t.clientX >= window.innerWidth - 150 && t.clientY >= window.innerHeight - 95) {
+    $("btnUiUnlock").classList.add("peek");
+    clearTimeout(unlockPeekT);
+    unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 3000);
+  }
+}, { passive: true });
+
 let idleT = null;
 function wake() {
+  if (S.uiLocked) return;
   document.body.classList.remove("idle");
   clearTimeout(idleT);
   idleT = setTimeout(() => {
-    if (!S.joined || document.querySelector("dialog[open]") || document.activeElement === $("chatIn") || !$("notice").hidden) return;
+    if (!S.joined || S.uiLocked || document.querySelector("dialog[open]") || document.activeElement === $("chatIn") || !$("notice").hidden) return;
     document.body.classList.add("idle");
   }, 4500);
 }
@@ -2314,6 +2536,8 @@ net.on("slide", (d) => {
 });
 net.on("play", (d) => {
   S.play = d.play;
+  if (S.roomMediaCache) S.roomMediaCache.play = d.play;
+  if (S.localSolo) return;
   S.endedSent = d.mode === "ended";
   engine.setTarget(d.play);
   updatePlayerUi();
@@ -2325,6 +2549,7 @@ net.on("play", (d) => {
 net.on("sub", (d) => fetchSharedSub(d));
 net.on("swarm", (d) => { stream.updateSwarm(d && d.v, (d && d.peers) || []); });
 net.on("source", (d) => {
+  if (S.localSolo) return;
   if (!S.media || S.media.kind !== "file" || S.media.v !== d.v) return;
   S.media.by = d.uid;
   if (S.me && d.uid === S.me.uid) { if (S.localFile) startSending(d.v); return; }

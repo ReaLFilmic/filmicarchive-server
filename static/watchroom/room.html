@@ -47,6 +47,7 @@
     <button id="btnAudio" class="chip" title="시네마 음향 · 서라운드 · EQ 설정">음향</button>
     <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">스타일</button>
     <button id="btnInvite" class="chip" title="초대 링크 복사">초대</button>
+    <button id="btnUiLock" class="chip" title="모든 버튼 숨기기 잠금 (L)" aria-label="화면 잠금" aria-pressed="false">잠금</button>
     <button id="btnSettings" class="chip" title="설정" aria-label="설정">설정</button>
     <button id="btnFull" class="ib" title="전체 화면" aria-label="전체 화면">⛶</button>
   </header>
@@ -100,13 +101,16 @@
     <button id="pCC" class="chip" title="자막 켜기/끄기 (유튜브 자막 포함)">CC</button>
     <button id="pNotes" class="chip" title="발표자 노트 보기" hidden>노트</button>
     <button id="pClosePres" class="chip danger" title="현재 발표 종료" hidden>발표 종료</button>
+    <button id="pExitLocal" class="chip danger" title="개인 파일 4K 재생 종료" hidden>개인 재생 종료</button>
     <button id="pLights" class="chip" title="재생 중 극장 불 끄기" aria-label="재생 중 극장 불 끄기" aria-pressed="false">조명</button>
+    <button id="pLock" class="chip" title="모든 버튼 숨기기 잠금 (L)" aria-label="화면 잠금" aria-pressed="false">잠금</button>
     <button id="pOpen" class="chip gold" title="영상 · 발표 자료 · 자막 열기">영상 · 발표</button>
     <button id="pFocus" class="ib" title="화면 맞추기 (F)" aria-label="화면 맞추기">◱</button>
   </footer>
 
   <div id="joy" aria-hidden="true"><div class="knob"></div></div>
   <button id="btnStand" class="chip gold fade" hidden>일어나기 (E)</button>
+  <button id="btnUiUnlock" type="button" class="chip ui-unlock-btn" hidden title="화면 잠금 해제 (L 또는 ESC)">잠금 해제 (L)</button>
 </div>
 
 <!-- 영상 · 자막 열기 -->
@@ -140,17 +144,36 @@
   </section>
 
   <section class="pane" id="paneFile">
+    <div class="file-mode-seg" id="fileModeSeg" role="tablist" aria-label="파일 재생 방식">
+      <button type="button" class="fm-btn on" data-fmode="broadcast" role="tab" aria-selected="true">
+        <b>송출 모드</b>
+        <span>방 참여자에게 실시간 송출 (최대 1080p)</span>
+      </button>
+      <button type="button" class="fm-btn" data-fmode="local" role="tab" aria-selected="false">
+        <b>개인 파일 재생 (최대 4K)</b>
+        <span>송출 없이 내 화면에만 4K UHD 원본 재생</span>
+      </button>
+    </div>
     <label class="drop" id="drop">
       <input type="file" id="fileIn" accept="video/*,.mkv,.mp4,.m4v,.webm,.mov" hidden>
-      <b>영상 파일을 끌어다 놓거나 눌러서 고르기</b>
-      <span>mp4 · mkv · webm · mov</span>
+      <b id="fileDropTitle">송출할 영상 파일을 끌어다 놓거나 눌러서 고르기</b>
+      <span id="fileDropSub">mp4 · mkv · webm · mov — 방 모두와 실시간 공유</span>
     </label>
-    <ul class="notes">
-      <li>파일은 <b>서버에 올라가지 않아요.</b> <b>P2P 스웜(분산 릴레이)</b>으로 시청자들끼리 받은 영상 블록을 서로 나눠 받아, 시청 인원이 늘어도 발신자 업로드 부담이 약 1배 수준으로 유지돼요.</li>
-      <li>원본 파일 재생 중에는 <b>이 탭을 닫지 마세요.</b> 같은 파일을 가진 사람은 직접 골라 트래픽 없이 바로 동기화할 수도 있어요.</li>
-      <li>같은 파일을 가진 사람은 직접 골라서 원본 화질로 볼 수도 있어요.</li>
+    <div class="row between" id="localFileStatusRow" hidden>
+      <span id="localFileBadge" class="sub"></span>
+      <button type="button" class="chip danger" id="btnStopLocalInDlg">개인 재생 종료</button>
+    </div>
+    <ul class="notes" id="fileNotesBroadcast">
+      <li><b>송출 모드</b>는 파일을 서버에 올리지 않고 <b>P2P 스웜 · WebRTC</b>로 방 참여자에게 실시간 전송해요 (송출 화질 최대 1080p).</li>
+      <li>송출 중에는 <b>이 탭을 닫지 마세요.</b> 같은 파일을 가진 사람은 직접 골라 트래픽 없이 동기화할 수 있어요.</li>
       <li>mkv 는 Chrome · Edge 에서 H.264/AAC 파일이 가장 잘 돼요. HEVC · AC3 · DTS 는 안 나올 수 있어요.</li>
       <li>mkv 안에 글자 자막(SRT · ASS)이 들어 있으면 <b>자막 탭</b>에서 바로 불러올 수 있어요.</li>
+    </ul>
+    <ul class="notes" id="fileNotesLocal" hidden>
+      <li><b>개인 파일 재생</b>은 송출·캡처(WebRTC)를 완전히 끄고 내 기기 하드웨어 디코더로 <b>최대 4K UHD (3840×2160)</b> 원본 화질을 그대로 재생해요.</li>
+      <li>다른 참여자의 화면이나 방 상태에 영향을 주지 않으며, 재생·탐색·배속·자막·시네마 음향(DSP)을 내 화면에서 즉시 조작해요.</li>
+      <li>4K HEVC(H.265) · VP9 · AV1 · H.264 파일은 브라우저/GPU 하드웨어 디코더 지원 시 원본 해상도로 선명하게 출력돼요.</li>
+      <li>mkv 내장 글자 자막(SRT · ASS)도 <b>자막 탭</b>에서 불러와 3D 스크린에 띄울 수 있어요.</li>
     </ul>
     <p class="err" id="fileErr"></p>
   </section>
@@ -463,7 +486,7 @@
     <li><b>둘러보기</b> 마우스 끌기 · 화면 더블클릭 FPS 시야 조작(ESC 해제) · 휠로 확대</li>
     <li><b>앉기</b> 빈 좌석 클릭(탭) 또는 가까이 가서 E &nbsp;<b>일어나기</b> E</li>
     <li><b>보이스 대화</b> 상단 「보이스」 클릭 또는 <b>V</b> 키로 상영관 · 라운지 어디서나 마이크 켜기/끄기</li>
-    <li><b>F</b> 화면 맞추기 &nbsp;<b>C</b> 관객 환호 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
+    <li><b>F</b> 화면 맞추기 &nbsp;<b>L</b> 버튼 완전 잠금 &nbsp;<b>C</b> 관객 환호 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
   </ul>
 </dialog>
 

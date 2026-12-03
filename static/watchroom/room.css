@@ -513,3 +513,72 @@ body::after{
   content:"";position:fixed;inset:0;pointer-events:none;z-index:2;
   background:radial-gradient(ellipse at 50% 48%,rgba(0,0,0,0) 56%,rgba(0,0,0,.36) 100%);
 }
+
+/* ══ 화면 버튼 완전 잠금 (UI Lock / 클린 감상 모드) ══ */
+body.ui-locked #roomBar,
+body.ui-locked #player,
+body.ui-locked #chat,
+body.ui-locked #hint,
+body.ui-locked #voiceBar,
+body.ui-locked #btnStand,
+body.ui-locked #joy,
+body.ui-locked #presNotes{
+  opacity:0 !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
+body.ui-locked #subs{bottom:34px}
+body.ui-locked #gl{cursor:none}
+#btnUiLock.on,#pLock.on{background:var(--lamp);border-color:var(--lamp);color:#111111;font-weight:700}
+
+.ui-unlock-btn{
+  position:fixed;
+  right:max(14px,env(safe-area-inset-right));
+  bottom:max(14px,env(safe-area-inset-bottom));
+  z-index:25;
+  height:34px;
+  padding:0 14px;
+  font-size:12.5px;
+  background:rgba(14,14,16,.78);
+  border:1px solid rgba(255,255,255,.22);
+  color:#f4f4f6;
+  opacity:0;
+  pointer-events:auto;
+  transition:opacity .2s ease;
+}
+.ui-unlock-btn[hidden]{display:none !important}
+body.ui-locked .ui-unlock-btn:hover,
+body.ui-locked .ui-unlock-btn:focus-visible,
+body.ui-locked .ui-unlock-btn.peek{
+  opacity:.86;
+}
+
+/* ══ 영상 파일 탭: 송출 모드 vs 개인 파일 4K 재생 전환 ══ */
+.file-mode-seg{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin:0 0 12px;
+}
+.fm-btn{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:3px;
+  padding:10px 12px;
+  border-radius:12px;
+  border:1px solid var(--edge);
+  background:#111113;
+  color:var(--paper);
+  cursor:pointer;
+  text-align:left;
+  transition:border-color .15s,background .15s;
+}
+.fm-btn:hover{border-color:#777;background:#1a1a1f}
+.fm-btn.on{border-color:var(--lamp);background:rgba(242,242,242,.12)}
+.fm-btn b{font-size:13px;font-weight:700;color:#fff}
+.fm-btn span{font-size:11.5px;color:var(--mut);line-height:1.4;word-break:keep-all}
+.fm-btn.on span{color:#d4d4dc}
+@media (max-width:540px){
+  .file-mode-seg{grid-template-columns:1fr}
+}

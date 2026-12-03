@@ -3323,6 +3323,7 @@ export class Theater {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
+    tex.anisotropy = this.maxAniso || 4;
     this.vtex = tex;
     this.vscreen.material.map = tex;
     this.vscreen.material.needsUpdate = true;
@@ -3560,11 +3561,19 @@ export class Theater {
     m.scale.set(sx, sy, 1);
   }
 
+  set4kMode(on) {
+    const next = !!on;
+    if (this._is4kMode === next) return;
+    this._is4kMode = next;
+    this.setQuality(this.quality);
+  }
+
   setQuality(q) {
     this.quality = q;
     const high = q === "high";
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(high ? Math.min(dpr, 2) : 1);
+    const maxDpr = this._is4kMode ? 3 : 2;
+    this.renderer.setPixelRatio(high ? Math.min(dpr, maxDpr) : (this._is4kMode ? Math.min(dpr, 2) : 1));
     this.renderer.shadowMap.enabled = high;
     if (this.dirLight) this.dirLight.castShadow = high;
     this.sconceLights.forEach((l) => { l.visible = high; });
@@ -3738,7 +3747,8 @@ export class Theater {
     const v = this.vel;
     const canSample = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && !v.paused && this._sampCtx);
 
-    if (now - this._sampLast > 70) {
+    const sampInterval = (v && v.videoWidth >= 2560) ? 240 : 70;
+    if (now - this._sampLast > sampInterval) {
       this._sampLast = now;
       let sampled = false;
       if (canSample) {
