@@ -10,6 +10,7 @@ from cinema import bp as cinema_bp
 from nationwide import bp as nationwide_bp
 from biff import bp as biff_bp
 from watch import bp as watch_bp
+from critics import bp as critics_bp
 
 load_dotenv()
 
@@ -24,6 +25,7 @@ app.register_blueprint(cinema_bp)
 app.register_blueprint(nationwide_bp)
 app.register_blueprint(biff_bp)
 app.register_blueprint(watch_bp)          # 온라인 시네마(같이 보기) — watch.py
+app.register_blueprint(critics_bp)        # IMDb · 메타크리틱 · 로튼토마토 — critics.py
 
 oauth = OAuth(app)
 google = oauth.register(
