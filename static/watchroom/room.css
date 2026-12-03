@@ -498,9 +498,9 @@ body.is-pres #pCC{display:none !important}
 
 /* ══ 스피어 시네마 (돔 채움) 스크린 대기화면 ══ */
 #screen.is-sphere #idle{
-  background:radial-gradient(ellipse at 50% 82%,rgba(28,84,168,.38) 0%,rgba(8,14,28,.86) 44%,#040508 82%);
-  color:#f4f7ff;gap:10px;
+  background:radial-gradient(ellipse at 50% 50%,#14151a 0%,#08090c 68%,#040507 100%);
+  color:#f4f5f8;gap:12px;
 }
-#screen.is-sphere #idle .mark{letter-spacing:.45em;font-size:20px;color:#8cb8f5;opacity:.9}
-#screen.is-sphere #idle .big{font-size:102px;font-weight:900;letter-spacing:.14em;color:#ffffff}
-#screen.is-sphere #idle .sm{font-size:26px;color:#a8b8d0;letter-spacing:.18em}
+#screen.is-sphere #idle .mark{letter-spacing:.45em;font-size:20px;color:#9ea4b2;opacity:.85}
+#screen.is-sphere #idle .big{font-size:104px;font-weight:900;letter-spacing:.14em;color:#ffffff}
+#screen.is-sphere #idle .sm{font-size:26px;color:#9a9fa8;letter-spacing:.16em}
