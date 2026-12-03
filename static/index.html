@@ -974,6 +974,10 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .md-rbadge.pred{background:rgba(255,47,110,.14);border:1px solid rgba(255,47,110,.32);color:#ff6b96}
   .md-rbadge.pred b{background:#ff2f6e;color:#ffffff}
   html[data-mode="light"] .md-rbadge.pred{background:#fff0f4;border-color:#ffc2d4;color:#d61f59}
+  .md-rbadge.avg{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#e4e4ea}
+  .md-rbadge.avg b{background:#3f3f46;color:#ffffff}
+  html[data-mode="light"] .md-rbadge.avg{background:#f4f4f6;border-color:#dcdce2;color:#27272a}
+  html[data-mode="light"] .md-rbadge.avg b{background:#27272a;color:#ffffff}
   .md-rload{font-size:11px;color:#8e8e98}
   html[data-mode="light"] .md-rbadge{background:#f0f0f3;color:#1c1c20}
 
@@ -3767,6 +3771,17 @@ window.addEventListener("message", function (e) {
     });
   }
 
+  function rateScoreBadge(r) {
+    var sc = mine(r.id);
+    if (!sc && typeof APP.predictScore === "function") {
+      var pr = APP.predictScore({ tmdbId: r.id, pub: r.pub, year: r.year, dir: r.dir || "", genres: r.genres || [] });
+      if (pr && pr.score > 0) {
+        return pr.personalized ? (" · 예상 ★ " + pr.score.toFixed(1)) : (" · 평균 ★ " + pr.score.toFixed(1));
+      }
+    }
+    return r.pub ? (" · 평균 ★ " + r.pub.toFixed(1)) : "";
+  }
+
   function render() {
     if (!rows.length) {
       $("list").innerHTML = '<li class="load">가져온 작품이 없습니다.</li>';
@@ -3781,7 +3796,7 @@ window.addEventListener("message", function (e) {
           '<span class="t" data-go="' + r.id + '" role="link" tabindex="0">' + r.ko + "</span>" +
           '<div class="meta" data-meta="' + r.id + '">' + (r.year || "—") +
             (r.dir ? " · <em>" + r.dir + "</em>" : "") +
-            (r.pub ? " · 대중 ★" + r.pub.toFixed(1) : "") + "</div>" +
+            rateScoreBadge(r) + "</div>" +
           '<div class="stars">' + starsHTML(r.id, sc) + "</div>" +
         "</span></li>";
     }).join("");
@@ -3806,7 +3821,7 @@ window.addEventListener("message", function (e) {
         if (el) {
           el.innerHTML = (r.year || "—") +
             (r.dir ? " · <em>" + r.dir + "</em>" : "") +
-            (r.pub ? " · 대중 ★" + r.pub.toFixed(1) : "");
+            rateScoreBadge(r);
         }
       }).then(function () { setTimeout(worker, 40); });
     }
@@ -10988,8 +11003,8 @@ window.addEventListener("message", function (e) {
     var pool = liveFilms().filter(function(f){ return !my[f.id]; });
     if (!pool.length) return [];
     return pool.map(function(f){
-      var pr = APP.predictScore ? APP.predictScore(f, prof) : { score: 0, reasons: [] };
-      return { f: f, s: pr.score || 0, why: pr.reasons || [] };
+      var pr = APP.predictScore ? APP.predictScore(f, prof) : { score: 0, personalized: false, reasons: [] };
+      return { f: f, s: pr.score || 0, personalized: !!pr.personalized, why: pr.reasons || [] };
     }).filter(function(x){ return x.s > 0; })
       .sort(function(a,b){ return b.s - a.s; }).slice(0, 8);
   }
@@ -11286,7 +11301,7 @@ window.addEventListener("message", function (e) {
     return list.map(function(x){
       return '<div class="rrow">'+
         '<span class="sw" style="background:'+(x.f.bg||"#222")+'"></span>'+
-        '<span class="rm"><b>'+filmLink(x.f.ko, "data-film", x.f.id)+' <span class="yr">'+(x.f.year||"")+' · 예상 ★ '+x.s.toFixed(1)+'</span></b>'+
+        '<span class="rm"><b>'+filmLink(x.f.ko, "data-film", x.f.id)+' <span class="yr">'+(x.f.year||"")+' · '+(x.personalized?'예상 ★ ':'평균 ★ ')+x.s.toFixed(1)+'</span></b>'+
         (x.why.length ? '<span class="rw">'+x.why.join(" · ")+'</span>' : '')+
         '</span>'+
       '</div>';
@@ -11318,9 +11333,9 @@ window.addEventListener("message", function (e) {
       _simBoost: Math.min((c.from || []).length, 3) * 0.12
     }, prof) : null;
     if (pr && pr.personalized) {
-      return { s: pr.score, pred: pr.score, why: pr.reasons || [] };
+      return { s: pr.score, pred: pr.score, personalized: true, why: pr.reasons || [] };
     }
-    return { s: c.pub || 0, pred: c.pub || 0, why: [] };
+    return { s: c.pub || 0, pred: c.pub || 0, personalized: false, why: [] };
   }
 
   function outsideHTML(R){
@@ -11340,7 +11355,7 @@ window.addEventListener("message", function (e) {
           return '<div class="orow" data-oidx="'+idx+'" style="cursor:pointer">' +
             (x.poster ? '<img src="'+x.poster+'" alt="">' : '<span class="noimg"></span>') +
             '<span class="om"><b>'+x.ko+'</b>' +
-            '<span class="oy">'+(x.year||"—")+' · 예상 ★'+(x.pred||x.pub||0).toFixed(1)+
+            '<span class="oy">'+(x.year||"—")+' · '+(x.personalized?'예상 ★ ':'평균 ★ ')+(x.pred||x.pub||0).toFixed(1)+
               (x.why && x.why.length ? ' · <em>'+x.why.join(" · ")+'</em>' : "") + '</span></span>' +
             '<button class="obtn" data-add="'+x.tmdbId+'">담기</button></div>';
         }).join("") + "</div></div>" +
@@ -11395,7 +11410,7 @@ window.addEventListener("message", function (e) {
 
           var scored = list.map(function(c){
             var r = scoreCandidate(c, A);
-            c.s = r.s; c.pred = r.pred; c.why = r.why;
+            c.s = r.s; c.pred = r.pred; c.personalized = !!r.personalized; c.why = r.why;
             return c;
           }).filter(function(c){ return c.s > 0; })
             .sort(function(a,b){ return b.s - a.s; })
@@ -21990,6 +22005,9 @@ function film(id) { return FILM_BY_ID[id]; }
   };
 
   APP.tasteProfile = function () {
+    if (!(APP.me && APP.me.logged_in)) {
+      return { n: 0, overall: 0, pubMean: 0, pubN: 0, bias: 0, biasN: 0, gen: {}, dec: {}, dir: {} };
+    }
     var lib = APP.library || [];
     var recs = APP.records || {};
     var sum = 0, n = 0;
@@ -24119,7 +24137,7 @@ function film(id) { return FILM_BY_ID[id]; }
         else label = "평균 ★ " + pr.score.toFixed(1);
       }
       return {
-        kind: "tmdb", id: null, tmdbId: m.id,
+        kind: "tmdb", id: null, tmdbId: m.id, rawTmdb: m,
         title: m.title || m.original_title || "", year: yr, dir: "",
         poster: m.poster_path ? IMG + "w342" + m.poster_path : "",
         overview: m.overview || "", score: pr.isMine ? pr.score : 0,
@@ -24165,7 +24183,8 @@ function film(id) { return FILM_BY_ID[id]; }
       return tid ? { tmdbId: tid, ko: f.ko || "" } : null;
     }).filter(Boolean);
     var curPredKey = seedObjs.map(function (s) { return s.tmdbId; }).join(",");
-    if (seedObjs.length >= 2 && curPredKey !== mPredKey && typeof APP.similarTo === "function") {
+    if (profile.n === 0 || seedObjs.length < 2) { mPredCache = null; mPredKey = ""; }
+    if (profile.n > 0 && seedObjs.length >= 2 && curPredKey !== mPredKey && typeof APP.similarTo === "function") {
       mPredKey = curPredKey;
       APP.similarTo(seedObjs).then(function (list) {
         var norm = (list || []).map(function (m) {
@@ -24216,7 +24235,7 @@ function film(id) { return FILM_BY_ID[id]; }
     });
     if (predPool.length) {
       sections.push({
-        id: "pred", title: profile.n > 0 ? "예상 별점이 높은 작품" : "평점이 높은 추천 작품",
+        id: "pred", title: profile.n > 0 ? "예상 별점이 높은 작품" : "평균 별점이 높은 작품",
         predMode: true, userAvg: userAvg,
         tmdbOpts: { sort: "vote_average.desc", minVotes: 1500 }, page: 1,
         items: predPool.slice(0, 24).map(function (m) { return fromTmdb(m); })
@@ -24546,6 +24565,23 @@ function film(id) { return FILM_BY_ID[id]; }
       var sv = document.getElementById("msectview");
       if (!sv || !mActiveSect) return;
       var sec = mActiveSect;
+      var profNow = APP.tasteProfile();
+      if (sec.id === "pred") sec.title = profNow.n > 0 ? "예상 별점이 높은 작품" : "평균 별점이 높은 작품";
+      sec.items.forEach(function (it) {
+        if (it.kind === "tmdb" && it.rawTmdb) {
+          var pr = APP.predictScore(it.rawTmdb, profNow);
+          var yr = it.year || String(it.rawTmdb.release_date || "").slice(0, 4);
+          var lb = yr ? yr + "년" : "상세 보기";
+          if (pr.score > 0) {
+            if (pr.isMine) lb = "★ " + pr.score.toFixed(1);
+            else if (pr.personalized) lb = "예상 ★ " + pr.score.toFixed(1);
+            else lb = "평균 ★ " + pr.score.toFixed(1);
+          }
+          it.score = pr.isMine ? pr.score : 0;
+          it.rateText = lb;
+          it.dimRate = !(pr.score > 0 && (pr.isMine || pr.personalized));
+        }
+      });
       var cards = sec.items.map(function (it, idx) {
         return mCardHtml(it, idx, "__sect__");
       }).join("");
@@ -24590,7 +24626,7 @@ function film(id) { return FILM_BY_ID[id]; }
                 else lbl = "평균 ★ " + pr.score.toFixed(1);
               }
               sec.items.push({
-                kind: "tmdb", id: null, tmdbId: m.id,
+                kind: "tmdb", id: null, tmdbId: m.id, rawTmdb: m,
                 title: m.title || m.original_title || "", year: yr, dir: "",
                 poster: m.poster_path ? IMG + "w342" + m.poster_path : "",
                 overview: m.overview || "", score: pr.isMine ? pr.score : 0,
@@ -24778,9 +24814,13 @@ function film(id) { return FILM_BY_ID[id]; }
           dir: (info && info.crew && info.crew[0] && info.crew[0][0] === "감독") ? info.crew[0][1] : (libFilm && libFilm.dir),
           crew: info && info.crew
         }) : null;
-        if (predObj && predObj.personalized && predObj.score > 0) {
-          var pTitle = predObj.reasons && predObj.reasons.length ? (' title="' + mEsc(predObj.reasons.join(" · ")) + '"') : '';
-          ratingsParts.push('<span class="md-rbadge pred"' + pTitle + '><b>★ ' + predObj.score.toFixed(1) + '</b>예상 별점</span>');
+        if (predObj && predObj.score > 0) {
+          if (predObj.personalized) {
+            var pTitle = predObj.reasons && predObj.reasons.length ? (' title="' + mEsc(predObj.reasons.join(" · ")) + '"') : '';
+            ratingsParts.push('<span class="md-rbadge pred"' + pTitle + '><b>★ ' + predObj.score.toFixed(1) + '</b>예상 별점</span>');
+          } else {
+            ratingsParts.push('<span class="md-rbadge avg"><b>★ ' + predObj.score.toFixed(1) + '</b>평균 별점</span>');
+          }
         }
         if (curCrit && curCrit.imdb != null) {
           var imdbInner = '<b>' + curCrit.imdb.toFixed(1) + '</b>IMDb';
@@ -24857,7 +24897,11 @@ function film(id) { return FILM_BY_ID[id]; }
           } else if (curRecs.length) {
             recsHtml = '<div class="md-card"><h3>관련 작품</h3><div class="md-rec-rail">' +
               curRecs.slice(0, 12).map(function (r, idx) {
-                var sub = [r.year ? r.year + "년" : "", r.pub ? "★ " + r.pub : ""].filter(Boolean).join(" · ");
+                var rPr = APP.predictScore({ tmdbId: r.tmdbId, pub: r.pub, genres: r.genres, year: r.year });
+                var rTxt = rPr.score > 0
+                  ? (rPr.isMine ? ("★ " + rPr.score.toFixed(1)) : ((rPr.personalized ? "예상 ★ " : "평균 ★ ") + rPr.score.toFixed(1)))
+                  : (r.pub ? ("평균 ★ " + Number(r.pub).toFixed(1)) : "");
+                var sub = [r.year ? r.year + "년" : "", rTxt].filter(Boolean).join(" · ");
                 return '<button type="button" class="md-rec-card" data-ridx="' + idx + '">' +
                   '<div class="md-rec-post">' + (r.poster ? '<img src="' + mEsc(r.poster) + '" alt="' + mEsc(r.ko) + '" loading="lazy">' : '') + '</div>' +
                   '<span class="md-rec-t">' + mEsc(r.ko) + '</span>' +
@@ -24920,6 +24964,7 @@ function film(id) { return FILM_BY_ID[id]; }
         if (bk) bk.onclick = function () {
           dv.hidden = true;
           renderMobileHome();
+          if (mActiveSect) renderMobileSectionView();
         };
 
         var sb = document.getElementById("mdShelfBtn");
