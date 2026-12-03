@@ -1232,7 +1232,7 @@ export class Theater {
     const capGeo = new THREE.BoxGeometry(0.24, 0.09, 0.26);
     const bracketMesh = new THREE.InstancedMesh(backplateGeo, this.matAccentMetal, 2 * sconceCount);
     const capsMesh = new THREE.InstancedMesh(capGeo, this.matAccentMetal, 4 * sconceCount);
-    let si = 0, ci = 0;
+    let si = 0, capIdx = 0;
     for (const sx of [-1, 1]) {
       for (let i = 0; i < sconceCount; i++) {
         const z = -16.4 + i * 4.75;
@@ -1242,9 +1242,9 @@ export class Theater {
         m4.makeTranslation(sx * (ROOM.xMax - 0.11), y, z);
         bracketMesh.setMatrixAt(si, m4);
         m4.makeTranslation(sx * (ROOM.xMax - 0.18), y + 1.09, z);
-        capsMesh.setMatrixAt(ci++, m4);
+        capsMesh.setMatrixAt(capIdx++, m4);
         m4.makeTranslation(sx * (ROOM.xMax - 0.18), y - 1.09, z);
-        capsMesh.setMatrixAt(ci++, m4);
+        capsMesh.setMatrixAt(capIdx++, m4);
         si++;
       }
     }

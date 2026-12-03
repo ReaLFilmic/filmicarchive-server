@@ -11604,13 +11604,13 @@ window.addEventListener("message", function (e) {
   .prog{height:5px;background:#1D1D1D;border-radius:3px;overflow:hidden;margin:0 0 18px}
   .prog i{display:block;height:5px;border-radius:3px;transition:width .3s}
 
-  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;
-    list-style:none;padding:0;margin:0}
-  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr);gap:14px 12px} }
-  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr);gap:14px 10px} }
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:16px 14px;
+    list-style:none;padding:0;margin:0;width:100%}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px} }
 
-  .it{position:relative}
-  .it .cov{position:relative;width:100%;height:0;padding:148% 0 0 0;border-radius:3px;
+  .it{position:relative;min-width:0}
+  .it .cov{position:relative;width:100%;height:0;min-height:0 !important;padding:150% 0 0 0;border-radius:6px;
     overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
     box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
   .it .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -14300,13 +14300,13 @@ window.addEventListener("message", function (e) {
   .head h2{font-size:18px;font-weight:700;margin:0}
   .head span{font-size:12px;color:var(--dim)}
 
-  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;
-    list-style:none;padding:0;margin:0}
-  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr);gap:14px 12px} }
-  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr);gap:14px 10px} }
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:16px 14px;
+    list-style:none;padding:0;margin:0;width:100%}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px} }
 
-  .it{position:relative;cursor:pointer}
-  .it .cov{position:relative;width:100%;height:0;padding:150% 0 0 0;border-radius:6px;
+  .it{position:relative;min-width:0;cursor:pointer}
+  .it .cov{position:relative;width:100%;height:0;min-height:0 !important;padding:150% 0 0 0;border-radius:6px;
     overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
     box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
   .it .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -15239,13 +15239,14 @@ window.addEventListener("message", function (e) {
   }
   /* ── 오른쪽 정보 칸 ── */
   .stage{display:block}
-  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;
-    list-style:none;padding:0;margin:0}
-  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr);gap:14px 12px} }
-  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr);gap:14px 10px} }
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:18px 14px;
+    list-style:none;padding:0;margin:0;width:100%}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px} }
 
-  .it{position:relative;cursor:pointer}
-  .it .cov{position:relative;width:100%;height:0;padding:150% 0 0 0;border-radius:6px;
+  .it{position:relative;min-width:0;display:flex;flex-direction:column;cursor:pointer}
+  .it .covwrap{position:relative;width:100%;flex:none}
+  .it .cov{position:relative;width:100%;height:0;min-height:0 !important;padding:150% 0 0 0;border-radius:6px;
     overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
     box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
   .it .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -15931,12 +15932,14 @@ window.addEventListener("message", function (e) {
     var sub = [f.d, f.c].filter(Boolean).join(" · ");
     var waiting = !p && !MISSED[k];
     return '<li class="it" data-idx="' + idx + '" data-cell="' + escH(k) + '">' +
-      '<button type="button" class="cov' + (waiting ? ' wait' : '') + '" data-idx="' + idx + '" aria-label="' + escH(f.ko) + '">' +
-        (sect === "전체" && f.s ? '<span class="secbg">' + escH(f.s) + '</span>' : '') +
-        (p ? imgTag(p, f.ko) : phHTML(f, waiting)) +
-      '</button>' +
-      '<button type="button" class="plus' + (have ? ' on' : '') + '" data-toggle="' + idx +
-        '" aria-label="' + (have ? '서재에서 빼기' : '서재에 담기') + '">' + (have ? '✓' : '+') + '</button>' +
+      '<div class="covwrap">' +
+        '<button type="button" class="cov' + (waiting ? ' wait' : '') + '" data-idx="' + idx + '" aria-label="' + escH(f.ko) + '">' +
+          (sect === "전체" && f.s ? '<span class="secbg">' + escH(f.s) + '</span>' : '') +
+          (p ? imgTag(p, f.ko) : phHTML(f, waiting)) +
+        '</button>' +
+        '<button type="button" class="plus' + (have ? ' on' : '') + '" data-toggle="' + idx +
+          '" aria-label="' + (have ? '서재에서 빼기' : '서재에 담기') + '">' + (have ? '✓' : '+') + '</button>' +
+      '</div>' +
       '<span class="t" data-idx="' + idx + '">' + escH(f.ko) + '</span>' +
       (sub ? '<span class="d" data-idx="' + idx + '">' + escH(sub) + '</span>' : '') +
     '</li>';

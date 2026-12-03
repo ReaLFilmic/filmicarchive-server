@@ -1995,9 +1995,16 @@ async function boot() {
     if (!r.ok) { $("entryTitle").textContent = "방을 찾을 수 없어요"; $("entryErr").textContent = info.error || "이미 닫힌 방일 수 있어요"; return; }
   } catch (e) { $("entryTitle").textContent = "서버에 연결하지 못했어요"; $("entryErr").textContent = "잠시 뒤에 다시 시도해 주세요"; return; }
 
-  theater = new Theater({
-    canvas: $("gl"), cssHost: $("css3d"), screenEl, theme: info.theme, joystick: $("joy"),
-  });
+  try {
+    theater = new Theater({
+      canvas: $("gl"), cssHost: $("css3d"), screenEl, theme: info.theme, joystick: $("joy"),
+    });
+  } catch (e) {
+    console.error("Theater init error:", e);
+    $("entryTitle").textContent = "3D 상영관을 열지 못했어요";
+    $("entryErr").textContent = (e && e.message) || "WebGL 그래픽 초기화 오류입니다. 새로고침해 주세요.";
+    return;
+  }
   const q = store.get("wr_q", null);
   if (q) theater.setQuality(q);
   S.theme = info.theme || "classic";
