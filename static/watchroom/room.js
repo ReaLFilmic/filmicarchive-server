@@ -101,7 +101,6 @@ live.sourceQuality = liveSrcQual;
 let liveViewQual = store.get("wr_live_view_qual", "high");
 if (!LIVE_QUALITY_PRESETS[liveViewQual]) liveViewQual = "high";
 live.viewQuality = liveViewQual;
-let ytTabStream = null;
 yp.on("quality", (q) => { ytQualState = q || ytQualState; paintQualityUi(); });
 let player = null;                                 // 지금 쓰는 플레이어(vp 또는 yp)
 let autoSlideTimer = null;
@@ -204,7 +203,6 @@ async function applyMedia(media, play) {
   hideNotice();
   gestureShown = false;
   vp.unload(); yp.unload(); lp.unload();
-  stopYtTabAudio(true);
   slides.unload(); stopAutoSlide();
   if ($("presNotes")) $("presNotes").hidden = true;
   live.stopWatch(); live.stopSource();
@@ -934,7 +932,7 @@ function applyVolume() {
     vp.setVolume(eff);
   }
   yp.setVolume(eff);
-  yp.setMuted(!!ytTabStream || inLounge || vol === 0);
+  yp.setMuted(inLounge || vol === 0);
   if (cinemaAudio.streamSource) {
     lp.setMuted(true);
   } else {
@@ -1403,80 +1401,7 @@ $("btnSettings").onclick = openSettings;
 let spTestRunning = false, spTestCancel = false, spTestingId = null;
 let unfoldRunning = false;
 
-function stopYtTabAudio(silent = false) {
-  if (!ytTabStream) return;
-  const st = ytTabStream;
-  ytTabStream = null;
-  st.getTracks().forEach((t) => { try { t.onended = null; t.stop(); } catch (_) {} });
-  cinemaAudio.detachStream();
-  applyVolume();
-  paintAudioEmbedNotice();
-  if (!silent) toast("유튜브 탭 오디오 연결을 해제했어요", 2000);
-}
-
-async function toggleYtTabAudio() {
-  if (ytTabStream) {
-    stopYtTabAudio(false);
-    return;
-  }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    toast("이 브라우저는 탭 오디오 캡처를 지원하지 않아요 (PC Chrome · Edge 권장)", 4000);
-    return;
-  }
-  try {
-    cinemaAudio.ensure();
-    cinemaAudio.resume();
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      suppressLocalAudioPlayback: true,
-      selfBrowserSurface: "exclude",
-    });
-    if (!stream.getAudioTracks().length) {
-      stream.getTracks().forEach((t) => t.stop());
-      toast("공유 창에서 「탭 오디오 공유」 체크박스를 켠 뒤 별도 유튜브 탭을 선택해 주세요", 4500);
-      return;
-    }
-    // 오디오 트랙이 끝날 때 자동 정리
-    stream.getAudioTracks()[0].onended = () => stopYtTabAudio(false);
-    stream.getVideoTracks().forEach((vt) => { vt.onended = () => stopYtTabAudio(false); });
-    ytTabStream = stream;
-    cinemaAudio.attachStream(stream, null);
-    applyVolume();
-    paintAudioEmbedNotice();
-    toast("유튜브 오디오를 시네마 DSP에 연결했어요 (서라운드 · EQ · 300% 증폭 적용)", 3500);
-  } catch (e) {
-    if (e && e.name !== "NotAllowedError") {
-      toast((e && e.message) || "탭 오디오 연결에 실패했어요", 3500);
-    }
-  }
-}
-
-function paintAudioEmbedNotice() {
-  const n = $("aEmbedNote");
-  if (!n) return;
-  const isYt = !!(S.media && S.media.kind === "youtube");
-  n.hidden = !isYt;
-  if (!isYt) return;
-  const capBtn = $("aYtCapBtn");
-  const stEl = $("aYtCapStatus");
-  if (capBtn) {
-    capBtn.textContent = ytTabStream ? "유튜브 탭 오디오 연결 해제" : "2. 탭 오디오 시네마 음향 연결";
-  }
-  if (stEl) {
-    stEl.hidden = !ytTabStream;
-    if (ytTabStream) stEl.textContent = "연결됨 — 별도 유튜브 탭 음성이 시네마 서라운드 · 6밴드 EQ · 리버브 · 300% 증폭으로 출력 중입니다.";
-  }
-}
-
-if ($("aYtOpenTab")) $("aYtOpenTab").onclick = () => {
-  if (!S.media || S.media.kind !== "youtube" || !S.media.id) return;
-  const sec = Math.max(0, Math.floor(nowPos()));
-  const u = `https://www.youtube.com/watch?v=${encodeURIComponent(S.media.id)}${sec > 0 ? `&t=${sec}s` : ""}`;
-  window.open(u, "_blank", "noopener");
-  toast("새 탭에서 유튜브가 열리면 「2. 탭 오디오 연결」을 눌러 그 탭을 선택하세요", 4500);
-};
-if ($("aYtCapBtn")) $("aYtCapBtn").onclick = toggleYtTabAudio;
+function paintAudioEmbedNotice() {}
 
 function triggerCrowdCheer() {
   cinemaAudio.ensure();
