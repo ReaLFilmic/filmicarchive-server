@@ -2102,109 +2102,95 @@ export class Theater {
     scene.add(this.lpGlowLight);
     this.lpMeshes = [lpCabinet, platter, labelDot, ampBox, ...lpTubes];
 
-    const makeJazzPoster = (title, sub, seed) => {
-      const tex = makeCanvasTex(512, (g, W, H) => {
-        // 1) 고급 코튼 랙 갤러리 매트 종이 배경 + 은은한 조명 그라데이션
-        const paper = g.createLinearGradient(0, 0, W, H);
-        paper.addColorStop(0, "#191614");
-        paper.addColorStop(0.5, "#110f0e");
-        paper.addColorStop(1, "#090808");
-        g.fillStyle = paper;
+    // 6-2. 라운지 뒷벽 갤러리 영화 포스터 액자 (대부 · 다크 나이트 — TMDB 공식 포스터 + 상단 브라스 픽처 램프)
+    this.loungePosterTexs = [];
+    const posterLoader = new THREE.TextureLoader();
+    const makeMoviePosterFrame = (tmdbId, title, sub) => {
+      // 로딩 중 또는 오프라인용 미니멀 에디토리얼 폴백 캔버스 (LP 그림 제거)
+      const fallbackTex = makeCanvasTex(512, (g, W, H) => {
+        const bg = g.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#141315");
+        bg.addColorStop(1, "#08080a");
+        g.fillStyle = bg;
         g.fillRect(0, 0, W, H);
-
-        // 미세 종이 질감 노이즈
-        let sd = 409 + seed * 97;
-        const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-        for (let i = 0; i < 3200; i++) {
-          g.fillStyle = rnd() > 0.5 ? "rgba(255,245,230,0.025)" : "rgba(0,0,0,0.08)";
-          g.fillRect(rnd() * W, rnd() * H, 2, 2);
-        }
-
-        // 안쪽 매트 베벨 라인
-        g.strokeStyle = "rgba(205,168,110,0.42)";
+        g.strokeStyle = "rgba(205,168,110,0.38)";
         g.lineWidth = 2;
-        g.strokeRect(24, 24, W - 48, H - 48);
-
-        // 2) 실사풍 광택 바이닐 LP 레코드 (미세 음구 + 대각선 광택 반사 + 인쇄 라벨)
-        const cx = W / 2, cy = H * 0.41, rad = W * 0.34;
-        // 레코드 드롭 섀도우
-        const sh = g.createRadialGradient(cx, cy + 12, rad * 0.7, cx, cy + 12, rad * 1.16);
-        sh.addColorStop(0, "rgba(0,0,0,0.85)");
-        sh.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = sh;
-        g.beginPath(); g.arc(cx, cy + 12, rad * 1.16, 0, Math.PI * 2); g.fill();
-
-        // 바이닐 디스크 본체
-        const discGrad = g.createRadialGradient(cx - rad * 0.25, cy - rad * 0.25, 10, cx, cy, rad);
-        discGrad.addColorStop(0, "#242224");
-        discGrad.addColorStop(0.55, "#0d0c0e");
-        discGrad.addColorStop(1, "#050506");
-        g.fillStyle = discGrad;
-        g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
-
-        // 대각선 바이닐 광택 셰인(실제 LP 빛 반사)
-        g.save();
-        g.beginPath(); g.arc(cx, cy, rad - 2, 0, Math.PI * 2); g.clip();
-        const sheenG = g.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
-        sheenG.addColorStop(0, "rgba(255,240,215,0)");
-        sheenG.addColorStop(0.42, "rgba(255,240,215,0.03)");
-        sheenG.addColorStop(0.50, "rgba(255,240,215,0.14)");
-        sheenG.addColorStop(0.58, "rgba(255,240,215,0.03)");
-        sheenG.addColorStop(1, "rgba(255,240,215,0)");
-        g.fillStyle = sheenG;
-        g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
-        g.restore();
-
-        // 정밀 음구(그루브)
-        for (let r = rad * 0.42; r < rad - 6; r += 4.5) {
-          g.strokeStyle = (Math.floor(r) % 9 === 0) ? "rgba(255,235,205,0.12)" : "rgba(255,255,255,0.045)";
-          g.lineWidth = 1;
-          g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-        }
-
-        // 중앙 레코드 라벨 + 스핀들 홀
-        const lblGrad = g.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, rad * 0.34);
-        lblGrad.addColorStop(0, seed % 2 ? "#b83c30" : "#cfa058");
-        lblGrad.addColorStop(1, seed % 2 ? "#691812" : "#785320");
-        g.fillStyle = lblGrad;
-        g.beginPath(); g.arc(cx, cy, rad * 0.33, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = "rgba(255,240,210,0.45)";
-        g.lineWidth = 1.5;
-        g.beginPath(); g.arc(cx, cy, rad * 0.27, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = "#0a0909";
-        g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
-
-        // 3) Archivo 에디토리얼 타이포그래피
+        g.strokeRect(26, 26, W - 52, H - 52);
         g.textAlign = "center";
-        g.fillStyle = "#f0e6d6";
-        g.font = "800 38px 'Archivo', 'Noto Sans KR', sans-serif";
-        g.fillText(title, W / 2, H * 0.815);
+        g.fillStyle = "#f2ebe0";
+        g.font = "800 40px 'Archivo', 'Noto Sans KR', sans-serif";
+        g.fillText(title, W / 2, H * 0.48);
         g.fillStyle = "#b89662";
-        g.font = "700 18px 'Archivo', 'Noto Sans KR', sans-serif";
-        g.fillText(sub, W / 2, H * 0.885);
+        g.font = "600 18px 'Archivo', 'Noto Sans KR', sans-serif";
+        g.fillText(sub, W / 2, H * 0.55);
       }, { w: 512, h: 768, repeat: [1, 1], color: true, aniso });
 
-      // 3D 월넛 액자 + 내부 브라스 필렛 + 유리 코팅 프린트
       const grp = new THREE.Group();
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.38, 3.48, 0.09), walnutDarkMat);
-      frame.position.z = -0.045;
-      const fillet = new THREE.Mesh(new THREE.BoxGeometry(2.24, 3.34, 0.04), brassMat);
-      fillet.position.z = -0.015;
-      const art = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.18, 3.28),
-        new THREE.MeshStandardMaterial({
-          map: tex, roughness: 0.24, metalness: 0.06, envMapIntensity: 0.85,
-          emissive: new THREE.Color(0x1c1712), emissiveMap: tex, emissiveIntensity: 0.22,
-        }),
+      // 3D 월넛 갤러리 프레임 + 내부 브라스 필렛 + 2:3 공식 포스터 프린트
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.46, 3.58, 0.10), walnutDarkMat);
+      frame.position.z = -0.05;
+      const fillet = new THREE.Mesh(new THREE.BoxGeometry(2.30, 3.42, 0.04), brassMat);
+      fillet.position.z = -0.016;
+
+      const artMat = new THREE.MeshStandardMaterial({
+        map: fallbackTex,
+        roughness: 0.22,
+        metalness: 0.05,
+        envMapIntensity: 0.85,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: fallbackTex,
+        emissiveIntensity: 0.28,
+      });
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(2.22, 3.33), artMat);
+      art.position.z = 0.009;
+
+      // 액자 상단 브라스 갤러리 픽처 램프 (포스터를 위에서 은은하게 비추는 디테일)
+      const lampBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.08, 12), brassMat);
+      lampBar.rotation.z = Math.PI / 2;
+      lampBar.position.set(0, 1.92, 0.26);
+      const lampBulb = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.02, 0.03), warmBulbMat);
+      lampBulb.position.set(0, 1.895, 0.25);
+      for (const bx of [-0.36, 0.36]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.28), brassMat);
+        arm.position.set(bx, 1.92, 0.12);
+        const wallMount = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.03), brassMat);
+        wallMount.position.set(bx, 1.92, -0.02);
+        grp.add(arm, wallMount);
+      }
+
+      grp.add(frame, fillet, art, lampBar, lampBulb);
+
+      // 동일 출처 프록시(/api/watch/poster/<tmdbId>)에서 공식 극장 포스터 로드
+      posterLoader.load(
+        `/api/watch/poster/${tmdbId}`,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = aniso;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.needsUpdate = true;
+          artMat.map = tex;
+          artMat.emissiveMap = tex;
+          artMat.emissiveIntensity = 0.32;
+          artMat.needsUpdate = true;
+          fallbackTex.dispose();
+          this.loungePosterTexs.push(tex);
+        },
+        undefined,
+        () => {
+          this.loungePosterTexs.push(fallbackTex);
+        },
       );
-      art.position.z = 0.008;
-      grp.add(frame, fillet, art);
+
       return grp;
     };
-    const pL = makeJazzPoster("MIDNIGHT JAZZ", "LATE NIGHT SESSION", 1);
-    pL.position.set(-9.5, fy + 3.8, zEnd - 0.14); pL.rotation.y = Math.PI;
-    const pR = makeJazzPoster("CINEMA NOIR", "35MM SOUNDTRACKS", 2);
-    pR.position.set(9.5, fy + 3.8, zEnd - 0.14); pR.rotation.y = Math.PI;
+
+    const pL = makeMoviePosterFrame(238, "THE GODFATHER", "1972 · FRANCIS FORD COPPOLA");
+    pL.position.set(-9.5, fy + 3.8, zEnd - 0.14);
+    pL.rotation.y = Math.PI;
+    const pR = makeMoviePosterFrame(155, "THE DARK KNIGHT", "2008 · CHRISTOPHER NOLAN");
+    pR.position.set(9.5, fy + 3.8, zEnd - 0.14);
+    pR.rotation.y = Math.PI;
     scene.add(pL, pR);
 
     // 7. 중앙 훈제 월넛 롱 테이블 + 4개 대리석/월넛 비스트로 테이블 + 무드 램프(글로우 포함)
@@ -4205,6 +4191,7 @@ export class Theater {
     if (this.sconceWashTex) this.sconceWashTex.dispose();
     if (this.beamTex) this.beamTex.dispose();
     if (this.downlightTex) this.downlightTex.dispose();
+    if (this.loungePosterTexs) this.loungePosterTexs.forEach((t) => { try { t.dispose(); } catch (_) {} });
     this.renderer.dispose();
   }
 }

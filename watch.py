@@ -1086,6 +1086,76 @@ def yt_search():
     return jsonify(resp)
 
 
+
+
+_POSTER_CACHE = {}   # (tmdb_id, lang) -> (ts, bytes, mimetype)
+_POSTER_TTL = 86400
+_POSTER_FALLBACK_PATHS = {
+    238: "/3bhkrj58Vtu7enYsRolD1fZdja1.jpg",   # The Godfather (1972)
+    155: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg",   # The Dark Knight (2008)
+}
+
+
+@bp.route("/api/watch/poster/<int:tmdb_id>", methods=["GET"])
+def watch_poster(tmdb_id):
+    """라운지 3D 액자용 TMDB 공식 포스터 동일 출처 프록시 (WebGL CORS 오류 방지 + 24시간 메모리 캐시)."""
+    if tmdb_id <= 0 or tmdb_id > 10_000_000:
+        return "invalid id", 400
+    lang = "ko-KR" if request.args.get("lang") == "ko" else "en-US"
+    ckey = (tmdb_id, lang)
+    now = _now()
+    hit = _POSTER_CACHE.get(ckey)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
+
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    poster_path = ""
+    if key:
+        headers = {"User-Agent": _YT_UA}
+        params = {"language": lang}
+        if len(key) > 80 or key.startswith("eyJ"):
+            headers["Authorization"] = "Bearer " + key
+        else:
+            params["api_key"] = key
+        try:
+            r = requests.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=4.5)
+            if r.ok:
+                poster_path = str((r.json() or {}).get("poster_path") or "").strip()
+        except Exception:
+            poster_path = ""
+
+    if not poster_path:
+        poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
+    if not poster_path or not poster_path.startswith("/"):
+        return "not found", 404
+
+    img_bytes = None
+    mime = "image/jpeg"
+    for sz in ("w780", "w500"):
+        try:
+            ir = requests.get(
+                f"https://image.tmdb.org/t/p/{sz}{poster_path}",
+                headers={"User-Agent": _YT_UA},
+                timeout=6.0,
+            )
+            ct = (ir.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ir.ok and ir.content and ct.startswith("image/"):
+                img_bytes = ir.content
+                mime = ct
+                break
+        except Exception:
+            continue
+
+    if not img_bytes:
+        return "upstream error", 502
+
+    if len(_POSTER_CACHE) >= 120:
+        oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
+        _POSTER_CACHE.pop(oldest, None)
+    _POSTER_CACHE[ckey] = (now, img_bytes, mime)
+    return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
+
+
 @bp.route("/api/watch/ice", methods=["GET"])
 def ice_servers():
     """WebRTC 연결에 쓸 STUN/TURN 서버 목록.
