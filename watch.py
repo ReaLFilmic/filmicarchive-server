@@ -56,6 +56,7 @@ SUB_MAX_CUES = 30000
 SUB_MAX_BYTES = 3_000_000
 RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc", "qual",
              "s-want", "s-offer", "s-answer", "s-ice",   # s- 는 파일 조각 스트리밍(stream.js)
+             "s-pjoin", "s-poffer", "s-panswer", "s-pice", "s-pbye",  # 시청자 간 P2P 스웜 릴레이
              "v-join", "v-leave", "v-offer", "v-answer", "v-ice")  # v- 는 카페 라운지 보이스(voice.js)
 RTC_MAX_BYTES = 24_000      # SDP 한 통이 보통 3~10KB 입니다
 CODE_RE = re.compile(r"^[a-z0-9]{4,12}$")
@@ -115,6 +116,7 @@ class Room:
         self.media = None
         self.media_v = 0
         self.deck = None
+        self.swarm = set()
         self.lounge_music = None
         self.lounge_music_v = 0
         self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
@@ -227,6 +229,7 @@ def _close_room(room, why="deleted"):
                 pass
         m.queues.clear()
     room.deck = None
+    room.swarm.clear()
     room.members.clear()
     ROOMS.pop(room.code, None)
 
@@ -239,6 +242,7 @@ def _snapshot(room):
         "host": room.host_uid(),
         "members": [m.public(room) for m in room.members.values()],
         "media": room.media,
+        "swarm": sorted(room.swarm),
         "lounge_music": dict(room.lounge_music) if room.lounge_music else None,
         "play": {"playing": room.play["playing"], "pos": room.play["pos"],
                  "ref": room.play["ref"], "rate": room.play["rate"]},
@@ -264,6 +268,9 @@ def _remove_member(room, m, why="leave"):
     if m.mid not in room.members:
         return
     del room.members[m.mid]
+    was_swarm = m.uid in room.swarm
+    if was_swarm:
+        room.swarm.discard(m.uid)
     for q in list(m.queues):
         try:
             q.put_nowait(None)
@@ -271,6 +278,8 @@ def _remove_member(room, m, why="leave"):
             pass
     m.queues.clear()
     _broadcast(room, "leave", {"uid": m.uid, "why": why})
+    if was_swarm:
+        _broadcast(room, "swarm", {"v": room.media_v, "peers": sorted(room.swarm)})
     _pick_host(room)
     if not room.members:
         room.empty_since = _now()
@@ -1335,6 +1344,7 @@ def _a_load(room, m, b):
     media["v"] = room.media_v
     media["by"] = m.uid
     room.deck = None
+    room.swarm.clear()
     room.media = media
     room.play = {"playing": False, "pos": media.get("start", 0.0), "ref": _now(), "rate": 1.0}
     room.sub = None                                # 새 영상에 옛 자막은 맞지 않습니다
@@ -1348,6 +1358,7 @@ def _a_unload(room, m, b):
         return bad
     room.media = None
     room.deck = None
+    room.swarm.clear()
     room.sub = None
     room.play = {"playing": False, "pos": 0.0, "ref": _now(), "rate": 1.0}
     _broadcast(room, "media", {"media": None, "play": room.play, "sub": None, "t": _now()})
@@ -1586,6 +1597,7 @@ def upload_slides(code):
         return _err("파일을 분석하지 못했어요 (%s)" % (str(e)[:120] or "형식 오류"), 400)
 
     room.media_v += 1
+    room.swarm.clear()
     room.deck = deck
     media = {
         "kind": "slides",
@@ -1751,6 +1763,32 @@ def _a_lp_stop(room, m, b):
     return jsonify({"ok": True})
 
 
+
+
+def _a_swarm(room, m, b):
+    """P2P 스웜(분산 릴레이) 참여/이탈 등록. 시청자들끼리 블록을 서로 나눠 받아 발신자 업로드를 ~1배로 줄입니다."""
+    if not _allow(m, "swarm", 6, 16):
+        return jsonify({"ok": True, "peers": sorted(room.swarm)})
+    media = room.media
+    v = int(_num(b.get("v"), 0, 1e9, 0))
+    if not media or media.get("kind") != "file" or v != media.get("v"):
+        return jsonify({"ok": True, "peers": []})
+    on = bool(b.get("on"))
+    changed = False
+    if on:
+        if m.uid != media.get("by") and m.uid not in room.swarm:
+            room.swarm.add(m.uid)
+            changed = True
+    else:
+        if m.uid in room.swarm:
+            room.swarm.discard(m.uid)
+            changed = True
+    peers = sorted(room.swarm)
+    if changed:
+        _broadcast(room, "swarm", {"v": media["v"], "peers": peers})
+    return jsonify({"ok": True, "peers": peers})
+
+
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -1762,7 +1800,7 @@ ACTIONS = {
     "ended": _a_ended,
     "sub": _a_sub, "subclear": _a_subclear, "suboffset": _a_suboffset,
     "settings": _a_settings, "kick": _a_kick, "transfer": _a_transfer, "seatall": _a_seatall,
-    "rtc": _a_rtc, "source": _a_source, "close": _a_close,
+    "rtc": _a_rtc, "source": _a_source, "swarm": _a_swarm, "close": _a_close,
     "slide": _a_slide, "slide_meta": _a_slide_meta,
     "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
 }

@@ -581,8 +581,7 @@ function paintRoomBar() {
   const title = S.title || "";
   $("roomTitle").textContent = title;
   const mt = S.media ? (S.media.title || (S.media.kind === "youtube" ? "유튜브" : "")) : "";
-  const n = live.src ? live.sending + stream.serving : 0;
-  $("roomMeta").textContent = (mt ? "재생: " + mt : "영상 없음") + (live.src ? ` · ${n}명에게 송출 중` : "");
+  $("roomMeta").textContent = mt ? "재생: " + mt : "영상 없음";
   $("peopleCount").textContent = S.members.size;
   document.title = (title ? title + " · " : "") + "온라인 시네마";
 }
@@ -2242,6 +2241,8 @@ function loadSnapshot(snap) {
   snap.members.forEach((m) => { if (m.seat >= 0) seatMap[m.seat] = m.uid; });
   theater && theater.setOccupancy(seatMap);
   voice.setMyUid(S.me && S.me.uid);
+  stream.setMyUid(S.me && S.me.uid);
+  stream.updateSwarm(snap.media && snap.media.v, snap.swarm || []);
   voice.setZone(theater ? theater.zone : "theater");
   voice.setActive(true);
   voice.syncMembers(snap.members.map((m) => m.uid));
@@ -2275,7 +2276,7 @@ net.on("leave", (d) => {
     else if (player === lp || S.streaming) noSource();
   }
   theater && theater.removeAvatar(d.uid);
-  voice.memberLeft(d.uid); speakingUids.delete(d.uid); paintVoiceUi();
+  voice.memberLeft(d.uid); stream.peerLeft(d.uid); speakingUids.delete(d.uid); paintVoiceUi();
   if (m) chatLine("", `${m.name} 님이 나갔어요`, true);
   paintRoomBar();
   if ($("peopleDlg").open) paintPeople();
@@ -2322,6 +2323,7 @@ net.on("play", (d) => {
   }
 });
 net.on("sub", (d) => fetchSharedSub(d));
+net.on("swarm", (d) => { stream.updateSwarm(d && d.v, (d && d.peers) || []); });
 net.on("source", (d) => {
   if (!S.media || S.media.kind !== "file" || S.media.v !== d.v) return;
   S.media.by = d.uid;
