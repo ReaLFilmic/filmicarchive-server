@@ -203,6 +203,7 @@ async function applyMedia(media, play) {
   hideNotice();
   gestureShown = false;
   vp.unload(); yp.unload(); lp.unload();
+  theater && theater.setSubtitles([]);
   slides.unload(); stopAutoSlide();
   if ($("presNotes")) $("presNotes").hidden = true;
   live.stopWatch(); live.stopSource();
@@ -425,15 +426,24 @@ async function openFileAsNew(file) {
 
 /* ── 자막 ── */
 const activeSub = () => (S.local && S.ccOn ? { track: S.local.track, offset: 0 } : (S.shared && S.ccOn ? { track: S.shared.track, offset: S.shared.offset || 0 } : null));
+let subMode = store.get("wr_submode", "screen") === "hud" ? "hud" : "screen";
+let subSize = +store.get("wr_subsz", "24");
 let lastSubHtml = "";
 function renderSubs() {
   const el = $("subs");
-  let html = "";
   const a = activeSub();
+  let lines = [];
   if (a && player && player.ready) {
     const t = player.time() - a.offset - S.myOffset;
-    html = a.track.at(t).map((l) => `<span class="row1"><span class="l">${cueHtml(l)}</span></span>`).join("");
+    lines = a.track.at(t) || [];
   }
+  if (subMode === "screen" && theater) {
+    theater.setSubtitles(lines, { size: subSize });
+    if (lastSubHtml !== "") { el.innerHTML = ""; lastSubHtml = ""; }
+    return;
+  }
+  if (theater) theater.setSubtitles([]);
+  const html = lines.map((l) => `<span class="row1"><span class="l">${cueHtml(l)}</span></span>`).join("");
   if (html !== lastSubHtml) { el.innerHTML = html; lastSubHtml = html; }
 }
 setInterval(renderSubs, 100);
@@ -1318,9 +1328,20 @@ function shiftSub(d) {
 }
 $("subMinus").onclick = () => shiftSub(-0.5);
 $("subPlus").onclick = () => shiftSub(0.5);
-let subSize = +store.get("wr_subsz", "24");
+if ($("subMode")) {
+  $("subMode").value = subMode;
+  $("subMode").onchange = (e) => {
+    subMode = e.target.value === "hud" ? "hud" : "screen";
+    store.set("wr_submode", subMode);
+    renderSubs();
+    toast(subMode === "screen" ? "자막을 3D 스크린에 투사해요" : "자막을 화면 하단에 고정해요", 1800);
+  };
+}
 $("subSize").value = subSize;
-const applySubSize = () => document.documentElement.style.setProperty("--sub-size", subSize + "px");
+const applySubSize = () => {
+  document.documentElement.style.setProperty("--sub-size", subSize + "px");
+  renderSubs();
+};
 $("subSize").oninput = (e) => { subSize = +e.target.value; store.set("wr_subsz", subSize); applySubSize(); };
 applySubSize();
 

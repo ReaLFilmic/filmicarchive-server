@@ -1283,6 +1283,31 @@ export class Theater {
     this.vtex = null;
     this.vel = null;
 
+    // 3D 스크린 표면 자막 투사 레이어 (유튜브 CSS3D · 로컬 파일/스트리밍 WebGL 모두 위로 정확히 합성)
+    this.subCanvas = document.createElement("canvas");
+    this.subCanvas.width = 2048;
+    this.subCanvas.height = 484;
+    this.subCtx = this.subCanvas.getContext("2d");
+    this.subTex = new THREE.CanvasTexture(this.subCanvas);
+    this.subTex.colorSpace = THREE.SRGBColorSpace;
+    this.subTex.minFilter = THREE.LinearFilter;
+    this.subTex.magFilter = THREE.LinearFilter;
+    this.subTex.generateMipmaps = false;
+    this.subPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: this.subTex,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    this.subPlane.visible = false;
+    this.subPlane.renderOrder = 20;
+    scene.add(this.subPlane);
+    this._subState = { key: "", lines: [], size: 24 };
+
     this.screenBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     scene.add(this.screenBack);
 
@@ -1965,6 +1990,20 @@ export class Theater {
     this.vscreen.position.set(x, y, z + 0.045);
     this.vscreen.scale.set(w, h, 1);
 
+    if (this.subPlane) {
+      const stripH = h * 0.42;
+      this.subPlane.position.set(x, y - h * 0.5 + stripH * 0.5, z + 0.068);
+      this.subPlane.scale.set(w, stripH, 1);
+      const wantH = Math.max(360, Math.round(2048 * (stripH / w)));
+      if (this.subCanvas.height !== wantH) {
+        this.subCanvas.height = wantH;
+        this._subState.key = "";
+        if (this._subState.lines && this._subState.lines.length) {
+          this.setSubtitles(this._subState.lines, { size: this._subState.size });
+        }
+      }
+    }
+
     this.screenBack.scale.set(w + 2.6, h + 2.6, 1);
     this.screenBack.position.set(x, y, z - 0.3);
 
@@ -2437,6 +2476,145 @@ export class Theater {
     this.vtex = tex;
     this.vscreen.material.map = tex;
     this.vscreen.material.needsUpdate = true;
+  }
+
+  /** 3D 스크린 하단에 영화관 영사기처럼 자막을 직접 투사합니다 (유튜브 · 로컬 파일 · 스트리밍 공통). */
+  setSubtitles(lines, { size = 24 } = {}) {
+    if (!this.subPlane || !this.subCtx) return;
+    const arr = Array.isArray(lines) ? lines.filter((s) => s && String(s).trim()) : [];
+    const sz = Math.max(14, Math.min(44, Number(size) || 24));
+    const key = arr.length ? (sz + "|" + this.subCanvas.height + "|" + arr.join("\u001f")) : "";
+    if (key === this._subState.key) return;
+    this._subState = { key, lines: arr, size: sz };
+
+    const cv = this.subCanvas, g = this.subCtx;
+    const W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    if (!arr.length) {
+      this.subPlane.visible = false;
+      return;
+    }
+
+    // {i} {b} {u} 서식 파싱
+    const parseStyled = (raw) => {
+      const outLines = [];
+      let curRuns = [];
+      let stI = false, stB = false, stU = false;
+      const pushText = (txt) => {
+        if (!txt) return;
+        const parts = txt.split("\n");
+        parts.forEach((part, pi) => {
+          if (pi > 0) { outLines.push(curRuns); curRuns = []; }
+          if (part) curRuns.push({ t: part, i: stI, b: stB, u: stU });
+        });
+      };
+      const re = /\{(\/?)(i|b|u)\}/gi;
+      let last = 0, m;
+      while ((m = re.exec(raw))) {
+        pushText(raw.slice(last, m.index));
+        const on = !m[1], tag = m[2].toLowerCase();
+        if (tag === "i") stI = on;
+        else if (tag === "b") stB = on;
+        else if (tag === "u") stU = on;
+        last = re.lastIndex;
+      }
+      pushText(raw.slice(last));
+      if (curRuns.length) outLines.push(curRuns);
+      return outLines;
+    };
+
+    const px = Math.round(sz * 2.55);
+    const fontOf = (r) => `${r.i ? "italic " : ""}${r.b ? "800" : "600"} ${px}px "Noto Sans KR", "Archivo", system-ui, sans-serif`;
+    const maxW = W * 0.88;
+
+    // 너무 긴 줄은 스크린 폭(88%)에 맞춰 자동 줄바꿈
+    const wrappedLines = [];
+    for (const cue of arr) {
+      for (const runs of parseStyled(String(cue))) {
+        let cur = [], curW = 0;
+        const flush = () => { if (cur.length) { wrappedLines.push({ runs: cur, width: curW }); cur = []; curW = 0; } };
+        for (const r of runs) {
+          g.font = fontOf(r);
+          const tokens = r.t.split(/(\s+)/);
+          for (const tok of tokens) {
+            if (!tok) continue;
+            const tw = g.measureText(tok).width;
+            if (curW > 0 && curW + tw > maxW) {
+              flush();
+              const trimmed = tok.replace(/^\s+/, "");
+              if (!trimmed) continue;
+              const tw2 = g.measureText(trimmed).width;
+              if (tw2 <= maxW) {
+                cur.push({ t: trimmed, i: r.i, b: r.b, u: r.u, w: tw2 });
+                curW = tw2;
+              } else {
+                // 공백 없는 긴 문장은 글자 단위로 분할
+                let chunk = "", cw = 0;
+                for (const ch of trimmed) {
+                  const chw = g.measureText(ch).width;
+                  if (cw > 0 && cw + chw > maxW) {
+                    cur.push({ t: chunk, i: r.i, b: r.b, u: r.u, w: cw });
+                    curW += cw;
+                    flush();
+                    chunk = ch; cw = chw;
+                  } else { chunk += ch; cw += chw; }
+                }
+                if (chunk) { cur.push({ t: chunk, i: r.i, b: r.b, u: r.u, w: cw }); curW += cw; }
+              }
+            } else {
+              cur.push({ t: tok, i: r.i, b: r.b, u: r.u, w: tw });
+              curW += tw;
+            }
+          }
+        }
+        flush();
+      }
+    }
+
+    if (!wrappedLines.length) {
+      this.subPlane.visible = false;
+      return;
+    }
+
+    // 최대 4줄까지 하단 정렬해 극장 스크린 하단 안전 영역에 투사
+    const showLines = wrappedLines.slice(-4);
+    const lineH = Math.round(px * 1.34);
+    const bottomPad = Math.max(42, Math.round(H * 0.11));
+    let y = H - bottomPad - (showLines.length - 1) * lineH;
+
+    g.textBaseline = "alphabetic";
+    g.textAlign = "left";
+    g.lineJoin = "round";
+    g.miterLimit = 2;
+
+    for (const ln of showLines) {
+      let x = (W - ln.width) * 0.5;
+      for (const r of ln.runs) {
+        g.font = fontOf(r);
+        // 1) 부드러운 시네마 드롭 섀도우 + 외곽선 (밝은 장면에서도 선명한 가독성)
+        g.save();
+        g.shadowColor = "rgba(0, 0, 0, 0.92)";
+        g.shadowBlur = Math.max(8, Math.round(px * 0.22));
+        g.shadowOffsetX = 0;
+        g.shadowOffsetY = Math.max(2, Math.round(px * 0.06));
+        g.strokeStyle = "rgba(0, 0, 0, 0.86)";
+        g.lineWidth = Math.max(4, Math.round(px * 0.11));
+        g.strokeText(r.t, x, y);
+        g.fillStyle = "#F7F7F5";
+        g.fillText(r.t, x, y);
+        g.restore();
+
+        if (r.u) {
+          g.fillStyle = "#F7F7F5";
+          g.fillRect(x, y + Math.round(px * 0.10), r.w, Math.max(2, Math.round(px * 0.055)));
+        }
+        x += r.w;
+      }
+      y += lineH;
+    }
+
+    this.subTex.needsUpdate = true;
+    this.subPlane.visible = true;
   }
 
   _fitVideoScreen() {
