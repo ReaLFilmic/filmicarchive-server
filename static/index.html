@@ -15238,7 +15238,52 @@ window.addEventListener("message", function (e) {
     .row, .orow, .mrow, .dv, .wr, .qr { font-size: 13px; }
   }
   /* ── 오른쪽 정보 칸 ── */
-  .stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+  .stage{display:block}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;
+    list-style:none;padding:0;margin:0}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr);gap:14px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr);gap:14px 10px} }
+
+  .it{position:relative;cursor:pointer}
+  .it .cov{position:relative;width:100%;height:0;padding:150% 0 0 0;border-radius:6px;
+    overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
+    box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
+  .it .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .it .cov:hover{outline:2px solid var(--lamp);outline-offset:1px}
+  .it .cov.wait{background:repeating-linear-gradient(135deg,#1C1C1C 0 8px,#242424 8px 16px)}
+  .it .ph{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:10px 8px;text-align:left;background:linear-gradient(160deg,#232327,#121215);color:#EBEBEF}
+  .it .ph b{font-size:12px;line-height:1.32;word-break:keep-all;display:-webkit-box;
+    -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:700}
+  .it .ph small{font-size:10px;opacity:.68;margin-top:3px;display:block;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .it .secbg{position:absolute;left:5px;top:5px;z-index:2;font-size:9.5px;font-weight:700;
+    padding:2px 7px;border-radius:999px;background:rgba(12,10,8,.88);color:#FFFFFF;
+    max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    box-shadow:0 2px 6px rgba(0,0,0,.5)}
+  .it .plus{position:absolute;right:6px;bottom:6px;z-index:3;
+    width:28px;height:28px;min-height:28px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(18,16,12,.85);color:var(--paper);font-size:15px;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .12s,background .12s}
+  .it:hover .plus,.it .plus.on{opacity:1}
+  .it .plus:hover{background:var(--lamp);color:#111111}
+  .it .plus.on{background:var(--lamp);color:#111111}
+  .it .plus.on:hover{background:#A8564E;color:#fff}
+  @media (hover:none){ .it .plus{opacity:.92} }
+  .it .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    font-size:12px;font-weight:600;line-height:1.36;margin:6px 2px 0;color:var(--paper);word-break:keep-all}
+  .it .d{display:block;font-size:10.5px;color:var(--dim);margin:2px 2px 0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .loadnote{font-size:12px;color:var(--dim);margin-left:8px}
+
+  html[data-mode="light"] .it .cov{background:#E8E8EC}
+  html[data-mode="light"] .it .cov.wait{background:repeating-linear-gradient(135deg,#EAEAEF 0 8px,#DFDFE6 8px 16px)}
+  html[data-mode="light"] .it .ph{background:linear-gradient(160deg,#EBEBF0,#DADAE2);color:#1C1C20}
+  html[data-mode="light"] .it .t{color:#141416}
+  html[data-mode="light"] .it .d{color:#6B6B74}
+  html[data-mode="light"] .it .plus:not(.on){background:rgba(255,255,255,.92);color:#222;border:1px solid #DADADA}
+  html[data-mode="light"] .it .plus.on{background:#161616;color:#F5F5F5}
   .stage > .side{transition:transform .12s linear}
   .side .info{margin:0;flex-direction:column}
   .side .info img.p{width:100%;max-width:150px}
@@ -15791,8 +15836,7 @@ window.addEventListener("message", function (e) {
 
   <div class="bar" id="tabs"></div>
   <div class="stage">
-    <div><div id="list"></div></div>
-    <div class="side"><div id="detail"><div class="empty">제목을 누르면<br>여기에 정보가 나옵니다</div></div></div>
+    <div id="list"></div>
   </div>
 
   <p aria-live="polite" class="sr" id="live"></p>
@@ -15805,7 +15849,26 @@ window.addEventListener("message", function (e) {
   var $ = function (id) { return document.getElementById(id); };
   function say(m) { $("live").textContent = m; }
 
+  var PIDX = "https://image.tmdb.org/t/p/w342";
   var sect = "전체", findQ = "";
+  var POSTER = {}, TMDBID = {}, YEAR = {}, MISSED = {};
+  var pending = {}, Q = [], active = 0, WORKERS = 6;
+
+  function escH(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function norm(x) { return String(x || "").replace(/[\s·.,'":!?-]/g, "").toLowerCase(); }
+
+  function bkey(f) {
+    return ("biff|" + (f.en || f.ko || "") + "|" + (f.d || "")).slice(0, 180);
+  }
+
+  function pathOf(url) {
+    return String(url || "").replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+  }
 
   function visible() {
     var q = findQ.toLowerCase();
@@ -15816,15 +15879,29 @@ window.addEventListener("message", function (e) {
     });
   }
 
+  function ownedFilm(f) {
+    try {
+      var tid = f.id || TMDBID[bkey(f)] || 0;
+      if (tid) {
+        var hit = APP.findByTmdb(tid);
+        if (hit) return hit;
+      }
+      return (APP.library || []).filter(function (x) {
+        return x.ko === f.ko || (f.en && x.en === f.en);
+      })[0] || null;
+    } catch (e) { return null; }
+  }
+  function inLib(f) { return !!ownedFilm(f); }
+
   function renderTabs() {
     var all = ["전체"].concat(BIFF_SECTIONS);
     $("tabs").innerHTML = all.map(function (s) {
       var n = s === "전체" ? BIFF.length
                            : BIFF.filter(function (f) { return f.s === s; }).length;
-      return '<button class="chipbtn" data-s="' + s + '" aria-pressed="' +
-             (s === sect ? "true" : "false") + '">' + s +
+      return '<button class="chipbtn" data-s="' + escH(s) + '" aria-pressed="' +
+             (s === sect ? "true" : "false") + '">' + escH(s) +
              ' <span style="opacity:.6">' + n + '</span></button>';
-    }).join("") + '<span class="count" id="cnt"></span>';
+    }).join("") + '<span class="loadnote" id="loadnote"></span><span class="count" id="cnt"></span>';
 
     Array.prototype.forEach.call($("tabs").querySelectorAll("[data-s]"), function (b) {
       b.addEventListener("click", function () {
@@ -15834,16 +15911,38 @@ window.addEventListener("message", function (e) {
     });
   }
 
-  /* 담긴 작품인지 확인. 서재는 부모 창이 들고 있습니다. */
-  function inLib(f) {
-    try {
-      return APP.library.some(function (x) {
-        return x.ko === f.ko || (f.en && x.en === f.en);
-      });
-    } catch (e) { return false; }
+  function imgTag(url, title) {
+    return '<img src="' + escH(url) + '" alt="' + escH(title) + '" decoding="async" referrerpolicy="no-referrer" ' +
+      'onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(\'/w342/\',\'/w500/\');}else{this.style.display=\'none\';}">';
   }
 
-  function renderList() {
+  function phHTML(f, loading) {
+    var sub = [f.d, f.c].filter(Boolean).join(" · ");
+    return '<span class="ph"><b>' + escH(f.ko) + '</b>' +
+      (sub ? '<small>' + escH(sub) + '</small>' : '') +
+      (loading ? '<small style="opacity:.5">포스터 찾는 중…</small>' : '') +
+      '</span>';
+  }
+
+  function cardHTML(f, idx) {
+    var k = bkey(f);
+    var p = POSTER[k];
+    var have = inLib(f);
+    var sub = [f.d, f.c].filter(Boolean).join(" · ");
+    var waiting = !p && !MISSED[k];
+    return '<li class="it" data-idx="' + idx + '" data-cell="' + escH(k) + '">' +
+      '<button type="button" class="cov' + (waiting ? ' wait' : '') + '" data-idx="' + idx + '" aria-label="' + escH(f.ko) + '">' +
+        (sect === "전체" && f.s ? '<span class="secbg">' + escH(f.s) + '</span>' : '') +
+        (p ? imgTag(p, f.ko) : phHTML(f, waiting)) +
+      '</button>' +
+      '<button type="button" class="plus' + (have ? ' on' : '') + '" data-toggle="' + idx +
+        '" aria-label="' + (have ? '서재에서 빼기' : '서재에 담기') + '">' + (have ? '✓' : '+') + '</button>' +
+      '<span class="t" data-idx="' + idx + '">' + escH(f.ko) + '</span>' +
+      (sub ? '<span class="d" data-idx="' + idx + '">' + escH(sub) + '</span>' : '') +
+    '</li>';
+  }
+
+  function renderList(noLoad) {
     var list = visible();
     var c = $("cnt");
     if (c) c.textContent = list.length + "편";
@@ -15853,7 +15952,6 @@ window.addEventListener("message", function (e) {
       return;
     }
 
-    /* 섹션별로 묶어 보여줍니다. 한 섹션만 고른 경우엔 그 섹션만 나옵니다. */
     var groups = {}, order = [];
     list.forEach(function (f) {
       if (!groups[f.s]) { groups[f.s] = []; order.push(f.s); }
@@ -15864,226 +15962,313 @@ window.addEventListener("message", function (e) {
     });
 
     $("list").innerHTML = order.map(function (s) {
-      return '<div class="sect"><h2>' + s + '</h2>' +
+      return '<div class="sect"><h2>' + escH(s) + '</h2>' +
         '<p class="n">' + groups[s].length + '편</p>' +
+        '<ul class="grid">' +
         groups[s].map(function (f) {
-          var have = inLib(f);
-          var idx = BIFF.indexOf(f);
-          return '<div class="row"><span class="m"><b class="pt" data-tip="' + idx +
-            '" data-info="' + idx + '">' + f.ko + '</b>' +
-            '<span>' + [f.en, f.d, f.c].filter(Boolean).join(" · ") + '</span></span>' +
-            (have ? '<button class="add on" data-un="' + idx + '">담김</button>'
-                  : '<button class="add" data-i="' + idx + '">담기</button>') +
-            "</div>";
-        }).join("") + "</div>";
+          return cardHTML(f, BIFF.indexOf(f));
+        }).join("") +
+        '</ul></div>';
     }).join("");
 
-    $("list").onclick = function (e) {
-      var t = e.target.closest && e.target.closest("[data-info]");
-      if (t) { e.preventDefault(); showInfo(BIFF[parseInt(t.dataset.info, 10)]); return; }
-      var un = e.target.closest && e.target.closest("[data-un]");
-      if (un) {
-        e.preventDefault();
-        var g = BIFF[parseInt(un.dataset.un, 10)];
-        var f3 = APP.library.filter(function (x) {
-          return x.ko === g.ko || (g.en && x.en === g.en);
-        })[0];
-        if (f3) {
-          APP.removeFilm(f3.id); renderTabs(); renderList();
-          say(g.ko + " 을 서재에서 뺐습니다.");
-        }
+    if (!noLoad) loadPosters(list);
+  }
+
+  /* ── 클릭 위임: + 담기/빼기 또는 카드 전체 클릭 → 통합 모달(#mdetail) ── */
+  $("list").addEventListener("click", function (e) {
+    var tg = e.target.closest && e.target.closest("[data-toggle]");
+    if (tg) {
+      e.preventDefault(); e.stopPropagation();
+      var idxT = parseInt(tg.getAttribute("data-toggle"), 10);
+      var fT = BIFF[idxT];
+      if (!fT) return;
+      var ex = ownedFilm(fT);
+      if (ex) {
+        APP.removeFilm(ex.id);
+        renderTabs(); renderList(true);
+        say(fT.ko + " 을 서재에서 뺐습니다.");
         return;
       }
-      var b = e.target.closest && e.target.closest("[data-i]");
-      if (b) { e.preventDefault(); addOne(BIFF[parseInt(b.dataset.i, 10)], b); }
-    };
-
-    /* 제목에 마우스를 올리면 상세를 띄웁니다.
-       title 속성은 늦게 뜨고 줄바꿈이 안 되어, 직접 그립니다. */
-    Array.prototype.forEach.call($("list").querySelectorAll("[data-tip]"), function (el) {
-      var f = BIFF[parseInt(el.dataset.tip, 10)];
-      if (!f) return;
-      el.addEventListener("mouseenter", function () {
-        if (el.querySelector(".tip")) return;
-        var d = document.createElement("span");
-        d.className = "tip";
-        d.innerHTML = "<b>" + f.ko + "</b>" +
-          (f.en ? '<i>' + f.en + '</i>' : "") +
-          "<i>" + [f.s, f.d && ("감독 " + f.d), f.c].filter(Boolean).join(" · ") + "</i>" +
-          (inLib(f) ? '<i style="color:var(--lamp)">서재에 담겨 있습니다</i>' : "");
-        el.appendChild(d);
-      });
-      el.addEventListener("mouseleave", function () {
-        var d = el.querySelector(".tip");
-        if (d) d.remove();
-      });
-    });
-  }
-
-  function norm(x) { return String(x || "").replace(/[\s·.]/g, "").toLowerCase(); }
-
-  /* 같은 제목의 다른 영화가 잡히는 일이 있습니다.
-     시트에 적힌 감독과 맞는 후보를 찾을 때까지 차례로 확인하고,
-     끝내 못 찾으면 아무것도 보여주지 않습니다. */
-  /* 올해 영화제 상영작은 최근작입니다. 옛 동명 영화를 먼저 걸러냅니다.
-     ("겨울 이야기" — 신상옥 1960년대작 vs 누르무함베토프 최근작) */
-  function recentFirst(list) {
-    var recent = (list || []).filter(function (x) {
-      var y = parseInt(String(x.release_date || "").slice(0, 4), 10) || 0;
-      return y >= 2024;
-    });
-    return recent.length ? recent : (list || []);
-  }
-
-  function pickByDirector(list, wantDir) {
-    list = recentFirst(list);
-    /* 이름 문자열만 대조하면 "Hirokazu Kore-eda" 와 "고레에다 히로카즈" 가 다른 사람이 됩니다.
-       그래서 이름으로 TMDB 인물 번호를 먼저 찾아, 번호끼리 맞춥니다.
-       번호를 못 찾으면 예전처럼 이름으로 대조합니다. */
-    return APP.searchPeople(wantDir).then(function (ids) {
-      var i = 0;
-      var first = null;                     // 감독이 안 맞아도 첫 후보는 기억해 둡니다
-      function step() {
-        if (i >= list.length) {
-          /* 감독 이름이 언어가 달라 대조가 안 되는 경우가 많습니다
-             (예: Banjong Pisanthanakun ↔ 시트의 한글 표기).
-             그럴 때 아무것도 안 보여주면 오히려 불편하니, 제목이 맞는 첫 후보를 씁니다. */
-          if (first) return first;
-          throw new Error("TMDB 에 아직 없는 작품입니다");
+      tg.disabled = true; tg.textContent = "…";
+      addOne(fT).then(function (added) {
+        tg.disabled = false;
+        if (added) {
+          tg.textContent = "✓"; tg.classList.add("on");
+          tg.setAttribute("aria-label", "서재에서 빼기");
+          renderTabs();
+        } else {
+          tg.textContent = "+";
         }
-        return APP.preview(list[i++].id).then(function (d) {
-          if (!first) first = d;
-          if (!wantDir) return d;
-
-          if (ids.length && (d.dirIds || []).length) {
-            var hit = (d.dirIds || []).some(function (x) { return ids.indexOf(x) >= 0; });
-            if (hit) return d;
-            return step();
-          }
-
-          var dir = (d.crew.filter(function (c) { return c[0] === "감독"; })[0] || [])[1] || "";
-          if (!dir) return step();
-          var a = norm(dir), b = norm(wantDir);
-          if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return d;
-          return step();
-        }).catch(function (e) {
-          if (i < list.length) return step();
-          throw e;
-        });
-      }
-      return step();
-    });
-  }
-
-  /* 제목을 누르면 그 줄 아래에 정보를 펼칩니다. 담지 않고 보기만 합니다. */
-  function showInfo(f) {
-    var host = $("detail");
-    host.innerHTML = '<div class="info"><span class="load">' + f.ko +
-      " 정보를 불러오는 중…</span></div>";
-    var box = host.querySelector(".info");
-
-    if (!APP.canSearch()) {
-      box.innerHTML = '<span class="load">위쪽 <b>TMDB 연결</b>에서 키를 넣으면 정보가 나옵니다.</span>';
+      }).catch(function () { tg.disabled = false; tg.textContent = "+"; });
       return;
     }
 
-    var cands = [];
-    /* 목록에 번호가 적혀 있으면 검색하지 않고 그 작품을 바로 가져옵니다. */
-    (f.id
-      ? APP.preview(f.id)
-      : APP.searchMovies(f.ko).then(function (hits) {
-          if (hits && hits.length) return hits;
-          return f.en ? APP.searchMovies(f.en) : [];
-        }).then(function (hits) {
-          if (!hits || !hits.length) throw new Error("TMDB 에 아직 없는 작품입니다");
-          cands = hits.slice(0, 4);
-          return pickByDirector(cands, f.d);
-        })
-    ).then(show).catch(function (e) {
-      box.innerHTML = '<span class="load">' + e.message + "</span>";
-    });
-
-    function show(d) {
-      var have = inLib(f);
-
-      box.innerHTML =
-        (d.poster ? '<img class="p" src="' + d.poster + '" alt="">' : "") +
-        '<div class="txt"><h3>' + d.ko + "</h3>" +
-        '<p class="meta">' + [d.en, d.year, d.runtime && (d.runtime + "분"), d.genres,
-          d.imdb && ("TMDB ★ " + d.imdb), f.s].filter(Boolean).join(" · ") + "</p>" +
-        (d.overview ? '<p class="ov">' + d.overview.slice(0, 220) +
-           (d.overview.length > 220 ? "…" : "") + "</p>" : "") +
-        (d.crew.length ? "<table>" + d.crew.map(function (c) {
-            return "<tr><th>" + c[0] + "</th><td>" + c[1] + "</td></tr>"; }).join("") + "</table>" : "") +
-        (d.cast.length ? '<p class="meta">출연 · ' +
-            d.cast.map(function (c) { return c[0]; }).join(", ") + "</p>" : "") +
-        (d.stills.length ? '<div class="sts">' + d.stills.map(function (u) {
-            return '<i data-zoom="' + u + '" style="background-image:url(' + u + ')"></i>'; }).join("") + "</div>" : "") +
-        '<div class="acts">' +
-        (d.trailer ? '<a href="https://www.youtube.com/watch?v=' + d.trailer +
-           '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
-        (have ? '<button class="drop" data-drop="' + d.tmdbId + '">서재에서 빼기</button>'
-              : '<button data-add="' + d.tmdbId + '">서재에 담기</button>') +
-        "</div></div>";
-    }
-  }
-
-  /* 정보 칸의 담기·빼기. 칸이 다시 그려져도 반응하도록 한 번만 걸어 둡니다. */
-  $("detail").addEventListener("click", function (e) {
-    var ad = e.target.closest && e.target.closest("[data-add]");
-    if (ad) {
-      ad.disabled = true; ad.textContent = "…";
-      APP.addByTmdbId(parseInt(ad.dataset.add, 10)).then(function (f) {
-        ad.outerHTML = '<button class="drop" data-drop="' + f.tmdbId + '">서재에서 빼기</button>';
-        renderTabs(); renderList();
-        say(f.ko + " 을 담았습니다.");
-      }).catch(function () { ad.disabled = false; ad.textContent = "실패"; });
-      return;
-    }
-    var db = e.target.closest && e.target.closest("[data-drop]");
-    if (db) {
-      var tid = parseInt(db.dataset.drop, 10);
-      var f2 = APP.findByTmdb(tid);
-      if (!f2) return;
-      APP.removeFilm(f2.id);
-      db.outerHTML = '<button data-add="' + tid + '">서재에 담기</button>';
-      renderTabs(); renderList();
-      say(f2.ko + " 을 서재에서 뺐습니다.");
-    }
+    var card = e.target.closest && e.target.closest("[data-idx]");
+    if (!card) return;
+    e.preventDefault();
+    var idx = parseInt(card.getAttribute("data-idx"), 10);
+    if (!isNaN(idx) && BIFF[idx]) openBiffModal(BIFF[idx]);
   });
 
-  /* TMDB 에서 제목으로 찾아 담습니다. 한제로 먼저, 안 되면 영제로. */
-  function addOne(f, btn) {
-    if (!f) return;
-    if (!APP.canSearch()) {
-      say("먼저 위쪽 TMDB 연결에서 키를 넣어주세요.");
-      if (btn) btn.textContent = "키 필요";
-      return;
-    }
-    if (btn) { btn.disabled = true; btn.textContent = "…"; }
-
-    return APP.searchMovies(f.ko)
-      .then(function (hits) {
-        if (hits && hits.length) return hits;
-        return f.en ? APP.searchMovies(f.en) : [];
-      })
-      .then(function (hits) {
-        if (!hits || !hits.length) {
-          if (btn) btn.textContent = "TMDB 없음";
-          return null;
-        }
-        return APP.addByTmdbId(hits[0].id).then(function (film) {
-          if (btn) btn.textContent = "담김";
-          say(f.ko + " 을 담았습니다.");
-          return film;
-        });
-      })
-      .catch(function () {
-        if (btn) { btn.disabled = false; btn.textContent = "다시"; }
-      });
+  /* ── 통합 작품 상세 모달(#mdetail) 호출 (홈 · 컬렉션 · 개봉 달력과 동일) ── */
+  function dispatchModal(f, tid) {
+    var k = bkey(f);
+    var payload = {
+      kind: "tmdb",
+      id: null,
+      tmdbId: tid || 0,
+      title: f.ko || f.en || "",
+      year: String(YEAR[k] || ""),
+      poster: POSTER[k] || "",
+      badge: "부산국제영화제" + (f.s ? (" · " + f.s) : "")
+    };
+    try { if (typeof APP.openDetail === "function") { APP.openDetail(payload); return; } } catch (e) {}
+    try { if (window.parent && typeof window.parent.__openMovieDetail === "function") { window.parent.__openMovieDetail(payload); return; } } catch (e) {}
+    try { if (window.parent && window.parent !== window) { window.parent.postMessage({ tag: "proto-detail", item: payload }, "*"); return; } } catch (e) {}
+    if (tid && typeof APP.openRecord === "function") APP.openRecord(tid);
   }
 
-  /* 보이는 목록 전부 담기 — 한 편씩 차례로. TMDB 요청이 몰리지 않게 쉬어 갑니다. */
+  function openBiffModal(f) {
+    var k = bkey(f);
+    var cachedId = f.id || TMDBID[k] || 0;
+    if (cachedId) {
+      dispatchModal(f, cachedId);
+      return;
+    }
+    if (!APP.canSearch()) {
+      dispatchModal(f, 0);
+      return;
+    }
+    var ln = $("loadnote");
+    var prev = ln ? ln.textContent : "";
+    if (ln) ln.textContent = f.ko + " 정보를 불러오는 중…";
+
+    resolveTmdb(f).then(function (hit) {
+      if (ln) ln.textContent = prev;
+      if (hit && hit.id) {
+        remember(f, hit.id, hit.poster || "", hit.year || 0);
+        dispatchModal(f, hit.id);
+      } else {
+        dispatchModal(f, 0);
+      }
+    }).catch(function () {
+      if (ln) ln.textContent = prev;
+      dispatchModal(f, 0);
+    });
+  }
+
+  /* ── TMDB 작품 매칭 (최근 영화제 출품작 우선 + 제목 일치) ── */
+  function pickBestHit(hits, f) {
+    if (!hits || !hits.length) return null;
+    var wantKo = norm(f.ko), wantEn = norm(f.en);
+    var scored = hits.map(function (h, i) {
+      var nt = norm(h.title), no = norm(h.original_title);
+      var exact = ((wantKo && (nt === wantKo || no === wantKo)) ||
+                   (wantEn && (nt === wantEn || no === wantEn))) ? 1000 : 0;
+      var yr = parseInt(String(h.release_date || "").slice(0, 4), 10) || 0;
+      var recent = yr >= 2024 ? 320 : (yr >= 2022 ? 140 : (yr > 0 && yr < 2015 ? -200 : 0));
+      var hasPoster = h.poster_path ? 60 : 0;
+      var pop = Math.min(80, Math.round(h.popularity || 0));
+      return { h: h, s: exact + recent + hasPoster + pop - i * 4 };
+    });
+    scored.sort(function (a, b) { return b.s - a.s; });
+    return scored[0].h;
+  }
+
+  function resolveTmdb(f) {
+    if (f.id) {
+      return (APP.posterOf || APP.preview)(f.id).then(function (d) {
+        return d ? { id: f.id, poster: d.poster || "", year: parseInt(d.year, 10) || 0 } : { id: f.id, poster: "", year: 0 };
+      });
+    }
+    return Promise.all([
+      f.en ? APP.searchMovies(f.en).catch(function () { return []; }) : Promise.resolve([]),
+      f.ko ? APP.searchMovies(f.ko).catch(function () { return []; }) : Promise.resolve([])
+    ]).then(function (two) {
+      var seen = {}, merged = [];
+      two[0].concat(two[1]).forEach(function (h) {
+        if (!h || !h.id || seen[h.id]) return;
+        seen[h.id] = 1; merged.push(h);
+      });
+      var best = pickBestHit(merged, f);
+      if (!best) return null;
+      return {
+        id: best.id,
+        poster: best.poster_path ? (PIDX + best.poster_path) : "",
+        year: parseInt(String(best.release_date || "").slice(0, 4), 10) || 0
+      };
+    });
+  }
+
+  /* ── 포스터 캐시 (브라우저 localStorage + 서버 /api/collection-posters 공용 공유) ── */
+  var saveTimer = 0, shareQ = [], shareTimer = 0, canShare = true;
+
+  function scheduleSave() { if (!saveTimer) saveTimer = setTimeout(saveLocal, 1500); }
+  function saveLocal() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    try {
+      window.localStorage.setItem("biff-posters-v1", JSON.stringify({ p: POSTER, t: TMDBID, y: YEAR }));
+    } catch (e) {}
+  }
+
+  function queueShare(k) {
+    if (!canShare || !POSTER[k]) return;
+    shareQ.push([k, TMDBID[k] || null, pathOf(POSTER[k]), YEAR[k] || null]);
+    if (shareQ.length >= 25) flushShare();
+    else { clearTimeout(shareTimer); shareTimer = setTimeout(flushShare, 2500); }
+  }
+
+  function flushShare(unloading) {
+    clearTimeout(shareTimer);
+    if (!canShare || !shareQ.length) return;
+    var items = shareQ.splice(0, 200);
+    try {
+      fetch("/api/collection-posters", {
+        method: "POST", credentials: "same-origin", keepalive: !!unloading,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: items, replace: false })
+      }).then(function (res) {
+        if (res.status === 401) { canShare = false; shareQ = []; }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  window.addEventListener("pagehide", function () { saveLocal(); flushShare(true); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") { saveLocal(); flushShare(true); }
+  });
+
+  var sharedReady = null;
+  function syncShared() {
+    var wait = new Promise(function (go) { setTimeout(function () { go(null); }, 4500); });
+    var got = fetch("/api/collection-posters", { credentials: "same-origin", cache: "no-cache" })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .catch(function () { return null; });
+    return Promise.race([got, wait]).then(function (srv) {
+      if (!srv) return false;
+      var changed = false;
+      Object.keys(srv).forEach(function (k) {
+        if (k.indexOf("biff|") !== 0) return;
+        var v = srv[k];
+        if (!v || !v[1]) return;
+        var url = PIDX + v[1];
+        if (POSTER[k] !== url) { POSTER[k] = url; changed = true; }
+        if (v[0]) TMDBID[k] = v[0];
+        if (v[2]) YEAR[k] = v[2];
+      });
+      if (changed) scheduleSave();
+      return changed;
+    });
+  }
+
+  function remember(f, id, url, year) {
+    var k = bkey(f);
+    if (id) TMDBID[k] = id;
+    if (year) YEAR[k] = year;
+    if (url) {
+      POSTER[k] = url;
+      delete MISSED[k];
+      queueShare(k);
+    } else {
+      MISSED[k] = 1;
+    }
+    scheduleSave();
+    paintCard(f);
+  }
+
+  function paintCard(f) {
+    var k = bkey(f);
+    var li = $("list").querySelector('li[data-cell="' + k.replace(/"/g, '\\"') + '"]');
+    if (!li) return;
+    var btn = li.querySelector(".cov");
+    if (!btn) return;
+    btn.classList.remove("wait");
+    var p = POSTER[k];
+    if (p && !btn.querySelector("img")) {
+      var ph = btn.querySelector(".ph");
+      if (ph) ph.remove();
+      btn.insertAdjacentHTML("beforeend", imgTag(p, f.ko));
+    } else if (!p) {
+      var ph2 = btn.querySelector(".ph");
+      if (ph2) ph2.outerHTML = phHTML(f, false);
+    }
+  }
+
+  function tickNote() {
+    var el = $("loadnote");
+    if (!el) return;
+    var rem = active > 0 ? Q.length + active : 0;
+    el.textContent = rem > 0 ? ("포스터 불러오는 중… " + rem + "편 남음") : "";
+  }
+
+  function loadPosters(list) {
+    (sharedReady || Promise.resolve()).then(function () {
+      var todo = list.filter(function (f) {
+        var k = bkey(f);
+        return !POSTER[k] && !MISSED[k];
+      });
+      Q = todo;
+      if (todo.length && APP.canSearch()) {
+        var spawn = Math.min(WORKERS - active, Q.length);
+        for (var i = 0; i < spawn; i++) { active++; worker(); }
+      } else {
+        Q = [];
+      }
+      tickNote();
+    });
+  }
+
+  function worker() {
+    var f = null;
+    while (Q.length) {
+      var c = Q.shift();
+      var ck = bkey(c);
+      if (!POSTER[ck] && !MISSED[ck] && !pending[ck]) { f = c; break; }
+    }
+    if (!f) { active--; tickNote(); return; }
+    var fk = bkey(f);
+    pending[fk] = 1;
+    resolveTmdb(f).then(function (hit) {
+      if (hit) remember(f, hit.id, hit.poster || "", hit.year || 0);
+      else remember(f, 0, "", 0);
+    }).catch(function () {
+      MISSED[fk] = 1;
+      paintCard(f);
+    }).then(function () {
+      delete pending[fk];
+      tickNote();
+      setTimeout(worker, 50);
+    });
+  }
+
+  /* ── 서재에 담기 ── */
+  function addOne(f) {
+    if (!f) return Promise.resolve(null);
+    if (!APP.canSearch()) {
+      say("먼저 위쪽 TMDB 연결에서 키를 넣어주세요.");
+      return Promise.resolve(null);
+    }
+    var k = bkey(f);
+    var cachedId = f.id || TMDBID[k] || 0;
+    var pId = cachedId
+      ? Promise.resolve(cachedId)
+      : resolveTmdb(f).then(function (hit) {
+          if (hit && hit.id) { remember(f, hit.id, hit.poster || "", hit.year || 0); return hit.id; }
+          return 0;
+        });
+
+    return pId.then(function (tid) {
+      if (!tid) {
+        say(f.ko + " — TMDB에서 찾지 못했습니다.");
+        return null;
+      }
+      return APP.addByTmdbId(tid).then(function (film) {
+        say(f.ko + " 을 담았습니다.");
+        return film;
+      });
+    });
+  }
+
   $("addAll").addEventListener("click", function () {
     var list = visible().filter(function (f) { return !inLib(f); });
     if (!list.length) { say("담을 작품이 없습니다."); return; }
@@ -16097,15 +16282,18 @@ window.addEventListener("message", function (e) {
       if (i >= list.length) {
         btn.disabled = false;
         btn.textContent = "보이는 목록 전부 담기";
-        renderList();
+        renderList(true);
         say(ok + "편을 담았습니다.");
         return;
       }
       var f = list[i++];
       btn.textContent = "담는 중… " + i + " / " + list.length;
-      addOne(f, null).then(function (r) {
+      addOne(f).then(function (r) {
         if (r) ok++;
         setTimeout(step, 160);
+      }).catch(function () {
+        btn.disabled = false;
+        btn.textContent = "보이는 목록 전부 담기";
       });
     }
     step();
@@ -16116,10 +16304,7 @@ window.addEventListener("message", function (e) {
     renderList();
   });
 
-  /* ── 공개 구글 시트에서 직접 새로 받기 ──
-     그 시트는 CORS 를 허용해서 브라우저가 바로 읽을 수 있습니다.
-     따로 스크립트를 돌리지 않아도 됩니다.
-     단, 파일을 file:// 로 열면 브라우저가 요청을 막습니다. */
+  /* ── 공개 구글 시트에서 직접 새로 받기 ── */
   var SHEET = "https://docs.google.com/spreadsheets/d/" +
               "1uQ8a46P8RAYgCaVp2TumZ0o6DtdJd8Mt/export?format=csv&gid=1191184942";
 
@@ -16166,9 +16351,6 @@ window.addEventListener("message", function (e) {
           if (x.s && BIFF_SECTIONS.indexOf(x.s) < 0) BIFF_SECTIONS.push(x.s);
         });
 
-        try { APP.setCSV && 0; } catch(e){}
-        try { window.localStorage.setItem("biff-cache", JSON.stringify({ t: Date.now(), v: out })); } catch(e){}
-
         btn.disabled = false; btn.textContent = "시트에서 새로 받기";
         renderTabs(); renderList();
         say(out.length + "편을 새로 받았습니다.");
@@ -16180,96 +16362,32 @@ window.addEventListener("message", function (e) {
           say("받지 못했습니다 — " + e.message);
           $("list").insertAdjacentHTML("afterbegin",
             '<p class="note" style="margin:0 0 14px;border:0;padding:0;color:#D4A8A2">' +
-            "시트를 받지 못했습니다 (" + e.message + "). 파일을 <code>file://</code> 로 열면 " +
-            "브라우저가 외부 요청을 막습니다. <code>python3 -m http.server</code> 로 열면 됩니다.</p>");
+            "시트를 받지 못했습니다 (" + e.message + ").</p>");
         }
       });
   }
 
   $("sync").addEventListener("click", function(){ sync(false); });
 
-  /* 이 파일에 담긴 목록을 그대로 씁니다.
-     예전에는 구글 시트에서 하루 한 번 받아와 덮어썼는데, 그러면 파일을 고쳐도
-     웹에서는 시트의 옛 내용으로 되돌아갑니다. 저장해둔 옛 목록도 지웁니다.
-     시트에서 받아오려면 아래 "시트에서 새로 받기"를 직접 누르면 됩니다. */
-  (function useBaked(){
+  (function boot() {
     try { window.localStorage.removeItem("biff-cache"); } catch(e){}
-  })();
-
-  try { APP.subscribe("biff", function () { renderList(); }); } catch (e) {}
-
-  renderTabs();
-  renderList();
-
-  /* 이 화면은 iframe 안이라 자체 스크롤이 없습니다.
-     그래서 CSS 붙임(sticky)이 작동하지 않습니다.
-     바깥 창이 알려주는 스크롤 위치를 받아 옆 칸을 직접 내려 줍니다. */
-  (function () {
-    if (typeof onOuterScroll !== "function") return;
-    var side = document.querySelector(".side");
-    var stage = document.querySelector(".stage");
-    if (!side || !stage) return;
-
-    function place() {
-      if (window.matchMedia("(max-width: 900px)").matches) {
-        side.style.transform = "";
-        return;
+    try {
+      var raw = window.localStorage.getItem("biff-posters-v1");
+      if (raw) {
+        var o = JSON.parse(raw);
+        POSTER = o.p || {}; TMDBID = o.t || {}; YEAR = o.y || {};
       }
-      var box = side.firstElementChild;
-      var h = (box && box.offsetHeight) || 0;
-      var top = (OUTER.top || 0);
-      var room = Math.max(0, stage.offsetHeight - h - 8);
-      /* 바깥이 보내는 top 은 "화면 위로 지나간 만큼" 이라 그대로 더하면 됩니다.
-         칸 밖으로 벗어나지 않게 위아래로 묶어 둡니다. */
-      var y = Math.max(0, Math.min(top + 12, room));
-      side.style.transform = "translateY(" + y + "px)";
-    }
-    onOuterScroll(place);
-    window.addEventListener("resize", place);
-    setTimeout(place, 300);
+    } catch (e) {}
+    sharedReady = syncShared();
+    renderTabs();
+    renderList();
+    sharedReady.then(function (changed) {
+      if (changed) renderList(true);
+    });
   })();
 
-})();
-<\/script>
-<script>
-/* ── 정보 패널 따라오기 ──
-   화면을 내려도 오른쪽 정보가 눈에서 사라지지 않게 합니다.
-   iframe 은 스크롤이 없어 sticky 가 안 되므로, 바깥 창이 알려주는
-   스크롤 위치를 받아 transform 으로 직접 옮깁니다. */
-(function () {
-  var GAP = 18;                     /* 화면 위쪽에서 띄울 여백 */
-  var MIN_W = 900;                  /* 이보다 좁으면 패널이 아래로 내려가므로 그대로 둡니다 */
+  try { APP.subscribe("biff", function () { renderTabs(); renderList(true); }); } catch (e) {}
 
-  function tick(o) {
-    var box = document.querySelector('.side #detail');
-    var wrap = document.querySelector('.side');
-    var stage = document.querySelector('.stage');
-    if (!box || !wrap || !stage) return;
-
-    if (window.innerWidth < MIN_W) { box.style.transform = ""; return; }
-
-    /* offsetTop 으로 계산하면 iframe 안팎의 기준점이 어긋나 위치가 틀립니다.
-       그래서 지금 실제로 그려진 좌표를 보고 스스로 맞춥니다.
-
-         r.top        iframe 안에서의 패널 윗선 (지금 옮긴 만큼 포함)
-         o.top        iframe 이 화면 위로 밀려난 양
-         r.top-o.top  화면에서 실제로 보이는 위치 */
-    var y = parseFloat(box.dataset.stickyY || "0");
-    var seen = box.getBoundingClientRect().top - o.top;
-
-    /* 화면 위에서 GAP 만큼 떨어지게 만들 차이 */
-    y = y + (GAP - seen);
-
-    /* 목록보다 더 내려가면 안 됩니다. wrap 은 패널만 감싸 높이가 같으므로
-       목록이 놓인 stage 높이를 기준으로 잡습니다. */
-    var room = stage.offsetHeight - box.offsetHeight - GAP;
-    y = Math.max(0, Math.min(y, Math.max(0, room)));
-
-    box.dataset.stickyY = y;
-    box.style.transform = y ? "translateY(" + Math.round(y) + "px)" : "";
-  }
-
-  if (typeof onOuterScroll === "function") onOuterScroll(tick);
 })();
 <\/script>
 </body>

@@ -160,8 +160,8 @@ export const AUDIO_PRESETS = {
 export const DEFAULT_AUDIO = {
   enabled: true,
   preset: "theater",
-  master: 0.85,
-  movie: 1.0,
+  master: 1.0,
+  movie: 1.25,
   muted: false,
   mode: "virtual", // virtual | stereo | discrete
   virtualSurround: true,
@@ -349,13 +349,13 @@ export class CinemaAudioEngine {
     this.masterGain = ctx.createGain();
     this.fxGain = ctx.createGain();
 
-    // 소프트 시네마 리미터
+    // 소프트 시네마 리미터 (최대 300% 증폭 시에도 깨짐 없이 음압을 안정적으로 유지)
     this.limiter = ctx.createDynamicsCompressor();
-    this.limiter.threshold.value = -2.5;
-    this.limiter.knee.value = 10;
-    this.limiter.ratio.value = 8;
-    this.limiter.attack.value = 0.003;
-    this.limiter.release.value = 0.16;
+    this.limiter.threshold.value = -1.2;
+    this.limiter.knee.value = 6;
+    this.limiter.ratio.value = 14;
+    this.limiter.attack.value = 0.002;
+    this.limiter.release.value = 0.12;
 
     // 바이패스(Stereo Direct / Original) 경로
     this.bypassGain = ctx.createGain();
@@ -381,8 +381,9 @@ export class CinemaAudioEngine {
     // ── 스테레오 L/R 분리 → 10채널 가상 HRTF 서라운드 매트릭스 ──
     this.splitter = ctx.createChannelSplitter(2);
     this.dspOutBus = ctx.createGain();
+    this.dspOutBus.gain.value = 1.18;
     this.dryDirectGain = ctx.createGain();
-    this.dryDirectGain.gain.value = 0.72;
+    this.dryDirectGain.gain.value = 0.86;
 
     this.panners = {};
     this.chGains = {};
@@ -394,9 +395,9 @@ export class CinemaAudioEngine {
         p = new PannerNode(ctx, {
           panningModel: "HRTF",
           distanceModel: "inverse",
-          refDistance: 12,
-          maxDistance: 85,
-          rolloffFactor: 0.45,
+          refDistance: 24,
+          maxDistance: 95,
+          rolloffFactor: 0.22,
           positionX: pos[0],
           positionY: pos[1],
           positionZ: pos[2],
@@ -459,7 +460,7 @@ export class CinemaAudioEngine {
     this.inputBus.connect(this.movieGain);
 
     // 바이패스 경로
-    this.movieGain.connect(this.bypassGain).connect(this.limiter);
+    this.movieGain.connect(this.bypassGain).connect(this.masterGain);
 
     // DSP 경로
     this.movieGain
@@ -496,9 +497,9 @@ export class CinemaAudioEngine {
     this.splitter.connect(lfeLP, 0); this.splitter.connect(lfeLP, 1);
     lfeLP.connect(this.chGains.LFE);
 
-    this.dspOutBus.connect(this.limiter);
-    this.fxGain.connect(this.limiter);
-    this.limiter.connect(this.masterGain).connect(ctx.destination);
+    this.dspOutBus.connect(this.masterGain);
+    this.fxGain.connect(this.masterGain);
+    this.masterGain.connect(this.limiter).connect(ctx.destination);
 
     // ── Synthetic Room Tone (극장 공조 미세 에어 노이즈 — 재생 시 자동 덕킹) ──
     this._setupRoomTone();
@@ -628,8 +629,8 @@ export class CinemaAudioEngine {
       if (ctx.destination.channelCount !== wantCh) ctx.destination.channelCount = wantCh;
     } catch (e) {}
 
-    const masterVal = a.muted ? 0 : Math.max(0, Math.min(1, a.master ?? 0.85));
-    const movieVal = this.inLounge ? 0 : Math.max(0, Math.min(1.5, a.movie ?? 1.0));
+    const masterVal = a.muted ? 0 : Math.max(0, Math.min(3.0, a.master ?? 1.0));
+    const movieVal = this.inLounge ? 0 : Math.max(0, Math.min(3.0, a.movie ?? 1.25));
     this.masterGain.gain.setTargetAtTime(masterVal, t, 0.03);
     this.movieGain.gain.setTargetAtTime(movieVal, t, 0.04);
 
@@ -664,21 +665,21 @@ export class CinemaAudioEngine {
     const cutHz = Math.max(7000, Math.min(20000, baseCut + (trebleAmt - 0.5) * 7500));
     this.airRollOff.frequency.setTargetAtTime(cutHz, t, 0.05);
 
-    // Virtual HRTF Surround Channels
+    // Virtual HRTF Surround Channels (서라운드 활성화 시에도 충분한 시네마 음압 유지)
     const si = spatialOn ? Math.max(0, Math.min(1.5, a.surroundIntensity ?? 0.85)) : 0;
-    this.dryDirectGain.gain.setTargetAtTime(spatialOn ? Math.max(0.32, 0.72 - si * 0.22) : 1.0, t, 0.05);
+    this.dryDirectGain.gain.setTargetAtTime(spatialOn ? Math.max(0.62, 0.94 - si * 0.16) : 1.05, t, 0.05);
 
     const setCh = (ch, v) => this.chGains[ch].gain.setTargetAtTime(v, t, 0.05);
-    setCh("L", spatialOn ? 0.42 : 0);
-    setCh("R", spatialOn ? 0.42 : 0);
-    setCh("C", spatialOn ? (0.28 + dlgAmt * 0.14) : 0);
-    setCh("SL", si * 0.34);
-    setCh("SR", si * 0.34);
-    setCh("RL", si * 0.28);
-    setCh("RR", si * 0.28);
-    setCh("TL", si * (a.preset === "atmos" ? 0.26 : 0.17));
-    setCh("TR", si * (a.preset === "atmos" ? 0.26 : 0.17));
-    setCh("LFE", spatialOn ? Math.max(0, bassAmt * 0.38) : 0);
+    setCh("L", spatialOn ? 0.56 : 0);
+    setCh("R", spatialOn ? 0.56 : 0);
+    setCh("C", spatialOn ? (0.42 + dlgAmt * 0.20) : 0);
+    setCh("SL", si * 0.42);
+    setCh("SR", si * 0.42);
+    setCh("RL", si * 0.34);
+    setCh("RR", si * 0.34);
+    setCh("TL", si * (a.preset === "atmos" ? 0.30 : 0.21));
+    setCh("TR", si * (a.preset === "atmos" ? 0.30 : 0.21));
+    setCh("LFE", spatialOn ? Math.max(0, bassAmt * 0.48) : 0);
 
     // Auditorium Wall Reflections & Convolution Reverb
     const reflAmt = active ? Math.max(0, Math.min(1.5, a.earlyReflections ?? 0.65)) : 0;

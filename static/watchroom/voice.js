@@ -16,7 +16,7 @@ export class VoiceChat extends Emitter {
     this.zone = "theater";          // "theater" | "lounge"
     this.micOn = false;
     this.deviceId = "";
-    this.volume = 1.0;
+    this.volume = 1.2;
 
     this.localStream = null;
     this.localTrack = null;
@@ -59,12 +59,15 @@ export class VoiceChat extends Emitter {
   /** 모바일 등 자동 재생 제한 환경에서 사용자 터치 시 원격 음성 오디오를 깨웁니다. */
   unlockAudio() {
     if (this.audioCtx && this.audioCtx.state === "suspended") {
-      this.audioCtx.resume().catch(() => {});
+      this.audioCtx.resume().then(() => {
+        for (const p of this.peers.values()) this._applyPeerGain(p);
+      }).catch(() => {});
     }
     for (const p of this.peers.values()) {
       if (p.audio && p.audio.srcObject && p.audio.paused) {
         p.audio.play().catch(() => {});
       }
+      this._applyPeerGain(p);
     }
   }
 
@@ -72,11 +75,20 @@ export class VoiceChat extends Emitter {
     return this.net.act("rtc", { to, kind, v: 0, data }, true);
   }
 
-  setVolume(v) {
-    this.volume = Math.max(0, Math.min(1, v));
-    for (const p of this.peers.values()) {
-      if (p.audio) p.audio.volume = this.volume * (p.distGain ?? 1);
+  _applyPeerGain(p) {
+    const g = this.volume * (p.distGain ?? 1);
+    if (p.gainNode && this.audioCtx && this.audioCtx.state === "running") {
+      if (p.audio) p.audio.muted = true;
+      p.gainNode.gain.setTargetAtTime(g, this.audioCtx.currentTime, 0.03);
+    } else if (p.audio) {
+      p.audio.muted = false;
+      p.audio.volume = Math.max(0, Math.min(1, g));
     }
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(3.0, v));
+    for (const p of this.peers.values()) this._applyPeerGain(p);
   }
 
   async listMics() {
@@ -215,7 +227,7 @@ export class VoiceChat extends Emitter {
       // 상영관에서는 발표·대화 목소리가 모든 좌석에서 또렷하게 들리도록 원음량 복원
       for (const p of this.peers.values()) {
         p.distGain = 1;
-        if (p.audio) p.audio.volume = this.volume;
+        this._applyPeerGain(p);
       }
     }
     if (this.active) {
@@ -264,11 +276,11 @@ export class VoiceChat extends Emitter {
     for (const [uid, p] of this.peers) {
       if (!p.audio) continue;
       const a = avatars.get(uid);
-      if (!a) { p.distGain = 1; p.audio.volume = this.volume; continue; }
+      if (!a) { p.distGain = 1; this._applyPeerGain(p); continue; }
       const d = Math.hypot(myPos.x - a.pos.x, myPos.z - a.pos.z);
       const g = Math.max(0.55, Math.min(1.0, 1.15 - d / 36));
       p.distGain = g;
-      p.audio.volume = this.volume * g;
+      this._applyPeerGain(p);
     }
   }
 
@@ -303,9 +315,9 @@ export class VoiceChat extends Emitter {
     const audio = document.createElement("audio");
     audio.autoplay = true;
     audio.playsInline = true;
-    audio.volume = this.volume;
+    audio.volume = Math.min(1, this.volume);
 
-    const peer = { pc, sender, audio, chain: Promise.resolve(), analyser: null, speaking: false, distGain: 1, closed: false };
+    const peer = { pc, sender, audio, gainNode: null, chain: Promise.resolve(), analyser: null, speaking: false, distGain: 1, closed: false };
     this.peers.set(uid, peer);
 
     pc.onicecandidate = (e) => {
@@ -339,8 +351,14 @@ export class VoiceChat extends Emitter {
       const src = ctx.createMediaStreamSource(stream);
       const an = ctx.createAnalyser();
       an.fftSize = 256;
+      const gainNode = ctx.createGain();
+      gainNode.gain.value = this.volume * (peer.distGain ?? 1);
       src.connect(an);
+      src.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      peer.gainNode = gainNode;
       peer.analyser = { src, an, buf: new Uint8Array(an.frequencyBinCount) };
+      this._applyPeerGain(peer);
     } catch (e) { /* 무시 */ }
   }
 
@@ -416,6 +434,7 @@ export class VoiceChat extends Emitter {
     this.peers.delete(uid);
     if (p.speaking) this.emit("speaking", { uid, on: false });
     if (p.analyser) { try { p.analyser.src.disconnect(); } catch (e) {} }
+    if (p.gainNode) { try { p.gainNode.disconnect(); } catch (e) {} p.gainNode = null; }
     if (p.audio) { try { p.audio.pause(); p.audio.srcObject = null; } catch (e) {} }
     try { p.pc.close(); } catch (e) {}
   }

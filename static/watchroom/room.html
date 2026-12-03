@@ -54,7 +54,7 @@
     <span id="voiceText">보이스</span>
     <span id="voiceSpeakers" class="vspeakers"></span>
     <button id="vMicBtn" class="chip">마이크 켜기 (V)</button>
-    <input id="vVol" type="range" min="0" max="100" value="100" aria-label="보이스 음량" title="보이스 음량">
+    <input id="vVol" type="range" min="0" max="300" step="5" value="120" aria-label="보이스 음량" title="보이스 음량 (최대 300%)">
   </div>
   <div id="hint" class="fade"></div>
   <div id="toast" role="status"></div>
@@ -90,7 +90,7 @@
     <input id="pSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="재생 위치">
     <span id="pDur" class="tm">0:00</span>
     <button id="pVolBtn" class="chip" aria-label="소리" title="소리">음량</button>
-    <input id="pVol" type="range" min="0" max="100" value="80" aria-label="볼륨">
+    <input id="pVol" type="range" min="0" max="300" step="5" value="100" aria-label="볼륨 (최대 300% 증폭)" title="음량 (최대 300% 증폭)">
     <select id="pRate" aria-label="배속"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
     <button id="pCC" class="chip" title="자막 켜기/끄기 (유튜브 자막 포함)">CC</button>
     <button id="pNotes" class="chip" title="발표자 노트 보기" hidden>노트</button>
@@ -269,12 +269,18 @@
     <div class="au-div"></div>
 
     <div class="au-row">
-      <div class="au-lbl"><b>마스터 음량</b></div>
-      <input type="range" id="aMaster" class="au-range" min="0" max="1" step="0.01" value="0.85">
+      <div class="au-lbl">
+        <b id="aMasterLbl">마스터 음량 (100%)</b>
+        <span>100% 이상 올리면 시네마 리미터로 왜곡 없이 최대 300%까지 증폭합니다.</span>
+      </div>
+      <input type="range" id="aMaster" class="au-range" min="0" max="3" step="0.05" value="1">
     </div>
     <div class="au-row">
-      <div class="au-lbl"><b>영화 음량</b></div>
-      <input type="range" id="aMovie" class="au-range" min="0" max="1.5" step="0.01" value="1">
+      <div class="au-lbl">
+        <b id="aMovieLbl">영화 음량 증폭 (125%)</b>
+        <span>소리가 작은 영화·MKV 파일의 기본 입력 게인을 최대 300%까지 높입니다.</span>
+      </div>
+      <input type="range" id="aMovie" class="au-range" min="0" max="3" step="0.05" value="1.25">
     </div>
     <div class="au-row">
       <div class="au-lbl">

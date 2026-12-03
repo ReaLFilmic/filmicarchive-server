@@ -782,7 +782,8 @@ paintLights();
 $("pOpen").onclick = () => openDialog("yt");
 $("pFocus").onclick = () => theater && theater.focusScreen();
 
-let vol = +store.get("wr_vol", "85");
+let vol = +store.get("wr_vol", "100");
+let lastNonZeroVol = vol > 0 ? vol : 100;
 let audioCfg = (() => {
   try {
     const saved = JSON.parse(store.get("wr_audio_cfg", "null"));
@@ -792,7 +793,8 @@ let audioCfg = (() => {
   } catch (_) {}
   return { ...DEFAULT_AUDIO, master: vol / 100, eq: { ...DEFAULT_AUDIO.eq } };
 })();
-vol = Math.round((audioCfg.master ?? 0.85) * 100);
+vol = Math.max(0, Math.min(300, Math.round((audioCfg.master ?? 1.0) * 100)));
+if (vol > 0) lastNonZeroVol = vol;
 
 function saveAudioCfg() {
   store.set("wr_audio_cfg", JSON.stringify(audioCfg));
@@ -801,7 +803,8 @@ function applyVolume() {
   const inLounge = !!(theater && theater.zone === "lounge");
   audioCfg.master = vol / 100;
   audioCfg.muted = vol === 0;
-  const eff = inLounge ? 0 : Math.min(1, (vol / 100) * (audioCfg.movie ?? 1));
+  if (vol > 0) lastNonZeroVol = vol;
+  const eff = inLounge ? 0 : Math.min(1, (vol / 100) * (audioCfg.movie ?? 1.25));
   if (cinemaAudio.isRouted($("vid"))) {
     vp.setVolume(1.0);
   } else {
@@ -818,11 +821,12 @@ function applyVolume() {
   const playingNow = !!(engine.target && engine.target.playing);
   cinemaAudio.apply(audioCfg, { inLounge, playing: playingNow });
   $("pVol").value = vol; setRange($("pVol"), vol);
-  $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : "음량");
+  $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : `음량 ${vol}%`);
   if ($("aMaster")) $("aMaster").value = String(audioCfg.master);
+  if ($("aMasterLbl")) $("aMasterLbl").textContent = `마스터 음량 (${vol}%)`;
 }
 $("pVol").oninput = (e) => { vol = +e.target.value; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
-$("pVolBtn").onclick = () => { vol = vol === 0 ? 85 : 0; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
+$("pVolBtn").onclick = () => { vol = vol === 0 ? lastNonZeroVol : 0; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
 applyVolume();
 
 /* ── 대화상자 ── */
@@ -1368,8 +1372,12 @@ function paintAudioUi() {
   $("aTagline").textContent = `"${preset.tagline}"`;
   $("aGrandBadge").hidden = a.preset !== "grand_cinema";
 
-  $("aMaster").value = String(a.master ?? 0.85);
-  $("aMovie").value = String(a.movie ?? 1.0);
+  const mv = Math.round((a.master ?? 1.0) * 100);
+  const mov = Math.round((a.movie ?? 1.25) * 100);
+  $("aMaster").value = String(a.master ?? 1.0);
+  if ($("aMasterLbl")) $("aMasterLbl").textContent = `마스터 음량 (${mv}%)`;
+  $("aMovie").value = String(a.movie ?? 1.25);
+  if ($("aMovieLbl")) $("aMovieLbl").textContent = `영화 음량 증폭 (${mov}%)`;
   $("aVirtual").checked = a.virtualSurround !== false && a.mode !== "stereo" && active;
   $("aVirtual").disabled = !active;
 
@@ -1421,7 +1429,7 @@ function paintAudioUi() {
 
 function patchAudio(p) {
   audioCfg = { ...audioCfg, ...p, eq: { ...(audioCfg.eq || DEFAULT_AUDIO.eq), ...(p.eq || {}) } };
-  vol = Math.round((audioCfg.master ?? 0.85) * 100);
+  vol = Math.max(0, Math.min(300, Math.round((audioCfg.master ?? 1.0) * 100)));
   store.set("wr_vol", vol);
   saveAudioCfg();
   applyVolume();
@@ -1667,8 +1675,10 @@ $("vVol").oninput = (e) => {
   const v = +e.target.value;
   voice.setVolume(v / 100);
   setRange($("vVol"), v);
+  $("vVol").title = `보이스 음량 (${v}%)`;
 };
-setRange($("vVol"), 100);
+setRange($("vVol"), 120);
+voice.setVolume(1.2);
 
 voice.on("state", () => paintVoiceUi());
 voice.on("speaking", ({ uid, on }) => {
