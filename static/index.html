@@ -1856,7 +1856,7 @@ function critHTML(f) {
   var out = [];
   if (c.meta !== null && c.meta !== undefined) {
     var mc = c.meta >= 61 ? "g" : (c.meta >= 40 ? "y" : "r");
-    out.push('<span class="cb ' + mc + '"><b>' + c.meta + '</b>메타스코어</span>');
+    out.push('<span class="cb ' + mc + '"><b>' + c.meta + '</b>메타크리틱</span>');
   }
   if (c.rt !== null && c.rt !== undefined) {
     out.push('<span class="cb ' + (c.rt >= 60 ? "fresh" : "rotten") + '"><b>' +
@@ -16592,9 +16592,34 @@ window.addEventListener("load",report);setInterval(report,350)})();
   .mhero-post img{width:100%;height:100%;object-fit:cover;display:block}
   .mhero-title{margin:0 0 4px;font-size:22px;font-weight:800;line-height:1.25;letter-spacing:-.02em;word-break:keep-all}
   .mhero-sub{font-size:12.5px;color:var(--mut);line-height:1.55;margin:0 0 8px}
-  .mhero-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+  .mhero-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 11px}
   .mhero-score{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;
     background:var(--panel2);border:1px solid var(--edge-hi);color:var(--paper);font-variant-numeric:tabular-nums}
+  .mhero-rbadge{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;
+    border-radius:6px;font-size:11.5px;font-weight:700;line-height:1.2;
+    background:var(--panel2);border:1px solid var(--edge);color:var(--paper);text-decoration:none;
+  }
+  .mhero-rbadge b{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:26px;height:20px;padding:0 5px;border-radius:4px;
+    font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;
+  }
+  .mhero-rbadge.imdb b{background:#f5c518;color:#111111}
+  .mhero-rbadge.meta-g b{background:#6fb84a;color:#111111}
+  .mhero-rbadge.meta-y b{background:#e0c452;color:#111111}
+  .mhero-rbadge.meta-r b{background:#d4604e;color:#ffffff}
+  .mhero-rbadge.rt-f b{background:#e0472f;color:#ffffff}
+  .mhero-rbadge.rt-r b{background:#4e9a4e;color:#ffffff}
+  .mhero-rbadge.tmdb b{background:#01b4e4;color:#0d253f}
+  .mhero-rbadge.pred{background:rgba(255,47,110,.14);border-color:rgba(255,47,110,.32);color:#ff6b96}
+  .mhero-rbadge.pred b{background:#ff2f6e;color:#ffffff}
+  .mhero-rbadge.avg b{background:#3f3f46;color:#ffffff}
+  .mhero-rload{font-size:11.5px;color:var(--mut)}
+  .mhero-post{cursor:pointer}
+  html[data-mode="light"] .mhero-rbadge{background:#f0f0f3;border-color:#dcdce2;color:#1c1c20}
+  html[data-mode="light"] .mhero-rbadge.pred{background:#fff0f4;border-color:#ffc2d4;color:#d61f59}
+  html[data-mode="light"] .mhero-rbadge.avg b{background:#27272a;color:#ffffff}
   .mhero-ov{font-size:13px;color:#CFCFCF;line-height:1.68;margin:0 0 10px;word-break:keep-all}
   .mhero-crew{font-size:12px;color:var(--mut);line-height:1.6}
   .mhero-crew b{color:var(--paper);font-weight:600;margin-right:5px}
@@ -17226,6 +17251,7 @@ window.addEventListener("message", function (e) {
   }
 
   var FILM_DETAIL = {};
+  var FILM_CRIT = {};
   var FILM_HITS = {};
   var posterQueue = [], posterActive = 0, posterQueued = {}, posterMissed = {};
   var MAX_POSTER_WORKERS = 6;
@@ -18009,6 +18035,12 @@ window.addEventListener("message", function (e) {
 
     if (!FILM_DETAIL[title]) {
       loadMovieDetail(title);
+    } else {
+      var dNow = FILM_DETAIL[title];
+      var tidNow = (dNow && dNow.tmdbId) || (POSTERS[title] && POSTERS[title].id) || 0;
+      if (tidNow && !(title in FILM_CRIT)) {
+        loadMovieCrit(title, tidNow, dNow && dNow.imdbId, detailReqSeq);
+      }
     }
   }
 
@@ -18053,8 +18085,35 @@ window.addEventListener("message", function (e) {
           savePosterCache();
         }
         if (selectedTitle === title) renderMovieHero(title, detail);
+        loadMovieCrit(title, tid, detail.imdbId || null, seq);
       });
     }).catch(function () {});
+  }
+
+  function loadMovieCrit(title, tid, imdbId, seq) {
+    var parentApp = getParentApp();
+    if (!parentApp || typeof parentApp.critByTmdb !== "function" || (!tid && !imdbId)) {
+      FILM_CRIT[title] = null;
+      if (selectedTitle === title) renderMovieHero(title, FILM_DETAIL[title] || null);
+      return;
+    }
+    var cachedCrit = (parentApp.crit && tid && parentApp.crit["t" + tid]) || null;
+    if (cachedCrit) {
+      FILM_CRIT[title] = cachedCrit;
+      if (selectedTitle === title) renderMovieHero(title, FILM_DETAIL[title] || null);
+      return;
+    }
+    parentApp.critByTmdb(tid, imdbId || null, null).then(function (c) {
+      FILM_CRIT[title] = c || null;
+      if (seq === detailReqSeq && selectedTitle === title) {
+        renderMovieHero(title, FILM_DETAIL[title] || null);
+      }
+    }).catch(function () {
+      FILM_CRIT[title] = null;
+      if (seq === detailReqSeq && selectedTitle === title) {
+        renderMovieHero(title, FILM_DETAIL[title] || null);
+      }
+    });
   }
 
   function renderMovieHero(title, info) {
@@ -18088,27 +18147,92 @@ window.addEventListener("message", function (e) {
     }
 
     var tid = (info && info.tmdbId) || (cached && cached.id) || 0;
-    var score = (info && info.imdb) || (cached && cached.vote) || 0;
+    var tmdbVote = (info && (info.tmdbVote || info.imdb)) || (cached && cached.vote) || 0;
     var parentApp = getParentApp();
-    var canOpenRec = !!(tid && parentApp && typeof parentApp.openRecord === "function");
+    var canOpenRec = !!(tid && parentApp && (typeof parentApp.openDetail === "function" || typeof parentApp.openRecord === "function"));
+
+    var critDone = (title in FILM_CRIT);
+    var crit = critDone ? FILM_CRIT[title] : ((parentApp && parentApp.crit && tid && parentApp.crit["t" + tid]) || null);
+    if (crit && !critDone) {
+      FILM_CRIT[title] = crit;
+      critDone = true;
+    }
+    var imdbIdNow = (crit && crit.imdbId) || (info && info.imdbId) || null;
+
+    var pills = [];
+    if (parentApp && typeof parentApp.predictScore === "function" && (tid || tmdbVote)) {
+      var pr = parentApp.predictScore({
+        tmdbId: tid,
+        tmdbVote: tmdbVote,
+        year: (info && info.year) || (cached && cached.year) || "",
+        genres: (info && info.genres) || "",
+        crew: info && info.crew
+      });
+      if (pr && pr.score > 0) {
+        if (pr.isMine) {
+          pills.push('<span class="mhero-rbadge pred"><b>★ ' + pr.score.toFixed(1) + '</b>내 별점</span>');
+        } else if (pr.personalized) {
+          var pTip = pr.reasons && pr.reasons.length ? (' title="' + esc(pr.reasons.join(" · ")) + '"') : '';
+          pills.push('<span class="mhero-rbadge pred"' + pTip + '><b>★ ' + pr.score.toFixed(1) + '</b>예상 별점</span>');
+        } else {
+          pills.push('<span class="mhero-rbadge avg"><b>★ ' + pr.score.toFixed(1) + '</b>평균 별점</span>');
+        }
+      }
+    }
+    if (crit && crit.imdb != null) {
+      var imInner = '<b>' + crit.imdb.toFixed(1) + '</b>IMDb';
+      pills.push(imdbIdNow
+        ? '<a class="mhero-rbadge imdb" href="https://www.imdb.com/title/' + encodeURIComponent(imdbIdNow) + '/" target="_blank" rel="noopener">' + imInner + '</a>'
+        : '<span class="mhero-rbadge imdb">' + imInner + '</span>');
+    }
+    if (crit && crit.meta != null) {
+      var mcls = crit.meta >= 61 ? "meta-g" : (crit.meta >= 40 ? "meta-y" : "meta-r");
+      pills.push('<span class="mhero-rbadge ' + mcls + '"><b>' + crit.meta + '</b>메타크리틱</span>');
+    }
+    if (crit && crit.rt != null) {
+      var rcls = crit.rt >= 60 ? "rt-f" : "rt-r";
+      pills.push('<span class="mhero-rbadge ' + rcls + '"><b>' + crit.rt + '%</b>로튼토마토</span>');
+    }
+    if (tmdbVote) {
+      pills.push('<span class="mhero-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
+    }
+    if (!critDone && (tid || !info)) {
+      pills.push('<span class="mhero-rload">IMDb · 메타크리틱 · 로튼토마토 불러오는 중…</span>');
+    }
+    var pillsHtml = pills.length ? '<div class="mhero-pills">' + pills.join("") + '</div>' : '';
 
     $("movieHero").innerHTML =
       '<div class="mhero">' +
-        '<div class="mhero-post">' + postHtml + '</div>' +
+        '<div class="mhero-post" id="mheroPost">' + postHtml + '</div>' +
         '<div>' +
           '<h2 class="mhero-title">' + esc((info && info.ko) || title) + '</h2>' +
           (subParts.length ? '<p class="mhero-sub">' + esc(subParts.join(" · ")) + '</p>' : '') +
-          (score ? '<div class="mhero-pills"><span class="mhero-score">TMDB ★ ' + esc(score) + '</span></div>' : '') +
+          pillsHtml +
           (info && info.overview ? '<p class="mhero-ov">' + esc(info.overview) + '</p>' : '') +
           crewHtml +
-          (canOpenRec ? '<div class="mhero-acts"><button type="button" class="tinyb" id="openInRec">내 기록 · 평점 보기</button></div>' : '') +
+          (canOpenRec ? '<div class="mhero-acts"><button type="button" class="tinyb" id="openInRec">작품 상세 · 별점 평가</button></div>' : '') +
         '</div>' +
       '</div>';
 
-    var rb = $("openInRec");
-    if (rb && canOpenRec) {
-      rb.addEventListener("click", function () { parentApp.openRecord(tid); });
+    function openFullDetailModal() {
+      if (!tid) return;
+      var payload = {
+        kind: "tmdb",
+        id: null,
+        tmdbId: tid,
+        title: (info && info.ko) || title,
+        year: (info && info.year) || (cached && cached.year) || "",
+        poster: posterUrl
+      };
+      try { if (parentApp && typeof parentApp.openDetail === "function") { parentApp.openDetail(payload); return; } } catch (e) {}
+      try { if (window.parent && window.parent !== window) { window.parent.postMessage({ tag: "proto-detail", item: payload }, "*"); return; } } catch (e) {}
+      if (parentApp && typeof parentApp.openRecord === "function") parentApp.openRecord(tid);
     }
+
+    var rb = $("openInRec");
+    if (rb && canOpenRec) rb.addEventListener("click", openFullDetailModal);
+    var mp = $("mheroPost");
+    if (mp && canOpenRec) mp.addEventListener("click", openFullDetailModal);
   }
 
   function renderMovieDates(title, movieDays) {
@@ -21729,22 +21853,45 @@ function film(id) { return FILM_BY_ID[id]; }
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d || d.Response === "False") return null;
-          var rt = (d.Ratings || []).filter(function (x) {
-            return x.Source === "Rotten Tomatoes";
-          })[0];
+          var ratings = d.Ratings || [];
+          var rtRow = ratings.filter(function (x) { return x && x.Source === "Rotten Tomatoes"; })[0];
+          var mcRow = ratings.filter(function (x) { return x && x.Source === "Metacritic"; })[0];
+          var imRow = ratings.filter(function (x) { return x && x.Source === "Internet Movie Database"; })[0];
+
+          var metaVal = (d.Metascore && d.Metascore !== "N/A") ? parseInt(d.Metascore, 10) : null;
+          if (metaVal == null && mcRow && mcRow.Value) {
+            var mp = parseInt(mcRow.Value, 10);
+            if (!isNaN(mp)) metaVal = mp;
+          }
+          var rtVal = (rtRow && rtRow.Value) ? parseInt(rtRow.Value, 10) : null;
+          if ((rtVal == null || isNaN(rtVal)) && d.tomatoMeter && d.tomatoMeter !== "N/A") {
+            var tp = parseInt(d.tomatoMeter, 10);
+            if (!isNaN(tp)) rtVal = tp;
+          }
+          if (isNaN(rtVal)) rtVal = null;
+
+          var imdbVal = (d.imdbRating && d.imdbRating !== "N/A") ? parseFloat(d.imdbRating) : null;
+          if ((imdbVal == null || isNaN(imdbVal)) && imRow && imRow.Value) {
+            var ip = parseFloat(imRow.Value);
+            if (!isNaN(ip)) imdbVal = ip;
+          }
+          if (isNaN(imdbVal)) imdbVal = null;
+
           var out = {
             imdbId: iid,
-            meta: (d.Metascore && d.Metascore !== "N/A") ? parseInt(d.Metascore, 10) : null,
-            rt: rt ? parseInt(rt.Value, 10) : null,
-            imdb: (d.imdbRating && d.imdbRating !== "N/A") ? parseFloat(d.imdbRating) : null
+            meta: metaVal,
+            rt: rtVal,
+            imdb: imdbVal
           };
-          if (tkeyCache) APP.crit[tkeyCache] = out;
-          if (filmId) APP.crit[filmId] = out;
-          try {
-            if ($("remember") && $("remember").checked) {
-              Store.set("crit", JSON.stringify(APP.crit));
-            }
-          } catch (e) {}
+          if (metaVal != null || rtVal != null || imdbVal != null) {
+            if (tkeyCache) APP.crit[tkeyCache] = out;
+            if (filmId) APP.crit[filmId] = out;
+            try {
+              if ($("remember") && $("remember").checked) {
+                Store.set("crit", JSON.stringify(APP.crit));
+              }
+            } catch (e) {}
+          }
           return out;
         });
     }).catch(function () { return null; });
@@ -24956,7 +25103,7 @@ function film(id) { return FILM_BY_ID[id]; }
           ratingsParts.push('<span class="md-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
         }
         if (!critDone && tid) {
-          ratingsParts.push('<span class="md-rload">IMDb · 메타스코어 불러오는 중…</span>');
+          ratingsParts.push('<span class="md-rload">IMDb · 메타크리틱 · 로튼토마토 불러오는 중…</span>');
         }
         var ratingsHtml = ratingsParts.length ? '<div class="md-ratings">' + ratingsParts.join("") + '</div>' : '';
 
