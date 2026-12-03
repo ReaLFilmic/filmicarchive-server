@@ -494,3 +494,13 @@ body.is-pres #pCC{display:none !important}
 .lp-vol-row{display:flex;align-items:center;gap:10px;padding:2px 2px 4px}
 .lp-vol-row .sub{min-width:108px;flex:none}
 .lp-vol-row input[type=range]{flex:1}
+
+
+/* ══ 스피어 시네마 (돔 채움) 스크린 대기화면 ══ */
+#screen.is-sphere #idle{
+  background:radial-gradient(ellipse at 50% 82%,rgba(28,84,168,.38) 0%,rgba(8,14,28,.86) 44%,#040508 82%);
+  color:#f4f7ff;gap:10px;
+}
+#screen.is-sphere #idle .mark{letter-spacing:.45em;font-size:20px;color:#8cb8f5;opacity:.9}
+#screen.is-sphere #idle .big{font-size:102px;font-weight:900;letter-spacing:.14em;color:#ffffff}
+#screen.is-sphere #idle .sm{font-size:26px;color:#a8b8d0;letter-spacing:.18em}

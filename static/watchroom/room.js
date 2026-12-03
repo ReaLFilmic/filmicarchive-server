@@ -160,6 +160,9 @@ function idle(title, sub) {
   } else if (th === "chanel" && title === "온라인 시네마") {
     $("idleTitle").textContent = "CHANEL";
     $("idleSub").textContent = "AND CINEMA";
+  } else if (th === "sphere" && title === "온라인 시네마") {
+    $("idleTitle").textContent = "SPHERE";
+    $("idleSub").textContent = "IMMERSIVE DOME CINEMA";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -1395,7 +1398,7 @@ function paintStyleGrid() {
     grid.appendChild(b);
   });
   const note = $("styleNote");
-  if (note) note.textContent = ok ? "누르면 방 안 모든 사람의 극장 인테리어가 즉시 바뀌어요." : "방장만 극장 스타일을 바꿀 수 있어요.";
+  if (note) note.textContent = ok ? "상영관마다 인테리어·스크린 비율·좌석 배치가 다르게 바뀝니다. 스피어 시네마는 돔 전체를 채우는 곡면 스크린을 지원해요." : "방장만 극장 스타일을 바꿀 수 있어요.";
 }
 async function refreshMicList() {
   const sel = $("setMic");
