@@ -1037,12 +1037,99 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     background:#0c0c0e;color:inherit;font-family:inherit;font-size:14px;line-height:1.55;resize:vertical;
   }
   html[data-mode="light"] .md-cmt{background:#ffffff;border-color:#d4d4d8}
-  .md-cmt-row{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+  .md-cmt-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;flex-wrap:wrap}
+  .md-spoil-chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#b4b4be;cursor:pointer;user-select:none}
+  .md-spoil-chk input{width:15px;height:15px;margin:0;accent-color:#f4f4f5;cursor:pointer}
+  html[data-mode="light"] .md-spoil-chk{color:#52525b}
+  html[data-mode="light"] .md-spoil-chk input{accent-color:#141416}
+  .md-cmt-hint{margin:8px 0 0;font-size:11.5px;color:#8e8e98;line-height:1.5}
   .md-save{
     height:36px;padding:0 16px;border-radius:8px;border:0;background:#f4f4f5;color:#111113;
     font-size:13px;font-weight:800;cursor:pointer;
   }
   html[data-mode="light"] .md-save{background:#141416;color:#ffffff}
+
+  /* ── 작품 상세 모달: 지금 볼 수 있는 OTT ── */
+  .md-card-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+  .md-card-hd h3{margin:0}
+  .md-card-sub{font-size:11.5px;color:#8e8e98;text-decoration:none}
+  a.md-card-sub:hover{color:#e4e4e8;text-decoration:underline}
+  html[data-mode="light"] a.md-card-sub:hover{color:#141416}
+  .md-ott-groups{display:flex;flex-direction:column;gap:9px}
+  .md-ott-group{display:flex;align-items:flex-start;gap:10px}
+  .md-ott-lbl{
+    flex:none;min-width:34px;padding-top:6px;font-size:11.5px;font-weight:700;
+    color:#8e8e98;letter-spacing:-.01em;
+  }
+  .md-ott-list{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+  .md-ott-pill{
+    display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;
+    border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);
+    color:#f2f2f5;font-size:12px;font-weight:600;text-decoration:none;
+    transition:background .14s,border-color .14s,transform .14s;
+  }
+  .md-ott-pill:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);transform:translateY(-1px)}
+  .md-ott-pill img{width:24px;height:24px;border-radius:5px;object-fit:cover;display:block;flex:none;background:#1c1c20}
+  .md-ott-empty{margin:0;font-size:12.5px;color:#8e8e98;line-height:1.55}
+  html[data-mode="light"] .md-ott-pill{border-color:#dcdce2;background:#ffffff;color:#18181b}
+  html[data-mode="light"] .md-ott-pill:hover{background:#f0f0f4;border-color:#a1a1aa}
+
+  /* ── 작품 상세 모달: 다른 이용자 코멘트 & 스포일러 가림 ── */
+  .md-ucmt-list{display:flex;flex-direction:column;gap:10px}
+  .md-ucmt{
+    padding:12px;border-radius:10px;background:rgba(255,255,255,.035);
+    border:1px solid rgba(255,255,255,.07);
+  }
+  .md-ucmt.mine{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.06)}
+  html[data-mode="light"] .md-ucmt{background:#ffffff;border-color:#e5e5ea}
+  html[data-mode="light"] .md-ucmt.mine{border-color:#a1a1aa;background:#fafafa}
+  .md-ucmt-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;font-size:12px}
+  .md-ucmt-hd b{font-size:13px;font-weight:700;color:#f4f4f6}
+  html[data-mode="light"] .md-ucmt-hd b{color:#141416}
+  .md-ucmt-tag{
+    font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;
+    background:rgba(255,255,255,.12);color:#e4e4e8;
+  }
+  html[data-mode="light"] .md-ucmt-tag{background:#e4e4e7;color:#27272a}
+  .md-ucmt-tag.sp{background:rgba(227,139,128,.18);color:#f3a89f}
+  html[data-mode="light"] .md-ucmt-tag.sp{background:#fee2e2;color:#b91c1c}
+  .md-ucmt-sc{
+    font-size:11.5px;font-weight:700;padding:1px 6px;border-radius:4px;
+    background:rgba(255,255,255,.08);color:#f4f4f5;font-variant-numeric:tabular-nums;
+  }
+  html[data-mode="light"] .md-ucmt-sc{background:#f0f0f3;color:#18181b}
+  .md-ucmt-at{margin-left:auto;font-size:11px;color:#8e8e98;font-variant-numeric:tabular-nums}
+  .md-ucmt-body{margin:0;font-size:13.5px;line-height:1.65;color:#dedee4;white-space:pre-wrap;word-break:keep-all}
+  html[data-mode="light"] .md-ucmt-body{color:#27272a}
+  .md-spoil-wrap{
+    position:relative;overflow:hidden;border-radius:8px;padding:10px 12px;
+    background:rgba(0,0,0,.28);border:1px dashed rgba(255,255,255,.14);min-height:54px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  html[data-mode="light"] .md-spoil-wrap{background:#f4f4f6;border-color:#d4d4d8}
+  .md-spoil-blur{
+    margin:0;font-size:13px;line-height:1.55;color:#d4d4dc;
+    filter:blur(6px);-webkit-filter:blur(6px);opacity:.42;
+    user-select:none;-webkit-user-select:none;pointer-events:none;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    width:100%;word-break:keep-all;
+  }
+  html[data-mode="light"] .md-spoil-blur{color:#52525b}
+  .md-spoil-btn{
+    position:absolute;z-index:2;padding:6px 13px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.24);background:rgba(16,16,20,.92);color:#f4f4f6;
+    font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(4px);
+    transition:background .14s,border-color .14s;
+  }
+  .md-spoil-btn:hover{background:#f4f4f5;color:#111113;border-color:#f4f4f5}
+  html[data-mode="light"] .md-spoil-btn{background:rgba(255,255,255,.94);color:#18181b;border-color:#c4c4cc}
+  html[data-mode="light"] .md-spoil-btn:hover{background:#18181b;color:#ffffff;border-color:#18181b}
+  .md-spoil-hide{
+    margin-top:6px;padding:0;border:0;background:none;color:#8e8e98;
+    font-size:11.5px;cursor:pointer;text-decoration:underline;
+  }
+  .md-spoil-hide:hover{color:#e4e4e8}
+  html[data-mode="light"] .md-spoil-hide:hover{color:#18181b}
 
   /* ── 작품 상세 모달: 진열장에 담기 · 감독/배우 필모 · 추천 작품 ── */
   .md-shelf-btn{
@@ -21071,8 +21158,79 @@ function film(id) { return FILM_BY_ID[id]; }
   function detail(id, a) {
     return retry(function () {
       return tmdb("/movie/" + id, a,
-        "&append_to_response=images,videos,credits&include_image_language=ko,en,null");
+        "&append_to_response=images,videos,credits,watch/providers&include_image_language=ko,en,null");
     }, 2);
+  }
+
+  var WATCH_PROV_CACHE = {};
+  var KR_OTT_NAMES = {
+    "netflix": "넷플릭스",
+    "netflix standard with ads": "넷플릭스",
+    "netflix basic with ads": "넷플릭스",
+    "watcha": "왓챠",
+    "wavve": "웨이브",
+    "disney plus": "디즈니+",
+    "tving": "티빙",
+    "coupang play": "쿠팡플레이",
+    "apple tv plus": "Apple TV+",
+    "apple tv+": "Apple TV+",
+    "apple tv": "Apple TV",
+    "google play movies": "Google Play",
+    "naver store": "시리즈온",
+    "amazon prime video": "프라임 비디오",
+    "amazon video": "프라임 비디오",
+    "mubi": "MUBI",
+    "u+ mobile tv": "U+모바일tv",
+    "youtube": "YouTube"
+  };
+
+  function ottDisplayName(raw) {
+    var k = String(raw || "").trim().toLowerCase();
+    return KR_OTT_NAMES[k] || String(raw || "").trim();
+  }
+
+  function ottDirectUrl(name, title, fallbackLink) {
+    var q = encodeURIComponent(String(title || "").trim());
+    if (!q) return fallbackLink || "";
+    if (name === "넷플릭스") return "https://www.netflix.com/search?q=" + q;
+    if (name === "왓챠") return "https://watcha.com/search?query=" + q;
+    if (name === "웨이브") return "https://www.wavve.com/search?searchWord=" + q;
+    if (name === "티빙") return "https://www.tving.com/search/main?keyword=" + q;
+    if (name === "쿠팡플레이") return "https://www.coupangplay.com/search?query=" + q;
+    if (name === "Google Play") return "https://play.google.com/store/search?q=" + q + "&c=movies";
+    if (name === "시리즈온") return "https://serieson.naver.com/v3/search?query=" + q;
+    if (name === "프라임 비디오") return "https://www.primevideo.com/search/ref=atv_nb_sr?phrase=" + q;
+    return fallbackLink || "";
+  }
+
+  function extractKrOtt(wpObj, title) {
+    var kr = wpObj && wpObj.results && wpObj.results.KR;
+    if (!kr) return { link: "", flatrate: [], free: [], rent: [], buy: [] };
+    var link = kr.link || "";
+    function mapList(arr) {
+      var seen = {}, out = [];
+      (arr || []).forEach(function (p) {
+        if (!p || !p.provider_name) return;
+        var name = ottDisplayName(p.provider_name);
+        if (!name || seen[name]) return;
+        seen[name] = 1;
+        out.push({
+          id: p.provider_id || 0,
+          name: name,
+          logo: p.logo_path ? (IMG + "w92" + p.logo_path) : "",
+          url: ottDirectUrl(name, title, link)
+        });
+      });
+      return out;
+    }
+    var freeMerged = [].concat(kr.free || [], kr.ads || []);
+    return {
+      link: link,
+      flatrate: mapList(kr.flatrate),
+      free: mapList(freeMerged),
+      rent: mapList(kr.rent),
+      buy: mapList(kr.buy)
+    };
   }
 
   /* 검색 결과의 첫 번째를 그냥 쓰면 엉뚱한 영화가 들어옵니다.
@@ -22088,6 +22246,11 @@ function film(id) { return FILM_BY_ID[id]; }
             stills: (d.images && d.images.backdrops || []).slice(0, 3)
                       .map(function (b) { return IMG + "w780" + b.file_path; }),
             trailer: vid ? vid.key : null,
+            ott: (function () {
+              var o = extractKrOtt(d["watch/providers"], d.title || d.original_title || "");
+              WATCH_PROV_CACHE[tmdbId] = o;
+              return o;
+            })(),
             dirIds: crew.filter(function (x) { return x.job === "Director"; })
                         .map(function (x) { return x.id; }),
             crew: [row("감독", ["Director"]), row("각본", ["Screenplay", "Writer"]),
@@ -22174,6 +22337,20 @@ function film(id) { return FILM_BY_ID[id]; }
     return fetch("/api/comments?tmdb_id=" + tmdbId, { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : []; })
       .catch(function () { return []; });
+  };
+
+  APP.watchProviders = function (tmdbId, title) {
+    if (!tmdbId) return Promise.resolve(null);
+    if (WATCH_PROV_CACHE[tmdbId]) return Promise.resolve(WATCH_PROV_CACHE[tmdbId]);
+    var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+    if (key.length < 20) return Promise.resolve(null);
+    return retry(function () {
+      return tmdb("/movie/" + tmdbId + "/watch/providers", auth(key), "");
+    }, 2).then(function (wp) {
+      var o = extractKrOtt(wp, title || "");
+      WATCH_PROV_CACHE[tmdbId] = o;
+      return o;
+    }).catch(function () { return null; });
   };
 
   APP.reviews = function (tmdbId, minLen) {
@@ -25164,6 +25341,10 @@ function film(id) { return FILM_BY_ID[id]; }
       var tid = (libFilm && APP.tmdbIdOf(libFilm.id)) || item.tmdbId || 0;
       var curInfo = null;
       var curRecs = null; // null = loading, [] = empty
+      var curComments = null; // null = loading, [] = empty
+      var revealedSpoilers = {};
+      var cmtDraft = null;
+      var cmtSpoilerDraft = null;
       var _cachedCrit = (libFilm && APP.crit[libFilm.id]) || (tid && APP.crit["t" + tid]) || null;
       var curCrit = (_cachedCrit && _cachedCrit._v === CRIT_VER) ? _cachedCrit : null;
       var critDone = !!(curCrit && (curCrit.rt != null || curCrit.rtAudience != null || curCrit._checked));
@@ -25195,7 +25376,7 @@ function film(id) { return FILM_BY_ID[id]; }
         if (info) curInfo = info;
         else info = curInfo;
 
-        var rec = libFilm ? APP.rec(libFilm.id) : { score: 0, status: "", comment: "" };
+        var rec = libFilm ? APP.rec(libFilm.id) : { score: 0, status: "", comment: "", spoiler: false };
         var sc = rec.score || 0;
         var title = (info && info.ko) || (libFilm && libFilm.ko) || item.title || "";
         var en = (info && info.en) || (libFilm && libFilm.en) || "";
@@ -25343,6 +25524,90 @@ function film(id) { return FILM_BY_ID[id]; }
             '</button>'
           : '';
 
+        // 지금 볼 수 있는 OTT (한국 기준 · TMDB/JustWatch)
+        var ottHtml = "";
+        if (tid) {
+          var ott = info && info.ott ? info.ott : null;
+          var ottAttr = (ott && ott.link)
+            ? '<a class="md-card-sub" href="' + mEsc(ott.link) + '" target="_blank" rel="noopener">한국 기준 · JustWatch ↗</a>'
+            : '<span class="md-card-sub">한국 기준</span>';
+          if (!info) {
+            ottHtml = '<div class="md-card"><div class="md-card-hd"><h3>지금 볼 수 있는 OTT</h3>' + ottAttr + '</div>' +
+              '<p class="md-ott-empty">국내 OTT 정보를 불러오는 중…</p></div>';
+          } else {
+            var groups = [
+              { lbl: "구독", list: (ott && ott.flatrate) || [] },
+              { lbl: "무료", list: (ott && ott.free) || [] },
+              { lbl: "대여", list: (ott && ott.rent) || [] },
+              { lbl: "구매", list: (ott && ott.buy) || [] }
+            ].filter(function (g) { return g.list.length > 0; });
+            if (groups.length) {
+              ottHtml = '<div class="md-card"><div class="md-card-hd"><h3>지금 볼 수 있는 OTT</h3>' + ottAttr + '</div>' +
+                '<div class="md-ott-groups">' +
+                  groups.map(function (g) {
+                    return '<div class="md-ott-group">' +
+                      '<span class="md-ott-lbl">' + g.lbl + '</span>' +
+                      '<div class="md-ott-list">' +
+                        g.list.map(function (p) {
+                          var inner = (p.logo ? '<img src="' + mEsc(p.logo) + '" alt="" loading="lazy">' : '') +
+                            '<span>' + mEsc(p.name) + '</span>';
+                          return p.url
+                            ? '<a class="md-ott-pill" href="' + mEsc(p.url) + '" target="_blank" rel="noopener">' + inner + '</a>'
+                            : '<span class="md-ott-pill">' + inner + '</span>';
+                        }).join("") +
+                      '</div></div>';
+                  }).join("") +
+                '</div></div>';
+            } else {
+              ottHtml = '<div class="md-card"><div class="md-card-hd"><h3>지금 볼 수 있는 OTT</h3>' + ottAttr + '</div>' +
+                '<p class="md-ott-empty">현재 국내 OTT 스트리밍·대여 정보가 없습니다.</p></div>';
+            }
+          }
+        }
+
+        // 다른 이용자 코멘트 (스포일러 가림 포함)
+        var userCmtsHtml = "";
+        if (tid) {
+          var cCount = Array.isArray(curComments) ? curComments.length : 0;
+          var cSub = curComments === null ? "불러오는 중…" : (cCount ? (cCount + "개") : "아직 없음");
+          var cBody = "";
+          if (curComments === null) {
+            cBody = '<p class="md-ott-empty">다른 이용자 코멘트를 불러오는 중…</p>';
+          } else if (!curComments.length) {
+            cBody = '<p class="md-ott-empty">아직 등록된 코멘트가 없습니다. 첫 감상을 남겨 보세요.</p>';
+          } else {
+            cBody = '<div class="md-ucmt-list">' + curComments.map(function (c, idx) {
+              var isSpoil = !!c.spoiler;
+              var isOpen = !!revealedSpoilers[idx];
+              var bodyEl = "";
+              if (isSpoil && !isOpen) {
+                bodyEl = '<div class="md-spoil-wrap">' +
+                  '<p class="md-spoil-blur" aria-hidden="true">' + mEsc(c.text) + '</p>' +
+                  '<button type="button" class="md-spoil-btn" data-spopen="' + idx + '">스포일러 포함 · 눌러서 보기</button>' +
+                '</div>';
+              } else {
+                bodyEl = '<p class="md-ucmt-body">' + mEsc(c.text) + '</p>' +
+                  (isSpoil ? '<button type="button" class="md-spoil-hide" data-sphide="' + idx + '">스포일러 다시 가리기</button>' : '');
+              }
+              return '<div class="md-ucmt' + (c.mine ? ' mine' : '') + '">' +
+                '<div class="md-ucmt-hd">' +
+                  '<b>' + mEsc(c.who || "익명") + '</b>' +
+                  (c.mine ? '<span class="md-ucmt-tag">내 코멘트</span>' : '') +
+                  (isSpoil ? '<span class="md-ucmt-tag sp">스포일러</span>' : '') +
+                  (c.score != null ? '<span class="md-ucmt-sc">★ ' + Number(c.score).toFixed(1) + '</span>' : '') +
+                  (c.at ? '<span class="md-ucmt-at">' + mEsc(c.at) + '</span>' : '') +
+                '</div>' +
+                bodyEl +
+              '</div>';
+            }).join("") + '</div>';
+          }
+          userCmtsHtml = '<div class="md-card"><div class="md-card-hd"><h3>다른 이용자 코멘트</h3><span class="md-card-sub">' + cSub + '</span></div>' + cBody + '</div>';
+        }
+
+        var cmtVal = cmtDraft !== null ? cmtDraft : (rec.comment || "");
+        var spVal = cmtSpoilerDraft !== null ? cmtSpoilerDraft : !!rec.spoiler;
+        var needNickHint = !!(APP.me && APP.me.logged_in && !APP.me.nickname);
+
         dv.innerHTML =
           '<div class="md-shell">' +
           '<div class="mover-hd">' +
@@ -25372,15 +25637,21 @@ function film(id) { return FILM_BY_ID[id]; }
               '</div>' +
               '<div class="md-status-row">' + stHtml + '</div>' +
             '</div>' +
+            ottHtml +
             (ov ? '<div class="md-card"><h3>줄거리</h3><p class="md-ov">' + mEsc(ov) + '</p></div>' : '') +
             peopleHtml +
             mediaHtml +
             recsHtml +
             '<div class="md-card">' +
-              '<h3>코멘트</h3>' +
-              '<textarea class="md-cmt" id="mdCmtIn" placeholder="이 작품에 대한 감상을 남겨 보세요…">' + mEsc(rec.comment || "") + '</textarea>' +
-              '<div class="md-cmt-row"><button type="button" class="md-save" id="mdCmtSave">코멘트 저장</button></div>' +
+              '<h3>내 코멘트</h3>' +
+              '<textarea class="md-cmt" id="mdCmtIn" maxlength="4000" placeholder="이 작품에 대한 감상을 남겨 보세요…">' + mEsc(cmtVal) + '</textarea>' +
+              '<div class="md-cmt-row">' +
+                '<label class="md-spoil-chk"><input type="checkbox" id="mdCmtSpoiler"' + (spVal ? ' checked' : '') + '> 스포일러 포함</label>' +
+                '<button type="button" class="md-save" id="mdCmtSave">코멘트 저장</button>' +
+              '</div>' +
+              (needNickHint ? '<p class="md-cmt-hint">닉네임을 설정하면 다른 이용자 코멘트 목록에도 함께 공개됩니다.</p>' : '') +
             '</div>' +
+            userCmtsHtml +
           '</div>' +
           '</div>';
 
@@ -25564,19 +25835,58 @@ function film(id) { return FILM_BY_ID[id]; }
           };
         });
 
+        var cIn = document.getElementById("mdCmtIn");
+        var cSp = document.getElementById("mdCmtSpoiler");
+        if (cIn) cIn.addEventListener("input", function () { cmtDraft = cIn.value; });
+        if (cSp) cSp.addEventListener("change", function () { cmtSpoilerDraft = !!cSp.checked; });
+
+        Array.prototype.forEach.call(dv.querySelectorAll("[data-spopen]"), function (b) {
+          b.onclick = function () {
+            revealedSpoilers[parseInt(b.getAttribute("data-spopen"), 10)] = true;
+            paint(curInfo);
+          };
+        });
+        Array.prototype.forEach.call(dv.querySelectorAll("[data-sphide]"), function (b) {
+          b.onclick = function () {
+            delete revealedSpoilers[parseInt(b.getAttribute("data-sphide"), 10)];
+            paint(curInfo);
+          };
+        });
+
         var cSave = document.getElementById("mdCmtSave");
         if (cSave) cSave.onclick = function () {
           if (!APP.requireLogin("코멘트 저장")) return;
           var txt = (document.getElementById("mdCmtIn").value || "").trim();
+          var spOn = !!(document.getElementById("mdCmtSpoiler") && document.getElementById("mdCmtSpoiler").checked);
+          cSave.disabled = true;
+          cSave.textContent = "저장 중…";
           ensureLibFilm().then(function (f) {
             var r = APP.rec(f.id);
             r.comment = txt;
+            r.spoiler = spOn;
             r.at = new Date().toISOString().slice(0, 10);
+            cmtDraft = null;
+            cmtSpoilerDraft = null;
             if (typeof APP.persist === "function") APP.persist(f.id);
             APP.notify();
-            cSave.textContent = "저장됨";
-            setTimeout(function () { if (cSave) cSave.textContent = "코멘트 저장"; }, 1200);
-          }).catch(function () {});
+            var flushP = (typeof APP.flush === "function") ? APP.flush() : Promise.resolve();
+            return flushP.then(function () {
+              if (seq !== mDetailSeq) return;
+              loadComments();
+              var btnNow = document.getElementById("mdCmtSave");
+              if (btnNow) {
+                btnNow.disabled = false;
+                btnNow.textContent = "저장됨";
+                setTimeout(function () {
+                  var b2 = document.getElementById("mdCmtSave");
+                  if (b2) b2.textContent = "코멘트 저장";
+                }, 1200);
+              }
+            });
+          }).catch(function () {
+            var btnNow = document.getElementById("mdCmtSave");
+            if (btnNow) { btnNow.disabled = false; btnNow.textContent = "코멘트 저장"; }
+          });
         };
       }
 
@@ -25598,6 +25908,23 @@ function film(id) { return FILM_BY_ID[id]; }
       } else if (tid) {
         loadCritOnce(null, initHint);
       }
+      function loadComments() {
+        if (!tid || typeof APP.comments !== "function") {
+          curComments = [];
+          return;
+        }
+        APP.comments(tid).then(function (list) {
+          if (seq !== mDetailSeq) return;
+          curComments = Array.isArray(list) ? list : [];
+          paint(curInfo);
+        }).catch(function () {
+          if (seq !== mDetailSeq) return;
+          curComments = [];
+          paint(curInfo);
+        });
+      }
+      if (tid) loadComments();
+
       if (tid && typeof APP.similarTo === "function") {
         APP.similarTo([{ tmdbId: tid, ko: item.title || "" }]).then(function (list) {
           if (seq !== mDetailSeq) return;
