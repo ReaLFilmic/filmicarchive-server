@@ -195,6 +195,50 @@
   /* display:grid 가 브라우저 기본값인 [hidden]{display:none} 을 이깁니다.
      이 한 줄이 없으면 hidden 을 켜도 창이 사라지지 않습니다. */
   .nickwrap[hidden]{display:none}
+  /* ── 로그인 전용 서재 게이트(#authgate) & 로그인 안내 모달(#authwrap) ── */
+  .authgate{
+    max-width:520px;margin:48px auto 64px;padding:34px 26px;text-align:center;
+    border-radius:16px;background:#141417;border:1px solid rgba(255,255,255,.10);color:#f3f3f5;
+  }
+  .authgate[hidden]{display:none !important}
+  .authgate .ag-badge{
+    display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;
+    padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:#c6c6d0;margin-bottom:12px;
+  }
+  .authgate h3{margin:0 0 8px;font-size:20px;font-weight:800;letter-spacing:-.02em;word-break:keep-all}
+  .authgate p{margin:0 0 22px;font-size:13.5px;line-height:1.7;color:#9b9ba6;word-break:keep-all}
+  .authgate .ag-btn{
+    display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 22px;
+    border-radius:999px;border:0;background:#f4f4f5;color:#111113;font-size:13.5px;font-weight:800;
+    cursor:pointer;transition:opacity .15s;
+  }
+  .authgate .ag-btn:hover{opacity:.88}
+  html[data-mode="light"] .authgate{background:#ffffff;border-color:#e2e2e8;color:#141416}
+  html[data-mode="light"] .authgate .ag-badge{background:#f0f0f3;color:#52525b}
+  html[data-mode="light"] .authgate p{color:#666670}
+  html[data-mode="light"] .authgate .ag-btn{background:#141416;color:#ffffff}
+
+  .authwrap{
+    position:fixed;inset:0;z-index:1400;display:grid;place-items:center;
+    background:rgba(8,8,10,.72);backdrop-filter:blur(6px);padding:20px;
+  }
+  .authwrap[hidden]{display:none !important}
+  .authbox{
+    width:100%;max-width:380px;padding:24px 22px 20px;border-radius:14px;
+    background:#151518;border:1px solid rgba(255,255,255,.12);color:#f3f3f5;
+    box-shadow:0 24px 70px rgba(0,0,0,.65);
+  }
+  .authbox b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+  .authbox p{margin:0 0 18px;font-size:13px;line-height:1.65;color:#a0a0ab;word-break:keep-all}
+  .authrow{display:flex;justify-content:flex-end;gap:8px}
+  .authbox .pill{border:1px solid rgba(255,255,255,.16);color:#d4d4dc;background:transparent}
+  .authbox .pill:hover{background:rgba(255,255,255,.08)}
+  .authbox .pill.solid{background:#f4f4f5;border-color:#f4f4f5;color:#111113;font-weight:800}
+  html[data-mode="light"] .authbox{background:#ffffff;border-color:#e2e2e8;color:#141416}
+  html[data-mode="light"] .authbox p{color:#52525b}
+  html[data-mode="light"] .authbox .pill{border-color:#d4d4d8;color:#27272a}
+  html[data-mode="light"] .authbox .pill.solid{background:#141416;border-color:#141416;color:#ffffff}
+
 
   /* ══ 계정 메뉴 ══
      버튼 바로 아래에 붙입니다. 닫혔을 때는 반드시 display:none 이어야
@@ -1316,6 +1360,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <section class="mover" id="mdetail" aria-label="작품 상세 정보" hidden></section>
 
   <div class="frame" id="frame"></div>
+  <section class="authgate" id="authgate" aria-label="로그인 안내" hidden></section>
 
   <section class="sview" id="searchview" aria-label="검색 결과" hidden>
     <p class="hint" id="qlog"></p>
@@ -1342,6 +1387,17 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     <span class="nickmsg" id="nickmsg"></span>
     <div class="nickrow">
       <button class="pill solid" id="nickok">이 이름으로 하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="authwrap" id="authwrap" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="authbox">
+    <b id="authTitle">로그인이 필요합니다</b>
+    <p id="authMsg">서재 담기 · 별점 평가 · 코멘트 저장은 로그인 후 이용할 수 있습니다. 계정에 안전하게 저장되어 다른 기기에서도 그대로 이어집니다.</p>
+    <div class="authrow">
+      <button type="button" class="pill" id="authCancel">닫기</button>
+      <button type="button" class="pill solid" id="authGo">Google로 로그인</button>
     </div>
   </div>
 </div>
@@ -20060,15 +20116,37 @@ function film(id) { return FILM_BY_ID[id]; }
       return records[id] || (records[id] = { score: 0, status: "", comment: "", spoiler: false, at: "" });
     },
     score: function (id) { return records[id] ? (records[id].score || 0) : 0; },
-    setScore: function (id, v) { this.rec(id).score = v || 0; this.persist(id); this.notify(); },
+    setScore: function (id, v) {
+      if (!this.requireLogin("별점 평가")) return false;
+      this.rec(id).score = v || 0;
+      this.persist(id);
+      this.notify();
+      return true;
+    },
 
     /* ── 기록 저장 ──
-       로그인 전에는 이 브라우저에, 로그인 후에는 서버에 저장합니다.
+       서재와 기록은 로그인한 계정의 서버에만 저장합니다. (비로그인 브라우저 누적·자동 합산 차단)
        me 가 null 이면 아직 확인 전, false 면 로그인 안 한 상태입니다. */
     me: null,
 
+    requireLogin: function (actionLabel) {
+      if (this.me && this.me.logged_in) return true;
+      var wrap = document.getElementById("authwrap");
+      var title = document.getElementById("authTitle");
+      var msg = document.getElementById("authMsg");
+      if (wrap) {
+        if (title) title.textContent = actionLabel ? (actionLabel + " — 로그인 필요") : "로그인이 필요합니다";
+        if (msg) msg.textContent = "서재 담기 · 별점 평가 · 코멘트 저장은 로그인 후 이용할 수 있습니다. 계정에 안전하게 저장되어 브라우저에 섞이지 않습니다.";
+        wrap.hidden = false;
+      } else {
+        location.href = "/login";
+      }
+      return false;
+    },
+
     /* 별점을 연달아 누르면 요청이 쏟아지므로 조금 모아서 보냅니다. */
     persist: function (id) {
+      if (!this.me || !this.me.logged_in) return;
       var self = this;
       if (id) dirty[id] = 1;
       clearTimeout(saveTimer);
@@ -20104,12 +20182,10 @@ function film(id) { return FILM_BY_ID[id]; }
     },
 
     flush: function () {
-      if (!this.me) {
-        /* 로그인 전 — 통째로 이 브라우저에 넣습니다 */
+      if (!this.me || !this.me.logged_in) {
+        /* 비로그인 시 브라우저에 기록을 쌓지 않습니다. */
         dirty = {};
-        return Store.set("records", JSON.stringify(records)).then(function () {
-          return { sent: 0, skipped: 0, failed: 0 };
-        });
+        return Promise.resolve({ sent: 0, skipped: 0, failed: 0 });
       }
       /* 로그인 후 — 바뀐 것만 서버로 보냅니다 */
       var ids = Object.keys(dirty);
@@ -20189,18 +20265,48 @@ function film(id) { return FILM_BY_ID[id]; }
       });
     },
 
-    /* 로그인 상태를 확인하고, 기록을 알맞은 곳에서 불러옵니다. */
+    /* 로그인 상태를 확인하고, 로그인한 계정의 서재와 서버 기록만 불러옵니다.
+       예전에 비로그인 상태로 브라우저에 쌓였던 공용 데이터(records/library/removed)는
+       자동 합산되지 않도록 즉시 비웁니다. */
     boot: function () {
       var self = this;
+      try {
+        Store.del("records");
+        Store.del("library");
+        Store.del("removed");
+      } catch (e) {}
+
       return fetch("/me", { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
         .catch(function () { return { logged_in: false }; })
         .then(function (d) {
-          self.me = d.logged_in ? d : false;
-          if (!self.me) return self.pullLocal();
-          return self.pullServer().then(function (ok) {
-            /* 서버에서 못 받았으면 올리지 않습니다. 빈 목록으로 덮어쓸 위험이 있습니다. */
-            return ok ? self.liftLocal() : null;
+          self.me = (d && d.logged_in) ? d : false;
+          if (!self.me) {
+            /* 비로그인 상태: 서재와 기록을 완전히 비워 둡니다. */
+            APP.library = [];
+            REMOVED = {};
+            Object.keys(records).forEach(function (k) { delete records[k]; });
+            libRefresh();
+            return null;
+          }
+          /* 로그인 상태: 이 계정 전용(:u<id>) 캐시만 복원한 뒤 서버 기록을 받습니다. */
+          var uid = self.me.id;
+          return Store.get("removed:u" + uid).then(function (raw) {
+            try { REMOVED = JSON.parse(raw) || {}; } catch (e) { REMOVED = {}; }
+            return Store.get("library:u" + uid);
+          }).then(function (raw) {
+            var saved = [];
+            try { saved = JSON.parse(raw) || []; } catch (e) {}
+            APP.library = [];
+            saved.forEach(function (f) {
+              if (f && f.id && !REMOVED[f.id] && !APP.library.some(function (g) { return g.id === f.id; })) {
+                APP.library.push(f);
+              }
+            });
+            APP.library.forEach(function (f) { if (f.tmdbId) TMDBOF[f.id] = f.tmdbId; });
+            return self.pullServer();
+          }).then(function () {
+            libRefresh();
           });
         })
         .then(function () {
@@ -20209,15 +20315,7 @@ function film(id) { return FILM_BY_ID[id]; }
         });
     },
 
-    pullLocal: function () {
-      return Store.get("records").then(function (raw) {
-        if (!raw) return;
-        try {
-          var got = JSON.parse(raw);
-          Object.keys(got).forEach(function (id) { records[id] = got[id]; });
-        } catch (e) {}
-      });
-    },
+    pullLocal: function () { return Promise.resolve(); },
 
     /* 서버에 있는 기록을 받습니다. 성공하면 true. */
     serverOnly: [],
@@ -20295,18 +20393,8 @@ function film(id) { return FILM_BY_ID[id]; }
     /* 로그인 전에 이 브라우저에 담아 둔 기록 중 서버에 없는 것을 서버로 한 번 올립니다.
        전부 올라간 경우에만 브라우저 사본을 지웁니다. */
     liftLocal: function () {
-      var self = this;
-      return Store.get("records").then(function (raw) {
-        if (!raw) return;
-        var got = {};
-        try { got = JSON.parse(raw); } catch (e) { return; }
-        Object.keys(got).forEach(function (id) {
-          if (!records[id]) { records[id] = got[id]; dirty[id] = 1; }
-        });
-        return self.flush().then(function (res) {
-          if (res && !res.failed && !res.skipped) return Store.del("records");
-        });
-      });
+      try { Store.del("records"); } catch (e) {}
+      return Promise.resolve();
     },
     /* 화면(iframe)은 서재가 바뀌면 통째로 새로 만들어집니다(rebuild).
        그런데 지워진 화면이 걸어 둔 구독은 그대로 남아, 알림이 올 때마다 죽은 화면이 먼저 실행됩니다.
@@ -20843,9 +20931,10 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   function libSave() {
+    if (!APP.me || !APP.me.id) return;
     if (!$("remember") || !$("remember").checked) return;
-    Store.set("library", JSON.stringify(APP.library));
-    Store.set("removed", JSON.stringify(REMOVED));
+    Store.set("library:u" + APP.me.id, JSON.stringify(APP.library));
+    Store.set("removed:u" + APP.me.id, JSON.stringify(REMOVED));
   }
 
   var REMOVED = {};
@@ -20965,6 +21054,7 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   };
   APP.addByTmdbId = function (tmdbId) {
+    if (!APP.requireLogin("서재에 담기")) return Promise.reject(new Error("로그인이 필요합니다"));
     var key = ($("key").value || "").replace(/\s+/g, "");
     var a = auth(key);
     var exist = APP.findByTmdb(tmdbId);
@@ -21441,6 +21531,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   /* 한 편만 서재에서 뺍니다. 별점·코멘트는 남겨둡니다. */
   APP.removeFilm = function (id) {
+    if (!APP.requireLogin("서재 수정")) return;
     APP.library = APP.library.filter(function (f) { return f.id !== id; });
     delete APP.media[id];
     libSave(); libRefresh(); reloadAll();
@@ -21464,6 +21555,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   /* 고른 표지를 그 작품에 물려 둡니다. */
   APP.setPoster = function (filmId, url) {
+    if (!APP.requireLogin("포스터 변경")) return;
     if (!APP.media[filmId]) APP.media[filmId] = { id: filmId };
     APP.media[filmId].poster = url;
     try {
@@ -21690,12 +21782,17 @@ function film(id) { return FILM_BY_ID[id]; }
   };
 
   APP.clearLibrary = function () {
+    if (!APP.requireLogin("서재 비우기")) return 0;
     var n = APP.library.length;
     APP.library = [];
     APP.media = {};
     REMOVED = {};
-    Store.set("library", "[]");
-    Store.set("removed", "{}");
+    if (APP.me && APP.me.id) {
+      Store.set("library:u" + APP.me.id, "[]");
+      Store.set("removed:u" + APP.me.id, "{}");
+    }
+    Store.del("library");
+    Store.del("removed");
     Store.del("tmdb-media");
     try { if (window.storage && window.storage.delete) window.storage.delete("shelf-order"); }
     catch (e) {}
@@ -22436,6 +22533,7 @@ function film(id) { return FILM_BY_ID[id]; }
   });
 
   function addFilm(tmdbId, btn, a) {
+    if (!APP.requireLogin("서재에 담기")) return;
     btn.disabled = true; btn.textContent = "…";
     detail(tmdbId, a).then(function (d) {
       return retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2)
@@ -22732,6 +22830,7 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   function runImport(text) {
+    if (!APP.requireLogin("기록 가져오기")) return;
     var key = ($("key").value || "").replace(/\s+/g, "");
     if (key.length < 20) {
       $("impLog").innerHTML = "먼저 아래 <b>TMDB 연결</b>에서 키를 넣어주세요. 제목을 맞추는 데 필요합니다.";
@@ -22927,22 +23026,10 @@ function film(id) { return FILM_BY_ID[id]; }
     }
   });
 
-  /* ── 서재를 먼저 준비합니다. 화면은 이 목록으로 그려집니다. ── */
+  /* ── 서재는 로그인 확인(APP.boot) 후 해당 계정 전용으로만 불러옵니다. ── */
   APP.library = [];
-
-  Store.get("removed").then(function (raw) {
-    try { REMOVED = JSON.parse(raw) || {}; } catch (e) { REMOVED = {}; }
-    return Store.get("library");
-  }).then(function (raw) {
-    var extra = [];
-    try { extra = JSON.parse(raw) || []; } catch (e) {}
-    extra.forEach(function (f) {
-      if (!APP.library.some(function (g) { return g.id === f.id; })) APP.library.push(f);
-    });
-    APP.library = APP.library.filter(function (f) { return !REMOVED[f.id]; });
-    libRefresh(); reloadAll();
-    bootKey();
-  });
+  libRefresh();
+  bootKey();
 
   /* ── 시작할 때: 파일에 적힌 키 → 저장된 캐시 → 저장된 키 순으로 ── */
   (function () {
@@ -23047,6 +23134,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var b = document.getElementById(x[0]), d = document.getElementById(x[1]);
     if (!b || !d) return;
     b.addEventListener("click", function () {
+      if (x[0] === "openImp" && !APP.requireLogin("기록 가져오기")) return;
       d.open = !d.open;
       b.dataset.open = d.open ? "1" : "0";
       if (d.open) d.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -24286,6 +24374,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
         var sb = document.getElementById("mdShelfBtn");
         if (sb) sb.onclick = function () {
+          if (!APP.requireLogin("진열장 관리")) return;
           sb.disabled = true;
           if (libFilm) {
             APP.removeFilm(libFilm.id);
@@ -24330,6 +24419,7 @@ function film(id) { return FILM_BY_ID[id]; }
         if (starsBox) starsBox.onclick = function (e) {
           var b = e.target.closest && e.target.closest("[data-mdstar]");
           if (!b) return;
+          if (!APP.requireLogin("별점 평가")) return;
           var n = parseInt(b.getAttribute("data-mdstar"), 10);
           var nextScore = (sc === n) ? (n - 0.5) : n;
           ensureLibFilm().then(function (f) {
@@ -24347,6 +24437,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
         Array.prototype.forEach.call(dv.querySelectorAll("[data-mdst]"), function (b) {
           b.onclick = function () {
+            if (!APP.requireLogin("관람 상태 저장")) return;
             var st = b.getAttribute("data-mdst");
             ensureLibFilm().then(function (f) {
               var r = APP.rec(f.id);
@@ -24360,6 +24451,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
         var cSave = document.getElementById("mdCmtSave");
         if (cSave) cSave.onclick = function () {
+          if (!APP.requireLogin("코멘트 저장")) return;
           var txt = (document.getElementById("mdCmtIn").value || "").trim();
           ensureLibFilm().then(function (f) {
             var r = APP.rec(f.id);
@@ -24469,6 +24561,7 @@ function film(id) { return FILM_BY_ID[id]; }
     });
     var mActImp = document.getElementById("mActImp");
     if (mActImp) mActImp.addEventListener("click", function () {
+      if (!APP.requireLogin("기록 가져오기")) return;
       var d = document.getElementById("imp");
       if (d) { d.open = !d.open; if (d.open) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
     });
@@ -24485,6 +24578,34 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   })();
 
+  var AUTH_ONLY_TABS = {
+    shelf: "진열장",
+    record: "기록",
+    collage: "콜라주",
+    taste: "취향 분석",
+    mypage: "마이페이지"
+  };
+
+  function renderAuthGate(k) {
+    var ag = document.getElementById("authgate");
+    if (!ag) return;
+    var label = AUTH_ONLY_TABS[k] || "내 서재";
+    if (APP.me === null) {
+      ag.innerHTML =
+        '<span class="ag-badge">로그인 확인 중</span>' +
+        '<h3>잠시만 기다려 주세요…</h3>' +
+        '<p>계정 로그인 상태를 확인하고 있습니다.</p>';
+      return;
+    }
+    ag.innerHTML =
+      '<span class="ag-badge">회원 전용 서재</span>' +
+      '<h3>로그인 후 ' + label + '을 이용해 보세요</h3>' +
+      '<p>진열장 · 기록 · 콜라주 · 취향 분석 · 마이페이지는 내 계정에 안전하게 저장되며, 로그인한 상태에서만 이용할 수 있습니다.</p>' +
+      '<button type="button" class="ag-btn" id="agLoginBtn">Google 계정으로 로그인</button>';
+    var btn = document.getElementById("agLoginBtn");
+    if (btn) btn.onclick = function () { location.href = "/login"; };
+  }
+
   function show(k) {
     var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail");
     if (_sv) _sv.hidden = true;
@@ -24493,12 +24614,18 @@ function film(id) { return FILM_BY_ID[id]; }
     current = k;
     var isMHome = (k === "mhome");
     var finding = (k === "search");        /* 검색 결과는 iframe 이 아니라 본문에 있습니다 */
+    var needLogin = !!(AUTH_ONLY_TABS[k] && !(APP.me && APP.me.logged_in));
     var want = (k === "biff") ? biffSub : k;
-    KEYS.forEach(function (n) { if (made[n]) made[n].hidden = (isMHome || finding || n !== want); });
-    if (!isMHome && !finding && !made[want]) build(want);
+    KEYS.forEach(function (n) { if (made[n]) made[n].hidden = (isMHome || finding || needLogin || n !== want); });
+    if (!isMHome && !finding && !needLogin && !made[want]) build(want);
     var mhomeEl = document.getElementById("mhome");
     if (mhomeEl) mhomeEl.hidden = !isMHome;
-    frame.hidden = isMHome || finding;
+    var agEl = document.getElementById("authgate");
+    if (agEl) {
+      agEl.hidden = !needLogin;
+      if (needLogin) renderAuthGate(k);
+    }
+    frame.hidden = isMHome || finding || needLogin;
     document.getElementById("searchview").hidden = !finding;
     if (isMHome) renderMobileHome();
     if (finding) syncSearch();
@@ -24663,19 +24790,34 @@ function film(id) { return FILM_BY_ID[id]; }
     };
   }
 
-  /* 서재가 준비된 뒤에 기록을 불러옵니다.
-     서버 기록은 TMDB 번호 기준이라, 서재와 짝을 맞춰야 합니다. */
-  setTimeout(function () {
-    APP.library.forEach(function (f) { if (f.tmdbId) TMDBOF[f.id] = f.tmdbId; });
-    APP.boot().then(function () {
-      paintAcct();
-      try {
-        renderMobileHome();
-        renderMobileChrome(current);
-      } catch (e) {}
-      if (APP.me && !APP.me.nickname) askNick("");
+  (function bindAuthModal() {
+    var aw = document.getElementById("authwrap");
+    var cancel = document.getElementById("authCancel");
+    var go = document.getElementById("authGo");
+    if (cancel && aw) cancel.onclick = function () { aw.hidden = true; };
+    if (go) go.onclick = function () { location.href = "/login"; };
+    if (aw) aw.onclick = function (e) { if (e.target === aw) aw.hidden = true; };
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && aw && !aw.hidden) aw.hidden = true;
     });
-  }, 300);
+  })();
+
+  /* 시작 즉시 로그인 상태를 확인하고, 로그인된 계정의 서재와 기록만 불러옵니다. */
+  APP.boot().then(function () {
+    paintAcct();
+    if (APP.me) reloadAll();
+    else {
+      libRefresh();
+      /* 비로그인 상태에서 서재 탭에 들어와 있으면 로그인 안내 화면으로 갱신합니다. */
+      if (AUTH_ONLY_TABS[current]) show(current);
+    }
+    if (APP.me && AUTH_ONLY_TABS[current]) show(current);
+    try {
+      renderMobileHome();
+      renderMobileChrome(current);
+    } catch (e) {}
+    if (APP.me && !APP.me.nickname) askNick("");
+  });
 
   /* TMDB 키가 없거나 저장분으로 시작한 경우에도 한 번은 예약해 둡니다.
      schedulePrefetch 안에서 중복을 막습니다. */
