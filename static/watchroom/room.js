@@ -29,6 +29,7 @@ const S = {
   control: "all",
   theme: "classic",
   media: null,
+  loungeMusic: null,
   play: { playing: false, pos: 0, ref: 0, rate: 1 },
   localFile: null,      // { file, v }  내가 고른 영상 파일
   fileForce: false,
@@ -84,6 +85,9 @@ const hideNotice = () => { $("notice").hidden = true; };
 const screenEl = $("screen");
 const vp = new VideoPlayer($("vid"));
 const yp = new YouTubePlayer($("yt"));
+const lpYt = new YouTubePlayer($("lpYtMount"));
+let lpYtLoadedId = null;
+let lpVol = Math.max(0, Math.min(100, +store.get("wr_lp_vol", "18")));
 const engine = new SyncEngine(() => net.serverNow());
 // 파일 영상을 직접 갖고 있지 않은 사람은 파일을 연 사람의 화면을 실시간으로 받아 봅니다 (live.js)
 const lp = new LivePlayer($("live"), () => ({ pos: engine.target ? engine.expected() : 0, playing: !!(engine.target && engine.target.playing) }));
@@ -1819,6 +1823,254 @@ $("vVol").oninput = (e) => {
 setRange($("vVol"), 120);
 voice.setVolume(1.2);
 
+/* ── 라운지 LP 바 유튜브 배경 음악 (극장 내부에서는 100% 음소거·정지) ── */
+function isInLoungeNow() {
+  return !!(theater && theater.zone === "lounge");
+}
+
+function lpExpectedPos(m = S.loungeMusic) {
+  if (!m) return 0;
+  if (!m.playing) return Math.max(0, Number(m.pos) || 0);
+  const dt = Math.max(0, net.serverNow() - (Number(m.ref) || 0));
+  return Math.max(0, (Number(m.pos) || 0) + dt);
+}
+
+function silenceLpForTheater() {
+  try {
+    lpYt.setMuted(true);
+    lpYt.setVolume(0);
+    if (lpYt.ready && lpYt.playing()) lpYt.pause();
+  } catch (_) {}
+}
+
+function applyLpVolume() {
+  const inLounge = isInLoungeNow();
+  const gain = inLounge ? Math.max(0, Math.min(1, lpVol / 100)) : 0;
+  lpYt.setVolume(gain);
+  lpYt.setMuted(!inLounge || lpVol === 0);
+  if ($("lpVol")) { $("lpVol").value = String(lpVol); setRange($("lpVol"), lpVol); }
+  if ($("lpVolLbl")) $("lpVolLbl").textContent = `배경 음량 (${lpVol}%)`;
+}
+
+function syncLoungeMusic(forceSeek = false) {
+  const m = S.loungeMusic;
+  const inLounge = isInLoungeNow();
+  if (theater) theater.setLpPlaying(!!(m && m.playing));
+  paintLpUi();
+
+  // 극장 안에서는 절대 로드·재생·소리 출력 금지
+  if (!inLounge) {
+    silenceLpForTheater();
+    return;
+  }
+
+  if (!m || !m.id) {
+    if (lpYtLoadedId) {
+      lpYt.unload();
+      lpYtLoadedId = null;
+    }
+    return;
+  }
+
+  const targetPos = lpExpectedPos(m);
+  if (lpYtLoadedId !== m.id) {
+    lpYtLoadedId = m.id;
+    lpYt.setVolume(lpVol / 100);
+    lpYt.setMuted(lpVol === 0);
+    lpYt.load(m.id, targetPos);
+    return;
+  }
+
+  applyLpVolume();
+  if (!lpYt.ready) return;
+
+  const cur = lpYt.time();
+  if (forceSeek || Math.abs(cur - targetPos) > 2.5) {
+    lpYt.seek(targetPos);
+  }
+  if (m.playing) {
+    if (!lpYt.playing()) lpYt.play();
+  } else {
+    if (lpYt.playing()) lpYt.pause();
+  }
+}
+
+lpYt.on("ready", () => {
+  if (!isInLoungeNow() || !S.loungeMusic) {
+    silenceLpForTheater();
+    return;
+  }
+  applyLpVolume();
+  const pos = lpExpectedPos(S.loungeMusic);
+  if (pos > 1) lpYt.seek(pos);
+  if (S.loungeMusic.playing) lpYt.play();
+  else lpYt.pause();
+});
+
+lpYt.on("title", (t) => {
+  if (S.loungeMusic && t && (!S.loungeMusic.title || S.loungeMusic.title === "라운지 LP 음악")) {
+    S.loungeMusic.title = t;
+    paintLpUi();
+  }
+});
+
+lpYt.on("ended", () => {
+  if (isInLoungeNow() && S.loungeMusic && S.loungeMusic.playing) {
+    lpYt.seek(0);
+    lpYt.play();
+  }
+});
+
+lpYt.on("error", (msg) => {
+  if (isInLoungeNow()) toast("LP 음악 재생 오류: " + msg, 3200);
+});
+
+function paintLpUi() {
+  const m = S.loungeMusic;
+  const inLounge = isInLoungeNow();
+  const playing = !!(m && m.playing);
+  const ok = canControl();
+
+  const btn = $("btnLpBar");
+  if (btn) {
+    btn.hidden = !inLounge;
+    btn.classList.toggle("playing", playing);
+    btn.textContent = playing ? "LP 재생 중" : "LP 바";
+    btn.title = playing && m.title ? `라운지 LP: ${m.title}` : "라운지 LP 바 배경 음악";
+  }
+  if ($("lpDiscIcon")) $("lpDiscIcon").classList.toggle("spin", playing);
+  if ($("lpNowTitle")) $("lpNowTitle").textContent = m ? (m.title || "라운지 LP 음악") : "재생 중인 곡 없음";
+  if ($("lpNowSub")) {
+    $("lpNowSub").textContent = m
+      ? (playing ? `라운지 배경 음악 재생 중 · 음량 ${lpVol}%` : "일시정지됨")
+      : "아래에서 재즈·음악을 검색하거나 유튜브 링크를 넣어 보세요";
+  }
+  if ($("lpPlayBtn")) {
+    $("lpPlayBtn").disabled = !m || !ok;
+    $("lpPlayBtn").textContent = playing ? "일시정지" : "재생";
+  }
+  if ($("lpStopBtn")) $("lpStopBtn").hidden = !m || !ok;
+  applyLpVolume();
+}
+
+function openLpDialog() {
+  if (!isInLoungeNow()) {
+    toast("라운지의 LP 바에서만 음악을 틀 수 있어요", 2400);
+    return;
+  }
+  const dlg = $("lpDlg");
+  if (!dlg) return;
+  if ($("lpErr")) $("lpErr").textContent = "";
+  paintLpUi();
+  if (!dlg.open) dlg.showModal();
+  setTimeout(() => { if ($("lpSearchIn")) $("lpSearchIn").focus(); }, 40);
+}
+
+async function playLpYouTube(id, title, start = 0) {
+  if (!canControl()) { if ($("lpErr")) $("lpErr").textContent = "이 방은 방장만 곡을 바꿀 수 있어요"; return; }
+  if ($("lpErr")) $("lpErr").textContent = "";
+  const r = await net.act("lp_load", { id, title: title || "라운지 LP 음악", start: start || 0 }, true);
+  if (r.ok) {
+    if ($("lpSearchIn")) $("lpSearchIn").value = "";
+    if ($("lpResults")) { $("lpResults").hidden = true; $("lpResults").textContent = ""; }
+    toast(`라운지 LP 재생: ${title || "유튜브 음악"} (배경 음량 ${lpVol}%)`, 2600);
+  } else if ($("lpErr")) {
+    $("lpErr").textContent = r.error || "곡을 틀지 못했어요";
+  }
+}
+
+async function runLpSearch() {
+  const inp = $("lpSearchIn"), err = $("lpErr"), box = $("lpResults"), btn = $("lpSearchGo");
+  if (!inp) return;
+  const raw = inp.value.trim();
+  if (err) err.textContent = "";
+  if (!raw) return;
+  if (!canControl()) { if (err) err.textContent = "이 방은 방장만 곡을 바꿀 수 있어요"; return; }
+
+  const direct = parseYouTube(raw);
+  if (direct) {
+    await playLpYouTube(direct.id, "", direct.start || 0);
+    return;
+  }
+
+  if (box) { box.hidden = false; box.innerHTML = '<p class="sub" style="margin:6px 2px">유튜브에서 음악 찾는 중…</p>'; }
+  if (btn) { btn.disabled = true; btn.textContent = "검색 중…"; }
+  try {
+    let items = [];
+    try {
+      const res = await fetch("/api/watch/ytsearch?q=" + encodeURIComponent(raw));
+      const j = await res.json();
+      if (res.ok && j && j.ok && Array.isArray(j.items)) items = j.items;
+    } catch (_) {}
+    if (!items.length) items = await clientFallbackYtSearch(raw);
+
+    if (!box) return;
+    box.textContent = "";
+    if (!items.length) {
+      box.hidden = true;
+      if (err) err.textContent = `「${raw}」 검색 결과가 없어요. 유튜브 링크를 직접 붙여넣어 보세요.`;
+      return;
+    }
+    box.hidden = false;
+    items.slice(0, 8).forEach((it) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "yt-item";
+      const img = document.createElement("img");
+      img.src = it.thumb || `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg`;
+      img.alt = ""; img.loading = "lazy";
+      const meta = document.createElement("div");
+      meta.className = "yt-meta";
+      const b = document.createElement("b"); b.textContent = it.title || it.id;
+      const sp = document.createElement("span");
+      sp.textContent = [it.channel, it.duration].filter(Boolean).join(" · ") || "YouTube";
+      meta.append(b, sp);
+      row.append(img, meta);
+      row.onclick = () => playLpYouTube(it.id, it.title || "", 0);
+      box.appendChild(row);
+    });
+  } catch (_) {
+    if (err) err.textContent = "검색에 실패했어요. 유튜브 링크를 직접 붙여넣어 보세요.";
+    if (box) box.hidden = true;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "검색"; }
+  }
+}
+
+if ($("btnLpBar")) $("btnLpBar").onclick = openLpDialog;
+if ($("lpSearchGo")) $("lpSearchGo").onclick = runLpSearch;
+if ($("lpSearchIn")) $("lpSearchIn").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); runLpSearch(); }
+});
+if ($("lpPlayBtn")) $("lpPlayBtn").onclick = () => {
+  if (!S.loungeMusic || !canControl()) return;
+  const pos = lpYt.ready ? lpYt.time() : lpExpectedPos();
+  net.act(S.loungeMusic.playing ? "lp_pause" : "lp_play", { pos }, true);
+};
+if ($("lpStopBtn")) $("lpStopBtn").onclick = () => {
+  if (!canControl()) return;
+  net.act("lp_stop", {}, true);
+};
+if ($("lpVol")) {
+  $("lpVol").value = String(lpVol);
+  setRange($("lpVol"), lpVol);
+  $("lpVol").oninput = (e) => {
+    lpVol = Math.max(0, Math.min(100, +e.target.value));
+    store.set("wr_lp_vol", lpVol);
+    applyLpVolume();
+    if ($("lpNowSub") && S.loungeMusic && S.loungeMusic.playing) {
+      $("lpNowSub").textContent = `라운지 배경 음악 재생 중 · 음량 ${lpVol}%`;
+    }
+  };
+}
+applyLpVolume();
+
+// 안전 감시: 극장 안에 있는 동안 LP 유튜브 오디오가 단 한 순간도 새지 않도록 보장
+setInterval(() => {
+  if (!isInLoungeNow()) silenceLpForTheater();
+}, 500);
+
+
 voice.on("state", () => paintVoiceUi());
 voice.on("speaking", ({ uid, on }) => {
   if (on) speakingUids.add(uid); else speakingUids.delete(uid);
@@ -1886,8 +2138,11 @@ async function standUp() {
 }
 function doInteract() {
   if (!theater) return;
-  if (theater.me.seat >= 0) standUp();
-  else { const s = theater.nearestFreeSeat(); if (s >= 0) sitAt(s); else toast("가까운 빈 좌석이 없어요. 좌석을 직접 눌러 보세요"); }
+  if (theater.me.seat >= 0) { standUp(); return; }
+  if (theater.isNearLpBar && theater.isNearLpBar()) { openLpDialog(); return; }
+  const s = theater.nearestFreeSeat();
+  if (s >= 0) sitAt(s);
+  else toast("가까운 빈 좌석이나 LP 바가 없어요. 직접 클릭해 보세요");
 }
 function paintHint(hoverSeat = -1) {
   if (!theater) return;
@@ -1903,6 +2158,10 @@ function paintHint(hoverSeat = -1) {
           : "WASD 이동 · Space 점프 · 마우스 시야 조작 중 · E 앉기 · ESC/더블클릭 해제");
     return;
   }
+  if (hoverSeat === -2) {
+    $("hint").textContent = "클릭해서 라운지 LP 바 유튜브 음악 틀기 · 배경 음량 조절";
+    return;
+  }
   if (hoverSeat >= 0) {
     const p = seatPose(hoverSeat);
     $("hint").textContent = p.zone === "lounge"
@@ -1911,9 +2170,13 @@ function paintHint(hoverSeat = -1) {
     return;
   }
   if (inLounge) {
+    if (!seated && theater.isNearLpBar && theater.isNearLpBar()) {
+      $("hint").textContent = "LP 바 앞 · E 키 또는 LP 바 클릭으로 라운지 유튜브 배경 음악 틀기";
+      return;
+    }
     $("hint").textContent = seated
-      ? "라운지 보이스 대화 중 · V 마이크 켜기/끄기 · E 일어나기"
-      : "라운지 · V 마이크 켜기/끄기 · 라운지 의자를 눌러 앉기 · 문으로 돌아가면 상영관";
+      ? "라운지 · V 마이크 켜기/끄기 · E 일어나기"
+      : "라운지 · LP 바에서 유튜브 음악 틀기 · V 마이크 · 의자 눌러 앉기";
     return;
   }
   if (seated) { $("hint").textContent = "드래그로 둘러보기 · F 화면 맞추기 · V 마이크 · E 일어나기"; return; }
@@ -1979,6 +2242,8 @@ function loadSnapshot(snap) {
   voice.setZone(theater ? theater.zone : "theater");
   voice.setActive(true);
   voice.syncMembers(snap.members.map((m) => m.uid));
+  S.loungeMusic = snap.lounge_music || null;
+  syncLoungeMusic(true);
   paintRoomBar(); paintPeople(); updatePlayerUi(); paintVoiceUi();
 }
 
@@ -2031,6 +2296,10 @@ net.on("chat", (d) => {
 net.on("react", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.react(d.emoji); });
 let mediaEvents = 0;     // 서버가 보낸 영상 변경 횟수 — 입장 때 찍어 둔 낡은 스냅샷이 새 영상을 덮지 않게 비교합니다
 net.on("media", (d) => { mediaEvents++; applyMedia(d.media, d.play); S.shared = null; paintSubUi(); });
+net.on("lounge_music", (d) => {
+  S.loungeMusic = (d && d.music) || null;
+  syncLoungeMusic(true);
+});
 net.on("slide", (d) => {
   if (!S.media || S.media.kind !== "slides" || S.media.v !== d.v) return;
   S.media.page = d.page;
@@ -2208,7 +2477,8 @@ function theaterWire() {
   const wait = setInterval(() => {
     if (!theater) return;
     clearInterval(wait);
-    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); });
+    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge") paintHint(); });
+    theater.on("lpclick", () => { if (S.joined) openLpDialog(); });
     theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });
     theater.on("click", (seat) => { if (seat >= 0 && S.joined) sitAt(seat); });
     theater.on("hover", (seat) => paintHint(seat));
@@ -2216,10 +2486,17 @@ function theaterWire() {
     theater.on("zone", (z) => {
       voice.setZone(z);
       applyVolume();
+      syncLoungeMusic(true);
       paintHint();
       paintVoiceUi();
-      if (z === "lounge") toast("라운지에 나왔어요 — 영화 소리 잠시 음소거", 2400);
-      else toast("상영관으로 돌아왔어요 — 영화 소리 복구", 2200);
+      if (z === "lounge") {
+        toast(S.loungeMusic && S.loungeMusic.playing
+          ? "라운지에 나왔어요 — LP 배경 음악 재생 · 영화 소리 음소거"
+          : "라운지에 나왔어요 — LP 바에서 유튜브 음악을 틀 수 있어요", 2800);
+      } else {
+        if ($("lpDlg") && $("lpDlg").open) $("lpDlg").close();
+        toast("상영관으로 돌아왔어요 — LP 음악 음소거 · 영화 소리 복구", 2400);
+      }
     });
     theater.on("fpslook", (on) => {
       document.body.classList.toggle("fps-look", on);

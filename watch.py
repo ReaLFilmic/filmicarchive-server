@@ -115,6 +115,8 @@ class Room:
         self.media = None
         self.media_v = 0
         self.deck = None
+        self.lounge_music = None
+        self.lounge_music_v = 0
         self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
         self.sub = None                         # {"name","v","by","offset","cues"}
         self.sub_v = 0
@@ -237,6 +239,7 @@ def _snapshot(room):
         "host": room.host_uid(),
         "members": [m.public(room) for m in room.members.values()],
         "media": room.media,
+        "lounge_music": dict(room.lounge_music) if room.lounge_music else None,
         "play": {"playing": room.play["playing"], "pos": room.play["pos"],
                  "ref": room.play["ref"], "rate": room.play["rate"]},
         "sub": ({"name": sub["name"], "v": sub["v"], "by": sub["by"],
@@ -1671,6 +1674,83 @@ def _a_slide_meta(room, m, b):
     return jsonify({"ok": True, "total": media.get("total", 1)})
 
 
+
+
+# ──────────────────────────── 라운지 LP 바 배경 음악 (상영관과 완전 분리) ────────────────────────────
+
+def _lp_expected(lm, at=None):
+    if not lm:
+        return 0.0
+    at = _now() if at is None else at
+    if not lm.get("playing"):
+        return float(lm.get("pos", 0.0))
+    return max(0.0, float(lm.get("pos", 0.0)) + (at - float(lm.get("ref", at))))
+
+
+def _a_lp_load(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    if not _allow(m, "lp", 2, 6):
+        return _err("잠시 뒤 다시 시도해 주세요", 429)
+    vid = str(b.get("id", "")).strip()
+    if not YT_ID_RE.match(vid):
+        return _err("올바른 유튜브 주소나 영상 ID가 아니에요")
+    start = _num(b.get("start"), 0, 86400 * 2, 0.0)
+    title = _clean(b.get("title"), 120) or "라운지 LP 음악"
+    room.lounge_music_v += 1
+    room.lounge_music = {
+        "v": room.lounge_music_v,
+        "id": vid,
+        "title": title,
+        "playing": True,
+        "pos": start,
+        "ref": _now(),
+        "by": m.uid,
+    }
+    _broadcast(room, "lounge_music", {"music": dict(room.lounge_music), "by": m.uid, "t": _now()})
+    return jsonify({"ok": True, "music": dict(room.lounge_music)})
+
+
+def _a_lp_play(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    lm = room.lounge_music
+    if not lm:
+        return _err("먼저 라운지 LP 바에서 곡을 골라 주세요")
+    pos = _num(b.get("pos"), 0, 86400 * 2, _lp_expected(lm))
+    lm["playing"] = True
+    lm["pos"] = pos
+    lm["ref"] = _now()
+    _broadcast(room, "lounge_music", {"music": dict(lm), "by": m.uid, "t": _now()})
+    return jsonify({"ok": True})
+
+
+def _a_lp_pause(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    lm = room.lounge_music
+    if not lm:
+        return jsonify({"ok": True})
+    pos = _num(b.get("pos"), 0, 86400 * 2, _lp_expected(lm))
+    lm["playing"] = False
+    lm["pos"] = pos
+    lm["ref"] = _now()
+    _broadcast(room, "lounge_music", {"music": dict(lm), "by": m.uid, "t": _now()})
+    return jsonify({"ok": True})
+
+
+def _a_lp_stop(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    room.lounge_music = None
+    _broadcast(room, "lounge_music", {"music": None, "by": m.uid, "t": _now()})
+    return jsonify({"ok": True})
+
+
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -1684,6 +1764,7 @@ ACTIONS = {
     "settings": _a_settings, "kick": _a_kick, "transfer": _a_transfer, "seatall": _a_seatall,
     "rtc": _a_rtc, "source": _a_source, "close": _a_close,
     "slide": _a_slide, "slide_meta": _a_slide_meta,
+    "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
 }
 
 

@@ -823,6 +823,10 @@ export class Theater {
     this.avatars = new Map();
     this.occupied = new Map();
     this.hoverSeat = -1;
+    this.hoverLp = false;
+    this.lpPlaying = false;
+    this.lpMeshes = [];
+    this.lpPos = { x: 3.2, z: 52.2 };
     this.mySeat = -1;
     this.zone = "theater";
     this.handlers = {};
@@ -1731,18 +1735,44 @@ export class Theater {
     micHead.position.set(0.2, fy + 1.82, 51.2);
     scene.add(micBase, micPole, micHead);
 
-    slab(2.6, 0.88, 0.82, 3.2, fy + 0.24 + 0.44, 52.2, walnutDarkMat);
-    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 24), blackIronMat);
-    platter.position.set(2.65, fy + 0.24 + 0.90, 52.2);
-    const labelDot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.035, 16), new THREE.MeshBasicMaterial({ color: 0xc27b2b }));
-    labelDot.position.set(2.65, fy + 0.24 + 0.905, 52.2);
-    slab(0.75, 0.24, 0.45, 3.8, fy + 0.24 + 1.0, 52.2, blackIronMat);
+    const lpCabinet = slab(2.6, 0.88, 0.82, 3.2, fy + 0.24 + 0.44, 52.2, walnutDarkMat);
+    const lpDiscGroup = new THREE.Group();
+    lpDiscGroup.position.set(2.65, fy + 0.24 + 0.90, 52.2);
+    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.028, 28), blackIronMat);
+    const labelDot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.033, 18), new THREE.MeshBasicMaterial({ color: 0xc27b2b }));
+    const labelMark = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.036, 0.014), new THREE.MeshBasicMaterial({ color: 0xf7e3b5 }));
+    labelMark.position.set(0.03, 0, 0);
+    const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8), chromeMat);
+    lpDiscGroup.add(platter, labelDot, labelMark, spindle);
+    scene.add(lpDiscGroup);
+    this.lpDiscGroup = lpDiscGroup;
+
+    const armPivot = new THREE.Group();
+    armPivot.position.set(2.36, fy + 0.24 + 0.94, 52.42);
+    const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.05, 12), brassMat);
+    const armStick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.30, 8), chromeMat);
+    armStick.rotation.x = Math.PI / 2;
+    armStick.position.set(0, 0.02, -0.14);
+    const cartridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.04), blackIronMat);
+    cartridge.position.set(0, 0.012, -0.29);
+    armPivot.add(armBase, armStick, cartridge);
+    armPivot.rotation.y = 0.24;
+    scene.add(armPivot);
+    this.lpArmPivot = armPivot;
+
+    const ampBox = slab(0.75, 0.24, 0.45, 3.8, fy + 0.24 + 1.0, 52.2, blackIronMat);
+    this.lpTubeMat = new THREE.MeshBasicMaterial({ color: 0x9c6e3a });
+    const lpTubes = [];
     for (let t = 0; t < 4; t++) {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 8), amberGlowMat);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 8), this.lpTubeMat);
       tube.position.set(3.55 + t * 0.16, fy + 0.24 + 1.17, 52.2);
       scene.add(tube);
+      lpTubes.push(tube);
     }
-    scene.add(platter, labelDot);
+    this.lpGlowLight = new THREE.PointLight(0xffa748, 0, 8, 1.8);
+    this.lpGlowLight.position.set(3.2, fy + 1.65, 51.8);
+    scene.add(this.lpGlowLight);
+    this.lpMeshes = [lpCabinet, platter, labelDot, ampBox, ...lpTubes];
 
     const makeJazzPoster = (title, sub, seed) => {
       const tex = makeCanvasTex(512, (g, W, H) => {
@@ -2866,7 +2896,13 @@ export class Theater {
       if (this.fpsLook) return;
       if (!this.drag || this.drag.id !== e.pointerId) return;
       const d = this.drag; this.drag = null;
-      if (d.moved < 8) this.emit("click", this.pickSeat(e.clientX, e.clientY));
+      if (d.moved < 8) {
+        if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) {
+          this.emit("lpclick");
+        } else {
+          this.emit("click", this.pickSeat(e.clientX, e.clientY));
+        }
+      }
     };
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", () => { this.drag = null; });
@@ -2950,14 +2986,36 @@ export class Theater {
     return -1;
   }
 
+  pickLpBar(cx, cy) {
+    if (!this.lpMeshes || !this.lpMeshes.length) return false;
+    const rect = this.o.canvas.getBoundingClientRect();
+    this.ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.lpMeshes, false);
+    return hits.length > 0 && hits[0].distance < 22;
+  }
+
+  isNearLpBar(maxDist = 5.8) {
+    if (this.zone !== "lounge") return false;
+    return Math.hypot(this.me.x - this.lpPos.x, this.me.z - this.lpPos.z) <= maxDist;
+  }
+
+  setLpPlaying(on) {
+    this.lpPlaying = !!on;
+    if (this.lpTubeMat) this.lpTubeMat.color.setHex(on ? 0xffcf7a : 0x9c6e3a);
+    if (this.lpGlowLight) this.lpGlowLight.intensity = on ? 9.5 : 0;
+  }
+
   _hover(cx, cy) {
-    const s = this.pickSeat(cx, cy);
+    const onLp = this.zone === "lounge" && this.pickLpBar(cx, cy);
+    const s = onLp ? -1 : this.pickSeat(cx, cy);
     const next = s >= 0 && !this.occupied.has(s) && s !== this.mySeat ? s : -1;
-    if (next !== this.hoverSeat) {
+    if (next !== this.hoverSeat || onLp !== this.hoverLp) {
       this.hoverSeat = next;
+      this.hoverLp = onLp;
       this._paintSeats();
-      this.o.canvas.style.cursor = next >= 0 ? "pointer" : "";
-      this.emit("hover", next);
+      this.o.canvas.style.cursor = (onLp || next >= 0) ? "pointer" : "";
+      this.emit("hover", onLp ? -2 : next);
     }
   }
 
@@ -3079,6 +3137,14 @@ export class Theater {
         me.x = nx; me.z = nz;
         moving = true;
         this._syncZone();
+      }
+    }
+
+    if (this.lpDiscGroup) {
+      if (this.lpPlaying) this.lpDiscGroup.rotation.y -= dt * 3.2;
+      if (this.lpArmPivot) {
+        const targetAng = this.lpPlaying ? -0.46 : 0.24;
+        this.lpArmPivot.rotation.y += (targetAng - this.lpArmPivot.rotation.y) * Math.min(1, dt * 5);
       }
     }
 

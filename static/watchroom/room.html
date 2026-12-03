@@ -31,6 +31,9 @@
   </div>
 </div>
 
+<!-- 라운지 LP 바 전용 숨김 유튜브 오디오 플레이어 (상영관에서는 완전 음소거·정지) -->
+<div id="lpYtMount" aria-hidden="true"></div>
+
 <div id="hud" hidden>
   <header id="roomBar" class="fade">
     <button id="btnLeave" class="ib" title="나가기" aria-label="나가기">←</button>
@@ -55,6 +58,7 @@
     <span id="voiceSpeakers" class="vspeakers"></span>
     <button id="vMicBtn" class="chip">마이크 켜기 (V)</button>
     <input id="vVol" type="range" min="0" max="300" step="5" value="120" aria-label="보이스 음량" title="보이스 음량 (최대 300%)">
+    <button id="btnLpBar" class="chip" hidden title="라운지 LP 바 배경 음악">LP 바</button>
   </div>
   <div id="hint" class="fade"></div>
   <div id="toast" role="status"></div>
@@ -195,6 +199,37 @@
     <div class="row"><span class="sub">글자 크기</span><input type="range" id="subSize" min="14" max="44" value="24"></div>
     <p class="err" id="subErr"></p>
   </section>
+</dialog>
+
+
+<!-- 라운지 LP 바 (유튜브 배경 음악 — 라운지에서만 재생, 상영관 완전 차단) -->
+<dialog id="lpDlg">
+  <form method="dialog" class="dhead"><h2>라운지 LP 바</h2><button class="ib" aria-label="닫기">✕</button></form>
+  <p class="sub" style="margin:0 0 10px">라운지에서만 잔잔하게 흐르는 유튜브 배경 음악을 틀 수 있어요. 상영관 안에서는 절대 들리지 않습니다.</p>
+
+  <div class="lp-now" id="lpNowBox">
+    <div class="lp-disc" id="lpDiscIcon" aria-hidden="true"></div>
+    <div class="lp-meta">
+      <b id="lpNowTitle">재생 중인 곡 없음</b>
+      <span id="lpNowSub">아래에서 재즈·음악을 검색하거나 유튜브 링크를 넣어 보세요</span>
+    </div>
+    <div class="lp-ctrls">
+      <button type="button" id="lpPlayBtn" class="chip gold" disabled>재생</button>
+      <button type="button" id="lpStopBtn" class="chip danger" hidden>끄기</button>
+    </div>
+  </div>
+
+  <div class="lp-vol-row">
+    <span class="sub" id="lpVolLbl">배경 음량 (18%)</span>
+    <input id="lpVol" type="range" min="0" max="100" step="1" value="18" aria-label="라운지 LP 배경 음량">
+  </div>
+
+  <div class="row" style="margin-top:10px">
+    <input id="lpSearchIn" placeholder="유튜브 음악 검색 또는 링크 붙여넣기 (예: 재즈 바 플레이리스트)…" autocomplete="off" spellcheck="false">
+    <button type="button" id="lpSearchGo" class="chip gold">검색</button>
+  </div>
+  <p class="err" id="lpErr"></p>
+  <div id="lpResults" class="yt-results" hidden></div>
 </dialog>
 
 <!-- 사람 -->

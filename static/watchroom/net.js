@@ -4,7 +4,7 @@
 //   · 시계 맞추기: 사람마다 컴퓨터 시계가 다르므로 서버 시각과의 차이를 재 둡니다.
 //     "서버 기준 지금" 을 모두가 같은 값으로 알아야 재생 위치를 맞출 수 있습니다.
 
-const EVENTS = ["snapshot", "join", "leave", "move", "seat", "chat", "react", "media", "play", "slide",
+const EVENTS = ["snapshot", "join", "leave", "move", "seat", "chat", "react", "media", "play", "slide", "lounge_music",
                 "sub", "suboffset", "settings", "host", "rtc", "source", "closed", "bye"];
 
 export class Net {
