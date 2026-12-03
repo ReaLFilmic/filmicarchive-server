@@ -680,7 +680,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
 
   /* ══ 모바일 전용 왓챠피디아 스타일 앱 UI (PC 화면 영향 0%) ══ */
-  .mtop,.msub,.mmybar,.mhome,.mnav,.msheet-wrap{display:none}
+  .mtop,.msub,.mmybar,.mnav,.msheet-wrap{display:none}
 
   @media (max-width:760px){
     :root{
@@ -915,6 +915,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     position:fixed;inset:0;z-index:1100;background:#0b0b0c;color:#f3f3f5;
     overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:84px;
   }
+  #mdetail.mover{z-index:1160}
   .mover[hidden]{display:none !important}
   html[data-mode="light"] .mover{background:#ffffff;color:#141416}
 
@@ -1077,6 +1078,132 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   @media (min-width:761px){
     .md-filmo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px}
     .md-rec-rail{grid-auto-columns:124px;gap:12px}
+  }
+
+
+  /* ── PC(761px 이상) 왓챠피디아 스타일 홈 피드(#mhome) & 섹션 전체 보기(#msectview) ── */
+  .mrail-wrap{position:relative}
+  .mrail-nav{display:none}
+  @media (min-width:761px){
+    .mhome{
+      --h-ink:#F5F5F7; --h-sub:#9B9BA6; --h-mut:#6E6E78;
+      --h-surf:#161619; --h-line:rgba(255,255,255,.10); --h-rose:#FF4D7D;
+      display:block;padding:24px 0 32px;background:transparent;
+    }
+    html[data-mode="light"] .mhome{
+      --h-ink:#141416; --h-sub:#666670; --h-mut:#8E8E98;
+      --h-surf:#F5F5F7; --h-line:#E2E2E6; --h-rose:#FF2F6E;
+    }
+    .mhome[hidden]{display:none !important}
+
+    .msect{margin:0 0 38px}
+    .msect-hd{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:0 0 14px;gap:12px;
+    }
+    .msect-hd h3{
+      margin:0;font-size:21px;font-weight:800;letter-spacing:-.025em;
+      color:var(--h-ink);line-height:1.25;
+    }
+    .msect-more{
+      background:none;border:0;padding:5px 10px;border-radius:999px;
+      color:var(--h-sub);font-family:var(--sans);font-size:16px;line-height:1;
+      cursor:pointer;flex:none;transition:background .15s,color .15s;
+    }
+    .msect-more::before{
+      content:"전체 보기";font-size:12.5px;font-weight:600;margin-right:4px;vertical-align:1px;
+    }
+    .msect-more:hover{background:var(--h-surf);color:var(--h-ink)}
+
+    .mrail{
+      display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;
+      scroll-behavior:smooth;scrollbar-width:none;
+    }
+    .mrail::-webkit-scrollbar{display:none}
+    .mrail-nav{
+      display:grid;place-items:center;position:absolute;top:114px;z-index:12;
+      width:38px;height:38px;border-radius:50%;
+      border:1px solid rgba(255,255,255,.18);background:rgba(14,14,17,.86);
+      color:#F5F5F7;font-size:22px;line-height:1;cursor:pointer;
+      box-shadow:0 8px 24px rgba(0,0,0,.45);
+      opacity:0;transition:opacity .16s,transform .16s,background .16s;
+    }
+    html[data-mode="light"] .mrail-nav{
+      border-color:#D8D8DE;background:rgba(255,255,255,.94);color:#141416;
+      box-shadow:0 8px 24px rgba(0,0,0,.14);
+    }
+    .mrail-wrap:hover .mrail-nav{opacity:1}
+    .mrail-nav:hover{transform:scale(1.06)}
+    .mrail-nav.prev{left:-14px}
+    .mrail-nav.next{right:-14px}
+
+    .mcard{
+      flex:0 0 164px;width:164px;background:none;border:0;padding:0;
+      text-align:left;cursor:pointer;font-family:var(--sans);
+      transition:transform .2s ease;
+    }
+    .mcard:hover{transform:translateY(-4px)}
+    .mpost{
+      position:relative;width:100%;aspect-ratio:2/3;border-radius:8px;overflow:hidden;
+      background:var(--h-surf);border:1px solid var(--h-line);
+      transition:border-color .2s,box-shadow .2s;
+    }
+    .mcard:hover .mpost{border-color:rgba(255,255,255,.32);box-shadow:0 14px 30px -12px rgba(0,0,0,.65)}
+    html[data-mode="light"] .mcard:hover .mpost{border-color:#141416;box-shadow:0 14px 28px -14px rgba(0,0,0,.22)}
+    .mpost img{width:100%;height:100%;object-fit:cover;display:block}
+    .mpost-ph{
+      width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;
+      padding:12px 10px;background:linear-gradient(160deg,#232327,#121215);color:#F0F0F2;
+    }
+    html[data-mode="light"] .mpost-ph{background:linear-gradient(160deg,#E8E8EC,#D6D6DC);color:#1E1E22}
+    .mpost-ph b{font-size:13px;line-height:1.3;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .mpost-ph span{font-size:11px;opacity:.68;margin-top:4px}
+    .mtitle{
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+      font-size:14px;font-weight:700;line-height:1.34;color:var(--h-ink);
+      margin:9px 0 3px;word-break:keep-all;letter-spacing:-.015em;
+    }
+    .mrate{
+      display:block;font-size:12.5px;font-weight:700;color:var(--h-rose);
+      font-variant-numeric:tabular-nums;line-height:1.3;
+    }
+    .mrate.dim{color:var(--h-sub);font-weight:500}
+
+    .mpromo-list{
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:6px 0 0;
+    }
+    .mpromo{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      width:100%;text-align:left;padding:18px 20px;border-radius:12px;
+      background:var(--h-surf);border:1px solid var(--h-line);cursor:pointer;
+      font-family:var(--sans);transition:border-color .16s,transform .16s;
+    }
+    .mpromo:hover{border-color:rgba(255,255,255,.28);transform:translateY(-2px)}
+    html[data-mode="light"] .mpromo:hover{border-color:#141416}
+    .mpromo b{display:block;font-size:15.5px;font-weight:800;color:var(--h-ink);margin-bottom:4px;letter-spacing:-.02em}
+    .mpromo span{display:block;font-size:12.5px;color:var(--h-sub);line-height:1.5;word-break:keep-all}
+    .mpromo i{font-style:normal;font-size:20px;color:var(--h-mut);flex:none}
+
+    /* PC 섹션 전체 보기(#msectview) 6열 중앙 갤러리 모달 */
+    #msectview.mover{
+      background:rgba(6,6,8,.78);backdrop-filter:blur(10px);
+      padding:36px 20px 48px;
+    }
+    html[data-mode="light"] #msectview.mover{background:rgba(15,15,20,.46)}
+    #msectview .ms-shell{
+      max-width:1100px;margin:0 auto;background:#111114;color:#f3f3f5;
+      border:1px solid rgba(255,255,255,.12);border-radius:16px;
+      overflow:hidden;box-shadow:0 28px 90px rgba(0,0,0,.72);
+      --h-ink:#F5F5F7; --h-sub:#9B9BA6; --h-surf:#1a1a1e; --h-line:rgba(255,255,255,.10); --h-rose:#FF4D7D;
+    }
+    html[data-mode="light"] #msectview .ms-shell{
+      background:#ffffff;color:#141416;border-color:#e2e2e8;
+      --h-ink:#141416; --h-sub:#666670; --h-surf:#F5F5F7; --h-line:#E2E2E6; --h-rose:#FF2F6E;
+    }
+    #msectview .mover-hd{position:static;border-radius:16px 16px 0 0;padding:16px 20px}
+    #msectview .msect-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 14px;padding:20px 22px 16px}
+    #msectview .msect-grid .mcard{width:100%;flex:none}
+    #msectview .msect-morebtn{width:calc(100% - 44px);margin:8px 22px 24px}
   }
 
   /* ── PC(761px 이상)에서는 독립 작품 상세(#mdetail)를 깔끔한 중앙 모달로 표시 ── */
@@ -23372,6 +23499,8 @@ function film(id) { return FILM_BY_ID[id]; }
      화면 열한 개를 한 줄에 늘어놓으면 무엇부터 볼지 알 수 없습니다.
      "무엇을 하러 왔는가"로 셋으로 묶고, 고른 뒤에 섹션을 보여줍니다. */
   var MENUS = [
+    { id: "home", label: "홈",
+      secs: ["mhome"] },
     { id: "log",  label: "기록",
       secs: ["rate", "shelf", "record", "collage", "taste"] },
     { id: "show", label: "상영",
@@ -23383,6 +23512,7 @@ function film(id) { return FILM_BY_ID[id]; }
   ];
 
   var SEC = {
+    mhome:      { name: "홈" },
     rate:       { name: "평가" },
     shelf:      { name: "진열장" },
     record:     { name: "기록" },
@@ -23401,7 +23531,7 @@ function film(id) { return FILM_BY_ID[id]; }
 ;
 ;
 
-  var curMenu = "log";
+  var curMenu = "home";
 
   function menuOf(k) {
     for (var i = 0; i < MENUS.length; i++)
@@ -23419,7 +23549,7 @@ function film(id) { return FILM_BY_ID[id]; }
     Array.prototype.forEach.call(el.querySelectorAll("[data-menu]"), function (b) {
       b.addEventListener("click", function () {
         var m = MENUS.filter(function (x) { return x.id === b.dataset.menu; })[0];
-        if (!m || m.id === curMenu) return;
+        if (!m || (m.id === curMenu && current !== "mypage" && current !== "search")) return;
         curMenu = m.id;
         show(m.secs[0]);          /* 메뉴를 고르면 그 안의 첫 섹션으로 */
       });
@@ -23507,6 +23637,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function hashOf() {
     var h = (location.hash || "").replace(/^#/, "");
+    if (h === "home") return "mhome";
     return KEYS.indexOf(h) >= 0 || h === "mhome" || (h === "search" && searched) ? h : "";
   }
 
@@ -23725,7 +23856,11 @@ function film(id) { return FILM_BY_ID[id]; }
           '<h3>' + mEsc(sec.title) + '</h3>' +
           '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기">›</button>' +
         '</div>' +
-        '<div class="mrail">' + sec.items.slice(0, 14).map(function (it, i) { return mCardHtml(it, i, sec.id); }).join("") + '</div>' +
+        '<div class="mrail-wrap">' +
+          '<button type="button" class="mrail-nav prev" data-mscroll="-1" aria-label="이전">‹</button>' +
+          '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id); }).join("") + '</div>' +
+          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음">›</button>' +
+        '</div>' +
       '</div>';
     }).join("");
 
@@ -23991,13 +24126,15 @@ function film(id) { return FILM_BY_ID[id]; }
             (sec.loading ? "불러오는 중…" : "더 보기") + '</button>'
         : "";
       sv.innerHTML =
-        '<div class="mover-hd">' +
-          '<button type="button" class="mover-back" id="mSectBack" aria-label="뒤로">←</button>' +
-          '<h2>' + mEsc(sec.title) + '</h2>' +
-          '<span class="mover-cnt">' + sec.items.length + '편</span>' +
-        '</div>' +
-        '<div class="msect-grid">' + cards + '</div>' +
-        moreHtml;
+        '<div class="ms-shell">' +
+          '<div class="mover-hd">' +
+            '<button type="button" class="mover-back" id="mSectBack" aria-label="뒤로">←</button>' +
+            '<h2>' + mEsc(sec.title) + '</h2>' +
+            '<span class="mover-cnt">' + sec.items.length + '편</span>' +
+          '</div>' +
+          '<div class="msect-grid">' + cards + '</div>' +
+          moreHtml +
+        '</div>';
 
       var bk = document.getElementById("mSectBack");
       if (bk) bk.onclick = function () { sv.hidden = true; mActiveSect = null; };
@@ -24056,6 +24193,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
     var msectview = document.getElementById("msectview");
     if (msectview) msectview.addEventListener("click", function (e) {
+      if (e.target === msectview) { msectview.hidden = true; mActiveSect = null; return; }
       var card = e.target.closest && e.target.closest(".mcard");
       if (card && mActiveSect) {
         var idx = parseInt(card.getAttribute("data-midx"), 10);
@@ -24489,12 +24627,24 @@ function film(id) { return FILM_BY_ID[id]; }
     window.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
         var dv = document.getElementById("mdetail");
-        if (dv && !dv.hidden) { dv.hidden = true; renderMobileHome(); }
+        if (dv && !dv.hidden) { dv.hidden = true; renderMobileHome(); return; }
+        var sv = document.getElementById("msectview");
+        if (sv && !sv.hidden) { sv.hidden = true; mActiveSect = null; }
       }
     });
 
     var mhome = document.getElementById("mhome");
     if (mhome) mhome.addEventListener("click", function (e) {
+      var scBtn = e.target.closest && e.target.closest("[data-mscroll]");
+      if (scBtn) {
+        var wrap = scBtn.closest && scBtn.closest(".mrail-wrap");
+        var rail = wrap && wrap.querySelector(".mrail");
+        if (rail) {
+          var dir = parseInt(scBtn.getAttribute("data-mscroll"), 10) || 1;
+          rail.scrollBy({ left: dir * Math.max(460, Math.round(rail.clientWidth * 0.82)), behavior: "smooth" });
+        }
+        return;
+      }
       var sectBtn = e.target.closest && e.target.closest("[data-msect]");
       if (sectBtn) {
         openMobileSection(sectBtn.getAttribute("data-msect"));
@@ -24540,9 +24690,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var mActBoard = document.getElementById("mActBoard");
     if (mActBoard) mActBoard.addEventListener("click", function () { show("board"); window.scrollTo(0, 0); });
 
-    window.addEventListener("resize", function () {
-      if (!isMobileUI() && current === "mhome") show("rate");
-    });
+
   })();
 
   var AUTH_ONLY_TABS = {
@@ -24577,7 +24725,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail");
     if (_sv) _sv.hidden = true;
     if (_dv) _dv.hidden = true;
-    if (k === "mhome" && !isMobileUI()) k = "rate";
+    if (k === "home") k = "mhome";
     current = k;
     var isMHome = (k === "mhome");
     var finding = (k === "search");        /* 검색 결과는 iframe 이 아니라 본문에 있습니다 */
@@ -24603,16 +24751,20 @@ function film(id) { return FILM_BY_ID[id]; }
     var pn = document.querySelector(".panels");
     if (pn) pn.hidden = (k === "board" || isMHome || (isMobileUI() && k !== "mypage"));
 
+    var hdEl = document.querySelector(".head");
+    if (hdEl) hdEl.hidden = isMHome;
+
     if (!muteHash) {
       try {
-        var hwant = "#" + k;
+        var hwant = "#" + (isMHome ? "home" : k);
         if (location.hash !== hwant) {
           if (location.hash) history.pushState(null, "", hwant);
           else history.replaceState(null, "", hwant);
         }
       } catch (e) {}
     }
-    if (!isMHome && !finding && k !== "mypage") curMenu = menuOf(k);
+    if (isMHome) curMenu = "home";
+    else if (!finding && k !== "mypage") curMenu = menuOf(k);
     renderMenu();
     renderSecnav(k);
     renderHead(k);
@@ -24626,12 +24778,12 @@ function film(id) { return FILM_BY_ID[id]; }
 
   var home = document.getElementById("goHome");
   if (home) home.addEventListener("click", function () {
-    show(isMobileUI() ? "mhome" : "rate");
+    show("mhome");
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  /* 새로고침해도 보던 화면이 그대로 열립니다. (모바일 첫 진입은 왓챠 스타일 홈 피드) */
-  show(hashOf() || (isMobileUI() ? "mhome" : KEYS[0]));
+  /* 새로고침해도 보던 화면이 그대로 열립니다. (PC·모바일 첫 진입 모두 홈 피드) */
+  show(hashOf() || "mhome");
 
   /* ══ 로그인 · 닉네임 ══ */
   function paintAcct() {
