@@ -8,7 +8,7 @@ import { Net } from "/watchroom/net.js";
 import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
-import { LivePlayer, LiveShare } from "/watchroom/live.js";
+import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
 
@@ -92,6 +92,17 @@ const stream = new FileStream(net);
 const voice = new VoiceChat(net);
 const cinemaAudio = new CinemaAudioEngine();
 yp.setCaptions(S.ytCC);
+let ytQualPref = store.get("wr_yt_qual", "auto");
+let ytQualState = { selected: ytQualPref, current: "auto", levels: [] };
+yp.setQuality(ytQualPref);
+let liveSrcQual = store.get("wr_live_src_qual", "high");
+if (!LIVE_QUALITY_PRESETS[liveSrcQual]) liveSrcQual = "high";
+live.sourceQuality = liveSrcQual;
+let liveViewQual = store.get("wr_live_view_qual", "high");
+if (!LIVE_QUALITY_PRESETS[liveViewQual]) liveViewQual = "high";
+live.viewQuality = liveViewQual;
+let ytTabStream = null;
+yp.on("quality", (q) => { ytQualState = q || ytQualState; paintQualityUi(); });
 let player = null;                                 // 지금 쓰는 플레이어(vp 또는 yp)
 let autoSlideTimer = null;
 let curSlideNotes = "";
@@ -193,6 +204,7 @@ async function applyMedia(media, play) {
   hideNotice();
   gestureShown = false;
   vp.unload(); yp.unload(); lp.unload();
+  stopYtTabAudio(true);
   slides.unload(); stopAutoSlide();
   if ($("presNotes")) $("presNotes").hidden = true;
   live.stopWatch(); live.stopSource();
@@ -299,14 +311,15 @@ async function watchStream() {
   }
 }
 
-/* 연결이 안 되거나 이 브라우저가 파일의 코덱을 못 풀면 예전 방식(화면 받아 보기)으로 */
-function fallbackLive() {
+/* 연결이 안 되거나 이 브라우저가 파일의 코덱을 못 풀면(또는 저화질 스트리밍 선택 시) 화면 받아 보기로 전환 */
+function fallbackLive(silent = false) {
   stopStreaming();
   vp.unload();
   screenEl.classList.remove("playing");
-  toast("이 기기에서 원본 영상을 못 풀어서, 파일을 연 사람의 화면을 받아 보는 방식으로 바꿔요", 6000);
+  if (!silent) toast("이 기기에서 원본 영상을 못 풀어서, 파일을 연 사람의 화면을 받아 보는 방식으로 바꿔요", 6000);
   watchLive();
   engine.setTarget(S.play);
+  paintQualityUi();
 }
 
 function watchLive() {
@@ -665,8 +678,118 @@ function updatePlayerUi() {
   $("pOpen").disabled = false;
   $("pRate").value = String(S.play.rate || 1);
   $("optHostOnly").checked = S.control === "host";
+  paintQualityUi();
   paintSubUi();
 }
+
+const YT_QUAL_LABELS = {
+  auto: "자동",
+  highres: "4K+",
+  hd2160: "2160p 4K",
+  hd1440: "1440p",
+  hd1080: "1080p",
+  hd720: "720p",
+  large: "480p",
+  medium: "360p",
+  small: "240p",
+  tiny: "144p",
+};
+
+function paintQualityUi() {
+  const sel = $("pQual");
+  if (!sel) return;
+  const m = S.media;
+  if (!m || m.kind === "slides" || m.kind === "url") {
+    sel.hidden = true;
+    return;
+  }
+
+  if (m.kind === "youtube") {
+    const rawLevels = (ytQualState.levels || []).filter((lv) => lv && lv !== "auto" && lv !== "default" && YT_QUAL_LABELS[lv]);
+    const list = rawLevels.length ? rawLevels : ["hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
+    const curTag = YT_QUAL_LABELS[ytQualState.current] && ytQualState.current !== "auto" ? ` (${YT_QUAL_LABELS[ytQualState.current]})` : "";
+    const opts = [{ v: "auto", t: `화질 자동${curTag}` }].concat(list.map((lv) => ({ v: lv, t: YT_QUAL_LABELS[lv] || lv })));
+    const want = opts.some((o) => o.v === ytQualPref) ? ytQualPref : "auto";
+    sel.hidden = false;
+    sel.disabled = false;
+    sel.title = "유튜브 영상 화질 선택";
+    sel.innerHTML = opts.map((o) => `<option value="${o.v}">${o.t}</option>`).join("");
+    sel.value = want;
+    return;
+  }
+
+  if (m.kind === "file") {
+    // 1) 보내는 쪽 (내 로컬 파일 재생 중): WebRTC 송출 화질 조정
+    if (S.localFile) {
+      const opts = Object.entries(LIVE_QUALITY_PRESETS).map(([k, p]) => ({ v: k, t: `송출 ${p.label}` }));
+      sel.hidden = false;
+      sel.disabled = false;
+      sel.title = "참여자에게 실시간 전송하는 스트리밍 화질";
+      sel.innerHTML = opts.map((o) => `<option value="${o.v}">${o.t}</option>`).join("");
+      sel.value = liveSrcQual;
+      return;
+    }
+    // 2) 보는 쪽 (실시간 스트리밍 또는 원본 조각 스트리밍)
+    const opts = [];
+    if (FileStream.supported()) opts.push({ v: "orig", t: "원본 화질 (직접)" });
+    Object.entries(LIVE_QUALITY_PRESETS).forEach(([k, p]) => opts.push({ v: k, t: p.label }));
+    const curVal = S.streaming ? "orig" : liveViewQual;
+    sel.hidden = false;
+    sel.disabled = false;
+    sel.title = "실시간 스트리밍 수신 화질 선택";
+    sel.innerHTML = opts.map((o) => `<option value="${o.v}">${o.t}</option>`).join("");
+    sel.value = opts.some((o) => o.v === curVal) ? curVal : "high";
+    return;
+  }
+
+  sel.hidden = true;
+}
+
+if ($("pQual")) $("pQual").onchange = (e) => {
+  const val = e.target.value;
+  const m = S.media;
+  if (!m) return;
+
+  if (m.kind === "youtube") {
+    ytQualPref = val;
+    store.set("wr_yt_qual", val);
+    yp.setQuality(val);
+    const lbl = YT_QUAL_LABELS[val] || val;
+    toast(val === "auto" ? "유튜브 화질을 자동으로 설정했어요" : `유튜브 화질 ${lbl} 요청했어요`, 2200);
+    return;
+  }
+
+  if (m.kind === "file") {
+    if (S.localFile) {
+      liveSrcQual = val;
+      store.set("wr_live_src_qual", val);
+      live.setSourceQuality(val);
+      toast(`스트리밍 송출 화질: ${(LIVE_QUALITY_PRESETS[val] || {}).label || val}`, 2200);
+      return;
+    }
+    if (val === "orig") {
+      if (!S.streaming && FileStream.supported()) {
+        live.stopWatch(); lp.unload(); vp.unload();
+        screenEl.classList.remove("playing");
+        watchStream();
+        engine.setTarget(S.play);
+        toast("원본 파일 화질로 전환해요", 2200);
+      }
+      return;
+    }
+    if (LIVE_QUALITY_PRESETS[val]) {
+      liveViewQual = val;
+      store.set("wr_live_view_qual", val);
+      live.viewQuality = val;
+      if (S.streaming) {
+        fallbackLive(true);
+      } else {
+        live.requestQuality(val);
+      }
+      toast(`스트리밍 화질: ${LIVE_QUALITY_PRESETS[val].label}`, 2200);
+    }
+  }
+};
 
 function tickPlayerUi() {
   if (isPres()) {
@@ -811,6 +934,7 @@ function applyVolume() {
     vp.setVolume(eff);
   }
   yp.setVolume(eff);
+  yp.setMuted(!!ytTabStream || inLounge || vol === 0);
   if (cinemaAudio.streamSource) {
     lp.setMuted(true);
   } else {
@@ -1279,11 +1403,80 @@ $("btnSettings").onclick = openSettings;
 let spTestRunning = false, spTestCancel = false, spTestingId = null;
 let unfoldRunning = false;
 
+function stopYtTabAudio(silent = false) {
+  if (!ytTabStream) return;
+  const st = ytTabStream;
+  ytTabStream = null;
+  st.getTracks().forEach((t) => { try { t.onended = null; t.stop(); } catch (_) {} });
+  cinemaAudio.detachStream();
+  applyVolume();
+  paintAudioEmbedNotice();
+  if (!silent) toast("유튜브 탭 오디오 연결을 해제했어요", 2000);
+}
+
+async function toggleYtTabAudio() {
+  if (ytTabStream) {
+    stopYtTabAudio(false);
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    toast("이 브라우저는 탭 오디오 캡처를 지원하지 않아요 (PC Chrome · Edge 권장)", 4000);
+    return;
+  }
+  try {
+    cinemaAudio.ensure();
+    cinemaAudio.resume();
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      suppressLocalAudioPlayback: true,
+      selfBrowserSurface: "exclude",
+    });
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((t) => t.stop());
+      toast("공유 창에서 「탭 오디오 공유」 체크박스를 켠 뒤 별도 유튜브 탭을 선택해 주세요", 4500);
+      return;
+    }
+    // 오디오 트랙이 끝날 때 자동 정리
+    stream.getAudioTracks()[0].onended = () => stopYtTabAudio(false);
+    stream.getVideoTracks().forEach((vt) => { vt.onended = () => stopYtTabAudio(false); });
+    ytTabStream = stream;
+    cinemaAudio.attachStream(stream, null);
+    applyVolume();
+    paintAudioEmbedNotice();
+    toast("유튜브 오디오를 시네마 DSP에 연결했어요 (서라운드 · EQ · 300% 증폭 적용)", 3500);
+  } catch (e) {
+    if (e && e.name !== "NotAllowedError") {
+      toast((e && e.message) || "탭 오디오 연결에 실패했어요", 3500);
+    }
+  }
+}
+
 function paintAudioEmbedNotice() {
   const n = $("aEmbedNote");
   if (!n) return;
-  n.hidden = !(S.media && S.media.kind === "youtube");
+  const isYt = !!(S.media && S.media.kind === "youtube");
+  n.hidden = !isYt;
+  if (!isYt) return;
+  const capBtn = $("aYtCapBtn");
+  const stEl = $("aYtCapStatus");
+  if (capBtn) {
+    capBtn.textContent = ytTabStream ? "유튜브 탭 오디오 연결 해제" : "2. 탭 오디오 시네마 음향 연결";
+  }
+  if (stEl) {
+    stEl.hidden = !ytTabStream;
+    if (ytTabStream) stEl.textContent = "연결됨 — 별도 유튜브 탭 음성이 시네마 서라운드 · 6밴드 EQ · 리버브 · 300% 증폭으로 출력 중입니다.";
+  }
 }
+
+if ($("aYtOpenTab")) $("aYtOpenTab").onclick = () => {
+  if (!S.media || S.media.kind !== "youtube" || !S.media.id) return;
+  const sec = Math.max(0, Math.floor(nowPos()));
+  const u = `https://www.youtube.com/watch?v=${encodeURIComponent(S.media.id)}${sec > 0 ? `&t=${sec}s` : ""}`;
+  window.open(u, "_blank", "noopener");
+  toast("새 탭에서 유튜브가 열리면 「2. 탭 오디오 연결」을 눌러 그 탭을 선택하세요", 4500);
+};
+if ($("aYtCapBtn")) $("aYtCapBtn").onclick = toggleYtTabAudio;
 
 function triggerCrowdCheer() {
   cinemaAudio.ensure();

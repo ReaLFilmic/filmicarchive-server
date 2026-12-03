@@ -12,9 +12,15 @@
 import { Emitter } from "/watchroom/players.js";
 
 const LAG = 0.35;                    // 실시간 전송이 보내는 쪽보다 늦게 보이는 정도(초). 자막 맞출 때 씁니다.
-const VIDEO_MAX_BPS = 8_000_000;     // 사람 한 명에게 보내는 영상 최대 비트레이트
 const CONNECT_TIMEOUT = 15000;
 const MAX_TRIES = 5;
+
+export const LIVE_QUALITY_PRESETS = {
+  max:  { label: "1080p 최고 (12M)", bps: 12_000_000, scale: 1.0,  fps: 60, deg: "maintain-resolution" },
+  high: { label: "1080p 고화질 (6M)", bps: 6_000_000,  scale: 1.0,  fps: 30, deg: "maintain-resolution" },
+  mid:  { label: "720p 보통 (2.5M)",  bps: 2_500_000,  scale: 1.5,  fps: 30, deg: "balanced" },
+  low:  { label: "480p 절약 (1M)",    bps: 1_000_000,  scale: 2.25, fps: 24, deg: "maintain-framerate" },
+};
 
 /* ── 보는 쪽 플레이어 ── */
 export class LivePlayer extends Emitter {
@@ -100,6 +106,8 @@ export class LiveShare extends Emitter {
     this.view = null;     // 내가 보는 쪽일 때   { v, from, pc, chain, tries, timer }
     this.monitor = null;  // Firefox 에서 내 스피커로 소리를 다시 내 주는 <audio>
     this._monVol = 1;
+    this.sourceQuality = "high";
+    this.viewQuality = "high";
     net.on("rtc", (m) => { try { this._onSignal(m); } catch (e) { console.error("rtc", e); } });
   }
 
@@ -115,7 +123,7 @@ export class LiveShare extends Emitter {
   startSource(v, video) {
     if (this.src && this.src.v === v && this.src.video === video) return;
     this.stopSource();
-    const s = { v, video, stream: null, pcs: new Map(), pending: new Set(), unsupported: false, t: null, off: [] };
+    const s = { v, video, stream: null, pcs: new Map(), peerQual: new Map(), pending: new Set(), unsupported: false, t: null, off: [] };
     this.src = s;
 
     const flush = () => {
@@ -183,6 +191,41 @@ export class LiveShare extends Emitter {
 
   setMonitorVolume(x) { this._monVol = Math.max(0, Math.min(1, x)); if (this.monitor) this.monitor.volume = this._monVol; }
 
+  async _applyPeerParams(pc, qKey) {
+    const preset = LIVE_QUALITY_PRESETS[qKey] || LIVE_QUALITY_PRESETS.high;
+    for (const sender of pc.getSenders()) {
+      if (!sender.track || sender.track.kind !== "video") continue;
+      try {
+        const p = sender.getParameters();
+        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        p.encodings[0].maxBitrate = preset.bps;
+        p.encodings[0].scaleResolutionDownBy = preset.scale;
+        p.encodings[0].maxFramerate = preset.fps;
+        p.degradationPreference = preset.deg;
+        await sender.setParameters(p);
+      } catch (e) { /* 일부 브라우저는 일부 인코딩 파라미터를 지원하지 않습니다 */ }
+    }
+  }
+
+  /** 보내는 쪽: 기본 송출 화질을 실시간 변경 (개별 요청 없는 참여자 전원에게 즉시 적용) */
+  setSourceQuality(qKey) {
+    if (!LIVE_QUALITY_PRESETS[qKey]) return;
+    this.sourceQuality = qKey;
+    const s = this.src;
+    if (!s) return;
+    for (const [uid, pc] of s.pcs) {
+      if (!s.peerQual.has(uid)) this._applyPeerParams(pc, qKey);
+    }
+  }
+
+  /** 보는 쪽: 보내는 사람에게 내 수신 화질 변경을 실시간 요청 */
+  requestQuality(qKey) {
+    if (!LIVE_QUALITY_PRESETS[qKey]) return;
+    this.viewQuality = qKey;
+    const w = this.view;
+    if (w && !w.dead) this._send(w.from, "qual", w.v, { q: qKey });
+  }
+
   async _offer(s, uid) {
     const old = s.pcs.get(uid);
     if (old) { try { old.close(); } catch (e) { /* 무시 */ } }
@@ -206,16 +249,7 @@ export class LiveShare extends Emitter {
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      for (const sender of pc.getSenders()) {
-        if (!sender.track || sender.track.kind !== "video") continue;
-        try {
-          const p = sender.getParameters();
-          if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-          p.encodings[0].maxBitrate = VIDEO_MAX_BPS;
-          p.degradationPreference = "maintain-resolution";
-          await sender.setParameters(p);
-        } catch (e) { /* 일부 브라우저는 못 바꿉니다 */ }
-      }
+      await this._applyPeerParams(pc, s.peerQual.get(uid) || this.sourceQuality);
       if (this.src !== s || s.pcs.get(uid) !== pc) return;
       this._send(uid, "offer", s.v, { type: "offer", sdp: pc.localDescription.sdp });
     } catch (e) {
@@ -297,6 +331,15 @@ export class LiveShare extends Emitter {
       pc._chain = pc._chain.then(() => pc.setRemoteDescription({ type: "answer", sdp: stereoOpus(m.data.sdp) })).catch((e) => console.warn("answer", e));
       return;
     }
+    if (m.kind === "qual" && s && s.v === m.v) {
+      const qk = m.data && m.data.q;
+      if (qk && LIVE_QUALITY_PRESETS[qk]) {
+        s.peerQual.set(m.from, qk);
+        const pc = s.pcs.get(m.from);
+        if (pc) this._applyPeerParams(pc, qk);
+      }
+      return;
+    }
     if (m.kind === "ice" && s && s.v === m.v && s.pcs.has(m.from)) {
       const pc = s.pcs.get(m.from);
       pc._chain = pc._chain.then(() => pc.addIceCandidate(m.data)).catch(() => { /* 지난 연결의 후보 */ });
@@ -331,7 +374,13 @@ export class LiveShare extends Emitter {
       pc.onconnectionstatechange = () => {
         if (w.pc !== pc) return;
         const st = pc.connectionState;
-        if (st === "connected") { clearTimeout(w.timer); w.tries = 0; this.emit("state", { state: "connected" }); }
+        if (st === "connected") {
+          clearTimeout(w.timer); w.tries = 0;
+          if (this.viewQuality && LIVE_QUALITY_PRESETS[this.viewQuality]) {
+            this._send(w.from, "qual", w.v, { q: this.viewQuality });
+          }
+          this.emit("state", { state: "connected" });
+        }
         else if (st === "failed") this._retry(w, "failed");
         else if (st === "disconnected") {
           // 잠깐 끊겼다가 스스로 돌아오는 일이 많아 몇 초 기다려 봅니다

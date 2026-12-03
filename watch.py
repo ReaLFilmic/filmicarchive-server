@@ -54,7 +54,7 @@ EMPTY_ROOM_TTL = 600        # 아무도 없는 방은 10분 뒤에 지웁니다
 CHAT_KEEP = 60
 SUB_MAX_CUES = 30000
 SUB_MAX_BYTES = 3_000_000
-RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc",
+RTC_KINDS = ("want", "offer", "answer", "ice", "bye", "nosrc", "qual",
              "s-want", "s-offer", "s-answer", "s-ice",   # s- 는 파일 조각 스트리밍(stream.js)
              "v-join", "v-leave", "v-offer", "v-answer", "v-ice")  # v- 는 카페 라운지 보이스(voice.js)
 RTC_MAX_BYTES = 24_000      # SDP 한 통이 보통 3~10KB 입니다

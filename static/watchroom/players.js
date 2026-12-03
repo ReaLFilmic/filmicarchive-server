@@ -176,6 +176,45 @@ export class YouTubePlayer extends Emitter {
     this._token = 0;
     this._cc = true;          // 유튜브 자체 자막(CC). false 면 꺼 둡니다
     this._ccTouched = false;  // 우리가 한 번이라도 껐는지 (안 껐으면 유튜브 기본 동작을 그대로 둡니다)
+    this._qual = "auto";      // 요청 화질 ("auto" | "highres" | "hd2160" | "hd1440" | "hd1080" | "hd720" | "large" | "medium" | "small")
+  }
+
+  _applyQuality() {
+    if (!this.ready || !this.p) return;
+    try {
+      const q = this._qual || "auto";
+      if (q === "auto" || q === "default") {
+        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange("tiny", "highres");
+        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality("default");
+      } else {
+        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange(q, q);
+        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(q);
+      }
+    } catch (e) { /* 무시 */ }
+  }
+
+  setQuality(q) {
+    this._qual = q || "auto";
+    this._applyQuality();
+    this._emitQuality();
+  }
+
+  getQuality() {
+    if (!this.ready || !this.p) return this._qual || "auto";
+    try { return this.p.getPlaybackQuality() || "auto"; } catch (e) { return "auto"; }
+  }
+
+  getQualityLevels() {
+    if (!this.ready || !this.p) return [];
+    try { return this.p.getAvailableQualityLevels() || []; } catch (e) { return []; }
+  }
+
+  _emitQuality() {
+    this.emit("quality", {
+      selected: this._qual || "auto",
+      current: this.getQuality(),
+      levels: this.getQualityLevels(),
+    });
   }
 
   /* 유튜브 자체 자막 켜기/끄기. controls:0 이라 유튜브 화면에는 CC 단추가 없어서 여기서 대신 합니다. */
@@ -216,17 +255,26 @@ export class YouTubePlayer extends Emitter {
           this.p.setVolume(this._vol * 100);
           if (this._muted) this.p.mute();
           this._applyCaptions();
+          this._applyQuality();
           this.emit("ready");
           this._title();
+          this._emitQuality();
         },
         onStateChange: (e) => {
           this.state = e.data;
           if (e.data === 0) this.emit("ended");
           if (e.data === 1) {
             this._title();
+            if (this._qual && this._qual !== "auto") this._applyQuality();
+            this._emitQuality();
+            setTimeout(() => this._emitQuality(), 900);
             // 자막 모듈은 재생이 시작될 때 다시 켜지므로, 꺼 둔 상태면 그때마다 한 번 더 끕니다
             if (!this._cc) { this._applyCaptions(); setTimeout(() => this._applyCaptions(), 800); }
           }
+        },
+        onPlaybackQualityChange: () => {
+          if (token !== this._token) return;
+          this._emitQuality();
         },
         onError: (e) => {
           const c = e.data;

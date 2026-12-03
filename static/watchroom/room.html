@@ -92,6 +92,7 @@
     <button id="pVolBtn" class="chip" aria-label="소리" title="소리">음량</button>
     <input id="pVol" type="range" min="0" max="300" step="5" value="100" aria-label="볼륨 (최대 300% 증폭)" title="음량 (최대 300% 증폭)">
     <select id="pRate" aria-label="배속"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+    <select id="pQual" aria-label="화질" title="영상 화질" hidden></select>
     <button id="pCC" class="chip" title="자막 켜기/끄기 (유튜브 자막 포함)">CC</button>
     <button id="pNotes" class="chip" title="발표자 노트 보기" hidden>노트</button>
     <button id="pClosePres" class="chip danger" title="현재 발표 종료" hidden>발표 종료</button>
@@ -214,11 +215,17 @@
   </form>
 
   <div class="au-wrap">
-    <p id="aEmbedNote" class="au-notice" hidden>
-      유튜브 영상은 브라우저 iframe 보안 정책으로 직접 오디오 그래프 라우팅이 제한됩니다.
-      <b>내 파일(mp4·mkv) · 직링크 · 실시간 스트리밍</b> 재생 시 서라운드·6밴드 EQ·리버브가 실시간 적용되며,
-      아래 <b>돌비 애트모스 언폴드 · 스피커 테스트 · 관객 환호(C) · 룸 톤</b>은 언제든 체험할 수 있습니다.
-    </p>
+    <div id="aEmbedNote" class="au-notice" hidden>
+      <div id="aEmbedDesc">
+        유튜브 iframe은 브라우저 보안 정책(CORS/SOP)으로 직접 오디오 라우팅이 제한됩니다.
+        PC Chrome · Edge에서는 <b>별도 유튜브 탭을 열어 오디오만 캡처</b>하면 유튜브에도 서라운드 · 6밴드 EQ · 리버브 · 300% 증폭을 바로 적용할 수 있습니다.
+      </div>
+      <div class="au-yt-acts">
+        <button type="button" id="aYtOpenTab" class="au-pill-dim">1. 별도 유튜브 탭 열기</button>
+        <button type="button" id="aYtCapBtn" class="au-pill-red">2. 탭 오디오 시네마 음향 연결</button>
+      </div>
+      <div id="aYtCapStatus" class="au-yt-status" hidden></div>
+    </div>
 
     <div class="au-master-card">
       <div>
