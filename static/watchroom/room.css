@@ -26,7 +26,10 @@ input,select{user-select:text;-webkit-user-select:text}
 #screen.is-live #live{display:block}
 #yt{display:none}
 #idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-  background:radial-gradient(ellipse at 50% 40%,#1e1e1e 0,#090909 70%);text-align:center;padding:60px}
+  background:
+    radial-gradient(circle at 2px 2px,rgba(255,255,255,.028) 1px,transparent 0) 0 0/8px 8px,
+    radial-gradient(ellipse at 50% 42%,#1a1b1f 0%,#0b0b0d 65%,#050506 100%);
+  text-align:center;padding:60px}
 #screen.playing #idle{display:none}
 #idle .mark{letter-spacing:.5em;font-size:26px;color:var(--lamp);opacity:.85}
 #idle .big{font-size:78px;font-weight:700;line-height:1.2;max-width:1100px}
