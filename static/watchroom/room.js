@@ -601,9 +601,10 @@ function paintPeople() {
       const seatTxt = p.zone === "lounge" ? (p.row === 0 ? "라운지 롱 테이블" : `라운지 ${p.row}번 테이블`) : `${p.row + 1}줄 ${p.col + 1}번`;
       s.textContent = m.mic ? `${seatTxt} · 마이크 켜짐` : seatTxt;
       li.appendChild(s);
-    } else if (m.zone === "lounge" || m.mic) {
+    } else if (m.zone === "lounge" || m.zone === "gallery" || m.mic) {
       const s = document.createElement("span"); s.className = "seat";
-      s.textContent = m.zone === "lounge" ? (m.mic ? "라운지 · 마이크 켜짐" : "라운지") : "상영관 · 마이크 켜짐";
+      const zLbl = m.zone === "gallery" ? "아카이브" : (m.zone === "lounge" ? "라운지" : "상영관");
+      s.textContent = m.mic ? `${zLbl} · 마이크 켜짐` : zLbl;
       li.appendChild(s);
     }
     if (isHost() && S.me && m.uid !== S.me.uid) {
@@ -652,7 +653,7 @@ function updatePlayerUi() {
   const has = !!S.media;
   const pres = isPres();
   const playing = pres ? false : (engine.target ? engine.target.playing : false);
-  cinemaAudio.apply(null, { playing, inLounge: !!(theater && theater.zone === "lounge") });
+  cinemaAudio.apply(null, { playing, inLounge: !!(theater && theater.zone !== "theater") });
 
   if (pres) {
     const pg = Math.max(1, Number(S.media.page) || 1);
@@ -937,7 +938,7 @@ function saveAudioCfg() {
   store.set("wr_audio_cfg", JSON.stringify(audioCfg));
 }
 function applyVolume() {
-  const inLounge = !!(theater && theater.zone === "lounge");
+  const inLounge = !!(theater && theater.zone !== "theater");
   audioCfg.master = vol / 100;
   audioCfg.muted = vol === 0;
   if (vol > 0) lastNonZeroVol = vol;
@@ -959,7 +960,7 @@ function applyVolume() {
   const playingNow = !!(engine.target && engine.target.playing);
   cinemaAudio.apply(audioCfg, { inLounge, playing: playingNow });
   $("pVol").value = vol; setRange($("pVol"), vol);
-  $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : `음량 ${vol}%`);
+  $("pVolBtn").textContent = (theater && theater.zone === "gallery") ? "아카이브" : (inLounge ? "라운지" : (vol === 0 ? "음소거" : `음량 ${vol}%`));
   if ($("aMaster")) $("aMaster").value = String(audioCfg.master);
   if ($("aMasterLbl")) $("aMasterLbl").textContent = `마스터 음량 (${vol}%)`;
 }
@@ -1749,20 +1750,26 @@ $("setMic").onchange = async (e) => {
 /* ── 카페 라운지 & 보이스 대화 ── */
 const speakingUids = new Set();
 function paintVoiceUi() {
-  const inLounge = !!(theater && theater.zone === "lounge");
+  const curZone = (theater && theater.zone) || "theater";
+  const inLounge = curZone === "lounge";
+  const inGallery = curZone === "gallery";
   const st = voice.status();
   const anyMicOn = st.micOn || [...S.members.values()].some((m) => m && m.mic);
-  const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
+  const bz = $("btnZone"), bg = $("btnGallery"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
   if (bz) {
     bz.textContent = inLounge ? "상영관으로" : "라운지";
     bz.classList.toggle("in-lounge", inLounge);
   }
+  if (bg) {
+    bg.textContent = inGallery ? "상영관으로" : "아카이브";
+    bg.classList.toggle("on", inGallery);
+  }
   if (bv) {
     bv.classList.toggle("on", st.micOn);
     bv.textContent = st.micOn ? "마이크 켜짐" : "보이스";
-    bv.title = st.micOn ? "마이크 끄기 (V)" : "보이스 마이크 켜기 (V) — 상영관·라운지 어디서나 가능";
+    bv.title = st.micOn ? "마이크 끄기 (V)" : "보이스 마이크 켜기 (V) — 상영관·라운지·아카이브 어디서나 가능";
   }
-  if (vb) vb.hidden = !(inLounge || anyMicOn || speakingUids.size > 0);
+  if (vb) vb.hidden = !(inLounge || inGallery || anyMicOn || speakingUids.size > 0);
   if (vm) {
     vm.classList.toggle("on", st.micOn);
     vm.textContent = st.micOn ? "음소거 (V)" : "마이크 켜기 (V)";
@@ -1771,7 +1778,7 @@ function paintVoiceUi() {
   if (dot) dot.classList.toggle("live", anyMicOn || speakingUids.size > 0);
   const vt = $("voiceText");
   if (vt) {
-    const place = inLounge ? "라운지 보이스" : "상영관 보이스";
+    const place = inGallery ? "아카이브 보이스" : (inLounge ? "라운지 보이스" : "상영관 보이스");
     const total = Math.max(1, S.members.size);
     vt.textContent = st.micOn
       ? `${place} · 마이크 켜짐 (${total}명)`
@@ -1797,6 +1804,13 @@ async function toggleZone() {
   net.act("move", { x: p.x, z: p.z, ry: p.ry, hp: theater.me.pitch, mv: false }, true);
 }
 
+async function toggleGallery() {
+  if (!theater || !S.joined) return;
+  if (theater.me.seat >= 0) await standUp();
+  const p = theater.zone === "gallery" ? theater.goToTheater() : theater.goToGallery();
+  net.act("move", { x: p.x, z: p.z, ry: p.ry, hp: theater.me.pitch, mv: false }, true);
+}
+
 async function toggleVoiceMic() {
   if (!theater || !S.joined) return;
   try {
@@ -1814,6 +1828,148 @@ async function toggleVoiceMic() {
 }
 
 $("btnZone").onclick = toggleZone;
+if ($("btnGallery")) $("btnGallery").onclick = toggleGallery;
+
+/* ── 내 인생 영화 3D 아카이브 복도 (로그인 서재 4.5~5.0점 연동 + 작품 도록 모달) ── */
+let activeGalleryFilm = null;
+const DEFAULT_ARCHIVE_FILMS = [
+  { tmdbId: 238,    title: "대부", year: "1972", dir: "프랜시스 포드 코폴라", score: 5.0 },
+  { tmdbId: 155,    title: "다크 나이트", year: "2008", dir: "크리스토퍼 놀란", score: 5.0 },
+  { tmdbId: 843,    title: "화양연화", year: "2000", dir: "왕가위", score: 5.0 },
+  { tmdbId: 62,     title: "2001 스페이스 오디세이", year: "1968", dir: "스탠리 큐브릭", score: 5.0 },
+  { tmdbId: 496243, title: "기생충", year: "2019", dir: "봉준호", score: 5.0 },
+  { tmdbId: 11216,  title: "시네마 천국", year: "1988", dir: "주세페 토르나토레", score: 5.0 },
+  { tmdbId: 1398,   title: "잠입자", year: "1979", dir: "안드레이 타르코프스키", score: 5.0 },
+  { tmdbId: 426,    title: "현기증", year: "1958", dir: "알프레드 히치콕", score: 5.0 },
+  { tmdbId: 670,    title: "올드보이", year: "2003", dir: "박찬욱", score: 4.5 },
+  { tmdbId: 11104,  title: "중경삼림", year: "1994", dir: "왕가위", score: 4.5 },
+  { tmdbId: 1018,   title: "멀홀랜드 드라이브", year: "2001", dir: "데이비드 린치", score: 4.5 },
+  { tmdbId: 129,    title: "센과 치히로의 행방불명", year: "2001", dir: "미야자키 하야오", score: 4.5 },
+];
+
+async function fetchMovieMetaCached(tmdbId) {
+  try {
+    const r = await fetch(`/api/watch/movie/${tmdbId}`);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.ok ? j : null;
+  } catch (_) { return null; }
+}
+
+async function loadMyArchiveGallery({ broadcast = false, silent = true } = {}) {
+  if (!theater) return;
+  try {
+    const res = await fetch("/api/records", { credentials: "same-origin" });
+    if (!res.ok) {
+      if (!silent) toast("로그인 후 4.5점 이상 별점을 남긴 인생 영화가 자동으로 전시돼요", 3200);
+      return;
+    }
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) {
+      if (!silent) toast("서재에 별점 기록이 아직 없어 기본 추천 걸작을 전시하고 있어요", 3000);
+      return;
+    }
+    const rated = rows
+      .filter((r) => r && r.tmdb_id && Number(r.score) > 0)
+      .sort((a, b) => Number(b.score) - Number(a.score));
+    const favorites = rated.filter((r) => Number(r.score) >= 4.5);
+    const picked = (favorites.length >= 4 ? favorites : rated).slice(0, 12);
+    if (!picked.length) return;
+
+    const ownerName = (S.me && S.me.name) || "내 아카이브";
+    const enriched = await Promise.all(picked.map(async (r) => {
+      const m = await fetchMovieMetaCached(r.tmdb_id);
+      return {
+        tmdbId: Number(r.tmdb_id),
+        title: (m && m.title) || `작품 #${r.tmdb_id}`,
+        en: (m && m.en) || "",
+        year: (m && m.year) || "",
+        dir: (m && m.dir) || "",
+        runtime: (m && m.runtime) || 0,
+        overview: (m && m.overview) || "",
+        trailer: (m && m.trailer) || "",
+        score: Number(r.score) || 0,
+        comment: r.comment || "",
+        owner: ownerName,
+      };
+    }));
+
+    const seen = new Set(enriched.map((x) => x.tmdbId));
+    for (const d of DEFAULT_ARCHIVE_FILMS) {
+      if (enriched.length >= 12) break;
+      if (!seen.has(d.tmdbId)) { seen.add(d.tmdbId); enriched.push({ ...d }); }
+    }
+
+    theater.setGalleryFilms(enriched);
+    if (broadcast && S.joined && S.me && S.host === S.me.uid) {
+      net.act("gallery", { films: enriched }, true);
+    }
+    if (!silent) toast(`내 인생 영화 ${picked.length}편을 아카이브 복도에 전시했어요`, 2600);
+  } catch (_) {}
+}
+
+async function openGalleryFilmModal(film) {
+  if (!film || !film.tmdbId) return;
+  activeGalleryFilm = { ...film };
+  const dlg = $("galDlg");
+  if (!dlg) return;
+
+  const paintGal = (f) => {
+    $("galTitle").textContent = f.title || f.en || "아카이브 전시작";
+    const img = $("galPoster");
+    img.src = `/api/watch/poster/${f.tmdbId}`;
+    img.hidden = false;
+    const badges = [];
+    if (f.score) badges.push(`<span class="gal-badge">★ ${Number(f.score).toFixed(1)}</span>`);
+    if (f.owner) badges.push(`<span class="gal-badge">${f.owner}의 아카이브</span>`);
+    $("galBadges").innerHTML = badges.join("");
+    $("galMeta").textContent = [f.en && f.en !== f.title ? f.en : "", f.year ? f.year + "년" : "", f.dir ? "감독 " + f.dir : "", f.runtime ? f.runtime + "분" : ""].filter(Boolean).join(" · ");
+    $("galOverview").textContent = f.overview || "작품 정보를 불러오는 중…";
+    const cmtEl = $("galComment");
+    if (f.comment) { cmtEl.hidden = false; cmtEl.textContent = `"${f.comment}"`; }
+    else { cmtEl.hidden = true; cmtEl.textContent = ""; }
+    const trBtn = $("galPlayTrailer");
+    trBtn.hidden = !(f.trailer && canControl());
+  };
+
+  paintGal(activeGalleryFilm);
+  if (!dlg.open) dlg.showModal();
+
+  if (!activeGalleryFilm.overview || !activeGalleryFilm.trailer) {
+    const m = await fetchMovieMetaCached(film.tmdbId);
+    if (m && activeGalleryFilm && activeGalleryFilm.tmdbId === film.tmdbId) {
+      activeGalleryFilm = {
+        ...activeGalleryFilm,
+        title: m.title || activeGalleryFilm.title,
+        en: m.en || activeGalleryFilm.en,
+        year: m.year || activeGalleryFilm.year,
+        dir: m.dir || activeGalleryFilm.dir,
+        runtime: m.runtime || activeGalleryFilm.runtime,
+        overview: m.overview || "등록된 줄거리가 없습니다.",
+        trailer: m.trailer || "",
+      };
+      paintGal(activeGalleryFilm);
+    } else if (activeGalleryFilm && !activeGalleryFilm.overview) {
+      $("galOverview").textContent = "등록된 줄거리가 없습니다.";
+    }
+  }
+}
+
+if ($("galCloseBtn")) $("galCloseBtn").onclick = () => $("galDlg").close();
+if ($("galReloadMine")) $("galReloadMine").onclick = () => loadMyArchiveGallery({ broadcast: true, silent: false });
+if ($("galPlayTrailer")) $("galPlayTrailer").onclick = async () => {
+  if (!activeGalleryFilm || !activeGalleryFilm.trailer || !canControl()) return;
+  const r = await net.act("load", { kind: "youtube", id: activeGalleryFilm.trailer, start: 0 }, true);
+  if (r.ok) {
+    $("galDlg").close();
+    const p = theater.goToTheater();
+    net.act("move", { x: p.x, z: p.z, ry: p.ry, hp: theater.me.pitch, mv: false }, true);
+    toast(`「${activeGalleryFilm.title}」 예고편을 상영관 스크린에 걸었어요`, 2800);
+  } else {
+    toast(r.error || "예고편을 열지 못했어요", 2500);
+  }
+};
+
 $("btnVoice").onclick = toggleVoiceMic;
 $("vMicBtn").onclick = toggleVoiceMic;
 $("vVol").oninput = (e) => {
@@ -2081,7 +2237,7 @@ voice.on("speaking", ({ uid, on }) => {
 });
 setInterval(() => {
   if (!theater) return;
-  if (theater.zone === "lounge") voice.updateSpatial(theater.me, theater.avatars);
+  if (theater.zone === "lounge" || theater.zone === "gallery") voice.updateSpatial(theater.me, theater.avatars);
   cinemaAudio.setListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
   if ($("audioDlg") && $("audioDlg").open && !spTestRunning) renderSpeakerSvg();
 }, 220);
@@ -2141,6 +2297,10 @@ async function standUp() {
 function doInteract() {
   if (!theater) return;
   if (theater.me.seat >= 0) { standUp(); return; }
+  if (theater.zone === "gallery" && theater.nearestGalleryPoster) {
+    const near = theater.nearestGalleryPoster();
+    if (near && near.film) { openGalleryFilmModal(near.film); return; }
+  }
   if (theater.isNearLpBar && theater.isNearLpBar()) { openLpDialog(); return; }
   const s = theater.nearestFreeSeat();
   if (s >= 0) sitAt(s);
@@ -2151,13 +2311,25 @@ function paintHint(hoverSeat = -1) {
   const seated = theater.me.seat >= 0;
   const fps = theater.fpsLook;
   const inLounge = theater.zone === "lounge";
+  const inGallery = theater.zone === "gallery";
   $("btnStand").hidden = !seated;
   if (fps) {
-    $("hint").textContent = inLounge
+    $("hint").textContent = inGallery
+      ? "아카이브 복도 · 마우스 시야 조작 중 · E 전시작 보기 · V 마이크 · ESC 해제"
+      : inLounge
       ? "라운지 · 마우스 시야 조작 중 · V 마이크 · E 앉기/일어나기 · ESC 해제"
       : (seated
           ? "마우스로 시야 조작 중 · F 화면 맞추기 · E 일어나기 · ESC 또는 더블클릭으로 해제"
           : "WASD 이동 · Space 점프 · 마우스 시야 조작 중 · E 앉기 · ESC/더블클릭 해제");
+    return;
+  }
+  if (hoverSeat <= -100) {
+    const gi = -(hoverSeat + 100);
+    const slot = theater.gallerySlots && theater.gallerySlots[gi];
+    const f = slot && slot.film;
+    $("hint").textContent = f
+      ? `클릭해서 전시작 도록 보기 — ${f.title || f.en || ""}${f.score ? " (★ " + Number(f.score).toFixed(1) + ")" : ""}`
+      : "클릭해서 전시작 도록 보기";
     return;
   }
   if (hoverSeat === -2) {
@@ -2169,6 +2341,13 @@ function paintHint(hoverSeat = -1) {
     $("hint").textContent = p.zone === "lounge"
       ? (p.row === 0 ? `클릭해서 라운지 롱 테이블 앉기 — ${p.col + 1}번 자리` : `클릭해서 라운지 테이블 앉기 — ${p.row}번 테이블 ${p.col + 1}석`)
       : `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`;
+    return;
+  }
+  if (inGallery) {
+    const near = theater.nearestGalleryPoster && theater.nearestGalleryPoster();
+    $("hint").textContent = near && near.film
+      ? `「${near.film.title}」 앞 · 클릭 또는 E 키로 작품 도록 · 예고편 보기`
+      : "내 인생 영화 아카이브 복도 · 포스터 액자를 클릭해 감상 · 서쪽 문으로 나가면 라운지";
     return;
   }
   if (inLounge) {
@@ -2248,6 +2427,11 @@ function loadSnapshot(snap) {
   voice.syncMembers(snap.members.map((m) => m.uid));
   S.loungeMusic = snap.lounge_music || null;
   syncLoungeMusic(true);
+  if (theater && Array.isArray(snap.gallery) && snap.gallery.length) {
+    theater.setGalleryFilms(snap.gallery);
+  } else {
+    loadMyArchiveGallery({ broadcast: true, silent: true });
+  }
   paintRoomBar(); paintPeople(); updatePlayerUi(); paintVoiceUi();
 }
 
@@ -2324,6 +2508,7 @@ net.on("play", (d) => {
 });
 net.on("sub", (d) => fetchSharedSub(d));
 net.on("swarm", (d) => { stream.updateSwarm(d && d.v, (d && d.peers) || []); });
+net.on("gallery", (d) => { if (theater && d && Array.isArray(d.films) && d.films.length) theater.setGalleryFilms(d.films); });
 net.on("source", (d) => {
   if (!S.media || S.media.kind !== "file" || S.media.v !== d.v) return;
   S.media.by = d.uid;
@@ -2482,8 +2667,9 @@ function theaterWire() {
   const wait = setInterval(() => {
     if (!theater) return;
     clearInterval(wait);
-    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge") paintHint(); });
+    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone !== "theater") paintHint(); });
     theater.on("lpclick", () => { if (S.joined) openLpDialog(); });
+    theater.on("galleryclick", (d) => { if (S.joined && d && d.film) openGalleryFilmModal(d.film); });
     theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });
     theater.on("click", (seat) => { if (seat >= 0 && S.joined) sitAt(seat); });
     theater.on("hover", (seat) => paintHint(seat));
@@ -2494,7 +2680,10 @@ function theaterWire() {
       syncLoungeMusic(true);
       paintHint();
       paintVoiceUi();
-      if (z === "lounge") {
+      if (z === "gallery") {
+        if ($("lpDlg") && $("lpDlg").open) $("lpDlg").close();
+        toast("아카이브 복도에 들어왔어요 — 액자를 눌러 인생 영화 도록을 열어 보세요", 2800);
+      } else if (z === "lounge") {
         toast(S.loungeMusic && S.loungeMusic.playing
           ? "라운지에 나왔어요 — LP 배경 음악 재생 · 영화 소리 음소거"
           : "라운지에 나왔어요 — LP 바에서 유튜브 음악을 틀 수 있어요", 2800);

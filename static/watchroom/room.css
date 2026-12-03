@@ -513,3 +513,15 @@ body::after{
   content:"";position:fixed;inset:0;pointer-events:none;z-index:2;
   background:radial-gradient(ellipse at 50% 48%,rgba(0,0,0,0) 56%,rgba(0,0,0,.36) 100%);
 }
+
+/* ══ 3D 아카이브 갤러리 도록 모달 (#galDlg) ══ */
+#btnGallery.on{background:#f2f2f2;border-color:#f2f2f2;color:#111111;font-weight:700}
+#galDlg{width:min(560px,calc(100vw - 28px))}
+.gal-hero{display:flex;gap:16px;align-items:flex-start}
+#galPoster{width:136px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;flex:none;background:#161619;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.gal-info{flex:1;min-width:0}
+.gal-badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.gal-badge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(201,160,98,.18);color:#ebd0a0;border:1px solid rgba(201,160,98,.38)}
+.gal-ov{margin:0;font-size:13px;line-height:1.65;color:#d6d6dc;max-height:130px;overflow-y:auto}
+.gal-cmt{margin:10px 0 0;padding:10px 12px;border-left:3px solid #c9a062;border-radius:0 8px 8px 0;background:rgba(255,255,255,.04);font-size:12.5px;line-height:1.6;color:#f0e6d6;white-space:pre-wrap}
+@media (max-width:560px){.gal-hero{flex-direction:column}#galPoster{width:110px}}

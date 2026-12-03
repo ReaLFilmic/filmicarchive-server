@@ -5,7 +5,7 @@
 //     "서버 기준 지금" 을 모두가 같은 값으로 알아야 재생 위치를 맞출 수 있습니다.
 
 const EVENTS = ["snapshot", "join", "leave", "move", "seat", "chat", "react", "media", "play", "slide", "lounge_music",
-                "sub", "suboffset", "settings", "host", "rtc", "source", "swarm", "closed", "bye"];
+                "sub", "suboffset", "settings", "host", "rtc", "source", "swarm", "gallery", "closed", "bye"];
 
 export class Net {
   constructor(code) {

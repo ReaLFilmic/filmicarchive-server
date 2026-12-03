@@ -43,6 +43,7 @@
     </div>
     <button id="btnPeople" class="chip" title="사람들 보기">인원 <span id="peopleCount">0</span></button>
     <button id="btnZone" class="chip" title="라운지 나가기 / 상영관 들어가기">라운지</button>
+    <button id="btnGallery" class="chip" title="내 인생 영화 3D 아카이브 복도">아카이브</button>
     <button id="btnVoice" class="chip" title="보이스 마이크 켜기/끄기 (V)">보이스</button>
     <button id="btnAudio" class="chip" title="시네마 음향 · 서라운드 · EQ 설정">음향</button>
     <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">스타일</button>
@@ -230,6 +231,28 @@
   </div>
   <p class="err" id="lpErr"></p>
   <div id="lpResults" class="yt-results" hidden></div>
+</dialog>
+
+
+<!-- 3D 아카이브 갤러리 작품 도록 모달 -->
+<dialog id="galDlg">
+  <form method="dialog" class="dhead"><h2 id="galTitle">아카이브 전시작</h2><button class="ib" aria-label="닫기">✕</button></form>
+  <div class="gal-hero">
+    <img id="galPoster" src="" alt="" hidden>
+    <div class="gal-info">
+      <div class="gal-badges" id="galBadges"></div>
+      <p class="sub" id="galMeta" style="margin:4px 0 8px"></p>
+      <p id="galOverview" class="gal-ov"></p>
+      <blockquote id="galComment" class="gal-cmt" hidden></blockquote>
+    </div>
+  </div>
+  <div class="row between" style="margin-top:12px">
+    <button type="button" id="galReloadMine" class="chip">내 인생 영화 불러오기</button>
+    <span class="row">
+      <button type="button" id="galPlayTrailer" class="chip gold" hidden>예고편 상영관에 걸기</button>
+      <button type="button" id="galCloseBtn" class="chip">닫기</button>
+    </span>
+  </div>
 </dialog>
 
 <!-- 사람 -->
