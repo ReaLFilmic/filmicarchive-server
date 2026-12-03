@@ -2431,6 +2431,7 @@ export class Theater {
     window.addEventListener("keydown", (e) => {
       if (this._typing() || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      if (this.me.seat >= 0 && (k === "arrowleft" || k === "arrowright")) return;
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) { this.keys.add(k); if (k.startsWith("arrow")) e.preventDefault(); }
       if (k === "e") this.emit("interact");
     });

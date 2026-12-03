@@ -10,6 +10,7 @@ import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.j
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
+import { SlideViewer } from "/watchroom/slides.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -92,12 +93,42 @@ const voice = new VoiceChat(net);
 const cinemaAudio = new CinemaAudioEngine();
 yp.setCaptions(S.ytCC);
 let player = null;                                 // 지금 쓰는 플레이어(vp 또는 yp)
+let autoSlideTimer = null;
+let curSlideNotes = "";
+const slides = new SlideViewer($("pres"), {
+  onTotal(total) {
+    if (S.media && S.media.kind === "slides") {
+      S.media.total = total;
+      net.act("slide_meta", { v: S.media.v, total }, true);
+      updatePlayerUi();
+    }
+  },
+  onNotes(txt) {
+    curSlideNotes = txt || "";
+    const has = !!curSlideNotes;
+    if ($("pNotes")) $("pNotes").hidden = !(S.media && S.media.kind === "slides" && has);
+    if ($("presNotesBody")) $("presNotesBody").textContent = curSlideNotes;
+    if (!has && $("presNotes")) $("presNotes").hidden = true;
+  },
+  onReady() {
+    screenEl.classList.add("playing");
+    updatePlayerUi();
+  },
+  onError(msg) {
+    toast(msg || "발표 자료를 불러오지 못했어요", 3500);
+  },
+});
+function stopAutoSlide() {
+  if (autoSlideTimer) { clearInterval(autoSlideTimer); autoSlideTimer = null; }
+}
 let theater = null;
 
-function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 'live'
+function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 'live' | 'pres'
   screenEl.classList.toggle("is-video", mode === "video");
   screenEl.classList.toggle("is-yt", mode === "yt");
   screenEl.classList.toggle("is-live", mode === "live");
+  screenEl.classList.toggle("is-pres", mode === "pres");
+  document.body.classList.toggle("is-pres", mode === "pres");
   if (mode === "video") {
     cinemaAudio.detachStream();
     cinemaAudio.attachVideo($("vid"));
@@ -162,6 +193,8 @@ async function applyMedia(media, play) {
   hideNotice();
   gestureShown = false;
   vp.unload(); yp.unload(); lp.unload();
+  slides.unload(); stopAutoSlide();
+  if ($("presNotes")) $("presNotes").hidden = true;
   live.stopWatch(); live.stopSource();
   stopStreaming(); stream.stopServe();
   player = null; engine.attach(null);
@@ -171,7 +204,7 @@ async function applyMedia(media, play) {
   if (!media) {
     S.localFile = null;
     setScreenMode("none");
-    idle("온라인 시네마", canControl() ? "아래 「영상 열기」로 유튜브 링크나 파일을 골라 주세요" : "방장이 영상을 고르면 시작돼요");
+    idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
     updatePlayerUi();
     syncMkvProbe();
     return;
@@ -196,6 +229,13 @@ async function applyMedia(media, play) {
       S.localFile = null;
       watchStream();
     }
+  } else if (media.kind === "slides") {
+    setScreenMode("pres");
+    slides.load(code, media);
+    theater && theater.setPlaying(true);
+    updatePlayerUi();
+    syncMkvProbe();
+    return;
   }
   engine.setTarget(S.play);
   theater && theater.setPlaying(true);
@@ -567,15 +607,60 @@ function chatLine(name, text, sys) {
 
 /* ── 재생 막대 ── */
 let seeking = false;
+function isPres() { return !!(S.media && S.media.kind === "slides"); }
+function gotoSlide(p) {
+  if (!isPres() || !canControl()) return;
+  const total = Math.max(1, Number(S.media.total) || 1);
+  const next = Math.max(1, Math.min(total, Math.round(p)));
+  if (next === S.media.page) return;
+  S.media.page = next;
+  slides.showPage(next);
+  updatePlayerUi();
+  net.act("slide", { page: next });
+}
+
 function updatePlayerUi() {
   const ok = canControl();
   const has = !!S.media;
-  const playing = engine.target ? engine.target.playing : false;
+  const pres = isPres();
+  const playing = pres ? false : (engine.target ? engine.target.playing : false);
   cinemaAudio.apply(null, { playing, inLounge: !!(theater && theater.zone === "lounge") });
-  $("pPlay").textContent = playing ? "⏸" : "▶";
-  ["pPlay", "pBack", "pFwd", "pSeek", "pRate"].forEach((id) => { $(id).disabled = !ok || !has; });
-  $("pOpen").disabled = !ok;
-  $("pOpen").title = ok ? "영상 · 자막 열기" : "이 방은 방장만 영상을 고를 수 있어요 (자막은 내 화면에만 열 수 있어요)";
+
+  if (pres) {
+    const pg = Math.max(1, Number(S.media.page) || 1);
+    const tot = Math.max(1, Number(S.media.total) || 1);
+    $("pPlay").textContent = autoSlideTimer ? "⏸" : "▶";
+    $("pPlay").title = autoSlideTimer ? "자동 넘김 정지" : "자동 넘김 (6초 간격)";
+    $("pBack").textContent = "◀";
+    $("pBack").title = "이전 슬라이드";
+    $("pFwd").textContent = "▶";
+    $("pFwd").title = "다음 슬라이드";
+    $("pPlay").disabled = !ok || tot <= 1;
+    $("pBack").disabled = !ok || pg <= 1;
+    $("pFwd").disabled = !ok || pg >= tot;
+    $("pSeek").disabled = !ok || tot <= 1;
+    $("pSeek").min = "1";
+    $("pSeek").max = String(tot);
+    $("pCur").textContent = String(pg);
+    $("pDur").textContent = String(tot);
+    if (!seeking) setRange($("pSeek"), pg);
+    if ($("pClosePres")) $("pClosePres").hidden = !ok;
+    if ($("pNotes")) $("pNotes").hidden = !curSlideNotes;
+  } else {
+    $("pPlay").textContent = playing ? "⏸" : "▶";
+    $("pPlay").title = "재생 / 일시정지";
+    $("pBack").textContent = "⟲10";
+    $("pBack").title = "10초 뒤로";
+    $("pFwd").textContent = "10⟳";
+    $("pFwd").title = "10초 앞으로";
+    $("pSeek").min = "0";
+    $("pSeek").max = "1000";
+    ["pPlay", "pBack", "pFwd", "pSeek", "pRate"].forEach((id) => { $(id).disabled = !ok || !has; });
+    if ($("pClosePres")) $("pClosePres").hidden = true;
+    if ($("pNotes")) $("pNotes").hidden = true;
+  }
+
+  $("pOpen").title = ok ? "영상 · 발표 자료 · 자막 열기" : "이 방은 방장만 영상·발표를 열 수 있어요 (자막은 내 화면에만 열 수 있어요)";
   $("pOpen").disabled = false;
   $("pRate").value = String(S.play.rate || 1);
   $("optHostOnly").checked = S.control === "host";
@@ -583,6 +668,10 @@ function updatePlayerUi() {
 }
 
 function tickPlayerUi() {
+  if (isPres()) {
+    if (theater) theater.setLightsOff(S.lightsOff);
+    return;
+  }
   if (theater) theater.setLightsOff(S.lightsOff && !!S.media && !!(engine.target && engine.target.playing));
   if (!player || !player.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
   const dur = player.duration(), t = engine.target ? Math.min(engine.expected(), dur || 1e9) : player.time();
@@ -592,29 +681,74 @@ function tickPlayerUi() {
     setRange($("pSeek"), dur ? (t / dur) * 1000 : 0);
   }
 }
-function setRange(el, v) { el.value = v; el.style.setProperty("--p", (v / (el.max || 100)) * 100 + "%"); }
+function setRange(el, v) {
+  const min = Number(el.min || 0), max = Number(el.max || 100);
+  el.value = v;
+  const pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+  el.style.setProperty("--p", pct + "%");
+}
 setInterval(tickPlayerUi, 250);
 
 const nowPos = () => (engine.target ? engine.expected() : (player ? player.time() : 0));
 
 $("pPlay").onclick = () => {
   if (!S.media) return;
+  if (isPres()) {
+    if (!canControl()) return;
+    if (autoSlideTimer) {
+      stopAutoSlide();
+      toast("자동 넘김을 멈췄어요", 1500);
+    } else {
+      autoSlideTimer = setInterval(() => {
+        if (!isPres() || !canControl()) { stopAutoSlide(); updatePlayerUi(); return; }
+        const cur = Number(S.media.page) || 1, tot = Number(S.media.total) || 1;
+        if (cur >= tot) { stopAutoSlide(); updatePlayerUi(); toast("마지막 슬라이드예요", 1600); return; }
+        gotoSlide(cur + 1);
+      }, 6000);
+      toast("6초마다 슬라이드를 자동으로 넘겨요", 1800);
+    }
+    updatePlayerUi();
+    return;
+  }
   const playing = engine.target && engine.target.playing;
   net.act(playing ? "pause" : "play", { pos: nowPos() });
 };
-$("pBack").onclick = () => net.act("seek", { pos: Math.max(0, nowPos() - 10) });
-$("pFwd").onclick = () => net.act("seek", { pos: nowPos() + 10 });
+$("pBack").onclick = () => {
+  if (isPres()) { stopAutoSlide(); gotoSlide((Number(S.media.page) || 1) - 1); return; }
+  net.act("seek", { pos: Math.max(0, nowPos() - 10) });
+};
+$("pFwd").onclick = () => {
+  if (isPres()) { stopAutoSlide(); gotoSlide((Number(S.media.page) || 1) + 1); return; }
+  net.act("seek", { pos: nowPos() + 10 });
+};
 $("pSeek").addEventListener("input", (e) => {
   seeking = true;
   setRange(e.target, +e.target.value);
+  if (isPres()) { $("pCur").textContent = String(Math.round(+e.target.value)); return; }
   const d = player ? player.duration() : 0;
   $("pCur").textContent = fmtTime((e.target.value / 1000) * d);
 });
 $("pSeek").addEventListener("change", (e) => {
-  const d = player ? player.duration() : 0;
   seeking = false;
+  if (isPres()) { stopAutoSlide(); gotoSlide(+e.target.value); return; }
+  const d = player ? player.duration() : 0;
   if (d) net.act("seek", { pos: (e.target.value / 1000) * d });
 });
+if ($("pClosePres")) $("pClosePres").onclick = () => {
+  if (!canControl()) return;
+  stopAutoSlide();
+  net.act("unload", {});
+};
+if ($("pNotes")) $("pNotes").onclick = () => {
+  const box = $("presNotes");
+  if (!box) return;
+  box.hidden = !box.hidden;
+  $("pNotes").classList.toggle("on", !box.hidden);
+};
+if ($("pNotesClose")) $("pNotesClose").onclick = () => {
+  if ($("presNotes")) $("presNotes").hidden = true;
+  if ($("pNotes")) $("pNotes").classList.remove("on");
+};
 $("pRate").onchange = (e) => net.act("rate", { rate: +e.target.value });
 $("pCC").onclick = () => {
   if (player === yp) {
@@ -698,6 +832,9 @@ function openDialog(tab) {
   $("ytSearchErr").textContent = "";
   $("linkErr").textContent = "";
   $("fileErr").textContent = "";
+  if ($("presErr")) $("presErr").textContent = "";
+  if ($("presStatus")) $("presStatus").textContent = "";
+  if ($("presBar")) $("presBar").hidden = true;
   if (!dlg.open) dlg.showModal();
   if (tab === "yt") setTimeout(() => $("ytSearchIn").focus(), 50);
   else if (tab === "link") setTimeout(() => $("linkIn").focus(), 50);
@@ -707,6 +844,7 @@ function selectTab(t) {
   $("paneYt").classList.toggle("on", t === "yt");
   $("paneLink").classList.toggle("on", t === "link");
   $("paneFile").classList.toggle("on", t === "file");
+  if ($("panePres")) $("panePres").classList.toggle("on", t === "pres");
   $("paneSub").classList.toggle("on", t === "sub");
   if (t === "yt") setTimeout(() => $("ytSearchIn").focus(), 30);
   else if (t === "link") setTimeout(() => $("linkIn").focus(), 30);
@@ -973,6 +1111,52 @@ function onVideoFile(file, mode) {
   if (!canControl()) { $("fileErr").textContent = "이 방은 방장만 영상을 고를 수 있어요"; return; }
   openFileAsNew(file);
 }
+async function uploadPresentationFiles(fileList) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (!files.length) return;
+  if (!canControl()) { $("presErr").textContent = "이 방은 방장만 발표 자료를 올릴 수 있어요"; return; }
+  const totalBytes = files.reduce((s, f) => s + (f.size || 0), 0);
+  if (totalBytes > 35 * 1024 * 1024) {
+    $("presErr").textContent = "한 번에 최대 35 MB까지 올릴 수 있어요";
+    return;
+  }
+  $("presErr").textContent = "";
+  $("presStatus").textContent = files.length > 1
+    ? `이미지 ${files.length}장 올리는 중…`
+    : `「${files[0].name}」 분석 · 업로드 중…`;
+  const bar = $("presBar");
+  if (bar) { bar.hidden = false; bar.querySelector("i").style.width = "10%"; }
+
+  const r = await net.uploadSlides(files, (pct) => {
+    if (bar) bar.querySelector("i").style.width = Math.max(10, Math.min(96, pct)) + "%";
+    if (pct >= 98) $("presStatus").textContent = "슬라이드를 변환하는 중…";
+  });
+
+  if (bar) bar.hidden = true;
+  if (r.ok) {
+    $("presStatus").textContent = "";
+    $("openDlg").close();
+    toast(`발표 자료를 열었어요 (${r.media.total}장)`, 2400);
+  } else {
+    $("presStatus").textContent = "";
+    $("presErr").textContent = r.error || "발표 자료를 열지 못했어요";
+  }
+}
+if ($("presIn")) $("presIn").onchange = (e) => {
+  const fl = e.target.files;
+  if (fl && fl.length) uploadPresentationFiles(fl);
+  e.target.value = "";
+};
+if ($("presDrop")) {
+  const pd = $("presDrop");
+  ["dragenter", "dragover"].forEach((ev) => pd.addEventListener(ev, (e) => { e.preventDefault(); pd.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => pd.addEventListener(ev, (e) => { e.preventDefault(); pd.classList.remove("over"); }));
+  pd.addEventListener("drop", (e) => {
+    const fl = e.dataTransfer && e.dataTransfer.files;
+    if (fl && fl.length) uploadPresentationFiles(fl);
+  });
+}
+
 $("fileIn").onchange = (e) => { const f = e.target.files[0]; const mode = e.target.dataset.mode || "new"; e.target.value = ""; e.target.dataset.mode = ""; onVideoFile(f, mode); };
 function wireDrop(el, handler) {
   ["dragenter", "dragover"].forEach((n) => el.addEventListener(n, (e) => { e.preventDefault(); el.classList.add("over"); }));
@@ -1049,7 +1233,7 @@ function paintStyleGrid() {
       if (r.ok) {
         S.theme = key;
         theater && theater.setTheme(key);
-        if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 열기」로 유튜브 링크나 파일을 골라 주세요" : "방장이 영상을 고르면 시작돼요");
+        if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
         paintStyleGrid();
         toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
       } else {
@@ -1598,6 +1782,15 @@ window.addEventListener("keydown", (e) => {
   else if (k === "v") { if (theater && theater.zone === "lounge") toggleVoiceMic(); else toast("라운지로 나가면 V 키로 마이크를 켤 수 있어요"); }
   else if (k === "[" ) shiftSub(-0.5);
   else if (k === "]" ) shiftSub(0.5);
+  else if (isPres() && canControl()) {
+    const cur = Number(S.media.page) || 1;
+    const tot = Number(S.media.total) || 1;
+    const seated = !!(theater && theater.me && theater.me.seat >= 0);
+    if (e.key === "PageDown" || k === "." || (seated && e.key === "ArrowRight")) { e.preventDefault(); stopAutoSlide(); gotoSlide(cur + 1); }
+    else if (e.key === "PageUp" || k === "," || (seated && e.key === "ArrowLeft")) { e.preventDefault(); stopAutoSlide(); gotoSlide(cur - 1); }
+    else if (e.key === "Home") { e.preventDefault(); stopAutoSlide(); gotoSlide(1); }
+    else if (e.key === "End") { e.preventDefault(); stopAutoSlide(); gotoSlide(tot); }
+  }
 });
 
 /* 마우스를 안 쓰면 메뉴가 사라집니다 */
@@ -1682,6 +1875,14 @@ net.on("chat", (d) => {
 net.on("react", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.react(d.emoji); });
 let mediaEvents = 0;     // 서버가 보낸 영상 변경 횟수 — 입장 때 찍어 둔 낡은 스냅샷이 새 영상을 덮지 않게 비교합니다
 net.on("media", (d) => { mediaEvents++; applyMedia(d.media, d.play); S.shared = null; paintSubUi(); });
+net.on("slide", (d) => {
+  if (!S.media || S.media.kind !== "slides" || S.media.v !== d.v) return;
+  S.media.page = d.page;
+  if (d.total) S.media.total = d.total;
+  slides.total = S.media.total;
+  slides.showPage(d.page);
+  updatePlayerUi();
+});
 net.on("play", (d) => {
   S.play = d.play;
   S.endedSent = d.mode === "ended";
@@ -1721,7 +1922,7 @@ net.on("settings", (d) => {
     S.theme = d.theme;
     if (theater) theater.setTheme(d.theme);
     const info = THEMES[d.theme];
-    if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 열기」로 유튜브 링크나 파일을 골라 주세요" : "방장이 영상을 고르면 시작돼요");
+    if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
     if (info) toast(`극장 스타일이 「${info.name}」으로 바뀌었어요`);
   } else if (d.control && d.control !== prevControl) {
     toast(d.control === "host" ? "이제 방장만 재생을 조작해요" : "모두가 재생을 조작할 수 있어요");

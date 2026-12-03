@@ -4,7 +4,7 @@
 //   · 시계 맞추기: 사람마다 컴퓨터 시계가 다르므로 서버 시각과의 차이를 재 둡니다.
 //     "서버 기준 지금" 을 모두가 같은 값으로 알아야 재생 위치를 맞출 수 있습니다.
 
-const EVENTS = ["snapshot", "join", "leave", "move", "seat", "chat", "react", "media", "play",
+const EVENTS = ["snapshot", "join", "leave", "move", "seat", "chat", "react", "media", "play", "slide",
                 "sub", "suboffset", "settings", "host", "rtc", "source", "closed", "bye"];
 
 export class Net {
@@ -131,6 +131,29 @@ export class Net {
     const r = await fetch(`/api/watch/${this.code}/sub`, { cache: "no-store" });
     if (!r.ok) return null;
     return r.json();
+  }
+
+  uploadSlides(files, onProgress) {
+    if (!this.mid) return Promise.resolve({ ok: false, error: "입장 전이에요" });
+    return new Promise((resolve) => {
+      const fd = new FormData();
+      fd.append("mid", this.mid);
+      Array.from(files).forEach((f) => fd.append("files", f, f.name));
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/watch/${this.code}/slides/upload`);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && onProgress) onProgress(Math.round((ev.loaded / ev.total) * 100));
+      };
+      xhr.onload = () => {
+        let j = {};
+        try { j = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+        j.status = xhr.status;
+        if (xhr.status >= 400 && !j.error) j.error = "업로드에 실패했어요";
+        resolve(j);
+      };
+      xhr.onerror = () => resolve({ ok: false, error: "네트워크 오류로 올리지 못했어요" });
+      xhr.send(fd);
+    });
   }
 
   leaveBeacon() {

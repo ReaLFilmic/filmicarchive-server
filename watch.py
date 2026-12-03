@@ -30,6 +30,7 @@ from urllib.parse import quote_plus, unquote, urlparse
 from urllib.request import Request, urlopen
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
+from slides_parser import parse_presentation
 
 bp = Blueprint("watch", __name__)
 
@@ -113,6 +114,7 @@ class Room:
         self.banned = set()                     # 강퇴된 cid
         self.media = None
         self.media_v = 0
+        self.deck = None
         self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
         self.sub = None                         # {"name","v","by","offset","cues"}
         self.sub_v = 0
@@ -222,6 +224,7 @@ def _close_room(room, why="deleted"):
             except queue.Full:
                 pass
         m.queues.clear()
+    room.deck = None
     room.members.clear()
     ROOMS.pop(room.code, None)
 
@@ -1330,6 +1333,7 @@ def _a_load(room, m, b):
     room.media_v += 1
     media["v"] = room.media_v
     media["by"] = m.uid
+    room.deck = None
     room.media = media
     room.play = {"playing": False, "pos": media.get("start", 0.0), "ref": _now(), "rate": 1.0}
     room.sub = None                                # 새 영상에 옛 자막은 맞지 않습니다
@@ -1342,6 +1346,7 @@ def _a_unload(room, m, b):
     if bad:
         return bad
     room.media = None
+    room.deck = None
     room.sub = None
     room.play = {"playing": False, "pos": 0.0, "ref": _now(), "rate": 1.0}
     _broadcast(room, "media", {"media": None, "play": room.play, "sub": None, "t": _now()})
@@ -1539,6 +1544,135 @@ def _a_close(room, m, b):
     return jsonify({"ok": True})
 
 
+
+
+# ──────────────────────────── 프레젠테이션 (PPTX · PDF · HWP · HWPX · 이미지) ────────────────────────────
+
+@bp.route("/api/watch/<code>/slides/upload", methods=["POST"])
+def upload_slides(code):
+    room = _find(code)
+    if not room:
+        return _err("방을 찾을 수 없어요", 404)
+    mid = request.form.get("mid", "")
+    m = _member(room, mid)
+    if not m:
+        return _err("입장 정보가 만료됐어요", 401)
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    if not _allow(m, "slides", 0.5, 3):
+        return _err("잠시 뒤 다시 올려 주세요", 429)
+
+    raw_files = request.files.getlist("files") or request.files.getlist("file")
+    if not raw_files:
+        return _err("업로드할 파일을 골라 주세요")
+
+    file_tuples = []
+    for fs in raw_files:
+        if not fs or not fs.filename:
+            continue
+        data = fs.read()
+        if data:
+            file_tuples.append((fs.filename, data))
+    if not file_tuples:
+        return _err("파일 내용을 읽지 못했어요")
+
+    try:
+        deck = parse_presentation(file_tuples)
+    except ValueError as e:
+        return _err(str(e), 400)
+    except Exception as e:
+        return _err("파일을 분석하지 못했어요 (%s)" % (str(e)[:120] or "형식 오류"), 400)
+
+    room.media_v += 1
+    room.deck = deck
+    media = {
+        "kind": "slides",
+        "v": room.media_v,
+        "by": m.uid,
+        "deck_id": deck["deck_id"],
+        "mode": deck["mode"],
+        "format": deck["format"],
+        "title": deck["title"],
+        "total": deck["total"],
+        "page": 1,
+        "w": deck.get("w", 1280),
+        "h": deck.get("h", 720),
+    }
+    room.media = media
+    room.play = {"playing": False, "pos": 0.0, "ref": _now(), "rate": 1.0}
+    room.sub = None
+    _broadcast(room, "media", {"media": media, "play": room.play, "sub": None, "t": _now()})
+    return jsonify({"ok": True, "media": media})
+
+
+@bp.route("/api/watch/<code>/slides/<deck_id>/manifest", methods=["GET"])
+def slides_manifest(code, deck_id):
+    room = _find(code)
+    if not room or not room.deck or room.deck.get("deck_id") != deck_id:
+        return _err("발표 자료를 찾을 수 없어요", 404)
+    d = room.deck
+    out = {
+        "deck_id": d["deck_id"],
+        "mode": d["mode"],
+        "format": d["format"],
+        "title": d["title"],
+        "total": d["total"],
+        "w": d.get("w", 1280),
+        "h": d.get("h", 720),
+        "slides": d.get("slides", []),
+        "asset_base": "/api/watch/%s/slides/%s/asset/" % (room.code, d["deck_id"]),
+    }
+    if d["mode"] == "pdf":
+        out["pdf_url"] = out["asset_base"] + "doc.pdf"
+    return jsonify(out)
+
+
+@bp.route("/api/watch/<code>/slides/<deck_id>/asset/<asset_id>", methods=["GET"])
+def slides_asset(code, deck_id, asset_id):
+    room = _find(code)
+    if not room or not room.deck or room.deck.get("deck_id") != deck_id:
+        return "not found", 404
+    item = (room.deck.get("assets") or {}).get(asset_id)
+    if not item:
+        return "not found", 404
+    data, mime = item
+    return Response(data, mimetype=mime, headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _a_slide(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    media = room.media
+    if not media or media.get("kind") != "slides":
+        return _err("진행 중인 발표 자료가 없어요")
+    if not _allow(m, "slide", 8, 16):
+        return _err("조작이 너무 빨라요", 429)
+    total = max(1, int(media.get("total") or 1))
+    page = int(_num(b.get("page"), 1, total, media.get("page", 1)))
+    media["page"] = page
+    _broadcast(room, "slide", {"v": media["v"], "page": page, "total": total, "by": m.uid})
+    return jsonify({"ok": True, "page": page, "total": total})
+
+
+def _a_slide_meta(room, m, b):
+    media = room.media
+    if not media or media.get("kind") != "slides":
+        return jsonify({"ok": True})
+    if b.get("v") and int(_num(b.get("v"), 0, 1e9, 0)) != media.get("v"):
+        return jsonify({"ok": True})
+    total = int(_num(b.get("total"), 1, 500, 0))
+    if total > 0 and total != media.get("total"):
+        media["total"] = total
+        if room.deck:
+            room.deck["total"] = total
+        if media.get("page", 1) > total:
+            media["page"] = total
+        _broadcast(room, "slide", {"v": media["v"], "page": media["page"], "total": total, "by": m.uid})
+    return jsonify({"ok": True, "total": media.get("total", 1)})
+
+
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -1551,6 +1685,7 @@ ACTIONS = {
     "sub": _a_sub, "subclear": _a_subclear, "suboffset": _a_suboffset,
     "settings": _a_settings, "kick": _a_kick, "transfer": _a_transfer, "seatall": _a_seatall,
     "rtc": _a_rtc, "source": _a_source, "close": _a_close,
+    "slide": _a_slide, "slide_meta": _a_slide_meta,
 }
 
 
