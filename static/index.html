@@ -906,6 +906,28 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .md-meta{margin:0 0 8px;font-size:12.5px;color:#9b9ba6;line-height:1.5}
   .md-badges{display:flex;flex-wrap:wrap;gap:6px}
   .md-badge{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.08);color:#e4e4e8}
+  /* ── 모달 평점 배지 (IMDb · 메타스코어 · 로튼토마토 · TMDB) ── */
+  .md-ratings{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+  .md-rbadge{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;
+    border-radius:6px;font-size:11.5px;font-weight:700;line-height:1.2;
+    background:rgba(255,255,255,.08);color:#e4e4e8;text-decoration:none;
+  }
+  .md-rbadge b{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:26px;height:20px;padding:0 5px;border-radius:4px;
+    font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;
+  }
+  .md-rbadge.imdb b{background:#f5c518;color:#111111}
+  .md-rbadge.meta-g b{background:#6fb84a;color:#111111}
+  .md-rbadge.meta-y b{background:#e0c452;color:#111111}
+  .md-rbadge.meta-r b{background:#d4604e;color:#ffffff}
+  .md-rbadge.rt-f b{background:#e0472f;color:#ffffff}
+  .md-rbadge.rt-r b{background:#4e9a4e;color:#ffffff}
+  .md-rbadge.tmdb b{background:#01b4e4;color:#0d253f}
+  .md-rload{font-size:11px;color:#8e8e98}
+  html[data-mode="light"] .md-rbadge{background:#f0f0f3;color:#1c1c20}
+
   html[data-mode="light"] .md-badge{background:#f0f0f3;color:#222226}
 
   .md-card{background:#141417;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px}
@@ -11278,10 +11300,10 @@ window.addEventListener("message", function (e) {
   .prog{height:5px;background:#1D1D1D;border-radius:3px;overflow:hidden;margin:0 0 18px}
   .prog i{display:block;height:5px;border-radius:3px;transition:width .3s}
 
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;
     list-style:none;padding:0;margin:0}
-  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr)} }
-  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr);gap:14px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr);gap:14px 10px} }
 
   .it{position:relative}
   .it .cov{position:relative;width:100%;aspect-ratio:27/40;border-radius:3px;
@@ -11359,7 +11381,7 @@ window.addEventListener("message", function (e) {
 
   /* ── 오른쪽 정보 칸 ──
      포스터를 훑으면서 옆에서 바로 확인하게 합니다. 좁은 화면에서는 아래로 내려갑니다. */
-  .stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+  .stage{display:block}
   .stage > .side{transition:transform .12s linear}
   .side .info{margin:0;flex-direction:column}
   .side .info img.p{width:100%;max-width:150px}
@@ -13347,10 +13369,7 @@ window.addEventListener("message", function (e) {
   <div class="prog"><i id="fill" style="width:0%"></i></div>
 
   <div class="stage">
-    <div>
-      <ul class="grid" id="grid"></ul>
-    </div>
-    <div class="side"><div id="detail"><div class="empty">포스터를 누르면<br>여기에 정보가 나옵니다</div></div></div>
+    <ul class="grid" id="grid"></ul>
   </div>
 
   <p aria-live="polite" class="sr" id="live"></p>
@@ -13467,7 +13486,6 @@ window.addEventListener("message", function (e) {
     Array.prototype.forEach.call($("tabs").querySelectorAll("[data-k]"), function (b) {
       b.addEventListener("click", function () {
         cur = b.dataset.k;
-        $("detail").innerHTML = "";
         renderTabs(); renderGrid();
       });
     });
@@ -13783,72 +13801,63 @@ window.addEventListener("message", function (e) {
     el.textContent = miss > 0 ? "포스터 불러오는 중… " + miss + "장 남음" : "";
   }
 
-  function showInfo(r, scroll) {
-    var box = $("detail");
-    box.innerHTML = '<div class="info"><span class="load">' + r[1] + " 정보를 불러오는 중…</span></div>";
-    if (scroll) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  function openUnifiedModal(r, tid) {
+    var payload = {
+      kind: "tmdb",
+      id: null,
+      tmdbId: tid || 0,
+      title: r[1] || r[2] || "",
+      year: String(YEAR[key(r)] || r[0] || ""),
+      poster: POSTER[key(r)] || "",
+      badge: meta(cur).name + " " + r[0]
+    };
+    if (typeof APP.openDetail === "function") {
+      APP.openDetail(payload);
+    } else if (window.parent && typeof window.parent.__openMovieDetail === "function") {
+      window.parent.__openMovieDetail(payload);
+    } else if (tid && typeof APP.openRecord === "function") {
+      APP.openRecord(tid);
+    }
+  }
 
+  function showInfo(r) {
+    if (!r) return;
+    var cachedId = r[4] || TMDBID[key(r)] || 0;
+    if (cachedId) {
+      openUnifiedModal(r, cachedId);
+      return;
+    }
     if (!APP.canSearch()) {
-      box.innerHTML = '<div class="info"><span class="load">' +
-        "위쪽 <b>TMDB 연결</b>에서 키를 넣으면 정보가 나옵니다.</span></div>";
+      openUnifiedModal(r, 0);
       return;
     }
 
-    /* 표지 찾을 때와 같은 방식으로 골라야 합니다.
-       같은 제목의 다른 영화가 잡히던 원인이 여기였습니다. */
-    function findId() {
-      if (r[4]) return Promise.resolve(r[4]);
-      if (TMDBID[key(r)]) return Promise.resolve(TMDBID[key(r)]);
-      return APP.searchMovies(r[2] || r[1]).then(function (hits) {
-        if (!hits || !hits.length) return APP.searchMovies(r[1]);
-        return hits;
-      }).then(function (hits) {
-        return (cur === "lee" ? bestByDirector(hits, r)
-                              : Promise.resolve(bestHit(hits, r)));
-      }).then(function (h) {
-        if (!h) throw new Error(r[0] + "년 전후의 <b>" + (r[2] || r[1]) + "</b> 을 TMDB 에서 찾지 못했습니다");
+    var loadEl = $("loadnote");
+    var prevNote = loadEl ? loadEl.textContent : "";
+    if (loadEl) loadEl.textContent = r[1] + " 정보를 불러오는 중…";
+
+    APP.searchMovies(r[2] || r[1]).then(function (hits) {
+      if (!hits || !hits.length) return APP.searchMovies(r[1]);
+      return hits;
+    }).then(function (hits) {
+      return (cur === "lee" ? bestByDirector(hits, r)
+                            : Promise.resolve(bestHit(hits, r)));
+    }).then(function (h) {
+      if (loadEl) loadEl.textContent = prevNote;
+      if (h && h.id) {
         TMDBID[key(r)] = h.id;
+        if (h.poster_path && !POSTER[key(r)]) {
+          POSTER[key(r)] = PIDX + h.poster_path;
+          paint(r);
+        }
         save();
-        return h.id;
-      });
-    }
-
-    var p = findId().then(function (id) { return APP.preview(id); });
-
-    p.then(function (d) {
-      var got = owned(r);
-      box.innerHTML = '<div class="info">' +
-        (d.poster ? '<img class="p" src="' + d.poster + '" alt="">' : "") +
-        '<div class="txt"><h3>' + d.ko + "</h3>" +
-        '<p class="meta">' + [d.en, d.year || YEAR[key(r)] || r[0], d.runtime && (d.runtime + "분"), d.genres,
-          d.imdb && ("TMDB ★ " + d.imdb),
-          meta(cur).name + " " + r[0]].filter(Boolean).join(" · ") + "</p>" +
-        (d.overview ? '<p class="ov">' + d.overview.slice(0, 220) +
-           (d.overview.length > 220 ? "…" : "") + "</p>" : "") +
-        (d.crew.length ? "<table>" + d.crew.map(function (c) {
-            return "<tr><th>" + c[0] + "</th><td>" + c[1] + "</td></tr>"; }).join("") + "</table>" : "") +
-        (d.cast.length ? '<p class="meta">출연 · ' +
-            d.cast.map(function (c) { return c[0]; }).join(", ") + "</p>" : "") +
-        (d.stills.length ? '<div class="sts">' + d.stills.map(function (u) {
-            return '<i style="background-image:url(' + u + ')"></i>'; }).join("") + "</div>" : "") +
-        '<div class="acts">' +
-        (d.trailer ? '<a href="https://www.youtube.com/watch?v=' + d.trailer +
-           '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
-        (got ? "<button disabled>담김</button>"
-             : '<button data-add="' + d.tmdbId + '">서재에 담기</button>') +
-        "</div></div></div>";
-
-      var ab = box.querySelector("[data-add]");
-      if (ab) ab.addEventListener("click", function () {
-        ab.disabled = true; ab.textContent = "…";
-        APP.addByTmdbId(d.tmdbId).then(function () {
-          ab.textContent = "담김";
-          renderTabs(); renderGrid();
-          say(d.ko + " 을 담았습니다.");
-        }).catch(function () { ab.disabled = false; ab.textContent = "실패"; });
-      });
-    }).catch(function (e) {
-      box.innerHTML = '<div class="info"><span class="load">' + e.message + "</span></div>";
+        openUnifiedModal(r, h.id);
+      } else {
+        openUnifiedModal(r, 0);
+      }
+    }).catch(function () {
+      if (loadEl) loadEl.textContent = prevNote;
+      openUnifiedModal(r, 0);
     });
   }
 
@@ -13859,7 +13868,6 @@ window.addEventListener("message", function (e) {
     POSTER = {}; TMDBID = {}; YEAR = {};
     shareQ = []; replaceNext = true;       // 다시 찾은 것으로 서버 저장분도 덮어씁니다 (로그인 필요)
     try { window.localStorage.removeItem("awards-posters"); } catch (e) {}
-    $("detail").innerHTML = "";
     $("wipelog").textContent = n + "편의 저장분을 지웠습니다. 다시 찾는 중…";
     renderGrid();
     say("저장분을 비웠습니다.");
@@ -13878,7 +13886,7 @@ window.addEventListener("message", function (e) {
     });
   })();
 
-  try { APP.subscribe("collection", function () { renderTabs(); renderGrid(); }); } catch (e) {}
+  try { APP.subscribe("collection", function () { renderTabs(); renderGrid(true); }); } catch (e) {}
 
   /* 이 화면은 iframe 안이라 자체 스크롤이 없어 CSS 붙임이 작동하지 않습니다.
      바깥 창이 알려주는 스크롤 위치를 받아 옆 칸을 직접 내려 줍니다. */
@@ -21285,6 +21293,60 @@ function film(id) { return FILM_BY_ID[id]; }
       });
   };
 
+  /* 서재에 아직 담기지 않은 작품도 TMDB 번호 또는 IMDb 번호로
+     OMDb 에서 IMDb 평점 · 메타스코어 · 로튼토마토를 바로 불러옵니다. */
+  APP.critByTmdb = function (tmdbId, imdbId, filmId) {
+    var tkeyCache = tmdbId ? ("t" + tmdbId) : "";
+    if (filmId && APP.crit[filmId]) return Promise.resolve(APP.crit[filmId]);
+    if (tkeyCache && APP.crit[tkeyCache]) return Promise.resolve(APP.crit[tkeyCache]);
+
+    var omdbKey = (($("omdb") && $("omdb").value) || MY_OMDB_KEY || "").replace(/\s+/g, "");
+    if (!omdbKey) return Promise.resolve(null);
+
+    function getImdbId() {
+      if (imdbId) return Promise.resolve(imdbId);
+      if (filmId) {
+        var f = APP.library.filter(function (x) { return x.id === filmId; })[0];
+        var existing = (f && f.imdbId) || (APP.media[filmId] && APP.media[filmId].imdbId);
+        if (existing) return Promise.resolve(existing);
+      }
+      var tkey = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+      if (!tmdbId || tkey.length < 20) return Promise.resolve(null);
+      return retry(function () {
+        return tmdb("/movie/" + tmdbId + "/external_ids", auth(tkey), "");
+      }, 2).then(function (x) {
+        return (x && x.imdb_id) || null;
+      }).catch(function () { return null; });
+    }
+
+    return getImdbId().then(function (iid) {
+      if (!iid) return null;
+      return fetch("https://www.omdbapi.com/?i=" + encodeURIComponent(iid) +
+                   "&apikey=" + encodeURIComponent(omdbKey))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || d.Response === "False") return null;
+          var rt = (d.Ratings || []).filter(function (x) {
+            return x.Source === "Rotten Tomatoes";
+          })[0];
+          var out = {
+            imdbId: iid,
+            meta: (d.Metascore && d.Metascore !== "N/A") ? parseInt(d.Metascore, 10) : null,
+            rt: rt ? parseInt(rt.Value, 10) : null,
+            imdb: (d.imdbRating && d.imdbRating !== "N/A") ? parseFloat(d.imdbRating) : null
+          };
+          if (tkeyCache) APP.crit[tkeyCache] = out;
+          if (filmId) APP.crit[filmId] = out;
+          try {
+            if ($("remember") && $("remember").checked) {
+              Store.set("crit", JSON.stringify(APP.crit));
+            }
+          } catch (e) {}
+          return out;
+        });
+    }).catch(function () { return null; });
+  };
+
   /* 각 시간표 화면이 자기 CSV 를 맡겨 두는 곳입니다. */
   APP.savedCSV = { cinema: "", schedule: "" };
   APP.kobisKey = "";
@@ -21323,11 +21385,13 @@ function film(id) { return FILM_BY_ID[id]; }
           })[0];
           return {
             tmdbId: tmdbId,
+            imdbId: d.imdb_id || null,
             ko: d.title || d.original_title,
             en: d.original_title || "",
             year: String(d.release_date || "").slice(0, 4),
             runtime: d.runtime || 0,
             imdb: Math.round((d.vote_average || 0) * 10) / 10,
+            tmdbVote: Math.round((d.vote_average || 0) * 10) / 10,
             genres: (d.genres || []).map(function (g) { return g.name; }).join(" · "),
             overview: d.overview || "",
             poster: d.poster_path ? IMG + "w342" + d.poster_path : null,
@@ -21599,6 +21663,14 @@ function film(id) { return FILM_BY_ID[id]; }
     APP.pendingRecord = id;
     try { show("record"); } catch (e) {}
     APP.notify();
+  };
+
+  APP.openDetail = function (item) {
+    if (typeof window.__openMovieDetail === "function") {
+      window.__openMovieDetail(item);
+      return;
+    }
+    if (item && (item.id || item.tmdbId)) APP.openRecord(item.id || item.tmdbId);
   };
 
   /* 게임용 — 감독과 주연을 한 번에 가져옵니다.
@@ -22902,6 +22974,14 @@ function film(id) { return FILM_BY_ID[id]; }
 
     var hardO = (MY_OMDB_KEY || "").trim();
     if (hardO.length >= 6) $("omdb").value = hardO;
+    Store.get("crit").then(function (raw) {
+      try {
+        var saved = JSON.parse(raw);
+        if (saved && typeof saved === "object") {
+          Object.keys(saved).forEach(function (k) { if (!APP.crit[k]) APP.crit[k] = saved[k]; });
+        }
+      } catch (e) {}
+    });
 
     var hard = (MY_TMDB_KEY || "").trim();
     if (hard.length >= 20) {
@@ -24020,6 +24100,24 @@ function film(id) { return FILM_BY_ID[id]; }
       var tid = (libFilm && APP.tmdbIdOf(libFilm.id)) || item.tmdbId || 0;
       var curInfo = null;
       var curRecs = null; // null = loading, [] = empty
+      var curCrit = (libFilm && APP.crit[libFilm.id]) || (tid && APP.crit["t" + tid]) || null;
+      var critDone = !!curCrit;
+      var critRequested = false;
+      function loadCritOnce(iid) {
+        if (critDone || critRequested || (!tid && !iid)) return;
+        if (typeof APP.critByTmdb !== "function") { critDone = true; return; }
+        critRequested = true;
+        APP.critByTmdb(tid, iid || null, libFilm ? libFilm.id : null).then(function (c) {
+          if (seq !== mDetailSeq) return;
+          curCrit = c || null;
+          critDone = true;
+          paint(curInfo);
+        }).catch(function () {
+          if (seq !== mDetailSeq) return;
+          critDone = true;
+          paint(curInfo);
+        });
+      }
 
       function ensureLibFilm() {
         if (libFilm) return Promise.resolve(libFilm);
@@ -24043,7 +24141,30 @@ function film(id) { return FILM_BY_ID[id]; }
         var ov = (info && info.overview) || item.overview || "";
         var stills = (info && info.stills) || [];
         var trailer = (info && info.trailer) || "";
-        var imdb = (info && info.imdb) || (libFilm && libFilm.imdb) || 0;
+        var tmdbVote = (info && (info.tmdbVote || info.imdb)) || (libFilm && libFilm.imdb) || 0;
+        var imdbIdNow = (curCrit && curCrit.imdbId) || (info && info.imdbId) || (libFilm && libFilm.imdbId) || (libFilm && APP.media[libFilm.id] && APP.media[libFilm.id].imdbId) || null;
+        var ratingsParts = [];
+        if (curCrit && curCrit.imdb != null) {
+          var imdbInner = '<b>' + curCrit.imdb.toFixed(1) + '</b>IMDb';
+          ratingsParts.push(imdbIdNow
+            ? '<a class="md-rbadge imdb" href="https://www.imdb.com/title/' + encodeURIComponent(imdbIdNow) + '/" target="_blank" rel="noopener">' + imdbInner + '</a>'
+            : '<span class="md-rbadge imdb">' + imdbInner + '</span>');
+        }
+        if (curCrit && curCrit.meta != null) {
+          var mcls = curCrit.meta >= 61 ? "meta-g" : (curCrit.meta >= 40 ? "meta-y" : "meta-r");
+          ratingsParts.push('<span class="md-rbadge ' + mcls + '"><b>' + curCrit.meta + '</b>메타스코어</span>');
+        }
+        if (curCrit && curCrit.rt != null) {
+          var rcls = curCrit.rt >= 60 ? "rt-f" : "rt-r";
+          ratingsParts.push('<span class="md-rbadge ' + rcls + '"><b>' + curCrit.rt + '%</b>로튼토마토</span>');
+        }
+        if (tmdbVote) {
+          ratingsParts.push('<span class="md-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
+        }
+        if (!critDone && tid) {
+          ratingsParts.push('<span class="md-rload">IMDb · 메타스코어 불러오는 중…</span>');
+        }
+        var ratingsHtml = ratingsParts.length ? '<div class="md-ratings">' + ratingsParts.join("") + '</div>' : '';
 
         var metaParts = [en && en !== title ? en : "", year ? year + "년" : "", rt ? rt + "분" : "", genres].filter(Boolean);
         var starsHtml = [1, 2, 3, 4, 5].map(function (n) {
@@ -24129,9 +24250,10 @@ function film(id) { return FILM_BY_ID[id]; }
                 '<h1 class="md-title">' + mEsc(title) + '</h1>' +
                 (metaParts.length ? '<p class="md-meta">' + mEsc(metaParts.join(" · ")) + '</p>' : '') +
                 '<div class="md-badges">' +
-                  (imdb ? '<span class="md-badge">평점 ★ ' + mEsc(imdb) + '</span>' : '') +
+                  (item.badge ? '<span class="md-badge">' + mEsc(item.badge) + '</span>' : '') +
                   (inShelf ? '<span class="md-badge">내 진열장</span>' : '') +
                 '</div>' +
+                ratingsHtml +
                 shelfBtnHtml +
               '</div>' +
             '</div>' +
@@ -24252,10 +24374,21 @@ function film(id) { return FILM_BY_ID[id]; }
       }
 
       paint(null);
+      var initIid = (libFilm && libFilm.imdbId) || (libFilm && APP.media[libFilm.id] && APP.media[libFilm.id].imdbId) || null;
+      if (initIid) loadCritOnce(initIid);
       if (tid && typeof APP.preview === "function") {
         APP.preview(tid).then(function (detail) {
-          if (detail) paint(detail);
-        }).catch(function () {});
+          if (detail) {
+            paint(detail);
+            loadCritOnce(detail.imdbId || null);
+          } else {
+            loadCritOnce(null);
+          }
+        }).catch(function () {
+          loadCritOnce(null);
+        });
+      } else if (tid) {
+        loadCritOnce(null);
       }
       if (tid && typeof APP.similarTo === "function") {
         APP.similarTo([{ tmdbId: tid, ko: item.title || "" }]).then(function (list) {
