@@ -1439,7 +1439,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       </div>
       <textarea id="impText" spellcheck="false" placeholder="또는 CSV 내용을 여기에 붙여넣기"></textarea>
       <div class="bar"><i id="impFill" style="width:0%"></i></div>
-      <p class="hint" id="impLog">먼저 아래 <b>TMDB 연결</b>에서 키를 넣어주세요. 제목을 TMDB 와 맞추는 데 씁니다.</p>
+      <p class="hint" id="impLog">CSV 파일을 고르거나 내용을 붙여넣은 뒤 <b>가져오기</b>를 누르세요.</p>
       <div id="impOut"></div>
     </div>
   </details>
@@ -23406,8 +23406,10 @@ function film(id) { return FILM_BY_ID[id]; }
     }
 
     Promise.all([worker(), worker(), worker()]).then(function () {
+      saveMediaDebounced(true);
       APP.notify();
       libSave(); libRefresh(); reloadAll();
+      try { renderMobileHome(); } catch (e) {}
       $("impGo").disabled = false;
       impSummary();
       impRender();
@@ -23655,14 +23657,53 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
+  function syncPanelsVisibility() {
+    var pn = document.querySelector(".panels");
+    if (!pn) return;
+    var hasOpen = !!pn.querySelector("details[open]");
+    var kNow = (typeof current === "string" && current) ? current : "mhome";
+    var hideByTab = (kNow === "board" || kNow === "mhome" || (typeof isMobileUI === "function" && isMobileUI() && kNow !== "mypage"));
+    pn.hidden = !hasOpen && hideByTab;
+  }
+
+  function toggleDrawer(detId, btnId) {
+    if (detId === "imp" && !APP.requireLogin("기록 가져오기")) return;
+    var d = document.getElementById(detId);
+    if (!d) return;
+    var willOpen = !d.open;
+    if (willOpen) {
+      var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail");
+      if (_sv) _sv.hidden = true;
+      if (_dv) _dv.hidden = true;
+      /* 다른 열린 서랍이 있으면 닫고, .panels 를 먼저 보이게 합니다. */
+      Array.prototype.forEach.call(document.querySelectorAll(".panels details[open]"), function (other) {
+        if (other !== d) other.open = false;
+      });
+      var pn = document.querySelector(".panels");
+      if (pn) pn.hidden = false;
+    }
+    d.open = willOpen;
+    syncPanelsVisibility();
+    var b = btnId ? document.getElementById(btnId) : null;
+    if (b) b.dataset.open = d.open ? "1" : "0";
+    if (d.open) {
+      setTimeout(function () {
+        try { d.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+      }, 20);
+    }
+  }
+
   [["openLib", "lib"], ["openImp", "imp"], ["openHook", "hook"]].forEach(function (x) {
     var b = document.getElementById(x[0]), d = document.getElementById(x[1]);
+    if (d) {
+      d.addEventListener("toggle", function () {
+        if (b) b.dataset.open = d.open ? "1" : "0";
+        syncPanelsVisibility();
+      });
+    }
     if (!b || !d) return;
     b.addEventListener("click", function () {
-      if (x[0] === "openImp" && !APP.requireLogin("기록 가져오기")) return;
-      d.open = !d.open;
-      b.dataset.open = d.open ? "1" : "0";
-      if (d.open) d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      toggleDrawer(x[1], x[0]);
     });
   });
 
@@ -25352,14 +25393,11 @@ function film(id) { return FILM_BY_ID[id]; }
     });
     var mActImp = document.getElementById("mActImp");
     if (mActImp) mActImp.addEventListener("click", function () {
-      if (!APP.requireLogin("기록 가져오기")) return;
-      var d = document.getElementById("imp");
-      if (d) { d.open = !d.open; if (d.open) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+      toggleDrawer("imp", "openImp");
     });
     var mActHook = document.getElementById("mActHook");
     if (mActHook) mActHook.addEventListener("click", function () {
-      var d = document.getElementById("hook");
-      if (d) { d.open = !d.open; if (d.open) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+      toggleDrawer("hook", "openHook");
     });
     var mActBoard = document.getElementById("mActBoard");
     if (mActBoard) mActBoard.addEventListener("click", function () { show("board"); window.scrollTo(0, 0); });
@@ -25421,9 +25459,8 @@ function film(id) { return FILM_BY_ID[id]; }
     renderSubBar(k);
     closeDrawers();
 
-    /* 자유게시판·모바일 홈은 영화 서랍(영화 추가·가져오기)을 숨깁니다. */
-    var pn = document.querySelector(".panels");
-    if (pn) pn.hidden = (k === "board" || isMHome || (isMobileUI() && k !== "mypage"));
+    /* 자유게시판·홈은 닫힌 영화 서랍을 숨기되, 사용자가 '가져오기'를 열면 즉시 표시합니다. */
+    syncPanelsVisibility();
 
     var hdEl = document.querySelector(".head");
     if (hdEl) hdEl.hidden = isMHome;
