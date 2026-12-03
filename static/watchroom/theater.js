@@ -16,7 +16,7 @@ export const SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT;
 
 export const SCREEN_169    = { w: 30.4, h: 17.1, x: 0, y: 10.8, z: -24.2, cssW: 1280, cssH: 720 };
 export const SCREEN_IMAX   = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 1280, cssH: 895 }; // 1.43:1
-export const SCREEN_SPHERE = { w: 54.0, h: 30.375, x: 0, y: 13.8, z: -16.0, cssW: 1280, cssH: 720 }; // 초대형 돔 뷰포트 (가림 없음)
+export const SCREEN_SPHERE = { w: 56.0, h: 38.0, x: 0, y: 20.0, z: -7.2, tilt: 0.49, cssW: 1280, cssH: 868 }; // 천장까지 올라가는 돔 채움 초대형 스크린
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -2064,19 +2064,29 @@ export class Theater {
     Object.assign(SCREEN, spec);
 
     const { w, h, x, y, z, cssW } = this.screen;
+    const tilt = this.screen.tilt || 0;
     const fT = isImax ? 0.32 : 0.65;
     const trimT = isImax ? 0.06 : 0.1;
 
     this.hole.scale.set(w, h, 1);
     this.hole.position.set(x, y, z + 0.03);
+    this.hole.rotation.set(tilt, 0, 0);
 
     this.vscreen.position.set(x, y, z + 0.045);
     this.vscreen.scale.set(w, h, 1);
+    this.vscreen.rotation.set(0, 0, 0);
 
     if (this.subPlane) {
-      const stripH = h * 0.42;
-      this.subPlane.position.set(x, y - h * 0.5 + stripH * 0.5, z + 0.068);
-      this.subPlane.scale.set(w, stripH, 1);
+      const stripH = h * (isSphere ? 0.30 : 0.42);
+      const localY = -h * 0.5 + stripH * 0.5 + (isSphere ? 1.8 : 0);
+      const localZ = 0.068;
+      this.subPlane.position.set(
+        x,
+        y + localY * Math.cos(tilt) - localZ * Math.sin(tilt),
+        z + localY * Math.sin(tilt) + localZ * Math.cos(tilt),
+      );
+      this.subPlane.rotation.set(tilt, 0, 0);
+      this.subPlane.scale.set(isSphere ? w * 0.72 : w, stripH, 1);
       const wantH = Math.max(360, Math.round(2048 * (stripH / w)));
       if (this.subCanvas.height !== wantH) {
         this.subCanvas.height = wantH;
@@ -2127,6 +2137,7 @@ export class Theater {
     }
 
     this.cssObj.position.set(x, y, z);
+    this.cssObj.rotation.set(tilt, 0, 0);
     this.cssObj.scale.setScalar(w / cssW);
     this.hole.visible = true;
     this.cssObj.visible = true;
@@ -2385,15 +2396,16 @@ export class Theater {
     }
   }
 
-  /** 라스베이거스 스피어(Sphere) 스타일 매트 어쿠스틱 돔 · 돔 채움 곡면 스크린 · 뒷벽 완전 클리핑 (라운지 침범 0) */
+  /** 라스베이거스 스피어(Sphere) 스타일 — 구형 아키텍처 립·위도링·천장 오큘러스 + 천장까지 꽉 채우는 곡면 LED 돔 스크린 (라운지 침범 0) */
   _buildSphereArchitecture() {
     const g = new THREE.Group();
-    const DOME_CX = 0, DOME_CY = 12.5, DOME_CZ = 13.0;
-    const R_OUTER = 44.0;
-    const R_VIDEO = 43.1;
-    const R_SUB   = 42.3;
-    const CLIP_WORLD_Z = ROOM.zMax - 0.10;          // 28.70m — 라운지 문(28.80m) 앞쪽에서 정확히 절단
-    const CLIP_LOCAL_Z = CLIP_WORLD_Z - DOME_CZ;    // 15.70m
+    const DOME_CX = 0, DOME_CY = 5.5, DOME_CZ = 9.5;
+    const R_OUTER = 35.0;
+    const R_RIB   = 34.72;
+    const R_VIDEO = 34.10;
+    const R_SUB   = 33.40;
+    const CLIP_WORLD_Z = ROOM.zMax - 0.12;          // 28.68m — 라운지 문(28.80m) 앞쪽에서 정확히 절단
+    const CLIP_LOCAL_Z = CLIP_WORLD_Z - DOME_CZ;    // 19.18m
 
     // 삼각형 정밀 클리핑: local z > maxZ 영역을 완벽히 잘라내 문/라운지로 1mm 도 튀어나오지 않게 차단
     const clipGeoMaxZ = (srcGeo, maxZ) => {
@@ -2424,7 +2436,6 @@ export class Theater {
         if (cnt === 0) continue;
         if (cnt === 3) { pushTri(verts[0], verts[1], verts[2]); continue; }
 
-        // Sutherland-Hodgman 클리핑 (시계/반시계 와인딩 보존)
         const poly = [];
         for (let e = 0; e < 3; e++) {
           const cur = verts[e], nxt = verts[(e + 1) % 3];
@@ -2448,66 +2459,146 @@ export class Theater {
       return out;
     };
 
-    // 1) 스크린 바깥 영역: 별빛 없이 차분한 무광 다크 차콜 어쿠스틱 마스킹 돔 ("가림막처럼")
-    const matteTex = makeCanvasTex(512, (ctx, W, H) => {
-      ctx.fillStyle = "#090a0d";
+    // 1) 스크린 바깥 영역: 별빛 없이 구면 입체감이 뚜렷한 무광 어쿠스틱 차콜 가림막 돔
+    const mattePanelTex = makeCanvasTex(512, (ctx, W, H) => {
+      ctx.fillStyle = "#181b23";
       ctx.fillRect(0, 0, W, H);
-      // 미세한 무광 흡음 패브릭/패널 결 (번쩍임·별빛 없음)
-      ctx.strokeStyle = "rgba(255,255,255,0.018)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x < W; x += 32) {
-        ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
-      }
-      for (let y = 0; y < H; y += 32) {
-        ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke();
+      // 미세한 건축 흡음 패널 분할(위도·경도 방향 세그먼트 음영)
+      const cols = 4, rows = 4, cw = W / cols, ch = H / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const shade = ((r + c) % 2 === 0) ? "#1b1e27" : "#161921";
+          ctx.fillStyle = shade;
+          ctx.fillRect(c * cw + 2, r * ch + 2, cw - 4, ch - 4);
+          ctx.strokeStyle = "rgba(0,0,0,0.55)";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(c * cw + 1, r * ch + 1, cw - 2, ch - 2);
+          ctx.strokeStyle = "rgba(255,255,255,0.035)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(c * cw + 3, r * ch + 3, cw - 6, ch - 6);
+        }
       }
     }, { w: 512, h: 512, repeat: [12, 6], color: true, aniso: this.maxAniso });
 
     const matteMaskMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: matteTex,
-      roughness: 0.96,
-      metalness: 0.03,
-      envMapIntensity: 0.14,
+      map: mattePanelTex,
+      roughness: 0.94,
+      metalness: 0.05,
+      envMapIntensity: 0.22,
       side: THREE.BackSide,
     });
     const matteWallMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0c10,
-      map: matteTex,
-      roughness: 0.96,
-      metalness: 0.03,
-      envMapIntensity: 0.14,
+      color: 0x13161d,
+      map: mattePanelTex,
+      roughness: 0.95,
+      metalness: 0.04,
+      envMapIntensity: 0.18,
     });
 
-    const rawOuter = new THREE.SphereGeometry(R_OUTER, 56, 36, 0, Math.PI * 2, 0, Math.PI * 0.72);
+    const rawOuter = new THREE.SphereGeometry(R_OUTER, 64, 40, 0, Math.PI * 2, 0, Math.PI * 0.72);
     const outerDomeGeo = clipGeoMaxZ(rawOuter, CLIP_LOCAL_Z);
     rawOuter.dispose();
     const outerDome = new THREE.Mesh(outerDomeGeo, matteMaskMat);
     outerDome.position.set(DOME_CX, DOME_CY, DOME_CZ);
     g.add(outerDome);
 
-    // 2) 뒷벽 확장 무광 가림막 (x ∈ ±19.6 바깥쪽 & y > 26.8 상단부만 마감 — 라운지 문은 100% 개방)
+    // 2) 실제 3D 구형 구조 립 (9개 동심 위도 링 + 16개 경도 아치 립 + 천장 원형 오큘러스) — 구 모양 입체감을 단번에 인지!
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: 0x2c3240,
+      roughness: 0.62,
+      metalness: 0.42,
+      envMapIntensity: 0.65,
+    });
+    const oculusRimMat = new THREE.MeshBasicMaterial({ color: 0x7b8ea8 });
+    this.glowMats.push({ m: oculusRimMat, base: new THREE.Color(0x7b8ea8), low: 0.08, kind: "sconce" });
+
+    // 구면 위의 점 (theta: 천장 0 ~ 적도 pi/2, phi: 방위각)
+    const ptOnSphere = (rad, th, ph) => new THREE.Vector3(
+      -rad * Math.cos(ph) * Math.sin(th),
+       rad * Math.cos(th),
+       rad * Math.sin(ph) * Math.sin(th),
+    );
+    // 클리핑 경계(z <= CLIP_LOCAL_Z) 안쪽 구간만 3D 튜브 립으로 생성
+    const addClippedArcRib = (points, radius, mat) => {
+      let seg = [];
+      const flush = () => {
+        if (seg.length >= 3) {
+          const curve = new THREE.CatmullRomCurve3(seg);
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, seg.length * 2), radius, 6, false), mat);
+          tube.position.set(DOME_CX, DOME_CY, DOME_CZ);
+          g.add(tube);
+        }
+        seg = [];
+      };
+      for (const p of points) {
+        if (p.z <= CLIP_LOCAL_Z - 0.15) seg.push(p);
+        else flush();
+      }
+      flush();
+    };
+
+    // 9개 수평 위도 링 (천장으로 올라갈수록 원이 좁아지며 구형 천장 원근 형성)
+    const latThetas = [0.16, 0.32, 0.48, 0.64, 0.80, 0.96, 1.12, 1.28, 1.44];
+    for (const th of latThetas) {
+      const pts = [];
+      const steps = 72;
+      for (let i = 0; i <= steps; i++) {
+        pts.push(ptOnSphere(R_RIB, th, (i / steps) * Math.PI * 2));
+      }
+      addClippedArcRib(pts, th < 0.25 ? 0.22 : 0.15, ribMat);
+    }
+    // 천장 정점 원형 오큘러스 은은한 간접 링
+    const oculusPts = [];
+    for (let i = 0; i <= 48; i++) oculusPts.push(ptOnSphere(R_RIB - 0.14, 0.16, (i / 48) * Math.PI * 2));
+    addClippedArcRib(oculusPts, 0.06, oculusRimMat);
+
+    // 16개 수직 경도 아치 립 (바닥에서 천장 오큘러스로 수렴)
+    for (let m = 0; m < 16; m++) {
+      const ph = (m / 16) * Math.PI * 2;
+      const pts = [];
+      for (let i = 0; i <= 32; i++) {
+        const th = 0.16 + (i / 32) * (1.72 - 0.16);
+        pts.push(ptOnSphere(R_RIB, th, ph));
+      }
+      addClippedArcRib(pts, 0.16, ribMat);
+    }
+
+    // 3) 뒷벽 확장 무광 가림막 (x ∈ ±19.6 바깥쪽 & y > 26.8 상단부만 마감 — 라운지 문 100% 개방)
     const addRearMask = (w, h, x, y) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), matteWallMat);
       m.position.set(x, y, CLIP_WORLD_Z);
       m.rotation.y = Math.PI;
       g.add(m);
     };
-    addRearMask(24.0, 72.0, -(ROOM.xMax + 12.0), 22.0);   // 좌측 날개
-    addRearMask(24.0, 72.0,  (ROOM.xMax + 12.0), 22.0);   // 우측 날개
-    addRearMask(90.0, 32.0,  0, ROOM.h + 15.8);           // 상단 돔 마감
+    addRearMask(24.0, 72.0, -(ROOM.xMax + 12.0), 22.0);
+    addRearMask(24.0, 72.0,  (ROOM.xMax + 12.0), 22.0);
+    addRearMask(90.0, 32.0,  0, ROOM.h + 15.8);
 
-    // 3) 로컬 영상·실시간 스트리밍용 초대형 곡면 LED 돔 스크린 (좌우 142°, 상하 85° 돔 채움)
-    const phiLen = 2.48;
+    // 4) 로컬 영상·실시간 스트리밍용 — 바닥에서 천장 정점(theta=0.02)까지 완전히 감싸는 곡면 LED 돔 스크린!
+    //    천장 극점 왜곡(pinch)이 없는 방위각 등거리(Azimuthal Equidistant) 돔 UV 매핑 적용
+    const phiLen = 3.22;                    // 좌우 185° 풀 반구 랩
     const phiStart = Math.PI * 1.5 - phiLen / 2;
-    const thetaStart = 0.42;
-    const thetaLen = 1.48;
-    const domeScreenGeo = new THREE.SphereGeometry(R_VIDEO, 60, 38, phiStart, phiLen, thetaStart, thetaLen);
-    const uvAttr = domeScreenGeo.attributes.uv;
-    for (let i = 0; i < uvAttr.count; i++) {
-      uvAttr.setX(i, 1.0 - uvAttr.getX(i)); // 안쪽(BackSide) 정방향 보정
+    const thetaStart = 0.02;                // 천장 최상단 정점까지 빈틈없이 도달!
+    const thetaLen = 1.76;                  // 바닥 지평선 아래까지
+    const domeScreenGeo = new THREE.SphereGeometry(R_VIDEO, 64, 44, phiStart, phiLen, thetaStart, thetaLen);
+    const dPos = domeScreenGeo.attributes.position;
+    const dUv = domeScreenGeo.attributes.uv;
+    const p0 = 0.66, cosP0 = Math.cos(p0), sinP0 = Math.sin(p0);
+    const fovH = 2.70, fovV = 1.78;
+    for (let i = 0; i < dPos.count; i++) {
+      const vx = dPos.getX(i), vy = dPos.getY(i), vz = dPos.getZ(i);
+      const len = Math.hypot(vx, vy, vz) || 1;
+      const nx = vx / len, ny = vy / len, nz = vz / len;
+      const px = nx;
+      const py = ny * cosP0 + nz * sinP0;
+      const pz = ny * sinP0 - nz * cosP0;
+      const ang = Math.acos(clamp(pz, -1, 1));
+      const r2 = Math.hypot(px, py);
+      const sc = r2 > 1e-6 ? ang / r2 : 1.0;
+      dUv.setXY(i, 0.5 + (px * sc) / fovH, 0.5 + (py * sc) / fovV);
     }
-    uvAttr.needsUpdate = true;
+    dUv.needsUpdate = true;
 
     this.sphereIdleDome = null;
     this.sphereScreen = new THREE.Mesh(
@@ -2518,7 +2609,7 @@ export class Theater {
     this.sphereScreen.visible = false;
     g.add(this.sphereScreen);
 
-    // 4) 스피어 곡면 자막 아크 스트립 (subTex 공유 — WebGL 돔 영상 시 사용)
+    // 5) 스피어 곡면 자막 아크 스트립 (subTex 공유 — WebGL 돔 영상 시 사용)
     const subPhiLen = 1.15;
     const subPhiStart = Math.PI * 1.5 - subPhiLen / 2;
     const subGeo = new THREE.SphereGeometry(R_SUB, 36, 10, subPhiStart, subPhiLen, 1.34, 0.28);
@@ -2537,9 +2628,9 @@ export class Theater {
     this.sphereSubMesh.renderOrder = 20;
     g.add(this.sphereSubMesh);
 
-    // 5) 후면 매트 블랙 발코니 파사드 & 섹터 번호판 (101 · 201 · 301 · 401 — 라운지 침범 없도록 얇게 밀착)
-    const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x0c0d11, roughness: 0.85, metalness: 0.15 });
-    const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(ROOM.xMax * 2, 1.05, 0.34), fasciaMat);
+    // 6) 후면 매트 블랙 발코니 파사드 & 섹터 번호판 (101 · 201 · 301 · 401 — 라운지 침범 없도록 얇게 밀착)
+    const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x0f1117, roughness: 0.85, metalness: 0.18 });
+    const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(ROOM.xMax * 2, 1.05, 0.32), fasciaMat);
     rearBeam.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 1.45, ROOM.zMax - 0.22);
     g.add(rearBeam);
 
@@ -2560,15 +2651,24 @@ export class Theater {
     };
     [["101", -14.2], ["201", -4.5], ["301", 4.5], ["401", 14.2]].forEach(([lbl, bx]) => {
       const badge = makeSecBadge(lbl);
-      badge.position.set(bx, LOUNGE_FLOOR_Y + DOOR_H + 1.45, ROOM.zMax - 0.42);
+      badge.position.set(bx, LOUNGE_FLOOR_Y + DOOR_H + 1.45, ROOM.zMax - 0.41);
       badge.rotation.y = Math.PI;
       g.add(badge);
     });
 
-    // 6) 은은한 무광 극장 간접조명 (과한 파란빛 없이 차분한 중립 톤)
-    const domeAmbient = new THREE.PointLight(0xd8e2f0, 22, 54, 1.5);
-    domeAmbient.position.set(0, 20.0, -6.0);
-    g.add(domeAmbient);
+    // 7) 돔 구면 립과 매트 곡면 음영을 또렷하게 살려 주는 건축 간접 조명 (재생 중 조명 끄면 자동 어두워짐)
+    this.sphereLights = [];
+    [
+      [0,     31.0,  9.5, 0xcfdbf0, 120, 56],   // 천장 오큘러스 하향/측면 워시
+      [-18.0, 16.0, 14.0, 0xdce4f4,  75, 42],   // 좌측 돔 벽면 워시
+      [ 18.0, 16.0, 14.0, 0xdce4f4,  75, 42],   // 우측 돔 벽면 워시
+      [0,     14.0, 22.0, 0xf2dfc4,  55, 36],   // 후면 발코니 은은한 웜 워시
+    ].forEach(([lx, ly, lz, col, inten, dist]) => {
+      const pl = new THREE.PointLight(col, inten, dist, 1.35);
+      pl.position.set(lx, ly, lz);
+      g.add(pl);
+      this.sphereLights.push({ l: pl, base: inten });
+    });
 
     g.visible = !!this.pal.sphere;
     this.scene.add(g);
@@ -3098,7 +3198,7 @@ export class Theater {
       if (this.sphereSubMesh) this.sphereSubMesh.visible = hasSub && ok;
       if (ok && this.vtex) {
         const ar = v.videoWidth / v.videoHeight;
-        const domeAr = 1.68;
+        const domeAr = 1.52;
         if (ar > domeAr) {
           const rx = domeAr / ar;
           this.vtex.repeat.set(rx, 1);
@@ -3273,10 +3373,10 @@ export class Theater {
     if (this.zone === "lounge") return;
     const eye = this.me.seat >= 0 ? SEATS[this.me.seat].y + EYE_SEAT : groundY(this.me.z, this.me.x) + EYE_STAND;
     if (this.pal && this.pal.sphere) {
-      const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = this.screen.y - eye;
+      const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = (this.screen.y - 1.2) - eye;
       const yaw = Math.atan2(-dx, -dz);
-      const pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.35, 0.65);
-      this.focusAnim = { yaw, pitch, fov: 78, t: 0, dur: soft ? 0.9 : 0.6, y0: this.me.yaw, p0: this.me.pitch, f0: this.camera.fov };
+      const pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.25, 0.72);
+      this.focusAnim = { yaw, pitch, fov: 84, t: 0, dur: soft ? 0.9 : 0.6, y0: this.me.yaw, p0: this.me.pitch, f0: this.camera.fov };
       return;
     }
     const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = this.screen.y - eye;
@@ -3302,6 +3402,7 @@ export class Theater {
     this.hemi.intensity = 0.62 * on + 0.06 * d;
     this.dirLight.intensity = 0.42 * on + 0.03 * d;
     this.sconceLights.forEach((l) => { l.intensity = 42 * on; });
+    if (this.sphereLights) this.sphereLights.forEach((sl) => { sl.l.intensity = sl.base * (on + 0.12 * d); });
     this.glow.intensity = 175 * on + 130 * d;
     if (this.glowL) this.glowL.intensity = 75 * on + 55 * d;
     if (this.glowR) this.glowR.intensity = 75 * on + 55 * d;
