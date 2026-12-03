@@ -1635,6 +1635,10 @@ export class Theater {
     this.subPlane.visible = false;
     this.subPlane.renderOrder = 20;
     scene.add(this.subPlane);
+    if (this.sphereSubMesh && this.sphereSubMesh.material) {
+      this.sphereSubMesh.material.map = this.subTex;
+      this.sphereSubMesh.material.needsUpdate = true;
+    }
     this._subState = { key: "", lines: [], size: 24 };
 
     this.screenBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000 }));
@@ -2348,18 +2352,18 @@ export class Theater {
         y + localY * Math.cos(tilt) - localZ * Math.sin(tilt),
         z + localY * Math.sin(tilt) + localZ * Math.cos(tilt),
       );
+      const subW = isSphere ? w * 0.72 : w;
       this.subPlane.rotation.set(tilt, 0, 0);
-      this.subPlane.scale.set(isSphere ? w * 0.72 : w, stripH, 1);
-      const wantH = Math.max(360, Math.round(2048 * (stripH / w)));
+      this.subPlane.scale.set(subW, stripH, 1);
+      const useCurvedSub = isSphere && !!(this.sphereScreen && this.sphereScreen.visible);
+      const wantH = useCurvedSub ? 500 : Math.max(360, Math.round(2048 * (stripH / subW)));
       if (this.subCanvas.height !== wantH) {
-        this.subCanvas.height = wantH;
+        this._rebuildSubTexture(wantH);
+      } else if (this._subState && this._subState.lines && this._subState.lines.length) {
         this._subState.key = "";
-        if (this._subState.lines && this._subState.lines.length) {
-          this.setSubtitles(this._subState.lines, { size: this._subState.size });
-        }
+        this.setSubtitles(this._subState.lines, { size: this._subState.size });
       }
       const hasSub = !!(this._subState && this._subState.lines && this._subState.lines.length);
-      const useCurvedSub = isSphere && !!(this.sphereScreen && this.sphereScreen.visible);
       this.subPlane.visible = hasSub && !useCurvedSub;
       if (this.sphereSubMesh) this.sphereSubMesh.visible = hasSub && useCurvedSub;
     }
@@ -3329,6 +3333,36 @@ export class Theater {
     this._fitVideoScreen();
   }
 
+  /** WebGL2 불변 텍스처(texStorage2D) 제약 대응: 자막 캔버스 높이가 바뀔 때 CanvasTexture 를 안전하게 재생성합니다. */
+  _rebuildSubTexture(wantH) {
+    if (!this.subCanvas || !this.subPlane) return;
+    const prevLines = (this._subState && this._subState.lines) ? this._subState.lines.slice() : [];
+    const prevSize = (this._subState && this._subState.size) || 24;
+    this.subCanvas.height = wantH;
+    this.subCtx = this.subCanvas.getContext("2d");
+
+    const oldTex = this.subTex;
+    const nextTex = new THREE.CanvasTexture(this.subCanvas);
+    nextTex.colorSpace = THREE.SRGBColorSpace;
+    nextTex.minFilter = THREE.LinearFilter;
+    nextTex.magFilter = THREE.LinearFilter;
+    nextTex.generateMipmaps = false;
+    this.subTex = nextTex;
+
+    this.subPlane.material.map = nextTex;
+    this.subPlane.material.needsUpdate = true;
+    if (this.sphereSubMesh && this.sphereSubMesh.material) {
+      this.sphereSubMesh.material.map = nextTex;
+      this.sphereSubMesh.material.needsUpdate = true;
+    }
+    if (oldTex) oldTex.dispose();
+
+    this._subState = { key: "", lines: [], size: prevSize };
+    if (prevLines.length) {
+      this.setSubtitles(prevLines, { size: prevSize });
+    }
+  }
+
   /** 3D 스크린 하단에 영화관 영사기처럼 자막을 직접 투사합니다 (유튜브 · 로컬 파일 · 스트리밍 공통). */
   setSubtitles(lines, { size = 24 } = {}) {
     if (!this.subPlane || !this.subCtx) return;
@@ -3487,6 +3521,8 @@ export class Theater {
       this.hole.visible = !ok;
       this.cssObj.visible = !ok;
       const hasSub = !!(this._subState && this._subState.lines && this._subState.lines.length);
+      const wantH = ok ? 500 : Math.max(360, Math.round(2048 * ((this.screen.h * 0.30) / (this.screen.w * 0.72))));
+      if (this.subCanvas && this.subCanvas.height !== wantH) this._rebuildSubTexture(wantH);
       if (this.subPlane) this.subPlane.visible = hasSub && !ok;
       if (this.sphereSubMesh) this.sphereSubMesh.visible = hasSub && ok;
       if (ok && this.vtex) {
@@ -3506,6 +3542,9 @@ export class Theater {
     }
 
     if (this.sphereScreen) this.sphereScreen.visible = false;
+    const hasSubFlat = !!(this._subState && this._subState.lines && this._subState.lines.length);
+    if (this.sphereSubMesh) this.sphereSubMesh.visible = false;
+    if (this.subPlane) this.subPlane.visible = hasSubFlat;
     this.hole.visible = true;
     this.cssObj.visible = true;
     if (this.vtex) {
@@ -4191,6 +4230,7 @@ export class Theater {
     if (this.sconceWashTex) this.sconceWashTex.dispose();
     if (this.beamTex) this.beamTex.dispose();
     if (this.downlightTex) this.downlightTex.dispose();
+    if (this.subTex) this.subTex.dispose();
     if (this.loungePosterTexs) this.loungePosterTexs.forEach((t) => { try { t.dispose(); } catch (_) {} });
     this.renderer.dispose();
   }
