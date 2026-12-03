@@ -221,7 +221,7 @@ export class VoiceChat extends Emitter {
 
   /** 현재 구역 갱신 (상영관 ↔ 라운지 이동 시에도 보이스·마이크 유지) */
   setZone(z) {
-    const next = (z === "lounge" || z === "gallery") ? z : "theater";
+    const next = z === "lounge" ? "lounge" : "theater";
     this.zone = next;
     if (next === "theater") {
       // 상영관에서는 발표·대화 목소리가 모든 좌석에서 또렷하게 들리도록 원음량 복원

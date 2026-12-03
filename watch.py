@@ -117,7 +117,6 @@ class Room:
         self.media_v = 0
         self.deck = None
         self.swarm = set()
-        self.gallery = []
         self.lounge_music = None
         self.lounge_music_v = 0
         self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
@@ -244,7 +243,6 @@ def _snapshot(room):
         "members": [m.public(room) for m in room.members.values()],
         "media": room.media,
         "swarm": sorted(room.swarm),
-        "gallery": list(room.gallery),
         "lounge_music": dict(room.lounge_music) if room.lounge_music else None,
         "play": {"playing": room.play["playing"], "pos": room.play["pos"],
                  "ref": room.play["ref"], "rate": room.play["rate"]},
@@ -1158,79 +1156,6 @@ def watch_poster(tmdb_id):
     return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
 
 
-
-
-_MOVIE_META_CACHE = {}   # tmdb_id -> (ts, dict)
-_MOVIE_META_TTL = 86400
-
-
-@bp.route("/api/watch/movie/<int:tmdb_id>", methods=["GET"])
-def watch_movie_meta(tmdb_id):
-    """3D 아카이브 갤러리 액자용 영화 메타데이터(제목·연도·감독·러닝타임·줄거리·예고편) 24시간 캐시."""
-    if tmdb_id <= 0 or tmdb_id > 10_000_000:
-        return _err("invalid id", 400)
-    now = _now()
-    hit = _MOVIE_META_CACHE.get(tmdb_id)
-    if hit and now - hit[0] < _MOVIE_META_TTL:
-        return jsonify({"ok": True, **hit[1]})
-
-    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
-    if not key:
-        return _err("TMDB key missing", 503)
-    headers = {"User-Agent": _YT_UA}
-    params = {"language": "ko-KR", "append_to_response": "credits,videos"}
-    if len(key) > 80 or key.startswith("eyJ"):
-        headers["Authorization"] = "Bearer " + key
-    else:
-        params["api_key"] = key
-
-    try:
-        r = requests.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=5.0)
-        if not r.ok:
-            return _err("not found", 404)
-        d = r.json() or {}
-    except Exception:
-        return _err("upstream error", 502)
-
-    crew = (d.get("credits") or {}).get("crew") or []
-    dirs = [c.get("name") for c in crew if c.get("job") == "Director" and c.get("name")]
-    vids = (d.get("videos") or {}).get("results") or []
-    trailer = ""
-    for v in vids:
-        if v.get("site") == "YouTube" and v.get("type") in ("Trailer", "Teaser") and v.get("key"):
-            trailer = str(v["key"])
-            break
-    if not trailer:
-        try:
-            vp = {"language": "en-US"}
-            if "api_key" in params:
-                vp["api_key"] = params["api_key"]
-            vr = requests.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}/videos", params=vp, headers=headers, timeout=3.5)
-            if vr.ok:
-                for v in (vr.json() or {}).get("results") or []:
-                    if v.get("site") == "YouTube" and v.get("type") in ("Trailer", "Teaser") and v.get("key"):
-                        trailer = str(v["key"])
-                        break
-        except Exception:
-            pass
-
-    meta = {
-        "tmdbId": tmdb_id,
-        "title": str(d.get("title") or d.get("original_title") or "")[:100],
-        "en": str(d.get("original_title") or "")[:100],
-        "year": str(d.get("release_date") or "")[:4],
-        "runtime": int(d.get("runtime") or 0),
-        "dir": ", ".join(dirs[:2])[:80],
-        "overview": str(d.get("overview") or "")[:500],
-        "trailer": trailer[:20],
-    }
-    if len(_MOVIE_META_CACHE) >= 300:
-        oldest = min(_MOVIE_META_CACHE.items(), key=lambda kv: kv[1][0])[0]
-        _MOVIE_META_CACHE.pop(oldest, None)
-    _MOVIE_META_CACHE[tmdb_id] = (now, meta)
-    return jsonify({"ok": True, **meta})
-
-
 @bp.route("/api/watch/ice", methods=["GET"])
 def ice_servers():
     """WebRTC 연결에 쓸 STUN/TURN 서버 목록.
@@ -1391,9 +1316,9 @@ def _a_move(room, m, b):
     if not _allow(m, "move", 8, 12):
         return jsonify({"ok": True, "skipped": True})
     if m.seat < 0:
-        m.x = _num(b.get("x"), -22, 52, m.x)
+        m.x = _num(b.get("x"), -22, 22, m.x)
         m.z = _num(b.get("z"), -24, 54, m.z)
-        m.zone = "gallery" if (m.z > 28.8 and m.x > 19.6) else ("lounge" if m.z > 28.8 else "theater")
+        m.zone = "lounge" if m.z > 28.8 else "theater"
     m.ry = _num(b.get("ry"), -7, 7, m.ry)
     m.hp = _num(b.get("hp"), -1.5, 1.5, m.hp)
     _broadcast(room, "move", {"uid": m.uid, "x": round(m.x, 2), "z": round(m.z, 2),
@@ -1414,7 +1339,7 @@ def _a_jump(room, m, b):
 def _a_voice(room, m, b):
     if not _allow(m, "voice", 4, 12):
         return jsonify({"ok": True, "skipped": True})
-    if "zone" in b and b.get("zone") in ("theater", "lounge", "gallery"):
+    if "zone" in b and b.get("zone") in ("theater", "lounge"):
         m.zone = b["zone"]
     if "mic" in b:
         m.mic = bool(b.get("mic"))
@@ -1934,44 +1859,6 @@ def _a_swarm(room, m, b):
     return jsonify({"ok": True, "peers": peers})
 
 
-
-
-def _a_gallery(room, m, b):
-    """방장이 자신의 인생 영화 목록을 3D 아카이브 갤러리 복도 액자에 전시합니다."""
-    if not _allow(m, "gallery", 2, 6):
-        return jsonify({"ok": True})
-    if room.host_mid and m.mid != room.host_mid:
-        return jsonify({"ok": True, "ignored": True})
-    raw = b.get("films")
-    if not isinstance(raw, list):
-        return _err("films 배열이 필요합니다")
-    cleaned = []
-    for it in raw[:12]:
-        if not isinstance(it, dict):
-            continue
-        tid = int(_num(it.get("tmdbId"), 1, 10_000_000, 0))
-        if not tid:
-            continue
-        sc = it.get("score")
-        score = round(_num(sc, 0, 5, 0), 1) if sc is not None else 0
-        cleaned.append({
-            "tmdbId": tid,
-            "title": _clean(it.get("title"), 80),
-            "en": _clean(it.get("en"), 80),
-            "year": _clean(it.get("year"), 8),
-            "dir": _clean(it.get("dir"), 60),
-            "runtime": int(_num(it.get("runtime"), 0, 999, 0)),
-            "score": score,
-            "comment": _clean(it.get("comment"), 400),
-            "overview": _clean(it.get("overview"), 450),
-            "trailer": _clean(it.get("trailer"), 20),
-            "owner": _clean(it.get("owner") or m.name, 24),
-        })
-    room.gallery = cleaned
-    _broadcast(room, "gallery", {"films": cleaned, "by": m.uid})
-    return jsonify({"ok": True, "count": len(cleaned)})
-
-
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -1983,7 +1870,7 @@ ACTIONS = {
     "ended": _a_ended,
     "sub": _a_sub, "subclear": _a_subclear, "suboffset": _a_suboffset,
     "settings": _a_settings, "kick": _a_kick, "transfer": _a_transfer, "seatall": _a_seatall,
-    "rtc": _a_rtc, "source": _a_source, "swarm": _a_swarm, "gallery": _a_gallery, "close": _a_close,
+    "rtc": _a_rtc, "source": _a_source, "swarm": _a_swarm, "close": _a_close,
     "slide": _a_slide, "slide_meta": _a_slide_meta,
     "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
 }

@@ -21,13 +21,7 @@ export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
 const LOUNGE = { xMin: -19.6, xMax: 19.6, zMin: 28.8, zMax: 54.0, h: 9.2 };
-const GALLERY = { xMin: 20.1, xMax: 52.0, zMin: 33.0, zMax: 49.0, h: 6.4 };
-const GALLERY_DOOR = { z: 41.0, halfW: 2.1, h: 4.3 };
-const GALLERY_ISLANDS = [
-  { x: 30.2, z: 41.0, w: 6.0, d: 1.55 },
-  { x: 42.2, z: 41.0, w: 6.0, d: 1.55 },
-];
-const BOUNDS = { x0: -19.0, x1: 51.1, z0: -21.5, z1: 53.2 };
+const BOUNDS = { x0: -19.0, x1: 19.0, z0: -21.5, z1: 53.2 };
 const DOOR_XS = [-8.5, 8.5];
 const DOOR_HALF_W = 1.65;
 const DOOR_H = 3.8;
@@ -1107,10 +1101,6 @@ export class Theater {
     this.occupied = new Map();
     this.hoverSeat = -1;
     this.hoverLp = false;
-    this.hoverGallery = -1;
-    this.gallerySlots = [];
-    this.galleryMeshes = [];
-    this.galleryPosterTexs = [];
     this.lpPlaying = false;
     this.lpMeshes = [];
     this.lpPos = { x: 3.2, z: 52.2 };
@@ -1185,7 +1175,6 @@ export class Theater {
     this.tex = buildThemeTextures(this.pal, this.maxAniso);
     this._build();
     this._buildCafeLounge();
-    this._buildArchiveGallery();
     this._applyScreenLayout();
     this._forceDimSync = true;
     this._applyDim(0.016);
@@ -1886,46 +1875,22 @@ export class Theater {
       }
     }, { w: 1024, h: 512, repeat: [1, 1], color: true, aniso });
 
-    // 3. 오른쪽 벽: 비 오는 밤 스카이라인 통유리 창문 + 중앙(z=41.0) 'ARCHIVE GALLERY' 오픈 포털
-    const gDoorZ0 = GALLERY_DOOR.z - GALLERY_DOOR.halfW;
-    const gDoorZ1 = GALLERY_DOOR.z + GALLERY_DOOR.halfW;
-    const winSegs = [
-      { z0: zStart + 0.2, z1: gDoorZ0 - 0.15 },
-      { z0: gDoorZ1 + 0.15, z1: zEnd - 0.2 },
-    ];
-    for (const seg of winSegs) {
-      const sw = seg.z1 - seg.z0;
-      const sz = (seg.z0 + seg.z1) / 2;
-      const nv = new THREE.Mesh(
-        new THREE.PlaneGeometry(sw, LOUNGE.h - 1.6),
-        new THREE.MeshBasicMaterial({ map: nightCityTex }),
-      );
-      nv.position.set(LOUNGE.xMax - 0.04, fy + LOUNGE.h / 2 + 0.3, sz);
-      nv.rotation.y = -Math.PI / 2;
-      scene.add(nv);
-      slab(0.22, 1.15, sw + 0.2, LOUNGE.xMax - 0.12, fy + 0.575, sz, walnutDarkMat);
-      for (const my of [fy + 1.15, fy + 3.8, fy + 6.5, ceilY - 0.2]) {
-        slab(0.18, 0.12, sw + 0.2, LOUNGE.xMax - 0.14, my, sz, blackIronMat);
-      }
-      const subCnt = 4;
-      for (let i = 0; i <= subCnt; i++) {
-        const mz = seg.z0 + i * (sw / subCnt);
-        slab(0.18, LOUNGE.h, 0.14, LOUNGE.xMax - 0.14, fy + LOUNGE.h / 2, mz, blackIronMat);
-      }
+    const nightView = new THREE.Mesh(
+      new THREE.PlaneGeometry(ld - 0.6, LOUNGE.h - 1.6),
+      new THREE.MeshBasicMaterial({ map: nightCityTex }),
+    );
+    nightView.position.set(LOUNGE.xMax - 0.04, fy + LOUNGE.h / 2 + 0.3, midZ);
+    nightView.rotation.y = -Math.PI / 2;
+    scene.add(nightView);
+    slab(0.22, 1.15, ld, LOUNGE.xMax - 0.12, fy + 0.575, midZ, walnutDarkMat);
+    const mCnt = 10;
+    for (let i = 0; i <= mCnt; i++) {
+      const mz = zStart + 0.3 + i * ((ld - 0.6) / mCnt);
+      slab(0.18, LOUNGE.h, 0.14, LOUNGE.xMax - 0.14, fy + LOUNGE.h / 2, mz, blackIronMat);
     }
-    const gUpperH = LOUNGE.h - GALLERY_DOOR.h;
-    slab(0.50, gUpperH, GALLERY_DOOR.halfW * 2 + 0.5, LOUNGE.xMax + 0.25, fy + GALLERY_DOOR.h + gUpperH / 2, GALLERY_DOOR.z, brickMat);
-    slab(0.56, GALLERY_DOOR.h, 0.22, LOUNGE.xMax + 0.22, fy + GALLERY_DOOR.h / 2, gDoorZ0 - 0.08, walnutDarkMat);
-    slab(0.56, GALLERY_DOOR.h, 0.22, LOUNGE.xMax + 0.22, fy + GALLERY_DOOR.h / 2, gDoorZ1 + 0.08, walnutDarkMat);
-    slab(0.56, 0.20, GALLERY_DOOR.halfW * 2 + 0.38, LOUNGE.xMax + 0.22, fy + GALLERY_DOOR.h + 0.08, GALLERY_DOOR.z, walnutDarkMat);
-    slab(0.58, 0.05, GALLERY_DOOR.halfW * 2 + 0.42, LOUNGE.xMax + 0.22, fy + GALLERY_DOOR.h + 0.20, GALLERY_DOOR.z, brassMat);
-    slab(0.62, 0.35, GALLERY_DOOR.halfW * 2 + 0.4, LOUNGE.xMax + 0.25, fy - 0.175, GALLERY_DOOR.z, walnutDarkMat);
-    const galSignIn = makeSignPlane("ARCHIVE GALLERY", "MY FAVORITE FILMS", {
-      w: 3.4, h: 0.78, bg: "#14110d", fg: "#f4ead9", accent: "#c8a05c",
-    });
-    galSignIn.position.set(LOUNGE.xMax - 0.08, fy + GALLERY_DOOR.h + 0.76, GALLERY_DOOR.z);
-    galSignIn.rotation.y = -Math.PI / 2;
-    scene.add(galSignIn);
+    for (const my of [fy + 1.15, fy + 3.8, fy + 6.5, ceilY - 0.2]) {
+      slab(0.18, 0.12, ld, LOUNGE.xMax - 0.14, my, midZ, blackIronMat);
+    }
 
     // 4. 훈제 월넛 기둥 4개 + 브라스 링 + 글로우 벽등
     const sconceBarGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.62, 10);
@@ -2328,392 +2293,6 @@ export class Theater {
     const jazzStageLight = new THREE.PointLight(0xff9b3d, 42, 22, 1.5);
     jazzStageLight.position.set(0.0, fy + 4.4, 50.2);
     scene.add(jazzBarLight, jazzBackbarLight, jazzCenterLight, jazzWindowLight, jazzStageLight);
-  }
-
-
-  /* ── 호암미술관 영감 3D 내 인생 영화 아카이브 갤러리 복도 (x = 20.1..52.0, z = 33.0..49.0) ── */
-  _buildArchiveGallery() {
-    const { scene } = this;
-    const fy = LOUNGE_FLOOR_Y;
-    const G = GALLERY;
-    const gw = G.xMax - G.xMin;
-    const gd = G.zMax - G.zMin;
-    const midX = (G.xMin + G.xMax) / 2;
-    const midZ = (G.zMin + G.zMax) / 2;
-    const ceilY = fy + G.h;
-    const aniso = this.maxAniso;
-    const P = "/watchroom/textures/gallery/";
-
-    const oakFloorMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(P + "oak_floor_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
-      normalMap: loadPbrTex(P + "oak_floor_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: loadPbrTex(P + "oak_floor_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.62, metalness: 0.03, envMapIntensity: 0.45,
-    });
-    const oakWallMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(P + "oak_wall_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
-      normalMap: loadPbrTex(P + "oak_wall_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.52, 0.52),
-      roughnessMap: loadPbrTex(P + "oak_wall_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.68, metalness: 0.03, envMapIntensity: 0.36,
-    });
-    const oakCeilMat = new THREE.MeshStandardMaterial({
-      color: 0xd6c4b0,
-      map: loadPbrTex(P + "oak_wall_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
-      normalMap: loadPbrTex(P + "oak_wall_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: loadPbrTex(P + "oak_wall_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.76, metalness: 0.02, envMapIntensity: 0.25,
-    });
-    const oakTrimMat = new THREE.MeshStandardMaterial({
-      color: 0x7b5d42, roughness: 0.64, metalness: 0.05, envMapIntensity: 0.38,
-    });
-    const graniteMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(P + "granite_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
-      normalMap: loadPbrTex(P + "granite_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: loadPbrTex(P + "granite_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.84, metalness: 0.04, envMapIntensity: 0.32,
-    });
-    const graniteCylMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(P + "granite_albedo.jpg", { repeat: [2, 2], color: true, aniso }),
-      normalMap: loadPbrTex(P + "granite_normal.jpg", { repeat: [2, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: loadPbrTex(P + "granite_rough.jpg", { repeat: [2, 2], color: false, aniso }),
-      roughness: 0.84, metalness: 0.04, envMapIntensity: 0.32,
-    });
-    const frameDarkMat = new THREE.MeshStandardMaterial({
-      color: 0x221b15, roughness: 0.42, metalness: 0.35, envMapIntensity: 0.72,
-    });
-    const matBoardMat = new THREE.MeshStandardMaterial({
-      color: 0xf0ebe2, roughness: 0.90, metalness: 0.0,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xc9a062, roughness: 0.28, metalness: 0.84, envMapIntensity: 1.1,
-    });
-    const coveLedMat = new THREE.MeshBasicMaterial({ color: 0xfff0d4, fog: false });
-    const recessDarkMat = new THREE.MeshBasicMaterial({ color: 0x120e0a });
-
-    const gSlab = (w, h, d, x, y, z, m, tile = 3.2) => {
-      const geo = (m === oakFloorMat || m === oakWallMat || m === oakCeilMat || m === graniteMat)
-        ? makeWorldBoxGeo(w, h, d, tile, tile)
-        : new THREE.BoxGeometry(w, h, d);
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(x, y, z);
-      if (m === oakFloorMat || m === oakWallMat || m === graniteMat) mesh.receiveShadow = true;
-      scene.add(mesh);
-      return mesh;
-    };
-
-    // 2. 오크 마루 바닥 & 우물형 오크 천장 + 연속 리니어 LED 코브 조명
-    gSlab(gw + 0.8, 0.35, gd + 0.8, midX, fy - 0.175, midZ, oakFloorMat, 3.0);
-    gSlab(gw + 1.0, 0.36, gd + 1.0, midX, ceilY + 0.18, midZ, oakTrimMat);
-
-    const bayXs = [23.3, 29.7, 36.1, 42.5, 48.9];
-    for (const bx of bayXs) {
-      gSlab(5.45, 0.22, gd - 1.15, bx, ceilY - 0.18, midZ, oakCeilMat, 4.0);
-    }
-    for (const lx of [20.4, 26.5, 32.9, 39.3, 45.7, 51.7]) {
-      gSlab(0.18, 0.04, gd - 0.5, lx, ceilY - 0.04, midZ, coveLedMat);
-    }
-    gSlab(gw - 0.3, 0.05, 0.16, midX, ceilY - 0.06, G.zMin + 0.12, coveLedMat);
-    gSlab(gw - 0.3, 0.05, 0.16, midX, ceilY - 0.06, G.zMax - 0.12, coveLedMat);
-
-    const dlGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12);
-    for (let dx = 22.0; dx <= 50.0; dx += 2.8) {
-      for (const dz of [G.zMin + 0.72, G.zMax - 0.72]) {
-        const dl = new THREE.Mesh(dlGeo, recessDarkMat);
-        dl.position.set(dx, ceilY - 0.29, dz);
-        scene.add(dl);
-      }
-    }
-
-    // 3. 오크 벽체 & 수직 건축 필라스터 몰딩
-    gSlab(gw + 0.8, G.h, 0.45, midX, fy + G.h / 2, G.zMin - 0.225, oakWallMat, 3.6);
-    gSlab(gw + 0.8, G.h, 0.45, midX, fy + G.h / 2, G.zMax + 0.225, oakWallMat, 3.6);
-    gSlab(0.45, G.h, gd + 0.8, G.xMax + 0.225, fy + G.h / 2, midZ, oakWallMat, 3.6);
-
-    const dZ0 = GALLERY_DOOR.z - GALLERY_DOOR.halfW;
-    const dZ1 = GALLERY_DOOR.z + GALLERY_DOOR.halfW;
-    const wNorthD = dZ0 - G.zMin;
-    const wSouthD = G.zMax - dZ1;
-    gSlab(0.45, G.h, wNorthD + 0.2, G.xMin - 0.225, fy + G.h / 2, G.zMin + wNorthD / 2, oakWallMat, 3.6);
-    gSlab(0.45, G.h, wSouthD + 0.2, G.xMin - 0.225, fy + G.h / 2, dZ1 + wSouthD / 2, oakWallMat, 3.6);
-    const wTopH = G.h - GALLERY_DOOR.h;
-    gSlab(0.45, wTopH, GALLERY_DOOR.halfW * 2 + 0.2, G.xMin - 0.225, fy + GALLERY_DOOR.h + wTopH / 2, GALLERY_DOOR.z, oakWallMat, 3.6);
-
-    const galExitSign = makeSignPlane("LOUNGE", "THEATER & LP BAR", {
-      w: 2.8, h: 0.68, bg: "#221a12", fg: "#f5ebd8", accent: "#c8a05c",
-    });
-    galExitSign.position.set(G.xMin + 0.04, fy + GALLERY_DOOR.h + 0.72, GALLERY_DOOR.z);
-    galExitSign.rotation.y = Math.PI / 2;
-    scene.add(galExitSign);
-
-    for (const px of [21.8, 27.0, 32.2, 37.4, 42.6, 47.8, 51.6]) {
-      gSlab(0.22, G.h - 0.2, 0.14, px, fy + G.h / 2 - 0.1, G.zMin + 0.07, oakTrimMat);
-      gSlab(0.22, G.h - 0.2, 0.14, px, fy + G.h / 2 - 0.1, G.zMax - 0.07, oakTrimMat);
-    }
-    for (const pz of [35.4, 41.0, 46.6]) {
-      gSlab(0.14, G.h - 0.2, 0.22, G.xMax - 0.07, fy + G.h / 2 - 0.1, pz, oakTrimMat);
-    }
-    const endSign = makeSignPlane("FILM ARCHIVE", "CURATED MASTERPIECES", {
-      w: 2.6, h: 0.74, bg: "#241b12", fg: "#f6ecd8", accent: "#c9a062",
-    });
-    endSign.position.set(G.xMax - 0.06, fy + 4.95, midZ);
-    endSign.rotation.y = -Math.PI / 2;
-    scene.add(endSign);
-
-    // 4. 중앙 화강석 모놀리식 디스플레이 아일랜드 2기 (둥근 석재 기둥 + 하부 간접 LED)
-    for (const isl of GALLERY_ISLANDS) {
-      gSlab(isl.w, 0.16, isl.d, isl.x, fy + 1.06, isl.z, graniteMat, 2.0);
-      gSlab(isl.w - 0.5, 0.56, isl.d - 0.28, isl.x, fy + 0.70, isl.z, graniteMat, 2.0);
-      gSlab(isl.w - 0.8, 0.42, isl.d - 0.42, isl.x, fy + 0.21, isl.z, oakTrimMat);
-      gSlab(isl.w - 1.1, 0.04, 0.05, isl.x, fy + 0.42, isl.z - (isl.d - 0.28) / 2 - 0.01, coveLedMat);
-      gSlab(isl.w - 1.1, 0.04, 0.05, isl.x, fy + 0.42, isl.z + (isl.d - 0.28) / 2 + 0.01, coveLedMat);
-      const cylGeo = new THREE.CylinderGeometry(0.24, 0.24, 1.06, 18);
-      for (const ox of [-isl.w / 2 + 0.26, -isl.w / 2 + 0.72, 0, isl.w / 2 - 0.72, isl.w / 2 - 0.26]) {
-        for (const oz of [-isl.d / 2 + 0.26, isl.d / 2 - 0.26]) {
-          const c = new THREE.Mesh(cylGeo, graniteCylMat);
-          c.position.set(isl.x + ox, fy + 0.53, isl.z + oz);
-          c.castShadow = true;
-          c.receiveShadow = true;
-          scene.add(c);
-        }
-      }
-    }
-
-    // 5. 진입부 좌·우 슬림 오크 전시 선반 + 아트북 오브제
-    const bookColors = [0x1c1c20, 0x6e2522, 0x273545, 0xd8d0c0, 0x3b3228];
-    for (const sz of [G.zMin + 2.6, G.zMax - 2.6]) {
-      for (const sy of [1.25, 2.05]) {
-        gSlab(0.32, 0.05, 3.2, G.xMin + 0.16, fy + sy, sz, oakTrimMat);
-        gSlab(0.03, 0.025, 3.0, G.xMin + 0.04, fy + sy + 0.04, sz, coveLedMat);
-        for (let bi = 0; bi < 5; bi++) {
-          const bk = new THREE.Mesh(
-            new THREE.BoxGeometry(0.05, 0.36, 0.26),
-            new THREE.MeshStandardMaterial({ color: bookColors[bi % bookColors.length], roughness: 0.55 }),
-          );
-          bk.position.set(G.xMin + 0.18, fy + sy + 0.20, sz - 1.1 + bi * 0.55);
-          bk.rotation.z = -0.14;
-          scene.add(bk);
-        }
-      }
-    }
-
-    // 6. 미술관 벽면 스포트라이트 원추형 빛 워시
-    const spotWashTex = makeCanvasTex(256, (g, W, H) => {
-      const grd = g.createRadialGradient(W * 0.5, H * 0.18, 6, W * 0.5, H * 0.48, H * 0.54);
-      grd.addColorStop(0.0, "rgba(255,244,220,0.68)");
-      grd.addColorStop(0.32, "rgba(255,232,196,0.34)");
-      grd.addColorStop(0.70, "rgba(255,218,170,0.08)");
-      grd.addColorStop(1.0, "rgba(255,210,160,0)");
-      g.fillStyle = grd;
-      g.beginPath();
-      g.moveTo(W * 0.42, 0);
-      g.lineTo(W * 0.58, 0);
-      g.quadraticCurveTo(W * 0.94, H * 0.48, W * 0.98, H);
-      g.lineTo(W * 0.02, H);
-      g.quadraticCurveTo(W * 0.06, H * 0.48, W * 0.42, 0);
-      g.closePath();
-      g.fill();
-    }, { w: 256, h: 512, repeat: [1, 1], color: true, aniso });
-    this.gallerySpotTex = spotWashTex;
-    const spotWashMat = new THREE.MeshBasicMaterial({
-      map: spotWashTex, transparent: true, opacity: 0.58,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-    });
-
-    // 7. 12개 전시 액자 슬롯 (북벽 5개 + 남벽 5개 + 동벽 히어로 2개)
-    const slotDefs = [
-      { x: 24.4, z: G.zMin + 0.08, ry: 0 },
-      { x: 29.6, z: G.zMin + 0.08, ry: 0 },
-      { x: 34.8, z: G.zMin + 0.08, ry: 0 },
-      { x: 40.0, z: G.zMin + 0.08, ry: 0 },
-      { x: 45.2, z: G.zMin + 0.08, ry: 0 },
-      { x: 24.4, z: G.zMax - 0.08, ry: Math.PI },
-      { x: 29.6, z: G.zMax - 0.08, ry: Math.PI },
-      { x: 34.8, z: G.zMax - 0.08, ry: Math.PI },
-      { x: 40.0, z: G.zMax - 0.08, ry: Math.PI },
-      { x: 45.2, z: G.zMax - 0.08, ry: Math.PI },
-      { x: G.xMax - 0.08, z: 38.2, ry: -Math.PI / 2 },
-      { x: G.xMax - 0.08, z: 43.8, ry: -Math.PI / 2 },
-    ];
-
-    this.gallerySlots = [];
-    this.galleryMeshes = [];
-    const spotGeo = new THREE.PlaneGeometry(4.2, 5.4);
-    const frameOuterGeo = new THREE.BoxGeometry(2.14, 3.06, 0.08);
-    const matGeo = new THREE.PlaneGeometry(2.02, 2.94);
-    const artGeo = new THREE.PlaneGeometry(1.76, 2.64);
-    const plaqueGeo = new THREE.PlaneGeometry(1.76, 0.42);
-
-    slotDefs.forEach((def, idx) => {
-      const grp = new THREE.Group();
-      grp.position.set(def.x, fy + 2.68, def.z);
-      grp.rotation.y = def.ry;
-
-      const wash = new THREE.Mesh(spotGeo, spotWashMat);
-      wash.position.set(0, 0.72, -0.02);
-      grp.add(wash);
-
-      const frame = new THREE.Mesh(frameOuterGeo, frameDarkMat);
-      frame.position.z = 0.04;
-      const matBoard = new THREE.Mesh(matGeo, matBoardMat);
-      matBoard.position.z = 0.083;
-
-      const artMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.24,
-        metalness: 0.04,
-        envMapIntensity: 0.75,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.22,
-      });
-      const artMesh = new THREE.Mesh(artGeo, artMat);
-      artMesh.position.z = 0.088;
-      artMesh.userData.galleryIndex = idx;
-
-      const plaqueCanvas = document.createElement("canvas");
-      plaqueCanvas.width = 512;
-      plaqueCanvas.height = 128;
-      const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
-      plaqueTex.colorSpace = THREE.SRGBColorSpace;
-      plaqueTex.anisotropy = aniso;
-      const plaqueMesh = new THREE.Mesh(
-        plaqueGeo,
-        new THREE.MeshBasicMaterial({ map: plaqueTex, fog: false }),
-      );
-      plaqueMesh.position.set(0, -1.86, 0.02);
-      plaqueMesh.userData.galleryIndex = idx;
-
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.03, 0.06), brassMat);
-      rail.position.set(0, -2.18, 0.03);
-
-      grp.add(frame, matBoard, artMesh, plaqueMesh, rail);
-      scene.add(grp);
-
-      this.gallerySlots.push({
-        idx, x: def.x, z: def.z, ry: def.ry,
-        artMat, artMesh, plaqueCanvas, plaqueTex,
-        film: null, loadedTmdbId: 0, tex: null,
-      });
-      this.galleryMeshes.push(artMesh, plaqueMesh);
-    });
-
-    // 8. 따뜻한 호암미술관 건축 워시 조명
-    const galLights = [
-      [25.5, fy + 5.6, midZ, 0xffdfb0, 56, 22],
-      [33.5, fy + 5.6, midZ, 0xffdfb0, 58, 22],
-      [41.5, fy + 5.6, midZ, 0xffdfb0, 58, 22],
-      [48.5, fy + 5.6, midZ, 0xffdfb0, 54, 22],
-    ];
-    for (const [lx, ly, lz, col, inten, dist] of galLights) {
-      const pl = new THREE.PointLight(col, inten, dist, 1.55);
-      pl.position.set(lx, ly, lz);
-      scene.add(pl);
-    }
-
-    this.setGalleryFilms([
-      { tmdbId: 238, title: "대부", year: "1972", dir: "프랜시스 포드 코폴라", score: 5.0 },
-      { tmdbId: 155, title: "다크 나이트", year: "2008", dir: "크리스토퍼 놀란", score: 5.0 },
-      { tmdbId: 843, title: "화양연화", year: "2000", dir: "왕가위", score: 5.0 },
-      { tmdbId: 62,  title: "2001 스페이스 오디세이", year: "1968", dir: "스탠리 큐브릭", score: 5.0 },
-      { tmdbId: 496243, title: "기생충", year: "2019", dir: "봉준호", score: 5.0 },
-      { tmdbId: 11216, title: "시네마 천국", year: "1988", dir: "주세페 토르나토레", score: 5.0 },
-      { tmdbId: 1398, title: "잠입자", year: "1979", dir: "안드레이 타르코프스키", score: 5.0 },
-      { tmdbId: 426, title: "현기증", year: "1958", dir: "알프레드 히치콕", score: 5.0 },
-      { tmdbId: 670, title: "올드보이", year: "2003", dir: "박찬욱", score: 4.5 },
-      { tmdbId: 11104, title: "중경삼림", year: "1994", dir: "왕가위", score: 4.5 },
-      { tmdbId: 1018, title: "멀홀랜드 드라이브", year: "2001", dir: "데이비드 린치", score: 4.5 },
-      { tmdbId: 129, title: "센과 치히로의 행방불명", year: "2001", dir: "미야자키 하야오", score: 4.5 },
-    ]);
-  }
-
-  /** 3D 아카이브 갤러리의 12개 액자를 사용자(또는 방장)의 인생 영화 목록으로 갱신합니다. */
-  setGalleryFilms(films) {
-    if (!this.gallerySlots || !this.gallerySlots.length) return;
-    const list = Array.isArray(films) ? films : [];
-    const loader = new THREE.TextureLoader();
-    const aniso = this.maxAniso;
-
-    const drawPlaque = (slot, f) => {
-      const cv = slot.plaqueCanvas;
-      const g = cv.getContext("2d");
-      const W = cv.width, H = cv.height;
-      g.fillStyle = "#1c150f";
-      g.fillRect(0, 0, W, H);
-      g.strokeStyle = "rgba(201,160,98,0.45)";
-      g.lineWidth = 3;
-      g.strokeRect(4, 4, W - 8, H - 8);
-      if (!f) {
-        g.fillStyle = "#8a7a68";
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.font = '600 22px "Noto Sans KR", sans-serif';
-        g.fillText("ARCHIVE SLOT", W / 2, H / 2);
-      } else {
-        const title = String(f.title || f.en || ("TMDB #" + f.tmdbId));
-        const starTxt = f.score ? ("★ " + Number(f.score).toFixed(1)) : "";
-        const sub = [f.year, f.dir, starTxt].filter(Boolean).join(" · ");
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillStyle = "#f6efe4";
-        g.font = '700 30px "Noto Sans KR", "Archivo", sans-serif';
-        const shortT = title.length > 18 ? title.slice(0, 17) + "…" : title;
-        g.fillText(shortT, W / 2, H * 0.38);
-        g.fillStyle = "#d4af74";
-        g.font = '600 21px "Noto Sans KR", "Archivo", sans-serif';
-        const shortS = sub.length > 32 ? sub.slice(0, 31) + "…" : sub;
-        g.fillText(shortS, W / 2, H * 0.74);
-      }
-      slot.plaqueTex.needsUpdate = true;
-    };
-
-    const makeFallbackPoster = (f) => makeCanvasTex(256, (g, W, H) => {
-      const gr = g.createLinearGradient(0, 0, 0, H);
-      gr.addColorStop(0, "#241c15"); gr.addColorStop(1, "#120e0a");
-      g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      g.strokeStyle = "rgba(201,160,98,0.35)"; g.lineWidth = 2;
-      g.strokeRect(14, 14, W - 28, H - 28);
-      g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillStyle = "#f2e8da";
-      g.font = '700 22px "Noto Sans KR", sans-serif';
-      const t = (f && (f.title || f.en)) || "FILM ARCHIVE";
-      g.fillText(t.slice(0, 14), W / 2, H * 0.48);
-    }, { w: 256, h: 384, repeat: [1, 1], color: true, aniso });
-
-    this.gallerySlots.forEach((slot, i) => {
-      const f = list[i] || null;
-      slot.film = f;
-      drawPlaque(slot, f);
-      const tid = f && f.tmdbId ? Number(f.tmdbId) : 0;
-      if (!tid) return;
-      if (slot.loadedTmdbId === tid) return;
-      slot.loadedTmdbId = tid;
-
-      const fb = makeFallbackPoster(f);
-      if (slot.tex) { try { slot.tex.dispose(); } catch (_) {} }
-      slot.tex = fb;
-      slot.artMat.map = fb;
-      slot.artMat.emissiveMap = fb;
-      slot.artMat.needsUpdate = true;
-
-      loader.load(`/api/watch/poster/${tid}`, (tex) => {
-        if (slot.loadedTmdbId !== tid) { tex.dispose(); return; }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = aniso;
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.needsUpdate = true;
-        if (slot.tex) { try { slot.tex.dispose(); } catch (_) {} }
-        slot.tex = tex;
-        slot.artMat.map = tex;
-        slot.artMat.emissiveMap = tex;
-        slot.artMat.emissiveIntensity = 0.24;
-        slot.artMat.needsUpdate = true;
-      });
-    });
   }
 
   _paintCafeChairs() {
@@ -4043,9 +3622,7 @@ export class Theater {
 
   /* ── 나 자신 & 구역 이동 (상영관 ↔ 카페 라운지) ── */
   _syncZone() {
-    const next = this.me.z > ROOM.zMax
-      ? (this.me.x > LOUNGE.xMax ? "gallery" : "lounge")
-      : "theater";
+    const next = this.me.z > ROOM.zMax ? "lounge" : "theater";
     if (next !== this.zone) {
       this.zone = next;
       this.emit("zone", next);
@@ -4073,13 +3650,6 @@ export class Theater {
   goToTheater() {
     this.focusAnim = null;
     this.setMe(0, 26.2, 0);
-    this.lastSent.at = 0;
-    return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
-  }
-
-  goToGallery() {
-    this.focusAnim = null;
-    this.setMe(22.4, GALLERY_DOOR.z, -Math.PI / 2);
     this.lastSent.at = 0;
     return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
   }
@@ -4347,10 +3917,7 @@ export class Theater {
       if (!this.drag || this.drag.id !== e.pointerId) return;
       const d = this.drag; this.drag = null;
       if (d.moved < 8) {
-        const gIdx = this.zone === "gallery" ? this.pickGalleryPoster(e.clientX, e.clientY) : -1;
-        if (gIdx >= 0 && this.gallerySlots[gIdx] && this.gallerySlots[gIdx].film) {
-          this.emit("galleryclick", { index: gIdx, film: this.gallerySlots[gIdx].film });
-        } else if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) {
+        if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) {
           this.emit("lpclick");
         } else {
           this.emit("click", this.pickSeat(e.clientX, e.clientY));
@@ -4459,42 +4026,16 @@ export class Theater {
     if (this.lpGlowLight) this.lpGlowLight.intensity = on ? 9.5 : 0;
   }
 
-  pickGalleryPoster(cx, cy) {
-    if (!this.galleryMeshes || !this.galleryMeshes.length) return -1;
-    const rect = this.o.canvas.getBoundingClientRect();
-    this.ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(this.ndc, this.camera);
-    const hits = this.raycaster.intersectObjects(this.galleryMeshes, false);
-    if (hits.length > 0 && hits[0].distance < 22) {
-      const idx = hits[0].object.userData.galleryIndex;
-      if (Number.isInteger(idx)) return idx;
-    }
-    return -1;
-  }
-
-  nearestGalleryPoster(maxDist = 4.6) {
-    if (this.zone !== "gallery" || !this.gallerySlots) return null;
-    let best = null, bd = maxDist;
-    for (const s of this.gallerySlots) {
-      if (!s.film) continue;
-      const d = Math.hypot(s.x - this.me.x, s.z - this.me.z);
-      if (d < bd) { bd = d; best = s; }
-    }
-    return best;
-  }
-
   _hover(cx, cy) {
-    const gIdx = this.zone === "gallery" ? this.pickGalleryPoster(cx, cy) : -1;
-    const onLp = gIdx < 0 && this.zone === "lounge" && this.pickLpBar(cx, cy);
-    const s = (gIdx >= 0 || onLp) ? -1 : this.pickSeat(cx, cy);
+    const onLp = this.zone === "lounge" && this.pickLpBar(cx, cy);
+    const s = onLp ? -1 : this.pickSeat(cx, cy);
     const next = s >= 0 && !this.occupied.has(s) && s !== this.mySeat ? s : -1;
-    if (next !== this.hoverSeat || onLp !== this.hoverLp || gIdx !== this.hoverGallery) {
+    if (next !== this.hoverSeat || onLp !== this.hoverLp) {
       this.hoverSeat = next;
       this.hoverLp = onLp;
-      this.hoverGallery = gIdx;
       this._paintSeats();
-      this.o.canvas.style.cursor = (gIdx >= 0 || onLp || next >= 0) ? "pointer" : "";
-      this.emit("hover", gIdx >= 0 ? (-100 - gIdx) : (onLp ? -2 : next));
+      this.o.canvas.style.cursor = (onLp || next >= 0) ? "pointer" : "";
+      this.emit("hover", onLp ? -2 : next);
     }
   }
 
@@ -4570,7 +4111,6 @@ export class Theater {
         }
 
         if (nz < ROOM.zMax) {
-          nx = clamp(nx, BOUNDS.x0, 19.0);
           // 상영관 좌석 충돌 (현재 상영관의 동적 좌석 피치 기준 인근 3줄 검사)
           const sp = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
           const approxRow = Math.round((nz - rowBaseZ(sp, 0)) / sp.rowPitch);
@@ -4613,32 +4153,6 @@ export class Theater {
           }
           // 뒤쪽 재즈 스테이지 단 충돌
           if (nz > 49.2 && Math.abs(nx) < 6.1) nz = 49.2;
-
-          // 라운지 ↔ 아카이브 갤러리 경계벽(x = 19.85, z = 41.0 ± 1.85 포털만 개방)
-          const portalWallX = LOUNGE.xMax + 0.25;
-          const inGalDoor = Math.abs(nz - GALLERY_DOOR.z) < (GALLERY_DOOR.halfW - 0.32);
-          if (!inGalDoor && Math.abs(nx - portalWallX) < 0.65) {
-            nx = me.x <= portalWallX ? portalWallX - 0.65 : portalWallX + 0.65;
-          }
-
-          // 아카이브 갤러리 내부 벽면 & 중앙 화강석 아일랜드 2기 충돌
-          if (nx > portalWallX) {
-            nz = clamp(nz, GALLERY.zMin + 0.72, GALLERY.zMax - 0.72);
-            nx = clamp(nx, portalWallX + 0.25, GALLERY.xMax - 0.75);
-            for (const isl of GALLERY_ISLANDS) {
-              const iMinX = isl.x - isl.w / 2 - 0.38, iMaxX = isl.x + isl.w / 2 + 0.38;
-              const iMinZ = isl.z - isl.d / 2 - 0.38, iMaxZ = isl.z + isl.d / 2 + 0.38;
-              if (nx > iMinX && nx < iMaxX && nz > iMinZ && nz < iMaxZ) {
-                const dL = Math.abs(nx - iMinX), dR = Math.abs(iMaxX - nx);
-                const dT = Math.abs(nz - iMinZ), dB = Math.abs(iMaxZ - nz);
-                const m = Math.min(dL, dR, dT, dB);
-                if (m === dL) nx = iMinX;
-                else if (m === dR) nx = iMaxX;
-                else if (m === dT) nz = iMinZ;
-                else nz = iMaxZ;
-              }
-            }
-          }
         }
 
         me.x = nx; me.z = nz;
@@ -4717,8 +4231,6 @@ export class Theater {
     if (this.beamTex) this.beamTex.dispose();
     if (this.downlightTex) this.downlightTex.dispose();
     if (this.subTex) this.subTex.dispose();
-    if (this.gallerySpotTex) this.gallerySpotTex.dispose();
-    if (this.gallerySlots) this.gallerySlots.forEach((s) => { if (s.tex) s.tex.dispose(); if (s.plaqueTex) s.plaqueTex.dispose(); });
     if (this.loungePosterTexs) this.loungePosterTexs.forEach((t) => { try { t.dispose(); } catch (_) {} });
     this.renderer.dispose();
   }
