@@ -10251,7 +10251,7 @@ window.addEventListener("message", function (e) {
     background: #EFEFEF; border-color: #DADADA; color: #373737;
   }
   html[data-mode="light"] .warnbtn { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
-  .ostage{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-items:start}
+  .ostage{display:block}
   .oside{position:sticky;top:12px}
   #oinfo{padding:13px;border-radius:6px;background:var(--panel);border:1px solid var(--edge)}
   #oinfo .op{width:100%;max-width:130px;border-radius:3px;display:block;margin:0 0 10px}
@@ -11150,16 +11150,14 @@ window.addEventListener("message", function (e) {
       }
       return '<p class="thin">' + outsideCache.note + '</p>' +
         '<div class="ostage"><div class="olist">' +
-        outsideCache.list.map(function(x){
-          return '<div class="orow">' +
+        outsideCache.list.map(function(x, idx){
+          return '<div class="orow" data-oidx="'+idx+'" style="cursor:pointer">' +
             (x.poster ? '<img src="'+x.poster+'" alt="">' : '<span class="noimg"></span>') +
-            '<span class="om"><b>'+filmLink(x.ko, "data-tm", x.tmdbId)+'</b>' +
+            '<span class="om"><b>'+x.ko+'</b>' +
             '<span class="oy">'+(x.year||"—")+' · 대중 ★'+x.pub.toFixed(1)+
               (x.why.length ? ' · <em>'+x.why.join(" · ")+'</em>' : "") + '</span></span>' +
             '<button class="obtn" data-add="'+x.tmdbId+'">담기</button></div>';
-        }).join("") + "</div>" +
-        '<div class="oside"><div id="oinfo"><div class="oempty">' +
-          "작품을 누르면<br>여기에 정보가 나옵니다</div></div></div></div>" +
+        }).join("") + "</div></div>" +
         '<button class="chipbtn" id="findout" style="margin-top:10px">다시 찾기</button>';
     }
     return '<button class="chipbtn" id="findout">내 취향으로 찾기</button>';
@@ -11171,45 +11169,36 @@ window.addEventListener("message", function (e) {
   function bindOutsideHover(){
     var host = document.querySelector(".olist");
     if (!host) return;
-    var t = null, cur = null;
     host.addEventListener("click", function(e){
       if (e.target.closest && e.target.closest("[data-add]")) return;
       var row = e.target.closest && e.target.closest(".orow");
-      if (!row) return;
-      var btn = row.querySelector("[data-add]");
-      if (!btn) return;
-      clearTimeout(t);
-      cur = btn.dataset.add;
-      Array.prototype.forEach.call(host.querySelectorAll(".orow"), function(r){
-        r.classList.toggle("on", r === row);
-      });
-      showOutside(parseInt(cur, 10));
+      if (!row || !outsideCache || !outsideCache.list) return;
+      var idx = parseInt(row.getAttribute("data-oidx"), 10);
+      var item = outsideCache.list[idx];
+      if (!item) return;
+      showOutside(item);
     });
   }
 
-  function showOutside(tmdbId){
-    var box = document.getElementById("oinfo");
-    if (!box) return;
-    box.innerHTML = '<div class="oempty">불러오는 중…</div>';
-    APP.preview(tmdbId).then(function(d){
-      box.innerHTML =
-        (d.poster ? '<img class="op" src="' + d.poster + '" alt="">' : "") +
-        "<h3>" + d.ko + "</h3>" +
-        '<p class="ometa">' + [d.en, d.year, d.runtime && (d.runtime + "분"), d.genres,
-          d.imdb && ("TMDB ★ " + d.imdb)].filter(Boolean).join(" · ") + "</p>" +
-        (d.overview ? '<p class="oov">' + d.overview.slice(0,240) +
-          (d.overview.length > 240 ? "…" : "") + "</p>" : "") +
-        (d.crew.length ? '<table class="ocrew">' + d.crew.map(function(c){
-          return crewRow(c); }).join("") + "</table>" : "") +
-        (d.cast.length ? '<p class="ometa">출연 · ' +
-          d.cast.map(function(c){ return castLink(c); }).join(", ") + "</p>" : "") +
-        (d.stills.length ? '<div class="osts">' + d.stills.map(function(u){
-          return '<i style="background-image:url('+u+')"></i>'; }).join("") + "</div>" : "") +
-        (d.trailer ? '<a class="otr" href="https://www.youtube.com/watch?v=' + d.trailer +
-          '" target="_blank" rel="noopener">예고편 보기</a>' : "");
-    }).catch(function(e){
-      box.innerHTML = '<div class="oempty">' + e.message + "</div>";
-    });
+  function showOutside(x){
+    if (!x) return;
+    var tid = typeof x === "object" ? x.tmdbId : parseInt(x, 10);
+    var payload = typeof x === "object" ? {
+      kind: "tmdb",
+      id: null,
+      tmdbId: tid || 0,
+      title: x.ko || "",
+      year: x.year ? String(x.year) : "",
+      poster: x.poster ? String(x.poster).replace("/w185/", "/w342/") : "",
+      badge: (x.why && x.why.length) ? x.why.join(" · ") : "내 취향 추천"
+    } : { kind: "tmdb", id: null, tmdbId: tid || 0, title: "" };
+    if (typeof APP.openDetail === "function") {
+      APP.openDetail(payload);
+    } else if (window.parent && typeof window.parent.__openMovieDetail === "function") {
+      window.parent.__openMovieDetail(payload);
+    } else if (tid && typeof APP.openRecord === "function") {
+      APP.openRecord(tid);
+    }
   }
 
   function bindOutside(R){
@@ -11269,7 +11258,7 @@ window.addEventListener("message", function (e) {
             });
           }
           say(f.ko + " 을 서재에 담았습니다.");
-        }).catch(function(){ btn.disabled = false; btn.textContent = "실패"; });
+        }).catch(function(){ btn.disabled = false; btn.textContent = "담기"; });
       });
     });
   }
@@ -14045,10 +14034,10 @@ window.addEventListener("message", function (e) {
   .head h2{font-size:18px;font-weight:700;margin:0}
   .head span{font-size:12px;color:var(--dim)}
 
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;
     list-style:none;padding:0;margin:0}
-  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr)} }
-  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,1fr);gap:14px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,1fr);gap:14px 10px} }
 
   .it .cov{position:relative;width:100%;aspect-ratio:27/40;border-radius:3px;
     overflow:hidden;background:#1C1C1C;border:0;padding:0;cursor:pointer;display:block;
@@ -14103,7 +14092,7 @@ window.addEventListener("message", function (e) {
 
   /* ── 오른쪽 정보 칸 ──
      포스터를 훑으면서 옆에서 바로 확인하게 합니다. 좁은 화면에서는 아래로 내려갑니다. */
-  .stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+  .stage{display:block}
   .stage > .side{transition:transform .12s linear}
   .side .info{margin:0;flex-direction:column}
   .side .info img.p{width:100%;max-width:150px}
@@ -14656,11 +14645,8 @@ window.addEventListener("message", function (e) {
 
   <div class="head"><h2 id="title"></h2><span id="cnt"></span></div>
   <div class="stage">
-    <div>
-      <ul class="grid" id="grid"></ul>
-      <button class="more" id="more" hidden>더 보기</button>
-    </div>
-    <div class="side"><div id="detail"><div class="empty">포스터를 누르면<br>여기에 정보가 나옵니다</div></div></div>
+    <ul class="grid" id="grid"></ul>
+    <button class="more" id="more" hidden>더 보기</button>
   </div>
 
   <p aria-live="polite" class="sr" id="live"></p>
@@ -14713,7 +14699,7 @@ window.addEventListener("message", function (e) {
   }
 
   function reset() {
-    page = 1; rows = []; $("detail").innerHTML = "";
+    page = 1; rows = [];
     renderPicker();
     $("title").textContent = year + "년 " + month + "월";
     $("grid").innerHTML = '<li class="empty" style="grid-column:1/-1">불러오는 중…</li>';
@@ -14811,42 +14797,23 @@ window.addEventListener("message", function (e) {
   }
 
   function showInfo(r) {
-    var box = $("detail");
-    box.innerHTML = '<div class="info"><span class="load">' + r.ko + " 정보를 불러오는 중…</span></div>";
-
-    APP.preview(r.id).then(function (d) {
-      var got = owned(r.id);
-      box.innerHTML = '<div class="info">' +
-        (d.poster ? '<img class="p" src="' + d.poster + '" alt="">' : "") +
-        '<div class="txt"><h3>' + d.ko + "</h3>" +
-        '<p class="meta">' + [d.en, "한국 개봉 " + r.date, d.runtime && (d.runtime + "분"),
-          d.genres, d.imdb && ("TMDB ★ " + d.imdb)].filter(Boolean).join(" · ") + "</p>" +
-        (d.overview ? '<p class="ov">' + d.overview.slice(0, 220) +
-          (d.overview.length > 220 ? "…" : "") + "</p>" : "") +
-        (d.crew.length ? "<table>" + d.crew.map(function (c) {
-          return "<tr><th>" + c[0] + "</th><td>" + c[1] + "</td></tr>"; }).join("") + "</table>" : "") +
-        (d.cast.length ? '<p class="meta">출연 · ' +
-          d.cast.map(function (c) { return c[0]; }).join(", ") + "</p>" : "") +
-        (d.stills.length ? '<div class="sts">' + d.stills.map(function (u) {
-          return '<i style="background-image:url(' + u + ')"></i>'; }).join("") + "</div>" : "") +
-        '<div class="acts">' +
-        (d.trailer ? '<a href="https://www.youtube.com/watch?v=' + d.trailer +
-          '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
-        (got ? "<button disabled>담김</button>"
-             : '<button data-add="' + d.tmdbId + '">서재에 담기</button>') +
-        "</div></div></div>";
-
-      var ab = box.querySelector("[data-add]");
-      if (ab) ab.addEventListener("click", function () {
-        ab.disabled = true; ab.textContent = "…";
-        APP.addByTmdbId(d.tmdbId).then(function () {
-          ab.textContent = "담김"; render();
-          say(d.ko + " 을 담았습니다.");
-        }).catch(function () { ab.disabled = false; ab.textContent = "실패"; });
-      });
-    }).catch(function (e) {
-      box.innerHTML = '<div class="info"><span class="load">' + e.message + "</span></div>";
-    });
+    if (!r) return;
+    var payload = {
+      kind: "tmdb",
+      id: null,
+      tmdbId: r.id || 0,
+      title: r.ko || "",
+      year: String(r.date || "").slice(0, 4),
+      poster: r.poster || "",
+      badge: r.date ? ("한국 개봉 " + r.date) : (year + "년 " + month + "월 개봉")
+    };
+    if (typeof APP.openDetail === "function") {
+      APP.openDetail(payload);
+    } else if (window.parent && typeof window.parent.__openMovieDetail === "function") {
+      window.parent.__openMovieDetail(payload);
+    } else if (r.id && typeof APP.openRecord === "function") {
+      APP.openRecord(r.id);
+    }
   }
 
   $("more").addEventListener("click", function () { page++; load(); });
