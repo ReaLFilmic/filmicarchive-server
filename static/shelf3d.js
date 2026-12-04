@@ -370,8 +370,13 @@ function makeEmbossedLogoTexture(style, logoImg) {
   g.clearRect(0, 0, W, H);
 
   if (logoImg) {
-    const lw = style === "dvd" ? 168 : 152;
-    const lh = lw * (logoImg.naturalHeight / Math.max(1, logoImg.naturalWidth));
+    const natW = Math.max(1, logoImg.naturalWidth || logoImg.width || 1);
+    const natH = Math.max(1, logoImg.naturalHeight || logoImg.height || 1);
+    const maxW = style === "dvd" ? 236 : 210;
+    const maxH = H * 0.80;
+    const sc = Math.min(maxW / natW, maxH / natH);
+    const lw = natW * sc;
+    const lh = natH * sc;
     const lx = (W - lw) / 2;
     const ly = (H - lh) / 2;
 
@@ -1470,19 +1475,20 @@ class PhotorealShelf3D {
       let bezelGeo = null;
       if (winSpec) {
         bezelGeo = makeRecessedBezelGeo(
-          W, H, rTop, rBot,
-          winSpec.cx, winSpec.cy, winSpec.w, winSpec.h,
-          0.010, 0.008, 0.007
+          W - 0.008, H - 0.008, Math.max(0.02, rTop - 0.004), Math.max(0.016, rBot - 0.004),
+          winSpec.cx, winSpec.cy - 0.004, winSpec.w, winSpec.h,
+          0.008, 0.006, 0.005
         );
+        bezelGeo.translate(0, 0.004, 0);
       }
       return { W, H, D, outerGeo, coreGeo, bezelGeo, winSpec };
     };
 
-    // 블루레이: 상단 큰 라운드 + 실물 3D 리세스 포스터 창
-    const bluHeadH = 0.215;
-    const bluML = 0.064, bluMR = 0.040, bluMB = 0.042, bluMT = bluHeadH + 0.014;
+    // 블루레이: 일체형 라운드 실루엣 + 균형 잡힌 좌·우 테두리 + 실물 3D 리세스 포스터 창
+    const bluHeadH = 0.210;
+    const bluML = 0.046, bluMR = 0.040, bluMB = 0.040, bluMT = bluHeadH + 0.012;
     const bluW = 1.44, bluH = 1.82;
-    this.caseGeos.bluray = buildShellGeos(bluW, bluH, 0.158, 0.088, 0.040, 0.016, 0.013, {
+    this.caseGeos.bluray = buildShellGeos(bluW, bluH, 0.156, 0.082, 0.038, 0.015, 0.012, {
       headH: bluHeadH,
       w: bluW - bluML - bluMR,
       h: bluH - bluMT - bluMB,
@@ -1490,11 +1496,11 @@ class PhotorealShelf3D {
       cy: bluMB + (bluH - bluMT - bluMB) * 0.5,
     });
 
-    // DVD: Amaray 비율 + 얇고 단정한 3D 리세스 상단 바 + 포스터 창
-    const dvdHeadH = 0.178;
-    const dvdML = 0.058, dvdMR = 0.038, dvdMB = 0.038, dvdMT = dvdHeadH + 0.012;
+    // DVD: Amaray 비율 + 균형 잡힌 좌·우 테두리 + 단정한 3D 리세스 상단 바
+    const dvdHeadH = 0.175;
+    const dvdML = 0.044, dvdMR = 0.038, dvdMB = 0.038, dvdMT = dvdHeadH + 0.010;
     const dvdW = 1.44, dvdH = 1.98;
-    this.caseGeos.dvd = buildShellGeos(dvdW, dvdH, 0.168, 0.042, 0.034, 0.014, 0.011, {
+    this.caseGeos.dvd = buildShellGeos(dvdW, dvdH, 0.166, 0.038, 0.032, 0.013, 0.010, {
       headH: dvdHeadH,
       w: dvdW - dvdML - dvdMR,
       h: dvdH - dvdMT - dvdMB,
@@ -1807,47 +1813,36 @@ class PhotorealShelf3D {
 
     const g = new THREE.Group();
 
-    // 1. 내부 트레이 코어 (블루레이의 반투명 코발트 가장자리 깊이감 생성)
-    if (!isDvd) {
-      const core = new THREE.Mesh(coreGeo, isClear ? this.matClearInner : this.matBluInner);
+    // 1. 내부 트레이 코어 (클리어 케이스용)
+    if (isClear) {
+      const core = new THREE.Mesh(coreGeo, this.matClearInner);
       core.castShadow = true;
       core.receiveShadow = true;
       g.add(core);
     }
 
-    // 2. 메인 사출 본체 쉘
-    const shellMat = isDvd ? this.matDvdOuter : (isClear ? this.matClearOuter : this.matBluOuter);
+    // 2. 일체형 사출 본체 쉘 (좌측 돌출 원통 없이 하나의 매끈한 라운드 실루엣!)
+    const shellMat = isDvd ? this.matDvdOuter : (isClear ? this.matClearOuter : this.matBluSpineShell);
     const shell = new THREE.Mesh(outerGeo, shellMat);
     shell.castShadow = true;
     shell.receiveShadow = true;
     g.add(shell);
 
-    // 3. 블루레이·DVD 전용: 포스터 창이 실제로 오목하게 파인 3D 몰드 베젤 프레임 + 둥근 좌측 책등 롤오프
+    // 3. 블루레이·DVD 전용: 포스터 창이 오목하게 파인 3D 몰드 베젤 프레임 + 우측 엄지 홈
     if (!isClear && bezelGeo) {
       const bezel = new THREE.Mesh(bezelGeo, shellMat);
-      bezel.position.set(0, 0, frontZ - 0.006);
+      bezel.position.set(0, 0, frontZ - 0.004);
       bezel.castShadow = true;
       bezel.receiveShadow = true;
       g.add(bezel);
 
-      // 좌측 둥근 원통형 책등 롤오프 (평면 박스 옆에 붙던 2D 검은 띠 완전 제거!)
-      const rollR = D * 0.485;
-      const spineRoll = new THREE.Mesh(
-        new THREE.CylinderGeometry(rollR, rollR, H - 0.095, 16, 1, false, Math.PI, Math.PI),
-        isDvd ? this.matDvdOuter : this.matBluSpineShell
-      );
-      spineRoll.position.set(-W / 2 + 0.012, H / 2, 0);
-      spineRoll.castShadow = true;
-      spineRoll.receiveShadow = true;
-      g.add(spineRoll);
-
-      // 우측 클램쉘 개폐 틈 + 실물 엄지 열림 홈(Thumb notch)
+      // 우측 클램쉘 엄지 열림 홈(Thumb notch)
       const notch = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.048, 0.048, D * 0.55, 12),
+        new THREE.CylinderGeometry(0.046, 0.046, D * 0.52, 12),
         this.matSeam
       );
       notch.rotation.x = Math.PI / 2;
-      notch.scale.set(0.32, 1.0, 1.0);
+      notch.scale.set(0.28, 1.0, 1.0);
       notch.position.set(W / 2 + 0.001, H * 0.50, 0);
       g.add(notch);
     }
@@ -1856,7 +1851,7 @@ class PhotorealShelf3D {
     seam.position.set(W / 2 + 0.001, H / 2, 0);
     g.add(seam);
 
-    // 4. 상단 3D 몰드 배너 중앙의 순수 양각 은박 로고 (만화풍 2D 선/박스 없음!)
+    // 4. 상단 3D 몰드 배너 중앙의 순수 양각 은박 로고 (텍스처 4:1 비율과 정확히 일치 — 가로 늘어짐 0%!)
     let headerMat = null;
     if ((style === "bluray" || style === "dvd") && winSpec) {
       headerMat = new THREE.MeshPhysicalMaterial({
@@ -1870,9 +1865,10 @@ class PhotorealShelf3D {
         envMapIntensity: 0.55,
         depthWrite: false,
       });
-      const logoPlaneH = winSpec.headH * 0.88;
-      const hdrMesh = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.14, logoPlaneH), headerMat);
-      hdrMesh.position.set(0.010, H - winSpec.headH * 0.52 - 0.010, frontZ + 0.0135);
+      const logoPlaneH = winSpec.headH * 0.86;
+      const logoPlaneW = logoPlaneH * 4.0; // makeEmbossedLogoTexture(512x128)의 4:1 비율과 1:1 정합!
+      const hdrMesh = new THREE.Mesh(new THREE.PlaneGeometry(logoPlaneW, logoPlaneH), headerMat);
+      hdrMesh.position.set(0, H - winSpec.headH * 0.52 - 0.008, frontZ + 0.0115);
       g.add(hdrMesh);
     }
 
@@ -1944,7 +1940,7 @@ class PhotorealShelf3D {
     });
     const spineStrip = new THREE.Mesh(new THREE.PlaneGeometry(D - 0.042, H - 0.14), spineMat);
     spineStrip.rotation.y = -Math.PI / 2;
-    spineStrip.position.set(isClear ? (-W / 2 - 0.001) : (-W / 2 - D * 0.485 + 0.010), H / 2, 0);
+    spineStrip.position.set(-W / 2 - 0.001, H / 2, 0);
     g.add(spineStrip);
 
     // 7. 선반 접촉 AO 그림자 + 히트박스
