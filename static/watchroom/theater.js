@@ -4274,6 +4274,8 @@ export class Theater {
     }
     this._paintSeats();
     this._syncZone();
+    document.body.classList.add("is-seated");
+    if (this.o.joystick) this.o.joystick.classList.add("hide");
   }
 
   standLocal() {
@@ -4292,6 +4294,8 @@ export class Theater {
     this.me.x = nx; this.me.z = nz;
     this._paintSeats();
     this._syncZone();
+    document.body.classList.remove("is-seated");
+    if (this.o.joystick) this.o.joystick.classList.remove("hide");
     return { x: nx, z: nz };
   }
 
@@ -4581,19 +4585,42 @@ export class Theater {
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener("blur", () => this.keys.clear());
 
+    const activeTouches = new Map();
+    let pinchDist0 = 0, pinchFov0 = 72;
     cv.addEventListener("pointerdown", (e) => {
       if (this.fpsLook) return;
       if (e.pointerType === "touch" && this.joy.id === e.pointerId) return;
-      cv.setPointerCapture(e.pointerId);
-      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0 };
+      if (e.pointerType === "touch") {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size === 2) {
+          const pts = [...activeTouches.values()];
+          pinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+          pinchFov0 = this.camera.fov;
+          this.drag = null;
+          return;
+        }
+      }
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, ptype: e.pointerType };
     });
     cv.addEventListener("pointermove", (e) => {
       if (this.fpsLook) return;
+      if (e.pointerType === "touch" && activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size === 2 && pinchDist0 > 0) {
+          const pts = [...activeTouches.values()];
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+          this.camera.fov = clamp(pinchFov0 * (pinchDist0 / dist), 22, 92);
+          this.camera.updateProjectionMatrix();
+          this.focusAnim = null;
+          return;
+        }
+      }
       if (this.drag && this.drag.id === e.pointerId) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         this.drag.x = e.clientX; this.drag.y = e.clientY;
         this.drag.moved += Math.abs(dx) + Math.abs(dy);
-        const sens = (this.camera.fov / 72) * 0.0042;
+        const sens = (this.camera.fov / 72) * (e.pointerType === "touch" ? 0.0052 : 0.0042);
         this._look(-dx * sens, -dy * sens);
         this.focusAnim = null;
       } else if (e.pointerType === "mouse") {
@@ -4609,19 +4636,26 @@ export class Theater {
       this.focusAnim = null;
     });
     const up = (e) => {
+      if (e.pointerType === "touch") {
+        activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) pinchDist0 = 0;
+      }
       if (this.fpsLook) return;
       if (!this.drag || this.drag.id !== e.pointerId) return;
       const d = this.drag; this.drag = null;
-      if (d.moved < 8) {
+      if (d.moved < 10) {
+        if (document.body.classList.contains("ui-locked")) return;
         if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) {
           this.emit("lpclick");
         } else {
-          this.emit("click", this.pickSeat(e.clientX, e.clientY));
+          const hitSeat = this.pickSeat(e.clientX, e.clientY);
+          this.emit("click", hitSeat);
+          if (hitSeat < 0 && d.ptype === "touch") this.emit("tapblank");
         }
       }
     };
     cv.addEventListener("pointerup", up);
-    cv.addEventListener("pointercancel", () => { this.drag = null; });
+    cv.addEventListener("pointercancel", (e) => { activeTouches.delete(e.pointerId); pinchDist0 = 0; this.drag = null; });
     cv.addEventListener("dblclick", (e) => {
       e.preventDefault();
       this.focusAnim = null;
@@ -4655,18 +4689,31 @@ export class Theater {
     const j = this.o.joystick;
     if (j) {
       const knob = j.querySelector(".knob");
-      const R = 46;
       const set = (e) => {
         const r = j.getBoundingClientRect();
+        const R = Math.max(28, r.width * 0.40);
         let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
         const len = Math.hypot(dx, dy);
         if (len > R) { dx = dx / len * R; dy = dy / len * R; }
-        this.joy.x = dx / R; this.joy.y = dy / R;
+        const dead = 4;
+        this.joy.x = len < dead ? 0 : dx / R;
+        this.joy.y = len < dead ? 0 : dy / R;
         knob.style.transform = `translate(${dx}px, ${dy}px)`;
       };
-      j.addEventListener("pointerdown", (e) => { e.preventDefault(); j.setPointerCapture(e.pointerId); this.joy.id = e.pointerId; set(e); });
+      j.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        try { j.setPointerCapture(e.pointerId); } catch (_) {}
+        this.joy.id = e.pointerId;
+        document.body.classList.add("joy-active");
+        set(e);
+      });
       j.addEventListener("pointermove", (e) => { if (this.joy.id === e.pointerId) set(e); });
-      const end = (e) => { if (this.joy.id !== e.pointerId) return; this.joy.id = null; this.joy.x = this.joy.y = 0; knob.style.transform = ""; };
+      const end = (e) => {
+        if (this.joy.id !== e.pointerId) return;
+        this.joy.id = null; this.joy.x = this.joy.y = 0;
+        knob.style.transform = "";
+        document.body.classList.remove("joy-active");
+      };
       j.addEventListener("pointerup", end);
       j.addEventListener("pointercancel", end);
     }

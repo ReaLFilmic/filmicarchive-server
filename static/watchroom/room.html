@@ -10,7 +10,7 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/watchroom/room.css?v=115">
+<link rel="stylesheet" href="/watchroom/room.css?v=120">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
@@ -48,6 +48,7 @@
       <span id="roomMeta"></span>
     </div>
     <div class="rb-dock" role="toolbar" aria-label="상영관 메뉴">
+      <button id="btnMobChat" class="chip mob-only" title="채팅 열기/닫기" aria-pressed="false">채팅</button>
       <button id="btnPeople" class="chip" title="사람들 보기">인원 <span id="peopleCount">0</span></button>
       <button id="btnZone" class="chip" title="라운지 나가기 / 상영관 들어가기">라운지</button>
       <button id="btnVoice" class="chip" title="보이스 마이크 켜기/끄기 (V)">보이스</button>
@@ -208,9 +209,13 @@
     </div>
   </footer>
 
-  <div id="joy" aria-hidden="true"><div class="knob"></div></div>
-  <button id="btnStand" class="chip gold fade" hidden>일어나기 (E)</button>
-  <button id="btnUiUnlock" type="button" class="chip ui-unlock-btn" hidden title="화면 잠금 해제 (L 또는 ESC)">잠금 해제 (L)</button>
+  <div id="joy" class="fade" aria-hidden="true"><div class="knob"></div></div>
+  <div id="mobActs" class="mob-acts fade" aria-label="모바일 이동 조작">
+    <button id="btnMobSit" type="button" class="chip gold">앉기</button>
+    <button id="btnMobJump" type="button" class="chip">점프</button>
+  </div>
+  <button id="btnStand" class="chip gold fade" hidden>일어나기</button>
+  <button id="btnUiUnlock" type="button" class="chip ui-unlock-btn" hidden title="화면 잠금 해제 (L 또는 ESC)" aria-label="화면 잠금 해제"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></svg><span>잠금 해제</span></button>
 </div>
 
 <!-- 영상 · 자막 열기 -->
@@ -617,6 +622,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/room.js?v=115"></script>
+<script type="module" src="/watchroom/room.js?v=120"></script>
 </body>
 </html>

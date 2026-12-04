@@ -1350,3 +1350,280 @@ dialog .fr-dd{min-width:140px}
 @media (max-width:760px){
   .cc-pop{bottom:max(126px,calc(env(safe-area-inset-bottom) + 118px));left:50% !important}
 }
+
+
+/* ══ 모바일 조작 · 전체화면 · 화면 잠금 해제 전면 개선 (v120) ══ */
+.mob-only{display:none}
+.mob-acts{display:none}
+
+/* 잠금 해제 버튼: 우측 상단 안전영역 고정 + 모바일에서 항상 찾을 수 있게 반투명 노출, 아무 곳이나 탭하면 선명하게 */
+body.ui-locked #mobActs,
+body.ui-locked #ccPop{
+  opacity:0 !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
+.ui-unlock-btn{
+  position:fixed !important;
+  top:max(12px,env(safe-area-inset-top)) !important;
+  right:max(12px,env(safe-area-inset-right)) !important;
+  bottom:auto !important;
+  left:auto !important;
+  z-index:80 !important;
+  height:40px !important;
+  min-height:40px !important;
+  padding:0 15px !important;
+  border-radius:999px !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  font-size:13px !important;
+  font-weight:700 !important;
+  background:rgba(16,16,22,.88) !important;
+  border:1px solid rgba(255,255,255,.30) !important;
+  color:#ffffff !important;
+  box-shadow:0 8px 26px rgba(0,0,0,.62) !important;
+  backdrop-filter:blur(14px) !important;
+  -webkit-backdrop-filter:blur(14px) !important;
+  opacity:.24;
+  pointer-events:auto !important;
+  touch-action:manipulation !important;
+  transition:opacity .2s ease,transform .15s ease !important;
+}
+.ui-unlock-btn[hidden]{display:none !important}
+body.ui-locked .ui-unlock-btn:hover,
+body.ui-locked .ui-unlock-btn:focus-visible,
+body.ui-locked .ui-unlock-btn.peek{
+  opacity:1 !important;
+}
+@media (pointer:coarse),(max-width:900px){
+  body.ui-locked .ui-unlock-btn{opacity:.52}
+  body.ui-locked .ui-unlock-btn.peek{opacity:1 !important}
+}
+
+/* 전체화면 버튼 활성화 표시 */
+#btnFull.on{
+  background:var(--lamp) !important;
+  border-color:var(--lamp) !important;
+  color:#111111 !important;
+}
+
+/* 착석 중 / 전체화면 중 / 몰입 모드에서는 조이스틱 & 이동 패드 완전 숨김 (화면 섞임 원천 차단) */
+body.is-seated #joy,
+body.is-seated #mobActs,
+body.is-fullscreen #joy,
+body.is-fullscreen #mobActs,
+body.immersive #joy,
+body.immersive #mobActs,
+body.mob-chat-open #joy,
+body.mob-chat-open #mobActs{
+  display:none !important;
+  pointer-events:none !important;
+}
+
+/* 조이스틱 사용 중에는 fade-out 방지 */
+body.joy-active #joy,
+body.joy-active #mobActs{
+  opacity:1 !important;
+  pointer-events:auto !important;
+}
+
+/* 모바일 / 터치 기기 전용 조작 레이아웃 */
+@media (pointer:coarse),(max-width:760px){
+  .mob-only{display:inline-flex !important}
+  #btnMobChat.on{
+    background:var(--lamp) !important;
+    border-color:var(--lamp) !important;
+    color:#111111 !important;
+    font-weight:700 !important;
+  }
+
+  /* 상단 바: 2~3줄 꺾임 대신 1줄 가로 스크롤 글래스 독 */
+  #roomBar{
+    top:max(8px,env(safe-area-inset-top)) !important;
+    left:8px !important;
+    right:8px !important;
+    gap:6px !important;
+    flex-wrap:wrap !important;
+    align-items:center !important;
+  }
+  #roomBar .rt{
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    max-width:none !important;
+    padding:5px 11px !important;
+    border-radius:12px !important;
+  }
+  #roomBar .rt b{font-size:13.5px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #roomBar .rt span{font-size:11px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #roomBar > .ib{width:36px !important;height:36px !important;min-width:36px !important;min-height:36px !important}
+  .rb-dock{
+    order:3 !important;
+    flex:1 1 100% !important;
+    flex-wrap:nowrap !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+    padding:3px 4px !important;
+    gap:3px !important;
+    border-radius:13px !important;
+  }
+  .rb-dock::-webkit-scrollbar{display:none}
+  .rb-dock .chip{
+    flex:none !important;
+    white-space:nowrap !important;
+    height:32px !important;
+    min-height:32px !important;
+    padding:0 10px !important;
+    font-size:12px !important;
+  }
+
+  /* 모바일 채팅: 기본 접힘 -> 채팅 버튼으로 토글 (조이스틱/스크린 가림 제거) */
+  body:not(.mob-chat-open) #chat{
+    display:none !important;
+    pointer-events:none !important;
+  }
+  body.mob-chat-open #chat{
+    display:flex !important;
+    left:8px !important;
+    right:8px !important;
+    width:auto !important;
+    bottom:max(114px,calc(env(safe-area-inset-bottom) + 106px)) !important;
+    background:rgba(12,12,16,.84);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:14px;
+    padding:8px;
+    z-index:12;
+  }
+  body.mob-chat-open #chatLog{max-height:22vh !important}
+
+  /* 조이스틱: 서 있을 때만 좌측 하단 플레이어 바 바로 위에 깔끔 배치 */
+  #joy{
+    display:block;
+    left:max(16px,env(safe-area-inset-left)) !important;
+    bottom:max(120px,calc(env(safe-area-inset-bottom) + 112px)) !important;
+    width:96px !important;
+    height:96px !important;
+    background:rgba(16,16,22,.42) !important;
+    border:1.5px solid rgba(255,255,255,.22) !important;
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    box-shadow:0 8px 24px rgba(0,0,0,.42);
+    z-index:9;
+  }
+  #joy .knob{
+    width:42px !important;
+    height:42px !important;
+    margin:-21px 0 0 -21px !important;
+    background:rgba(255,255,255,.72) !important;
+    box-shadow:0 2px 10px rgba(0,0,0,.45);
+  }
+  #joy.hide{display:none !important}
+
+  /* 모바일 우측 이동 액션 패드 (앉기 · 점프) */
+  .mob-acts{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    position:absolute;
+    right:max(14px,env(safe-area-inset-right));
+    bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));
+    z-index:9;
+  }
+  .mob-acts .chip{
+    height:40px !important;
+    min-width:64px;
+    justify-content:center;
+    padding:0 14px !important;
+    border-radius:12px !important;
+    font-size:13px !important;
+    font-weight:700 !important;
+    box-shadow:0 6px 18px rgba(0,0,0,.42);
+  }
+
+  /* 일어나기 버튼: 착석 중 우측 하단 플레이어 위 */
+  #btnStand{
+    right:max(12px,env(safe-area-inset-right)) !important;
+    bottom:max(116px,calc(env(safe-area-inset-bottom) + 108px)) !important;
+    height:36px !important;
+    padding:0 14px !important;
+    font-size:12.5px !important;
+    z-index:9;
+  }
+
+  /* 모바일 하단 플레이어 컴팩트화 */
+  #player{
+    width:calc(100vw - 16px) !important;
+    max-width:calc(100vw - 16px) !important;
+    bottom:max(8px,env(safe-area-inset-bottom)) !important;
+    padding:6px 9px 7px !important;
+    border-radius:16px !important;
+    gap:4px !important;
+  }
+  .p-ctrl-row{gap:4px !important;flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none}
+  .p-ctrl-row::-webkit-scrollbar{display:none}
+  .p-left,.p-right{flex-wrap:nowrap !important;gap:4px !important}
+  #player .ib.icon-sq,#player .p-skip{width:34px !important;min-width:34px !important;height:34px !important}
+  #player .ib.big.icon-sq{width:38px !important;min-width:38px !important;height:38px !important}
+  #player .chip{height:32px !important;padding:0 9px !important;font-size:11.5px !important;white-space:nowrap !important}
+  #hint{display:none !important}
+  #subs{bottom:max(114px,calc(env(safe-area-inset-bottom) + 106px)) !important}
+  body.idle #subs,body.ui-locked #subs,body.is-fullscreen.idle #subs{bottom:max(18px,env(safe-area-inset-bottom)) !important}
+}
+
+/* ══ 모바일 가로모드 / 전체화면 초슬림 시네마 뷰 ══ */
+@media (max-height:520px){
+  #roomBar{
+    top:max(6px,env(safe-area-inset-top)) !important;
+    left:max(10px,env(safe-area-inset-left)) !important;
+    right:max(10px,env(safe-area-inset-right)) !important;
+    flex-wrap:nowrap !important;
+    gap:6px !important;
+  }
+  #roomBar .rt{
+    flex:0 1 180px !important;
+    padding:4px 10px !important;
+  }
+  #roomBar .rt span{display:none !important}
+  .rb-dock{
+    order:0 !important;
+    flex:1 1 auto !important;
+    flex-wrap:nowrap !important;
+    overflow-x:auto !important;
+    padding:2px 3px !important;
+  }
+  .rb-dock .chip{height:30px !important;min-height:30px !important;padding:0 9px !important;font-size:11.5px !important}
+  #roomBar > .ib{width:34px !important;height:34px !important;min-width:34px !important;min-height:34px !important}
+  #player{
+    width:min(760px,calc(100vw - 24px)) !important;
+    bottom:max(6px,env(safe-area-inset-bottom)) !important;
+    padding:5px 10px 6px !important;
+    border-radius:14px !important;
+    gap:3px !important;
+  }
+  #joy{
+    bottom:max(88px,calc(env(safe-area-inset-bottom) + 82px)) !important;
+    width:84px !important;
+    height:84px !important;
+  }
+  #joy .knob{width:36px !important;height:36px !important;margin:-18px 0 0 -18px !important}
+  .mob-acts{
+    flex-direction:row !important;
+    bottom:max(92px,calc(env(safe-area-inset-bottom) + 86px)) !important;
+  }
+  #btnStand{
+    bottom:max(88px,calc(env(safe-area-inset-bottom) + 82px)) !important;
+  }
+  body.mob-chat-open #chat{
+    bottom:max(86px,calc(env(safe-area-inset-bottom) + 80px)) !important;
+    width:min(340px,calc(100vw - 24px)) !important;
+    right:auto !important;
+  }
+  body.mob-chat-open #chatLog{max-height:28vh !important}
+}
+
+/* 전체화면 시네마 모드에서는 상단 제목 최소화 + 더 넓은 시야 */
+body.is-fullscreen #hint{display:none !important}

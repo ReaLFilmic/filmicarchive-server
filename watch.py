@@ -2514,3 +2514,10 @@ def room_page(code):
     resp = current_app.send_static_file("watchroom/room.html")
     resp.headers["Cache-Control"] = "no-cache"
     return resp
+
+
+@bp.route("/shop3d")
+def shop3d_page():
+    resp = current_app.send_static_file("watchroom/shop3d.html")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp

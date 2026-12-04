@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<title>3D 블루레이 가게 · FILM ARCHIVE</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=114">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": { "three": "/watchroom/vendor/three/build/three.module.js" } }
+</script>
+<style>
+  :root{
+    --bg:#0b0a09;
+    --glass:rgba(16,16,20,.78);
+    --glass-hi:rgba(24,24,30,.90);
+    --edge:rgba(255,255,255,.11);
+    --edge-hi:rgba(255,255,255,.24);
+    --paper:#F3F3F6;
+    --mut:#A0A0AC;
+    --dim:#70707C;
+    --gold:#F0BE62;
+    --bd:#3A82F6;
+    --ok:#62D18F;
+    --bad:#EB6F67;
+    --sans:"Archivo","Noto Sans KR",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--paper);
+    font-family:var(--sans);-webkit-font-smoothing:antialiased;user-select:none}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  button{font-family:var(--sans);cursor:pointer}
+
+  /* 상단 HUD 바 */
+  .topbar{position:fixed;top:12px;left:12px;right:12px;z-index:20;display:flex;align-items:center;
+    justify-content:space-between;gap:10px;pointer-events:none;flex-wrap:wrap}
+  .top-left,.top-right{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap}
+  .pill-btn{height:36px;padding:0 13px;border-radius:11px;border:1px solid var(--edge);
+    background:var(--glass);backdrop-filter:blur(14px);color:var(--paper);
+    font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;
+    white-space:nowrap;transition:border-color .15s,background .15s,transform .12s}
+  .pill-btn:hover{border-color:var(--edge-hi);background:var(--glass-hi)}
+  .pill-btn:active{transform:scale(.96)}
+  .brand-chip{height:36px;padding:0 14px;border-radius:11px;border:1px solid rgba(58,130,246,.32);
+    background:rgba(16,24,42,.78);backdrop-filter:blur(14px);display:inline-flex;align-items:center;gap:8px;
+    font-size:12.5px;font-weight:700;letter-spacing:.02em;color:#dbe9ff}
+  .brand-dot{width:8px;height:8px;border-radius:50%;background:#4e95ff;box-shadow:0 0 10px #4e95ff}
+
+  .stats{display:flex;align-items:center;gap:6px;padding:4px 10px;height:36px;border-radius:11px;
+    border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(14px);font-size:12px}
+  .stat{display:inline-flex;align-items:center;gap:4px;padding:0 6px;color:var(--mut);white-space:nowrap}
+  .stat b{color:var(--paper);font-weight:700}
+  .stat.gold b{color:var(--gold)}
+  .stat-sep{width:1px;height:14px;background:var(--edge)}
+
+  /* 손님 요청 카드 (상단 중앙) */
+  .order-wrap{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:18;
+    width:min(560px,calc(100vw - 24px));pointer-events:none;transition:opacity .25s,transform .25s}
+  .order-wrap.hidden{opacity:0;transform:translate(-50%,-10px)}
+  .order-card{pointer-events:auto;background:rgba(15,15,20,.86);backdrop-filter:blur(18px);
+    border:1px solid var(--edge-hi);border-radius:16px;padding:14px 16px;
+    box-shadow:0 18px 44px rgba(0,0,0,.55)}
+  .order-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .cust-id{display:flex;align-items:center;gap:9px;min-width:0}
+  .cust-ava{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:800;color:#fff;flex:none;border:1px solid rgba(255,255,255,.22)}
+  .cust-meta{min-width:0}
+  .cust-name{font-size:13px;font-weight:700;color:var(--paper);line-height:1.2}
+  .cust-role{font-size:11px;color:var(--mut)}
+  .order-acts{display:flex;align-items:center;gap:6px}
+  .hint-btn{height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(240,190,98,.35);
+    background:rgba(240,190,98,.12);color:var(--gold);font-size:11px;font-weight:700;white-space:nowrap}
+  .hint-btn:hover{background:rgba(240,190,98,.22)}
+  .order-quote{font-size:14.5px;font-weight:600;color:#fff;line-height:1.5;margin:0}
+  .order-hint{margin-top:7px;padding:6px 10px;border-radius:8px;background:rgba(240,190,98,.11);
+    border:1px solid rgba(240,190,98,.24);font-size:12px;color:#f6d591;display:none}
+  .order-hint.show{display:block}
+  .pat-track{margin-top:10px;height:4px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+  .pat-fill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#3A82F6,#F0BE62);transition:width .25s linear}
+  .pat-fill.low{background:#EB6F67}
+
+  /* 토스트 피드백 */
+  .toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.94);z-index:35;
+    padding:12px 20px;border-radius:14px;background:rgba(14,14,18,.92);backdrop-filter:blur(16px);
+    border:1px solid var(--edge-hi);font-size:14px;font-weight:700;text-align:center;
+    pointer-events:none;opacity:0;transition:opacity .22s,transform .22s;max-width:min(420px,calc(100vw - 32px));
+    box-shadow:0 18px 46px rgba(0,0,0,.6)}
+  .toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .toast.ok{border-color:rgba(98,209,143,.55);color:#bdf5d2}
+  .toast.bad{border-color:rgba(235,111,103,.55);color:#ffc5c0}
+  .toast small{display:block;margin-top:4px;font-size:12px;font-weight:500;color:var(--mut)}
+
+  /* 하단 좌측: 구역 빠른 이동 + 조작 안내 */
+  .nav-dock{position:fixed;left:12px;bottom:14px;z-index:20;display:flex;flex-direction:column;gap:8px;
+    max-width:calc(100vw - 24px)}
+  .warp-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .warp-btn{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);
+    background:var(--glass);backdrop-filter:blur(14px);color:var(--mut);font-size:12px;font-weight:600;
+    white-space:nowrap;transition:all .15s}
+  .warp-btn:hover{color:var(--paper);border-color:var(--edge-hi)}
+  .warp-btn.active{background:rgba(58,130,246,.22);border-color:rgba(96,165,250,.55);color:#fff}
+  .ctrl-tip{font-size:11px;color:rgba(255,255,255,.52);padding-left:2px;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+
+  /* 하단 우측: 손에 든 블루레이 케이스 인스펙터 */
+  .held-panel{position:fixed;right:14px;bottom:14px;z-index:22;width:min(340px,calc(100vw - 24px));
+    background:rgba(14,15,20,.90);backdrop-filter:blur(18px);border:1px solid rgba(90,154,255,.38);
+    border-radius:16px;padding:13px 14px;box-shadow:0 20px 50px rgba(0,0,0,.62);
+    transform:translateY(18px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+  .held-panel.show{transform:translateY(0);opacity:1;pointer-events:auto}
+  .held-top{display:flex;gap:12px;align-items:center}
+  .held-poster{width:54px;height:78px;border-radius:7px;object-fit:cover;flex:none;background:#1d2436;
+    border:1px solid rgba(58,130,246,.45);box-shadow:0 6px 16px rgba(0,0,0,.45)}
+  .held-info{min-width:0;flex:1}
+  .held-tag{font-size:10px;font-weight:800;letter-spacing:.08em;color:#7cb2ff;text-transform:uppercase;margin-bottom:2px}
+  .held-title{font-size:15px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .held-sub{font-size:12px;color:var(--mut);margin-top:2px}
+  .held-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .held-chip{font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08);color:#d2d2dc}
+  .held-acts{display:flex;gap:8px;margin-top:11px}
+  .btn-give{flex:1;height:38px;border:0;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#2563eb);
+    color:#fff;font-size:13px;font-weight:700;box-shadow:0 6px 18px rgba(37,99,235,.35);transition:filter .15s}
+  .btn-give:hover{filter:brightness(1.1)}
+  .btn-put{height:38px;padding:0 13px;border-radius:10px;border:1px solid var(--edge);
+    background:rgba(255,255,255,.06);color:var(--mut);font-size:12.5px;font-weight:600}
+  .btn-put:hover{color:#fff;border-color:var(--edge-hi)}
+
+  /* 크로스헤어 & 호버 라벨 */
+  .hover-tip{position:fixed;z-index:16;pointer-events:none;padding:6px 11px;border-radius:9px;
+    background:rgba(12,13,18,.88);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);
+    font-size:12px;color:#fff;white-space:nowrap;opacity:0;transform:translate(-50%,-130%);transition:opacity .12s}
+  .hover-tip.show{opacity:1}
+  .hover-tip span{color:var(--mut);margin-left:5px;font-size:11px}
+
+  /* 영업 시작 / 종료 오버레이 */
+  .modal-bg{position:fixed;inset:0;z-index:40;background:rgba(6,6,9,.72);backdrop-filter:blur(10px);
+    display:flex;align-items:center;justify-content:center;padding:18px;transition:opacity .25s}
+  .modal-bg.hidden{opacity:0;pointer-events:none}
+  .modal{width:min(440px,100%);background:#14151a;border:1px solid var(--edge-hi);border-radius:20px;
+    padding:26px 24px 22px;box-shadow:0 28px 80px rgba(0,0,0,.72);text-align:center}
+  .modal-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;color:#7cb2ff;text-transform:uppercase;margin-bottom:6px}
+  .modal h1{font-size:24px;font-weight:800;letter-spacing:-.025em;margin:0 0 8px}
+  .modal p{font-size:13.5px;color:var(--mut);margin:0 0 18px;line-height:1.6}
+  .modal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+  .mstat{background:rgba(255,255,255,.04);border:1px solid var(--edge);border-radius:12px;padding:11px 8px}
+  .mstat b{display:block;font-size:18px;color:var(--gold);font-weight:800}
+  .mstat span{font-size:11px;color:var(--mut)}
+  .modal-btns{display:flex;flex-direction:column;gap:8px}
+  .mbtn-pri{height:44px;border:0;border-radius:12px;background:#f4f4f6;color:#0b0b0d;font-size:14px;font-weight:800}
+  .mbtn-pri:hover{opacity:.9}
+  .mbtn-sec{height:40px;border:1px solid var(--edge);border-radius:12px;background:rgba(255,255,255,.05);
+    color:var(--paper);font-size:13px;font-weight:600}
+  .mbtn-sec:hover{border-color:var(--edge-hi)}
+
+  @media (max-width:720px){
+    .brand-chip{display:none}
+    .topbar{top:8px;left:8px;right:8px}
+    .order-wrap{top:52px}
+    .order-card{padding:11px 13px}
+    .order-quote{font-size:13.5px}
+    .nav-dock{left:8px;bottom:10px}
+    .ctrl-tip{display:none}
+    .held-panel{right:8px;left:8px;bottom:56px;width:auto}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<header class="topbar">
+  <div class="top-left">
+    <button type="button" class="pill-btn" id="btnBack">← 온라인 시네마</button>
+    <div class="brand-chip"><span class="brand-dot"></span>3D BLU-RAY SHOP</div>
+  </div>
+  <div class="top-right">
+    <div class="stats" aria-label="영업 현황">
+      <span class="stat gold">매출 <b id="stMoney">₩0</b></span>
+      <span class="stat-sep"></span>
+      <span class="stat">손님 <b id="stServed">0/6</b></span>
+      <span class="stat-sep"></span>
+      <span class="stat">연속 <b id="stStreak">0</b></span>
+      <span class="stat-sep"></span>
+      <span class="stat gold">★ <b id="stRating">5.0</b></span>
+    </div>
+    <button type="button" class="pill-btn" id="btnAudio" title="매장 사운드 켜기/끄기">🔊 사운드</button>
+  </div>
+</header>
+
+<div class="order-wrap hidden" id="orderWrap">
+  <div class="order-card">
+    <div class="order-top">
+      <div class="cust-id">
+        <div class="cust-ava" id="custAva">손</div>
+        <div class="cust-meta">
+          <div class="cust-name" id="custName">손님 입장 중...</div>
+          <div class="cust-role" id="custRole">카운터 앞 대기</div>
+        </div>
+      </div>
+      <div class="order-acts">
+        <button type="button" class="hint-btn" id="btnHint">힌트 보기</button>
+      </div>
+    </div>
+    <p class="order-quote" id="orderQuote"></p>
+    <div class="order-hint" id="orderHint"></div>
+    <div class="pat-track"><div class="pat-fill" id="patFill"></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="hover-tip" id="hoverTip"></div>
+
+<div class="nav-dock">
+  <div class="warp-row" id="warpRow">
+    <button type="button" class="warp-btn active" data-warp="counter">카운터</button>
+    <button type="button" class="warp-btn" data-warp="sf">SF · 스릴러</button>
+    <button type="button" class="warp-btn" data-warp="kr">한국 · 범죄</button>
+    <button type="button" class="warp-btn" data-warp="art">드라마 · 아트</button>
+  </div>
+  <div class="ctrl-tip">WASD 이동 · 마우스 드래그 시점 회전 · 블루레이 클릭해 꺼내기 · E 손님에게 건네기</div>
+</div>
+
+<div class="held-panel" id="heldPanel">
+  <div class="held-top">
+    <img class="held-poster" id="heldPoster" src="" alt="">
+    <div class="held-info">
+      <div class="held-tag">BLU-RAY DISC · 손에 들고 있음</div>
+      <div class="held-title" id="heldTitle"></div>
+      <div class="held-sub" id="heldSub"></div>
+      <div class="held-chips" id="heldChips"></div>
+    </div>
+  </div>
+  <div class="held-acts">
+    <button type="button" class="btn-give" id="btnGive">손님에게 건네주기 (E)</button>
+    <button type="button" class="btn-put" id="btnPut">돌려놓기</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalBox">
+    <div class="modal-kicker">FILM ARCHIVE · 3D BLU-RAY BOUTIQUE</div>
+    <h1 id="modalTitle">블루레이 가게 오픈</h1>
+    <p id="modalDesc">가게에 손님이 들어오면 요청에 맞는 블루레이를 3D 진열대에서 직접 찾아 꺼낸 뒤 카운터에서 건네주세요.</p>
+    <div class="modal-grid" id="modalStats" style="display:none">
+      <div class="mstat"><b id="msMoney">₩0</b><span>오늘 매출</span></div>
+      <div class="mstat"><b id="msAcc">100%</b><span>추천 정확도</span></div>
+      <div class="mstat"><b id="msStreak">0</b><span>최고 연속</span></div>
+    </div>
+    <div class="modal-btns">
+      <button type="button" class="mbtn-pri" id="btnStartDaily">일일 영업 시작 (손님 6명)</button>
+      <button type="button" class="mbtn-sec" id="btnStartEndless">무한 영업 모드로 열기</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/watchroom/shop3d.js?v=119"></script>
+</body>
+</html>

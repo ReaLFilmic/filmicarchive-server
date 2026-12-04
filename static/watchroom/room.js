@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=120";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
@@ -2523,12 +2523,84 @@ $("btnInvite").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); toast("초대 링크를 복사했어요"); }
   catch (e) { prompt("이 링크를 복사해서 친구에게 보내세요", location.href); }
 };
-$("btnFull").onclick = () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || (() => {})).call(document.documentElement);
+let pseudoFullscreen = false;
+function isFullscreenNow() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || pseudoFullscreen);
+}
+function syncFullscreenUi() {
+  const on = isFullscreenNow();
+  document.body.classList.toggle("is-fullscreen", on);
+  if ($("btnFull")) {
+    $("btnFull").classList.toggle("on", on);
+    $("btnFull").setAttribute("aria-pressed", String(on));
+    $("btnFull").title = on ? "전체 화면 나가기" : "전체 화면";
+  }
+  if (on) {
+    document.body.classList.remove("mob-chat-open");
+    if ($("btnMobChat")) { $("btnMobChat").classList.remove("on"); $("btnMobChat").setAttribute("aria-pressed", "false"); }
+    if (theater && theater.zone !== "lounge") theater.focusScreen(true);
+  }
+}
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) {
+    pseudoFullscreen = false;
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+  }
+  syncFullscreenUi();
+});
+document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+
+$("btnFull").onclick = async () => {
+  const on = isFullscreenNow();
+  if (on) {
+    pseudoFullscreen = false;
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } catch (_) {}
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+    syncFullscreenUi();
+    return;
+  }
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  let enteredNative = false;
+  if (req) {
+    try {
+      const p = req.call(el);
+      if (p && typeof p.then === "function") await p;
+      enteredNative = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    } catch (_) {}
+  }
+  if (!enteredNative) {
+    pseudoFullscreen = true;
+    toast("전체 화면 감상 모드로 전환했어요", 1800);
+  }
+  try {
+    if (window.matchMedia && window.matchMedia("(pointer:coarse)").matches && screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock("landscape");
+    }
+  } catch (_) {}
+  syncFullscreenUi();
 };
 $("btnLeave").onclick = () => { net.leaveBeacon(); location.href = "/#together"; };
 $("btnStand").onclick = () => doInteract();
+if ($("btnMobSit")) $("btnMobSit").onclick = () => doInteract();
+if ($("btnMobJump")) $("btnMobJump").onclick = () => { theater && theater.jump(); wake(); };
+if ($("btnMobChat")) {
+  $("btnMobChat").onclick = () => {
+    const open = document.body.classList.toggle("mob-chat-open");
+    $("btnMobChat").classList.toggle("on", open);
+    $("btnMobChat").setAttribute("aria-pressed", String(open));
+    if (open) {
+      chatEl.classList.add("open");
+      wake();
+    } else {
+      chatEl.classList.remove("open");
+      if (document.activeElement === $("chatIn")) $("chatIn").blur();
+    }
+  };
+}
 document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
 /* ── 채팅 ── */
@@ -2583,7 +2655,12 @@ function paintHint(hoverSeat = -1) {
   const seated = theater.me.seat >= 0;
   const fps = theater.fpsLook;
   const inLounge = theater.zone === "lounge";
+  document.body.classList.toggle("is-seated", seated);
+  if ($("joy")) $("joy").classList.toggle("hide", seated);
   $("btnStand").hidden = !seated;
+  if ($("btnMobSit")) {
+    $("btnMobSit").textContent = (inLounge && theater.isNearLpBar && theater.isNearLpBar()) ? "LP 바" : "앉기";
+  }
   if (fps) {
     $("hint").textContent = inLounge
       ? "라운지 · 마우스 시야 조작 중 · V 마이크 · E 앉기/일어나기 · ESC 해제"
@@ -2666,26 +2743,43 @@ function setUiLocked(locked) {
   }
   if (S.uiLocked) {
     closeLightPop();
+    document.body.classList.remove("mob-chat-open");
+    if ($("btnMobChat")) { $("btnMobChat").classList.remove("on"); $("btnMobChat").setAttribute("aria-pressed", "false"); }
     clearTimeout(idleT);
     if (document.activeElement === $("chatIn")) $("chatIn").blur();
-    toast("화면 버튼이 잠겼어요 (L 키 또는 우하단 모서리로 해제)", 2200);
+    if ($("btnUiUnlock")) {
+      $("btnUiUnlock").classList.add("peek");
+      clearTimeout(unlockPeekT);
+      unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 3200);
+    }
+    toast("화면 잠금 켜짐 — 화면을 탭한 뒤 우상단 '잠금 해제'를 누르세요", 2600);
   } else {
+    clearTimeout(unlockPeekT);
     wake();
     toast("화면 잠금이 해제됐어요", 1400);
   }
 }
+function peekUnlockBtn() {
+  if (!S.uiLocked || !$("btnUiUnlock")) return;
+  $("btnUiUnlock").classList.add("peek");
+  clearTimeout(unlockPeekT);
+  unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 4000);
+}
 if ($("btnUiLock")) $("btnUiLock").onclick = () => setUiLocked(!S.uiLocked);
 if ($("pLock")) $("pLock").onclick = () => setUiLocked(!S.uiLocked);
-if ($("btnUiUnlock")) $("btnUiUnlock").onclick = () => setUiLocked(false);
-window.addEventListener("touchstart", (e) => {
-  if (!S.uiLocked || !$("btnUiUnlock")) return;
-  const t = e.touches && e.touches[0];
-  if (!t) return;
-  if (t.clientX >= window.innerWidth - 150 && t.clientY >= window.innerHeight - 95) {
-    $("btnUiUnlock").classList.add("peek");
-    clearTimeout(unlockPeekT);
-    unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 3000);
-  }
+if ($("btnUiUnlock")) {
+  const unlockNow = (e) => {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (S.uiLocked) setUiLocked(false);
+  };
+  $("btnUiUnlock").addEventListener("pointerdown", (e) => { e.stopPropagation(); });
+  $("btnUiUnlock").addEventListener("click", unlockNow);
+  $("btnUiUnlock").addEventListener("touchend", unlockNow, { passive: false });
+}
+window.addEventListener("pointerdown", (e) => {
+  if (!S.uiLocked) return;
+  if (e.target && e.target.closest && e.target.closest("#btnUiUnlock")) return;
+  peekUnlockBtn();
 }, { passive: true });
 
 let idleT = null;
@@ -2694,7 +2788,7 @@ function wake() {
   document.body.classList.remove("idle");
   clearTimeout(idleT);
   idleT = setTimeout(() => {
-    if (!S.joined || S.uiLocked || document.querySelector("dialog[open]") || document.activeElement === $("chatIn") || !$("notice").hidden || ($("lightPop") && !$("lightPop").hidden)) return;
+    if (!S.joined || S.uiLocked || document.body.classList.contains("joy-active") || document.body.classList.contains("mob-chat-open") || document.querySelector("dialog[open]") || document.activeElement === $("chatIn") || !$("notice").hidden || ($("lightPop") && !$("lightPop").hidden)) return;
     document.body.classList.add("idle");
   }, 4500);
 }
@@ -3092,9 +3186,16 @@ function theaterWire() {
     if (!theater) return;
     clearInterval(wait);
     theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge") paintHint(); });
-    theater.on("lpclick", () => { if (S.joined) openLpDialog(); });
+    theater.on("lpclick", () => { if (S.joined && !S.uiLocked) openLpDialog(); });
     theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });
-    theater.on("click", (seat) => { if (seat >= 0 && S.joined) sitAt(seat); });
+    theater.on("click", (seat) => { if (seat >= 0 && S.joined && !S.uiLocked) sitAt(seat); });
+    theater.on("tapblank", () => {
+      if (!S.joined || S.uiLocked) return;
+      if (theater && theater.me && theater.me.seat >= 0) {
+        if (document.body.classList.contains("idle")) wake();
+        else { clearTimeout(idleT); document.body.classList.add("idle"); }
+      }
+    });
     theater.on("hover", (seat) => paintHint(seat));
     theater.on("interact", () => { if (S.joined) doInteract(); });
     theater.on("zone", (z) => {
