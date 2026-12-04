@@ -6393,6 +6393,7 @@ window.addEventListener("message", function (e) {
     width: 100%;
     height: 100%;
     outline: none;
+    touch-action: pan-y;
   }
   .shelf3d-vig {
     position: absolute;
@@ -6428,7 +6429,7 @@ window.addEventListener("message", function (e) {
     color: #f5a9a3;
   }
 </style>
-<script type="module" src="/shelf3d.js?v=111"><\/script>
+<script type="module" src="/shelf3d.js?v=112"><\/script>
 </head>
 <body>
 <div class="room">
@@ -6851,7 +6852,9 @@ window.addEventListener("message", function (e) {
   var page = 0;
   /* 한 면에 놓는 편수. PC 는 3칸×6줄, 좁은 화면은 2칸×3줄. */
   function perPage() {
-    return window.matchMedia("(max-width: 760px)").matches ? 6 : 9;
+    var mob = window.matchMedia("(max-width: 760px)").matches;
+    if (view === "spine") return mob ? 36 : 66;
+    return mob ? 6 : 9;
   }
 
   var view = "face";
@@ -6930,6 +6933,41 @@ window.addEventListener("message", function (e) {
     if (page >= pages) page = pages - 1;
     if (page < 0) page = 0;
     var list = all.slice(page * PER, page * PER + PER);
+    document.getElementById("n").textContent = all.length;
+
+    /* 실사풍 3D PBR 진열장 고속 경로 (활성 시 숨겨진 DOM 카드·중복 <img> 생성 완전 생략!) */
+    var s3dHost = document.getElementById("shelf3d");
+    if (!shelf3d && window.Shelf3D && s3dHost) {
+      initShelf3D();
+    }
+    var pg = document.getElementById("pager");
+    if (shelf3d && list.length > 0) {
+      if (cabEl) cabEl.classList.add("is-3d");
+      s3dHost.hidden = false;
+      shelves.hidden = true;
+      document.getElementById("racks").hidden = true;
+      if (shelves.childNodes.length) shelves.innerHTML = "";
+      var payload = list.map(function (f) {
+        var md = MED(f);
+        var tid = (f && f.tmdbId) || (md && md.tmdbId) ||
+          (APP.tmdbIdOf && APP.tmdbIdOf(f.id)) ||
+          (f && typeof f.id === "string" && /^t\d+$/.test(f.id) ? parseInt(f.id.slice(1), 10) : 0) || 0;
+        return { film: f, poster: (md && md.poster) || "", tmdbId: tid };
+      });
+      shelf3d.update({
+        view: view,
+        caseStyle: caseStyle,
+        selectedId: selected,
+        removeMode: window.pickMode === "remove",
+        items: payload,
+        isLight: document.documentElement.getAttribute("data-mode") === "light",
+      });
+      if (pg) pg.hidden = (pages <= 1);
+      renderPager(all.length, pages, PER);
+      renderHint();
+      return;
+    }
+
     shelves.innerHTML = "";
     list.forEach(function (f) {
       var li = document.createElement("li");
@@ -6991,40 +7029,6 @@ window.addEventListener("message", function (e) {
     } else if (filt === "seen" && !list.length) {
       shelves.innerHTML = '<li class="emptyrow"><b>본 작품이 없습니다</b>' +
         '<span>기록 탭에서 별점을 매기면 여기 진열됩니다</span></li>';
-    }
-
-    /* 실사풍 3D PBR 진열장 렌더링 (작품이 있을 때 WebGL 3D 활성, 비어 있거나 WebGL 미지원 시 DOM 폴백) */
-    var s3dHost = document.getElementById("shelf3d");
-    var hasFilmsToShow = (view === "spine" ? all.length > 0 : list.length > 0);
-    if (!shelf3d && window.Shelf3D && s3dHost) {
-      initShelf3D();
-    }
-    var pg = document.getElementById("pager");
-    if (shelf3d && hasFilmsToShow) {
-      if (cabEl) cabEl.classList.add("is-3d");
-      s3dHost.hidden = false;
-      document.getElementById("shelves").hidden = true;
-      document.getElementById("racks").hidden = true;
-      var showList = (view === "spine") ? all.slice(0, 88) : list;
-      var payload = showList.map(function (f) {
-        var md = MED(f);
-        var tid = (f && f.tmdbId) || (md && md.tmdbId) ||
-          (APP.tmdbIdOf && APP.tmdbIdOf(f.id)) ||
-          (f && typeof f.id === "string" && /^t\d+$/.test(f.id) ? parseInt(f.id.slice(1), 10) : 0) || 0;
-        return { film: f, poster: (md && md.poster) || "", tmdbId: tid };
-      });
-      shelf3d.update({
-        view: view,
-        caseStyle: caseStyle,
-        selectedId: selected,
-        removeMode: window.pickMode === "remove",
-        items: payload,
-        isLight: document.documentElement.getAttribute("data-mode") === "light",
-      });
-      if (pg) pg.hidden = (view === "spine");
-      if (view !== "spine") renderPager(all.length, pages, PER);
-      renderHint();
-      return;
     }
 
     if (cabEl) cabEl.classList.remove("is-3d");
@@ -7440,6 +7444,7 @@ window.addEventListener("message", function (e) {
     var next = (v === "spine") ? "spine" : "face";
     if (next === view) return;
     view = next;
+    page = 0;
     Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (o) {
       o.setAttribute("aria-pressed", o.dataset.view === view ? "true" : "false");
     });
