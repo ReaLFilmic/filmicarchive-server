@@ -6428,7 +6428,7 @@ window.addEventListener("message", function (e) {
     color: #f5a9a3;
   }
 </style>
-<script type="module" src="/shelf3d.js?v=100"><\/script>
+<script type="module" src="/shelf3d.js?v=101"><\/script>
 </head>
 <body>
 <div class="room">
@@ -6445,8 +6445,8 @@ window.addEventListener("message", function (e) {
     <span class="fold" id="fold">
       <span style="width:1px;height:20px;background:#2E2E2E;margin:0 4px"></span>
       <span class="bar-label">케이스</span>
-      <button data-case="bluray" aria-pressed="true" onclick="setCaseStyle('bluray')">블루레이</button>
-      <button data-case="clear" aria-pressed="false" onclick="setCaseStyle('clear')">클리어</button>
+      <button data-case="clear" aria-pressed="true" onclick="setCaseStyle('clear')">클리어</button>
+      <button data-case="bluray" aria-pressed="false" onclick="setCaseStyle('bluray')">블루레이</button>
       <button data-case="dvd" aria-pressed="false" onclick="setCaseStyle('dvd')">DVD</button>
       <span style="width:1px;height:20px;background:#2E2E2E;margin:0 4px"></span>
       <span class="bar-label">정렬</span>
@@ -6796,7 +6796,7 @@ window.addEventListener("message", function (e) {
     } catch (e) { return Promise.resolve(); }
   }
 
-  var caseStyle = "bluray";
+  var caseStyle = "clear";
   try {
     var _savedCase = localStorage.getItem("wr_shelf_case");
     if (_savedCase === "bluray" || _savedCase === "clear" || _savedCase === "dvd") caseStyle = _savedCase;
@@ -7452,7 +7452,7 @@ window.addEventListener("message", function (e) {
     });
   }
   window.setCaseStyle = function (st) {
-    var next = (st === "clear" || st === "dvd") ? st : "bluray";
+    var next = (st === "bluray" || st === "dvd") ? st : "clear";
     if (next === caseStyle) return;
     caseStyle = next;
     try { localStorage.setItem("wr_shelf_case", caseStyle); } catch (e) {}

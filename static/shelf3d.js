@@ -500,7 +500,7 @@ class PhotorealShelf3D {
     this.mount = mountEl;
     this.cb = callbacks || {};
     this.view = "face";
-    this.caseStyle = "bluray";
+    this.caseStyle = "clear";
     this.items = [];
     this.selectedId = null;
     this.removeMode = false;
@@ -896,7 +896,7 @@ class PhotorealShelf3D {
   _buildFaceCase(film, style, posterUrl, slotIdx) {
     const isDvd = style === "dvd";
     const isClear = style === "clear";
-    const spec = this.caseGeos[style] || this.caseGeos.bluray;
+    const spec = this.caseGeos[style] || this.caseGeos.clear;
     const { W, H, D, outerGeo, coreGeo } = spec;
     const frontZ = D / 2;
     const headH = isClear ? 0.0 : (isDvd ? 0.195 : 0.215);
@@ -1238,7 +1238,7 @@ class PhotorealShelf3D {
   update(opts) {
     if (this.disposed) return;
     this.view = opts.view === "spine" ? "spine" : "face";
-    this.caseStyle = opts.caseStyle || "bluray";
+    this.caseStyle = opts.caseStyle || "clear";
     this.selectedId = opts.selectedId || null;
     this.removeMode = !!opts.removeMode;
     this.items = Array.isArray(opts.items) ? opts.items : [];
