@@ -1175,7 +1175,21 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   .md-rec-s{font-size:11px;color:#8e8e98;line-height:1.2}
 
-  .md-filmo-hero{display:flex;align-items:center;gap:14px;padding-bottom:4px}
+  .md-filmo-hero{display:flex;align-items:center;gap:14px;padding-bottom:4px;flex-wrap:wrap}
+  .md-filmo-info{flex:1;min-width:140px}
+  .md-lang-seg{
+    display:inline-flex;align-items:center;padding:3px;border-radius:999px;gap:2px;flex:none;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+  }
+  .md-lang-seg button{
+    border:0;background:transparent;color:#a0a0aa;font-size:11.5px;font-weight:700;
+    padding:5px 11px;border-radius:999px;cursor:pointer;line-height:1.1;white-space:nowrap;
+  }
+  .md-lang-seg button[aria-pressed="true"]{background:#f3f3f6;color:#111114}
+  .md-lang-trnote{font-size:11px;color:#8e8e98;margin-left:6px;font-weight:500}
+  html[data-mode="light"] .md-lang-seg{background:#f1f1f4;border-color:#e0e0e6}
+  html[data-mode="light"] .md-lang-seg button{color:#666670}
+  html[data-mode="light"] .md-lang-seg button[aria-pressed="true"]{background:#141418;color:#ffffff}
   .md-filmo-photo{
     width:64px;height:64px;border-radius:50%;overflow:hidden;flex:none;
     background:#1e1e22;border:1px solid rgba(255,255,255,.12);
@@ -8942,18 +8956,24 @@ window.addEventListener("message", function (e) {
 
   /* ── 필모그래피 ──
      상세 칸을 통째로 써서 그 사람의 작품을 전부 보여 줍니다. */
-  function renderPerson(p) {
+  function renderPerson(p, _skipLoc) {
     if (cur) backTo = cur;                         /* 돌아갈 작품을 기억해 둡니다 */
     listMode = false; $("rated").hidden = true; cur = null;                                    /* 작품 상세가 아니므로 비웁니다 */
+    if (!_skipLoc && typeof APP.localizeFilmoTitles === "function") {
+      APP.localizeFilmoTitles(p.films, function () {
+        if (!cur && $("detail").querySelector(".pershead")) renderPerson(p, true);
+      });
+    }
     var have = 0;
     var cards = p.films.map(function (m) {
       var f = APP.findByTmdb(m.id);
       if (f) have++;
+      var dispTitle = typeof APP.filmoTitle === "function" ? APP.filmoTitle(m) : m.title;
       return '<button class="fcard" ' +
         (f ? 'data-id="' + f.id + '"' : 'data-tmdb="' + m.id + '"') + '>' +
         (m.poster ? '<img src="' + m.poster + '" alt="" loading="lazy">'
                   : '<span class="fnop"></span>') +
-        '<b>' + esc(m.title) + "</b>" +
+        '<b>' + esc(dispTitle) + "</b>" +
         '<span class="fy">' + (m.year || "—") +
           (f ? ' · 서재' : "") + "</span>" +
         "</button>";
@@ -22613,6 +22633,142 @@ function film(id) { return FILM_BY_ID[id]; }
      pid 가 없으면(번호를 담기 전에 서재에 넣은 작품) 같은 작품의 크레딧에서
      이름으로 번호를 찾고, 그래도 없으면 이름으로 검색합니다.
      결과 모양은 findByPerson 과 같아서 기록 화면의 필모그래피를 그대로 씁니다. */
+  /* ── 필모그래피 언어 통일 엔진 (한글 통일 자동 번역 + 원제 전환) ── */
+  var _filmoTrCache = {};
+  APP.filmoLang = (function () {
+    try { return localStorage.getItem("wr_filmo_lang") === "orig" ? "orig" : "ko"; }
+    catch (e) { return "ko"; }
+  })();
+  APP.setFilmoLang = function (lang) {
+    APP.filmoLang = (lang === "orig") ? "orig" : "ko";
+    try { localStorage.setItem("wr_filmo_lang", APP.filmoLang); } catch (e) {}
+    return APP.filmoLang;
+  };
+  APP.hasHangul = function (s) {
+    return /[가-힣]/.test(String(s || ""));
+  };
+  APP.filmoTitle = function (m, lang) {
+    if (!m) return "";
+    var mode = lang || APP.filmoLang || "ko";
+    var orig = m.titleOrig || m.en || m.original_title || m.title || "";
+    if (mode === "orig") return orig;
+    return m.titleKo || m.title || orig;
+  };
+  APP.formatFilmoRole = function (roleStr, lang) {
+    var s = String(roleStr || "").trim();
+    if (!s) return "";
+    var mode = lang || APP.filmoLang || "ko";
+    if (mode === "orig") return s;
+    var JOB_KO = {
+      "director": "감독",
+      "co-director": "공동 감독",
+      "writer": "각본",
+      "screenplay": "각본",
+      "story": "원안",
+      "novel": "원작",
+      "producer": "제작",
+      "executive producer": "총괄 제작",
+      "co-producer": "공동 제작",
+      "associate producer": "협력 제작",
+      "director of photography": "촬영",
+      "cinematography": "촬영",
+      "editor": "편집",
+      "original music composer": "음악",
+      "music": "음악",
+      "composer": "음악",
+      "production design": "미술",
+      "art direction": "미술",
+      "costume design": "의상",
+      "actor": "배우",
+      "actress": "배우",
+      "narrator": "내레이션",
+      "thanks": "특별 감사",
+      "special thanks": "특별 감사"
+    };
+    var low = s.toLowerCase();
+    if (JOB_KO[low]) return JOB_KO[low];
+    var out = s
+      .replace(/\(\s*archive footage\s*\)/gi, "(아카이브 영상)")
+      .replace(/\(\s*uncredited\s*\)/gi, "(크레딧 미등재)")
+      .replace(/\(\s*voice\s*\)/gi, "(목소리)")
+      .replace(/\(\s*self\s*\)/gi, "(본인)")
+      .replace(/\bSelf\s*[-–—]\s*Actor\b/gi, "본인 · 배우")
+      .replace(/\bSelf\s*[-–—]\s*Actress\b/gi, "본인 · 배우")
+      .replace(/\bSelf\s*[-–—]\s*Director\b/gi, "본인 · 감독")
+      .replace(/\bSelf\s*[-–—]\s*Host\b/gi, "본인 · 진행")
+      .replace(/\bSelf\s*[-–—]\s*Guest\b/gi, "본인 · 게스트")
+      .replace(/\bSelf\s*[-–—]\s*Interviewee\b/gi, "본인 · 인터뷰")
+      .replace(/\bSelf\s*[-–—]\s*Presenter\b/gi, "본인 · 진행")
+      .replace(/\bSelf\s*[-–—]\s*Narrator\b/gi, "본인 · 내레이션")
+      .replace(/\bSelf\s*[-–—]\s*/gi, "본인 · ")
+      .replace(/^\s*(Self|Himself|Herself)\s*$/i, "본인")
+      .replace(/^\s*(Self|Himself|Herself)\b/i, "본인")
+      .replace(/\s*·\s*$/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return out;
+  };
+  APP.localizeFilmoTitles = function (films, onUpdate) {
+    if (!Array.isArray(films) || !films.length) return Promise.resolve(false);
+    var todo = [], seen = {};
+    films.forEach(function (m) {
+      if (!m) return;
+      var raw = String(m.title || m.original_title || "").trim();
+      var orig = String(m.en || m.original_title || m.title || "").trim();
+      if (!m.titleOrig) m.titleOrig = orig;
+      if (m.titleKo && APP.hasHangul(m.titleKo)) return;
+      var lib = m.id ? APP.findByTmdb(m.id) : null;
+      if (lib && lib.ko && APP.hasHangul(lib.ko)) {
+        m.titleKo = lib.ko;
+        return;
+      }
+      if (APP.hasHangul(raw)) {
+        m.titleKo = raw;
+        return;
+      }
+      if (raw && _filmoTrCache[raw]) {
+        m.titleKo = _filmoTrCache[raw];
+        return;
+      }
+      if (raw && !seen[raw]) {
+        seen[raw] = 1;
+        todo.push(raw);
+      }
+    });
+    if (!todo.length) return Promise.resolve(false);
+
+    var chunks = [];
+    for (var i = 0; i < todo.length; i += 45) chunks.push(todo.slice(i, i + 45));
+    var changed = false;
+
+    return chunks.reduce(function (p, chunk) {
+      return p.then(function () {
+        return fetch("/api/translate/titles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ texts: chunk, to: "ko" })
+        }).then(function (r) {
+          return r.ok ? r.json() : null;
+        }).then(function (j) {
+          var mp = j && j.map;
+          if (!mp) return;
+          var batchChanged = false;
+          films.forEach(function (m) {
+            if (!m || (m.titleKo && APP.hasHangul(m.titleKo))) return;
+            var raw = String(m.title || m.original_title || "").trim();
+            if (raw && mp[raw]) {
+              _filmoTrCache[raw] = mp[raw];
+              m.titleKo = mp[raw];
+              batchChanged = true;
+              changed = true;
+            }
+          });
+          if (batchChanged && typeof onUpdate === "function") onUpdate();
+        }).catch(function () {});
+      });
+    }, Promise.resolve()).then(function () { return changed; });
+  };
+
   APP.personCredits = function (pid, role, name, tmdbId) {
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (key.length < 20) return Promise.resolve(null);
@@ -23974,11 +24130,17 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function filmRow(h) {
     var have = !!APP.findByTmdb(h.id);
-    var name = h.title || h.original_title || "";
+    var isPersonView = !!(S && S.who >= 0);
+    var lang = APP.filmoLang || "ko";
+    var name = isPersonView ? APP.filmoTitle(h, lang) : (h.title || h.original_title || "");
     var year = String(h.release_date || "").slice(0, 4);
-    var bits = [h.original_title || "", year, "★ " + (Math.round((h.vote_average || 0) * 10) / 10)];
-    if (h.job && h.job !== "Director") bits.push(h.job);
-    else if (h.character) bits.push(h.character + " 역");
+    var subOrig = (h.original_title && h.original_title !== name) ? h.original_title : "";
+    var bits = [subOrig, year, "★ " + (Math.round((h.vote_average || 0) * 10) / 10)];
+    if (h.job && h.job !== "Director") bits.push(isPersonView ? APP.formatFilmoRole(h.job, lang) : h.job);
+    else if (h.character) {
+      var chTxt = isPersonView ? APP.formatFilmoRole(h.character, lang) : h.character;
+      bits.push(chTxt && chTxt.indexOf("본인") === 0 ? chTxt : (chTxt + (lang === "ko" ? " 역" : "")));
+    }
     return '<div class="qr">' +
       '<img class="open" data-open="' + h.id + '" loading="lazy" alt=""' +
         (h.poster_path ? ' src="' + IMG + "w154" + h.poster_path + '"' : "") + ">" +
@@ -24047,12 +24209,17 @@ function film(id) { return FILM_BY_ID[id]; }
     var dep = DEPT[p.known_for_department] || p.known_for_department || "";
     if (dep) bits.push(dep);
     if (info.birthday) bits.push(ymd(info.birthday) + (info.deathday ? " – " + ymd(info.deathday) : " 생"));
+    var curLang = APP.filmoLang || "ko";
+    var langSeg = '<div class="md-lang-seg" role="group" aria-label="제목 언어 통일" style="margin-left:auto">' +
+      '<button type="button" data-plang="ko" aria-pressed="' + (curLang === "ko") + '">한글</button>' +
+      '<button type="button" data-plang="orig" aria-pressed="' + (curLang === "orig") + '">원제</button>' +
+      '</div>';
     var head = '<button class="pback" data-pback>' +
       (S.direct ? "← 돌아가기" : "← 인물 목록") + "</button>" +
-      '<div class="phead">' + faceHTML(p) + "<div><h2>" + qesc(p.name) + "</h2>" +
+      '<div class="phead">' + faceHTML(p) + "<div style=\"flex:1;min-width:140px\"><h2>" + qesc(p.name) + "</h2>" +
         (bits.length ? "<p>" + qesc(bits.join(" · ")) + "</p>" : "") +
         (info.place ? "<p>" + qesc(info.place) + "</p>" : "") +
-      "</div></div>";
+      "</div>" + langSeg + "</div>";
     var body = S.groups === null
       ? '<p class="hint">작품을 불러오는 중…</p>'
       : S.groups.length
@@ -24088,6 +24255,12 @@ function film(id) { return FILM_BY_ID[id]; }
       S.pcache[p.id] = g;
       if (seq !== qseq || S.who !== i) return;     /* 그새 목록으로 돌아갔으면 그리지 않습니다 */
       S.groups = g.groups; S.info = g.info; mergeInfo(p, g.info); paintSearch();
+      var flat = [];
+      (g.groups || []).forEach(function (gr) { (gr.films || []).forEach(function (fm) { flat.push(fm); }); });
+      APP.localizeFilmoTitles(flat, function () {
+        if (seq !== qseq || S.who !== i) return;
+        paintSearch();
+      });
     }).catch(function (e) {
       if (seq !== qseq || S.who !== i) return;
       S.groups = []; S.info = null; paintSearch(); qlog(explain(e, a));
@@ -24178,8 +24351,18 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   $("qres").addEventListener("click", function (e) {
-    var t = e.target.closest("[data-add],[data-open],[data-who],[data-pback],[data-more]");
+    var t = e.target.closest("[data-add],[data-open],[data-who],[data-pback],[data-more],[data-plang]");
     if (!t || !S) return;
+    if (t.hasAttribute("data-plang")) {
+      APP.setFilmoLang(t.getAttribute("data-plang"));
+      paintSearch();
+      if (APP.filmoLang === "ko" && S.groups) {
+        var flat = [];
+        S.groups.forEach(function (gr) { (gr.films || []).forEach(function (fm) { flat.push(fm); }); });
+        APP.localizeFilmoTitles(flat, function () { paintSearch(); });
+      }
+      return;
+    }
     if (t.hasAttribute("data-add")) addFilm(parseInt(t.dataset.add, 10), t, S.a);
     else if (t.hasAttribute("data-open")) openFromSearch(parseInt(t.dataset.open, 10));
     else if (t.hasAttribute("data-who")) loadPerson(parseInt(t.dataset.who, 10));
@@ -25953,11 +26136,16 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!dv) return;
       var wasOpen = !dv.hidden;
       var seq = ++mDetailSeq;
+      var curData = null;
+      var translating = false;
       dv.hidden = false;
       dv.scrollTop = 0;
 
       function renderFilmo(data, loading) {
         if (seq !== mDetailSeq) return;
+        if (data) curData = data;
+        else data = curData;
+        var lang = APP.filmoLang || "ko";
         var titleTxt = (data && data.name) || name || "필모그래피";
         var roleTxt = (data && data.job) || (role === "dir" ? "감독" : "출연");
         var films = (data && data.films) || [];
@@ -25969,14 +26157,24 @@ function film(id) { return FILM_BY_ID[id]; }
           ? '<p class="md-ov" style="color:#8e8e98">필모그래피를 불러오는 중…</p>'
           : (films.length
               ? '<div class="md-filmo-grid">' + films.map(function (m, idx) {
-                  var sub = [m.year ? m.year + "년" : "", m.job && m.job !== "Director" ? m.job : ""].filter(Boolean).join(" · ");
+                  var dispTitle = APP.filmoTitle(m, lang);
+                  var roleDisp = (m.job && m.job !== "Director") ? APP.formatFilmoRole(m.job, lang) : "";
+                  var sub = [m.year ? m.year + "년" : "", roleDisp].filter(Boolean).join(" · ");
                   return '<button type="button" class="md-rec-card" data-fidx="' + idx + '">' +
-                    '<div class="md-rec-post">' + (m.poster ? '<img src="' + mEsc(m.poster) + '" alt="' + mEsc(m.title) + '" loading="lazy">' : '') + '</div>' +
-                    '<span class="md-rec-t">' + mEsc(m.title) + '</span>' +
+                    '<div class="md-rec-post">' + (m.poster ? '<img src="' + mEsc(m.poster) + '" alt="' + mEsc(dispTitle) + '" loading="lazy">' : '') + '</div>' +
+                    '<span class="md-rec-t">' + mEsc(dispTitle) + '</span>' +
                     (sub ? '<span class="md-rec-s">' + mEsc(sub) + '</span>' : '') +
                   '</button>';
                 }).join("") + '</div>'
               : '<p class="md-ov" style="color:#8e8e98">표시할 필모그래피가 없습니다.</p>');
+
+        var langSegHtml = films.length
+          ? '<div class="md-lang-seg" role="group" aria-label="필모그래피 제목 언어 통일">' +
+              '<button type="button" data-flang="ko" aria-pressed="' + (lang === "ko") + '">한글</button>' +
+              '<button type="button" data-flang="orig" aria-pressed="' + (lang === "orig") + '">원제</button>' +
+            '</div>'
+          : "";
+        var trNote = (translating && lang === "ko") ? '<span class="md-lang-trnote">제목 한글 정리 중…</span>' : "";
 
         var mdShell = ensureShell(dv, "md-shell");
         mdShell.innerHTML =
@@ -25988,10 +26186,11 @@ function film(id) { return FILM_BY_ID[id]; }
             '<div class="md-body">' +
               '<div class="md-filmo-hero">' +
                 '<div class="md-filmo-photo">' + photoHtml + '</div>' +
-                '<div>' +
+                '<div class="md-filmo-info">' +
                   '<h1 class="md-title" style="margin:0 0 2px">' + mEsc(titleTxt) + '</h1>' +
-                  '<p class="md-meta" style="margin:0">' + mEsc(roleTxt) + (films.length ? ' · ' + films.length + '편' : '') + '</p>' +
+                  '<p class="md-meta" style="margin:0">' + mEsc(roleTxt) + (films.length ? ' · ' + films.length + '편' : '') + trNote + '</p>' +
                 '</div>' +
+                langSegHtml +
               '</div>' +
               bodyHtml +
             '</div>';
@@ -26002,16 +26201,46 @@ function film(id) { return FILM_BY_ID[id]; }
           else { dv.hidden = true; renderMobileHome(); }
         };
 
+        Array.prototype.forEach.call(dv.querySelectorAll("[data-flang]"), function (lb) {
+          lb.onclick = function () {
+            var nextL = lb.getAttribute("data-flang");
+            if (nextL === APP.filmoLang) return;
+            APP.setFilmoLang(nextL);
+            renderFilmo(curData, false);
+            if (nextL === "ko" && curData && curData.films && curData.films.length) {
+              runLocalize(curData);
+            }
+          };
+        });
+
         Array.prototype.forEach.call(dv.querySelectorAll("[data-fidx]"), function (b) {
           b.onclick = function () {
             var m = films[parseInt(b.getAttribute("data-fidx"), 10)];
             if (m && m.id) {
               openMobileDetail({
                 kind: "tmdb", id: null, tmdbId: m.id,
-                title: m.title, year: m.year, poster: m.poster || ""
+                title: APP.filmoTitle(m, APP.filmoLang), year: m.year, poster: m.poster || ""
               });
             }
           };
+        });
+      }
+
+      function runLocalize(data) {
+        if (!data || !data.films || !data.films.length || APP.filmoLang !== "ko") return;
+        var need = data.films.some(function (m) {
+          return m && !(m.titleKo && APP.hasHangul(m.titleKo)) && !APP.hasHangul(m.title);
+        });
+        if (!need) return;
+        translating = true;
+        renderFilmo(data, false);
+        APP.localizeFilmoTitles(data.films, function () {
+          if (seq !== mDetailSeq) return;
+          renderFilmo(data, false);
+        }).then(function () {
+          if (seq !== mDetailSeq) return;
+          translating = false;
+          renderFilmo(data, false);
         });
       }
 
@@ -26020,6 +26249,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (typeof APP.personCredits === "function") {
         APP.personCredits(pid || 0, role, name, fromTmdbId || 0).then(function (data) {
           renderFilmo(data, false);
+          runLocalize(data);
         }).catch(function () {
           renderFilmo(null, false);
         });

@@ -586,6 +586,144 @@ def remove_post(uid, pid):
     return jsonify({"ok": True})
 
 
+
+# ── 필모그래피 외국어 제목 한글 통일 번역 API (메모리 캐시 + 병렬 처리) ──
+import concurrent.futures as _cf
+import re as _re
+import threading as _threading
+import time as _time
+import requests as _requests
+
+_TR_CACHE = {}           # (tl, text) -> (expires_at, translated)
+_TR_LOCK = _threading.Lock()
+_TR_MAX = 4000
+_TR_TTL = 7 * 86400
+_TR_SESSION = _requests.Session()
+_TR_HANGUL_RE = _re.compile(r"[가-힣]")
+_TR_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    )
+}
+
+
+def _tr_cache_get(tl, text):
+    now = _time.time()
+    with _TR_LOCK:
+        hit = _TR_CACHE.get((tl, text))
+        if hit and hit[0] > now:
+            return hit[1]
+        if hit:
+            _TR_CACHE.pop((tl, text), None)
+    return None
+
+
+def _tr_cache_set(tl, text, val):
+    now = _time.time()
+    with _TR_LOCK:
+        if len(_TR_CACHE) >= _TR_MAX:
+            # 오래된 항목 일부 정리
+            for k in list(_TR_CACHE.keys())[: _TR_MAX // 4]:
+                _TR_CACHE.pop(k, None)
+        _TR_CACHE[(tl, text)] = (now + _TR_TTL, val)
+
+
+def _translate_one_title(text, tl="ko"):
+    s = (text or "").strip()
+    if not s:
+        return ""
+    if tl == "ko" and _TR_HANGUL_RE.search(s):
+        return s
+    cached = _tr_cache_get(tl, s)
+    if cached is not None:
+        return cached
+    out = None
+    try:
+        r = _TR_SESSION.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "auto", "tl": tl, "dt": "t", "q": s},
+            headers=_TR_HEADERS,
+            timeout=3.5,
+        )
+        if r.ok:
+            data = r.json()
+            if isinstance(data, list) and data and isinstance(data[0], list):
+                joined = "".join(
+                    str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]
+                ).strip()
+                if joined:
+                    out = joined
+    except Exception:
+        out = None
+
+    if not out:
+        try:
+            r2 = _TR_SESSION.get(
+                "https://api.mymemory.translated.net/get",
+                params={"q": s, "langpair": f"en|{tl}"},
+                headers=_TR_HEADERS,
+                timeout=3.5,
+            )
+            if r2.ok:
+                j2 = r2.json()
+                t2 = ((j2.get("responseData") or {}).get("translatedText") or "").strip()
+                if t2 and "MYMEMORY WARNING" not in t2.upper():
+                    out = t2
+        except Exception:
+            out = None
+
+    final = out or s
+    if out:
+        _tr_cache_set(tl, s, final)
+    return final
+
+
+@app.route("/api/translate/titles", methods=["POST"])
+def translate_titles():
+    body = request.get_json(silent=True) or {}
+    raw_texts = body.get("texts")
+    tl = str(body.get("to") or "ko").strip()[:8] or "ko"
+    if not isinstance(raw_texts, list):
+        return jsonify({"ok": True, "map": {}})
+
+    uniq = []
+    seen = set()
+    for item in raw_texts:
+        s = str(item or "").strip()
+        if not s or len(s) > 220 or s in seen:
+            continue
+        seen.add(s)
+        uniq.append(s)
+        if len(uniq) >= 80:
+            break
+
+    result = {}
+    todo = []
+    for s in uniq:
+        if tl == "ko" and _TR_HANGUL_RE.search(s):
+            result[s] = s
+            continue
+        hit = _tr_cache_get(tl, s)
+        if hit is not None:
+            result[s] = hit
+        else:
+            todo.append(s)
+
+    if todo:
+        workers = min(8, len(todo))
+        with _cf.ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = {ex.submit(_translate_one_title, s, tl): s for s in todo}
+            for fut in _cf.as_completed(futs):
+                orig = futs[fut]
+                try:
+                    result[orig] = fut.result()
+                except Exception:
+                    result[orig] = orig
+
+    return jsonify({"ok": True, "map": result})
+
+
 @app.route("/logout")
 def logout():
     session.clear()
