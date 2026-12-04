@@ -38,7 +38,7 @@ const S = {
   myOffset: 0,
   ccOn: true,
   ytCC: store.get("wr_ytcc", "1") !== "0",          // 유튜브 자체 자막
-  lightsOff: store.get("wr_lights", "0") === "1",    // 재생 중 극장 불 끄기
+  lightsOff: store.get("wr_lights", "0") === "1",    // 극장 조명 완전 암전
   uiLocked: false,                                   // 화면 모든 버튼 완전 잠금
   fileOpenMode: store.get("wr_file_mode", "broadcast") === "local" ? "local" : "broadcast",
   localSolo: null,                                   // 개인 4K 파일 재생 { file, name, size, width, height, is4k, rate }
@@ -925,8 +925,8 @@ if ($("pQual")) $("pQual").onchange = (e) => {
 };
 
 function tickPlayerUi() {
+  if (theater) theater.setLightsOff(S.lightsOff);
   if (S.localSolo) {
-    if (theater) theater.setLightsOff(S.lightsOff && vp.playing());
     if (!vp.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
     const dur = vp.duration(), t = vp.time();
     $("pDur").textContent = fmtTime(dur);
@@ -936,11 +936,7 @@ function tickPlayerUi() {
     }
     return;
   }
-  if (isPres()) {
-    if (theater) theater.setLightsOff(S.lightsOff);
-    return;
-  }
-  if (theater) theater.setLightsOff(S.lightsOff && !!S.media && !!(engine.target && engine.target.playing));
+  if (isPres()) return;
   if (!player || !player.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
   const dur = player.duration(), t = engine.target ? Math.min(engine.expected(), dur || 1e9) : player.time();
   $("pDur").textContent = fmtTime(dur);
@@ -1043,7 +1039,7 @@ $("pCC").onclick = () => {
 function paintLights() {
   $("pLights").classList.toggle("on", S.lightsOff);
   $("pLights").setAttribute("aria-pressed", String(S.lightsOff));
-  $("pLights").title = S.lightsOff ? "재생 중 불 끄기: 켜짐 (누르면 불을 켜 둬요)" : "재생 중 극장 불 끄기";
+  $("pLights").title = S.lightsOff ? "극장 조명 꺼짐 (완전 암전 · 누르면 켜짐)" : "극장 조명 완전 끄기 (암전)";
   $("setLights").value = S.lightsOff ? "1" : "0";
 }
 function setLights(off) {
@@ -1053,7 +1049,7 @@ function setLights(off) {
 }
 $("pLights").onclick = () => {
   setLights(!S.lightsOff);
-  toast(S.lightsOff ? "재생하는 동안 극장 불을 꺼요 (멈추면 다시 켜져요)" : "극장 불을 켜 둘게요", 2200);
+  toast(S.lightsOff ? "극장 조명을 완전히 껐어요 (완전 암전)" : "극장 조명을 켰어요", 2000);
 };
 $("setLights").onchange = (e) => setLights(e.target.value === "1");
 paintLights();
@@ -1567,7 +1563,7 @@ function paintStyleGrid() {
       if (r.ok) {
         S.theme = key;
         theater && theater.setTheme(key);
-        if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
+        if (!S.media && !S.localSolo) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
         paintStyleGrid();
         toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
       } else {
@@ -2577,7 +2573,7 @@ net.on("settings", (d) => {
     S.theme = d.theme;
     if (theater) theater.setTheme(d.theme);
     const info = THEMES[d.theme];
-    if (!S.media) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
+    if (!S.media && !S.localSolo) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
     if (info) toast(`극장 스타일이 「${info.name}」으로 바뀌었어요`);
   } else if (d.control && d.control !== prevControl) {
     toast(d.control === "host" ? "이제 방장만 재생을 조작해요" : "모두가 재생을 조작할 수 있어요");
@@ -2648,6 +2644,7 @@ async function boot() {
   S.theme = info.theme || "classic";
   idle("온라인 시네마", "곧 상영이 시작돼요");
   theater.setMe(0, 26.6, 0);
+  theater.setLightsOff(S.lightsOff);
   theater.start();
   window.__theater = theater;
 
@@ -2739,4 +2736,31 @@ function theaterWire() {
 window.addEventListener("pagehide", () => { voice.dispose(); net.leaveBeacon(); });
 window.__S = S;
 window.__dbg = { vp, yp, lp, live, engine, net };
+/* Apple(iOS) 스타일 짧은 터치 눌림 피드백 */
+(function bindRoomPress() {
+  let el = null, sx = 0, sy = 0, t = null;
+  const clear = () => {
+    if (!el) return;
+    const cur = el; el = null;
+    clearTimeout(t);
+    t = setTimeout(() => cur.classList.remove("is-pressed"), 90);
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target && e.target.closest && e.target.closest("button");
+    if (!b || b.disabled) return;
+    clearTimeout(t);
+    if (el) el.classList.remove("is-pressed");
+    el = b; sx = e.clientX; sy = e.clientY;
+    b.classList.add("is-pressed");
+  }, { passive: true });
+  document.addEventListener("pointermove", (e) => {
+    if (!el) return;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { el.classList.remove("is-pressed"); el = null; }
+  }, { passive: true });
+  document.addEventListener("pointerup", clear, { passive: true });
+  const drop = () => { clearTimeout(t); if (el) { el.classList.remove("is-pressed"); el = null; } document.querySelectorAll(".is-pressed").forEach((x) => x.classList.remove("is-pressed")); };
+  document.addEventListener("pointercancel", drop, { passive: true });
+  window.addEventListener("blur", drop, { passive: true });
+  document.addEventListener("visibilitychange", drop, { passive: true });
+})();
 boot();

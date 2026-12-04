@@ -1334,6 +1334,105 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     #mdetail .md-title{font-size:24px}
   }
 
+  /* ── 모바일 파란 탭 하이라이트 완전 제거 & 터치 지연 해소 ── */
+  html,body,button,a,input,select,textarea,[role="button"],.mcard,.mpromo,.md-rec-card,.md-pchip{
+    -webkit-tap-highlight-color:transparent !important;
+  }
+  button,a,[role="button"],.pill,.mnav button,.mtop-tabs button,.msub button,.mmybar button,.md-stbtn,.md-shelf-btn,.md-save{
+    touch-action:manipulation;
+  }
+  .mcard,.md-rec-card{
+    touch-action:pan-x pan-y;
+    -webkit-touch-callout:none;
+    user-select:none;-webkit-user-select:none;
+  }
+  button:focus:not(:focus-visible),.mcard:focus:not(:focus-visible),.md-rec-card:focus:not(:focus-visible),.mpromo:focus:not(:focus-visible){
+    outline:none;
+  }
+
+  /* ── Apple(iOS) 스타일 버튼 · 포스터 카드 스프링 눌림 애니메이션 ── */
+  button:not(.md-st),.pill,.mcard,.mpromo,.mtop-search,.mtop-login,
+  .mtop-tabs button,.msub button,.mmybar button,.mnav button,
+  .mover-back,.md-stbtn,.md-shelf-btn,.md-pchip,.md-save,
+  .md-rec-card,.msect-morebtn,.authgate .ag-btn,.menu button,.secnav button,.rail button{
+    transition:
+      transform .22s cubic-bezier(.22,1,.36,1),
+      opacity .16s ease,
+      background-color .16s ease,
+      border-color .16s ease,
+      color .16s ease;
+  }
+  button:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):active,
+  button.is-pressed:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo){
+    transform:scale(.945) !important;
+    opacity:.84;
+  }
+  .mnav button:active,.mnav button.is-pressed,
+  .mtop-tabs button:active,.mtop-tabs button.is-pressed,
+  .msub button:active,.msub button.is-pressed,
+  .menu button:active,.menu button.is-pressed,
+  .secnav button:active,.secnav button.is-pressed{
+    transform:scale(.92) !important;
+    opacity:.76;
+  }
+  .mcard:active,.mcard.is-pressed,
+  .md-rec-card:active,.md-rec-card.is-pressed{
+    transform:scale(.955) !important;
+  }
+  .mcard:active .mpost,.mcard.is-pressed .mpost,
+  .md-rec-card:active .md-rec-post,.md-rec-card.is-pressed .md-rec-post{
+    filter:brightness(.86);
+  }
+  .mpromo:active,.mpromo.is-pressed{
+    transform:scale(.975) !important;
+    opacity:.88;
+  }
+
+  /* ── Apple 스타일 모달 · 시트 · 팝오버 열림 애니메이션 ── */
+  @keyframes iosFadeIn{
+    from{opacity:0}
+    to{opacity:1}
+  }
+  @keyframes iosSheetUp{
+    from{opacity:0;transform:translateY(34px) scale(.985)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
+  @keyframes iosModalPop{
+    from{opacity:0;transform:translateY(16px) scale(.95)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
+  @keyframes iosBottomSheet{
+    from{transform:translateY(100%)}
+    to{transform:translateY(0)}
+  }
+  @keyframes iosPopover{
+    from{opacity:0;transform:translateY(-6px) scale(.93)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
+  .mover.anim-in{animation:iosFadeIn .2s ease-out}
+  .mover.anim-in .md-shell,
+  .mover.anim-in .ms-shell{
+    animation:iosModalPop .3s cubic-bezier(.22,1,.36,1);
+  }
+  @media (max-width:760px){
+    .mover.anim-in{animation:iosSheetUp .28s cubic-bezier(.22,1,.36,1)}
+    .mover.anim-in .md-shell,
+    .mover.anim-in .ms-shell{animation:none}
+  }
+  .msheet-wrap:not([hidden]){animation:iosFadeIn .2s ease-out}
+  .msheet-wrap:not([hidden]) .msheet{animation:iosBottomSheet .32s cubic-bezier(.22,1,.36,1)}
+  .authwrap:not([hidden]),.nickwrap:not([hidden]){animation:iosFadeIn .18s ease-out}
+  .authwrap:not([hidden]) .authbox,
+  .nickwrap:not([hidden]) .nickbox{animation:iosModalPop .28s cubic-bezier(.22,1,.36,1)}
+  .acctmenu:not([hidden]){
+    transform-origin:top right;
+    animation:iosPopover .2s cubic-bezier(.22,1,.36,1);
+  }
+  @media (prefers-reduced-motion:reduce){
+    .mover.anim-in,.mover.anim-in .md-shell,.mover.anim-in .ms-shell,
+    .msheet-wrap,.msheet-wrap .msheet,.authwrap,.authwrap .authbox,.acctmenu{animation:none !important}
+  }
+
 </style>
 </head>
 <body>
@@ -4802,17 +4901,16 @@ window.addEventListener("message", function (e) {
   html[data-mode="light"] .bar-label { color: #6B6B6B; }
   html[data-mode="light"] .count { color: #6B6B6B; }
   html[data-mode="light"] .count b { color: #111111; }
-  html[data-mode="light"] .bar button,
-  /* 정렬 · 필터 접기 — 원래 이 규칙이 없어서 버튼을 눌러도 아무 일이 없었습니다.
-     넓은 화면에서는 정렬 버튼이 다 보이므로 버튼 자체를 감춥니다. */
-  .more{display:none}
+  /* 정렬 · 필터 접기 — PC(761px 이상)에서는 정렬 버튼이 모두 보이므로 접기 버튼을 숨깁니다. */
+  .bar .more, #moreBtn { display: none !important; }
+  .bar .fold { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   @media (max-width:760px){
-    .more{display:inline-block}
-    .fold{display:none}
-    .fold.on{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
-      width:100%;margin-top:7px}
+    .bar .more, #moreBtn { display: inline-flex !important; }
+    .bar .fold { display: none !important; }
+    .bar .fold.on { display: inline-flex !important; flex-wrap: nowrap !important; gap: 6px !important; align-items: center !important; width: auto !important; margin-top: 0 !important; }
   }
 
+  html[data-mode="light"] .bar button,
   html[data-mode="light"] .more { background: #FFFFFF; border-color: #DADADA; color: #373737; }
   html[data-mode="light"] .bar button:hover,
   html[data-mode="light"] .more:hover { background: #EAEAEA; color: #111111; }
@@ -5171,6 +5269,8 @@ window.addEventListener("message", function (e) {
   .bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .bar button,.bar .bar-label{flex:none !important;white-space:nowrap !important}
   .bar button{height:34px;min-height:34px !important;padding:0 12px !important;line-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}
+  .bar .more, #moreBtn{display:none !important}
+  @media (max-width:760px){.bar .more, #moreBtn{display:inline-flex !important}}
   .pager{gap:5px;margin:16px 0 6px}
   .pager button{min-width:34px;height:34px;min-height:34px !important;padding:0 10px !important;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}
   @media (max-width:760px){
@@ -23198,6 +23298,19 @@ function film(id) { return FILM_BY_ID[id]; }
     window.scrollTo(0, 0);
   }
 
+  function resetSearchTab() {
+    hideSugg();
+    qseq++;
+    S = null;
+    if ($("q")) $("q").value = "";
+    if ($("qres")) $("qres").innerHTML = "";
+    if ($("qlog")) $("qlog").textContent = "";
+    if (searched) {
+      searched = false;
+      MENUS = MENUS.filter(function (m) { return m.id !== "search"; });
+    }
+  }
+
   function qesc(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -24235,9 +24348,29 @@ function film(id) { return FILM_BY_ID[id]; }
     n.hidden = hidden;
   }
 
+  var IFRAME_IOS_INJECT =
+    "<style>" +
+    "html,body,button,a,[role=button]{-webkit-tap-highlight-color:transparent !important;}" +
+    "button,a,[role=button]{touch-action:manipulation;}" +
+    "button:focus:not(:focus-visible){outline:none;}" +
+    "button:not(.case):not(.spine):not(.st):not(.tape){transition:transform .2s cubic-bezier(.22,1,.36,1),opacity .15s ease,background-color .15s ease,border-color .15s ease,color .15s ease !important;}" +
+    "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape){transform:scale(.945) !important;opacity:.84;}" +
+    "</style>" +
+    "<script>(function(){var p=null,sx=0,sy=0,t=null;" +
+    "function clr(){if(!p)return;var e=p;p=null;clearTimeout(t);t=setTimeout(function(){e.classList.remove('is-pressed');},90);}" +
+    "document.addEventListener('pointerdown',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('button,[role=button]');if(!b||b.disabled)return;clearTimeout(t);if(p)p.classList.remove('is-pressed');p=b;sx=ev.clientX;sy=ev.clientY;b.classList.add('is-pressed');},{passive:true});" +
+    "document.addEventListener('pointermove',function(ev){if(!p)return;if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>10){p.classList.remove('is-pressed');p=null;}},{passive:true});" +
+    "document.addEventListener('pointerup',clr,{passive:true});" +
+    "function drop(){clearTimeout(t);if(p){p.classList.remove('is-pressed');p=null;}Array.prototype.forEach.call(document.querySelectorAll('.is-pressed'),function(x){x.classList.remove('is-pressed');});}" +
+    "document.addEventListener('pointercancel',drop,{passive:true});" +
+    "window.addEventListener('blur',drop,{passive:true});" +
+    "document.addEventListener('visibilitychange',drop,{passive:true});" +
+    "})();<\/script>";
+
   function build(k) {
     var doc = document.getElementById("src-" + k).textContent
                 .replace(/<\\\/script>/g, "<\/script>");
+    if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", IFRAME_IOS_INJECT + "</head>");
     var f = document.createElement("iframe");
     f.title = k;
     f.setAttribute("data-k", k);
@@ -24490,7 +24623,7 @@ function film(id) { return FILM_BY_ID[id]; }
     Array.prototype.forEach.call(el.querySelectorAll("[data-menu]"), function (b) {
       b.addEventListener("click", function () {
         var m = MENUS.filter(function (x) { return x.id === b.dataset.menu; })[0];
-        if (!m || (m.id === curMenu && current !== "mypage" && current !== "search")) return;
+        if (!m || (m.id === curMenu && current === m.secs[0])) return;
         curMenu = m.id;
         show(m.secs[0]);          /* 메뉴를 고르면 그 안의 첫 섹션으로 */
       });
@@ -24553,6 +24686,7 @@ function film(id) { return FILM_BY_ID[id]; }
     if (made["collection"]) return;                 // 이미 열어봤으면 그만
     if (!navigator.onLine) return;
     var f = build("collection");
+    f._prefetch = true;
     f.hidden = true;                                 // 만들되 보이지 않게
   }
 
@@ -25136,10 +25270,14 @@ function film(id) { return FILM_BY_ID[id]; }
     function closeMobileOverlays() {
       var sv = document.getElementById("msectview");
       var dv = document.getElementById("mdetail");
-      if (sv) sv.hidden = true;
-      if (dv) dv.hidden = true;
+      var sw = document.getElementById("msheetWrap");
+      if (sv) { sv.hidden = true; sv.classList.remove("anim-in"); }
+      if (dv) { dv.hidden = true; dv.classList.remove("anim-in"); }
+      if (sw) sw.hidden = true;
       mActiveSect = null;
+      mDetailSeq++;
     }
+    window.__resetMobileOverlays = closeMobileOverlays;
 
     function renderMobileSectionView() {
       var sv = document.getElementById("msectview");
@@ -25237,6 +25375,7 @@ function film(id) { return FILM_BY_ID[id]; }
       sv.hidden = false;
       sv.scrollTop = 0;
       renderMobileSectionView();
+      triggerOverlayAnim(sv);
     }
 
     var msectview = document.getElementById("msectview");
@@ -25317,6 +25456,7 @@ function film(id) { return FILM_BY_ID[id]; }
       }
 
       renderFilmo(null, true);
+      triggerOverlayAnim(dv);
       if (typeof APP.personCredits === "function") {
         APP.personCredits(pid || 0, role, name, fromTmdbId || 0).then(function (data) {
           renderFilmo(data, false);
@@ -25891,6 +26031,7 @@ function film(id) { return FILM_BY_ID[id]; }
       }
 
       paint(null);
+      triggerOverlayAnim(dv);
       var initIid = (libFilm && libFilm.imdbId) || (libFilm && APP.media[libFilm.id] && APP.media[libFilm.id].imdbId) || null;
       var initHint = { en: (libFilm && libFilm.en) || "", year: (libFilm && libFilm.year) || item.year || "" };
       if (initIid) loadCritOnce(initIid, initHint);
@@ -26059,20 +26200,61 @@ function film(id) { return FILM_BY_ID[id]; }
     if (btn) btn.onclick = function () { location.href = "/login"; };
   }
 
+  function clearPressedUi() {
+    Array.prototype.forEach.call(document.querySelectorAll(".is-pressed"), function (el) {
+      el.classList.remove("is-pressed");
+    });
+  }
+
   function show(k) {
-    var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail");
-    if (_sv) _sv.hidden = true;
-    if (_dv) _dv.hidden = true;
+    var prev = current;
+    if (typeof window.__resetMobileOverlays === "function") window.__resetMobileOverlays();
+    else {
+      var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail");
+      if (_sv) _sv.hidden = true;
+      if (_dv) _dv.hidden = true;
+    }
+    clearPressedUi();
     if (k === "home") k = "mhome";
-    current = k;
     var isMHome = (k === "mhome");
     var finding = (k === "search");        /* 검색 결과는 iframe 이 아니라 본문에 있습니다 */
     var needLogin = !!(AUTH_ONLY_TABS[k] && !(APP.me && APP.me.logged_in));
     var want = (k === "biff") ? biffSub : k;
-    KEYS.forEach(function (n) { if (made[n]) made[n].hidden = (isMHome || finding || needLogin || n !== want); });
+    var nextKey = isMHome ? "mhome" : (finding ? "search" : want);
+    var tabChanged = (prev !== nextKey);
+
+    if (prev === "search" && !finding) resetSearchTab();
+    if (!finding && document.activeElement && document.activeElement !== document.body) {
+      try { document.activeElement.blur(); } catch (e) {}
+    }
+
+    current = k;
+    /* 탭을 떠날 때 이전 탭 iframe 을 제거해, 다시 돌아오면 항상 처음 상태로 깨끗하게 열립니다. */
+    KEYS.forEach(function (n) {
+      var f = made[n];
+      if (!f) return;
+      if (isMHome || finding || needLogin || n !== want) {
+        if (f._prefetch) {
+          f.hidden = true;
+        } else {
+          f.remove();
+          delete made[n];
+        }
+      } else {
+        f._prefetch = false;
+        f.hidden = false;
+      }
+    });
     if (!isMHome && !finding && !needLogin && !made[want]) build(want);
     var mhomeEl = document.getElementById("mhome");
-    if (mhomeEl) mhomeEl.hidden = !isMHome;
+    if (mhomeEl) {
+      mhomeEl.hidden = !isMHome;
+      if (isMHome && tabChanged) {
+        Array.prototype.forEach.call(mhomeEl.querySelectorAll(".mrail"), function (rl) {
+          rl.scrollLeft = 0;
+        });
+      }
+    }
     var agEl = document.getElementById("authgate");
     if (agEl) {
       agEl.hidden = !needLogin;
@@ -26084,6 +26266,7 @@ function film(id) { return FILM_BY_ID[id]; }
     if (finding) syncSearch();
     renderSubBar(k);
     closeDrawers();
+    if (tabChanged) window.scrollTo(0, 0);
 
     /* 자유게시판·홈은 닫힌 영화 서랍을 숨기되, 사용자가 '가져오기'를 열면 즉시 표시합니다. */
     syncPanelsVisibility();
@@ -26281,6 +26464,55 @@ function film(id) { return FILM_BY_ID[id]; }
       if (missing && !mHomeLoading) { mHomeRetry = 0; renderMobileHome(); }
     }
   });
+
+  function triggerOverlayAnim(el) {
+    if (!el) return;
+    el.classList.remove("anim-in");
+    void el.offsetWidth;
+    el.classList.add("anim-in");
+    el.addEventListener("animationend", function done(ev) {
+      if (ev.target === el || (ev.target.classList && (ev.target.classList.contains("md-shell") || ev.target.classList.contains("ms-shell")))) {
+        el.classList.remove("anim-in");
+        el.removeEventListener("animationend", done);
+      }
+    });
+  }
+
+  (function bindApplePress() {
+    var pressedEl = null, sx = 0, sy = 0, releaseT = null;
+    function clearPress() {
+      if (!pressedEl) return;
+      var el = pressedEl;
+      pressedEl = null;
+      clearTimeout(releaseT);
+      releaseT = setTimeout(function () { el.classList.remove("is-pressed"); }, 90);
+    }
+    document.addEventListener("pointerdown", function (e) {
+      var target = e.target && e.target.closest && e.target.closest("button, .mcard, .md-rec-card, .mpromo, [role='button']");
+      if (!target || target.disabled || target.classList.contains("md-st")) return;
+      clearTimeout(releaseT);
+      if (pressedEl) pressedEl.classList.remove("is-pressed");
+      pressedEl = target;
+      sx = e.clientX; sy = e.clientY;
+      target.classList.add("is-pressed");
+    }, { passive: true });
+    document.addEventListener("pointermove", function (e) {
+      if (!pressedEl) return;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) {
+        pressedEl.classList.remove("is-pressed");
+        pressedEl = null;
+      }
+    }, { passive: true });
+    document.addEventListener("pointerup", clearPress, { passive: true });
+    function dropPress() {
+      clearTimeout(releaseT);
+      if (pressedEl) { pressedEl.classList.remove("is-pressed"); pressedEl = null; }
+      clearPressedUi();
+    }
+    document.addEventListener("pointercancel", dropPress, { passive: true });
+    window.addEventListener("blur", dropPress, { passive: true });
+    document.addEventListener("visibilitychange", dropPress, { passive: true });
+  })();
 
   /* TMDB 키가 없거나 저장분으로 시작한 경우에도 한 번은 예약해 둡니다.
      schedulePrefetch 안에서 중복을 막습니다. */

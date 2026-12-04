@@ -810,6 +810,7 @@ function makeSignPlane(title, sub, { w = 4.6, h = 1.0, bg = "#0e0c0a", fg = "#f2
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
   face.position.z = 0.004;
   grp.add(backing, face);
+  grp.userData.faceMat = faceMat;
   return grp;
 }
 
@@ -1212,6 +1213,10 @@ export class Theater {
     this.dirLight.shadow.normalBias = 0.04;
     scene.add(this.ambient, this.hemi, this.dirLight, this.dirLight.target);
     this.glowMats = [];
+    this.dimFixedMats = [];
+    this.dimSignMats = [];
+    this.chanelLights = [];
+    this.loungeLights = [];
 
     // 실사 극장 다중 스크린 반사광 리그 (중앙 키 · 좌/우 벽면 림 · 상단 천장 그라데이션 바운스)
     this.glow = new THREE.PointLight(lp.screenC, lp.glowOn, 82, 1.48);
@@ -1277,7 +1282,7 @@ export class Theater {
 
     // 상영관별 동적 계단·유도등 그룹 (테마 전환 시 좌석 배치와 함께 자동 재구성)
     this.stepStripMat = new THREE.MeshBasicMaterial({ color: pal.accent });
-    this.glowMats.push({ m: this.stepStripMat, base: new THREE.Color(pal.accent), low: 0.35, kind: "accent" });
+    this.glowMats.push({ m: this.stepStripMat, base: new THREE.Color(pal.accent), low: 0.0, kind: "accent" });
     this.stepGroup = new THREE.Group();
     scene.add(this.stepGroup);
     this._rebuildSteps();
@@ -1415,6 +1420,7 @@ export class Theater {
       const signOut = makeSignPlane("LOUNGE", "", { w: 2.8, h: 0.68, bg: "#12100f", fg: "#e8d5b5", accent: "#a88248" });
       signOut.position.set(dx, doorTopY + 0.66, ROOM.zMax - 0.04);
       signOut.rotation.y = Math.PI;
+      if (signOut.userData.faceMat) this.dimSignMats.push({ m: signOut.userData.faceMat, baseEmissive: 0.28 });
       scene.add(signOut);
 
       // 라운지 쪽 간판: "THEATER"
@@ -1470,7 +1476,8 @@ export class Theater {
     });
     const exitHousingMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.42, metalness: 0.65 });
     const exitGreenTex = makeExitSignTexture({ red: false, aniso: this.maxAniso });
-    const exitGreenFaceMat = new THREE.MeshBasicMaterial({ map: exitGreenTex });
+    const exitGreenFaceMat = new THREE.MeshBasicMaterial({ map: exitGreenTex, color: 0xffffff });
+    this.dimFixedMats.push({ m: exitGreenFaceMat, base: new THREE.Color(0xffffff) });
     this.stdArchGroup = new THREE.Group();
     for (const sx of [-1, 1]) {
       const zExit = -20.6;
@@ -1524,7 +1531,7 @@ export class Theater {
       roughness: 0.28,
       metalness: 0.05,
     });
-    this.glowMats.push({ m: this.sconceMat, base: new THREE.Color(pal.sconce), low: 0.08, kind: "sconce" });
+    this.glowMats.push({ m: this.sconceMat, base: new THREE.Color(pal.sconce), low: 0.0, kind: "sconce" });
     const sconceMesh = new THREE.InstancedMesh(sconceGeo, this.sconceMat, 2 * sconceCount);
 
     const backplateGeo = new THREE.BoxGeometry(0.10, 2.28, 0.28);
@@ -1559,7 +1566,7 @@ export class Theater {
       depthWrite: false,
       fog: false,
     });
-    this.glowMats.push({ m: this.sconceWashMat, base: new THREE.Color(pal.sconce), low: 0.04, kind: "sconce" });
+    this.glowMats.push({ m: this.sconceWashMat, base: new THREE.Color(pal.sconce), low: 0.0, kind: "sconce" });
     const sconceWashMesh = new THREE.InstancedMesh(washGeo, this.sconceWashMat, 2 * sconceCount);
     const wDum = new THREE.Object3D();
     let wi = 0;
@@ -1580,7 +1587,7 @@ export class Theater {
       map: this.glowSpriteTex, color: pal.sconce, transparent: true, opacity: 0.24,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     });
-    this.glowMats.push({ m: this.sconceHaloMat, base: new THREE.Color(pal.sconce), low: 0.05, kind: "sconce" });
+    this.glowMats.push({ m: this.sconceHaloMat, base: new THREE.Color(pal.sconce), low: 0.0, kind: "sconce" });
     for (const sx of [-1, 1]) {
       for (let i = 0; i < sconceCount; i++) {
         const z = -16.4 + i * 4.75;
@@ -1601,6 +1608,14 @@ export class Theater {
       new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, fog: false }),
     );
     scene.add(this.hole);
+
+    // 화면비 불일치 시 위·아래(레터박스) 및 좌·우(필러박스)를 완전한 순수 검은색(#000000)으로 채우는 매트 배경
+    this.vscreenMatte = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false }),
+    );
+    this.vscreenMatte.visible = false;
+    scene.add(this.vscreenMatte);
 
     this.vscreen = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
@@ -1644,7 +1659,7 @@ export class Theater {
     this.screenBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     scene.add(this.screenBack);
 
-    const frameMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
     const unitBox = new THREE.BoxGeometry(1, 1, 1);
     this.frameTop = new THREE.Mesh(unitBox, frameMat);
     this.frameBot = new THREE.Mesh(unitBox, frameMat);
@@ -1692,14 +1707,15 @@ export class Theater {
       color: pal.sconce, map: this.downlightTex, size: 0.72, sizeAttenuation: true,
       transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     });
-    this.glowMats.push({ m: this.dotMat, base: new THREE.Color(pal.sconce), low: 0.03, kind: "sconce" });
+    this.glowMats.push({ m: this.dotMat, base: new THREE.Color(pal.sconce), low: 0.0, kind: "sconce" });
     this.boxShellGroup.add(new THREE.Points(dg, this.dotMat));
 
     // 영사실 부스 & 유리창 (뒷벽 상단)
-    slab(6.4, 2.4, 0.2, 0, ROOM.h - 4.4, ROOM.zMax - 0.08, new THREE.MeshBasicMaterial({ color: 0x09090b }));
+    slab(6.4, 2.4, 0.2, 0, ROOM.h - 4.4, ROOM.zMax - 0.08, new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    this.boothGlassMat = new THREE.MeshBasicMaterial({ color: 0xaac8ff, transparent: true, opacity: 0.22 });
     const boothGlass = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 1.5),
-      new THREE.MeshBasicMaterial({ color: 0xaac8ff, transparent: true, opacity: 0.22 }),
+      this.boothGlassMat,
     );
     boothGlass.position.set(0, ROOM.h - 4.4, ROOM.zMax - 0.2);
     boothGlass.rotation.y = Math.PI;
@@ -2293,6 +2309,13 @@ export class Theater {
     const jazzStageLight = new THREE.PointLight(0xff9b3d, 42, 22, 1.5);
     jazzStageLight.position.set(0.0, fy + 4.4, 50.2);
     scene.add(jazzBarLight, jazzBackbarLight, jazzCenterLight, jazzWindowLight, jazzStageLight);
+    this.loungeLights = [
+      { l: jazzBarLight, base: 48 },
+      { l: jazzBackbarLight, base: 34 },
+      { l: jazzCenterLight, base: 36 },
+      { l: jazzWindowLight, base: 28 },
+      { l: jazzStageLight, base: 42 },
+    ];
   }
 
   _paintCafeChairs() {
@@ -2339,6 +2362,11 @@ export class Theater {
     this.hole.position.set(x, y, z + 0.03);
     this.hole.rotation.set(tilt, 0, 0);
 
+    if (this.vscreenMatte) {
+      this.vscreenMatte.position.set(x, y, z + 0.036);
+      this.vscreenMatte.scale.set(w, h, 1);
+      this.vscreenMatte.rotation.set(0, 0, 0);
+    }
     this.vscreen.position.set(x, y, z + 0.045);
     this.vscreen.scale.set(w, h, 1);
     this.vscreen.rotation.set(0, 0, 0);
@@ -2502,6 +2530,7 @@ export class Theater {
     const perfLight = new THREE.PointLight(0xffcf8b, 48, 20, 1.5);
     perfLight.position.set(ROOM.xMax - 1.6, 12.6, -10.0);
     g.add(perfLight);
+    this.chanelLights.push({ l: perfLight, base: 48 });
 
     // 우측 앞쪽 블랙 스틸 비상구 문 + 붉은 비상구 표시등 + 빨간 소화기
     const exitDoor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.6, 2.2), darkMetal);
@@ -2509,7 +2538,9 @@ export class Theater {
     g.add(exitDoor);
     const chExitCase = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.34, 0.86), darkMetal);
     chExitCase.position.set(ROOM.xMax - 0.28, 5.15, -20.5);
-    const chExitFace = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.30), new THREE.MeshBasicMaterial({ map: makeExitSignTexture({ red: true, aniso: this.maxAniso }) }));
+    const chExitFaceMat = new THREE.MeshBasicMaterial({ map: makeExitSignTexture({ red: true, aniso: this.maxAniso }), color: 0xffffff });
+    this.dimFixedMats.push({ m: chExitFaceMat, base: new THREE.Color(0xffffff) });
+    const chExitFace = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.30), chExitFaceMat);
     chExitFace.position.set(ROOM.xMax - 0.335, 5.15, -20.5);
     chExitFace.rotation.y = -Math.PI / 2;
     g.add(chExitCase, chExitFace);
@@ -2526,6 +2557,7 @@ export class Theater {
     rigPipe.position.set(ROOM.xMin + 0.55, 11.2, -20.2);
     g.add(rigPipe);
     const lensMat = new THREE.MeshBasicMaterial({ color: 0xffe4b3 });
+    this.dimFixedMats.push({ m: lensMat, base: new THREE.Color(0xffe4b3) });
     for (let i = 0; i < 4; i++) {
       const sy = 8.4 + i * 1.65;
       const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.68, 14), darkMetal);
@@ -2541,6 +2573,7 @@ export class Theater {
     const stageWarm = new THREE.PointLight(0xffcb78, 95, 36, 1.35);
     stageWarm.position.set(0, 4.2, -20.0);
     g.add(stageWarm);
+    this.chanelLights.push({ l: stageWarm, base: 95 });
 
     g.visible = !!this.pal.chanel;
     this.scene.add(g);
@@ -2619,9 +2652,11 @@ export class Theater {
 
     // 3) 현재 상영관 통로 위치에 맞춘 통로 유도등 (스피어 시네마는 따뜻한 앰버 계단등!)
     const aisleXs = colInfo.aisles || [-8.5, 8.5];
-    const guideMat = isSphere
-      ? new THREE.MeshBasicMaterial({ color: 0xffb84d })
-      : this.stepStripMat;
+    if (isSphere && !this.sphereGuideMat) {
+      this.sphereGuideMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+      this.dimFixedMats.push({ m: this.sphereGuideMat, base: new THREE.Color(0xffb84d) });
+    }
+    const guideMat = isSphere ? this.sphereGuideMat : this.stepStripMat;
     const guideGeo = new THREE.BoxGeometry(isSphere ? 0.22 : 0.14, 0.032, isSphere ? 0.08 : 0.14);
     const guidePositions = [];
     for (let r = 0; r < SEAT_ROWS; r++) {
@@ -2784,7 +2819,7 @@ export class Theater {
       envMapIntensity: 0.65,
     });
     const oculusRimMat = new THREE.MeshBasicMaterial({ color: 0x7b8ea8 });
-    this.glowMats.push({ m: oculusRimMat, base: new THREE.Color(0x7b8ea8), low: 0.08, kind: "sconce" });
+    this.glowMats.push({ m: oculusRimMat, base: new THREE.Color(0x7b8ea8), low: 0.0, kind: "sconce" });
 
     // 구면 위의 점 (theta: 천장 0 ~ 적도 pi/2, phi: 방위각)
     const ptOnSphere = (rad, th, ph) => new THREE.Vector3(
@@ -2920,7 +2955,9 @@ export class Theater {
         ctx.textBaseline = "middle";
         ctx.fillText(numStr, W / 2, H / 2 + 2);
       }, { w: 128, h: 72, repeat: [1, 1], color: true, aniso: this.maxAniso });
-      return new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.56), new THREE.MeshBasicMaterial({ map: tex }));
+      const bMat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff });
+      this.dimFixedMats.push({ m: bMat, base: new THREE.Color(0xffffff) });
+      return new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.56), bMat);
     };
     [["101", -14.2], ["201", -4.5], ["301", 4.5], ["401", 14.2]].forEach(([lbl, bx]) => {
       const badge = makeSecBadge(lbl);
@@ -3263,18 +3300,17 @@ export class Theater {
     this.hemi.groundColor.setHex(pal.hemiGround);
     this.dirLight.color.setHex(lp.keyColor);
     this.sconceLights.forEach((l) => l.color.setHex(pal.light));
-    if (this.sconceWashMat) this.sconceWashMat.opacity = lp.washOn * (1 - this.dim * 0.92);
+    const themeOn = this.dim >= 0.996 ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.5);
+    if (this.sconceWashMat) this.sconceWashMat.opacity = lp.washOn * themeOn;
     this._forceDimSync = true;
 
     for (const g of this.glowMats) {
       const hex = g.kind === "accent" ? pal.accent : pal.sconce;
       g.base.setHex(hex);
-      const on = 1 - this.dim;
-      const k = on + g.low * this.dim;
-      g.m.color.copy(g.base).multiplyScalar(k);
+      g.m.color.copy(g.base).multiplyScalar(themeOn);
       if (g.m.emissive) {
         g.m.emissive.copy(g.base);
-        g.m.emissiveIntensity = 1.15 * k;
+        g.m.emissiveIntensity = 1.25 * themeOn;
       }
     }
 
@@ -3517,6 +3553,7 @@ export class Theater {
 
     if (isSphere) {
       m.visible = false;
+      if (this.vscreenMatte) this.vscreenMatte.visible = false;
       if (this.sphereScreen) this.sphereScreen.visible = ok;
       // 로컬/스트리밍(ok)은 곡면 돔 전체 채움, 유튜브·발표·대기는 초대형 54m×30.4m 평면 스크린으로 가림 없이 출력
       this.hole.visible = !ok;
@@ -3546,8 +3583,11 @@ export class Theater {
     const hasSubFlat = !!(this._subState && this._subState.lines && this._subState.lines.length);
     if (this.sphereSubMesh) this.sphereSubMesh.visible = false;
     if (this.subPlane) this.subPlane.visible = hasSubFlat;
-    this.hole.visible = true;
-    this.cssObj.visible = true;
+    // WebGL 영상(ok)이 재생 중이면 전체 스크린을 순수 검은색(#000) 매트로 덮고 CSS3D 투과 구멍을 닫아
+    // 화면비가 다를 때 위·아래(레터박스) 및 좌·우(필러박스)가 배경 비침 없이 완전한 검은색으로 보이게 함
+    if (this.vscreenMatte) this.vscreenMatte.visible = ok;
+    this.hole.visible = !ok;
+    this.cssObj.visible = !ok;
     if (this.vtex) {
       this.vtex.repeat.set(1, 1);
       this.vtex.offset.set(0, 0);
@@ -3634,6 +3674,7 @@ export class Theater {
     const next = this.me.z > ROOM.zMax ? "lounge" : "theater";
     if (next !== this.zone) {
       this.zone = next;
+      this._forceDimSync = true;
       this.emit("zone", next);
     }
   }
@@ -3748,7 +3789,7 @@ export class Theater {
     const canSample = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && !v.paused && this._sampCtx);
 
     const sampInterval = (v && v.videoWidth >= 2560) ? 240 : 70;
-    if (now - this._sampLast > sampInterval) {
+    if (this.dim < 0.985 && now - this._sampLast > sampInterval) {
       this._sampLast = now;
       let sampled = false;
       if (canSample) {
@@ -3809,32 +3850,37 @@ export class Theater {
     ds.t.lerp(ds.tgtT, k);
     ds.lum += (ds.tgtLum - ds.lum) * k;
 
-    const d = this.dim, on = 1 - d;
+    const d = this.dim, on = Math.max(0, 1 - d);
+    const darkOn = on <= 0.004 ? 0 : Math.pow(on, 1.5);
     const isSphere = !!(this.pal && this.pal.sphere);
-    const bounceMult = ds.lum;
+    const bounceMult = ds.lum * darkOn;
     this.glow.color.copy(ds.c);
-    this.glow.intensity = (lp.glowOn * on + lp.glowOff * d) * bounceMult;
+    this.glow.intensity = lp.glowOn * bounceMult;
     if (this.glowL) {
       this.glowL.color.copy(ds.l);
-      this.glowL.intensity = (lp.sideOn * on + lp.sideOff * d) * bounceMult;
+      this.glowL.intensity = lp.sideOn * bounceMult;
     }
     if (this.glowR) {
       this.glowR.color.copy(ds.r);
-      this.glowR.intensity = (lp.sideOn * on + lp.sideOff * d) * bounceMult;
+      this.glowR.intensity = lp.sideOn * bounceMult;
     }
     if (this.ceilBounce) {
       this.ceilBounce.color.copy(ds.t);
-      this.ceilBounce.intensity = (lp.ceilOn * on + lp.ceilOff * d) * bounceMult;
+      this.ceilBounce.intensity = lp.ceilOn * bounceMult;
     }
-    if (this.beam && this.beam.visible) {
-      this.beam.material.color.copy(ds.c);
-      this.beam.material.opacity = (0.068 + d * 0.048) * clamp(bounceMult, 0.55, 1.25) + Math.sin(now / 750) * 0.005;
+    if (this.beam) {
+      const showBeam = this.beamOn && !isSphere && darkOn > 0.01;
+      this.beam.visible = showBeam;
+      if (showBeam) {
+        this.beam.material.color.copy(ds.c);
+        this.beam.material.opacity = (0.068 * clamp(ds.lum, 0.55, 1.25) + Math.sin(now / 750) * 0.005) * darkOn;
+      }
     }
     if (isSphere && this.sphereLights) {
       this.sphereLights.forEach((sl, idx) => {
         const col = idx === 1 ? ds.l : (idx === 2 ? ds.r : ds.c);
         sl.l.color.copy(col);
-        sl.l.intensity = sl.base * (on * 0.85 + d * 0.52 * bounceMult);
+        sl.l.intensity = sl.base * 0.85 * darkOn;
       });
     }
   }
@@ -3843,7 +3889,7 @@ export class Theater {
     const lp = this.lightProf || LIGHTING_PROFILES.classic;
     const moving = Math.abs(this.dim - this.dimTarget) >= 0.002;
     if (moving) {
-      this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-2.2 * dt));
+      this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-3.6 * dt));
     } else if (this.dim !== this.dimTarget || this._forceDimSync) {
       this.dim = this.dimTarget;
     } else {
@@ -3851,24 +3897,64 @@ export class Theater {
     }
     this._forceDimSync = false;
 
-    const d = this.dim, on = 1 - d;
-    this.ambient.intensity = lp.ambOn * on + lp.ambOff * d;
-    this.hemi.intensity = lp.hemiOn * on + lp.hemiOff * d;
-    this.dirLight.intensity = lp.keyOn * on + lp.keyOff * d;
+    const d = this.dim, on = Math.max(0, 1 - d);
+    const darkOn = on <= 0.004 ? 0 : Math.pow(on, 1.5);
+    const inLounge = this.zone === "lounge";
+    const theaterOn = inLounge ? 1 : darkOn;
+
+    // 상영관 주 조명 및 환경광 완전 암전 (0까지 소등)
+    this.ambient.intensity = lp.ambOn * theaterOn;
+    this.hemi.intensity = lp.hemiOn * theaterOn;
+    this.dirLight.intensity = lp.keyOn * darkOn;
+    if (typeof this.scene.environmentIntensity === "number") {
+      this.scene.environmentIntensity = theaterOn;
+    }
+    if (this.scene.fog) {
+      this.scene.fog.color.setHex(lp.fogColor).multiplyScalar(theaterOn);
+    }
     const isSphere = !!(this.pal && this.pal.sphere);
-    this.sconceLights.forEach((l) => { l.intensity = (isSphere ? 0 : lp.sconceOn) * on; });
+    this.sconceLights.forEach((l) => { l.intensity = (isSphere ? 0 : lp.sconceOn) * darkOn; });
+    if (this.chanelLights) {
+      this.chanelLights.forEach((cl) => { cl.l.intensity = cl.base * darkOn; });
+    }
+    if (this.loungeLights) {
+      this.loungeLights.forEach((ll) => { ll.l.intensity = inLounge ? ll.base : ll.base * darkOn; });
+    }
     if (this.sconceWashMat) {
-      this.sconceWashMat.opacity = lp.washOn * (on + 0.05 * d);
+      this.sconceWashMat.opacity = lp.washOn * darkOn;
+      this.sconceWashMat.visible = darkOn > 0.005;
+    }
+    if (this.sconceHaloMat) {
+      this.sconceHaloMat.opacity = 0.24 * darkOn;
+      this.sconceHaloMat.visible = darkOn > 0.005;
+    }
+    if (this.dotMat) {
+      this.dotMat.opacity = 0.85 * darkOn;
+      this.dotMat.visible = darkOn > 0.005;
+    }
+    if (this.boothGlassMat) {
+      this.boothGlassMat.opacity = 0.22 * darkOn;
+      this.boothGlassMat.visible = darkOn > 0.005;
     }
     for (const g of this.glowMats) {
-      const k = on + g.low * d;
+      const k = darkOn;
       g.m.color.copy(g.base).multiplyScalar(k);
       if (g.m.emissive) {
         g.m.emissive.copy(g.base);
         g.m.emissiveIntensity = 1.25 * k;
       }
     }
-    this.renderer.toneMappingExposure = lp.expOn * on + lp.expOff * d;
+    if (this.dimFixedMats) {
+      for (const fm of this.dimFixedMats) {
+        fm.m.color.copy(fm.base).multiplyScalar(darkOn);
+      }
+    }
+    if (this.dimSignMats) {
+      for (const sm of this.dimSignMats) {
+        sm.m.emissiveIntensity = sm.baseEmissive * darkOn;
+      }
+    }
+    this.renderer.toneMappingExposure = lp.expOn * theaterOn + lp.expOff * (1 - theaterOn);
   }
 
   /* ── 입력 ── */
