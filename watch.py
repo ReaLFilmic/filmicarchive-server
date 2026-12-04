@@ -1575,49 +1575,72 @@ _POSTER_FALLBACK_PATHS = {
     238: "/3bhkrj58Vtu7enYsRolD1fZdja1.jpg",   # The Godfather (1972)
     155: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg",   # The Dark Knight (2008)
 }
+_POSTER_PATH_CACHE = {}   # (tmdb_id, lang) -> (ts, poster_path)
+_SHOP_BUNDLE_CACHE = {}   # sz -> (ts, json_bytes)
+_SHOP_BUNDLE_LOCKS = {}   # sz -> threading.Lock
+_SHOP_BUNDLE_META_LOCK = threading.Lock()
+_SHOP_TMDB_IDS = (
+    157336, 27205, 155, 603, 335984, 438631, 76341, 62,
+    496243, 670, 11423, 705996, 290098, 238, 680, 807,
+    843, 313369, 76, 38, 278, 11216, 129, 120467,
+)
+_ALLOWED_POSTER_SZ = ("w185", "w342", "w500", "w780")
 
 
-@bp.route("/api/watch/poster/<int:tmdb_id>", methods=["GET"])
-def watch_poster(tmdb_id):
-    """라운지 3D 액자용 TMDB 공식 포스터 동일 출처 프록시 (WebGL CORS 오류 방지 + 24시간 메모리 캐시)."""
-    if tmdb_id <= 0 or tmdb_id > 10_000_000:
-        return "invalid id", 400
-    lang = "ko-KR" if request.args.get("lang") == "ko" else "en-US"
-    ckey = (tmdb_id, lang)
+def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
+    """연결 풀(_YT_SESSION) + 경로/이미지 2단 캐시로 TMDB 포스터 바이트를 빠르게 반환합니다."""
+    if want_sz not in _ALLOWED_POSTER_SZ:
+        want_sz = "w780"
+    ckey = (tmdb_id, lang, want_sz)
     now = _now()
     hit = _POSTER_CACHE.get(ckey)
     if hit and now - hit[0] < _POSTER_TTL:
-        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
+        return hit[1], hit[2]
 
-    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
-    poster_path = ""
-    if key:
-        headers = {"User-Agent": _YT_UA}
-        params = {"language": lang}
-        if len(key) > 80 or key.startswith("eyJ"):
-            headers["Authorization"] = "Bearer " + key
-        else:
-            params["api_key"] = key
-        try:
-            r = requests.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=4.5)
-            if r.ok:
-                poster_path = str((r.json() or {}).get("poster_path") or "").strip()
-        except Exception:
-            poster_path = ""
+    pkey = (tmdb_id, lang)
+    phit = _POSTER_PATH_CACHE.get(pkey)
+    poster_path = phit[1] if (phit and now - phit[0] < _POSTER_TTL) else ""
 
     if not poster_path:
-        poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
-    if not poster_path or not poster_path.startswith("/"):
-        return "not found", 404
+        key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+        if key:
+            headers = {"User-Agent": _YT_UA}
+            params = {"language": lang}
+            if len(key) > 80 or key.startswith("eyJ"):
+                headers["Authorization"] = "Bearer " + key
+            else:
+                params["api_key"] = key
+            try:
+                r = _YT_SESSION.get(
+                    f"https://api.themoviedb.org/3/movie/{tmdb_id}",
+                    params=params,
+                    headers=headers,
+                    timeout=3.8,
+                )
+                if r.ok:
+                    poster_path = str((r.json() or {}).get("poster_path") or "").strip()
+            except Exception:
+                poster_path = ""
+        if not poster_path:
+            poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
+        if poster_path and poster_path.startswith("/"):
+            if len(_POSTER_PATH_CACHE) >= 400:
+                oldest_p = min(_POSTER_PATH_CACHE.items(), key=lambda kv: kv[1][0])[0]
+                _POSTER_PATH_CACHE.pop(oldest_p, None)
+            _POSTER_PATH_CACHE[pkey] = (now, poster_path)
 
+    if not poster_path or not poster_path.startswith("/"):
+        return None, ""
+
+    try_sizes = [want_sz] + [s for s in ("w342", "w500") if s != want_sz]
     img_bytes = None
     mime = "image/jpeg"
-    for sz in ("w780", "w500"):
+    for sz in try_sizes:
         try:
-            ir = requests.get(
+            ir = _YT_SESSION.get(
                 f"https://image.tmdb.org/t/p/{sz}{poster_path}",
                 headers={"User-Agent": _YT_UA},
-                timeout=6.0,
+                timeout=4.5,
             )
             ct = (ir.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if ir.ok and ir.content and ct.startswith("image/"):
@@ -1628,12 +1651,84 @@ def watch_poster(tmdb_id):
             continue
 
     if not img_bytes:
-        return "upstream error", 502
+        return None, ""
 
-    if len(_POSTER_CACHE) >= 120:
+    if len(_POSTER_CACHE) >= 240:
         oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
         _POSTER_CACHE.pop(oldest, None)
     _POSTER_CACHE[ckey] = (now, img_bytes, mime)
+    return img_bytes, mime
+
+
+def _build_shop_poster_bundle(want_sz="w342"):
+    """3D 블루레이 가게 24편 포스터를 서버에서 16스레드 병렬 프리페치해 단일 JSON 번들로 캐시합니다."""
+    if want_sz not in ("w185", "w342"):
+        want_sz = "w342"
+    now = _now()
+    hit = _SHOP_BUNDLE_CACHE.get(want_sz)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return hit[1]
+
+    with _SHOP_BUNDLE_META_LOCK:
+        lk = _SHOP_BUNDLE_LOCKS.setdefault(want_sz, threading.Lock())
+
+    with lk:
+        now = _now()
+        hit = _SHOP_BUNDLE_CACHE.get(want_sz)
+        if hit and now - hit[0] < _POSTER_TTL:
+            return hit[1]
+
+        import base64
+        posters = {}
+
+        def _one(tid):
+            data, mime = _fetch_poster_bytes(tid, "ko-KR", want_sz)
+            if data:
+                b64 = base64.b64encode(data).decode("ascii")
+                return str(tid), f"data:{mime};base64,{b64}"
+            return str(tid), ""
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            for tid_s, uri in pool.map(_one, _SHOP_TMDB_IDS):
+                if uri:
+                    posters[tid_s] = uri
+
+        payload = json.dumps({"sz": want_sz, "posters": posters}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        # 20편 이상 성공했을 때만 24시간 캐시 (일시적 장애로 빈 번들이 캐시되는 것 방지)
+        if len(posters) >= 16:
+            _SHOP_BUNDLE_CACHE[want_sz] = (_now(), payload)
+        return payload
+
+
+def _prewarm_shop_bundle_async(want_sz="w342"):
+    hit = _SHOP_BUNDLE_CACHE.get(want_sz)
+    if hit and _now() - hit[0] < _POSTER_TTL:
+        return
+    threading.Thread(target=_build_shop_poster_bundle, args=(want_sz,), daemon=True).start()
+
+
+@bp.route("/api/watch/shop-posters", methods=["GET"])
+def watch_shop_posters():
+    """3D 블루레이 가게 24편 포스터 단일 요청 고속 번들."""
+    sz = request.args.get("sz", "w342").strip()
+    if sz not in ("w185", "w342"):
+        sz = "w342"
+    payload = _build_shop_poster_bundle(sz)
+    return Response(payload, mimetype="application/json", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@bp.route("/api/watch/poster/<int:tmdb_id>", methods=["GET"])
+def watch_poster(tmdb_id):
+    """라운지·3D 블루레이 가게용 TMDB 공식 포스터 동일 출처 프록시 (연결 풀 + 24시간 메모리 캐시)."""
+    if tmdb_id <= 0 or tmdb_id > 10_000_000:
+        return "invalid id", 400
+    lang = "ko-KR" if request.args.get("lang") == "ko" else "en-US"
+    want_sz = request.args.get("sz", "w780").strip()
+    if want_sz not in _ALLOWED_POSTER_SZ:
+        want_sz = "w780"
+    img_bytes, mime = _fetch_poster_bytes(tmdb_id, lang, want_sz)
+    if not img_bytes:
+        return "not found", 404
     return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
 
 
@@ -2518,6 +2613,9 @@ def room_page(code):
 
 @bp.route("/shop3d")
 def shop3d_page():
+    ua = (request.headers.get("User-Agent") or "").lower()
+    want_sz = "w185" if any(m in ua for m in ("mobi", "android", "iphone", "ipad")) else "w342"
+    _prewarm_shop_bundle_async(want_sz)
     resp = current_app.send_static_file("watchroom/shop3d.html")
     resp.headers["Cache-Control"] = "no-cache"
     return resp

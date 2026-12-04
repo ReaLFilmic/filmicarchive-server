@@ -344,23 +344,29 @@ class BlurayShop3D {
     this.doorAngle = 0;
     this.doorTarget = 0;
 
-    // 1인칭 카메라 / 이동 상태
+    // 1인칭 카메라 / 이동 상태 (theater.js 와 동일한 YXZ 오일러 규약: yaw=PI => +Z 정면)
     this.camPos = new THREE.Vector3(0, 1.65, -2.55);
     this.camTargetPos = null;
-    this.yaw = 0;          // 0 = +Z (출입문 & 손님 방향)
+    this.yaw = Math.PI;
     this.pitch = -0.06;
     this.targetYaw = null;
     this.targetPitch = null;
+    this.fpsLook = false;
     this.keys = {};
     this.dragging = false;
     this.dragMoved = false;
     this.lastPtr = { x: 0, y: 0 };
     this.raycaster = new THREE.Raycaster();
     this.ptrNdc = new THREE.Vector2();
+    this.posterSz = this.isMobile ? "w185" : "w342";
+    this._posterBundlePromise = fetch(`/api/watch/shop-posters?sz=${this.posterSz}`)
+      .then(r => (r.ok ? r.json() : null))
+      .catch(() => null);
 
     this._initScene();
     this._buildBoutique();
     this._buildShelvesAndCases();
+    this._loadAllShopPostersFast();
     this._bindUI();
     this._bindControls();
     this._clock = new THREE.Clock();
@@ -382,6 +388,7 @@ class BlurayShop3D {
     this.scene.fog = new THREE.FogExp2(0x0d0d13, 0.032);
 
     this.camera = new THREE.PerspectiveCamera(this.isMobile ? 64 : 56, window.innerWidth / window.innerHeight, 0.1, 60);
+    this.camera.rotation.order = "YXZ";
     this.camera.position.copy(this.camPos);
 
     this.texLoader = new THREE.TextureLoader();
@@ -730,31 +737,75 @@ class BlurayShop3D {
           basePos: new THREE.Vector3(localX, localY, localZ),
           baseRotX: -0.09,
           pulled: 0,
-          posterUrl: `/api/watch/poster/${film.tmdbId}?lang=ko`,
+          posterUrl: `/api/watch/poster/${film.tmdbId}?lang=ko&sz=${this.posterSz}`,
+          posterDataUrl: "",
         };
         body.userData.caseRec = rec;
         art.userData.caseRec = rec;
         frm.userData.caseRec = rec;
         this.caseRecords.push(rec);
         this.interactables.push(body, art, frm);
-
-        // 실제 TMDB 공식 포스터 비동기 로드 (WebGL CORS-safe 동일 출처 프록시)
-        this.texLoader.load(
-          rec.posterUrl,
-          (tex) => {
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.anisotropy = this.maxAniso;
-            artMat.map = tex;
-            artMat.emissiveMap = tex;
-            artMat.needsUpdate = true;
-          },
-          undefined,
-          () => {} // 실패 시 캔버스 폴백 유지
-        );
       });
 
       this.scene.add(rack);
     });
+  }
+
+  _applyPosterUri(rec, uri) {
+    if (!uri) return;
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.maxAniso;
+      tex.needsUpdate = true;
+      rec.artMat.map = tex;
+      rec.artMat.emissiveMap = tex;
+      rec.artMat.needsUpdate = true;
+      rec.posterDataUrl = uri;
+      if (this.heldCase === rec) {
+        const hp = document.getElementById("heldPoster");
+        if (hp) hp.src = uri;
+      }
+    };
+    img.src = uri;
+  }
+
+  async _loadAllShopPostersFast() {
+    const bundle = await this._posterBundlePromise;
+    const map = (bundle && bundle.posters) || {};
+    const missing = [];
+    for (const rec of this.caseRecords) {
+      const uri = map[String(rec.film.tmdbId)];
+      if (uri) this._applyPosterUri(rec, uri);
+      else missing.push(rec);
+    }
+    // 번들에서 누락된 항목만 개별 경량 프록시 폴백 (동시성 4 제한)
+    if (missing.length) {
+      let idx = 0;
+      const worker = async () => {
+        while (idx < missing.length) {
+          const rec = missing[idx++];
+          await new Promise((resolve) => {
+            this.texLoader.load(
+              rec.posterUrl,
+              (tex) => {
+                tex.colorSpace = THREE.SRGBColorSpace;
+                tex.anisotropy = this.maxAniso;
+                rec.artMat.map = tex;
+                rec.artMat.emissiveMap = tex;
+                rec.artMat.needsUpdate = true;
+                resolve();
+              },
+              undefined,
+              () => resolve()
+            );
+          });
+        }
+      };
+      Promise.all([worker(), worker(), worker(), worker()]);
+    }
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -983,7 +1034,7 @@ class BlurayShop3D {
     this.audio.pickCase();
 
     const f = rec.film;
-    document.getElementById("heldPoster").src = rec.posterUrl;
+    document.getElementById("heldPoster").src = rec.posterDataUrl || rec.posterUrl;
     document.getElementById("heldTitle").textContent = f.ko;
     document.getElementById("heldSub").textContent = `${f.dir} · ${f.year} · ${f.country}`;
     document.getElementById("heldChips").innerHTML = f.genres.map(g => `<span class="held-chip">${g}</span>`).join("");
@@ -1045,11 +1096,12 @@ class BlurayShop3D {
   // 8. 시점 워프 · UI 바인딩 · 입력 제어
   // ═════════════════════════════════════════════════════════════════════════
   _warpTo(zone) {
+    // YXZ 규약: yaw=PI(+Z 출입문/손님), yaw=+PI/2(-X SF), yaw=0(-Z 한국/범죄), yaw=-PI/2(+X 아트)
     const presets = {
-      counter: { pos: [0, 1.65, -2.55], yaw: 0, pitch: -0.06 },
-      sf:      { pos: [-2.45, 1.56, 1.05], yaw: -Math.PI / 2, pitch: -0.04 },
-      kr:      { pos: [0, 1.56, -2.85], yaw: Math.PI, pitch: -0.04 },
-      art:     { pos: [2.45, 1.56, 1.05], yaw: Math.PI / 2, pitch: -0.04 },
+      counter: { pos: [0, 1.65, -2.55], yaw: Math.PI, pitch: -0.06 },
+      sf:      { pos: [-2.45, 1.56, 1.05], yaw: Math.PI / 2, pitch: -0.04 },
+      kr:      { pos: [0, 1.56, -2.85], yaw: 0, pitch: -0.04 },
+      art:     { pos: [2.45, 1.56, 1.05], yaw: -Math.PI / 2, pitch: -0.04 },
     };
     const p = presets[zone];
     if (!p) return;
@@ -1118,6 +1170,7 @@ class BlurayShop3D {
 
   _finishDaily() {
     this.running = false;
+    this._exitFpsLook();
     this._setOrderVisible(false);
     const acc = this.attempts ? Math.round((this.correct / this.attempts) * 100) : 100;
     document.getElementById("modalTitle").textContent = "오늘 영업 마감!";
@@ -1150,9 +1203,37 @@ class BlurayShop3D {
     document.querySelectorAll(".warp-btn").forEach(btn => {
       btn.addEventListener("click", () => this._warpTo(btn.dataset.warp));
     });
+    const fpsBtn = document.getElementById("btnFpsLook");
+    if (fpsBtn) fpsBtn.addEventListener("click", () => this._toggleFpsLook());
+  }
+
+  _toggleFpsLook() {
+    const cv = this.canvas;
+    if (document.pointerLockElement === cv) {
+      if (document.exitPointerLock) document.exitPointerLock();
+    } else if (cv.requestPointerLock) {
+      try {
+        const p = cv.requestPointerLock();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  _exitFpsLook() {
+    if (document.pointerLockElement === this.canvas && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+  }
+
+  _look(dyaw, dpitch) {
+    this.targetYaw = null;
+    this.targetPitch = null;
+    this.yaw = ((this.yaw + dyaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    this.pitch = Math.max(-0.78, Math.min(0.68, this.pitch + dpitch));
   }
 
   _bindControls() {
+    const cv = this.canvas;
     window.addEventListener("resize", () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
@@ -1161,16 +1242,70 @@ class BlurayShop3D {
 
     window.addEventListener("keydown", (e) => {
       this.keys[e.code] = true;
-      if (e.code === "KeyE" && this.heldCase) this._giveHeldToCustomer();
-      if (e.code === "Escape" && this.heldCase) this._putBackCase();
+      if (e.code === "KeyE") {
+        if (this.heldCase) this._giveHeldToCustomer();
+        else if (this.hoveredCase) this._pickCase(this.hoveredCase);
+      }
+      if ((e.code === "KeyR" || (e.code === "Escape" && !this.fpsLook)) && this.heldCase) {
+        this._putBackCase();
+      }
       if (e.code === "Digit1") this._warpTo("counter");
       if (e.code === "Digit2") this._warpTo("sf");
       if (e.code === "Digit3") this._warpTo("kr");
       if (e.code === "Digit4") this._warpTo("art");
     });
     window.addEventListener("keyup", (e) => { this.keys[e.code] = false; });
+    window.addEventListener("blur", () => { this.keys = {}; });
 
-    this.canvas.addEventListener("pointerdown", (e) => {
+    // ── 온라인 상영관(theater.js)과 동일한 더블클릭 FPS 마우스 시점 조작 ──
+    cv.addEventListener("dblclick", (e) => {
+      if (this.isMobile) return;
+      e.preventDefault();
+      this._toggleFpsLook();
+    });
+
+    document.addEventListener("pointerlockchange", () => {
+      const on = document.pointerLockElement === cv;
+      if (on === this.fpsLook) return;
+      this.fpsLook = on;
+      this.dragging = false;
+      document.body.classList.toggle("fps-look", on);
+      const fpsBtn = document.getElementById("btnFpsLook");
+      if (fpsBtn) fpsBtn.classList.toggle("on", on);
+      if (on) {
+        this._showToast("마우스 시점 조작 켜짐", "마우스 이동으로 회전 · 클릭으로 블루레이 꺼내기 · ESC 또는 더블클릭 해제", "");
+        this._updateHover(window.innerWidth / 2, window.innerHeight / 2);
+      } else {
+        this._showToast("마우스 시점 조작 해제", "다시 더블클릭하면 마우스 시점 조작으로 돌아갑니다", "");
+        const tip = document.getElementById("hoverTip");
+        if (tip) tip.classList.remove("show");
+        const ch = document.getElementById("crosshair");
+        if (ch) ch.classList.remove("aim");
+      }
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!this.fpsLook) return;
+      const dx = e.movementX || 0, dy = e.movementY || 0;
+      if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
+      const sens = (this.camera.fov / 72) * 0.0022;
+      this._look(-dx * sens, -dy * sens);
+    });
+
+    // FPS 시점 조작 중 좌클릭 = 조준한 블루레이 꺼내기/건네기, 우클릭 = 내려놓기
+    cv.addEventListener("mousedown", (e) => {
+      if (!this.fpsLook) return;
+      if (e.button === 0) {
+        this._handleClick(window.innerWidth / 2, window.innerHeight / 2);
+      } else if (e.button === 2 && this.heldCase) {
+        this._putBackCase();
+      }
+    });
+    cv.addEventListener("contextmenu", (e) => { if (this.fpsLook) e.preventDefault(); });
+
+    // 일반 모드 드래그 시점 회전 & 클릭 (PC / 모바일 공통)
+    cv.addEventListener("pointerdown", (e) => {
+      if (this.fpsLook) return;
       this.dragging = true;
       this.dragMoved = false;
       this.lastPtr.x = e.clientX;
@@ -1178,28 +1313,33 @@ class BlurayShop3D {
     });
 
     window.addEventListener("pointermove", (e) => {
+      if (this.fpsLook) return;
       if (this.dragging) {
         const dx = e.clientX - this.lastPtr.x;
         const dy = e.clientY - this.lastPtr.y;
         if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
         this.lastPtr.x = e.clientX;
         this.lastPtr.y = e.clientY;
-        this.targetYaw = null;
-        this.targetPitch = null;
-        this.yaw -= dx * 0.0042;
-        this.pitch = Math.max(-0.55, Math.min(0.45, this.pitch - dy * 0.0036));
+        const sens = (this.camera.fov / 72) * 0.0042;
+        this._look(-dx * sens, -dy * sens);
         return;
       }
       if (!this.isMobile) this._updateHover(e.clientX, e.clientY);
     });
 
     window.addEventListener("pointerup", (e) => {
-      if (!this.dragging) return;
+      if (this.fpsLook || !this.dragging) return;
       this.dragging = false;
-      if (!this.dragMoved && e.target === this.canvas) {
+      if (!this.dragMoved && e.target === cv) {
         this._handleClick(e.clientX, e.clientY);
       }
     });
+
+    cv.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this.camera.fov = Math.max(30, Math.min(78, this.camera.fov + e.deltaY * 0.025));
+      this.camera.updateProjectionMatrix();
+    }, { passive: false });
   }
 
   _raycast(cx, cy) {
@@ -1213,6 +1353,7 @@ class BlurayShop3D {
   _updateHover(cx, cy) {
     const hits = this._raycast(cx, cy);
     const tip = document.getElementById("hoverTip");
+    const ch = document.getElementById("crosshair");
     let foundCase = null;
     let foundCust = false;
     if (hits.length) {
@@ -1221,20 +1362,21 @@ class BlurayShop3D {
       else if (ud.isCustomer) foundCust = true;
     }
     this.hoveredCase = foundCase;
+    if (ch) ch.classList.toggle("aim", !!(foundCase || (foundCust && this.heldCase)));
     if (foundCase) {
-      this.canvas.style.cursor = "pointer";
+      if (!this.fpsLook) this.canvas.style.cursor = "pointer";
       tip.innerHTML = `${foundCase.film.ko}<span>${foundCase.film.dir} · ${foundCase.film.year}</span>`;
-      tip.style.left = cx + "px";
-      tip.style.top = cy + "px";
+      tip.style.left = (this.fpsLook ? window.innerWidth / 2 : cx) + "px";
+      tip.style.top  = (this.fpsLook ? window.innerHeight / 2 : cy) + "px";
       tip.classList.add("show");
     } else if (foundCust && this.heldCase && this.customer && this.customer.state === "waiting") {
-      this.canvas.style.cursor = "pointer";
-      tip.innerHTML = `${this.customer.persona.name} 손님에게 건네주기<span>클릭</span>`;
-      tip.style.left = cx + "px";
-      tip.style.top = cy + "px";
+      if (!this.fpsLook) this.canvas.style.cursor = "pointer";
+      tip.innerHTML = `${this.customer.persona.name} 손님에게 건네주기<span>클릭 또는 E</span>`;
+      tip.style.left = (this.fpsLook ? window.innerWidth / 2 : cx) + "px";
+      tip.style.top  = (this.fpsLook ? window.innerHeight / 2 : cy) + "px";
       tip.classList.add("show");
     } else {
-      this.canvas.style.cursor = this.dragging ? "grabbing" : "grab";
+      if (!this.fpsLook) this.canvas.style.cursor = this.dragging ? "grabbing" : "grab";
       tip.classList.remove("show");
     }
   }
@@ -1251,7 +1393,7 @@ class BlurayShop3D {
   }
 
   _updateMovement(dt) {
-    // 키보드 WASD / 방향키 이동
+    // 키보드 WASD / 방향키 이동 (YXZ 오일러: Forward = (-sin(yaw), -cos(yaw)), Right = (cos(yaw), -sin(yaw)))
     let fwd = 0, str = 0;
     if (this.keys.KeyW || this.keys.ArrowUp) fwd += 1;
     if (this.keys.KeyS || this.keys.ArrowDown) fwd -= 1;
@@ -1260,11 +1402,12 @@ class BlurayShop3D {
 
     if (fwd !== 0 || str !== 0) {
       this.camTargetPos = null;
-      const spd = 3.8 * dt;
+      const spd = (this.keys.ShiftLeft || this.keys.ShiftRight ? 5.2 : 3.8) * dt;
+      const len = Math.hypot(fwd, str) || 1;
+      const nf = fwd / len, ns = str / len;
       const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
-      // yaw=0 => 바라보는 방향은 +Z
-      this.camPos.x += (-sinY * fwd - cosY * str) * spd;
-      this.camPos.z += ( cosY * fwd - sinY * str) * spd;
+      this.camPos.x += (-sinY * nf + cosY * ns) * spd;
+      this.camPos.z += (-cosY * nf - sinY * ns) * spd;
       // 매장 벽 충돌 제한
       this.camPos.x = Math.max(-3.8, Math.min(3.8, this.camPos.x));
       this.camPos.z = Math.max(-4.1, Math.min(4.4, this.camPos.z));
@@ -1291,11 +1434,12 @@ class BlurayShop3D {
     }
 
     this.camera.position.copy(this.camPos);
-    // yaw=0 => +Z를 바라봄
-    const lookX = this.camPos.x - Math.sin(this.yaw) * Math.cos(this.pitch);
-    const lookY = this.camPos.y + Math.sin(this.pitch);
-    const lookZ = this.camPos.z + Math.cos(this.yaw) * Math.cos(this.pitch);
-    this.camera.lookAt(lookX, lookY, lookZ);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+
+    // FPS 시점 조작 모드에서는 매 프레임 화면 중앙 크로스헤어 조준 대상을 갱신
+    if (this.fpsLook) {
+      this._updateHover(window.innerWidth / 2, window.innerHeight / 2);
+    }
   }
 
   _animate() {

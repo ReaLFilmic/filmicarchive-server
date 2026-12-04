@@ -125,10 +125,21 @@
     background:rgba(255,255,255,.06);color:var(--mut);font-size:12.5px;font-weight:600}
   .btn-put:hover{color:#fff;border-color:var(--edge-hi)}
 
-  /* 크로스헤어 & 호버 라벨 */
+  /* 크로스헤어 (더블클릭 FPS 마우스 시점 조작 모드) & 호버 라벨 */
+  #crosshair{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;z-index:17;
+    pointer-events:none;border-radius:50%;border:2px solid rgba(255,255,255,.88);
+    background:rgba(255,255,255,.24);box-shadow:0 0 0 2px rgba(0,0,0,.45);
+    opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s,border-color .15s}
+  body.fps-look #crosshair{opacity:1;transform:scale(1)}
+  body.fps-look #crosshair.aim{border-color:#60a5fa;background:rgba(96,165,250,.45);transform:scale(1.35)}
+  body.fps-look #gl{cursor:none !important}
+  .pill-btn.on{background:#f3f3f6;border-color:#f3f3f6;color:#0b0b0d;font-weight:700}
+  @media (pointer:coarse),(max-width:760px){#btnFpsLook{display:none}}
+
   .hover-tip{position:fixed;z-index:16;pointer-events:none;padding:6px 11px;border-radius:9px;
     background:rgba(12,13,18,.88);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);
     font-size:12px;color:#fff;white-space:nowrap;opacity:0;transform:translate(-50%,-130%);transition:opacity .12s}
+  body.fps-look .hover-tip{transform:translate(-50%,18px)}
   .hover-tip.show{opacity:1}
   .hover-tip span{color:var(--mut);margin-left:5px;font-size:11px}
 
@@ -182,6 +193,7 @@
       <span class="stat-sep"></span>
       <span class="stat gold">★ <b id="stRating">5.0</b></span>
     </div>
+    <button type="button" class="pill-btn" id="btnFpsLook" title="더블클릭으로도 켜기/끄기 가능">🎯 마우스 시점</button>
     <button type="button" class="pill-btn" id="btnAudio" title="매장 사운드 켜기/끄기">🔊 사운드</button>
   </div>
 </header>
@@ -207,6 +219,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="crosshair" aria-hidden="true"></div>
 <div class="hover-tip" id="hoverTip"></div>
 
 <div class="nav-dock">
@@ -216,7 +229,7 @@
     <button type="button" class="warp-btn" data-warp="kr">한국 · 범죄</button>
     <button type="button" class="warp-btn" data-warp="art">드라마 · 아트</button>
   </div>
-  <div class="ctrl-tip">WASD 이동 · 마우스 드래그 시점 회전 · 블루레이 클릭해 꺼내기 · E 손님에게 건네기</div>
+  <div class="ctrl-tip">WASD 이동 · 더블클릭 마우스 시점 조작(ESC 해제) · 블루레이 클릭해 꺼내기 · E 건네기 · R 내려놓기</div>
 </div>
 
 <div class="held-panel" id="heldPanel">
@@ -252,6 +265,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/shop3d.js?v=119"></script>
+<script type="module" src="/watchroom/shop3d.js?v=121"></script>
 </body>
 </html>
