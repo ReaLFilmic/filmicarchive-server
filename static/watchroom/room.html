@@ -61,6 +61,16 @@
     <input id="vVol" type="range" min="0" max="300" step="5" value="120" aria-label="보이스 음량" title="보이스 음량 (최대 300%)">
     <button id="btnLpBar" class="chip" hidden title="라운지 LP 바 배경 음악">LP 바</button>
   </div>
+  <div id="schedBar" class="sched-bar" hidden>
+    <span class="sdot"></span>
+    <span id="schedText">상영회 대기 중</span>
+    <b id="schedCount" class="scnt">00:00</b>
+    <button type="button" id="btnSchedLounge" class="chip" hidden>라운지에서 대기</button>
+    <button type="button" id="btnSchedStartNow" class="chip gold" hidden>지금 바로 시작</button>
+  </div>
+  <div id="curtainCue" class="curtain-cue" hidden>
+    <div class="cc-in"><b id="ccTitle">상영이 시작됩니다</b><span id="ccSub">극장 조명이 서서히 꺼집니다</span></div>
+  </div>
   <div id="hint" class="fade"></div>
   <div id="toast" role="status"></div>
   <div id="floats"></div>

@@ -30,6 +30,7 @@ const S = {
   theme: "classic",
   media: null,
   loungeMusic: null,
+  schedule: null,
   play: { playing: false, pos: 0, ref: 0, rate: 1 },
   localFile: null,      // { file, v }  내가 고른 영상 파일
   fileForce: false,
@@ -2533,8 +2534,9 @@ function loadSnapshot(snap) {
   voice.setActive(true);
   voice.syncMembers(snap.members.map((m) => m.uid));
   S.loungeMusic = snap.lounge_music || null;
+  S.schedule = snap.schedule || null;
   syncLoungeMusic(true);
-  paintRoomBar(); paintPeople(); updatePlayerUi(); paintVoiceUi();
+  paintRoomBar(); paintPeople(); updatePlayerUi(); paintVoiceUi(); paintScheduleUi();
 }
 
 net.on("move", (d) => {
@@ -2589,7 +2591,120 @@ net.on("media", (d) => { mediaEvents++; applyMedia(d.media, d.play); S.shared = 
 net.on("lounge_music", (d) => {
   S.loungeMusic = (d && d.music) || null;
   syncLoungeMusic(true);
+  paintScheduleUi();
 });
+
+/* ── 예약 상영회 카운트다운 · 라운지 대기 · 정시 자동 암전 & 상영 연출 ── */
+let _schedWarn10 = false;
+let _schedPreDimBase = null;
+let _cueTimer = null;
+
+function fmtCountdown(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const x = s % 60;
+  return (h ? String(h).padStart(2, "0") + ":" : "") + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0");
+}
+function fmtClock(tsSec) {
+  try {
+    const d = new Date(tsSec * 1000);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  } catch (_) { return ""; }
+}
+
+function showCurtainCue(title, sub) {
+  const el = $("curtainCue");
+  if (!el) return;
+  if ($("ccTitle")) $("ccTitle").textContent = title || "상영이 시작됩니다";
+  if ($("ccSub")) $("ccSub").textContent = sub || "극장 조명이 서서히 꺼집니다";
+  el.hidden = false;
+  clearTimeout(_cueTimer);
+  _cueTimer = setTimeout(() => { el.hidden = true; }, 2900);
+}
+
+function paintScheduleUi() {
+  const bar = $("schedBar");
+  if (!bar) return;
+  const sc = S.schedule;
+  if (!sc || sc.started || !S.joined) {
+    bar.hidden = true;
+    bar.classList.remove("urgent");
+    return;
+  }
+  const rem = sc.start_at - net.serverNow();
+  if (rem <= -5) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  const inLounge = !!(theater && theater.zone === "lounge");
+  const clk = fmtClock(sc.start_at);
+  $("schedCount").textContent = rem > 0 ? fmtCountdown(rem) : "곧 시작";
+  $("schedText").textContent = inLounge
+    ? (S.loungeMusic && S.loungeMusic.playing
+        ? `${clk} 상영회 · 라운지 LP 대기 중`
+        : `${clk} 상영회 · 라운지 대기 중`)
+    : `${clk} 상영회 대기 중 · 정시 자동 암전`;
+  bar.classList.toggle("urgent", rem <= 10);
+  if ($("btnSchedLounge")) $("btnSchedLounge").hidden = inLounge;
+  if ($("btnSchedStartNow")) $("btnSchedStartNow").hidden = !isHost();
+
+  // 개막 10초 전 카운트다운 알림 및 조명 서서히 감광
+  if (rem <= 10 && rem > 0) {
+    if (!_schedWarn10) {
+      _schedWarn10 = true;
+      _schedPreDimBase = S.lightLevel;
+      toast("10초 뒤 상영회가 시작됩니다 · 잠시 후 자동 암전됩니다", 3600);
+    }
+    if (_schedPreDimBase > 15 && theater) {
+      const frac = Math.max(0, Math.min(1, rem / 10));
+      const lv = Math.round(15 + (_schedPreDimBase - 15) * frac);
+      theater.setLightLevel(lv);
+    }
+  }
+}
+
+setInterval(() => {
+  if (S.joined && S.schedule && !S.schedule.started) paintScheduleUi();
+}, 250);
+
+if ($("btnSchedLounge")) $("btnSchedLounge").onclick = () => {
+  if (theater && theater.zone !== "lounge") toggleZone();
+};
+if ($("btnSchedStartNow")) $("btnSchedStartNow").onclick = () => {
+  if (!isHost()) return;
+  net.act("start_screening", {}, false);
+};
+
+net.on("schedule", (d) => {
+  S.schedule = (d && d.schedule) || null;
+  _schedWarn10 = false;
+  _schedPreDimBase = null;
+  paintScheduleUi();
+});
+
+net.on("screening_start", (d) => {
+  S.schedule = (d && d.schedule) || (S.schedule ? { ...S.schedule, started: true } : null);
+  paintScheduleUi();
+  S.loungeMusic = null;
+  silenceLpForTheater();
+  setLightLevel(0);
+  if (theater) {
+    setTimeout(() => {
+      theater.focusScreen(true);
+      applyVolume();
+      paintHint();
+      paintVoiceUi();
+    }, 120);
+  }
+  showCurtainCue("상영회가 시작됩니다", d && d.has_media ? "극장 조명이 꺼지고 상영을 시작합니다" : "극장 조명이 꺼졌습니다 · 곧 영상이 시작됩니다");
+  chatLine("", "상영회가 시작되었습니다. 극장 조명이 자동으로 암전됩니다.", true);
+  if (!(d && d.has_media) && isHost()) {
+    setTimeout(() => toast("정시가 되었습니다! 아래 「영상 · 발표」에서 상영할 파일을 열어주세요", 5000), 2600);
+  }
+});
+
 net.on("slide", (d) => {
   if (!S.media || S.media.kind !== "slides" || S.media.v !== d.v) return;
   S.media.page = d.page;
@@ -2717,7 +2832,12 @@ async function boot() {
   window.__theater = theater;
 
   $("entryTitle").textContent = info.title;
-  $("entryInfo").textContent = `지금 ${info.count}명 · 최대 ${info.max}명`;
+  if (info.schedule && !info.schedule.started && info.schedule.start_at > Date.now() / 1000) {
+    const clk = fmtClock(info.schedule.start_at);
+    $("entryInfo").textContent = `예약 상영회 · ${clk} 시작 (라운지에서 LP 대기) · 현재 ${info.count}/${info.max}명`;
+  } else {
+    $("entryInfo").textContent = `지금 ${info.count}명 · 최대 ${info.max}명`;
+  }
   $("entryForm").hidden = false;
   let nm = store.get("wr_name", "");
   if (!nm) {
@@ -2745,7 +2865,12 @@ async function enter() {
     S.joined = true;
     loadSnapshot(snap);
     const mine = snap.members.find((m) => m.uid === net.uid);
-    theater.setMe(mine.x, mine.z, 0);
+    theater.setMe(mine.x, mine.z, mine.ry || 0);
+    voice.setZone(theater.zone);
+    applyVolume();
+    syncLoungeMusic(true);
+    paintVoiceUi();
+    paintScheduleUi();
     net.connect();
     const ev0 = mediaEvents;
     net.syncClock(5).then(() => {
@@ -2761,6 +2886,9 @@ async function enter() {
     wake();
     snap.chat.slice(-6).forEach((c) => chatLine(c.name, c.text));
     applyMedia(null);          // 시계가 맞을 때까지 빈 화면, 곧 위 syncClock 이 실제 영상을 적용합니다
+    if (S.schedule && !S.schedule.started && theater.zone === "lounge") {
+      toast(S.loungeMusic ? "상영회 시작 전 라운지에 입장했어요 — LP 음악과 함께 대기해 보세요" : "상영회 시작 전 라운지에 입장했어요 — 정시에 자동 암전·상영됩니다", 3600);
+    }
   } catch (e) {
     $("entryErr").textContent = e.message || "입장하지 못했어요";
     entering = false;
@@ -2784,6 +2912,7 @@ function theaterWire() {
       syncLoungeMusic(true);
       paintHint();
       paintVoiceUi();
+      paintScheduleUi();
       if (z === "lounge") {
         toast(S.loungeMusic && S.loungeMusic.playing
           ? "라운지에 나왔어요 — LP 배경 음악 재생 · 영화 소리 음소거"

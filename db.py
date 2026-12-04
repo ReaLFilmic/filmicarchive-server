@@ -80,6 +80,22 @@ CREATE TABLE IF NOT EXISTS post_images (
   data        BYTEA NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS screenings (
+  room_code     TEXT PRIMARY KEY,
+  post_id       INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+  host_user_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  host_key      TEXT NOT NULL,
+  title         TEXT NOT NULL,
+  theme         TEXT NOT NULL DEFAULT 'classic',
+  control       TEXT NOT NULL DEFAULT 'host',
+  max_people    INTEGER NOT NULL DEFAULT 30,
+  start_at      TIMESTAMPTZ NOT NULL,
+  media_json    JSONB,
+  lp_json       JSONB,
+  started       BOOLEAN NOT NULL DEFAULT false,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 

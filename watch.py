@@ -26,11 +26,13 @@ import secrets
 import requests
 import threading
 import time
-from urllib.parse import quote_plus, unquote, urlparse
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 from urllib.request import Request, urlopen
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
 from slides_parser import parse_presentation
+import db
 
 bp = Blueprint("watch", __name__)
 
@@ -119,6 +121,7 @@ class Room:
         self.swarm = set()
         self.lounge_music = None
         self.lounge_music_v = 0
+        self.schedule = None                    # 상영회 예약 정보 {start_at, started, post_id, has_lp}
         self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
         self.sub = None                         # {"name","v","by","offset","cues"}
         self.sub_v = 0
@@ -244,6 +247,7 @@ def _snapshot(room):
         "media": room.media,
         "swarm": sorted(room.swarm),
         "lounge_music": dict(room.lounge_music) if room.lounge_music else None,
+        "schedule": dict(room.schedule) if room.schedule else None,
         "play": {"playing": room.play["playing"], "pos": room.play["pos"],
                  "ref": room.play["ref"], "rate": room.play["rate"]},
         "sub": ({"name": sub["name"], "v": sub["v"], "by": sub["by"],
@@ -285,9 +289,440 @@ def _remove_member(room, m, why="leave"):
         room.empty_since = _now()
 
 
+
+# ──────────────────────────── 상영회 예약 (DB 영속 + 정시 자동 시작) ────────────────────────────
+
+_screenings_ready = False
+_YT_URL_PAT = re.compile(
+    r"(?:youtube\.com/(?:watch\?[^\s]*v=|embed/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})"
+)
+
+
+def parse_youtube_url(raw):
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    if YT_ID_RE.match(s):
+        return s
+    m = _YT_URL_PAT.search(s)
+    if m:
+        return m.group(1)
+    try:
+        u = urlparse(s)
+        qs = parse_qs(u.query)
+        v = (qs.get("v") or [""])[0]
+        if YT_ID_RE.match(v):
+            return v
+    except Exception:
+        pass
+    return None
+
+
+def _ensure_screenings_table():
+    global _screenings_ready
+    if _screenings_ready:
+        return True
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS screenings ("
+                    "  room_code TEXT PRIMARY KEY,"
+                    "  post_id INTEGER,"
+                    "  host_user_id INTEGER,"
+                    "  host_key TEXT NOT NULL,"
+                    "  title TEXT NOT NULL,"
+                    "  theme TEXT NOT NULL DEFAULT 'classic',"
+                    "  control TEXT NOT NULL DEFAULT 'host',"
+                    "  max_people INTEGER NOT NULL DEFAULT 30,"
+                    "  start_at TIMESTAMPTZ NOT NULL,"
+                    "  media_json JSONB,"
+                    "  lp_json JSONB,"
+                    "  started BOOLEAN NOT NULL DEFAULT false,"
+                    "  created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+                )
+                cur.execute("CREATE INDEX IF NOT EXISTS screenings_start ON screenings (start_at DESC)")
+                cur.execute("CREATE INDEX IF NOT EXISTS screenings_post ON screenings (post_id)")
+            conn.commit()
+        _screenings_ready = True
+        return True
+    except Exception as e:
+        print("[watch] screenings 테이블 준비 오류:", e, flush=True)
+        return False
+
+
+def _materialize_room_from_row(row):
+    """DB screenings 행을 메모리 Room 인스턴스로 복원합니다."""
+    code, post_id, host_uid, host_key, title, theme, control, max_p, start_dt, media_j, lp_j, started = row
+    start_ts = start_dt.timestamp() if start_dt else _now()
+    room = Room(
+        code,
+        title or "상영회",
+        True,
+        control if control in CONTROLS else "host",
+        theme if theme in THEMES else "classic",
+        int(max_p or DEFAULT_MAX_PEOPLE),
+        "screening",
+    )
+    room.host_key = host_key
+    is_started = bool(started) or (_now() >= start_ts)
+    room.schedule = {
+        "start_at": start_ts,
+        "started": is_started,
+        "post_id": post_id,
+        "has_lp": bool(lp_j and lp_j.get("id")),
+    }
+    if isinstance(media_j, dict) and media_j.get("kind"):
+        room.media_v = 1
+        m = dict(media_j)
+        m["v"] = 1
+        room.media = m
+        if is_started:
+            elapsed = max(0.0, _now() - start_ts)
+            room.play = {"playing": True, "pos": float(m.get("start", 0.0)) + elapsed, "ref": _now(), "rate": 1.0}
+        else:
+            room.play = {"playing": False, "pos": float(m.get("start", 0.0)), "ref": _now(), "rate": 1.0}
+    if isinstance(lp_j, dict) and lp_j.get("id") and not is_started:
+        room.lounge_music_v = 1
+        room.lounge_music = {
+            "v": 1,
+            "id": lp_j["id"],
+            "title": lp_j.get("title") or "라운지 대기 LP 음악",
+            "playing": True,
+            "pos": 0.0,
+            "ref": _now(),
+            "by": "system",
+        }
+    return room
+
+
+def _hydrate_screening(code):
+    if not CODE_RE.match(code or "") or not _ensure_screenings_table():
+        return None
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT room_code, post_id, host_user_id, host_key, title, theme, control, "
+                    "       max_people, start_at, media_json, lp_json, started "
+                    "FROM screenings "
+                    "WHERE room_code = %s AND start_at > now() - interval '12 hours'",
+                    (code,),
+                )
+                row = cur.fetchone()
+    except Exception:
+        return None
+    if not row:
+        return None
+    room = _materialize_room_from_row(row)
+    ROOMS[code] = room
+    _ensure_gc()
+    return room
+
+
+def _sync_upcoming_screenings():
+    """공개 방 목록 조회 시 DB 의 예정/진행 상영회를 메모리와 동기화합니다."""
+    if not _ensure_screenings_table():
+        return
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT room_code, post_id, host_user_id, host_key, title, theme, control, "
+                    "       max_people, start_at, media_json, lp_json, started "
+                    "FROM screenings "
+                    "WHERE start_at > now() - interval '4 hours' "
+                    "  AND start_at < now() + interval '14 days' "
+                    "ORDER BY start_at ASC LIMIT 30"
+                )
+                rows = cur.fetchall()
+    except Exception:
+        return
+    with LOCK:
+        for row in rows:
+            if row[0] not in ROOMS:
+                ROOMS[row[0]] = _materialize_room_from_row(row)
+    _ensure_gc()
+
+
+def _mark_screening_started_db(code):
+    if not _ensure_screenings_table():
+        return
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE screenings SET started = true WHERE room_code = %s", (code,))
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _trigger_screening_start(room, now=None):
+    """정시 도래(또는 방장 조기 시작) 시: 라운지 LP 종료 → 전원 상영관 착석 → 완전 암전 & 자동 상영 신호 송출."""
+    now = now or _now()
+    if not room.schedule or room.schedule.get("started"):
+        return False
+    room.schedule["started"] = True
+    threading.Thread(target=_mark_screening_started_db, args=(room.code,), daemon=True).start()
+
+    # 1) 라운지 대기 LP 음악 정지
+    if room.lounge_music:
+        room.lounge_music = None
+        _broadcast(room, "lounge_music", {"music": None, "by": "system", "t": now})
+
+    # 2) 라운지 대기 인원 및 서 있는 관객을 상영관 명당 좌석부터 자동 착석
+    taken = {m.seat for m in room.members.values() if 0 <= m.seat < THEATER_SEAT_COUNT}
+    free = [s for s in range(THEATER_SEAT_COUNT) if s not in taken]
+    free.sort(key=lambda s: (abs((s // SEAT_COLS) - 7), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
+    for mem in room.members.values():
+        if mem.zone == "lounge" or mem.seat < 0 or mem.seat >= THEATER_SEAT_COUNT:
+            if free:
+                mem.seat = free.pop(0)
+                mem.zone = "theater"
+                mem.ry = 0.0
+                _broadcast(room, "seat", {"uid": mem.uid, "seat": mem.seat, "ry": 0, "forced": True})
+
+    # 3) 등록된 영상(유튜브/URL/파일)이 있으면 정시 자동 재생 시작
+    if room.media:
+        pos = float(room.media.get("start", 0.0)) if not room.play.get("playing") else _expected(room, now)
+        room.play = {"playing": True, "pos": pos, "ref": now, "rate": 1.0}
+        _broadcast(room, "play", {"play": dict(room.play), "by": "system", "mode": "play", "t": now})
+
+    # 4) 개막 암전 & 안내 이벤트 방송
+    _broadcast(room, "screening_start", {
+        "schedule": dict(room.schedule),
+        "has_media": bool(room.media),
+        "t": now,
+    })
+    return True
+
+
+def create_or_update_screening(
+    title, start_at_iso, theme="classic", control="host", max_people=30,
+    media_url="", lp_url="", lp_title="", post_id=None, host_user_id=None,
+    existing_code=None, ip="",
+):
+    """게시판 글과 연동되는 예약 상영회 방을 생성·수정하고 DB에 저장합니다."""
+    _ensure_gc()
+    _ensure_screenings_table()
+
+    title_c = _clean(title, 40) or "상영회"
+    theme_c = theme if theme in THEMES else "classic"
+    control_c = control if control in CONTROLS else "host"
+    max_p = int(_num(max_people, 2, 60, DEFAULT_MAX_PEOPLE))
+
+    raw_dt = str(start_at_iso or "").strip()
+    if not raw_dt:
+        raise ValueError("상영 시작 시각을 선택해주세요")
+    try:
+        if raw_dt.endswith("Z"):
+            raw_dt = raw_dt[:-1] + "+00:00"
+        dt = datetime.fromisoformat(raw_dt)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone(timedelta(hours=9)))
+        start_ts = dt.timestamp()
+    except Exception:
+        raise ValueError("상영 시작 시각 형식이 올바르지 않습니다")
+
+    media_dict = None
+    m_url = str(media_url or "").strip()
+    if m_url:
+        yt_id = parse_youtube_url(m_url)
+        if yt_id:
+            media_dict = {"kind": "youtube", "id": yt_id, "title": title_c, "start": 0.0}
+        elif m_url.startswith(("http://", "https://")) and len(m_url) <= 2000:
+            media_dict = {"kind": "url", "url": m_url, "title": title_c}
+        else:
+            raise ValueError("상영작 링크는 유튜브 주소나 http(s) 영상 주소여야 합니다")
+
+    lp_dict = None
+    l_url = str(lp_url or "").strip()
+    if l_url:
+        lp_id = parse_youtube_url(l_url)
+        if not lp_id:
+            raise ValueError("라운지 LP 음악은 유튜브 링크를 넣어주세요")
+        lp_dict = {"id": lp_id, "title": _clean(lp_title, 100) or "라운지 대기 LP 음악"}
+
+    now = _now()
+    is_started = (now >= start_ts)
+
+    with LOCK:
+        code = existing_code if (existing_code and CODE_RE.match(existing_code)) else None
+        room = ROOMS.get(code) if code else None
+        host_key = room.host_key if room else None
+
+        if code and not host_key:
+            try:
+                with db.connect() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT host_key FROM screenings WHERE room_code = %s", (code,))
+                        hr = cur.fetchone()
+                        if hr:
+                            host_key = hr[0]
+            except Exception:
+                pass
+
+        if not code:
+            code = _new_code()
+        if not host_key:
+            host_key = secrets.token_hex(12)
+
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO screenings "
+                    "  (room_code, post_id, host_user_id, host_key, title, theme, control, "
+                    "   max_people, start_at, media_json, lp_json, started) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s) "
+                    "ON CONFLICT (room_code) DO UPDATE SET "
+                    "  post_id = COALESCE(EXCLUDED.post_id, screenings.post_id), "
+                    "  title = EXCLUDED.title, theme = EXCLUDED.theme, control = EXCLUDED.control, "
+                    "  max_people = EXCLUDED.max_people, start_at = EXCLUDED.start_at, "
+                    "  media_json = EXCLUDED.media_json, lp_json = EXCLUDED.lp_json, "
+                    "  started = EXCLUDED.started",
+                    (
+                        code, post_id, host_user_id, host_key, title_c, theme_c, control_c,
+                        max_p, dt,
+                        json.dumps(media_dict, ensure_ascii=False) if media_dict else None,
+                        json.dumps(lp_dict, ensure_ascii=False) if lp_dict else None,
+                        is_started,
+                    ),
+                )
+            conn.commit()
+
+        if not room:
+            room = Room(code, title_c, True, control_c, theme_c, max_p, ip or "screening")
+            room.host_key = host_key
+            ROOMS[code] = room
+        else:
+            room.title = title_c
+            room.theme = theme_c
+            room.control = control_c
+            room.max = max_p
+
+        room.schedule = {
+            "start_at": start_ts,
+            "started": is_started,
+            "post_id": post_id,
+            "has_lp": bool(lp_dict),
+        }
+        if media_dict:
+            room.media_v += 1
+            m_obj = dict(media_dict)
+            m_obj["v"] = room.media_v
+            room.media = m_obj
+            room.play = {"playing": is_started, "pos": 0.0, "ref": now, "rate": 1.0}
+        if lp_dict and not is_started:
+            room.lounge_music_v += 1
+            room.lounge_music = {
+                "v": room.lounge_music_v,
+                "id": lp_dict["id"],
+                "title": lp_dict["title"],
+                "playing": True,
+                "pos": 0.0,
+                "ref": now,
+                "by": "system",
+            }
+        elif not lp_dict and room.lounge_music and room.lounge_music.get("by") == "system":
+            room.lounge_music = None
+
+        _broadcast(room, "schedule", {"schedule": dict(room.schedule), "t": now})
+
+    return {
+        "code": code,
+        "host_key": host_key,
+        "title": title_c,
+        "theme": theme_c,
+        "control": control_c,
+        "max": max_p,
+        "start_at": dt.isoformat(),
+        "start_ts": start_ts,
+        "started": is_started,
+        "has_media": bool(media_dict),
+        "media_url": m_url,
+        "has_lp": bool(lp_dict),
+        "lp_url": l_url,
+        "lp_title": (lp_dict["title"] if lp_dict else ""),
+        "count": len(room.members),
+    }
+
+
+def _screening_row_to_public(row):
+    code, post_id, title, theme, control, max_p, start_dt, media_j, lp_j, started = row
+    room = ROOMS.get(code)
+    start_ts = start_dt.timestamp() if start_dt else 0
+    is_started = bool(room.schedule.get("started")) if (room and room.schedule) else (bool(started) or _now() >= start_ts)
+    m_url = ""
+    if isinstance(media_j, dict):
+        if media_j.get("kind") == "youtube" and media_j.get("id"):
+            m_url = "https://www.youtube.com/watch?v=" + media_j["id"]
+        elif media_j.get("kind") == "url" and media_j.get("url"):
+            m_url = media_j["url"]
+    lp_url = ("https://www.youtube.com/watch?v=" + lp_j["id"]) if (isinstance(lp_j, dict) and lp_j.get("id")) else ""
+    return {
+        "code": code,
+        "post_id": post_id,
+        "title": (room.title if room else title),
+        "theme": (room.theme if room else theme),
+        "control": (room.control if room else control),
+        "max": int(room.max if room else (max_p or DEFAULT_MAX_PEOPLE)),
+        "count": len(room.members) if room else 0,
+        "start_at": start_dt.isoformat() if start_dt else None,
+        "start_ts": start_ts,
+        "started": is_started,
+        "live": bool(room and room.play.get("playing")),
+        "has_media": bool((room and room.media) or media_j),
+        "media_url": m_url,
+        "has_lp": bool((room and room.lounge_music) or lp_j),
+        "lp_url": lp_url,
+        "lp_title": (lp_j.get("title") if isinstance(lp_j, dict) else "") or "",
+    }
+
+
+def get_screening_brief_map(post_ids):
+    if not post_ids or not _ensure_screenings_table():
+        return {}
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT room_code, post_id, title, theme, control, max_people, "
+                    "       start_at, media_json, lp_json, started "
+                    "FROM screenings WHERE post_id = ANY(%s)",
+                    (list(post_ids),),
+                )
+                rows = cur.fetchall()
+    except Exception:
+        return {}
+    return {r[1]: _screening_row_to_public(r) for r in rows}
+
+
+def get_screening_for_post(post_id):
+    return get_screening_brief_map([post_id]).get(post_id)
+
+
+def delete_screening_by_post(post_id):
+    if not _ensure_screenings_table():
+        return
+    codes = []
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM screenings WHERE post_id = %s RETURNING room_code", (post_id,))
+                codes = [r[0] for r in cur.fetchall()]
+            conn.commit()
+    except Exception:
+        return
+    with LOCK:
+        for c in codes:
+            rm = ROOMS.get(c)
+            if rm:
+                _close_room(rm, "deleted")
+
+
 def _gc_loop():
     while True:
-        time.sleep(5)
+        time.sleep(1.5)
         try:
             with LOCK:
                 now = _now()
@@ -297,7 +732,10 @@ def _gc_loop():
                         gone = (not m.queues) and (now - m.last_seen > GRACE_SECONDS)
                         if gone:
                             _remove_member(room, m, "timeout")
-                    if not room.members and now - room.empty_since > EMPTY_ROOM_TTL:
+                    if room.schedule and not room.schedule.get('started') and now >= room.schedule.get('start_at', 0):
+                        _trigger_screening_start(room, now)
+                    keep_until = (room.schedule['start_at'] + 4 * 3600) if room.schedule else 0
+                    if not room.members and now > keep_until and room.empty_since and now - room.empty_since > EMPTY_ROOM_TTL:
                         del ROOMS[code]
         except Exception as e:                              # 청소 실패가 서버를 죽이면 안 됩니다
             print("[watch] gc 오류:", e, flush=True)
@@ -315,7 +753,12 @@ def _err(msg, code=400):
 
 
 def _find(code):
-    return ROOMS.get(code) if CODE_RE.match(code or "") else None
+    if not CODE_RE.match(code or ""):
+        return None
+    rm = ROOMS.get(code)
+    if rm:
+        return rm
+    return _hydrate_screening(code)
 
 
 def _member(room, mid):
@@ -407,11 +850,13 @@ def _brief(room):
         "kind": (media or {}).get("kind") if media else None,
         "vid": (media or {}).get("id") if media and media.get("kind") == "youtube" else None,
         "live": bool(room.play["playing"]),
+        "schedule": dict(room.schedule) if room.schedule else None,
     }
 
 
 @bp.route("/api/watch/rooms", methods=["GET"])
 def list_rooms():
+    _sync_upcoming_screenings()
     with LOCK:
         rows = [_brief(r) for r in ROOMS.values() if r.public]
     rows.sort(key=lambda r: (-r["count"], r["title"]))
@@ -1193,9 +1638,16 @@ def join(code):
         name = _clean(body.get("name"), 16) or "손님%03d" % secrets.randbelow(1000)
         color = int(_num(body.get("color"), 0, AVATAR_COLORS - 1, secrets.randbelow(AVATAR_COLORS)))
         m = Member(name, color, cid, _ip())
-        # 입구(뒤쪽 문) 근처에서 흩어져 시작합니다
-        m.x = round((secrets.randbelow(1600) - 800) / 100.0, 2)
-        m.z = 26.6
+        # 예약 상영회 시작 전이면 재즈 라운지에서 LP 음악과 함께 대기합니다
+        if room.schedule and not room.schedule.get('started') and _now() < room.schedule.get('start_at', 0):
+            m.x = round((secrets.randbelow(800) - 400) / 100.0, 2)
+            m.z = round(33.5 + secrets.randbelow(400) / 100.0, 2)
+            m.ry = 3.14159
+            m.zone = "lounge"
+        else:
+            # 입구(뒤쪽 문) 근처에서 흩어져 시작합니다
+            m.x = round((secrets.randbelow(1600) - 800) / 100.0, 2)
+            m.z = 26.6
         room.members[m.mid] = m
 
         if body.get("host_key") and secrets.compare_digest(str(body["host_key"]), room.host_key):
@@ -1835,6 +2287,18 @@ def _a_lp_stop(room, m, b):
 
 
 
+def _a_start_screening(room, m, b):
+    bad = _host_only(room, m)
+    if bad:
+        return bad
+    if not room.schedule:
+        return _err("예약된 상영회가 없어요")
+    if room.schedule.get('started'):
+        return jsonify({"ok": True, "already": True})
+    _trigger_screening_start(room, _now())
+    return jsonify({"ok": True, "schedule": dict(room.schedule)})
+
+
 def _a_swarm(room, m, b):
     """P2P 스웜(분산 릴레이) 참여/이탈 등록. 시청자들끼리 블록을 서로 나눠 받아 발신자 업로드를 ~1배로 줄입니다."""
     if not _allow(m, "swarm", 6, 16):
@@ -1873,6 +2337,7 @@ ACTIONS = {
     "rtc": _a_rtc, "source": _a_source, "swarm": _a_swarm, "close": _a_close,
     "slide": _a_slide, "slide_meta": _a_slide_meta,
     "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
+    "start_screening": _a_start_screening,
 }
 
 

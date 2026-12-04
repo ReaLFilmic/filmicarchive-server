@@ -523,7 +523,8 @@ body.ui-locked #voiceBar,
 body.ui-locked #btnStand,
 body.ui-locked #joy,
 body.ui-locked #presNotes,
-body.ui-locked #lightPop{
+body.ui-locked #lightPop,
+body.ui-locked #schedBar{
   opacity:0 !important;
   visibility:hidden !important;
   pointer-events:none !important;
@@ -716,4 +717,74 @@ dialog[open], #notice:not([hidden]) .card {
   #player .ib.big.icon-sq{
     width:42px;min-width:42px;height:42px;padding:0 !important;
   }
+}
+
+/* ══ 예약 상영회 대기 배너 & 정시 개막 연출 ══ */
+.sched-bar{
+  position:absolute;
+  top:108px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:7px 14px;
+  border-radius:999px;
+  background:rgba(14,14,18,.92);
+  border:1px solid rgba(255,255,255,.16);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  box-shadow:0 12px 32px rgba(0,0,0,.55);
+  z-index:9;
+  max-width:calc(100vw - 24px);
+  flex-wrap:wrap;
+  justify-content:center;
+}
+.sched-bar[hidden]{display:none !important}
+.sched-bar .sdot{
+  width:8px;height:8px;border-radius:50%;background:#f0c46c;flex:none;
+  box-shadow:0 0 8px rgba(240,196,108,.75);
+}
+.sched-bar.urgent{
+  border-color:rgba(255,77,125,.55);
+  background:rgba(28,12,18,.94);
+}
+.sched-bar.urgent .sdot{
+  background:#ff4d7d;
+  box-shadow:0 0 10px #ff4d7d;
+}
+#schedText{font-size:12.5px;color:#e4e4ec;white-space:nowrap}
+.sched-bar .scnt{
+  font-size:13.5px;font-weight:800;color:#fff;
+  font-variant-numeric:tabular-nums;letter-spacing:.03em;
+}
+.sched-bar .chip{height:28px;padding:0 11px;font-size:12px}
+
+.curtain-cue{
+  position:fixed;inset:0;z-index:28;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,.62),rgba(0,0,0,.88));
+  animation:ccFade 2.8s ease forwards;
+}
+.curtain-cue[hidden]{display:none !important}
+.curtain-cue .cc-in{
+  text-align:center;display:flex;flex-direction:column;gap:8px;
+  padding:24px 32px;
+  animation:ccRise .55s cubic-bezier(.22,1,.36,1) both;
+}
+.curtain-cue b{font-size:28px;font-weight:800;letter-spacing:-.02em;color:#ffffff}
+.curtain-cue span{font-size:14px;color:rgba(240,240,245,.78)}
+@keyframes ccRise{
+  from{opacity:0;transform:translateY(14px) scale(.97)}
+  to{opacity:1;transform:none}
+}
+@keyframes ccFade{
+  0%{opacity:0}
+  16%{opacity:1}
+  78%{opacity:1}
+  100%{opacity:0}
+}
+@media (max-width:760px){
+  .sched-bar{top:162px;border-radius:14px;padding:8px 12px;gap:7px}
+  .curtain-cue b{font-size:22px}
 }

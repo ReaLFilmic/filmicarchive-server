@@ -9,6 +9,7 @@ import db
 from cinema import bp as cinema_bp
 from nationwide import bp as nationwide_bp
 from biff import bp as biff_bp
+import watch as _watch
 from watch import bp as watch_bp
 from critics import bp as critics_bp
 
@@ -567,6 +568,7 @@ def list_posts():
                 (me, me, size, (page - 1) * size))
             rows = cur.fetchall()
 
+    scr_map = _watch.get_screening_brief_map([r[0] for r in rows])
     return jsonify({
         "total": total, "page": page, "size": size,
         "items": [{
@@ -581,6 +583,7 @@ def list_posts():
             "image_count": int(r[8] or 0),
             "thumb": (f"/api/posts/images/{r[9]}" if r[9] else None),
             "liked": bool(r[10]),
+            "screening": scr_map.get(r[0]),
         } for r in rows],
     })
 
@@ -636,6 +639,7 @@ def read_post(pid):
         "liked": bool(r[9]),
         "images": images,
         "comments": comments,
+        "screening": _watch.get_screening_for_post(pid),
     })
 
 
@@ -657,17 +661,19 @@ def _parse_image_ids(raw_ids):
 
 
 def _read_post_body():
-    """제목·본문·첨부 사진 ID를 검사해 돌려줍니다."""
+    """제목·본문·첨부 사진 ID·상영회 예약 정보를 검사해 돌려줍니다."""
     b = request.get_json(silent=True) or {}
     title = str(b.get("title", "")).strip()
     body = str(b.get("body", "")).strip()
     has_img_field = "image_ids" in b
     image_ids = _parse_image_ids(b.get("image_ids")) if has_img_field else None
+    screening = b.get("screening") if "screening" in b else None
+    has_scr = isinstance(screening, dict) and bool(screening.get("enabled"))
     if not title:
         return None, (jsonify({"error": "제목을 적어주세요"}), 400)
-    if not body and not (image_ids and len(image_ids) > 0):
-        return None, (jsonify({"error": "내용이나 사진을 넣어주세요"}), 400)
-    return (title[:TITLE_MAX], body[:BODY_MAX], image_ids), None
+    if not body and not (image_ids and len(image_ids) > 0) and not has_scr:
+        return None, (jsonify({"error": "내용이나 사진(또는 상영회 예약)을 넣어주세요"}), 400)
+    return (title[:TITLE_MAX], body[:BODY_MAX], image_ids, screening), None
 
 
 @app.route("/api/posts/images", methods=["POST"])
@@ -745,10 +751,14 @@ def write_post(uid):
     got, err = _read_post_body()
     if err:
         return err
-    title, body, image_ids = got
+    title, body, image_ids, screening = got
 
     if not _need_nick(uid):
         return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
+
+    scr_on = isinstance(screening, dict) and bool(screening.get("enabled"))
+    if scr_on and not str(screening.get("start_at") or "").strip():
+        return jsonify({"error": "상영 시작 시각을 선택해주세요"}), 400
 
     with db.connect() as conn:
         with conn.cursor() as cur:
@@ -763,7 +773,30 @@ def write_post(uid):
                     "WHERE id = ANY(%s) AND user_id = %s AND post_id IS NULL",
                     (pid, image_ids, uid))
         conn.commit()
-    return jsonify({"ok": True, "id": pid})
+
+    scr_out = None
+    if scr_on:
+        try:
+            scr_out = _watch.create_or_update_screening(
+                title=screening.get("title") or title,
+                start_at_iso=screening.get("start_at"),
+                theme=screening.get("theme") or "classic",
+                control=screening.get("control") or "host",
+                max_people=screening.get("max") or 30,
+                media_url=screening.get("media_url") or "",
+                lp_url=screening.get("lp_url") or "",
+                lp_title=screening.get("lp_title") or "",
+                post_id=pid,
+                host_user_id=uid,
+                ip=request.remote_addr or "",
+            )
+        except ValueError as ve:
+            with db.connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM posts WHERE id = %s AND user_id = %s", (pid, uid))
+                conn.commit()
+            return jsonify({"error": str(ve)}), 400
+    return jsonify({"ok": True, "id": pid, "screening": scr_out})
 
 
 @app.route("/api/posts/<int:pid>", methods=["PUT"])
@@ -773,7 +806,7 @@ def edit_post(uid, pid):
     got, err = _read_post_body()
     if err:
         return err
-    title, body, image_ids = got
+    title, body, image_ids, screening = got
 
     with db.connect() as conn:
         with conn.cursor() as cur:
@@ -796,7 +829,31 @@ def edit_post(uid, pid):
         conn.commit()
     if not n:
         return jsonify({"error": "내 글이 아니거나 없는 글입니다"}), 403
-    return jsonify({"ok": True})
+
+    scr_out = None
+    if isinstance(screening, dict):
+        if screening.get("enabled"):
+            prev_scr = _watch.get_screening_for_post(pid)
+            try:
+                scr_out = _watch.create_or_update_screening(
+                    title=screening.get("title") or title,
+                    start_at_iso=screening.get("start_at"),
+                    theme=screening.get("theme") or "classic",
+                    control=screening.get("control") or "host",
+                    max_people=screening.get("max") or 30,
+                    media_url=screening.get("media_url") or "",
+                    lp_url=screening.get("lp_url") or "",
+                    lp_title=screening.get("lp_title") or "",
+                    post_id=pid,
+                    host_user_id=uid,
+                    existing_code=(prev_scr["code"] if prev_scr else None),
+                    ip=request.remote_addr or "",
+                )
+            except ValueError as ve:
+                return jsonify({"error": str(ve)}), 400
+        else:
+            _watch.delete_screening_by_post(pid)
+    return jsonify({"ok": True, "screening": scr_out})
 
 
 @app.route("/api/posts/<int:pid>", methods=["DELETE"])
@@ -813,6 +870,7 @@ def remove_post(uid, pid):
         conn.commit()
     if not n:
         return jsonify({"error": "내 글이 아니거나 없는 글입니다"}), 403
+    _watch.delete_screening_by_post(pid)
     return jsonify({"ok": True})
 
 
