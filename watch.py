@@ -1641,6 +1641,102 @@ _TMDB_IMG_CACHE = {}   # subpath -> (ts, bytes, mimetype)
 _TMDB_IMG_RE = re.compile(r"^(?:w185|w342|w500|w780|original)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$")
 
 
+_LOGO_CACHE = {}   # tmdb_id -> (ts, bytes_or_None, mimetype)
+
+
+def _pick_best_tmdb_logo(logos):
+    """책등(Spine) 인쇄용 공식 타이틀 로고 선택: 한국어 우선 → 영어 → 기타, 가로형 PNG 우선."""
+    if not isinstance(logos, list) or not logos:
+        return ""
+
+    def score(it):
+        fp = str(it.get("file_path") or "").strip()
+        if not fp or not fp.startswith("/"):
+            return (-999, 0, 0, 0, 0)
+        lang = it.get("iso_639_1")
+        lang_rank = 3 if lang == "ko" else (2 if lang == "en" else (1 if lang is None else 0))
+        is_raster = 1 if fp.lower().endswith((".png", ".webp")) else 0
+        ar = float(it.get("aspect_ratio") or 1.0)
+        # 책등에 세로 90° 회전해 얹을 때 가로로 긴 공식 로고(비율 1.35~8.0)가 가장 실물답게 들어감
+        wide_ok = 1 if (1.35 <= ar <= 8.5) else 0
+        va = float(it.get("vote_average") or 0.0)
+        vc = int(it.get("vote_count") or 0)
+        return (lang_rank, is_raster, wide_ok, va, vc)
+
+    best = max(logos, key=score)
+    fp = str(best.get("file_path") or "").strip()
+    if not fp or not fp.startswith("/"):
+        return ""
+    if fp.lower().endswith(".svg"):
+        # TMDB CDN은 w500/xxx.png 요청 시 SVG 로고를 투명 PNG로 래스터화해 반환함
+        fp = fp[:-4] + ".png"
+    return fp
+
+
+@bp.route("/api/watch/logo/<int:tmdb_id>", methods=["GET"])
+def watch_movie_logo(tmdb_id):
+    """3D 진열장 책등(Spine)용 TMDB 공식 영화 타이틀 로고(투명 PNG) 프록시 + 24시간 캐시."""
+    if tmdb_id <= 0 or tmdb_id > 10_000_000:
+        return "invalid id", 400
+    now = _now()
+    hit = _LOGO_CACHE.get(tmdb_id)
+    if hit and now - hit[0] < _POSTER_TTL:
+        if not hit[1]:
+            return "", 204, {"Cache-Control": "public, max-age=86400"}
+        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
+
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    if not key:
+        return "", 204
+
+    headers = {"User-Agent": _YT_UA}
+    params = {"include_image_language": "ko,en,null"}
+    if len(key) > 80 or key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        params["api_key"] = key
+
+    logo_path = ""
+    try:
+        r = _YT_SESSION.get(
+            f"https://api.themoviedb.org/3/movie/{tmdb_id}/images",
+            params=params,
+            headers=headers,
+            timeout=4.5,
+        )
+        if r.ok:
+            logo_path = _pick_best_tmdb_logo((r.json() or {}).get("logos") or [])
+    except Exception:
+        logo_path = ""
+
+    img_bytes = None
+    mime = "image/png"
+    if logo_path:
+        for sz in ("w500", "w300"):
+            try:
+                ir = _YT_SESSION.get(
+                    f"https://image.tmdb.org/t/p/{sz}{logo_path}",
+                    headers={"User-Agent": _YT_UA},
+                    timeout=5.5,
+                )
+                ct = (ir.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                if ir.ok and ir.content and ct.startswith("image/"):
+                    img_bytes = ir.content
+                    mime = ct
+                    break
+            except Exception:
+                continue
+
+    if len(_LOGO_CACHE) >= 600:
+        oldest = min(_LOGO_CACHE.items(), key=lambda kv: kv[1][0])[0]
+        _LOGO_CACHE.pop(oldest, None)
+    _LOGO_CACHE[tmdb_id] = (now, img_bytes, mime)
+
+    if not img_bytes:
+        return "", 204, {"Cache-Control": "public, max-age=86400"}
+    return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
+
+
 @bp.route("/api/watch/tmdb-img/<path:subpath>", methods=["GET"])
 def watch_tmdb_img(subpath):
     """3D 진열장 WebGL 텍스처용 TMDB 이미지 동일 출처 프록시 (CORS 오류 방지 + 24시간 메모리 캐시)."""

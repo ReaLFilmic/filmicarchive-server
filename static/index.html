@@ -6398,7 +6398,7 @@ window.addEventListener("message", function (e) {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse 84% 82% at 50% 48%, rgba(0,0,0,0) 56%, rgba(4,2,1,.38) 100%);
+    background: radial-gradient(ellipse 92% 90% at 50% 50%, rgba(0,0,0,0) 74%, rgba(0,0,0,.18) 100%);
   }
   html[data-mode="light"] .shelf3d-vig { display: none; }
   .shelf3d-tip {
@@ -6428,7 +6428,7 @@ window.addEventListener("message", function (e) {
     color: #f5a9a3;
   }
 </style>
-<script type="module" src="/shelf3d.js?v=101"><\/script>
+<script type="module" src="/shelf3d.js?v=102"><\/script>
 </head>
 <body>
 <div class="room">
@@ -7008,7 +7008,10 @@ window.addEventListener("message", function (e) {
       var showList = (view === "spine") ? all.slice(0, 88) : list;
       var payload = showList.map(function (f) {
         var md = MED(f);
-        return { film: f, poster: (md && md.poster) || "" };
+        var tid = (f && f.tmdbId) || (md && md.tmdbId) ||
+          (APP.tmdbIdOf && APP.tmdbIdOf(f.id)) ||
+          (f && typeof f.id === "string" && /^t\d+$/.test(f.id) ? parseInt(f.id.slice(1), 10) : 0) || 0;
+        return { film: f, poster: (md && md.poster) || "", tmdbId: tid };
       });
       shelf3d.update({
         view: view,

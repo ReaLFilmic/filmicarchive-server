@@ -1,4 +1,4 @@
-// shelf3d.js — FILM ARCHIVE 재즈바 웜 텅스텐 실사풍 3D PBR 진열장 (v100)
+// shelf3d.js — FILM ARCHIVE 클린 화이트 갤러리 3D PBR 진열장 + 공식 영화 로고 책등 (v102)
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
 
 const TEX_BASE = "/watchroom/textures/";
@@ -18,27 +18,27 @@ function toSameOriginPoster(url) {
   return s;
 }
 
-/* ── 재즈바 2400K 웜 앰버 텅스텐 환경맵 (흰·청백 조명과 과도한 하이라이트 원천 차단) ── */
-function buildJazzBarEnv(renderer, isLight) {
+/* ── 클린 뉴트럴 화이트(5500K CRI 98) 갤러리 환경맵 — 포스터 색 왜곡·과반사 0% ── */
+function buildCleanGalleryEnv(renderer, isLight) {
   const c = document.createElement("canvas");
   c.width = 512; c.height = 256;
   const g = c.getContext("2d");
 
   const bg = g.createLinearGradient(0, 0, 0, 256);
   if (isLight) {
-    bg.addColorStop(0.0, "#dcd1c2");
-    bg.addColorStop(0.45, "#b3a492");
-    bg.addColorStop(1.0, "#5c5044");
+    bg.addColorStop(0.0, "#ececec");
+    bg.addColorStop(0.45, "#cccccc");
+    bg.addColorStop(1.0, "#7a7a7a");
   } else {
-    bg.addColorStop(0.0, "#150e09");
-    bg.addColorStop(0.38, "#0c0806");
-    bg.addColorStop(0.72, "#070504");
-    bg.addColorStop(1.0, "#030202");
+    bg.addColorStop(0.0, "#1c1c1e");
+    bg.addColorStop(0.40, "#111113");
+    bg.addColorStop(0.75, "#09090b");
+    bg.addColorStop(1.0, "#040405");
   }
   g.fillStyle = bg;
   g.fillRect(0, 0, 512, 256);
 
-  const warmPool = (cx, cy, rx, ry, col0, col1, alpha) => {
+  const softPool = (cx, cy, rx, ry, col0, col1, alpha) => {
     g.save();
     g.translate(cx, cy);
     g.scale(rx, ry);
@@ -54,11 +54,10 @@ function buildJazzBarEnv(renderer, isLight) {
     g.restore();
   };
 
-  // 재즈바 에디슨 전구 톤(2300K~2600K 앰버·코냑 골드)만 저강도로 배치 — 흰 반사 0%
-  warmPool(256, 34, 170, 36, "#ffb45c", "rgba(218,128,46,0.32)", isLight ? 0.55 : 0.36);
-  warmPool(145, 76, 86, 44, "#ffa246", "rgba(185,98,34,0.22)",  isLight ? 0.40 : 0.26);
-  warmPool(366, 82, 82, 42, "#f09c48", "rgba(164,88,32,0.18)",  isLight ? 0.36 : 0.22);
-  warmPool(256, 128, 120, 32, "#c87d38", "rgba(110,62,24,0.12)", isLight ? 0.22 : 0.16);
+  // 저강도 중성 화이트 디퓨저만 배치 (포스터 위 눈부신 반사광 없이 원색 보존)
+  softPool(256, 36, 170, 38, "#ffffff", "rgba(235,235,238,0.28)", isLight ? 0.52 : 0.34);
+  softPool(148, 84, 88, 44, "#f4f4f6", "rgba(210,210,214,0.18)", isLight ? 0.36 : 0.22);
+  softPool(364, 84, 88, 44, "#f4f4f6", "rgba(210,210,214,0.18)", isLight ? 0.36 : 0.22);
 
   const tex = new THREE.CanvasTexture(c);
   tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -73,7 +72,7 @@ function buildJazzBarEnv(renderer, isLight) {
   return rt;
 }
 
-/* ── 실물 Viva Elite / Amaray 케이스 윤곽선 (얇고 절제된 라운드 코너) ── */
+/* ── 실물 케이스 윤곽선 (얇고 절제된 라운드 코너) ── */
 function makeCaseShape(w, h, rTop, rBot) {
   const s = new THREE.Shape();
   const hw = w / 2;
@@ -91,14 +90,12 @@ function makeCaseShape(w, h, rTop, rBot) {
   return s;
 }
 
-/* ── 포스터 Clearcoat 전용 미세 투명 PP 비닐 주름 NormalMap & RoughnessMap ── */
+/* ── 포스터 Clearcoat용 아주 미세한 보호 필름 질감 (원본 포스터 손상 제로) ── */
 function makeVinylFilmMaps(variant = 0) {
-  const S = 384;
+  const S = 256;
   const hMap = new Float32Array(S * S);
-
   const p1 = variant * 1.73 + 0.4;
   const p2 = variant * 2.41 + 1.1;
-  const p3 = variant * 3.17 + 0.2;
   const diagSign = (variant % 2 === 0) ? 1 : -1;
 
   for (let y = 0; y < S; y++) {
@@ -106,25 +103,13 @@ function makeVinylFilmMaps(variant = 0) {
     for (let x = 0; x < S; x++) {
       const u = x / S;
       let h =
-        Math.sin(u * 4.8 + v * 2.2 * diagSign + p1) * 0.18 +
-        Math.sin(u * 10.6 - v * 6.2 * diagSign + p2) * 0.09 +
-        Math.cos(v * 8.8 + u * 2.9 + p3) * 0.11;
-
+        Math.sin(u * 4.2 + v * 2.0 * diagSign + p1) * 0.10 +
+        Math.cos(v * 7.6 + u * 2.6 + p2) * 0.06;
       const dTR = Math.hypot((u - 0.96) * 1.15, (v - 0.06) * 1.25);
-      const foldTR = Math.exp(-dTR * 5.8) * Math.sin((u * 1.4 - v * 1.1) * 32 + p1) * 0.50;
-
+      h += Math.exp(-dTR * 6.5) * Math.sin((u * 1.3 - v * 1.1) * 26 + p1) * 0.24;
       const dBL = Math.hypot((u - 0.06) * 1.2, (v - 0.92) * 1.2);
-      const foldBL = Math.exp(-dBL * 6.4) * Math.sin((u * 1.2 + v * 1.3) * 28 + p2) * 0.34;
-
-      const dBR = Math.hypot((u - 0.93) * 1.2, (v - 0.90) * 1.2);
-      const foldBR = Math.exp(-dBR * 6.2) * Math.sin((u * 1.3 - v * 1.2) * 26 + p3) * 0.30;
-
-      const topLip = Math.exp(-v * 26.0) * (0.34 + 0.16 * Math.sin(u * 24.0 + p1));
-      const rightSeam = Math.exp(-(1 - u) * 30.0) * (0.30 + 0.14 * Math.sin(v * 36.0 + p2));
-      const leftFold = Math.exp(-u * 28.0) * (0.26 + 0.12 * Math.cos(v * 28.0 + p3));
-      const micro = Math.sin(u * 40 + v * 18 + p1) * 0.022 + Math.cos(u * 26 - v * 48 + p2) * 0.018;
-
-      hMap[y * S + x] = h + foldTR + foldBL + foldBR + topLip + rightSeam + leftFold + micro;
+      h += Math.exp(-dBL * 7.0) * Math.sin((u * 1.2 + v * 1.2) * 24 + p2) * 0.18;
+      hMap[y * S + x] = h;
     }
   }
 
@@ -138,7 +123,7 @@ function makeVinylFilmMaps(variant = 0) {
   const rCtx = rCan.getContext("2d");
   const rImg = rCtx.createImageData(S, S);
 
-  const strength = 2.0;
+  const strength = 1.3;
   for (let y = 0; y < S; y++) {
     const ym = Math.max(0, y - 1);
     const yp = Math.min(S - 1, y + 1);
@@ -154,10 +139,7 @@ function makeVinylFilmMaps(variant = 0) {
       nImg.data[idx + 2] = Math.round(( inv * 0.5 + 0.5) * 255);
       nImg.data[idx + 3] = 255;
 
-      // 은은한 세미매트 비닐 거칠기 (88~148/255) -> 눈부신 거울 반사 없이 부드러운 재즈바 윤기만 남김
-      const slope = Math.min(1, Math.hypot(dx, dy) * 0.75);
-      const grain = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + variant) * 43758.5453) % 1;
-      const rough = Math.round(clamp(92 + slope * 38 + grain * 18, 78, 165));
+      const rough = Math.round(clamp(108 + Math.hypot(dx, dy) * 32, 95, 165));
       rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rough;
       rImg.data[idx + 3] = 255;
     }
@@ -172,7 +154,7 @@ function makeVinylFilmMaps(variant = 0) {
   return { normal, rough };
 }
 
-/* ── 사출 성형 플라스틱 미세 질감 노멀맵 (애니풍 매끈한 CG 플라스틱 느낌 제거) ── */
+/* ── 사출 성형 플라스틱 미세 질감 노멀맵 ── */
 function makePlasticStippleMaps(fine = true) {
   const S = 256;
   const hMap = new Float32Array(S * S);
@@ -186,7 +168,7 @@ function makePlasticStippleMaps(fine = true) {
   nCan.width = S; nCan.height = S;
   const nCtx = nCan.getContext("2d");
   const nImg = nCtx.createImageData(S, S);
-  const str = fine ? 0.65 : 1.5;
+  const str = fine ? 0.6 : 1.4;
   for (let y = 0; y < S; y++) {
     const ym = (y - 1 + S) & (S - 1), yp = (y + 1) & (S - 1);
     for (let x = 0; x < S; x++) {
@@ -208,7 +190,7 @@ function makePlasticStippleMaps(fine = true) {
   return tex;
 }
 
-/* ── 상단 몰딩 헤더 (차분한 음각 윤곽 + 절제된 은박 로고, 과한 흰 글로우 제거) ── */
+/* ── 상단 몰딩 헤더 (클린 블루레이 / DVD 로고) ── */
 function makeHeaderMoldTexture(style, logoImg) {
   const W = 512, H = 96;
   const c = document.createElement("canvas");
@@ -218,35 +200,33 @@ function makeHeaderMoldTexture(style, logoImg) {
 
   if (style === "bluray") {
     const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0.0, "rgba(74,132,208,0.14)");
-    bg.addColorStop(0.22, "rgba(18,62,132,0.12)");
-    bg.addColorStop(0.65, "rgba(6,24,62,0.28)");
-    bg.addColorStop(1.0, "rgba(4,16,44,0.42)");
+    bg.addColorStop(0.0, "rgba(110,175,248,0.16)");
+    bg.addColorStop(0.25, "rgba(22,78,162,0.12)");
+    bg.addColorStop(0.75, "rgba(8,32,82,0.24)");
+    bg.addColorStop(1.0, "rgba(6,22,58,0.34)");
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
-    // 얇고 차분한 Viva Elite 안쪽 립 라인
-    g.strokeStyle = "rgba(145,186,232,0.16)";
+    g.strokeStyle = "rgba(175,214,255,0.18)";
     g.lineWidth = 1.6;
     g.beginPath();
     g.roundRect(14, 10, W - 28, H - 18, [18, 18, 3, 3]);
     g.stroke();
 
-    // 투명 포켓 절개 홈
-    g.fillStyle = "rgba(0,6,20,0.62)";
-    g.fillRect(10, H - 4, W - 20, 2.2);
-    g.fillStyle = "rgba(160,196,235,0.18)";
+    g.fillStyle = "rgba(0,10,30,0.45)";
+    g.fillRect(10, H - 4, W - 20, 2.0);
+    g.fillStyle = "rgba(195,225,255,0.22)";
     g.fillRect(10, H - 2, W - 20, 1.2);
   } else if (style === "dvd") {
     const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0.0, "rgba(255,235,210,0.03)");
-    bg.addColorStop(0.6, "rgba(0,0,0,0.12)");
-    bg.addColorStop(1.0, "rgba(0,0,0,0.32)");
+    bg.addColorStop(0.0, "rgba(255,255,255,0.04)");
+    bg.addColorStop(0.6, "rgba(0,0,0,0.08)");
+    bg.addColorStop(1.0, "rgba(0,0,0,0.22)");
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
-    g.fillStyle = "rgba(0,0,0,0.65)";
+    g.fillStyle = "rgba(0,0,0,0.48)";
     g.fillRect(10, H - 4, W - 20, 2);
-    g.fillStyle = "rgba(255,230,200,0.07)";
+    g.fillStyle = "rgba(255,255,255,0.10)";
     g.fillRect(10, H - 2, W - 20, 1);
   }
 
@@ -256,11 +236,10 @@ function makeHeaderMoldTexture(style, logoImg) {
     const lx = (W - lw) / 2;
     const ly = (H - lh) / 2 - 2;
     g.save();
-    g.shadowColor = "rgba(0,0,0,0.75)";
+    g.shadowColor = "rgba(0,0,0,0.62)";
     g.shadowBlur = 3;
     g.shadowOffsetY = 1.5;
-    // 재즈바 조명 아래 자연스럽게 묻히도록 82% 은박 톤으로 절제
-    g.globalAlpha = 0.82;
+    g.globalAlpha = 0.90;
     g.drawImage(logoImg, lx, ly, lw, lh);
     g.restore();
   }
@@ -271,7 +250,7 @@ function makeHeaderMoldTexture(style, logoImg) {
   return tex;
 }
 
-/* ── 포스터 종이 엣지 음영 (포켓 내부 자연스러운 깊이감, 흰 사선 번들거림 제거) ── */
+/* ── 포스터 원본 보존용 초미세 엣지 음영 (하단 제목·상단 아트웍 전혀 어둡게 만들지 않음) ── */
 function makeSleeveEdgeOverlayTex(style) {
   const W = 256, H = 384;
   const c = document.createElement("canvas");
@@ -279,42 +258,30 @@ function makeSleeveEdgeOverlayTex(style) {
   const g = c.getContext("2d");
   g.clearRect(0, 0, W, H);
 
-  // 상단 포켓 절개부 아래 깊은 그림자
-  const topSh = g.createLinearGradient(0, 0, 0, 24);
-  topSh.addColorStop(0, "rgba(0,0,0,0.44)");
+  // 아주 얇고 옅은 림 음영만 넣어 종이가 케이스 안에 담긴 느낌만 살림
+  const topSh = g.createLinearGradient(0, 0, 0, 12);
+  topSh.addColorStop(0, "rgba(0,0,0,0.16)");
   topSh.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = topSh;
-  g.fillRect(0, 0, W, 24);
+  g.fillRect(0, 0, W, 12);
 
-  // 좌측 힌지 안쪽 골 그림자
-  const leftSh = g.createLinearGradient(0, 0, 20, 0);
-  leftSh.addColorStop(0.0, "rgba(0,0,0,0.48)");
-  leftSh.addColorStop(0.32, "rgba(0,0,0,0.16)");
-  leftSh.addColorStop(1.0, "rgba(0,0,0,0)");
+  const leftSh = g.createLinearGradient(0, 0, 10, 0);
+  leftSh.addColorStop(0, "rgba(0,0,0,0.18)");
+  leftSh.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = leftSh;
-  g.fillRect(0, 0, 20, H);
+  g.fillRect(0, 0, 10, H);
 
-  // 우측 포켓 테두리 미세 그림자
-  const rightSh = g.createLinearGradient(W - 14, 0, W, 0);
-  rightSh.addColorStop(0.0, "rgba(0,0,0,0)");
-  rightSh.addColorStop(1.0, "rgba(0,0,0,0.38)");
+  const rightSh = g.createLinearGradient(W - 8, 0, W, 0);
+  rightSh.addColorStop(0, "rgba(0,0,0,0)");
+  rightSh.addColorStop(1, "rgba(0,0,0,0.14)");
   g.fillStyle = rightSh;
-  g.fillRect(W - 14, 0, 14, H);
+  g.fillRect(W - 8, 0, 8, H);
 
-  // 하단 케이스 턱 그림자
-  const botSh = g.createLinearGradient(0, H - 18, 0, H);
+  const botSh = g.createLinearGradient(0, H - 10, 0, H);
   botSh.addColorStop(0, "rgba(0,0,0,0)");
-  botSh.addColorStop(1, "rgba(0,0,0,0.42)");
+  botSh.addColorStop(1, "rgba(0,0,0,0.14)");
   g.fillStyle = botSh;
-  g.fillRect(0, H - 18, W, 18);
-
-  if (style === "bluray") {
-    const edgeTint = g.createLinearGradient(0, 0, 10, 0);
-    edgeTint.addColorStop(0, "rgba(18,68,145,0.22)");
-    edgeTint.addColorStop(1, "rgba(18,68,145,0)");
-    g.fillStyle = edgeTint;
-    g.fillRect(0, 0, 10, H);
-  }
+  g.fillRect(0, H - 10, W, 10);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -325,12 +292,12 @@ function makeGlowWashTex() {
   const c = document.createElement("canvas");
   c.width = 256; c.height = 256;
   const g = c.getContext("2d");
-  // 재즈바 2400K 웜 앰버 다운라이트 풀
+  // 클린 뉴트럴 화이트 뮤지엄 다운라이트 워시
   const gr = g.createRadialGradient(128, 22, 6, 128, 128, 138);
-  gr.addColorStop(0.0, "rgba(255,184,96,0.92)");
-  gr.addColorStop(0.30, "rgba(235,142,58,0.40)");
-  gr.addColorStop(0.64, "rgba(176,92,32,0.11)");
-  gr.addColorStop(1.0, "rgba(120,58,18,0.0)");
+  gr.addColorStop(0.0, "rgba(255,255,255,0.88)");
+  gr.addColorStop(0.32, "rgba(244,244,246,0.36)");
+  gr.addColorStop(0.65, "rgba(232,232,236,0.09)");
+  gr.addColorStop(1.0, "rgba(220,220,224,0.0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, 256, 256);
   const t = new THREE.CanvasTexture(c);
@@ -343,9 +310,9 @@ function makeContactAOTex() {
   c.width = 128; c.height = 128;
   const g = c.getContext("2d");
   const gr = g.createRadialGradient(64, 64, 10, 64, 64, 62);
-  gr.addColorStop(0.0, "rgba(0,0,0,0.92)");
-  gr.addColorStop(0.50, "rgba(0,0,0,0.58)");
-  gr.addColorStop(0.80, "rgba(0,0,0,0.16)");
+  gr.addColorStop(0.0, "rgba(0,0,0,0.88)");
+  gr.addColorStop(0.50, "rgba(0,0,0,0.52)");
+  gr.addColorStop(0.80, "rgba(0,0,0,0.14)");
   gr.addColorStop(1.0, "rgba(0,0,0,0.0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, 128, 128);
@@ -356,19 +323,19 @@ function makeTypoCoverCanvas(film, w = 512, h = 720) {
   const c = document.createElement("canvas");
   c.width = w; c.height = h;
   const g = c.getContext("2d");
-  const bg = (film && film.bg) || "#1a191c";
-  const fg = (film && film.fg) || "#ede7dc";
+  const bg = (film && film.bg) || "#1a1b1f";
+  const fg = (film && film.fg) || "#f2f2f4";
   const gr = g.createLinearGradient(0, 0, 0, h);
   gr.addColorStop(0, bg);
-  gr.addColorStop(1, "#090809");
+  gr.addColorStop(1, "#0a0a0c");
   g.fillStyle = gr;
   g.fillRect(0, 0, w, h);
 
-  g.strokeStyle = "rgba(255,235,205,0.14)";
+  g.strokeStyle = "rgba(255,255,255,0.15)";
   g.lineWidth = 3;
   g.strokeRect(24, 24, w - 48, h - 48);
 
-  g.fillStyle = "rgba(255,235,205,0.44)";
+  g.fillStyle = "rgba(255,255,255,0.46)";
   g.font = "600 20px Archivo, 'Noto Sans KR', sans-serif";
   g.textAlign = "center";
   g.fillText(String((film && film.year) || ""), w / 2, 76);
@@ -393,7 +360,7 @@ function makeTypoCoverCanvas(film, w = 512, h = 720) {
   lines.slice(0, 4).forEach((ln, idx) => g.fillText(ln, w / 2, sy + idx * lh));
 
   if (film && film.dir) {
-    g.fillStyle = "rgba(255,235,205,0.54)";
+    g.fillStyle = "rgba(255,255,255,0.56)";
     g.font = "500 22px 'Noto Sans KR', sans-serif";
     g.fillText(String(film.dir), w / 2, h - 68);
   }
@@ -420,73 +387,193 @@ function sampleMoodColor(img, fallbackHex) {
       return `rgb(${rr},${gg},${bb})`;
     }
   } catch (e) {}
-  return fallbackHex || "#1a1b20";
+  return fallbackHex || "#1c1d22";
 }
 
-function makeSpineTexture(film, caseStyle, moodBg, logoImg) {
+/* ── TMDB 공식 영화 타이틀 로고 PNG 후처리: 투명 여백 크롭 + 어두운 검정 로고 자동 화이트 인쇄 변환 ── */
+function prepareSpineTitleLogo(img) {
+  try {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+
+    // 1. 적당한 작업 해상도로 그리기
+    const maxDim = 512;
+    const sc = Math.min(1, maxDim / Math.max(iw, ih));
+    const cw = Math.max(1, Math.round(iw * sc));
+    const ch = Math.max(1, Math.round(ih * sc));
+    const tmp = document.createElement("canvas");
+    tmp.width = cw; tmp.height = ch;
+    const g = tmp.getContext("2d");
+    g.drawImage(img, 0, 0, cw, ch);
+
+    const idata = g.getImageData(0, 0, cw, ch);
+    const d = idata.data;
+    let minX = cw, minY = ch, maxX = -1, maxY = -1;
+    let lumSum = 0, satSum = 0, pxCount = 0;
+
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const idx = (y * cw + x) * 4;
+        const a = d[idx + 3];
+        if (a > 20) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (a > 64) {
+            const r = d[idx], gr = d[idx + 1], b = d[idx + 2];
+            const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+            const mx = Math.max(r, gr, b), mn = Math.min(r, gr, b);
+            const sat = mx > 0 ? (mx - mn) / mx : 0;
+            lumSum += lum;
+            satSum += sat;
+            pxCount++;
+          }
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY || pxCount < 8) return null;
+
+    const avgLum = lumSum / pxCount;
+    const avgSat = satSum / pxCount;
+
+    // 어두운 무채색(검정) 공식 로고(예: 흰 배경 포스터용 검정 인터스텔라 로고)는 책등 위에서 선명한 실버-화이트로 변환!
+    if (avgLum < 78 && avgSat < 0.24) {
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 0) {
+          d[i]     = 244;
+          d[i + 1] = 243;
+          d[i + 2] = 240;
+        }
+      }
+      g.putImageData(idata, 0, 0);
+    } else if (avgLum < 56 && avgSat >= 0.24) {
+      // 너무 어두운 유채색 로고는 고유 색감을 살리면서 살짝 밝힘
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 0) {
+          d[i]     = Math.min(255, Math.round(d[i] * 1.55 + 26));
+          d[i + 1] = Math.min(255, Math.round(d[i + 1] * 1.55 + 26));
+          d[i + 2] = Math.min(255, Math.round(d[i + 2] * 1.55 + 26));
+        }
+      }
+      g.putImageData(idata, 0, 0);
+    }
+
+    const pad = 2;
+    const bx = Math.max(0, minX - pad);
+    const by = Math.max(0, minY - pad);
+    const bw = Math.min(cw - bx, (maxX - minX + 1) + pad * 2);
+    const bh = Math.min(ch - by, (maxY - minY + 1) + pad * 2);
+
+    const out = document.createElement("canvas");
+    out.width = bw; out.height = bh;
+    out.getContext("2d").drawImage(tmp, bx, by, bw, bh, 0, 0, bw, bh);
+    return out;
+  } catch (e) {
+    return null;
+  }
+}
+
+function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas) {
   const c = document.createElement("canvas");
-  c.width = 128; c.height = 768;
+  c.width = 160; c.height = 960;
   const g = c.getContext("2d");
 
-  const base = moodBg || (film && film.bg) || "#1a1b20";
+  const base = moodBg || (film && film.bg) || "#1b1c21";
   g.fillStyle = base;
-  g.fillRect(0, 0, 128, 768);
+  g.fillRect(0, 0, 160, 960);
 
-  const cyl = g.createLinearGradient(0, 0, 128, 0);
-  cyl.addColorStop(0.0, "rgba(0,0,0,0.54)");
-  cyl.addColorStop(0.18, "rgba(255,220,180,0.06)");
-  cyl.addColorStop(0.50, "rgba(255,220,180,0.01)");
-  cyl.addColorStop(0.82, "rgba(0,0,0,0.22)");
-  cyl.addColorStop(1.0, "rgba(0,0,0,0.60)");
+  // 실물 책등 양측 미세 곡률 음영
+  const cyl = g.createLinearGradient(0, 0, 160, 0);
+  cyl.addColorStop(0.0, "rgba(0,0,0,0.44)");
+  cyl.addColorStop(0.16, "rgba(255,255,255,0.06)");
+  cyl.addColorStop(0.50, "rgba(255,255,255,0.01)");
+  cyl.addColorStop(0.84, "rgba(0,0,0,0.16)");
+  cyl.addColorStop(1.0, "rgba(0,0,0,0.48)");
   g.fillStyle = cyl;
-  g.fillRect(0, 0, 128, 768);
+  g.fillRect(0, 0, 160, 960);
 
   if (caseStyle === "bluray") {
-    const hd = g.createLinearGradient(0, 0, 0, 96);
-    hd.addColorStop(0, "#123c7a");
-    hd.addColorStop(1, "#081f48");
+    const hd = g.createLinearGradient(0, 0, 0, 114);
+    hd.addColorStop(0, "#1554ad");
+    hd.addColorStop(1, "#0b2e68");
     g.fillStyle = hd;
-    g.fillRect(0, 0, 128, 92);
-    g.fillStyle = "rgba(155,196,240,0.22)";
-    g.fillRect(0, 91, 128, 2);
+    g.fillRect(0, 0, 160, 110);
+    g.fillStyle = "rgba(180,218,255,0.28)";
+    g.fillRect(0, 109, 160, 2);
   } else if (caseStyle === "dvd") {
-    g.fillStyle = "#101115";
-    g.fillRect(0, 0, 128, 86);
-    g.fillStyle = "rgba(255,235,205,0.10)";
-    g.fillRect(0, 85, 128, 2);
+    g.fillStyle = "#121318";
+    g.fillRect(0, 0, 160, 102);
+    g.fillStyle = "rgba(255,255,255,0.12)";
+    g.fillRect(0, 101, 160, 2);
   }
 
-  g.save();
-  g.translate(64, 412);
-  g.rotate(Math.PI / 2);
-  g.fillStyle = "#ece6dc";
-  const title = String((film && film.ko) || "");
-  const fs = title.length > 16 ? 26 : title.length > 10 ? 31 : 36;
-  g.font = `700 ${fs}px 'Noto Sans KR', sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.shadowColor = "rgba(0,0,0,0.72)";
-  g.shadowBlur = 4;
-  g.fillText(title.slice(0, 22), 0, 0, 500);
-  g.restore();
-
-  g.fillStyle = "rgba(0,0,0,0.40)";
-  g.fillRect(0, 672, 128, 96);
-  g.fillStyle = "rgba(255,235,205,0.12)";
-  g.fillRect(14, 672, 100, 1.5);
-
-  if (logoImg && (caseStyle === "bluray" || caseStyle === "dvd")) {
-    const lw = caseStyle === "dvd" ? 76 : 72;
-    const lh = lw * (logoImg.naturalHeight / Math.max(1, logoImg.naturalWidth));
+  // 중앙 타이틀 영역 (y: 136..816 -> 중심 y=476, 가용 길이 640px, 가용 폭 112px)
+  if (titleLogoCanvas && titleLogoCanvas.width > 0 && titleLogoCanvas.height > 0) {
+    const lw = titleLogoCanvas.width;
+    const lh = titleLogoCanvas.height;
+    const ar = lw / lh;
     g.save();
-    g.globalAlpha = 0.80;
-    g.drawImage(logoImg, (128 - lw) / 2, 718 - lh / 2, lw, lh);
+    g.shadowColor = "rgba(0,0,0,0.58)";
+    g.shadowBlur = 5;
+    g.shadowOffsetX = 1;
+    g.shadowOffsetY = 1;
+    if (ar >= 0.85) {
+      // 실물 블루레이/DVD 책등처럼 공식 로고를 90° 시계방향 회전해 세로로 길게 배치!
+      g.translate(80, 474);
+      g.rotate(Math.PI / 2);
+      const maxLen = 620;
+      const maxThick = 112;
+      const sc = Math.min(maxLen / lw, maxThick / lh);
+      const dw = lw * sc;
+      const dh = lh * sc;
+      g.drawImage(titleLogoCanvas, -dw / 2, -dh / 2, dw, dh);
+    } else {
+      // 이미 세로형인 로고는 회전 없이 정중앙 배치
+      const maxW = 118;
+      const maxH = 440;
+      const sc = Math.min(maxW / lw, maxH / lh);
+      const dw = lw * sc;
+      const dh = lh * sc;
+      g.drawImage(titleLogoCanvas, 80 - dw / 2, 474 - dh / 2, dw, dh);
+    }
     g.restore();
   } else {
-    g.fillStyle = "rgba(235,228,216,0.70)";
-    g.font = "700 20px Archivo, sans-serif";
+    // 공식 로고가 없는 작품은 깔끔한 세로 타이포그래피 폴백
+    g.save();
+    g.translate(80, 474);
+    g.rotate(Math.PI / 2);
+    g.fillStyle = "#f2f1ee";
+    const title = String((film && film.ko) || "");
+    const fs = title.length > 16 ? 32 : title.length > 10 ? 38 : 44;
+    g.font = `700 ${fs}px 'Noto Sans KR', sans-serif`;
     g.textAlign = "center";
-    g.fillText(String((film && film.year) || "ARC"), 64, 728);
+    g.textBaseline = "middle";
+    g.shadowColor = "rgba(0,0,0,0.62)";
+    g.shadowBlur = 4;
+    g.fillText(title.slice(0, 22), 0, 0, 610);
+    g.restore();
+  }
+
+  // 하단 로고 / 연도 밴드
+  g.fillStyle = "rgba(0,0,0,0.34)";
+  g.fillRect(0, 840, 160, 120);
+  g.fillStyle = "rgba(255,255,255,0.14)";
+  g.fillRect(18, 840, 124, 1.5);
+
+  if (brandLogoImg && (caseStyle === "bluray" || caseStyle === "dvd")) {
+    const bw = caseStyle === "dvd" ? 94 : 90;
+    const bh = bw * (brandLogoImg.naturalHeight / Math.max(1, brandLogoImg.naturalWidth));
+    g.save();
+    g.globalAlpha = 0.88;
+    g.drawImage(brandLogoImg, (160 - bw) / 2, 898 - bh / 2, bw, bh);
+    g.restore();
+  } else {
+    g.fillStyle = "rgba(240,240,244,0.78)";
+    g.font = "700 24px Archivo, sans-serif";
+    g.textAlign = "center";
+    g.fillText(String((film && film.year) || "ARC"), 80, 910);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -510,6 +597,9 @@ class PhotorealShelf3D {
     this.texLoader = new THREE.TextureLoader();
     this.texLoader.setCrossOrigin("anonymous");
     this.posterCache = new Map();
+    this.titleLogoCache = new Map(); // tmdbId -> { ready, canvas, waiters }
+    this.logoQueue = [];
+    this.logoActive = 0;
     this.pbrCache = new Map();
     this.logoImg = { bluray: null, dvd: null };
     this.headerTex = { bluray: null, dvd: null };
@@ -540,7 +630,6 @@ class PhotorealShelf3D {
     this.mount.innerHTML = "";
     this.mount.appendChild(this.canvas);
 
-    // 재즈바 렌즈 비네팅 오버레이
     const vig = document.createElement("div");
     vig.className = "shelf3d-vig";
     vig.setAttribute("aria-hidden", "true");
@@ -558,8 +647,9 @@ class PhotorealShelf3D {
       powerPreference: "high-performance",
     });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.98;
+    // Khronos PBR Neutral Tone Mapping: 원본 포스터 색상·명암·흰색을 왜곡 없이 그대로 보존!
+    r.toneMapping = THREE.NeutralToneMapping || THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.04;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -567,35 +657,33 @@ class PhotorealShelf3D {
     this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x050404);
-    this.envRT = buildJazzBarEnv(r, false);
+    this.scene.background = new THREE.Color(0x050506);
+    this.envRT = buildCleanGalleryEnv(r, false);
     this.scene.environment = this.envRT.texture;
     if (typeof this.scene.environmentIntensity === "number") {
-      this.scene.environmentIntensity = 0.34;
+      this.scene.environmentIntensity = 0.24;
     }
 
     this.camera = new THREE.PerspectiveCamera(22, 1.2, 0.1, 80);
     this.camBase = new THREE.Vector3(0, 0, 14);
     this.camTarget = new THREE.Vector3(0, 0, 0);
 
-    // ── 재즈바 2400K 웜 앰버 조명 리그 (흰 조명·정면 눈부심 반사 완전 제거) ──
-    this.ambLight = new THREE.AmbientLight(0xffcb94, 0.20);
-    this.hemiLight = new THREE.HemisphereLight(0xffb466, 0x100a07, 0.24);
+    // ── 클린 뉴트럴 화이트 뮤지엄 조명 (포스터 원본 색감 100% 보존 + 자연스러운 입체 음영) ──
+    this.ambLight = new THREE.AmbientLight(0xffffff, 0.56);
+    this.hemiLight = new THREE.HemisphereLight(0xfdfcfa, 0x262422, 0.38);
 
-    // 위쪽·측면에서 가파르게 내려오는 웜 앰버 키 라이트 (정면 반사 방지 + 깊은 목재/케이스 음영)
-    this.keyLight = new THREE.DirectionalLight(0xffa44c, 0.62);
-    this.keyLight.position.set(-2.2, 7.8, 4.2);
+    this.keyLight = new THREE.DirectionalLight(0xffffff, 0.72);
+    this.keyLight.position.set(-1.8, 6.4, 7.6);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 1.0;
     this.keyLight.shadow.camera.far = 28.0;
     this.keyLight.shadow.bias = -0.0004;
     this.keyLight.shadow.normalBias = 0.022;
-    this.keyLight.shadow.radius = 3.8;
+    this.keyLight.shadow.radius = 3.6;
 
-    // 반대편 아주 약한 코냑 앰버 바운스 (그림자 속 디테일만 은은히 살림)
-    this.fillLight = new THREE.DirectionalLight(0xd48542, 0.18);
-    this.fillLight.position.set(5.4, 2.2, 4.6);
+    this.fillLight = new THREE.DirectionalLight(0xf8f8fa, 0.22);
+    this.fillLight.position.set(5.2, 2.4, 5.4);
 
     this.scene.add(
       this.ambLight,
@@ -611,21 +699,21 @@ class PhotorealShelf3D {
     this.glowWashTex = makeGlowWashTex();
     this.contactAOTex = makeContactAOTex();
 
-    // 재즈바 라운지와 동일한 훈제 월넛 · 다크 우드 · 빈티지 브라스 1024px PBR 재질
+    // 1024px 실사 PBR 월넛 · 다크 우드 · 브러시드 메탈
     this.matWalnut = this._makePbrWood("lounge/walnut", {
-      color: 0xa67c5a, roughness: 0.56, metalness: 0.04, normal: 0.68, clearcoat: 0.08, clearcoatRoughness: 0.52, repeat: [2.2, 0.65],
+      color: 0x9c785c, roughness: 0.56, metalness: 0.03, normal: 0.65, clearcoat: 0.08, clearcoatRoughness: 0.52, repeat: [2.2, 0.65],
     });
     this.matFrameWood = this._makePbrWood("cinema/dark_wood", {
-      color: 0x745640, roughness: 0.68, metalness: 0.03, normal: 0.58, clearcoat: 0.04, clearcoatRoughness: 0.62, repeat: [1.4, 1.8],
+      color: 0x6b5240, roughness: 0.68, metalness: 0.03, normal: 0.56, clearcoat: 0.04, clearcoatRoughness: 0.62, repeat: [1.4, 1.8],
     });
     this.matBackWood = this._makePbrWood("cinema/dark_wood", {
-      color: 0x4c372a, roughness: 0.78, metalness: 0.02, normal: 0.50, clearcoat: 0.0, clearcoatRoughness: 0.8, repeat: [2.5, 2.2],
+      color: 0x453429, roughness: 0.78, metalness: 0.02, normal: 0.48, clearcoat: 0.0, clearcoatRoughness: 0.8, repeat: [2.5, 2.2],
     });
     this.matBrass = this._makePbrWood("cinema/brushed_metal", {
-      color: 0xb88b48, roughness: 0.34, metalness: 0.82, normal: 0.28, clearcoat: 0.10, clearcoatRoughness: 0.36, repeat: [3.0, 0.3],
+      color: 0xb4a48a, roughness: 0.36, metalness: 0.78, normal: 0.26, clearcoat: 0.10, clearcoatRoughness: 0.36, repeat: [3.0, 0.3],
     });
-    // 재즈바 에디슨 웜 앰버 LED 바 (기존 눈부신 흰색 제거)
-    this.matLed = new THREE.MeshBasicMaterial({ color: 0xffb866 });
+    // 클린 소프트 화이트 갤러리 LED 바
+    this.matLed = new THREE.MeshBasicMaterial({ color: 0xf4f4f6 });
   }
 
   _initCaseAssets() {
@@ -640,72 +728,68 @@ class PhotorealShelf3D {
     this.headerTex.bluray = makeHeaderMoldTexture("bluray", null);
     this.headerTex.dvd = makeHeaderMoldTexture("dvd", null);
 
-    // 1. 실사 재즈바 톤 딥 미드나잇 코발트 블루레이 PP 쉘
-    //    (밝은 만화풍 파랑/과한 거울 광택 제거 → 깊고 차분한 반투명 사파이어 + 미세 사출 질감)
+    // 클린 화이트 조명 아래 실물 블루레이 / DVD / 클리어 케이스 물리 재질
     this.matBluOuter = new THREE.MeshPhysicalMaterial({
-      color: 0x0d336e,
-      roughness: 0.38,
+      color: 0x10489e,
+      roughness: 0.36,
       metalness: 0.02,
       transparent: true,
       opacity: 0.86,
-      specularIntensity: 0.42,
-      clearcoat: 0.30,
+      specularIntensity: 0.34,
+      clearcoat: 0.28,
       clearcoatRoughness: 0.28,
       normalMap: this.fineStipple,
-      normalScale: new THREE.Vector2(0.12, 0.12),
-      envMapIntensity: 0.42,
+      normalScale: new THREE.Vector2(0.10, 0.10),
+      envMapIntensity: 0.34,
     });
     this.matBluInner = new THREE.MeshPhysicalMaterial({
-      color: 0x05122b,
-      roughness: 0.58,
+      color: 0x06193d,
+      roughness: 0.56,
+      metalness: 0.02,
+      specularIntensity: 0.20,
+      clearcoat: 0.08,
+      envMapIntensity: 0.22,
+    });
+
+    this.matDvdOuter = new THREE.MeshPhysicalMaterial({
+      color: 0x15161a,
+      roughness: 0.66,
       metalness: 0.02,
       specularIntensity: 0.22,
       clearcoat: 0.08,
-      envMapIntensity: 0.25,
-    });
-
-    // 2. 실물 매트 페블 Amaray 차콜 블랙 DVD 쉘
-    this.matDvdOuter = new THREE.MeshPhysicalMaterial({
-      color: 0x111216,
-      roughness: 0.68,
-      metalness: 0.02,
-      specularIntensity: 0.26,
-      clearcoat: 0.08,
       clearcoatRoughness: 0.48,
       normalMap: this.coarseStipple,
-      normalScale: new THREE.Vector2(0.28, 0.28),
-      envMapIntensity: 0.30,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+      envMapIntensity: 0.26,
     });
 
-    // 3. 실물 스모크 클리어 Criterion 아크릴 쉘
     this.matClearOuter = new THREE.MeshPhysicalMaterial({
-      color: 0xd8d0c4,
+      color: 0xf0f2f5,
       roughness: 0.18,
       metalness: 0.02,
       transparent: true,
-      opacity: 0.22,
-      specularIntensity: 0.50,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 0.52,
+      opacity: 0.20,
+      specularIntensity: 0.34,
+      clearcoat: 0.44,
+      clearcoatRoughness: 0.20,
+      envMapIntensity: 0.36,
       depthWrite: false,
     });
     this.matClearInner = new THREE.MeshPhysicalMaterial({
-      color: 0x101115,
-      roughness: 0.56,
+      color: 0x121316,
+      roughness: 0.54,
       metalness: 0.02,
-      envMapIntensity: 0.28,
+      envMapIntensity: 0.24,
     });
 
-    this.matSeam = new THREE.MeshStandardMaterial({ color: 0x040508, roughness: 0.90, metalness: 0.0 });
+    this.matSeam = new THREE.MeshStandardMaterial({ color: 0x040507, roughness: 0.90, metalness: 0.0 });
     this.matContact = new THREE.MeshBasicMaterial({
       map: this.contactAOTex,
       transparent: true,
-      opacity: 0.84,
+      opacity: 0.80,
       depthWrite: false,
     });
 
-    // 4. 얇고 정교한 실물 베벨 케이스 3D 지오메트리 (과장된 만화풍 두꺼운 베벨 축소)
     const buildShellGeos = (W, H, D, rTop, rBot, bevT, bevS) => {
       const innerD = Math.max(0.02, D - bevT * 2);
       const outerShape = makeCaseShape(W - bevS * 2, H - bevS * 2, rTop, rBot);
@@ -765,7 +849,7 @@ class PhotorealShelf3D {
       metalness: o.metalness,
       clearcoat: o.clearcoat || 0,
       clearcoatRoughness: o.clearcoatRoughness || 0.5,
-      envMapIntensity: 0.45,
+      envMapIntensity: 0.36,
     });
   }
 
@@ -786,7 +870,7 @@ class PhotorealShelf3D {
             c.headerMat.needsUpdate = true;
           }
           if (c.spineMat && c.caseStyle === key) {
-            const nt = makeSpineTexture(c.film, c.caseStyle, c.moodBg, img);
+            const nt = makeSpineTexture(c.film, c.caseStyle, c.moodBg, img, c.titleLogoCanvas);
             if (c.spineMat.map) c.spineMat.map.dispose();
             c.spineMat.map = nt;
             c.spineMat.needsUpdate = true;
@@ -799,21 +883,86 @@ class PhotorealShelf3D {
     loadLogo("dvd", DVD_LOGO_URL);
   }
 
+  /* ── 책등(Spine)용 TMDB 공식 영화 타이틀 로고 비동기 로더 (동시 6건 제한 큐) ── */
+  _loadTitleLogoForCase(c, tmdbId) {
+    const tid = parseInt(tmdbId, 10);
+    if (!tid || tid <= 0) return;
+
+    const applyLogo = (logoCanvas) => {
+      if (this.disposed || !c.alive || !logoCanvas) return;
+      c.titleLogoCanvas = logoCanvas;
+      if (c.spineMat) {
+        const st = makeSpineTexture(c.film, c.caseStyle, c.moodBg, this.logoImg[c.caseStyle], logoCanvas);
+        if (c.spineMat.map) c.spineMat.map.dispose();
+        c.spineMat.map = st;
+        c.spineMat.needsUpdate = true;
+      }
+    };
+
+    const cached = this.titleLogoCache.get(tid);
+    if (cached && cached.ready) {
+      if (cached.canvas) applyLogo(cached.canvas);
+      return;
+    }
+    if (cached && cached.waiters) {
+      cached.waiters.push(applyLogo);
+      return;
+    }
+    const rec = { ready: false, canvas: null, waiters: [applyLogo] };
+    this.titleLogoCache.set(tid, rec);
+    this.logoQueue.push({ tid, rec });
+    this._pumpLogoQueue();
+  }
+
+  _pumpLogoQueue() {
+    while (this.logoActive < 6 && this.logoQueue.length > 0) {
+      const job = this.logoQueue.shift();
+      this.logoActive++;
+      const finish = (canvas) => {
+        job.rec.canvas = canvas || null;
+        job.rec.ready = true;
+        const ws = job.rec.waiters || [];
+        job.rec.waiters = null;
+        if (canvas) ws.forEach((fn) => fn(canvas));
+        this.logoActive--;
+        this._pumpLogoQueue();
+      };
+      fetch(`/api/watch/logo/${job.tid}`)
+        .then((res) => (res.status === 200 ? res.blob() : null))
+        .then((blob) => {
+          if (!blob || !blob.size) { finish(null); return; }
+          const objUrl = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            const prepared = prepareSpineTitleLogo(img);
+            URL.revokeObjectURL(objUrl);
+            finish(prepared);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            finish(null);
+          };
+          img.src = objUrl;
+        })
+        .catch(() => finish(null));
+    }
+  }
+
   setLightMode(isLight) {
     const next = !!isLight;
     if (this.isLight === next) return;
     this.isLight = next;
-    this.scene.background.setHex(next ? 0xebe6de : 0x050404);
+    this.scene.background.setHex(next ? 0xf2f2f4 : 0x050506);
     if (this.envRT) this.envRT.dispose();
-    this.envRT = buildJazzBarEnv(this.renderer, next);
+    this.envRT = buildCleanGalleryEnv(this.renderer, next);
     this.scene.environment = this.envRT.texture;
     if (typeof this.scene.environmentIntensity === "number") {
-      this.scene.environmentIntensity = next ? 0.55 : 0.34;
+      this.scene.environmentIntensity = next ? 0.40 : 0.24;
     }
-    this.ambLight.intensity = next ? 0.48 : 0.20;
-    this.hemiLight.intensity = next ? 0.46 : 0.24;
-    this.keyLight.intensity = next ? 0.95 : 0.62;
-    this.renderer.toneMappingExposure = next ? 1.06 : 0.98;
+    this.ambLight.intensity = next ? 0.72 : 0.56;
+    this.hemiLight.intensity = next ? 0.52 : 0.38;
+    this.keyLight.intensity = next ? 0.86 : 0.72;
+    this.renderer.toneMappingExposure = next ? 1.06 : 1.04;
   }
 
   _isSharedMat(m) {
@@ -848,10 +997,11 @@ class PhotorealShelf3D {
       c.moodBg = entry.mood;
       if (c.coverMat) {
         c.coverMat.map = entry.tex;
+        if ("emissiveMap" in c.coverMat) c.coverMat.emissiveMap = entry.tex;
         c.coverMat.needsUpdate = true;
       }
       if (c.spineMat) {
-        const st = makeSpineTexture(c.film, c.caseStyle, entry.mood, this.logoImg[c.caseStyle]);
+        const st = makeSpineTexture(c.film, c.caseStyle, entry.mood, this.logoImg[c.caseStyle], c.titleLogoCanvas);
         if (c.spineMat.map) c.spineMat.map.dispose();
         c.spineMat.map = st;
         c.spineMat.needsUpdate = true;
@@ -893,7 +1043,7 @@ class PhotorealShelf3D {
     img.src = proxied;
   }
 
-  _buildFaceCase(film, style, posterUrl, slotIdx) {
+  _buildFaceCase(film, style, posterUrl, tmdbId, slotIdx) {
     const isDvd = style === "dvd";
     const isClear = style === "clear";
     const spec = this.caseGeos[style] || this.caseGeos.clear;
@@ -903,7 +1053,6 @@ class PhotorealShelf3D {
 
     const g = new THREE.Group();
 
-    // 1. 내부 어두운 트레이 코어
     if (!isDvd) {
       const core = new THREE.Mesh(coreGeo, isClear ? this.matClearInner : this.matBluInner);
       core.castShadow = true;
@@ -911,19 +1060,16 @@ class PhotorealShelf3D {
       g.add(core);
     }
 
-    // 2. 얇은 실물 베벨 사출 쉘
     const shellMat = isDvd ? this.matDvdOuter : (isClear ? this.matClearOuter : this.matBluOuter);
     const shell = new THREE.Mesh(outerGeo, shellMat);
     shell.castShadow = true;
     shell.receiveShadow = true;
     g.add(shell);
 
-    // 3. 우측 클램쉘 개폐 틈
     const seam = new THREE.Mesh(new THREE.BoxGeometry(0.008, H - 0.12, 0.016), this.matSeam);
     seam.position.set(W / 2 + 0.001, H / 2, 0);
     g.add(seam);
 
-    // 4. 상단 몰딩 헤더 (절제된 로고 & 포켓 립)
     let headerMat = null;
     if (style === "bluray" || style === "dvd") {
       headerMat = new THREE.MeshPhysicalMaterial({
@@ -931,10 +1077,10 @@ class PhotorealShelf3D {
         transparent: true,
         roughness: style === "bluray" ? 0.36 : 0.62,
         metalness: 0.04,
-        specularIntensity: 0.32,
-        clearcoat: style === "bluray" ? 0.24 : 0.08,
-        clearcoatRoughness: 0.32,
-        envMapIntensity: 0.36,
+        specularIntensity: 0.26,
+        clearcoat: style === "bluray" ? 0.20 : 0.08,
+        clearcoatRoughness: 0.34,
+        envMapIntensity: 0.28,
         depthWrite: false,
       });
       const hdrMesh = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.036, headH), headerMat);
@@ -942,12 +1088,11 @@ class PhotorealShelf3D {
       g.add(hdrMesh);
     }
 
-    // 5. 실물 오프셋 인쇄 종이 + 물리 Clearcoat 투명 PP 비닐 슬리브 (일체형)
-    //    별도 흰 반투명 비닐 면을 덮지 않고 clearcoatNormalMap으로 처리 -> 뿌연 흰 막/과반사 0%
-    const marginL = isClear ? 0.032 : 0.056;
-    const marginR = isClear ? 0.032 : 0.036;
-    const marginB = isClear ? 0.032 : 0.038;
-    const marginT = isClear ? 0.032 : (headH + 0.008);
+    // ── 원본 포스터 색감 100% 보존 + 극미세 보호 필름 ──
+    const marginL = isClear ? 0.026 : 0.056;
+    const marginR = isClear ? 0.026 : 0.036;
+    const marginB = isClear ? 0.026 : 0.038;
+    const marginT = isClear ? 0.026 : (headH + 0.008);
     const artW = W - marginL - marginR;
     const artH = H - marginT - marginB;
     const artCX = (marginL - marginR) * 0.5;
@@ -959,25 +1104,29 @@ class PhotorealShelf3D {
 
     const vMaps = this.vinylVariants[slotIdx % this.vinylVariants.length];
     const coverMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
       map: fallbackTex,
-      roughness: 0.68,
+      // 원본 포스터 보존 리프트(0.24): 어두운 포스터도 원본 명암·색상 그대로 또렷하게 유지하면서 3D 조명과 조화
+      emissive: 0xffffff,
+      emissiveMap: fallbackTex,
+      emissiveIntensity: 0.24,
+      roughness: 0.80,
       metalness: 0.0,
-      specularIntensity: 0.30,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.26,
+      specularIntensity: 0.12,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.36,
       clearcoatNormalMap: vMaps.normal,
-      clearcoatNormalScale: new THREE.Vector2(0.24, 0.24),
+      clearcoatNormalScale: new THREE.Vector2(0.10, 0.10),
       clearcoatRoughnessMap: vMaps.rough,
-      envMapIntensity: 0.34,
+      envMapIntensity: 0.16,
     });
     const coverMesh = new THREE.Mesh(new THREE.PlaneGeometry(artW, artH), coverMat);
     coverMesh.position.set(artCX, artCY, frontZ + 0.0018);
     coverMesh.receiveShadow = true;
     g.add(coverMesh);
 
-    // 6. 종이 포스터 가장자리 포켓 음영 (안쪽으로 살짝 들어간 입체감)
     const edgeMat = new THREE.MeshBasicMaterial({
-      map: this.edgeOverlay[style] || this.edgeOverlay.bluray,
+      map: this.edgeOverlay[style] || this.edgeOverlay.clear,
       transparent: true,
       depthWrite: false,
     });
@@ -985,14 +1134,13 @@ class PhotorealShelf3D {
     edgeMesh.position.set(artCX, artCY, frontZ + 0.0032);
     g.add(edgeMesh);
 
-    // 7. 좌측 리빙 힌지 접힘 홈
     if (!isClear) {
       const hingeLine = new THREE.Mesh(
         new THREE.PlaneGeometry(0.012, H - 0.12),
         new THREE.MeshBasicMaterial({
           color: style === "bluray" ? 0x030e26 : 0x040507,
           transparent: true,
-          opacity: 0.55,
+          opacity: 0.42,
           depthWrite: false,
         })
       );
@@ -1000,28 +1148,26 @@ class PhotorealShelf3D {
       g.add(hingeLine);
     }
 
-    // 8. 좌측 책등 인쇄 스트립
-    const spineTex = makeSpineTexture(film, style, film && film.bg, this.logoImg[style]);
+    // 측면 책등 스트립 (공식 타이틀 로고 지원)
+    const spineTex = makeSpineTexture(film, style, film && film.bg, this.logoImg[style], null);
     const spineMat = new THREE.MeshPhysicalMaterial({
       map: spineTex,
-      roughness: 0.54,
-      specularIntensity: 0.28,
-      clearcoat: 0.22,
-      clearcoatRoughness: 0.34,
-      envMapIntensity: 0.32,
+      roughness: 0.62,
+      specularIntensity: 0.18,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.36,
+      envMapIntensity: 0.22,
     });
     const spineStrip = new THREE.Mesh(new THREE.PlaneGeometry(D - 0.036, H - 0.12), spineMat);
     spineStrip.rotation.y = -Math.PI / 2;
     spineStrip.position.set(-W / 2 - 0.001, H / 2, 0);
     g.add(spineStrip);
 
-    // 9. 선반 위 실물 접촉 AO 그림자
     const ao = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.18, D * 3.6), this.matContact);
     ao.rotation.x = -Math.PI / 2;
     ao.position.set(0, 0.003, 0.012);
     g.add(ao);
 
-    // 10. 레이캐스팅 히트박스
     const hitMesh = new THREE.Mesh(
       new THREE.BoxGeometry(W + 0.06, H + 0.04, D + 0.14),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -1038,15 +1184,17 @@ class PhotorealShelf3D {
       coverMat,
       spineMat,
       headerMat,
-      moodBg: film.bg || "#1a1b20",
+      moodBg: film.bg || "#1b1c21",
+      titleLogoCanvas: null,
       alive: true,
     };
     hitMesh.userData.caseRec = rec;
     if (posterUrl) this._loadPosterForCase(rec, posterUrl);
+    if (tmdbId) this._loadTitleLogoForCase(rec, tmdbId);
     return rec;
   }
 
-  _buildSpineCase(film, style, posterUrl, hJitter, slotIdx) {
+  _buildSpineCase(film, style, posterUrl, tmdbId, hJitter, slotIdx) {
     const isDvd = style === "dvd";
     const isClear = style === "clear";
     const SW = isDvd ? 0.235 : 0.215;
@@ -1063,17 +1211,17 @@ class PhotorealShelf3D {
     g.add(body);
 
     const vMaps = this.vinylVariants[slotIdx % this.vinylVariants.length];
-    const spineTex = makeSpineTexture(film, style, film && film.bg, this.logoImg[style]);
+    const spineTex = makeSpineTexture(film, style, film && film.bg, this.logoImg[style], null);
     const spineMat = new THREE.MeshPhysicalMaterial({
       map: spineTex,
-      roughness: 0.62,
+      roughness: 0.66,
       metalness: 0.0,
-      specularIntensity: 0.28,
-      clearcoat: 0.26,
-      clearcoatRoughness: 0.30,
+      specularIntensity: 0.16,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.36,
       clearcoatNormalMap: vMaps.normal,
-      clearcoatNormalScale: new THREE.Vector2(0.18, 0.18),
-      envMapIntensity: 0.32,
+      clearcoatNormalScale: new THREE.Vector2(0.10, 0.10),
+      envMapIntensity: 0.20,
     });
     const front = new THREE.Mesh(new THREE.PlaneGeometry(SW * 0.94, SH - 0.02), spineMat);
     front.position.set(0, SH / 2, 0.002);
@@ -1082,10 +1230,14 @@ class PhotorealShelf3D {
     const fallbackTex = new THREE.CanvasTexture(makeTypoCoverCanvas(film, 256, 360));
     fallbackTex.colorSpace = THREE.SRGBColorSpace;
     const coverMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
       map: fallbackTex,
-      roughness: 0.62,
-      clearcoat: 0.18,
-      envMapIntensity: 0.30,
+      emissive: 0xffffff,
+      emissiveMap: fallbackTex,
+      emissiveIntensity: 0.20,
+      roughness: 0.72,
+      clearcoat: 0.12,
+      envMapIntensity: 0.18,
     });
     const sideArt = new THREE.Mesh(new THREE.PlaneGeometry(SD - 0.08, SH - 0.16), coverMat);
     sideArt.rotation.y = Math.PI / 2;
@@ -1108,11 +1260,13 @@ class PhotorealShelf3D {
       coverMat,
       spineMat,
       headerMat: null,
-      moodBg: film.bg || "#1a1b20",
+      moodBg: film.bg || "#1b1c21",
+      titleLogoCanvas: null,
       alive: true,
     };
     hitMesh.userData.caseRec = rec;
     if (posterUrl) this._loadPosterForCase(rec, posterUrl);
+    if (tmdbId) this._loadTitleLogoForCase(rec, tmdbId);
     return rec;
   }
 
@@ -1188,28 +1342,28 @@ class PhotorealShelf3D {
       nose.receiveShadow = true;
       this.cabinetGroup.add(nose);
 
-      const brassTrim = new THREE.Mesh(new THREE.BoxGeometry(cabW, 0.015, 0.014), this.matBrass);
+      const brassTrim = new THREE.Mesh(new THREE.BoxGeometry(cabW, 0.014, 0.014), this.matBrass);
       brassTrim.position.set(0, bayBotY + 0.018, frontZ + 0.115);
       this.cabinetGroup.add(brassTrim);
 
-      const ledHousing = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.16, 0.028, 0.065), this.matBrass);
-      ledHousing.position.set(0, bayTopY - 0.014, frontZ - 0.28);
+      const ledHousing = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.16, 0.026, 0.060), this.matBrass);
+      ledHousing.position.set(0, bayTopY - 0.013, frontZ - 0.28);
       this.cabinetGroup.add(ledHousing);
 
-      const ledStrip = new THREE.Mesh(new THREE.PlaneGeometry(cabW - 0.24, 0.024), this.matLed);
+      const ledStrip = new THREE.Mesh(new THREE.PlaneGeometry(cabW - 0.24, 0.022), this.matLed);
       ledStrip.rotation.x = Math.PI / 2;
-      ledStrip.position.set(0, bayTopY - 0.029, frontZ - 0.28);
+      ledStrip.position.set(0, bayTopY - 0.027, frontZ - 0.28);
       this.cabinetGroup.add(ledStrip);
 
-      // 따뜻한 재즈바 2400K 앰버 다운라이트 워시 (백월 우드 루버에 은은하게 번짐)
+      // 클린 뉴트럴 화이트 다운라이트 워시 (백월 우드 루버 질감을 은은히 비춤)
       const washes = 3;
       for (let w = 0; w < washes; w++) {
         const wx = ((w + 0.5) / washes - 0.5) * (cabW * 0.86);
         const washMat = new THREE.MeshBasicMaterial({
           map: this.glowWashTex,
-          color: 0xff9a3c,
+          color: 0xf4f4f6,
           transparent: true,
-          opacity: this.isLight ? 0.12 : 0.24,
+          opacity: this.isLight ? 0.10 : 0.18,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
@@ -1218,9 +1372,9 @@ class PhotorealShelf3D {
         this.cabinetGroup.add(wash);
       }
 
-      // 재즈바 2400K 웜 앰버 언더-선반 라이트 (앞으로 너무 튀어나오지 않게 안쪽으로 배치해 정면 눈부심 차단)
-      const pt = new THREE.PointLight(0xff9c3e, this.isLight ? 1.5 : 1.75, 7.2, 1.72);
-      pt.position.set(0, bayTopY - 0.14, 0.34);
+      // 각 층 클린 뉴트럴 화이트 언더-선반 조명 (포스터 좌·우 균일 조도, 색 왜곡 없음)
+      const pt = new THREE.PointLight(0xfcfbfa, this.isLight ? 1.45 : 1.55, 8.2, 1.55);
+      pt.position.set(0, bayTopY - 0.14, 0.42);
       this.lightsGroup.add(pt);
     }
 
@@ -1268,14 +1422,14 @@ class PhotorealShelf3D {
       list.forEach((entry, idx) => {
         const r = Math.floor(idx / cols);
         const col = idx % cols;
-        const c = this._buildFaceCase(entry.film, this.caseStyle, entry.poster, idx);
+        const c = this._buildFaceCase(entry.film, this.caseStyle, entry.poster, entry.tmdbId, idx);
         const bx = startX + col * colStep;
         const by = arch.shelfTopYs[r];
         const bz = 0.08;
-        const baseRotY = cols === 3 ? (col === 0 ? 0.072 : col === 2 ? -0.072 : 0.018) : (col === 0 ? 0.055 : -0.055);
+        const baseRotY = cols === 3 ? (col === 0 ? 0.064 : col === 2 ? -0.064 : 0.014) : (col === 0 ? 0.05 : -0.05);
         c.basePos = new THREE.Vector3(bx, by, bz);
         c.baseRotY = baseRotY;
-        c.baseRotX = -0.022; // 뒤로 눕히는 각도를 줄여 천장 조명 직반사 최소화
+        c.baseRotX = -0.018;
         c.curZ = bz;
         c.curY = by;
         c.curRotY = baseRotY;
@@ -1307,7 +1461,7 @@ class PhotorealShelf3D {
         const hJitter = ((hSeed % 5) - 2) * 0.012;
         const zJitter = ((hSeed % 7) - 3) * 0.012;
 
-        const c = this._buildSpineCase(entry.film, this.caseStyle, entry.poster, hJitter, idx);
+        const c = this._buildSpineCase(entry.film, this.caseStyle, entry.poster, entry.tmdbId, hJitter, idx);
         const bx = startX + col * spW + spW * 0.5;
         const by = arch.shelfTopYs[r];
         const bz = 0.62 + zJitter;
@@ -1368,8 +1522,8 @@ class PhotorealShelf3D {
       this.pointerInside = true;
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      this.camParallax.tx = clamp(nx * 0.40, -0.40, 0.40);
-      this.camParallax.ty = clamp(ny * 0.20, -0.20, 0.20);
+      this.camParallax.tx = clamp(nx * 0.36, -0.36, 0.36);
+      this.camParallax.ty = clamp(ny * 0.18, -0.18, 0.18);
 
       const hit = this._hitTest(e.clientX, e.clientY);
       this.hovered = hit;
