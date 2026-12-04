@@ -807,9 +807,11 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       color:var(--m-ink);line-height:1.25;
     }
     .msect-more{
+      display:inline-flex;align-items:center;justify-content:center;
       background:none;border:0;padding:4px 2px 4px 10px;color:var(--m-sub);
       font-size:18px;line-height:1;cursor:pointer;flex:none;
     }
+    .msect-more svg{width:16px;height:16px;display:block;flex:none;pointer-events:none}
     .mrail{
       display:flex;align-items:flex-start;gap:10px;overflow-x:auto;padding:0 16px 4px;
       scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;
@@ -927,10 +929,11 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   html[data-mode="light"] .mover-hd{background:rgba(255,255,255,.94);border-bottom-color:#e5e5e8}
   .mover-back{
-    flex:none;width:36px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    flex:none;width:36px;height:36px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.14);
     background:rgba(255,255,255,.06);color:inherit;font-size:18px;line-height:1;
     display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
   }
+  .mover-back svg{width:18px;height:18px;display:block;flex:none;pointer-events:none}
   html[data-mode="light"] .mover-back{border-color:#dcdce0;background:#f4f4f6}
   .mover-hd h2{margin:0;font-size:16.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
   .mover-cnt{font-size:12px;color:#8e8e98;flex:none;font-variant-numeric:tabular-nums}
@@ -1228,13 +1231,15 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       color:var(--h-ink);line-height:1.25;
     }
     .msect-more{
+      display:inline-flex;align-items:center;justify-content:center;gap:3px;
       background:none;border:0;padding:5px 10px;border-radius:999px;
       color:var(--h-sub);font-family:var(--sans);font-size:16px;line-height:1;
       cursor:pointer;flex:none;transition:background .15s,color .15s;
     }
     .msect-more::before{
-      content:"전체 보기";font-size:12.5px;font-weight:600;margin-right:4px;vertical-align:1px;
+      content:"전체 보기";font-size:12.5px;font-weight:600;line-height:1;
     }
+    .msect-more svg{width:14px;height:14px;display:block;flex:none;pointer-events:none}
     .msect-more:hover{background:var(--h-surf);color:var(--h-ink)}
 
     .mrail{
@@ -1243,13 +1248,14 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     }
     .mrail::-webkit-scrollbar{display:none}
     .mrail-nav{
-      display:grid;place-items:center;position:absolute;top:114px;z-index:12;
-      width:38px;height:38px;border-radius:50%;
+      display:inline-flex;align-items:center;justify-content:center;position:absolute;top:114px;z-index:12;
+      width:38px;height:38px;padding:0;border-radius:50%;
       border:1px solid rgba(255,255,255,.18);background:rgba(14,14,17,.86);
-      color:#F5F5F7;font-size:22px;line-height:1;cursor:pointer;
+      color:#F5F5F7;line-height:1;cursor:pointer;
       box-shadow:0 8px 24px rgba(0,0,0,.45);
       opacity:0;transition:opacity .16s,transform .16s,background .16s;
     }
+    .mrail-nav svg{width:18px;height:18px;display:block;flex:none;pointer-events:none}
     html[data-mode="light"] .mrail-nav{
       border-color:#D8D8DE;background:rgba(255,255,255,.94);color:#141416;
       box-shadow:0 8px 24px rgba(0,0,0,.14);
@@ -25755,12 +25761,12 @@ function film(id) { return FILM_BY_ID[id]; }
       return '<div class="msect">' +
         '<div class="msect-hd">' +
           '<h3>' + mEsc(sec.title) + '</h3>' +
-          '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기">›</button>' +
+          '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' +
         '<div class="mrail-wrap">' +
-          '<button type="button" class="mrail-nav prev" data-mscroll="-1" aria-label="이전">‹</button>' +
+          '<button type="button" class="mrail-nav prev" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>' +
           '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id); }).join("") + '</div>' +
-          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음">›</button>' +
+          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -26053,7 +26059,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var msShell = ensureShell(sv, "ms-shell");
       msShell.innerHTML =
           '<div class="mover-hd">' +
-            '<button type="button" class="mover-back" id="mSectBack" aria-label="뒤로">←</button>' +
+            '<button type="button" class="mover-back" id="mSectBack" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
             '<h2>' + mEsc(sec.title) + '</h2>' +
             '<span class="mover-cnt">' + sec.items.length + '편</span>' +
           '</div>' +
@@ -26179,7 +26185,7 @@ function film(id) { return FILM_BY_ID[id]; }
         var mdShell = ensureShell(dv, "md-shell");
         mdShell.innerHTML =
             '<div class="mover-hd">' +
-              '<button type="button" class="mover-back" id="mFilmoBack" aria-label="뒤로">←</button>' +
+              '<button type="button" class="mover-back" id="mFilmoBack" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
               '<h2>' + mEsc(titleTxt) + ' 필모그래피</h2>' +
               (films.length ? '<span class="mover-cnt">' + films.length + '편</span>' : '') +
             '</div>' +
@@ -26542,7 +26548,7 @@ function film(id) { return FILM_BY_ID[id]; }
         var mdShell = ensureShell(dv, "md-shell");
         mdShell.innerHTML =
           '<div class="mover-hd">' +
-            '<button type="button" class="mover-back" id="mDetailBack" aria-label="뒤로">←</button>' +
+            '<button type="button" class="mover-back" id="mDetailBack" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
             '<h2>' + mEsc(title) + '</h2>' +
           '</div>' +
           '<div class="md-body">' +

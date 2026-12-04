@@ -694,3 +694,26 @@ dialog[open], #notice:not([hidden]) .card {
   }
   #setLightRange{width:130px}
 }
+
+/* ══ 원형 아이콘 버튼 완벽한 수평·수직 중앙 정렬 ══ */
+.ib.icon-sq{
+  width:36px;min-width:36px;height:36px;padding:0 !important;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.ib.big.icon-sq{
+  width:44px;min-width:44px;height:44px;padding:0 !important;
+}
+.ib svg{
+  display:block;flex:none;pointer-events:none;
+}
+.pres-notes .pn-hd .ib.icon-sq{
+  width:28px;min-width:28px;height:28px;padding:0 !important;
+}
+@media (max-width:760px){
+  #roomBar .ib.icon-sq,#player .ib.icon-sq{
+    width:38px;min-width:38px;height:38px;padding:0 !important;
+  }
+  #player .ib.big.icon-sq{
+    width:42px;min-width:42px;height:42px;padding:0 !important;
+  }
+}

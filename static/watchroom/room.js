@@ -770,14 +770,21 @@ function updatePlayerUi() {
   cinemaAudio.apply(null, { playing, inLounge: !!(theater && theater.zone === "lounge") });
   if ($("pExitLocal")) $("pExitLocal").hidden = !solo;
 
+  const ICO_PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8.5 5.6c0-.9 1-1.45 1.78-.98l10.2 6.4c.72.45.72 1.51 0 1.96l-10.2 6.4c-.78.47-1.78-.08-1.78-.98V5.6z"/></svg>';
+  const ICO_PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+  const ICO_PREV = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
+  const ICO_NEXT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+
   if (pres) {
     const pg = Math.max(1, Number(S.media.page) || 1);
     const tot = Math.max(1, Number(S.media.total) || 1);
-    $("pPlay").textContent = autoSlideTimer ? "⏸" : "▶";
+    $("pPlay").innerHTML = autoSlideTimer ? ICO_PAUSE : ICO_PLAY;
     $("pPlay").title = autoSlideTimer ? "자동 넘김 정지" : "자동 넘김 (6초 간격)";
-    $("pBack").textContent = "◀";
+    $("pBack").innerHTML = ICO_PREV;
+    $("pBack").classList.add("icon-sq");
     $("pBack").title = "이전 슬라이드";
-    $("pFwd").textContent = "▶";
+    $("pFwd").innerHTML = ICO_NEXT;
+    $("pFwd").classList.add("icon-sq");
     $("pFwd").title = "다음 슬라이드";
     $("pPlay").disabled = !ok || tot <= 1;
     $("pBack").disabled = !ok || pg <= 1;
@@ -791,10 +798,12 @@ function updatePlayerUi() {
     if ($("pClosePres")) $("pClosePres").hidden = !ok;
     if ($("pNotes")) $("pNotes").hidden = !curSlideNotes;
   } else {
-    $("pPlay").textContent = playing ? "⏸" : "▶";
+    $("pPlay").innerHTML = playing ? ICO_PAUSE : ICO_PLAY;
     $("pPlay").title = "재생 / 일시정지";
+    $("pBack").classList.remove("icon-sq");
     $("pBack").textContent = "⟲10";
     $("pBack").title = "10초 뒤로";
+    $("pFwd").classList.remove("icon-sq");
     $("pFwd").textContent = "10⟳";
     $("pFwd").title = "10초 앞으로";
     $("pSeek").min = "0";
