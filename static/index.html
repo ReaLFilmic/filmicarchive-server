@@ -6362,6 +6362,66 @@ window.addEventListener("message", function (e) {
   setInterval(report, 350);
 })();
 <\/script>
+<style>
+  /* ── 실사풍 Three.js WebGL 3D PBR 진열장 뷰포트 ── */
+  .cabinet.is-3d {
+    background: #060608 !important;
+    border: 1px solid rgba(255,255,255,.08) !important;
+    border-radius: 12px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-shadow: 0 24px 64px rgba(0,0,0,.72) !important;
+  }
+  .cabinet.is-3d::before, .cabinet.is-3d::after { display: none !important; }
+  html[data-mode="light"] .cabinet.is-3d {
+    background: #f2f0ec !important;
+    border-color: rgba(0,0,0,.10) !important;
+    box-shadow: 0 18px 44px rgba(0,0,0,.12) !important;
+  }
+  .shelf3d-host {
+    position: relative;
+    width: 100%;
+    min-height: 320px;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .shelf3d-host[hidden] { display: none !important; }
+  .shelf3d-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+  }
+  .shelf3d-tip {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(12,12,15,.86);
+    border: 1px solid rgba(255,255,255,.14);
+    color: #f3f3f6;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+  .shelf3d-tip.rm {
+    border-color: rgba(217,115,107,.55);
+    color: #f5a9a3;
+  }
+</style>
+<script type="module" src="/shelf3d.js"><\/script>
 </head>
 <body>
 <div class="room">
@@ -6401,8 +6461,9 @@ window.addEventListener("message", function (e) {
   <div class="stage">
     <div>
     <div class="cabinet">
+      <div class="shelf3d-host" id="shelf3d" hidden></div>
       <ul class="shelves" id="shelves"></ul>
-    <div class="racks" id="racks" hidden></div>
+      <div class="racks" id="racks" hidden></div>
     </div>
     <div class="pager" id="pager"></div>
     </div>
@@ -6783,7 +6844,7 @@ window.addEventListener("message", function (e) {
   var page = 0;
   /* 한 면에 놓는 편수. PC 는 3칸×6줄, 좁은 화면은 2칸×3줄. */
   function perPage() {
-    return window.matchMedia("(max-width: 760px)").matches ? 6 : 18;
+    return window.matchMedia("(max-width: 760px)").matches ? 6 : 9;
   }
 
   var view = "face";
@@ -6925,15 +6986,77 @@ window.addEventListener("message", function (e) {
         '<span>기록 탭에서 별점을 매기면 여기 진열됩니다</span></li>';
     }
 
-    /* 책등 보기는 페이지를 나누지 않습니다 — 꽂아두고 훑는 게 목적이라 */
+    /* 실사풍 3D PBR 진열장 렌더링 (작품이 있을 때 WebGL 3D 활성, 비어 있거나 WebGL 미지원 시 DOM 폴백) */
+    var s3dHost = document.getElementById("shelf3d");
+    var hasFilmsToShow = (view === "spine" ? all.length > 0 : list.length > 0);
+    if (!shelf3d && window.Shelf3D && s3dHost) {
+      initShelf3D();
+    }
+    var pg = document.getElementById("pager");
+    if (shelf3d && hasFilmsToShow) {
+      if (cabEl) cabEl.classList.add("is-3d");
+      s3dHost.hidden = false;
+      document.getElementById("shelves").hidden = true;
+      document.getElementById("racks").hidden = true;
+      var showList = (view === "spine") ? all.slice(0, 88) : list;
+      var payload = showList.map(function (f) {
+        var md = MED(f);
+        return { film: f, poster: (md && md.poster) || "" };
+      });
+      shelf3d.update({
+        view: view,
+        caseStyle: caseStyle,
+        selectedId: selected,
+        removeMode: window.pickMode === "remove",
+        items: payload,
+        isLight: document.documentElement.getAttribute("data-mode") === "light",
+      });
+      if (pg) pg.hidden = (view === "spine");
+      if (view !== "spine") renderPager(all.length, pages, PER);
+      renderHint();
+      return;
+    }
+
+    if (cabEl) cabEl.classList.remove("is-3d");
+    if (s3dHost) s3dHost.hidden = true;
     document.getElementById("shelves").hidden = (view === "spine");
     document.getElementById("racks").hidden = (view !== "spine");
-    var pg = document.getElementById("pager");
     if (pg) pg.hidden = (view === "spine");
     if (view === "spine") { renderRacks(all); return; }
     renderPager(all.length, pages, PER);
     renderHint();
   }
+
+  var shelf3d = null;
+  function initShelf3D() {
+    var s3dHost = document.getElementById("shelf3d");
+    if (shelf3d || !s3dHost || !window.Shelf3D) return;
+    shelf3d = window.Shelf3D.mount(s3dHost, {
+      getScore: function (id) { return myScore[id] || 0; },
+      onPick: function (id) {
+        if (window.pickMode === "remove") {
+          var fm = byId(id);
+          order = order.filter(function (x) { return x !== id; });
+          APP.removeFilm(id);
+          if (fm) say(fm.ko + "을 서재에서 뺐습니다.");
+          return;
+        }
+        pick(id);
+      },
+      onSwap: function (fromId, toId) {
+        moveTo(fromId, toId);
+      },
+    });
+  }
+  window.__onShelf3DReady = function () {
+    initShelf3D();
+    renderShelf();
+  };
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.tag === "proto-mode" && shelf3d) {
+      shelf3d.setLightMode(e.data.mode === "light");
+    }
+  });
 
   /* 서재가 커지면 한 화면에 다 놓을 수 없어 면을 나눕니다.
      선반을 한 칸씩 넘겨 보는 셈입니다. */

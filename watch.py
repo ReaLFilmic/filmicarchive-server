@@ -1637,6 +1637,38 @@ def watch_poster(tmdb_id):
     return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
 
 
+_TMDB_IMG_CACHE = {}   # subpath -> (ts, bytes, mimetype)
+_TMDB_IMG_RE = re.compile(r"^(?:w185|w342|w500|w780|original)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$")
+
+
+@bp.route("/api/watch/tmdb-img/<path:subpath>", methods=["GET"])
+def watch_tmdb_img(subpath):
+    """3D 진열장 WebGL 텍스처용 TMDB 이미지 동일 출처 프록시 (CORS 오류 방지 + 24시간 메모리 캐시)."""
+    sub = str(subpath or "").lstrip("/")
+    if not _TMDB_IMG_RE.match(sub):
+        return "invalid path", 400
+    now = _now()
+    hit = _TMDB_IMG_CACHE.get(sub)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
+    try:
+        r = _YT_SESSION.get(
+            f"https://image.tmdb.org/t/p/{sub}",
+            headers={"User-Agent": _YT_UA},
+            timeout=6.0,
+        )
+        ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if not (r.ok and r.content and ct.startswith("image/")):
+            return "not found", 404
+        if len(_TMDB_IMG_CACHE) >= 500:
+            oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _TMDB_IMG_CACHE.pop(oldest, None)
+        _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
+        return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=86400"})
+    except Exception:
+        return "upstream error", 502
+
+
 @bp.route("/api/watch/ice", methods=["GET"])
 def ice_servers():
     """WebRTC 연결에 쓸 STUN/TURN 서버 목록.
