@@ -5,7 +5,7 @@ import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=115";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
@@ -106,7 +106,12 @@ const live = new LiveShare(net);
 const stream = new FileStream(net);
 const voice = new VoiceChat(net);
 const cinemaAudio = new CinemaAudioEngine();
-yp.setCaptions(S.ytCC);
+let ytCcTrackPref = store.get("wr_ytcc_track", "auto");
+let ytCcTransPref = store.get("wr_ytcc_trans", "");
+let ytCcSizePref  = Math.max(-1, Math.min(3, Math.round(Number(store.get("wr_ytcc_size", "0")) || 0)));
+let ytCcState = { on: S.ytCC, trackKey: ytCcTrackPref, translate: ytCcTransPref, fontSize: ytCcSizePref, tracks: [] };
+yp.setCaptionOptions({ on: S.ytCC, trackKey: ytCcTrackPref, translate: ytCcTransPref, fontSize: ytCcSizePref });
+yp.on("captions", (st) => { ytCcState = st || ytCcState; paintCcPop(); paintSubUi(); });
 let ytQualPref = store.get("wr_yt_qual", "auto");
 if (ytQualPref === "highres") ytQualPref = "hd2160";
 let ytQualState = { selected: ytQualPref, current: "auto", levels: [] };
@@ -688,6 +693,7 @@ function paintSubUi() {
   $("pCC").title = ytMode ? "자막 켜기/끄기 (유튜브 자막 포함)" : "자막 켜기/끄기";
   $("subShareNote").textContent = canControl() ? "" : "(방장만 공유할 수 있어요)";
   $("subShare").disabled = !canControl();
+  if ($("ccPop") && !$("ccPop").hidden) paintCcPop();
 }
 
 /* ── 사람 · 방 정보 화면 ── */
@@ -866,8 +872,7 @@ function paintQualityUi() {
   if (m.kind === "youtube") {
     const order = ["hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
     const rawSet = new Set((ytQualState.levels || []).map((lv) => (lv === "highres" ? "hd2160" : lv)).filter((lv) => order.includes(lv)));
-    // 2160p(4K)까지는 언제든 요청할 수 있도록 기본 목록과 병합
-    const list = rawSet.size ? order.filter((lv) => lv === "hd2160" || rawSet.has(lv)) : order;
+    const list = rawSet.size ? order.filter((lv) => lv === "hd2160" || lv === "hd1440" || lv === "hd1080" || rawSet.has(lv)) : order;
     const curNorm = ytQualState.current === "highres" ? "hd2160" : ytQualState.current;
     const curTag = YT_QUAL_LABELS[curNorm] && curNorm !== "auto" ? ` (${YT_QUAL_LABELS[curNorm]})` : " (최대 2160p)";
     const opts = [{ v: "auto", t: `화질 자동${curTag}` }].concat(list.map((lv) => ({ v: lv, t: YT_QUAL_LABELS[lv] || lv })));
@@ -915,9 +920,9 @@ if ($("pQual")) $("pQual").onchange = (e) => {
   if (m.kind === "youtube") {
     ytQualPref = val;
     store.set("wr_yt_qual", val);
-    yp.setQuality(val);
+    yp.setQuality(val, true);
     const lbl = YT_QUAL_LABELS[val] || val;
-    toast(val === "auto" ? "유튜브 화질을 자동으로 설정했어요" : `유튜브 화질 ${lbl} 요청했어요`, 2200);
+    toast(val === "auto" ? "유튜브 화질을 자동으로 설정했어요" : `유튜브 화질 ${lbl} 적용 중… (영상이 4K를 지원하면 전환됩니다)`, 2600);
     return;
   }
 
@@ -1054,17 +1059,174 @@ $("pRate").onchange = (e) => {
   if (S.localSolo) { S.localSolo.rate = +e.target.value; vp.setRate(+e.target.value); return; }
   net.act("rate", { rate: +e.target.value });
 };
-$("pCC").onclick = () => {
-  if (player === yp) {
-    // 유튜브일 땐 유튜브 자체 자막과 불러온 자막을 함께 켜고 끕니다
-    const on = !$("pCC").classList.contains("on");
-    S.ytCC = on; S.ccOn = on;
-    store.set("wr_ytcc", on ? "1" : "0");
-    yp.setCaptions(on);
-    toast(on ? "자막을 켰어요" : "유튜브 자막을 껐어요", 1600);
-  } else S.ccOn = !S.ccOn;
-  paintSubUi(); renderSubs();
+function closeCcPop() {
+  const pop = $("ccPop");
+  if (!pop || pop.hidden) return;
+  pop.hidden = true;
+  if ($("pCC")) $("pCC").setAttribute("aria-expanded", "false");
+}
+function positionCcPop() {
+  const pop = $("ccPop"), btn = $("pCC");
+  if (!pop || !btn || pop.hidden) return;
+  if (window.innerWidth <= 760) { pop.style.left = "50%"; return; }
+  const r = btn.getBoundingClientRect();
+  const half = (pop.offsetWidth || 324) / 2;
+  const cx = Math.max(half + 12, Math.min(window.innerWidth - half - 12, r.left + r.width / 2));
+  pop.style.left = cx + "px";
+}
+function paintCcPop() {
+  const pop = $("ccPop");
+  if (!pop) return;
+  const ytMode = player === yp;
+  const isOn = ytMode ? S.ytCC : (!!(S.local || S.shared) && S.ccOn);
+  const tgl = $("ccToggleBtn");
+  if (tgl) {
+    tgl.setAttribute("aria-pressed", String(isOn));
+    tgl.textContent = isOn ? "켜짐" : "꺼짐";
+  }
+  const ytSec = $("ccYtSec");
+  if (ytSec) ytSec.hidden = !ytMode;
+  if (ytMode) {
+    const tracks = (ytCcState && ytCcState.tracks) || yp.getCaptionTracks() || [];
+    const sel = $("ccYtTrack");
+    if (sel) {
+      const opts = [{ v: "auto", t: "자동 (한국어 우선)" }].concat(
+        tracks.map((tr) => ({
+          v: tr.key,
+          t: tr.displayName + (tr.kind === "asr" ? " (자동 생성)" : ""),
+        }))
+      );
+      const want = opts.some((o) => o.v === ytCcTrackPref) ? ytCcTrackPref : "auto";
+      sel.innerHTML = opts.map((o) => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("");
+      sel.value = want;
+    }
+    document.querySelectorAll("#ccYtTrans [data-yt-trans]").forEach((b) => {
+      b.classList.toggle("on", (b.dataset.ytTrans || "") === ytCcTransPref);
+    });
+    document.querySelectorAll("#ccYtFsize [data-yt-fsize]").forEach((b) => {
+      b.classList.toggle("on", Number(b.dataset.ytFsize) === ytCcSizePref);
+    });
+    const note = $("ccYtNote");
+    if (note) {
+      note.textContent = tracks.length
+        ? `감지된 자막 트랙 ${tracks.length}개 · 자동 번역·크기를 바로 조절할 수 있어요`
+        : "영상 재생 후 자막 트랙이 감지됩니다 (자막이 없는 영상은 외부 .srt 파일을 열 수 있어요)";
+    }
+  }
+  const hasFileSub = !!(S.local || S.shared);
+  const flbl = $("ccFileLabel");
+  if (flbl) {
+    flbl.textContent = S.local ? S.local.name : (S.shared ? S.shared.name + " (공유)" : "외부 자막 (.srt · .vtt)");
+  }
+  const subCtrls = $("ccSubControls");
+  if (subCtrls) subCtrls.hidden = !hasFileSub;
+  if (hasFileSub) {
+    document.querySelectorAll("#ccPosChips [data-cc-pos]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.ccPos === subMode);
+    });
+    if ($("ccSubSize")) setRange($("ccSubSize"), subSize);
+    if ($("ccSubSizeVal")) $("ccSubSizeVal").textContent = subSize + "px";
+    const off = (S.shared && !S.local ? S.shared.offset || 0 : 0) + S.myOffset;
+    if ($("ccSyncReset")) $("ccSyncReset").textContent = (off >= 0 ? "+" : "") + off.toFixed(1) + "s";
+  }
+}
+function toggleCcPop(force) {
+  const pop = $("ccPop");
+  if (!pop) return;
+  const open = typeof force === "boolean" ? force : pop.hidden;
+  if (open) closeLightPop();
+  pop.hidden = !open;
+  if ($("pCC")) $("pCC").setAttribute("aria-expanded", String(open));
+  if (open) {
+    if (player === yp) ytCcState = yp.getCaptionState();
+    paintCcPop();
+    positionCcPop();
+    wake();
+  }
+}
+$("pCC").onclick = (e) => {
+  e.stopPropagation();
+  toggleCcPop();
 };
+if ($("ccToggleBtn")) $("ccToggleBtn").onclick = () => {
+  if (player === yp) {
+    S.ytCC = !S.ytCC;
+    S.ccOn = S.ytCC;
+    store.set("wr_ytcc", S.ytCC ? "1" : "0");
+    yp.setCaptionOptions({ on: S.ytCC, trackKey: ytCcTrackPref, translate: ytCcTransPref, fontSize: ytCcSizePref });
+    toast(S.ytCC ? "유튜브 자막을 켰어요" : "유튜브 자막을 껐어요", 1600);
+  } else {
+    S.ccOn = !S.ccOn;
+    toast(S.ccOn ? "자막을 켰어요" : "자막을 껐어요", 1600);
+  }
+  paintSubUi(); paintCcPop(); renderSubs();
+};
+if ($("ccYtTrack")) $("ccYtTrack").onchange = (e) => {
+  ytCcTrackPref = e.target.value || "auto";
+  store.set("wr_ytcc_track", ytCcTrackPref);
+  S.ytCC = true; store.set("wr_ytcc", "1");
+  yp.setCaptionOptions({ on: true, trackKey: ytCcTrackPref, translate: ytCcTransPref, fontSize: ytCcSizePref });
+  paintSubUi(); paintCcPop();
+  toast("유튜브 자막 언어를 변경했어요", 1600);
+};
+if ($("ccYtRefresh")) $("ccYtRefresh").onclick = () => {
+  ytCcState = yp.getCaptionState();
+  paintCcPop();
+  toast(ytCcState.tracks.length ? `자막 트랙 ${ytCcState.tracks.length}개를 불러왔어요` : "감지된 유튜브 자막 트랙이 없어요", 1800);
+};
+document.querySelectorAll("#ccYtTrans [data-yt-trans]").forEach((b) => {
+  b.onclick = () => {
+    ytCcTransPref = b.dataset.ytTrans || "";
+    store.set("wr_ytcc_trans", ytCcTransPref);
+    S.ytCC = true; store.set("wr_ytcc", "1");
+    yp.setCaptionOptions({ on: true, trackKey: ytCcTrackPref, translate: ytCcTransPref, fontSize: ytCcSizePref });
+    paintSubUi(); paintCcPop();
+    toast(ytCcTransPref === "ko" ? "유튜브 자막을 한국어로 번역해요" : ytCcTransPref === "en" ? "유튜브 자막을 영어로 번역해요" : "유튜브 원본 자막 언어로 표시해요", 1800);
+  };
+});
+document.querySelectorAll("#ccYtFsize [data-yt-fsize]").forEach((b) => {
+  b.onclick = () => {
+    ytCcSizePref = Number(b.dataset.ytFsize) || 0;
+    store.set("wr_ytcc_size", String(ytCcSizePref));
+    S.ytCC = true; store.set("wr_ytcc", "1");
+    yp.setCaptionOptions({ on: true, trackKey: ytCcTrackPref, translate: ytCcTransPref, fontSize: ytCcSizePref });
+    paintSubUi(); paintCcPop();
+  };
+});
+if ($("ccOpenFileBtn")) $("ccOpenFileBtn").onclick = () => {
+  closeCcPop();
+  if ($("openDlg")) {
+    $("openDlg").showModal();
+    const tabBtn = document.querySelector('#openDlg .tab[data-tab="sub"]');
+    if (tabBtn) tabBtn.click();
+  }
+};
+document.querySelectorAll("#ccPosChips [data-cc-pos]").forEach((b) => {
+  b.onclick = () => {
+    subMode = b.dataset.ccPos === "hud" ? "hud" : "screen";
+    store.set("wr_submode", subMode);
+    if ($("subMode")) $("subMode").value = subMode;
+    lastSubHtml = "";
+    paintCcPop(); renderSubs();
+  };
+});
+if ($("ccSubSize")) $("ccSubSize").oninput = (e) => {
+  subSize = +e.target.value || 24;
+  store.set("wr_subsz", String(subSize));
+  if ($("subSize")) $("subSize").value = String(subSize);
+  $("subs").style.setProperty("--subsz", subSize + "px");
+  paintCcPop(); renderSubs();
+};
+if ($("ccSyncMinus")) $("ccSyncMinus").onclick = () => { if ($("subMinus")) $("subMinus").click(); paintCcPop(); };
+if ($("ccSyncPlus"))  $("ccSyncPlus").onclick  = () => { if ($("subPlus"))  $("subPlus").click();  paintCcPop(); };
+if ($("ccSyncReset")) $("ccSyncReset").onclick = () => { S.myOffset = 0; paintSubUi(); paintCcPop(); renderSubs(); toast("자막 싱크를 0.0초로 맞췄어요", 1500); };
+window.addEventListener("pointerdown", (e) => {
+  const pop = $("ccPop");
+  if (!pop || pop.hidden) return;
+  if (pop.contains(e.target) || ($("pCC") && $("pCC").contains(e.target)) || (e.target.closest && e.target.closest(".fr-dd-menu"))) return;
+  closeCcPop();
+}, { passive: true });
+window.addEventListener("resize", () => { positionCcPop(); }, { passive: true });
 function closeLightPop() {
   const pop = $("lightPop");
   if (!pop || pop.hidden) return;
@@ -1086,7 +1248,7 @@ function toggleLightPop(force) {
   const open = typeof force === "boolean" ? force : pop.hidden;
   pop.hidden = !open;
   if ($("pLights")) $("pLights").setAttribute("aria-expanded", String(open));
-  if (open) { paintLights(); positionLightPop(); wake(); }
+  if (open) { closeCcPop(); paintLights(); positionLightPop(); wake(); }
 }
 function paintLights() {
   const lv = S.lightLevel;
@@ -2990,21 +3152,56 @@ window.__dbg = { vp, yp, lp, live, engine, net };
   document.addEventListener("visibilitychange", drop, { passive: true });
 })();
 
-/* ── Framer 스타일 커스텀 드롭다운 (상영관 내부 select 자동 적용) ── */
+/* ── Framer 스타일 커스텀 드롭다운 (뷰포트 포탈 배치 — #player·dialog 클리핑 원천 차단) ── */
 (function initRoomFramerSelects() {
-  const closeAll = (except) => {
+  let activePortal = null;
+
+  const closeAll = (exceptWrap) => {
+    if (activePortal && activePortal.wrap !== exceptWrap) {
+      const { wrap, btn, menu } = activePortal;
+      wrap.classList.remove("open");
+      menu.classList.remove("open", "is-portal");
+      menu.style.left = "";
+      menu.style.top = "";
+      menu.style.minWidth = "";
+      if (menu.parentNode !== wrap) wrap.appendChild(menu);
+      if (btn) btn.setAttribute("aria-expanded", "false");
+      activePortal = null;
+    }
     document.querySelectorAll(".fr-dd.open").forEach((el) => {
-      if (el === except) return;
+      if (el === exceptWrap) return;
       el.classList.remove("open");
       const b = el.querySelector(".fr-dd-btn");
       if (b) b.setAttribute("aria-expanded", "false");
     });
   };
+
+  const placePortal = (wrap, btn, menu) => {
+    const isUp = wrap.classList.contains("is-up");
+    const r = btn.getBoundingClientRect();
+    menu.classList.add("is-portal");
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    menu.style.minWidth = Math.max(118, Math.round(r.width)) + "px";
+    const mw = menu.offsetWidth || Math.max(130, r.width);
+    const mh = Math.min(menu.scrollHeight || 220, 300);
+    let left = r.left;
+    if (left + mw > window.innerWidth - 10) left = Math.max(10, r.right - mw);
+    left = Math.max(10, Math.min(window.innerWidth - mw - 10, left));
+    let top = isUp ? (r.top - mh - 8) : (r.bottom + 6);
+    if (isUp && top < 10) top = Math.min(window.innerHeight - mh - 10, r.bottom + 6);
+    if (!isUp && top + mh > window.innerHeight - 10) top = Math.max(10, r.top - mh - 8);
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(Math.max(10, top)) + "px";
+  };
+
   document.addEventListener("click", (e) => {
-    const inside = e.target && e.target.closest && e.target.closest(".fr-dd");
-    closeAll(inside || null);
+    const insideWrap = e.target && e.target.closest && e.target.closest(".fr-dd");
+    const insideMenu = e.target && e.target.closest && e.target.closest(".fr-dd-menu");
+    if (insideMenu) return;
+    closeAll(insideWrap || null);
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(null); });
+  window.addEventListener("resize", () => { if (activePortal) placePortal(activePortal.wrap, activePortal.btn, activePortal.menu); }, { passive: true });
 
   const enhance = (sel) => {
     if (!sel || sel.dataset.frDone) return;
@@ -3061,6 +3258,11 @@ window.__dbg = { vp, yp, lp, live, engine, net };
         render();
         wrap.classList.add("open");
         btn.setAttribute("aria-expanded", "true");
+        if (sel.closest("#player") || sel.closest("#ccPop")) {
+          placePortal(wrap, btn, menu);
+          menu.classList.add("open");
+          activePortal = { wrap, btn, menu };
+        }
       }
     };
     sel.addEventListener("change", render);
@@ -3070,5 +3272,4 @@ window.__dbg = { vp, yp, lp, live, engine, net };
 
   document.querySelectorAll("select").forEach(enhance);
 })();
-
 boot();

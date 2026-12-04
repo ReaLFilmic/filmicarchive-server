@@ -6435,8 +6435,9 @@ window.addEventListener("message", function (e) {
   }
 </style>
 <style>
-  /* ══ 진열장 UI 전면 통합 리디자인 (v113 · Dark Cinema Glass) ══ */
+  /* ══ 진열장 UI 전면 통합 리디자인 (v115 · Dark Cinema Glass) ══ */
   :root {
+    --paper: #f4f4f6;
     --sleeve: #101014;
     --sleeve-2: #16161b;
     --ink: #f4f4f6;
@@ -6445,6 +6446,7 @@ window.addEventListener("message", function (e) {
     --gold: #f5c518;
   }
   html[data-mode="light"] {
+    --paper: #141418;
     --sleeve: #ffffff;
     --sleeve-2: #f5f5f7;
     --ink: #141418;
@@ -6452,6 +6454,16 @@ window.addEventListener("message", function (e) {
     --rule: rgba(0,0,0,.09);
     --gold: #d49b00;
   }
+  body { color: var(--paper) !important; }
+  header h1, .room > header h1 {
+    color: var(--paper) !important;
+    font-family: var(--sans) !important;
+    font-weight: 800 !important;
+    letter-spacing: -.025em;
+  }
+  .bar .count { color: #8c8c98 !important; font-size: 12.5px; }
+  .bar .count b { color: var(--paper) !important; }
+  html[data-mode="light"] .bar .count { color: #646470 !important; }
 
   /* 상단 컨트롤 바 — 모던 캡슐 스타일 */
   .bar {
@@ -6811,6 +6823,18 @@ window.addEventListener("message", function (e) {
   .sleeve .trailer:hover .play { transform: scale(1.08); background: rgba(255,255,255,.92) !important; }
   .sleeve .trailer .play::before { border-color: transparent transparent transparent #ffffff !important; }
   .sleeve .trailer:hover .play::before { border-color: transparent transparent transparent #111114 !important; }
+  .sleeve .trailer .tt,
+  .sleeve .trailer .trailer-tag {
+    position: absolute !important;
+    left: 11px !important;
+    bottom: 9px !important;
+    z-index: 2;
+    font-size: 11px !important;
+    font-weight: 600;
+    color: rgba(244,244,248,.86) !important;
+    text-shadow: 0 1px 4px rgba(0,0,0,.85);
+    pointer-events: none;
+  }
   .sleeve .ytout {
     border-radius: 999px !important;
     background: rgba(0,0,0,.68) !important;
@@ -6818,6 +6842,7 @@ window.addEventListener("message", function (e) {
     backdrop-filter: blur(8px);
     padding: 3px 10px !important;
     font-weight: 600;
+    z-index: 4;
   }
 
   /* 표지 바꾸기 버튼 + 후보 그리드 */
@@ -7786,67 +7811,21 @@ window.addEventListener("message", function (e) {
 
     critFill(sleeve, renderSleeve);
 
-    /* 표지 고르기 — TMDB 는 같은 영화의 포스터를 여러 장 갖고 있습니다. */
-    (function () {
-      var pm = document.getElementById("pmore");
-      if (!pm) return;
-      pm.addEventListener("click", function () {
-        var box = document.getElementById("pbox");
-        if (box.innerHTML.trim()) { box.innerHTML = ""; return; }
-        box.innerHTML = '<p class="pnote">표지를 찾는 중…</p>';
-        APP.posters(f.id).then(function (list) {
-          if (!list.length) { box.innerHTML = '<p class="pnote">다른 표지가 없습니다.</p>'; return; }
-          box.innerHTML = '<p class="pnote">' + list.length + '장 중에서 고르세요.</p>' +
-            '<div class="pgrid">' + list.map(function (p) {
-              return '<img src="' + p.thumb + '" alt="표지 후보" data-full="' + p.full + '">';
-            }).join("") + "</div>";
-          Array.prototype.forEach.call(box.querySelectorAll("[data-full]"), function (im) {
-            im.addEventListener("click", function () {
-              APP.setPoster(f.id, im.dataset.full);
-              renderShelf(); renderSleeve();
-              say(f.ko + " 표지를 바꿨습니다.");
-            });
-          });
-        }).catch(function (e) {
-          box.innerHTML = '<p class="pnote">' + e.message + "</p>";
-        });
-      });
-    })();
-
-    /* 끌어서 옮기는 게 기기마다 다르게 동작하므로, 버튼으로도 옮길 수 있게 둡니다.
-       한 칸씩 확실하게 움직입니다. */
+    /* 진열 순서 텍스트 & 경계 버튼 비활성화 */
     (function () {
       var listNow = sorted();
       var at = listNow.map(function (x) { return x.id; }).indexOf(f.id);
       var pos = document.getElementById("mvpos");
       if (pos) pos.textContent = (at + 1) + " / " + listNow.length + "번째";
-
       Array.prototype.forEach.call(sleeve.querySelectorAll("[data-mv]"), function (b) {
         var d = parseInt(b.dataset.mv, 10);
-        if (at + d < 0 || at + d >= listNow.length) { b.disabled = true; return; }
-        b.addEventListener("click", function () {
-          var cur = sorted();
-          var i = cur.map(function (x) { return x.id; }).indexOf(f.id);
-          var target = cur[i + d];
-          if (!target) return;
-          moveTo(f.id, target.id);
-          selected = f.id;
-          renderShelf(); renderSleeve();
-          say(f.ko + "을 " + (i + d + 1) + "번째로 옮겼습니다.");
-        });
+        if (at + d < 0 || at + d >= listNow.length) b.disabled = true;
       });
     })();
 
-    /* 왼쪽 절반은 반 점, 오른쪽 절반은 한 점. 같은 값을 다시 누르면 지웁니다. */
+    /* 별점 호버 미리보기 */
     Array.prototype.forEach.call(sleeve.querySelectorAll(".hitL,.hitR"), function (b) {
       var v = parseFloat(b.dataset.v);
-      b.addEventListener("click", function () {
-        APP.setScore(f.id, (myScore[f.id] === v) ? 0 : v);
-        pull(); renderSleeve(); renderShelf();
-        say(f.ko + " 별점을 " + (myScore[f.id] ? myScore[f.id].toFixed(1) : "없음") +
-            "으로 바꿨습니다.");
-      });
-      /* 커서를 올리면 미리 보여 줍니다. */
       b.addEventListener("mouseenter", function () { paintSleeveStars(v); });
       b.addEventListener("focus", function () { paintSleeveStars(v); });
     });
@@ -7909,6 +7888,67 @@ window.addEventListener("message", function (e) {
   /* 보기 전환.
      버튼에 거는 방식이 환경에 따라 안 먹히는 일이 반복돼, 전역 함수로 두고
      버튼에서 onclick 으로 직접 부릅니다. 등록 시점과 무관하게 동작합니다. */
+  /* 우측 패널(#sleeve) 통합 이벤트 위임 — 비동기 재렌더링 중에도 표지 바꾸기/순서/별점 클릭 100% 보장 */
+  sleeve.addEventListener("click", function (e) {
+    if (!selected) return;
+    var f = byId(selected);
+    if (!f) return;
+
+    var pm = e.target.closest && e.target.closest("#pmore");
+    if (pm) {
+      e.preventDefault();
+      var box = document.getElementById("pbox");
+      if (!box) return;
+      if (box.innerHTML.trim()) { box.innerHTML = ""; return; }
+      box.innerHTML = '<p class="pnote">표지를 찾는 중…</p>';
+      APP.posters(f.id).then(function (list) {
+        if (!selected || selected !== f.id) return;
+        var b2 = document.getElementById("pbox");
+        if (!b2) return;
+        if (!list.length) { b2.innerHTML = '<p class="pnote">다른 표지가 없습니다.</p>'; return; }
+        b2.innerHTML = '<p class="pnote">' + list.length + '장 중에서 고르세요.</p>' +
+          '<div class="pgrid">' + list.map(function (p) {
+            return '<img src="' + p.thumb + '" alt="표지 후보" data-full="' + p.full + '">';
+          }).join("") + "</div>";
+      }).catch(function (err) {
+        var b2 = document.getElementById("pbox");
+        if (b2) b2.innerHTML = '<p class="pnote">' + (err && err.message ? err.message : "표지를 불러오지 못했습니다.") + "</p>";
+      });
+      return;
+    }
+
+    var fullImg = e.target.closest && e.target.closest("#pbox [data-full]");
+    if (fullImg) {
+      APP.setPoster(f.id, fullImg.dataset.full);
+      renderShelf(); renderSleeve();
+      say(f.ko + " 표지를 바꿨습니다.");
+      return;
+    }
+
+    var mvBtn = e.target.closest && e.target.closest("[data-mv]");
+    if (mvBtn && !mvBtn.disabled) {
+      var d = parseInt(mvBtn.dataset.mv, 10);
+      var cur = sorted();
+      var i = cur.map(function (x) { return x.id; }).indexOf(f.id);
+      var target = cur[i + d];
+      if (!target) return;
+      moveTo(f.id, target.id);
+      selected = f.id;
+      renderShelf(); renderSleeve();
+      say(f.ko + "을 " + (i + d + 1) + "번째로 옮겼습니다.");
+      return;
+    }
+
+    var starHit = e.target.closest && e.target.closest(".hitL,.hitR");
+    if (starHit) {
+      var v = parseFloat(starHit.dataset.v);
+      APP.setScore(f.id, (myScore[f.id] === v) ? 0 : v);
+      pull(); renderSleeve(); renderShelf();
+      say(f.ko + " 별점을 " + (myScore[f.id] ? myScore[f.id].toFixed(1) : "없음") + "으로 바꿨습니다.");
+      return;
+    }
+  });
+
   window.setView = function (v) {
     var next = (v === "spine") ? "spine" : "face";
     if (next === view) return;
@@ -8030,47 +8070,6 @@ window.addEventListener("message", function (e) {
     renderShelf();
     renderSleeve();
   });
-})();
-<\/script>
-<script>
-/* ── 정보 패널 따라오기 ──
-   화면을 내려도 오른쪽 정보가 눈에서 사라지지 않게 합니다.
-   iframe 은 스크롤이 없어 sticky 가 안 되므로, 바깥 창이 알려주는
-   스크롤 위치를 받아 transform 으로 직접 옮깁니다. */
-(function () {
-  var GAP = 18;                     /* 화면 위쪽에서 띄울 여백 */
-  var MIN_W = 900;                  /* 이보다 좁으면 패널이 아래로 내려가므로 그대로 둡니다 */
-
-  function tick(o) {
-    var box = document.querySelector('#sleeve');
-    var wrap = document.querySelector('#sleeve');
-    var stage = document.querySelector('.room');
-    if (!box || !wrap || !stage) return;
-
-    if (window.innerWidth < MIN_W) { box.style.transform = ""; return; }
-
-    /* offsetTop 으로 계산하면 iframe 안팎의 기준점이 어긋나 위치가 틀립니다.
-       그래서 지금 실제로 그려진 좌표를 보고 스스로 맞춥니다.
-
-         r.top        iframe 안에서의 패널 윗선 (지금 옮긴 만큼 포함)
-         o.top        iframe 이 화면 위로 밀려난 양
-         r.top-o.top  화면에서 실제로 보이는 위치 */
-    var y = parseFloat(box.dataset.stickyY || "0");
-    var seen = box.getBoundingClientRect().top - o.top;
-
-    /* 화면 위에서 GAP 만큼 떨어지게 만들 차이 */
-    y = y + (GAP - seen);
-
-    /* 목록보다 더 내려가면 안 됩니다. wrap 은 패널만 감싸 높이가 같으므로
-       목록이 놓인 stage 높이를 기준으로 잡습니다. */
-    var room = stage.offsetHeight - box.offsetHeight - GAP;
-    y = Math.max(0, Math.min(y, Math.max(0, room)));
-
-    box.dataset.stickyY = y;
-    box.style.transform = y ? "translateY(" + Math.round(y) + "px)" : "";
-  }
-
-  if (typeof onOuterScroll === "function") onOuterScroll(tick);
 })();
 <\/script>
 </body>
@@ -9182,7 +9181,12 @@ window.addEventListener("message", function (e) {
   .rcard .rt { font-size: 13px !important; font-weight: 700; margin-top: 9px !important; }
   .rcard .rs { color: var(--gold) !important; font-weight: 700; font-size: 12px !important; margin-top: 2px; }
 
+  .card, .hero, .hero-info, .cmt, .rev { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: keep-all; }
+  @media (max-width: 860px) {
+    .grid2 { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
+  }
   @media (max-width: 760px) {
+    .wrap { padding: 6px 10px 44px !important; }
     .rec-top { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 16px; }
     .searchbox { max-width: none !important; flex: none; }
     .hero { grid-template-columns: 112px minmax(0, 1fr) !important; gap: 16px !important; padding: 16px !important; border-radius: 16px !important; }
@@ -10244,7 +10248,7 @@ window.addEventListener("message", function (e) {
       '<div class="relgrid">' +
       list.map(function(m){
         return '<div class="rel" data-rel="' + m.tmdbId + '" role="link" tabindex="0">' +
-          (m.poster ? '<img class="rp" data-rel="' + m.tmdbId + '" src="' + esc(m.poster) + '" alt="" loading="lazy">'
+          (m.poster ? '<img class="rp" data-rel="' + m.tmdbId + '" src="' + esc(String(m.poster).replace('/w92/', '/w500/')) + '" alt="" loading="lazy">'
                     : '<span class="rp nop" data-rel="' + m.tmdbId + '"></span>') +
           '<span class="rx">' +
             '<span class="rt" data-rel="' + m.tmdbId + '">' + esc(m.title) + '</span>' +
@@ -25572,14 +25576,14 @@ function film(id) { return FILM_BY_ID[id]; }
           runtime: d.runtime || 0,
           dir: dirs.slice(0, 2).map(function (x) { return x.name; }).join(", "),
           dirId: dirs[0] ? dirs[0].id : null,
-          poster: (d.poster_path || m.poster_path) ? IMG + "w92" + (d.poster_path || m.poster_path) : null
+          poster: (d.poster_path || m.poster_path) ? IMG + "w500" + (d.poster_path || m.poster_path) : null
         });
       }).catch(function () {
         /* 한 편이 실패해도 나머지는 보여야 합니다. 목록에 있던 값만으로 채웁니다.
            (담아 두지 않으므로 다음에 다시 시도합니다.) */
         return { tmdbId: m.id, title: m.title || m.original_title || "",
                  year: yearOf(m.release_date), runtime: 0, dir: "", dirId: null,
-                 poster: m.poster_path ? IMG + "w92" + m.poster_path : null };
+                 poster: m.poster_path ? IMG + "w500" + m.poster_path : null };
       });
     }
 
@@ -26094,7 +26098,9 @@ function film(id) { return FILM_BY_ID[id]; }
   /* 한 작품의 포스터 후보를 모두 가져옵니다. TMDB 는 나라별·판본별로 여러 장을 갖고 있습니다. */
   APP.posters = function (filmId) {
     var f = APP.library.filter(function (x) { return x.id === filmId; })[0];
-    var tid = (f && f.tmdbId) || (APP.media[filmId] && APP.media[filmId].tmdbId);
+    var tid = (f && f.tmdbId) || (APP.media[filmId] && APP.media[filmId].tmdbId) ||
+      (APP.tmdbIdOf && APP.tmdbIdOf(filmId)) ||
+      (typeof filmId === "string" && /^t\d+$/.test(filmId) ? parseInt(filmId.slice(1), 10) : 0);
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (!tid || key.length < 20) return Promise.reject(new Error("TMDB 연결이 필요합니다"));
     return retry(function () {

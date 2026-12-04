@@ -174,9 +174,13 @@ export class YouTubePlayer extends Emitter {
     this._vol = 1;
     this._muted = false;
     this._token = 0;
-    this._cc = true;          // 유튜브 자체 자막(CC). false 면 꺼 둡니다
-    this._ccTouched = false;  // 우리가 한 번이라도 껐는지 (안 껐으면 유튜브 기본 동작을 그대로 둡니다)
-    this._qual = "auto";      // 요청 화질 ("auto" | "hd2160" | "hd1440" | "hd1080" | "hd720" | "large" | "medium" | "small")
+    this._cc = true;           // 유튜브 자체 자막(CC) ON/OFF
+    this._ccTouched = false;
+    this._ccTrackKey = "auto"; // 선택된 트랙 키 ("auto" | languageCode::vss_id)
+    this._ccTrans = "";        // 자동 번역 대상 언어 ("" | "ko" | "en")
+    this._ccFontSize = 0;      // 유튜브 자막 글자 크기 (-1 ~ 3)
+    this._ccTracks = [];       // 감지된 유튜브 자막 트랙 목록
+    this._qual = "auto";       // 요청 화질 ("auto" | "hd2160" | "hd1440" | "hd1080" | "hd720" | "large" | "medium" | "small")
   }
 
   static QUAL_ORDER = ["hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small", "tiny"];
@@ -187,15 +191,15 @@ export class YouTubePlayer extends Emitter {
     return YouTubePlayer.QUAL_ORDER.includes(q) ? q : "auto";
   }
 
-  _applyQuality() {
+  _applyQuality(forceFlush = false) {
     if (!this.ready || !this.p) return;
     try {
       const q = this._normQual(this._qual);
       const avail = this.getQualityLevels();
       if (q === "auto") {
-        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange("tiny", "hd2160");
+        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange("tiny", "highres");
         const top = avail.length ? avail[0] : "hd2160";
-        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(top);
+        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(top === "hd2160" ? "hd2160" : top);
       } else {
         let target = q;
         if (avail.length && !avail.includes(q)) {
@@ -203,16 +207,31 @@ export class YouTubePlayer extends Emitter {
           const best = avail.find((lv) => YouTubePlayer.QUAL_ORDER.indexOf(lv) >= wantIdx) || avail[0];
           if (best) target = best;
         }
-        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange(target, target);
-        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(target);
+        const hi = target === "hd2160" ? "highres" : target;
+        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange(target, hi);
+        if (typeof this.p.setPlaybackQuality === "function") {
+          this.p.setPlaybackQuality(target);
+          if (target === "hd2160") this.p.setPlaybackQuality("highres");
+        }
+      }
+      if (forceFlush && (this.state === 1 || this.state === 2 || this.state === 3)) {
+        const curT = this.time();
+        if (curT >= 0 && typeof this.p.seekTo === "function") {
+          this.p.seekTo(curT, true);
+        }
       }
     } catch (e) { /* 무시 */ }
   }
 
-  setQuality(q) {
+  setQuality(q, forceFlush = false) {
     this._qual = this._normQual(q);
-    this._applyQuality();
+    this._applyQuality(!!forceFlush);
     this._emitQuality();
+    if (forceFlush) {
+      const tok = this._token;
+      setTimeout(() => { if (tok === this._token) { this._applyQuality(false); this._emitQuality(); } }, 650);
+      setTimeout(() => { if (tok === this._token) this._emitQuality(); }, 1800);
+    }
   }
 
   getQuality() {
@@ -244,22 +263,122 @@ export class YouTubePlayer extends Emitter {
     });
   }
 
-  /* 유튜브 자체 자막 켜기/끄기. controls:0 이라 유튜브 화면에는 CC 단추가 없어서 여기서 대신 합니다. */
+  _captionMod() {
+    if (!this.ready || !this.p || typeof this.p.getOptions !== "function") return "captions";
+    try {
+      const mods = this.p.getOptions() || [];
+      if (mods.includes("captions")) return "captions";
+      if (mods.includes("cc")) return "cc";
+    } catch (e) {}
+    return "captions";
+  }
+
+  static trackKeyOf(t) {
+    if (!t) return "auto";
+    return `${t.languageCode || ""}::${t.vss_id || t.kind || t.name || ""}`;
+  }
+
+  getCaptionTracks() {
+    if (!this.ready || !this.p) return [];
+    try {
+      const mod = this._captionMod();
+      let list = this.p.getOption(mod, "tracklist");
+      if (!Array.isArray(list) || !list.length) {
+        const alt = mod === "captions" ? "cc" : "captions";
+        list = this.p.getOption(alt, "tracklist");
+      }
+      if (!Array.isArray(list)) return [];
+      const out = list.filter((t) => t && t.languageCode).map((t) => ({
+        languageCode: t.languageCode,
+        displayName: t.displayName || t.languageName || t.name || t.languageCode,
+        name: t.name || "",
+        vss_id: t.vss_id || "",
+        kind: t.kind || "",
+        is_default: !!t.is_default,
+        is_translatable: t.is_translatable !== false,
+        key: YouTubePlayer.trackKeyOf(t),
+      }));
+      this._ccTracks = out;
+      return out;
+    } catch (e) {
+      return this._ccTracks || [];
+    }
+  }
+
+  getCaptionState() {
+    return {
+      on: !!this._cc,
+      trackKey: this._ccTrackKey || "auto",
+      translate: this._ccTrans || "",
+      fontSize: Number.isFinite(this._ccFontSize) ? this._ccFontSize : 0,
+      tracks: this.getCaptionTracks(),
+    };
+  }
+
+  _emitCaptions() {
+    this.emit("captions", this.getCaptionState());
+  }
+
   setCaptions(on) {
     this._cc = !!on;
-    if (!on) this._ccTouched = true;
+    this._ccTouched = true;
     this._applyCaptions();
+    this._emitCaptions();
+  }
+
+  setCaptionOptions(opts = {}) {
+    if (typeof opts.on === "boolean") this._cc = opts.on;
+    if (typeof opts.trackKey === "string") this._ccTrackKey = opts.trackKey || "auto";
+    if (typeof opts.translate === "string") this._ccTrans = opts.translate;
+    if (opts.fontSize !== undefined && Number.isFinite(+opts.fontSize)) {
+      this._ccFontSize = Math.max(-1, Math.min(3, Math.round(+opts.fontSize)));
+    }
+    this._ccTouched = true;
+    this._applyCaptions();
+    this._emitCaptions();
   }
 
   _applyCaptions() {
     if (!this.ready || !this.p) return;
     try {
-      if (this._cc) {
-        if (this._ccTouched) { this.p.loadModule("captions"); this.p.loadModule("cc"); }
-      } else {
-        try { this.p.setOption("captions", "track", {}); } catch (e) { /* 무시 */ }
-        this.p.unloadModule("captions");
-        this.p.unloadModule("cc");
+      const mod = this._captionMod();
+      if (!this._cc) {
+        try { this.p.setOption("captions", "track", {}); } catch (e) {}
+        try { this.p.setOption("cc", "track", {}); } catch (e) {}
+        try { this.p.unloadModule("captions"); } catch (e) {}
+        try { this.p.unloadModule("cc"); } catch (e) {}
+        return;
+      }
+
+      try { this.p.loadModule("captions"); } catch (e) {}
+      try { this.p.loadModule("cc"); } catch (e) {}
+      try { this.p.setOption(mod, "fontSize", this._ccFontSize); } catch (e) {}
+      try { this.p.setOption(mod === "captions" ? "cc" : "captions", "fontSize", this._ccFontSize); } catch (e) {}
+
+      const tracks = this.getCaptionTracks();
+      let chosen = null;
+      if (this._ccTrackKey && this._ccTrackKey !== "auto") {
+        chosen = tracks.find((t) => t.key === this._ccTrackKey) ||
+                 tracks.find((t) => t.languageCode === this._ccTrackKey.split("::")[0]) || null;
+      }
+      if (!chosen && tracks.length) {
+        chosen = tracks.find((t) => t.languageCode === "ko" && t.kind !== "asr") ||
+                 tracks.find((t) => t.languageCode === "ko") ||
+                 tracks.find((t) => t.is_default) ||
+                 tracks[0];
+      }
+
+      if (chosen) {
+        const trackObj = { languageCode: chosen.languageCode };
+        if (chosen.name) trackObj.name = chosen.name;
+        if (chosen.vss_id) trackObj.vss_id = chosen.vss_id;
+        if (this._ccTrans && this._ccTrans !== chosen.languageCode) {
+          trackObj.translationLanguage = { languageCode: this._ccTrans };
+        }
+        try { this.p.setOption(mod, "track", trackObj); } catch (e) {}
+        try { this.p.setOption(mod, "reload", true); } catch (e) {}
+      } else if (this._ccTrans) {
+        try { this.p.setOption(mod, "track", { languageCode: this._ccTrans }); } catch (e) {}
       }
     } catch (e) { /* 이전 API */ }
   }
@@ -267,6 +386,7 @@ export class YouTubePlayer extends Emitter {
   async load(id, start = 0) {
     this.unload();
     const token = ++this._token;
+    this._ccTracks = [];
     try { await loadYTApi(); } catch (e) { this.emit("error", e.message); return; }
     if (token !== this._token) return;
     const holder = document.createElement("div");
@@ -274,7 +394,8 @@ export class YouTubePlayer extends Emitter {
     this.p = new window.YT.Player(holder, {
       width: "3840", height: "2160", videoId: id,
       playerVars: { controls: 0, disablekb: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3,
-                    fs: 0, cc_load_policy: 0, vq: "hd2160", start: Math.floor(start || 0), origin: location.origin },
+                    fs: 0, cc_load_policy: this._cc ? 1 : 0, cc_lang_pref: "ko", vq: "hd2160",
+                    start: Math.floor(start || 0), origin: location.origin },
       events: {
         onReady: () => {
           if (token !== this._token) return;
@@ -282,24 +403,36 @@ export class YouTubePlayer extends Emitter {
           this.p.setVolume(this._vol * 100);
           if (this._muted) this.p.mute();
           this._applyCaptions();
-          this._applyQuality();
+          this._applyQuality(false);
           this.emit("ready");
           this._title();
           this._emitQuality();
+          this._emitCaptions();
         },
         onStateChange: (e) => {
           this.state = e.data;
           if (e.data === 0) this.emit("ended");
           if (e.data === 3) {
-            this._applyQuality();
+            this._applyQuality(false);
           }
           if (e.data === 1) {
             this._title();
-            this._applyQuality();
+            this._applyQuality(false);
             this._emitQuality();
-            setTimeout(() => { if (token === this._token) { this._applyQuality(); this._emitQuality(); } }, 750);
-            // 자막 모듈은 재생이 시작될 때 다시 켜지므로, 꺼 둔 상태면 그때마다 한 번 더 끕니다
-            if (!this._cc) { this._applyCaptions(); setTimeout(() => this._applyCaptions(), 800); }
+            this._applyCaptions();
+            this._emitCaptions();
+            setTimeout(() => {
+              if (token !== this._token) return;
+              this._applyQuality(false);
+              this._emitQuality();
+              this._applyCaptions();
+              this._emitCaptions();
+            }, 850);
+            setTimeout(() => {
+              if (token !== this._token) return;
+              this._emitQuality();
+              this._emitCaptions();
+            }, 2200);
           }
         },
         onPlaybackQualityChange: () => {

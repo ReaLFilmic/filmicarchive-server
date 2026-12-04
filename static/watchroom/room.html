@@ -10,7 +10,7 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/watchroom/room.css">
+<link rel="stylesheet" href="/watchroom/room.css?v=115">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
@@ -117,6 +117,64 @@
     </div>
   </div>
 
+  <div id="ccPop" class="cc-pop fade" role="dialog" aria-label="자막 세부 설정" hidden>
+    <div class="cc-pop-hd">
+      <b>자막 설정</b>
+      <button type="button" id="ccToggleBtn" class="chip cc-onoff" aria-pressed="true">켜짐</button>
+    </div>
+
+    <div id="ccYtSec" class="cc-sec">
+      <div class="cc-row">
+        <span class="cc-lbl">유튜브 자막 언어</span>
+        <button type="button" id="ccYtRefresh" class="cc-mini" title="자막 목록 다시 불러오기">새로고침</button>
+      </div>
+      <select id="ccYtTrack" aria-label="유튜브 자막 언어 선택"><option value="auto">자동 (한국어 우선)</option></select>
+
+      <div class="cc-row"><span class="cc-lbl">자동 번역</span></div>
+      <div class="cc-chips cc-chips-3" id="ccYtTrans">
+        <button type="button" class="chip on" data-yt-trans="">원본</button>
+        <button type="button" class="chip" data-yt-trans="ko">한국어</button>
+        <button type="button" class="chip" data-yt-trans="en">English</button>
+      </div>
+
+      <div class="cc-row"><span class="cc-lbl">유튜브 자막 크기</span></div>
+      <div class="cc-chips cc-chips-5" id="ccYtFsize">
+        <button type="button" class="chip" data-yt-fsize="-1">최소</button>
+        <button type="button" class="chip on" data-yt-fsize="0">작게</button>
+        <button type="button" class="chip" data-yt-fsize="1">보통</button>
+        <button type="button" class="chip" data-yt-fsize="2">크게</button>
+        <button type="button" class="chip" data-yt-fsize="3">최대</button>
+      </div>
+      <p id="ccYtNote" class="cc-note"></p>
+    </div>
+
+    <div id="ccSubSec" class="cc-sec">
+      <div class="cc-row">
+        <span class="cc-lbl" id="ccFileLabel">외부 자막 (.srt · .vtt)</span>
+        <button type="button" id="ccOpenFileBtn" class="cc-mini">파일 열기</button>
+      </div>
+      <div id="ccSubControls">
+        <div class="cc-chips cc-chips-2" id="ccPosChips">
+          <button type="button" class="chip on" data-cc-pos="screen">스크린 투사</button>
+          <button type="button" class="chip" data-cc-pos="hud">화면 하단</button>
+        </div>
+        <div class="cc-row" style="margin-top:6px">
+          <span class="cc-lbl">글자 크기</span>
+          <span id="ccSubSizeVal" class="cc-val">24px</span>
+        </div>
+        <input id="ccSubSize" type="range" min="14" max="44" step="1" value="24" aria-label="외부 자막 글자 크기">
+        <div class="cc-row" style="margin-top:4px">
+          <span class="cc-lbl">자막 싱크</span>
+          <div class="cc-sync">
+            <button type="button" class="chip" id="ccSyncMinus">−0.5s</button>
+            <button type="button" class="chip" id="ccSyncReset" title="싱크 0초로 초기화">0.0s</button>
+            <button type="button" class="chip" id="ccSyncPlus">+0.5s</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer id="player" class="fade">
     <div class="p-seek-row">
       <span id="pCur" class="tm">0:00</span>
@@ -137,7 +195,7 @@
       </div>
       <div class="p-right">
         <select id="pQual" aria-label="화질" title="영상 화질" hidden></select>
-        <button id="pCC" class="chip" title="자막 켜기/끄기 (유튜브 자막 포함)">CC</button>
+        <button id="pCC" class="chip" title="자막 세부 설정 (언어 · 번역 · 크기 · 파일)" aria-expanded="false">CC</button>
         <button id="pNotes" class="chip" title="발표자 노트 보기" hidden>노트</button>
         <button id="pClosePres" class="chip danger" title="현재 발표 종료" hidden>발표 종료</button>
         <button id="pExitLocal" class="chip danger" title="개인 파일 4K 재생 종료" hidden>개인 재생 종료</button>
@@ -559,6 +617,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/room.js"></script>
+<script type="module" src="/watchroom/room.js?v=115"></script>
 </body>
 </html>
