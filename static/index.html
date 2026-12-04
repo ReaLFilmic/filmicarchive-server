@@ -23480,6 +23480,7 @@ function film(id) { return FILM_BY_ID[id]; }
     if (o.withoutGenres) q += "&without_genres=" + o.withoutGenres;
     if (o.maxRuntime) q += "&with_runtime.lte=" + o.maxRuntime;
     if (o.minRuntime) q += "&with_runtime.gte=" + o.minRuntime;
+    if (o.minAvg) q += "&vote_average.gte=" + o.minAvg;
     return retry(function () {
       return tmdb("/discover/movie", auth(key), q);
     }, 2).then(function (r) { return r.results || []; });
@@ -26030,18 +26031,44 @@ function film(id) { return FILM_BY_ID[id]; }
   ];
 
   var HOME_EXPLORE_DECKS = [
-    { id: "exp_ko2000", title: "2000년대 한국영화 황금기", tag: "시대 탐험", opts: { lang: "ko", from: "2000-01-01", to: "2009-12-31", sort: "vote_average.desc", minVotes: 120 }, maxPage: 2 },
-    { id: "exp_hk90", title: "1990년대 홍콩 시네마", tag: "국가 · 시대", opts: { lang: "cn", from: "1986-01-01", to: "2004-12-31", sort: "vote_average.desc", minVotes: 120 }, maxPage: 2 },
-    { id: "exp_french", title: "프랑스 시네마 명작선", tag: "유럽 영화", opts: { lang: "fr", sort: "vote_average.desc", minVotes: 300 }, maxPage: 3 },
-    { id: "exp_japan", title: "일본 시네마 · 애니메이션 명작", tag: "아시아", opts: { lang: "ja", sort: "vote_average.desc", minVotes: 450 }, maxPage: 3 },
-    { id: "exp_italy", title: "이탈리아 시네마 클래식 · 모던", tag: "유럽 영화", opts: { lang: "it", sort: "vote_average.desc", minVotes: 200 }, maxPage: 2 },
-    { id: "exp_thriller", title: "숨 막히는 심리 스릴러 · 미스터리", tag: "장르 탐험", opts: { genre: "53,9648", sort: "vote_average.desc", minVotes: 700 }, maxPage: 3 },
-    { id: "exp_sf", title: "상상력을 자극하는 SF 걸작", tag: "장르 탐험", opts: { genre: "878", sort: "vote_average.desc", minVotes: 900 }, maxPage: 3 },
-    { id: "exp_noir", title: "긴장감 넘치는 범죄 · 누아르", tag: "장르 탐험", opts: { genre: "80", sort: "vote_average.desc", minVotes: 900 }, maxPage: 3 },
-    { id: "exp_horror", title: "심야에 만나는 호러 · 오컬트", tag: "장르 탐험", opts: { genre: "27", sort: "vote_average.desc", minVotes: 500 }, maxPage: 3 },
-    { id: "exp_7080", title: "1970~80년대 시대의 걸작들", tag: "클래식", opts: { from: "1970-01-01", to: "1989-12-31", sort: "vote_average.desc", minVotes: 600 }, maxPage: 3 },
-    { id: "exp_90s", title: "1990년대 세계 영화 황금기", tag: "클래식", opts: { from: "1990-01-01", to: "1999-12-31", sort: "vote_average.desc", minVotes: 800 }, maxPage: 3 },
-    { id: "exp_short", title: "95분 이내, 짧지만 강렬한 걸작", tag: "짧은 영화", opts: { maxRuntime: 95, minRuntime: 60, sort: "vote_average.desc", minVotes: 600, withoutGenres: "16,99" }, maxPage: 2 }
+    { id: "exp_ko2000", title: "2000년대 한국영화 황금기", minMeta: 60, opts: { lang: "ko", from: "2000-01-01", to: "2009-12-31", sort: "vote_average.desc", minVotes: 180, minAvg: 7.2, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_hk90", title: "1990년대 홍콩 시네마", minMeta: 60, opts: { lang: "cn", from: "1986-01-01", to: "2004-12-31", sort: "vote_average.desc", minVotes: 150, minAvg: 7.2, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_french", title: "프랑스 시네마 명작선", minMeta: 65, opts: { lang: "fr", sort: "vote_average.desc", minVotes: 450, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_japan", title: "일본 시네마 · 애니메이션 명작", minMeta: 65, opts: { lang: "ja", sort: "vote_average.desc", minVotes: 600, minAvg: 7.5, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_italy", title: "이탈리아 시네마 클래식 · 모던", minMeta: 65, opts: { lang: "it", sort: "vote_average.desc", minVotes: 300, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_thriller", title: "숨 막히는 심리 스릴러 · 미스터리", minMeta: 65, opts: { genre: "53,9648", sort: "vote_average.desc", minVotes: 1200, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_sf", title: "상상력을 자극하는 SF 걸작", minMeta: 65, opts: { genre: "878", sort: "vote_average.desc", minVotes: 1500, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_noir", title: "긴장감 넘치는 범죄 · 누아르", minMeta: 65, opts: { genre: "80", sort: "vote_average.desc", minVotes: 1400, minAvg: 7.5, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_horror", title: "심야에 만나는 호러 · 오컬트", minMeta: 60, opts: { genre: "27", sort: "vote_average.desc", minVotes: 900, minAvg: 7.0, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_7080", title: "1970~80년대 시대의 걸작들", minMeta: 68, opts: { from: "1970-01-01", to: "1989-12-31", sort: "vote_average.desc", minVotes: 1000, minAvg: 7.6, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_90s", title: "1990년대 세계 영화 황금기", minMeta: 65, opts: { from: "1990-01-01", to: "1999-12-31", sort: "vote_average.desc", minVotes: 1400, minAvg: 7.6, withoutGenres: "10770" }, maxPage: 2 },
+    {
+      id: "exp_short", title: "95분 이내, 짧지만 강렬한 걸작",
+      list: [
+        [2004, "비포 선셋", "Before Sunset"],
+        [1966, "페르소나", "Persona", 0, "sv"],
+        [2018, "콜드 워", "Cold War", 0, "pl"],
+        [2013, "이다", "Ida", 0, "pl"],
+        [1950, "라쇼몽", "Rashomon", 0, "ja"],
+        [1957, "영광의 길", "Paths of Glory"],
+        [1960, "네 멋대로 해라", "Breathless", 0, "fr"],
+        [1962, "5시부터 7시까지의 클레오", "Cléo from 5 to 7", 0, "fr"],
+        [1948, "자전거 도둑", "Bicycle Thieves", 0, "it"],
+        [1955, "사냥꾼의 밤", "The Night of the Hunter"],
+        [2012, "프란시스 하", "Frances Ha"],
+        [2021, "쁘띠 마망", "Petite Maman", 0, "fr"],
+        [2002, "펀치 드렁크 러브", "Punch-Drunk Love"],
+        [1996, "트레인스포팅", "Trainspotting"],
+        [1998, "롤라 런", "Run Lola Run", 0, "de"],
+        [1986, "스탠 바이 미", "Stand by Me"],
+        [2017, "고스트 스토리", "A Ghost Story"],
+        [2013, "로크", "Locke"],
+        [2013, "그래비티", "Gravity"],
+        [1959, "소매치기", "Pickpocket", 0, "fr"],
+        [1945, "밀회", "Brief Encounter"],
+        [1936, "모던 타임즈", "Modern Times"]
+      ]
+    }
   ];
 
   var HOME_TREND_DECKS = [
@@ -26319,19 +26346,105 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
+  var HOME_MC_LS_KEY = "wr_mc_cache_v1";
+  var mHomeMcStore = (function () {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HOME_MC_LS_KEY) || "{}");
+      if (raw && typeof raw === "object") return raw;
+    } catch (e) {}
+    return {};
+  })();
+  function saveHomeMcStore() {
+    try {
+      var keys = Object.keys(mHomeMcStore);
+      if (keys.length > 900) {
+        keys.slice(0, keys.length - 700).forEach(function (k) { delete mHomeMcStore[k]; });
+      }
+      localStorage.setItem(HOME_MC_LS_KEY, JSON.stringify(mHomeMcStore));
+    } catch (e) {}
+  }
+
+  /* 메타크리틱 60점(또는 minMeta) 미만·저평가 작품 자동 제외 품질 게이트 */
+  function filterByMetacritic(list, minMeta) {
+    var cutoff = Number(minMeta) || 60;
+    var clean = (list || []).filter(function (m) { return m && m.id && m.poster_path; });
+    if (!clean.length) return Promise.resolve([]);
+    var now = Date.now(), TTL = 14 * 86400 * 1000;
+    var todo = [];
+    clean.forEach(function (m) {
+      var key = String(m.id);
+      var hit = mHomeMcStore[key];
+      if (hit && (now - (hit._ts || 0) < TTL)) return;
+      todo.push({
+        id: m.id,
+        en: m.original_title || m.title || "",
+        year: String(m.release_date || "").slice(0, 4)
+      });
+    });
+
+    function applyFilter() {
+      var passed = clean.filter(function (m) {
+        var st = mHomeMcStore[String(m.id)];
+        if (st) {
+          if (st.meta != null && st.meta < cutoff) return false;
+          if (st.meta == null && st.imdb != null && st.imdb < 6.6) return false;
+          if (st.meta == null && st.imdb == null && (m.vote_average || 0) < 7.2) return false;
+        }
+        return true;
+      });
+      return passed;
+    }
+
+    if (!todo.length) return Promise.resolve(applyFilter());
+    return fetch("/api/critics/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: todo })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var scores = j && j.scores;
+      if (scores && typeof scores === "object") {
+        Object.keys(scores).forEach(function (tid) {
+          var s = scores[tid] || {};
+          mHomeMcStore[tid] = {
+            meta: s.meta != null ? s.meta : null,
+            imdb: s.imdb != null ? s.imdb : null,
+            rt: s.rt != null ? s.rt : null,
+            _ts: Date.now()
+          };
+        });
+        saveHomeMcStore();
+      }
+      return applyFilter();
+    }).catch(function () {
+      return applyFilter();
+    });
+  }
+
   function ensureExploreDeck(deck, page) {
-    if (!deck || !deck.opts || typeof APP.popular !== "function") return;
+    if (!deck) return;
+    if (deck.list) { resolveCuratedDeck(deck); return; }
+    if (!deck.opts || typeof APP.popular !== "function") return;
     var ck = deck.id + ":" + (page || 1);
     if (mHomeSlotCache[ck] || mHomeSlotLoading[ck]) return;
     mHomeSlotLoading[ck] = true;
+    var minMeta = deck.minMeta || 60;
     APP.popular(page || 1, deck.opts).then(function (list) {
-      var clean = (list || []).filter(function (m) { return m && m.id && m.poster_path; });
-      if (clean.length < 8 && (page || 1) > 1) {
-        return APP.popular(1, deck.opts).then(function (list1) {
-          mHomeSlotCache[ck] = (list1 || []).filter(function (m) { return m && m.id && m.poster_path; });
-        });
-      }
-      mHomeSlotCache[ck] = clean;
+      return filterByMetacritic(list, minMeta).then(function (passed) {
+        if (passed.length >= 10) return passed;
+        // 필터링 후 편수가 적으면 1페이지(또는 다음 페이지)를 추가로 보충
+        var altPage = (page || 1) > 1 ? 1 : 2;
+        return APP.popular(altPage, deck.opts).then(function (list2) {
+          return filterByMetacritic(list2, minMeta).then(function (passed2) {
+            var seen = {}, merged = [];
+            passed.concat(passed2).forEach(function (m) {
+              if (m && m.id && !seen[m.id]) { seen[m.id] = 1; merged.push(m); }
+            });
+            return merged;
+          });
+        }).catch(function () { return passed; });
+      });
+    }).then(function (finalList) {
+      mHomeSlotCache[ck] = finalList || [];
     }).catch(function () {
       mHomeSlotCache[ck] = [];
     }).then(function () {
@@ -26639,18 +26752,40 @@ function film(id) { return FILM_BY_ID[id]; }
       });
     }
 
-    // Slot 3 (로테이션): 시대 · 국가 · 장르 탐험 (TMDB Discover 동적 쿼리)
-    var expKey = plan.explore.id + ":" + plan.explorePage;
-    var expRaw = mHomeSlotCache[expKey];
-    if (expRaw && expRaw.length) {
-      var expItems = dedupeItems(expRaw.map(function (m) { return fromTmdb(m); }), 8);
-      sections.push({
-        id: plan.explore.id, title: plan.explore.title,
-        tag: plan.explore.tag, tagCls: "",
-        tmdbOpts: plan.explore.opts, page: plan.explorePage,
-        items: expItems
-      });
-      markUsed(expItems.slice(0, 12));
+    // Slot 3 (로테이션): 시대 · 국가 · 장르 탐험 (엄선 큐레이션 또는 메타크리틱 60+ 검증 TMDB 쿼리)
+    if (plan.explore.list) {
+      var expCurRaw = mHomeCuratedCache[plan.explore.id];
+      if (expCurRaw && expCurRaw.length) {
+        var expCurItems = expCurRaw.map(function (m) { return fromTmdb(m); });
+        sections.push({
+          id: plan.explore.id, title: plan.explore.title,
+          items: expCurItems
+        });
+        markUsed(expCurItems.slice(0, 12));
+      } else if (mHomeCuratedLoading[plan.explore.id]) {
+        sections.push({
+          id: plan.explore.id, title: plan.explore.title,
+          loading: true, items: []
+        });
+      }
+    } else {
+      var expKey = plan.explore.id + ":" + plan.explorePage;
+      var expRaw = mHomeSlotCache[expKey];
+      if (expRaw && expRaw.length) {
+        var expItems = dedupeItems(expRaw.map(function (m) { return fromTmdb(m); }), 8);
+        sections.push({
+          id: plan.explore.id, title: plan.explore.title,
+          tmdbOpts: plan.explore.opts, page: plan.explorePage,
+          minMeta: plan.explore.minMeta || 60,
+          items: expItems
+        });
+        markUsed(expItems.slice(0, 12));
+      } else if (mHomeSlotLoading[expKey]) {
+        sections.push({
+          id: plan.explore.id, title: plan.explore.title,
+          loading: true, items: []
+        });
+      }
     }
 
     // Slot 4 (로테이션): 시네필 · 평론 · 스튜디오 컬렉션 (이동진 · A24 · 슬로우 시네마 · 흑백 · 정성일 · 21세기)
@@ -27076,6 +27211,8 @@ function film(id) { return FILM_BY_ID[id]; }
           mb.disabled = true; mb.textContent = "불러오는 중…";
           var nextPage = (sec.page || 1) + 1;
           APP.popular(nextPage, sec.tmdbOpts).then(function (list) {
+            return sec.minMeta ? filterByMetacritic(list, sec.minMeta) : list;
+          }).then(function (list) {
             sec.page = nextPage;
             var seenIds = {};
             sec.items.forEach(function (x) { if (x.tmdbId) seenIds[x.tmdbId] = 1; });
@@ -27115,7 +27252,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!meta) return;
       mActiveSect = {
         id: meta.id, title: meta.title, predMode: !!meta.predMode, userAvg: meta.userAvg || 0,
-        tmdbOpts: meta.tmdbOpts || null, page: meta.page || 1, loading: false,
+        tmdbOpts: meta.tmdbOpts || null, minMeta: meta.minMeta || 0, page: meta.page || 1, loading: false,
         items: meta.items.slice()
       };
       var sv = document.getElementById("msectview");

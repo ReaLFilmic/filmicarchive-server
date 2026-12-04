@@ -8,6 +8,7 @@ import html as _html
 import json
 import os
 import re
+import concurrent.futures
 import threading
 import time
 import unicodedata
@@ -504,3 +505,98 @@ def get_critics():
     _cache_set(ckey, out, ttl)
 
     return jsonify(out)
+
+
+def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
+    """OMDb 중심 초고속 메타크리틱 · IMDb 조회 (홈 걸작 섹션 품질 필터 전용, RT 스크래핑 생략)."""
+    tid = str(tmdb_id or "").strip()
+    if tid and tid.isdigit():
+        full = _cache_get("t:%s" % tid)
+        if full is not None:
+            return {"meta": full.get("meta"), "imdb": full.get("imdb"), "rt": full.get("rt")}
+        mc_hit = _cache_get("mc:%s" % tid)
+        if mc_hit is not None:
+            return mc_hit
+
+    en = str(en_title or "").strip()
+    yr = str(year or "").strip()[:4]
+    imdb_id = ""
+    om = {}
+
+    has_ascii = bool(en and re.search(r"[A-Za-z]", en))
+    if has_ascii and re.match(r"^\d{4}$", yr):
+        om = _fetch_omdb("", en, yr, omdb_key)
+
+    if not om and tid and tid.isdigit() and tmdb_key:
+        tm = _fetch_tmdb_en(tid, tmdb_key)
+        imdb_id = tm.get("imdb_id") or ""
+        if tm.get("en_title"):
+            en = tm["en_title"]
+        if tm.get("year") and not yr:
+            yr = tm["year"]
+        if imdb_id or en:
+            om = _fetch_omdb(imdb_id, en, yr, omdb_key)
+
+    res = {
+        "meta": om.get("meta"),
+        "imdb": om.get("imdb"),
+        "rt": om.get("rt"),
+    }
+    if tid and tid.isdigit():
+        ttl = 86400 if (res["meta"] is not None or res["imdb"] is not None) else 1800
+        _cache_set("mc:%s" % tid, res, ttl)
+    return res
+
+
+@bp.route("/api/critics/batch", methods=["POST"])
+def get_critics_batch():
+    """여러 작품의 메타크리틱 · IMDb 점수를 병렬로 빠르게 조회합니다 (최대 30편)."""
+    body = request.get_json(silent=True) or {}
+    items = body.get("items")
+    if not isinstance(items, list):
+        return jsonify({"ok": True, "scores": {}})
+
+    omdb_key = (body.get("omdb_key") or DEFAULT_OMDB_KEY or "").strip()
+    tmdb_key = (body.get("tmdb_key") or DEFAULT_TMDB_KEY or "").strip()
+
+    uniq = []
+    seen = set()
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        tid = str(it.get("id") or "").strip()
+        if not tid or not tid.isdigit() or tid in seen:
+            continue
+        seen.add(tid)
+        uniq.append((tid, str(it.get("en") or "").strip(), str(it.get("year") or "").strip()[:4]))
+        if len(uniq) >= 30:
+            break
+
+    scores = {}
+    todo = []
+    for tid, en, yr in uniq:
+        full = _cache_get("t:%s" % tid)
+        if full is not None:
+            scores[tid] = {"meta": full.get("meta"), "imdb": full.get("imdb"), "rt": full.get("rt")}
+            continue
+        mc_hit = _cache_get("mc:%s" % tid)
+        if mc_hit is not None:
+            scores[tid] = mc_hit
+            continue
+        todo.append((tid, en, yr))
+
+    if todo:
+        workers = min(8, len(todo))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = {
+                ex.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid
+                for (tid, en, yr) in todo
+            }
+            for fut in concurrent.futures.as_completed(futs):
+                tid = futs[fut]
+                try:
+                    scores[tid] = fut.result()
+                except Exception:
+                    scores[tid] = {"meta": None, "imdb": None, "rt": None}
+
+    return jsonify({"ok": True, "scores": scores})
