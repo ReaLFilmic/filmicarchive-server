@@ -645,16 +645,17 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
     }
     g.restore();
   } else {
-    // 공식 로고가 없는 작품: 책등 폭을 꽉 채우는 크고 또렷한 에디토리얼 타이포그래피
+    // 공식 로고가 없는 작품: 'Black Han Sans' 굵은 포스터 디스플레이 서체로 선명하게 렌더링
     g.save();
     g.translate(W / 2, titleCenterY);
     g.rotate(Math.PI / 2);
     const rawTitle = String((film && film.ko) || "").trim().slice(0, 28);
-    const maxLen = 630;
+    const maxLen = 640;
+    const displayFont = (sz) => `400 ${sz}px "Black Han Sans", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif`;
 
-    // 9자 이상이고 공백이 있으면 균형 잡힌 2줄로 나눠 글자를 크게 유지
+    // 13자 이상 긴 제목만 균형 잡힌 2줄로 나누고, 12자 이하(예: 전지적 독자 시점)는 굵은 1줄로 강렬하게 배치
     let lines = [rawTitle];
-    if (rawTitle.length >= 9 && rawTitle.includes(" ")) {
+    if (rawTitle.length >= 13 && rawTitle.includes(" ")) {
       const mid = rawTitle.length / 2;
       let bestIdx = -1, bestDist = 999;
       for (let i = 1; i < rawTitle.length - 1; i++) {
@@ -671,19 +672,24 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
     }
 
     const drawTrackedLine = (txt, yOff, fs, track) => {
-      g.font = `800 ${fs}px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif`;
+      g.font = displayFont(fs);
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.lineJoin = "round";
-      g.strokeStyle = "rgba(0,0,0,0.68)";
-      g.lineWidth = Math.max(3, fs * 0.085);
-      g.fillStyle = "#f6f5f0";
-      g.shadowColor = "rgba(0,0,0,0.85)";
-      g.shadowBlur = 6;
+      g.strokeStyle = "rgba(0,0,0,0.58)";
+      g.lineWidth = Math.max(2.5, fs * 0.055);
+      // 실물 은박/화이트 인쇄 톤
+      const inkGrad = g.createLinearGradient(0, yOff - fs * 0.55, 0, yOff + fs * 0.55);
+      inkGrad.addColorStop(0.0, "#ffffff");
+      inkGrad.addColorStop(0.55, "#f0efe9");
+      inkGrad.addColorStop(1.0, "#d7d6cf");
+      g.fillStyle = inkGrad;
+      g.shadowColor = "rgba(0,0,0,0.88)";
+      g.shadowBlur = 7;
       g.shadowOffsetX = 0;
-      g.shadowOffsetY = 1.5;
+      g.shadowOffsetY = 2;
 
-      if (track > 0 && txt.length >= 2 && txt.length <= 6) {
+      if (track > 0 && txt.length >= 2 && txt.length <= 7) {
         const chars = Array.from(txt);
         const ws = chars.map((ch) => g.measureText(ch).width);
         const totalW = ws.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
@@ -708,25 +714,24 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
 
     if (lines.length === 2) {
       const longest = Math.max(lines[0].length, lines[1].length);
-      let fs = longest <= 5 ? 52 : longest <= 8 ? 48 : longest <= 11 ? 44 : 40;
-      g.font = `800 ${fs}px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif`;
+      let fs = longest <= 6 ? 58 : longest <= 9 ? 54 : longest <= 12 ? 48 : 44;
+      g.font = displayFont(fs);
       const maxTw = Math.max(g.measureText(lines[0]).width, g.measureText(lines[1]).width);
-      if (maxTw > maxLen) fs = Math.max(34, Math.floor(fs * (maxLen / maxTw)));
-      const gap = fs * 1.12;
+      if (maxTw > maxLen) fs = Math.max(36, Math.floor(fs * (maxLen / maxTw)));
+      const gap = fs * 1.06;
       drawTrackedLine(lines[0], -gap / 2, fs, 0);
       drawTrackedLine(lines[1],  gap / 2, fs, 0);
     } else {
       const len = rawTitle.length;
-      let fs = len <= 2 ? 96 : len <= 3 ? 90 : len <= 5 ? 82 : len <= 7 ? 74 : len <= 10 ? 64 : 56;
-      const track = len <= 2 ? 18 : len <= 3 ? 10 : len <= 5 ? 4 : 0;
-      g.font = `800 ${fs}px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif`;
+      let fs = len <= 2 ? 108 : len <= 3 ? 102 : len <= 5 ? 96 : len <= 8 ? 88 : 80;
+      const track = len <= 2 ? 18 : len <= 3 ? 10 : len <= 6 ? 4 : 0;
+      g.font = displayFont(fs);
       const tw = g.measureText(rawTitle).width + track * Math.max(0, len - 1);
-      if (tw > maxLen) fs = Math.max(46, Math.floor(fs * (maxLen / tw)));
+      if (tw > maxLen) fs = Math.max(54, Math.floor(fs * (maxLen / tw)));
       drawTrackedLine(rawTitle, 0, fs, track);
     }
     g.restore();
   }
-
   // 7. 하단 절제된 컬렉터 풋터 (투박한 회색 블록 대신 투명 페이드 + 얇은 헤어라인 + 작은 연도/로고)
   const footGrad = g.createLinearGradient(0, 825, 0, H);
   footGrad.addColorStop(0, "rgba(0,0,0,0)");
@@ -802,6 +807,7 @@ class PhotorealShelf3D {
     this._initGL();
     this._initCaseAssets();
     this._loadBrandLogos();
+    this._ensureDisplayFont();
     this._bindEvents();
     this._loop();
   }
@@ -1033,6 +1039,24 @@ class PhotorealShelf3D {
       clearcoat: o.clearcoat || 0,
       clearcoatRoughness: o.clearcoatRoughness || 0.5,
       envMapIntensity: 0.36,
+    });
+  }
+
+  _ensureDisplayFont() {
+    if (!document.fonts || typeof document.fonts.load !== "function") return;
+    Promise.allSettled([
+      document.fonts.load('400 84px "Black Han Sans"', "전지적독자시점영화"),
+      document.fonts.ready,
+    ]).then(() => {
+      if (this.disposed) return;
+      this.cases.forEach((c) => {
+        if (!c.alive || !c.spineMat || c.titleLogoCanvas) return;
+        const st = makeSpineTexture(c.film, c.caseStyle, c.moodBg, this.logoImg[c.caseStyle], null, c.posterImg);
+        if (c.spineMat.map) c.spineMat.map.dispose();
+        c.spineMat.map = st;
+        if ("emissiveMap" in c.spineMat) c.spineMat.emissiveMap = st;
+        c.spineMat.needsUpdate = true;
+      });
     });
   }
 
