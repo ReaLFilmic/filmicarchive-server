@@ -508,10 +508,11 @@ function prepareSpineTitleLogo(img) {
 }
 
 function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas, posterImg) {
-  const W = 160, H = 960;
+  const W = 160, H = 960, DPR = 1.5;
   const c = document.createElement("canvas");
-  c.width = W; c.height = H;
+  c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
   const g = c.getContext("2d");
+  g.scale(DPR, DPR);
 
   // 1. 기본 딥 차콜 인쇄지 바탕 (만화풍 단색 올리브/보라 제거)
   const baseCol = (moodBg && moodBg.startsWith("rgb")) ? moodBg : "#16171b";
@@ -644,18 +645,85 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
     }
     g.restore();
   } else {
+    // 공식 로고가 없는 작품: 책등 폭을 꽉 채우는 크고 또렷한 에디토리얼 타이포그래피
     g.save();
     g.translate(W / 2, titleCenterY);
     g.rotate(Math.PI / 2);
-    g.fillStyle = "#ecebe6";
-    const title = String((film && film.ko) || "");
-    const fs = title.length > 16 ? 30 : title.length > 10 ? 36 : 42;
-    g.font = `700 ${fs}px 'Noto Sans KR', sans-serif`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.shadowColor = "rgba(0,0,0,0.75)";
-    g.shadowBlur = 5;
-    g.fillText(title.slice(0, 22), 0, 0, 600);
+    const rawTitle = String((film && film.ko) || "").trim().slice(0, 28);
+    const maxLen = 630;
+
+    // 9자 이상이고 공백이 있으면 균형 잡힌 2줄로 나눠 글자를 크게 유지
+    let lines = [rawTitle];
+    if (rawTitle.length >= 9 && rawTitle.includes(" ")) {
+      const mid = rawTitle.length / 2;
+      let bestIdx = -1, bestDist = 999;
+      for (let i = 1; i < rawTitle.length - 1; i++) {
+        if (rawTitle[i] === " ") {
+          const dist = Math.abs(i - mid);
+          if (dist < bestDist) { bestDist = dist; bestIdx = i; }
+        }
+      }
+      if (bestIdx > 0) {
+        const l1 = rawTitle.slice(0, bestIdx).trim();
+        const l2 = rawTitle.slice(bestIdx + 1).trim();
+        if (l1 && l2) lines = [l1, l2];
+      }
+    }
+
+    const drawTrackedLine = (txt, yOff, fs, track) => {
+      g.font = `800 ${fs}px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.lineJoin = "round";
+      g.strokeStyle = "rgba(0,0,0,0.68)";
+      g.lineWidth = Math.max(3, fs * 0.085);
+      g.fillStyle = "#f6f5f0";
+      g.shadowColor = "rgba(0,0,0,0.85)";
+      g.shadowBlur = 6;
+      g.shadowOffsetX = 0;
+      g.shadowOffsetY = 1.5;
+
+      if (track > 0 && txt.length >= 2 && txt.length <= 6) {
+        const chars = Array.from(txt);
+        const ws = chars.map((ch) => g.measureText(ch).width);
+        const totalW = ws.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
+        const fitScale = totalW > maxLen ? (maxLen / totalW) : 1;
+        g.save();
+        g.scale(fitScale, 1);
+        let cx = -totalW / 2;
+        for (let i = 0; i < chars.length; i++) {
+          const px = cx + ws[i] / 2;
+          g.strokeText(chars[i], px, yOff);
+          g.fillText(chars[i], px, yOff);
+          cx += ws[i] + track;
+        }
+        g.restore();
+      } else {
+        const tw = g.measureText(txt).width;
+        const useW = tw > maxLen ? maxLen : undefined;
+        g.strokeText(txt, 0, yOff, useW);
+        g.fillText(txt, 0, yOff, useW);
+      }
+    };
+
+    if (lines.length === 2) {
+      const longest = Math.max(lines[0].length, lines[1].length);
+      let fs = longest <= 5 ? 52 : longest <= 8 ? 48 : longest <= 11 ? 44 : 40;
+      g.font = `800 ${fs}px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif`;
+      const maxTw = Math.max(g.measureText(lines[0]).width, g.measureText(lines[1]).width);
+      if (maxTw > maxLen) fs = Math.max(34, Math.floor(fs * (maxLen / maxTw)));
+      const gap = fs * 1.12;
+      drawTrackedLine(lines[0], -gap / 2, fs, 0);
+      drawTrackedLine(lines[1],  gap / 2, fs, 0);
+    } else {
+      const len = rawTitle.length;
+      let fs = len <= 2 ? 96 : len <= 3 ? 90 : len <= 5 ? 82 : len <= 7 ? 74 : len <= 10 ? 64 : 56;
+      const track = len <= 2 ? 18 : len <= 3 ? 10 : len <= 5 ? 4 : 0;
+      g.font = `800 ${fs}px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif`;
+      const tw = g.measureText(rawTitle).width + track * Math.max(0, len - 1);
+      if (tw > maxLen) fs = Math.max(46, Math.floor(fs * (maxLen / tw)));
+      drawTrackedLine(rawTitle, 0, fs, track);
+    }
     g.restore();
   }
 
@@ -691,6 +759,8 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
