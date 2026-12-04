@@ -87,6 +87,18 @@
     <div id="presNotesBody" class="pn-body"></div>
   </div>
 
+  <div id="lightPop" class="light-pop fade" role="dialog" aria-label="극장 조명 밝기 조절" hidden>
+    <div class="lp-pop-hd"><b>극장 조명</b><span id="pLightVal">100%</span></div>
+    <input id="pLightRange" type="range" min="0" max="100" step="1" value="100" aria-label="극장 조명 밝기 (0~100%)">
+    <div class="lp-presets" id="lightPresets">
+      <button type="button" class="chip" data-light-preset="0">암전 0%</button>
+      <button type="button" class="chip" data-light-preset="25">25%</button>
+      <button type="button" class="chip" data-light-preset="50">50%</button>
+      <button type="button" class="chip" data-light-preset="75">75%</button>
+      <button type="button" class="chip" data-light-preset="100">100%</button>
+    </div>
+  </div>
+
   <footer id="player" class="fade">
     <button id="pPlay" class="ib big" aria-label="재생/일시정지" title="재생 / 일시정지">▶</button>
     <button id="pBack" class="ib" aria-label="10초 뒤로" title="10초 뒤로">⟲10</button>
@@ -102,7 +114,7 @@
     <button id="pNotes" class="chip" title="발표자 노트 보기" hidden>노트</button>
     <button id="pClosePres" class="chip danger" title="현재 발표 종료" hidden>발표 종료</button>
     <button id="pExitLocal" class="chip danger" title="개인 파일 4K 재생 종료" hidden>개인 재생 종료</button>
-    <button id="pLights" class="chip" title="극장 조명 완전 끄기 (암전)" aria-label="극장 조명 완전 끄기" aria-pressed="false">조명</button>
+    <button id="pLights" class="chip" title="극장 조명 밝기 조절 (0~100%)" aria-label="극장 조명 밝기 조절" aria-expanded="false">조명 100%</button>
     <button id="pLock" class="chip" title="모든 버튼 숨기기 잠금 (L)" aria-label="화면 잠금" aria-pressed="false">잠금</button>
     <button id="pOpen" class="chip gold" title="영상 · 발표 자료 · 자막 열기">영상 · 발표</button>
     <button id="pFocus" class="ib" title="화면 맞추기 (F)" aria-label="화면 맞추기">◱</button>
@@ -475,7 +487,11 @@
   <div class="row between"><span>그래픽</span>
     <select id="setQ"><option value="high">고화질</option><option value="low">가볍게 (폰·노트북)</option></select></div>
   <div class="row between"><span>극장 조명</span>
-    <select id="setLights"><option value="1">완전 암전 (아예 어둡게)</option><option value="0">켜 두기</option></select></div>
+    <div class="set-light-ctrl">
+      <input id="setLightRange" type="range" min="0" max="100" step="1" value="100" aria-label="극장 조명 밝기">
+      <span id="setLightVal" class="set-light-val">100%</span>
+    </div>
+  </div>
   <div class="row between"><span>이름 표시</span>
     <select id="setTags"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
   <div class="row between"><span>마이크 장치 (이어폰·헤드셋)</span>

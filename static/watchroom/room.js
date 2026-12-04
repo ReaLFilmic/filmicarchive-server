@@ -38,7 +38,13 @@ const S = {
   myOffset: 0,
   ccOn: true,
   ytCC: store.get("wr_ytcc", "1") !== "0",          // 유튜브 자체 자막
-  lightsOff: store.get("wr_lights", "0") === "1",    // 극장 조명 완전 암전
+  lightLevel: (() => {
+    const saved = store.get("wr_light_level", null);
+    if (saved !== null && saved !== "" && Number.isFinite(+saved)) {
+      return Math.max(0, Math.min(100, Math.round(+saved)));
+    }
+    return store.get("wr_lights", "0") === "1" ? 0 : 100;
+  })(),                                              // 극장 조명 밝기 (0~100%)
   uiLocked: false,                                   // 화면 모든 버튼 완전 잠금
   fileOpenMode: store.get("wr_file_mode", "broadcast") === "local" ? "local" : "broadcast",
   localSolo: null,                                   // 개인 4K 파일 재생 { file, name, size, width, height, is4k, rate }
@@ -925,7 +931,7 @@ if ($("pQual")) $("pQual").onchange = (e) => {
 };
 
 function tickPlayerUi() {
-  if (theater) theater.setLightsOff(S.lightsOff);
+  if (theater) theater.setLightLevel(S.lightLevel);
   if (S.localSolo) {
     if (!vp.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
     const dur = vp.duration(), t = vp.time();
@@ -1036,22 +1042,73 @@ $("pCC").onclick = () => {
   } else S.ccOn = !S.ccOn;
   paintSubUi(); renderSubs();
 };
+function closeLightPop() {
+  const pop = $("lightPop");
+  if (!pop || pop.hidden) return;
+  pop.hidden = true;
+  if ($("pLights")) $("pLights").setAttribute("aria-expanded", "false");
+}
+function positionLightPop() {
+  const pop = $("lightPop"), btn = $("pLights");
+  if (!pop || !btn || pop.hidden) return;
+  if (window.innerWidth <= 760) { pop.style.left = "50%"; return; }
+  const r = btn.getBoundingClientRect();
+  const half = (pop.offsetWidth || 300) / 2;
+  const cx = Math.max(half + 12, Math.min(window.innerWidth - half - 12, r.left + r.width / 2));
+  pop.style.left = cx + "px";
+}
+function toggleLightPop(force) {
+  const pop = $("lightPop");
+  if (!pop) return;
+  const open = typeof force === "boolean" ? force : pop.hidden;
+  pop.hidden = !open;
+  if ($("pLights")) $("pLights").setAttribute("aria-expanded", String(open));
+  if (open) { paintLights(); positionLightPop(); wake(); }
+}
 function paintLights() {
-  $("pLights").classList.toggle("on", S.lightsOff);
-  $("pLights").setAttribute("aria-pressed", String(S.lightsOff));
-  $("pLights").title = S.lightsOff ? "극장 조명 꺼짐 (완전 암전 · 누르면 켜짐)" : "극장 조명 완전 끄기 (암전)";
-  $("setLights").value = S.lightsOff ? "1" : "0";
+  const lv = S.lightLevel;
+  const label = lv === 0 ? "0% (암전)" : lv + "%";
+  if ($("pLights")) {
+    $("pLights").textContent = lv === 0 ? "조명 0%" : `조명 ${lv}%`;
+    $("pLights").classList.toggle("on", lv < 100);
+    $("pLights").title = `극장 조명 ${label} (클릭해서 0~100% 조절)`;
+  }
+  if ($("pLightRange")) setRange($("pLightRange"), lv);
+  if ($("pLightVal")) $("pLightVal").textContent = label;
+  if ($("setLightRange")) setRange($("setLightRange"), lv);
+  if ($("setLightVal")) $("setLightVal").textContent = label;
+  document.querySelectorAll("#lightPresets [data-light-preset]").forEach((b) => {
+    b.classList.toggle("on", +b.dataset.lightPreset === lv);
+  });
 }
-function setLights(off) {
-  S.lightsOff = !!off;
-  store.set("wr_lights", S.lightsOff ? "1" : "0");
-  paintLights(); tickPlayerUi();
+function setLightLevel(pct) {
+  const lv = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  S.lightLevel = lv;
+  store.set("wr_light_level", String(lv));
+  store.set("wr_lights", lv === 0 ? "1" : "0");
+  if (theater) theater.setLightLevel(lv);
+  paintLights();
 }
-$("pLights").onclick = () => {
-  setLights(!S.lightsOff);
-  toast(S.lightsOff ? "극장 조명을 완전히 껐어요 (완전 암전)" : "극장 조명을 켰어요", 2000);
+$("pLights").onclick = (e) => {
+  e.stopPropagation();
+  toggleLightPop();
 };
-$("setLights").onchange = (e) => setLights(e.target.value === "1");
+if ($("pLightRange")) $("pLightRange").oninput = (e) => setLightLevel(e.target.value);
+if ($("setLightRange")) $("setLightRange").oninput = (e) => setLightLevel(e.target.value);
+document.querySelectorAll("#lightPresets [data-light-preset]").forEach((b) => {
+  b.onclick = () => {
+    const lv = +b.dataset.lightPreset;
+    setLightLevel(lv);
+    toast(lv === 0 ? "극장 조명을 완전히 껐어요 (0% 암전)" : `극장 조명 밝기 ${lv}%`, 1600);
+  };
+});
+window.addEventListener("pointerdown", (e) => {
+  const pop = $("lightPop");
+  if (!pop || pop.hidden) return;
+  if (pop.contains(e.target) || ($("pLights") && $("pLights").contains(e.target))) return;
+  closeLightPop();
+}, { passive: true });
+window.addEventListener("resize", positionLightPop, { passive: true });
 paintLights();
 $("pOpen").onclick = () => openDialog("yt");
 $("pFocus").onclick = () => theater && theater.focusScreen();
@@ -2370,6 +2427,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !typing && !S.uiLocked) { e.preventDefault(); theater && theater.exitFpsLook(); $("chatIn").focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (e.key === "Escape" && $("lightPop") && !$("lightPop").hidden) { e.preventDefault(); closeLightPop(); return; }
   if (k === "l") { e.preventDefault(); setUiLocked(!S.uiLocked); }
   else if (e.key === "Escape" && S.uiLocked && !(theater && theater.fpsLook)) { e.preventDefault(); setUiLocked(false); }
   else if (k === "f") theater && theater.focusScreen();
@@ -2408,6 +2466,7 @@ function setUiLocked(locked) {
     $("btnUiUnlock").classList.remove("peek");
   }
   if (S.uiLocked) {
+    closeLightPop();
     clearTimeout(idleT);
     if (document.activeElement === $("chatIn")) $("chatIn").blur();
     toast("화면 버튼이 잠겼어요 (L 키 또는 우하단 모서리로 해제)", 2200);
@@ -2436,7 +2495,7 @@ function wake() {
   document.body.classList.remove("idle");
   clearTimeout(idleT);
   idleT = setTimeout(() => {
-    if (!S.joined || S.uiLocked || document.querySelector("dialog[open]") || document.activeElement === $("chatIn") || !$("notice").hidden) return;
+    if (!S.joined || S.uiLocked || document.querySelector("dialog[open]") || document.activeElement === $("chatIn") || !$("notice").hidden || ($("lightPop") && !$("lightPop").hidden)) return;
     document.body.classList.add("idle");
   }, 4500);
 }
@@ -2644,7 +2703,7 @@ async function boot() {
   S.theme = info.theme || "classic";
   idle("온라인 시네마", "곧 상영이 시작돼요");
   theater.setMe(0, 26.6, 0);
-  theater.setLightsOff(S.lightsOff);
+  theater.setLightLevel(S.lightLevel);
   theater.start();
   window.__theater = theater;
 

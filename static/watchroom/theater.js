@@ -3777,7 +3777,13 @@ export class Theater {
 
   setPlaying(on) { this.beamOn = !!on; if (this.beam) this.beam.visible = this.beamOn && !(this.pal && this.pal.sphere); }
 
-  setLightsOff(off) { this.dimTarget = off ? 1 : 0; }
+  setLightLevel(pct) {
+    const n = Number(pct);
+    const p = clamp(Number.isFinite(n) ? n : 100, 0, 100);
+    this.dimTarget = 1 - p / 100;
+  }
+
+  setLightsOff(off) { this.setLightLevel(off ? 0 : 100); }
 
   /** 재생 중인 영상 프레임을 초경량 16×9 캔버스로 샘플링해 스크린 반사광·벽면 림·천장·영사기 빛줄기 색을 실시간 동기화합니다. */
   _sampleScreenLight(dt) {
@@ -3889,7 +3895,7 @@ export class Theater {
     const lp = this.lightProf || LIGHTING_PROFILES.classic;
     const moving = Math.abs(this.dim - this.dimTarget) >= 0.002;
     if (moving) {
-      this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-3.6 * dt));
+      this.dim += (this.dimTarget - this.dim) * (1 - Math.exp(-6.0 * dt));
     } else if (this.dim !== this.dimTarget || this._forceDimSync) {
       this.dim = this.dimTarget;
     } else {

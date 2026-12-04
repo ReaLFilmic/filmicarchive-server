@@ -522,7 +522,8 @@ body.ui-locked #hint,
 body.ui-locked #voiceBar,
 body.ui-locked #btnStand,
 body.ui-locked #joy,
-body.ui-locked #presNotes{
+body.ui-locked #presNotes,
+body.ui-locked #lightPop{
   opacity:0 !important;
   visibility:hidden !important;
   pointer-events:none !important;
@@ -612,4 +613,84 @@ button, .ib, .chip, .fm-btn, .style-btn, .au-preset-btn, #reacts button, .yt-ite
 }
 dialog[open], #notice:not([hidden]) .card {
   animation: wrDlgPop .26s cubic-bezier(.22,1,.36,1) both;
+}
+
+/* ══ 극장 조명 0~100% 팝오버 & 설정 슬라이더 ══ */
+.light-pop{
+  position:fixed;
+  left:50%;
+  bottom:max(74px,calc(env(safe-area-inset-bottom) + 64px));
+  transform:translateX(-50%);
+  width:min(300px,calc(100vw - 24px));
+  padding:13px 15px 14px;
+  border-radius:16px;
+  background:rgba(16,16,18,.94);
+  border:1px solid rgba(255,255,255,.16);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  box-shadow:0 18px 48px rgba(0,0,0,.68);
+  z-index:16;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.light-pop[hidden]{display:none !important}
+.light-pop:not([hidden]){
+  animation:wrLightPop .22s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes wrLightPop{
+  from{opacity:0;transform:translateX(-50%) translateY(10px) scale(.96)}
+  to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+}
+.lp-pop-hd{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:13px;
+}
+.lp-pop-hd b{font-weight:700;color:#f5f5f7}
+.lp-pop-hd span{font-size:12.5px;font-weight:700;color:var(--lamp);font-variant-numeric:tabular-nums}
+#pLightRange{width:100%}
+.lp-presets{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:5px;
+}
+.lp-presets .chip{
+  height:30px;
+  padding:0 4px;
+  font-size:11.5px;
+  text-align:center;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,.05);
+  border-color:rgba(255,255,255,.12);
+}
+.lp-presets .chip.on{
+  background:var(--lamp);
+  border-color:var(--lamp);
+  color:#111111;
+  font-weight:700;
+}
+.set-light-ctrl{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+}
+#setLightRange{width:150px}
+.set-light-val{
+  min-width:44px;
+  text-align:right;
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--lamp);
+  font-variant-numeric:tabular-nums;
+}
+@media (max-width:760px){
+  .light-pop{
+    bottom:max(122px,calc(env(safe-area-inset-bottom) + 114px));
+    left:50% !important;
+  }
+  #setLightRange{width:130px}
 }
