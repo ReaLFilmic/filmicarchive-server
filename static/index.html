@@ -5283,6 +5283,498 @@ window.addEventListener("message", function (e) {
     .pager button{min-width:36px !important;height:36px !important;min-height:36px !important;font-size:13px !important;padding:0 9px !important}
     .pager .info{width:100%;text-align:center;margin:4px 0 0 !important}
   }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     실사 블루레이 · DVD 컬렉터 월넛 진열장 (3D 연속 선반 + 입체 케이스)
+     ══════════════════════════════════════════════════════════════════════ */
+  .cabinet {
+    position: relative !important;
+    padding: 0 !important;
+    border-radius: 6px !important;
+    border: 11px solid #1e130b !important;
+    background:
+      linear-gradient(90deg, rgba(6,3,1,.78) 0%, rgba(10,6,3,.26) 7%, rgba(10,6,3,0) 18%,
+        rgba(10,6,3,0) 82%, rgba(10,6,3,.26) 93%, rgba(6,3,1,.78) 100%),
+      linear-gradient(180deg, rgba(10,6,3,.78) 0%, rgba(18,11,6,.62) 22%,
+        rgba(16,10,5,.64) 78%, rgba(8,5,2,.82) 100%),
+      var(--woodback) center top / 680px auto repeat !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,226,184,.14),
+      inset 0 18px 34px -10px rgba(0,0,0,.9),
+      inset 16px 0 28px -12px rgba(0,0,0,.85),
+      inset -16px 0 28px -12px rgba(0,0,0,.85),
+      0 22px 48px rgba(0,0,0,.62) !important;
+    overflow: hidden;
+  }
+  html[data-mode="light"] .cabinet {
+    border-color: #2b1b10 !important;
+    background:
+      linear-gradient(90deg, rgba(10,6,3,.68) 0%, rgba(14,8,4,.22) 7%, rgba(14,8,4,0) 18%,
+        rgba(14,8,4,0) 82%, rgba(14,8,4,.22) 93%, rgba(10,6,3,.68) 100%),
+      linear-gradient(180deg, rgba(16,10,5,.64) 0%, rgba(24,15,8,.48) 24%,
+        rgba(22,14,7,.52) 76%, rgba(12,7,3,.72) 100%),
+      var(--woodback) center top / 680px auto repeat !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,232,198,.18),
+      inset 0 16px 30px -10px rgba(0,0,0,.75),
+      inset 14px 0 24px -12px rgba(0,0,0,.7),
+      inset -14px 0 24px -12px rgba(0,0,0,.7),
+      0 18px 38px rgba(32,20,10,.26) !important;
+  }
+
+  /* ── 연속 3D 월넛 선반 그리드 (gap: 0 으로 칸 사이 끊김 완전 제거) ── */
+  .shelves {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    perspective: 1400px;
+  }
+  .slot {
+    position: relative;
+    min-height: 280px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 40px 20px 24px !important;
+    overflow: visible;
+  }
+  /* 상단 숨김 LED 다운라이트 + 위 선반 하단 그림자 (한 줄 전체로 매끄럽게 이어짐) */
+  .slot::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 76px;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg,
+        rgba(0,0,0,.78) 0%,
+        rgba(0,0,0,.36) 16%,
+        rgba(255,234,196,.13) 26%,
+        rgba(255,230,188,.07) 52%,
+        rgba(255,230,188,0) 100%);
+  }
+  /* 연속 2면(윗면 깊이 + 두꺼운 월넛 앞판) 3D 원목 선반 */
+  .slot::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 36px;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      /* 1) 원목 선반 윗면(안쪽으로 깊어지는 원근) + 앞 모서리 베벨 하이라이트 + 앞판 두께 */
+      linear-gradient(180deg,
+        rgba(6,3,1,.84) 0px,
+        rgba(20,12,6,.56) 9px,
+        rgba(46,28,14,.32) 17px,
+        rgba(255,232,196,.36) 18px,
+        rgba(255,232,196,.12) 19px,
+        rgba(24,14,7,.36) 20px,
+        rgba(14,8,4,.58) 33px,
+        rgba(4,2,1,.92) 35px,
+        rgba(0,0,0,.96) 36px),
+      var(--woodpanel) center bottom / 960px 36px repeat-x !important;
+    box-shadow:
+      0 -1px 0 rgba(0,0,0,.55),
+      0 10px 18px -4px rgba(0,0,0,.82) !important;
+  }
+  .slot.drop-target::before {
+    left: 6px; right: 6px; top: 10px; bottom: 20px; height: auto;
+    border: 1.5px dashed rgba(255,235,196,.75);
+    border-radius: 5px;
+    background: rgba(255,232,192,.08);
+    z-index: 12;
+  }
+
+  /* ── 실물 블루레이 / 클리어(스카나보) / DVD 입체 케이스 ── */
+  .case {
+    position: relative;
+    width: 100%;
+    max-width: 162px;
+    aspect-ratio: 168 / 264;
+    border: 0;
+    padding: 0;
+    background: none;
+    cursor: grab;
+    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
+    transition: transform .32s cubic-bezier(.22,1,.36,1), filter .32s ease;
+    z-index: 3;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  .cabinet[data-case="clear"] .case {
+    aspect-ratio: 2 / 3;
+    max-width: 160px;
+  }
+  .case:hover {
+    transform: translateY(-7px) rotateY(-6deg) rotateX(1.5deg);
+    z-index: 8;
+  }
+  .case.out {
+    transform: translateY(-11px) scale(1.06) rotateY(-10deg) rotateX(2deg);
+    z-index: 30;
+    filter: drop-shadow(-14px 20px 22px rgba(0,0,0,.82));
+  }
+  .case::after { display: none !important; }
+
+  /* 선반 윗면에 밀착되는 2중 물리 접지 그림자 (Contact AO + Soft Cast Shadow) */
+  .case .case-shadow {
+    position: absolute;
+    left: -4px; right: -10px; bottom: -5px;
+    height: 11px;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 48% 36%, rgba(0,0,0,.95) 0%, rgba(0,0,0,.78) 46%, rgba(0,0,0,.22) 76%, transparent 100%);
+    filter: blur(2px);
+    transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .32s ease;
+  }
+  .case:hover .case-shadow {
+    transform: translateY(7px) scaleX(.94);
+    opacity: .68;
+  }
+  .case.out .case-shadow {
+    transform: translateY(12px) scaleX(.88);
+    opacity: .42;
+  }
+
+  /* 윗면 3D 플라스틱 케이스 두께 리브 (조명을 받아 은은하게 빛남) */
+  .case .cap {
+    display: block !important;
+    position: absolute;
+    left: 2px; right: -4px; top: -3px;
+    height: 4px;
+    z-index: 1;
+    border-radius: 3px 4px 0 0;
+    transform: skewX(-42deg);
+    transform-origin: bottom left;
+    background: linear-gradient(90deg, #0b2450 0%, #245eb0 48%, #4b8ae0 82%, #153c7a 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .cabinet[data-case="clear"] .case .cap {
+    background: linear-gradient(90deg, rgba(180,190,205,.38) 0%, rgba(255,255,255,.68) 55%, rgba(160,170,185,.35) 100%);
+  }
+  .cabinet[data-case="dvd"] .case .cap {
+    background: linear-gradient(90deg, #16171b 0%, #3a3d46 55%, #1c1e24 100%);
+  }
+
+  /* 오른쪽 3D 케이스 물리 두께 (폴리카보네이트 외피 + 내부 종이 커버 단면) */
+  .case .edge {
+    display: block !important;
+    position: absolute;
+    top: 1px; bottom: 0; right: -6px;
+    width: 6px;
+    z-index: 1;
+    border-radius: 0 3px 3px 0;
+    background:
+      linear-gradient(90deg,
+        #071733 0px,
+        #18478f 1.5px,
+        #dce4f0 2.6px,
+        #b6c0ce 3.6px,
+        #154184 4.6px,
+        #071630 6px);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.32),
+      inset 0 -2px 2px rgba(0,0,0,.65),
+      4px 3px 10px rgba(0,0,0,.68);
+  }
+  .cabinet[data-case="clear"] .case .edge {
+    background:
+      linear-gradient(90deg,
+        rgba(30,32,38,.78) 0px,
+        rgba(225,232,242,.55) 1.5px,
+        rgba(244,244,246,.88) 2.8px,
+        rgba(185,192,202,.42) 4.4px,
+        rgba(22,24,28,.82) 6px);
+  }
+  .cabinet[data-case="dvd"] .case .edge {
+    background:
+      linear-gradient(90deg,
+        #0c0d10 0px,
+        #2d3038 1.6px,
+        #d6d6d2 2.8px,
+        #9e9e9a 3.8px,
+        #22242a 4.8px,
+        #0a0b0e 6px);
+  }
+
+  /* 케이스 정면 본체 (폴리카보네이트 프레임 + 투명 슬리브 + 좌측 힌지 주름) */
+  .case .face {
+    position: absolute !important;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 3px 5px 5px 3px !important;
+    background: #0a1b38;
+    border: 1px solid rgba(56,118,210,.45);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.36),
+      inset 0 -2px 3px rgba(0,0,0,.55),
+      inset -1px 0 1px rgba(255,255,255,.22),
+      6px 6px 14px -3px rgba(0,0,0,.68),
+      2px 2px 5px rgba(0,0,0,.52) !important;
+  }
+  .cabinet[data-case="clear"] .case .face {
+    border-radius: 3px 4px 4px 3px !important;
+    background: #121316;
+    border: 1.5px solid rgba(255,255,255,.32);
+    padding: 2px;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,.18),
+      inset 0 1px 2px rgba(255,255,255,.45),
+      inset 0 -2px 3px rgba(0,0,0,.6),
+      6px 6px 14px -3px rgba(0,0,0,.72),
+      2px 2px 5px rgba(0,0,0,.55) !important;
+  }
+  .cabinet[data-case="dvd"] .case .face {
+    border-radius: 2px 4px 4px 2px !important;
+    background: #141519;
+    border: 1px solid rgba(255,255,255,.14);
+  }
+
+  /* 좌측 실물 플라스틱 케이스 경첩(힌지) 굴곡선 */
+  .case .face::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 10px;
+    z-index: 5;
+    pointer-events: none;
+    background: linear-gradient(90deg,
+      rgba(0,0,0,.58) 0px,
+      rgba(255,255,255,.24) 2.2px,
+      rgba(255,255,255,.04) 4.2px,
+      rgba(0,0,0,.44) 6.2px,
+      rgba(255,255,255,.18) 7.4px,
+      transparent 10px);
+  }
+  /* 투명 비닐 재킷(PP 슬리브) 광택 반사 */
+  .case .face::after {
+    content: "" !important;
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    background:
+      linear-gradient(118deg,
+        rgba(255,255,255,.20) 0%,
+        rgba(255,255,255,.06) 11%,
+        rgba(255,255,255,0) 24%,
+        rgba(255,255,255,0) 74%,
+        rgba(255,255,255,.08) 87%,
+        rgba(255,255,255,.01) 100%),
+      linear-gradient(180deg, rgba(255,255,255,.08) 0%, transparent 12%, transparent 90%, rgba(0,0,0,.22) 100%) !important;
+  }
+
+  /* 상단 블루레이 / DVD 몰드 헤더 바 */
+  .case .bd-head {
+    position: relative;
+    flex: none;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+    background:
+      linear-gradient(180deg,
+        rgba(92,162,255,.55) 0px,
+        rgba(30,90,184,.96) 2px,
+        rgba(17,62,138,.98) 9px,
+        rgba(11,42,100,.98) 10px,
+        rgba(21,70,152,.96) 16px,
+        rgba(6,22,54,1) 18px);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.42),
+      0 2px 4px rgba(0,0,0,.45);
+    color: rgba(235,244,255,.92);
+  }
+  /* 블루레이 케이스 특유의 상단 좌우 곡면 몰딩 하이라이트 */
+  .case .bd-head::after {
+    content: "";
+    position: absolute;
+    left: 12%; right: 12%; bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: rgba(155,205,255,.22);
+  }
+  .case .bd-ico {
+    height: 10px;
+    width: auto;
+    display: block;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.55));
+  }
+  .cabinet[data-case="clear"] .case .bd-head {
+    display: none;
+  }
+  .cabinet[data-case="dvd"] .case .bd-head {
+    height: 16px;
+    background:
+      linear-gradient(180deg,
+        rgba(255,255,255,.16) 0px,
+        #262830 2px,
+        #17181e 9px,
+        #101116 10px,
+        #1d1f26 15px,
+        #090a0d 16px);
+    color: rgba(228,230,236,.82);
+  }
+  .cabinet[data-case="dvd"] .case .bd-head::after {
+    background: rgba(255,255,255,.08);
+  }
+
+  /* 포스터 인쇄 커버 영역 (헤더 아래로 깔끔하게 정렬되어 제목/인물 잘림 없음) */
+  .case .art-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    background: #101012;
+  }
+  .cabinet[data-case="clear"] .case .art-wrap {
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.42);
+  }
+  .case .art-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+  }
+
+  /* ── 책등(Spine) 진열 모드도 실사 블루레이·DVD 컬렉션 선반으로 통일 ── */
+  .racks {
+    padding: 0 !important;
+  }
+  .rack {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 32px 18px 0 !important;
+    min-height: 204px !important;
+  }
+  .rack::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 70px !important;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg,
+        rgba(0,0,0,.76) 0%,
+        rgba(0,0,0,.32) 18%,
+        rgba(255,234,196,.13) 28%,
+        rgba(255,230,188,0) 100%) !important;
+  }
+  .rackboard {
+    height: 30px !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background:
+      linear-gradient(180deg,
+        rgba(6,3,1,.82) 0px,
+        rgba(22,13,6,.50) 11px,
+        rgba(255,232,196,.36) 13px,
+        rgba(255,232,196,.10) 14px,
+        rgba(24,14,7,.36) 15px,
+        rgba(14,8,4,.62) 27px,
+        rgba(4,2,1,.94) 29px,
+        rgba(0,0,0,.98) 30px),
+      var(--woodpanel) center bottom / 960px 30px repeat-x !important;
+    box-shadow:
+      0 -1px 0 rgba(0,0,0,.55),
+      0 10px 18px -4px rgba(0,0,0,.85) !important;
+  }
+  .spine {
+    position: relative;
+    z-index: 2;
+    width: 27px;
+    border-radius: 2px 2px 0 0 !important;
+    box-shadow:
+      inset 2px 0 2px rgba(255,255,255,.22),
+      inset -3px 0 4px rgba(0,0,0,.62),
+      inset 0 1px 0 rgba(255,255,255,.28),
+      2px 0 6px rgba(0,0,0,.62) !important;
+  }
+  .spine .sp-cap {
+    height: 11px !important;
+    background: linear-gradient(180deg, rgba(70,140,245,.88), rgba(14,52,120,.96)) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 2px rgba(0,0,0,.5);
+  }
+  .cabinet[data-case="clear"] .spine .sp-cap {
+    height: 8px !important;
+    background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(180,188,200,.18)) !important;
+  }
+  .cabinet[data-case="dvd"] .spine .sp-cap {
+    height: 9px !important;
+    background: linear-gradient(180deg, #32353f, #14151a) !important;
+  }
+  .spine .sp-band {
+    height: 20px !important;
+    background: linear-gradient(180deg, rgba(8,14,28,.65), #0b2450 55%, #071734) !important;
+  }
+  .cabinet[data-case="clear"] .spine .sp-band {
+    background: linear-gradient(180deg, rgba(16,17,22,.68), rgba(10,10,14,.9)) !important;
+  }
+  .cabinet[data-case="dvd"] .spine .sp-band {
+    background: linear-gradient(180deg, rgba(16,17,20,.72), #0c0d10) !important;
+  }
+
+  /* ── 모바일(760px 이하) 반응형 연속 선반 유지 (절대 칸 분리 금지) ── */
+  @media (max-width:760px) {
+    .cabinet {
+      border-width: 7px !important;
+      border-radius: 6px !important;
+    }
+    .shelves {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 0 !important;
+    }
+    .slot {
+      min-height: 215px;
+      padding: 28px 13px 20px !important;
+    }
+    .slot::after {
+      height: 30px;
+      background:
+        linear-gradient(180deg,
+          rgba(6,3,1,.84) 0px,
+          rgba(20,12,6,.54) 8px,
+          rgba(46,28,14,.32) 14px,
+          rgba(255,232,196,.36) 15px,
+          rgba(255,232,196,.12) 16px,
+          rgba(24,14,7,.36) 17px,
+          rgba(14,8,4,.60) 27px,
+          rgba(4,2,1,.94) 29px,
+          rgba(0,0,0,.98) 30px),
+        var(--woodpanel) center bottom / 720px 30px repeat-x !important;
+    }
+    .case {
+      max-width: 148px;
+    }
+    .case .bd-head { height: 15px; }
+    .case .bd-ico { height: 8.5px; }
+    .cabinet[data-case="dvd"] .case .bd-head { height: 13px; }
+    .case .edge { width: 5px; right: -5px; }
+    .case.out {
+      transform: translateY(-8px) scale(1.04) rotateY(-8deg) rotateX(1.5deg);
+    }
+    .rack {
+      padding: 24px 12px 0 !important;
+      min-height: 170px !important;
+    }
+    .spine { width: 23px; }
+  }
+
 </style>
 
 <script>
@@ -5570,6 +6062,11 @@ window.addEventListener("message", function (e) {
     <button data-view="spine" aria-pressed="false" onclick="setView('spine')">책등</button>
     <button class="more" id="moreBtn" aria-expanded="false">정렬 · 필터</button>
     <span class="fold" id="fold">
+      <span style="width:1px;height:20px;background:#2E2E2E;margin:0 4px"></span>
+      <span class="bar-label">케이스</span>
+      <button data-case="bluray" aria-pressed="true" onclick="setCaseStyle('bluray')">블루레이</button>
+      <button data-case="clear" aria-pressed="false" onclick="setCaseStyle('clear')">클리어</button>
+      <button data-case="dvd" aria-pressed="false" onclick="setCaseStyle('dvd')">DVD</button>
       <span style="width:1px;height:20px;background:#2E2E2E;margin:0 4px"></span>
       <span class="bar-label">정렬</span>
       <button data-sort="added" aria-pressed="true">담은 순</button>
@@ -5917,12 +6414,33 @@ window.addEventListener("message", function (e) {
     } catch (e) { return Promise.resolve(); }
   }
 
+  var caseStyle = "bluray";
+  try {
+    var _savedCase = localStorage.getItem("wr_shelf_case");
+    if (_savedCase === "bluray" || _savedCase === "clear" || _savedCase === "dvd") caseStyle = _savedCase;
+  } catch (e) {}
+  var cabEl = document.querySelector(".cabinet");
+  if (cabEl) cabEl.setAttribute("data-case", caseStyle);
+  var BD_SVG = '<svg class="bd-ico" viewBox="0 0 64 14" aria-hidden="true">' +
+    '<path d="M5 10.6c2.6 1.5 7.4 2.1 12.2 1.1 3.7-.7 6.3-2.3 6.3-3.6 0-.9-1.1-1.4-2.5-1.4-1.6 0-3.2.5-3.9 1.1.9-.2 1.9-.1 2.2.3.4.5-.8 1.5-3.4 2.1-3.3.7-7.4.4-9.8-.6-.4-.2-.9-.1-1.1.2-.2.3-.2.6 0 .8z" fill="currentColor" opacity=".9"/>' +
+    '<text x="27" y="10.3" fill="currentColor" font-family="Archivo,system-ui,sans-serif" font-size="8.6" font-weight="800" letter-spacing=".4">Blu-ray</text>' +
+    '</svg>';
+  var DVD_SVG = '<svg class="bd-ico" viewBox="0 0 44 14" aria-hidden="true">' +
+    '<text x="22" y="10.3" text-anchor="middle" fill="currentColor" font-family="Archivo,system-ui,sans-serif" font-size="8.6" font-weight="800" letter-spacing="1.6">DVD</text>' +
+    '</svg>';
   function caseHTML(f) {
-    /* 실물 케이스처럼 오른쪽 옆면(책등)과 위 단면을 붙입니다. */
-    return '<span class="cap"></span><span class="edge"></span>' +
+    var head = caseStyle === "dvd"
+      ? '<span class="bd-head">' + DVD_SVG + '</span>'
+      : (caseStyle === "clear" ? '<span class="bd-head"></span>' : '<span class="bd-head">' + BD_SVG + '</span>');
+    return '<span class="case-shadow" aria-hidden="true"></span>' +
+      '<span class="cap" aria-hidden="true"></span>' +
+      '<span class="edge" aria-hidden="true"></span>' +
       '<span class="face">' +
-      coverHTML(f, { titleSize: "13px", subSize: "7.5px", yearSize: "8.5px" }) +
-      "</span>";
+        head +
+        '<span class="art-wrap">' +
+          coverHTML(f, { titleSize: "13px", subSize: "7.5px", yearSize: "8.5px" }) +
+        '</span>' +
+      '</span>';
   }
 
   // ---------- 정렬 ----------
@@ -5992,16 +6510,21 @@ window.addEventListener("message", function (e) {
             "url(" + art + ") center/cover"
           : "linear-gradient(90deg," + f.bg + " 0%," + shade(f.bg, 18) + " 46%," + f.bg + " 100%)";
 
+        var badgeTxt = caseStyle === "dvd" ? "DVD" : (caseStyle === "clear" ? "ARC" : "BD");
+        var hSeed = 0;
+        for (var hi = 0; hi < String(f.id).length; hi++) hSeed = (hSeed * 31 + String(f.id).charCodeAt(hi)) & 255;
+        var baseH = window.matchMedia("(max-width: 760px)").matches ? 140 : 168;
+        var spH = baseH + (hSeed % 4) * 3;
         return '<button class="spine' + (sc ? " rated" : "") + (art ? " art" : "") +
           (f.id === selected ? " out" : "") + '" data-id="' + f.id + '" ' +
-          'style="background:' + bg + ';color:' + (art ? "#F4F2E7" : f.fg) + '" ' +
+          'style="height:' + spH + 'px;background:' + bg + ';color:' + (art ? "#F4F2E7" : f.fg) + '" ' +
           'title="' + f.ko + " · " + f.year + '" aria-label="' + f.ko + '">' +
           '<span class="sp-cap"></span>' +
           '<span class="sp-t"' +
             (f.ko.length > 11 ? ' style="font-size:9.5px;letter-spacing:0"' :
              f.ko.length > 8  ? ' style="font-size:11px"' : "") +
             ">" + f.ko + "</span>" +
-          '<span class="sp-band"><i>VHS</i></span>' +
+          '<span class="sp-band"><i>' + badgeTxt + '</i></span>' +
           "</button>";
       }).join("") + '</div><div class="rackboard"></div>';
     }
@@ -6010,15 +6533,14 @@ window.addEventListener("message", function (e) {
       var b = e.target.closest && e.target.closest("[data-id]");
       if (!b) return;
       e.preventDefault();
-      pick(b.dataset.id);
-      /* 좁은 화면에서는 테이프 창을 띄우지 않습니다.
-         화면을 다 덮어 옆 정보 칸을 볼 수 없습니다. */
-      var narrow = false;
-      try { narrow = window.matchMedia("(max-width: 760px)").matches; } catch (e) {}
-      if (window.pickMode !== "remove" && !narrow) {
-        var f = byId(b.dataset.id);
-        if (f) setTimeout(function () { showTape(f); }, 220);
+      if (window.pickMode === "remove") {
+        var fid = b.dataset.id, fm = byId(fid);
+        order = order.filter(function (x) { return x !== fid; });
+        APP.removeFilm(fid);
+        if (fm) say(fm.ko + "을 서재에서 뺐습니다.");
+        return;
       }
+      pick(b.dataset.id);
     };
   }
 
@@ -6481,6 +7003,24 @@ window.addEventListener("message", function (e) {
     renderSleeve();
     say(view === "spine" ? "책등으로 꽂아 진열했습니다." : "표지가 보이게 진열했습니다.");
   };
+
+  function syncCaseButtons() {
+    if (cabEl) cabEl.setAttribute("data-case", caseStyle);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-case]"), function (o) {
+      o.setAttribute("aria-pressed", o.dataset.case === caseStyle ? "true" : "false");
+    });
+  }
+  window.setCaseStyle = function (st) {
+    var next = (st === "clear" || st === "dvd") ? st : "bluray";
+    if (next === caseStyle) return;
+    caseStyle = next;
+    try { localStorage.setItem("wr_shelf_case", caseStyle); } catch (e) {}
+    syncCaseButtons();
+    renderShelf();
+    var lbl = caseStyle === "dvd" ? "DVD 케이스" : (caseStyle === "clear" ? "클리어 에디션" : "블루레이 케이스");
+    say(lbl + "로 진열했습니다.");
+  };
+  syncCaseButtons();
 
   (function () {
     var mb = document.getElementById("moreBtn"), fd = document.getElementById("fold");
