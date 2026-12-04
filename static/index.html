@@ -22996,7 +22996,7 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   /* 동시 3건, 요청 간 120ms. 몰아치면 TMDB 가 429 를 돌려줍니다. */
-  function fetchAll(a) {
+  function fetchAll(a, silent) {
     var queue = APP.library.slice(), done = 0, out = [], total = queue.length;
     function worker() {
       var f = queue.shift();
@@ -23005,15 +23005,17 @@ function film(id) { return FILM_BY_ID[id]; }
         out.push(r); done++;
         $("fill").style.width = (done / total * 100) + "%";
         log("불러오는 중… " + done + " / " + total + "편");
-        toast("포스터를 불러오는 중", done + " / " + total + "편",
-              Math.round(done / total * 100));
+        if (!silent) {
+          toast("포스터를 불러오는 중", done + " / " + total + "편",
+                Math.round(done / total * 100));
+        }
         return new Promise(function (go) { setTimeout(go, 120); }).then(worker);
       });
     }
     return Promise.all([worker(), worker(), worker()]).then(function () { return out; });
   }
 
-  function apply(list, fromCache) {
+  function apply(list, fromCache, silent) {
     var ok = 0, miss = [];
     list.forEach(function (r) {
       if (r.miss || !r.poster) { miss.push({ id: r.id, why: r.miss || "포스터 없음" }); return; }
@@ -23048,8 +23050,7 @@ function film(id) { return FILM_BY_ID[id]; }
       log("실패했습니다.");
       return;
     }
-    toast("포스터 " + ok + "편을 불러왔습니다", "곧 사라집니다", 100);
-    setTimeout(function () { toast(null); }, 2200);
+    if (!fromCache && !silent) toast(null);
     $("hookState").textContent = ok + "편 불러왔습니다" +
       (merged ? " · 겹친 " + merged + "편 정리" : "");
     $("hookLabel").textContent = "포스터 · 예고편 · 스틸컷 연결됨";
@@ -23138,8 +23139,8 @@ function film(id) { return FILM_BY_ID[id]; }
     tmdb("/configuration", a)
       .then(function () {
         log("연결 확인됨. 목록을 불러오는 중…");
-        return fetchAll(a).then(function (l) {
-          apply(l, false);
+        return fetchAll(a, silent).then(function (l) {
+          apply(l, false, silent);
           try { schedulePrefetch(); } catch (e) {}   // 서재를 받은 뒤 컬렉션 표지
         });
       })
