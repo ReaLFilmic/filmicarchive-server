@@ -1480,13 +1480,33 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .msect-title-wrap{display:flex;align-items:center;min-width:0;flex:1}
   .msect-title-wrap h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  .msect-loading{
-    padding:14px 16px;font-size:12.5px;color:#8e8e98;
+  @keyframes mSkelShimmer{
+    0%{background-position:200% 0}
+    100%{background-position:-200% 0}
   }
+  .mcard-skel{
+    display:flex;flex-direction:column;flex:0 0 30.8%;min-width:106px;max-width:142px;pointer-events:none;
+  }
+  .mcard-skel .sk-post{
+    width:100%;height:0;padding-top:150%;border-radius:6px;
+    background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.04) 75%);
+    background-size:220% 100%;animation:mSkelShimmer 1.35s ease-in-out infinite;
+  }
+  .mcard-skel .sk-l1,.mcard-skel .sk-l2{
+    height:12px;border-radius:4px;margin-top:8px;width:82%;
+    background:rgba(255,255,255,.06);
+  }
+  .mcard-skel .sk-l2{height:10px;width:48%;margin-top:5px;background:rgba(255,255,255,.04)}
+  html[data-mode="light"] .mcard-skel .sk-post{
+    background:linear-gradient(90deg,#ececf0 25%,#e2e2e8 50%,#ececf0 75%);background-size:220% 100%;
+  }
+  html[data-mode="light"] .mcard-skel .sk-l1{background:#e8e8ee}
+  html[data-mode="light"] .mcard-skel .sk-l2{background:#f0f0f4}
   @media (min-width:761px){
     .mhome-bar{padding:0 0 18px}
     .mhome-bar-lbl{color:var(--h-mut,#7d7d88);font-size:12.5px}
-    .msect-loading{padding:14px 2px}
+    .mcard-skel{flex:0 0 164px;width:164px;max-width:164px}
+    .mcard-skel .sk-post{border-radius:8px}
   }
 
 </style>
@@ -25745,8 +25765,47 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
-  var mMostRatedCache = null, mTrendingCache = null, mKoCache = null, mTopRatedCache = null, mPredCache = null, mNowPlayingCache = null;
+  var HOME_BASE_SS_KEY = "wr_home_base_v1";
+  var HOME_EXP_LS_KEY = "wr_home_exp_v1";
+  var _hbInit = (function () {
+    try {
+      var o = JSON.parse(sessionStorage.getItem(HOME_BASE_SS_KEY) || "null");
+      if (o && o._ts && (Date.now() - o._ts < 30 * 60 * 1000)) return o;
+    } catch (e) {}
+    return {};
+  })();
+  var mMostRatedCache = _hbInit.most || null, mTrendingCache = _hbInit.trending || null,
+      mKoCache = _hbInit.ko || null, mTopRatedCache = _hbInit.top || null,
+      mPredCache = null, mNowPlayingCache = _hbInit.now || null;
+  function saveHomeBaseCache() {
+    try {
+      sessionStorage.setItem(HOME_BASE_SS_KEY, JSON.stringify({
+        _ts: Date.now(),
+        most: mMostRatedCache && mMostRatedCache.length ? mMostRatedCache : null,
+        trending: mTrendingCache && mTrendingCache.length ? mTrendingCache : null,
+        ko: mKoCache && mKoCache.length ? mKoCache : null,
+        top: mTopRatedCache && mTopRatedCache.length ? mTopRatedCache : null,
+        now: mNowPlayingCache && mNowPlayingCache.length ? mNowPlayingCache : null
+      }));
+    } catch (e) {}
+  }
   var mHomeLoading = false, mHomeRetry = 0, mPredKey = "";
+  var mHomeExpStore = (function () {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HOME_EXP_LS_KEY) || "{}");
+      if (raw && typeof raw === "object") return raw;
+    } catch (e) {}
+    return {};
+  })();
+  function saveHomeExpStore() {
+    try {
+      var keys = Object.keys(mHomeExpStore);
+      if (keys.length > 40) {
+        keys.slice(0, keys.length - 30).forEach(function (k) { delete mHomeExpStore[k]; });
+      }
+      localStorage.setItem(HOME_EXP_LS_KEY, JSON.stringify(mHomeExpStore));
+    } catch (e) {}
+  }
   var mHomeSlotCache = {};       // dynamic deckId -> raw TMDB movie array
   var mHomeSlotLoading = {};     // deckId -> true while fetching
   var mHomeCuratedCache = {};    // deckId -> resolved movie array
@@ -26098,14 +26157,19 @@ function film(id) { return FILM_BY_ID[id]; }
     } catch (e) {}
   }
 
-  function loadColPostersOnce() {
+  function loadColPostersOnce(maxWaitMs) {
     if (mColPostersMap) return Promise.resolve(mColPostersMap);
-    if (mColPostersProm) return mColPostersProm;
-    mColPostersProm = fetch("/api/collection-posters", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (j) { mColPostersMap = (j && typeof j === "object") ? j : {}; return mColPostersMap; })
-      .catch(function () { mColPostersMap = {}; return mColPostersMap; });
-    return mColPostersProm;
+    if (!mColPostersProm) {
+      mColPostersProm = fetch("/api/collection-posters", { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (j) { mColPostersMap = (j && typeof j === "object") ? j : {}; return mColPostersMap; })
+        .catch(function () { mColPostersMap = {}; return mColPostersMap; });
+    }
+    if (!maxWaitMs) return mColPostersProm;
+    return Promise.race([
+      mColPostersProm,
+      new Promise(function (res) { setTimeout(function () { res(mColPostersMap || {}); }, maxWaitMs); })
+    ]);
   }
 
   function pickAntiRepeat(pool, poolKey, historyObj) {
@@ -26142,97 +26206,129 @@ function film(id) { return FILM_BY_ID[id]; }
   }
   pickHomeRotation();
 
-  function resolveCuratedDeck(deck) {
+  function resolveCuratedDeck(deck, quiet) {
     if (!deck || !deck.list) return;
-    if (mHomeCuratedCache[deck.id] || mHomeCuratedLoading[deck.id]) return;
-    mHomeCuratedLoading[deck.id] = true;
+    if (mHomeCuratedCache[deck.id] && !mHomeCuratedLoading[deck.id]) return;
+    if (mHomeCuratedLoading[deck.id]) return;
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     var a = key.length >= 20 ? auth(key) : null;
     var now = Date.now();
     var TTL = 14 * 86400 * 1000;
 
-    loadColPostersOnce().then(function (colMap) {
-      var results = new Array(deck.list.length);
-      var todo = [];
+    function normC(s) {
+      return String(s || "").replace(/[′’‘`]/g, "'").replace(/[\s·.,'":!?\-–—()\[\]]/g, "").toLowerCase();
+    }
+    function langMatches(actual, want) {
+      if (!want || !actual) return true;
+      if (want === actual) return true;
+      if ((want === "zh" || want === "cn") && (actual === "zh" || actual === "cn" || actual === "yue")) return true;
+      if (want === "no" && (actual === "no" || actual === "nb" || actual === "nn")) return true;
+      return false;
+    }
 
-      function normC(s) {
-        return String(s || "").replace(/[′’‘`]/g, "'").replace(/[\s·.,'":!?\-–—()\[\]]/g, "").toLowerCase();
+    /* 1단계: localStorage · 내 서재에서 동기 즉시 복원 (네트워크 0ms 대기!) */
+    var results = new Array(deck.list.length);
+    var pending = [];
+    var needColMap = false;
+
+    deck.list.forEach(function (entry, idx) {
+      var yr = entry[0], ko = entry[1], en = entry[2] || "", fixedTid = entry[3] || 0;
+      var wantLang = entry[4] || deck.defaultLang || "";
+      var isDoc = !!entry[5];
+      var ck = ko + "|" + yr + (wantLang ? ("|" + wantLang) : "");
+
+      var cached = mHomeCurStore[ck];
+      if (cached && cached.id && cached.poster_path && (now - (cached._ts || 0) < TTL)) {
+        results[idx] = {
+          id: cached.id, title: cached.title || ko, original_title: cached.original_title || en,
+          release_date: cached.release_date || (yr + "-01-01"),
+          poster_path: cached.poster_path, vote_average: cached.vote_average || 0,
+          genre_ids: cached.genre_ids || [], overview: cached.overview || ""
+        };
+        return;
       }
-      function langMatches(actual, want) {
-        if (!want || !actual) return true;
-        if (want === actual) return true;
-        if ((want === "zh" || want === "cn") && (actual === "zh" || actual === "cn" || actual === "yue")) return true;
-        if (want === "no" && (actual === "no" || actual === "nb" || actual === "nn")) return true;
-        return false;
+      var libHit = fixedTid ? APP.findByTmdb(fixedTid) : null;
+      if (!libHit) {
+        libHit = (APP.library || []).filter(function (f) {
+          return (normC(f.ko) === normC(ko) || (en && f.en && normC(f.en) === normC(en))) &&
+                 (!f.year || Math.abs(parseInt(f.year, 10) - yr) <= 2);
+        })[0] || null;
       }
-
-      deck.list.forEach(function (entry, idx) {
-        var yr = entry[0], ko = entry[1], en = entry[2] || "", fixedTid = entry[3] || 0;
-        var wantLang = entry[4] || deck.defaultLang || "";
-        var isDoc = !!entry[5];
-        var ck = ko + "|" + yr + (wantLang ? ("|" + wantLang) : "");
-
-        // 1) localStorage 캐시 우선
-        var cached = mHomeCurStore[ck];
-        if (cached && cached.id && cached.poster_path && (now - (cached._ts || 0) < TTL)) {
-          results[idx] = {
-            id: cached.id, title: cached.title || ko, original_title: cached.original_title || en,
-            release_date: cached.release_date || (yr + "-01-01"),
-            poster_path: cached.poster_path, vote_average: cached.vote_average || 0,
-            genre_ids: cached.genre_ids || [], overview: cached.overview || ""
-          };
-          return;
-        }
-        // 2) 내 서재(library) 일치 확인
-        var libHit = fixedTid ? APP.findByTmdb(fixedTid) : null;
-        if (!libHit) {
-          libHit = (APP.library || []).filter(function (f) {
-            return (normC(f.ko) === normC(ko) || (en && f.en && normC(f.en) === normC(en))) &&
-                   (!f.year || Math.abs(parseInt(f.year, 10) - yr) <= 2);
-          })[0] || null;
-        }
-        if (libHit) {
-          var lTid = APP.tmdbIdOf(libHit.id) || fixedTid;
-          var lPost = mPosterOf(libHit);
-          if (lTid && lPost) {
-            var pPath = String(lPost).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
-            if (pPath.charAt(0) === "/") {
-              results[idx] = {
-                id: lTid, title: libHit.ko || ko, original_title: libHit.en || en,
-                release_date: (libHit.year || yr) + "-01-01",
-                poster_path: pPath, vote_average: (libHit.imdb || 0),
-                genre_ids: [], overview: ""
-              };
-              return;
-            }
+      if (libHit) {
+        var lTid = APP.tmdbIdOf(libHit.id) || fixedTid;
+        var lPost = mPosterOf(libHit);
+        if (lTid && lPost) {
+          var pPath = String(lPost).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+          if (pPath.charAt(0) === "/") {
+            results[idx] = {
+              id: lTid, title: libHit.ko || ko, original_title: libHit.en || en,
+              release_date: (libHit.year || yr) + "-01-01",
+              poster_path: pPath, vote_average: (libHit.imdb || 0),
+              genre_ids: [], overview: ""
+            };
+            return;
           }
         }
-        // 3) 서버 공유 포스터 캐시(/api/collection-posters) 확인 (원어 불일치 위험이 없는 일반 캐시 키)
-        var srvKey = ko + "|" + yr;
-        var srv = !wantLang && colMap && (colMap[srvKey] || colMap[ko + "|" + (yr + 1)] || colMap[ko + "|" + (yr - 1)]);
+      }
+      if (!wantLang) needColMap = true;
+      pending.push({ idx: idx, yr: yr, ko: ko, en: en, fixedTid: fixedTid, wantLang: wantLang, isDoc: isDoc, ck: ck });
+    });
+
+    var readyNow = results.filter(Boolean);
+    if (!pending.length || !a) {
+      mHomeCuratedCache[deck.id] = readyNow;
+      mHomeCuratedLoading[deck.id] = false;
+      return;
+    }
+    if (readyNow.length >= 4) {
+      mHomeCuratedCache[deck.id] = readyNow;
+    }
+    mHomeCuratedLoading[deck.id] = true;
+
+    var colWait = needColMap ? loadColPostersOnce(550) : Promise.resolve({});
+    colWait.then(function (colMap) {
+      var todo = [];
+      var colHits = 0;
+      pending.forEach(function (item) {
+        var srvKey = item.ko + "|" + item.yr;
+        var srv = !item.wantLang && colMap && (colMap[srvKey] || colMap[item.ko + "|" + (item.yr + 1)] || colMap[item.ko + "|" + (item.yr - 1)]);
         if (srv && srv[0] && srv[1]) {
-          results[idx] = {
-            id: srv[0], title: ko, original_title: en,
-            release_date: (srv[2] || yr) + "-01-01",
+          results[item.idx] = {
+            id: srv[0], title: item.ko, original_title: item.en,
+            release_date: (srv[2] || item.yr) + "-01-01",
             poster_path: srv[1], vote_average: 0, genre_ids: [], overview: ""
           };
+          colHits++;
           return;
         }
-        todo.push({ idx: idx, yr: yr, ko: ko, en: en, fixedTid: fixedTid, wantLang: wantLang, isDoc: isDoc, ck: ck });
+        todo.push(item);
       });
 
+      var pubTimer = null;
       function publish(done) {
+        if (pubTimer) { clearTimeout(pubTimer); pubTimer = null; }
         var clean = results.filter(Boolean);
         if (clean.length || done) mHomeCuratedCache[deck.id] = clean;
         if (done) mHomeCuratedLoading[deck.id] = false;
-        renderMobileHome();
+        if (!quiet) renderMobileHome();
+      }
+      function schedulePublish() {
+        if (quiet || pubTimer) return;
+        pubTimer = setTimeout(function () {
+          pubTimer = null;
+          var clean = results.filter(Boolean);
+          if (clean.length >= 4) {
+            mHomeCuratedCache[deck.id] = clean;
+            renderMobileHome();
+          }
+        }, 160);
       }
 
-      if (!todo.length || !a) {
+      if (!todo.length) {
         publish(true);
         return;
       }
-      if (results.filter(Boolean).length >= 6) publish(false);
+      if (colHits && results.filter(Boolean).length >= 4) publish(false);
 
       function lookupOne(item) {
         if (item.fixedTid) {
@@ -26293,28 +26389,22 @@ function film(id) { return FILM_BY_ID[id]; }
           });
           return out;
         }
-        // 1차: 연도 포함 + 한글/영문 병렬 검색 (가장 정확 — 밀수 2023 등 즉시 매칭)
-        var calls1 = [];
-        if (item.wantLang === "ko" || !item.en) {
-          calls1.push(searchQ(item.ko, true));
-          if (item.en && item.en !== item.ko) calls1.push(searchQ(item.en, true));
-        } else {
-          calls1.push(searchQ(item.en, true));
-          if (item.ko && item.ko !== item.en) calls1.push(searchQ(item.ko, true));
-        }
-        return Promise.all(calls1).then(function (res1) {
-          var hit1 = scoreList(mergeArrays(res1));
+        // 1차: 가장 적중률 높은 단일 쿼리 1회만 호출 (호출량 절반 절감 -> 즉시 응답)
+        var primaryQ = (item.wantLang === "ko" || !item.en) ? item.ko : item.en;
+        var altQ = (primaryQ === item.ko) ? item.en : item.ko;
+        return searchQ(primaryQ, true).then(function (res1) {
+          var hit1 = scoreList(res1);
           if (hit1) return hit1;
-          // 2차: 연도 오차(±1~2년) 대응을 위해 연도 없이 한글+영문 병렬 검색
-          var calls2 = [searchQ(item.ko, false)];
-          if (item.en && item.en !== item.ko) calls2.push(searchQ(item.en, false));
+          // 2차: 연도 오차(±1~2년) 또는 다른 언어 제목 보완 검색
+          var calls2 = [searchQ(primaryQ, false)];
+          if (altQ && altQ !== primaryQ) calls2.push(searchQ(altQ, false));
           return Promise.all(calls2).then(function (res2) {
             return scoreList(mergeArrays(res2));
           });
         }).catch(function () { return null; });
       }
 
-      var cursor = 0, dirty = false;
+      var cursor = 0, dirty = false, foundCnt = 0;
       function worker() {
         if (cursor >= todo.length) return Promise.resolve();
         var item = todo[cursor++];
@@ -26333,12 +26423,15 @@ function film(id) { return FILM_BY_ID[id]; }
             results[item.idx] = norm;
             mHomeCurStore[item.ck] = Object.assign({ _ts: Date.now() }, norm);
             dirty = true;
+            foundCnt++;
+            if (foundCnt >= 4) schedulePublish();
           }
         }).then(worker);
       }
 
+      var poolSize = quiet ? Math.min(3, todo.length) : Math.min(8, todo.length);
       var pool = [];
-      for (var w = 0; w < Math.min(4, todo.length); w++) pool.push(worker());
+      for (var w = 0; w < poolSize; w++) pool.push(worker());
       Promise.all(pool).then(function () {
         if (dirty) saveHomeCurStore();
         publish(true);
@@ -26396,11 +26489,18 @@ function film(id) { return FILM_BY_ID[id]; }
     }
 
     if (!todo.length) return Promise.resolve(applyFilter());
-    return fetch("/api/critics/batch", {
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var abt = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 3800) : null;
+    var fOpts = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ items: todo })
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    };
+    if (ctrl) fOpts.signal = ctrl.signal;
+    return fetch("/api/critics/batch", fOpts).then(function (r) {
+      if (abt) clearTimeout(abt);
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
       var scores = j && j.scores;
       if (scores && typeof scores === "object") {
         Object.keys(scores).forEach(function (tid) {
@@ -26416,7 +26516,21 @@ function film(id) { return FILM_BY_ID[id]; }
       }
       return applyFilter();
     }).catch(function () {
+      if (abt) clearTimeout(abt);
       return applyFilter();
+    });
+  }
+
+  function applyCachedMcQuick(list, minMeta) {
+    var cutoff = Number(minMeta) || 60;
+    return (list || []).filter(function (m) {
+      if (!m || !m.id || !m.poster_path) return false;
+      var st = mHomeMcStore[String(m.id)];
+      if (st) {
+        if (st.meta != null && st.meta < cutoff) return false;
+        if (st.meta == null && st.imdb != null && st.imdb < 6.6) return false;
+      }
+      return true;
     });
   }
 
@@ -26426,12 +26540,27 @@ function film(id) { return FILM_BY_ID[id]; }
     if (!deck.opts || typeof APP.popular !== "function") return;
     var ck = deck.id + ":" + (page || 1);
     if (mHomeSlotCache[ck] || mHomeSlotLoading[ck]) return;
+
+    // 1) localStorage 12시간 캐시 즉시 복원 (0ms!)
+    var saved = mHomeExpStore[ck];
+    if (saved && Array.isArray(saved.items) && saved.items.length && (Date.now() - (saved._ts || 0) < 12 * 3600 * 1000)) {
+      mHomeSlotCache[ck] = applyCachedMcQuick(saved.items, deck.minMeta || 60);
+      return;
+    }
+
     mHomeSlotLoading[ck] = true;
     var minMeta = deck.minMeta || 60;
     APP.popular(page || 1, deck.opts).then(function (list) {
+      var quick = applyCachedMcQuick(list, minMeta);
+      // 2) TMDB 응답 즉시 화면 표시 (OMDb/메타크리틱 배치 응답을 기다리며 멈추지 않음)
+      if (quick.length) {
+        mHomeSlotCache[ck] = quick;
+        mHomeSlotLoading[ck] = false;
+        renderMobileHome();
+      }
+      // 3) 백그라운드에서 메타크리틱 60+ 검증 후 저평가작만 조용히 정리 + 12시간 캐시 저장
       return filterByMetacritic(list, minMeta).then(function (passed) {
         if (passed.length >= 10) return passed;
-        // 필터링 후 편수가 적으면 1페이지(또는 다음 페이지)를 추가로 보충
         var altPage = (page || 1) > 1 ? 1 : 2;
         return APP.popular(altPage, deck.opts).then(function (list2) {
           return filterByMetacritic(list2, minMeta).then(function (passed2) {
@@ -26442,15 +26571,53 @@ function film(id) { return FILM_BY_ID[id]; }
             return merged;
           });
         }).catch(function () { return passed; });
+      }).then(function (finalList) {
+        var prevIds = (mHomeSlotCache[ck] || []).map(function (x) { return x.id; }).join(",");
+        var nextIds = (finalList || []).map(function (x) { return x.id; }).join(",");
+        mHomeSlotCache[ck] = finalList || [];
+        mHomeSlotLoading[ck] = false;
+        if (finalList && finalList.length) {
+          mHomeExpStore[ck] = { _ts: Date.now(), items: finalList };
+          saveHomeExpStore();
+        }
+        if (prevIds !== nextIds || !quick.length) renderMobileHome();
       });
-    }).then(function (finalList) {
-      mHomeSlotCache[ck] = finalList || [];
     }).catch(function () {
       mHomeSlotCache[ck] = [];
-    }).then(function () {
       mHomeSlotLoading[ck] = false;
       renderMobileHome();
     });
+  }
+
+  /* 유휴 시간에 다음 새로고침용 큐레이션 덱을 백그라운드로 미리 캐시 (다음 로딩 0ms) */
+  var mHomePrewarmed = false;
+  function scheduleHomePrewarm() {
+    if (mHomePrewarmed) return;
+    mHomePrewarmed = true;
+    var run = function () {
+      var all = HOME_FESTIVAL_DECKS.concat(HOME_CINEPHILE_DECKS).concat(
+        HOME_EXPLORE_DECKS.filter(function (d) { return !!d.list; })
+      );
+      var picked = 0;
+      for (var i = 0; i < all.length && picked < 2; i++) {
+        var dk = all[i];
+        if (!dk || !dk.list || mHomeCuratedCache[dk.id] || mHomeCuratedLoading[dk.id]) continue;
+        // 아직 localStorage 에 다 안 찬 덱만 조용히 미리 채움
+        var missing = dk.list.some(function (e) {
+          var wl = e[4] || dk.defaultLang || "";
+          var k = e[1] + "|" + e[0] + (wl ? ("|" + wl) : "");
+          return !(mHomeCurStore[k] && mHomeCurStore[k].poster_path);
+        });
+        if (missing) {
+          resolveCuratedDeck(dk, true);
+          picked++;
+        }
+      }
+    };
+    setTimeout(function () {
+      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
+      else run();
+    }, 2200);
   }
   var mSheetItem = null;
 
@@ -26605,6 +26772,7 @@ function film(id) { return FILM_BY_ID[id]; }
         if (res[1] && res[1].length) mTrendingCache = res[1];
         if (res[2] && res[2].length) mKoCache = res[2];
         if (res[3] && res[3].length) mTopRatedCache = res[3];
+        saveHomeBaseCache();
         mHomeLoading = false;
         var stillMissing = !(mMostRatedCache && mMostRatedCache.length) ||
                            !(mTrendingCache && mTrendingCache.length) ||
@@ -26667,6 +26835,7 @@ function film(id) { return FILM_BY_ID[id]; }
       mNowPlayingCache = [];
       APP.nowPlaying().then(function (arr) {
         mNowPlayingCache = (arr || []).filter(function (m) { return m && m.id && m.poster_path; });
+        saveHomeBaseCache();
         renderMobileHome();
       }).catch(function () { mNowPlayingCache = []; });
     }
@@ -26886,11 +27055,15 @@ function film(id) { return FILM_BY_ID[id]; }
       mHomeRows[sec.id] = sec.items;
       mSectionMeta[sec.id] = sec;
       if (sec.loading && !sec.items.length) {
+        var skels = '';
+        for (var si = 0; si < 7; si++) {
+          skels += '<div class="mcard-skel" aria-hidden="true"><div class="sk-post"></div><div class="sk-l1"></div><div class="sk-l2"></div></div>';
+        }
         return '<div class="msect">' +
           '<div class="msect-hd">' +
             '<div class="msect-title-wrap"><h3>' + mEsc(sec.title) + '</h3></div>' +
           '</div>' +
-          '<p class="msect-loading">큐레이션 작품을 불러오는 중…</p>' +
+          '<div class="mrail-wrap"><div class="mrail">' + skels + '</div></div>' +
         '</div>';
       }
       return '<div class="msect">' +
@@ -26929,6 +27102,7 @@ function film(id) { return FILM_BY_ID[id]; }
     '</div>';
 
     host.innerHTML = out;
+    if (sections.length) scheduleHomePrewarm();
   }
 
   function openMobileSheet(item) {

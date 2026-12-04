@@ -106,7 +106,7 @@ def _safe_float(val, lo=0.0, hi=10.0):
     return round(f, 1) if lo <= f <= hi else None
 
 
-def _fetch_tmdb_en(tmdb_id, tmdb_key):
+def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=4.5):
     """TMDB 영문 메타데이터(영문 제목 · 원제 · 개봉연도 · IMDb ID)를 조회합니다."""
     if not tmdb_id or not tmdb_key:
         return {}
@@ -118,7 +118,7 @@ def _fetch_tmdb_en(tmdb_id, tmdb_key):
     else:
         params["api_key"] = tmdb_key
     try:
-        r = _SESSION.get(url, params=params, headers=headers, timeout=4.5)
+        r = _SESSION.get(url, params=params, headers=headers, timeout=timeout)
         if not r.ok:
             return {}
         d = r.json()
@@ -133,7 +133,7 @@ def _fetch_tmdb_en(tmdb_id, tmdb_key):
         return {}
 
 
-def _fetch_omdb(imdb_id, en_title, year, omdb_key):
+def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=4.5):
     """OMDb API 조회 (IMDb ID 우선, 없으면 영문 제목+연도 폴백)."""
     if not omdb_key:
         return {}
@@ -147,7 +147,7 @@ def _fetch_omdb(imdb_id, en_title, year, omdb_key):
     else:
         return {}
     try:
-        r = _SESSION.get("https://www.omdbapi.com/", params=params, timeout=4.5)
+        r = _SESSION.get("https://www.omdbapi.com/", params=params, timeout=timeout)
         if not r.ok:
             return {}
         d = r.json()
@@ -525,17 +525,17 @@ def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
 
     has_ascii = bool(en and re.search(r"[A-Za-z]", en))
     if has_ascii and re.match(r"^\d{4}$", yr):
-        om = _fetch_omdb("", en, yr, omdb_key)
+        om = _fetch_omdb("", en, yr, omdb_key, timeout=2.4)
 
     if not om and tid and tid.isdigit() and tmdb_key:
-        tm = _fetch_tmdb_en(tid, tmdb_key)
+        tm = _fetch_tmdb_en(tid, tmdb_key, timeout=2.4)
         imdb_id = tm.get("imdb_id") or ""
         if tm.get("en_title"):
             en = tm["en_title"]
         if tm.get("year") and not yr:
             yr = tm["year"]
         if imdb_id or en:
-            om = _fetch_omdb(imdb_id, en, yr, omdb_key)
+            om = _fetch_omdb(imdb_id, en, yr, omdb_key, timeout=2.4)
 
     res = {
         "meta": om.get("meta"),
@@ -586,7 +586,7 @@ def get_critics_batch():
         todo.append((tid, en, yr))
 
     if todo:
-        workers = min(8, len(todo))
+        workers = min(12, len(todo))
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
             futs = {
                 ex.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid
