@@ -1026,6 +1026,17 @@ def _yt_search_api_v3(q, limit=10):
     return out
 
 
+_YT_SESSION = requests.Session()
+try:
+    from requests.adapters import HTTPAdapter as _YTHTTPAdapter
+    _yt_adapter = _YTHTTPAdapter(pool_connections=16, pool_maxsize=24)
+    _YT_SESSION.mount("https://", _yt_adapter)
+    _YT_SESSION.mount("http://", _yt_adapter)
+except Exception:
+    pass
+_YT_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=14)
+
+
 def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", client_id="1", ua=None, limit=10):
     payload = {
         "context": {
@@ -1047,11 +1058,11 @@ def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", cl
         "X-YouTube-Client-Name": str(client_id),
         "X-YouTube-Client-Version": client_ver,
     }
-    r = requests.post(
+    r = _YT_SESSION.post(
         "https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
         json=payload,
         headers=headers,
-        timeout=5,
+        timeout=2.6,
     )
     if not r.ok:
         return []
@@ -1178,11 +1189,11 @@ def _enrich_yt_oembed(items):
 
     def fetch_one(it):
         try:
-            r = requests.get(
+            r = _YT_SESSION.get(
                 "https://www.youtube.com/oembed",
                 params={"url": f"https://www.youtube.com/watch?v={it['id']}", "format": "json"},
                 headers={"User-Agent": _YT_UA},
-                timeout=2.5,
+                timeout=1.6,
             )
             if r.ok:
                 j = r.json()
@@ -1195,9 +1206,8 @@ def _enrich_yt_oembed(items):
         except Exception:
             pass
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(targets))) as pool:
-        futs = [pool.submit(fetch_one, it) for it in targets]
-        concurrent.futures.wait(futs, timeout=3.0)
+    futs = [_YT_POOL.submit(fetch_one, it) for it in targets[:8]]
+    concurrent.futures.wait(futs, timeout=1.8)
 
     # 끝까지 제목이 없는 항목(삭제·비공개 영상 등)은 제외
     return [it for it in items if it.get("title") and not _DURATION_ONLY_RE.match(it["title"])]
@@ -1463,8 +1473,9 @@ def yt_search():
         return _err("검색어를 입력해 주세요")
     want_dbg = request.args.get("debug") == "1"
     now = _now()
-    cached = _YT_CACHE.get(q.lower())
-    if not want_dbg and cached and cached[1] and now - cached[0] < 300:
+    ckey = " ".join(q.lower().split())
+    cached = _YT_CACHE.get(ckey)
+    if not want_dbg and cached and cached[1] and now - cached[0] < 600:
         return jsonify({"ok": True, "items": cached[1], "source": cached[2]})
 
     # 1. 공식 YouTube Data API v3 키가 환경변수에 있으면 최우선으로 사용
@@ -1474,7 +1485,7 @@ def yt_search():
             got = _yt_search_api_v3(q, 10)
             diag.append({"s": "api_v3", "n": len(got)})
             if got:
-                _YT_CACHE[q.lower()] = (now, got, "api_v3")
+                _YT_CACHE[ckey] = (now, got, "api_v3")
                 resp = {"ok": True, "items": got, "source": "api_v3"}
                 if want_dbg:
                     resp["diag"] = diag
@@ -1482,23 +1493,38 @@ def yt_search():
         except Exception as e:
             diag.append({"s": "api_v3", "err": str(e)[:80]})
 
-    # 2. 무료 소스들을 병렬로 동시에 실행해 1~2초 안에 가장 좋은 결과를 고릅니다
+    # 2. 빠른 우선순위 레이스: InnerTube(YouTube 직접 검색) 성공 시 느린 소스 대기 없이 즉시 반환
     providers = [
         ("innertube_web", lambda: _yt_search_innertube(q, "WEB", "2.20250501.00.00", "1", _YT_UA, 10)),
-        ("naver", lambda: _yt_search_naver(q, 10)),
-        ("daum", lambda: _yt_search_daum(q, 10)),
-        ("bing", lambda: _yt_search_bing_videos(q, 10)),
-        ("yahoo", lambda: _yt_search_yahoo(q, 10)),
         ("innertube_android", lambda: _yt_search_innertube(
             q, "ANDROID", "19.29.37", "3",
             "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip", 10)),
+        ("naver", lambda: _yt_search_naver(q, 10)),
+        ("daum", lambda: _yt_search_daum(q, 10)),
+        ("bing", lambda: _yt_search_bing_videos(q, 10)),
         ("tmdb", lambda: _yt_search_tmdb(q, 10)),
     ]
+    tier1 = {"innertube_web", "innertube_android"}
+    tier2 = {"naver", "daum", "bing"}
 
+    futs = {_YT_POOL.submit(fn): name for name, fn in providers}
+    pending = set(futs.keys())
     results_by_name = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(providers)) as pool:
-        futs = {pool.submit(fn): name for name, fn in providers}
-        done, _ = concurrent.futures.wait(futs.keys(), timeout=7.5)
+    items, source = [], ""
+    deadline = time.monotonic() + 3.8
+    fallback_grace_until = None
+
+    while pending:
+        rem = deadline - time.monotonic()
+        if fallback_grace_until is not None:
+            rem = min(rem, fallback_grace_until - time.monotonic())
+        if rem <= 0:
+            break
+        done, pending = concurrent.futures.wait(
+            pending, timeout=rem, return_when=concurrent.futures.FIRST_COMPLETED
+        )
+        if not done:
+            break
         for fut in done:
             name = futs[fut]
             try:
@@ -1508,22 +1534,32 @@ def yt_search():
             except Exception as e:
                 results_by_name[name] = []
                 diag.append({"s": name, "err": str(e)[:80]})
-
-    # 우선순위대로 첫 번째 성공 결과 선택 (일반 유튜브 검색 우선, 모두 막히면 TMDB 영화 예고편·클립)
-    items, source = [], ""
-    for name, _ in providers:
-        got = results_by_name.get(name) or []
-        if got:
-            if name in ("naver", "daum", "bing", "yahoo"):
-                got = _enrich_yt_oembed(got)
-            if got:
-                items, source = got, name
+            if name in tier1 and results_by_name.get(name):
+                items, source = results_by_name[name], name
                 break
+        if items:
+            break
+        tier1_pending = any(futs[f] in tier1 for f in pending)
+        has_t2 = any(results_by_name.get(n) for n in tier2)
+        if has_t2 and not tier1_pending:
+            break
+        if has_t2 and fallback_grace_until is None:
+            fallback_grace_until = time.monotonic() + 0.35
+
+    if not items:
+        for name, _ in providers:
+            got = results_by_name.get(name) or []
+            if got:
+                if name in tier2:
+                    got = _enrich_yt_oembed(got)
+                if got:
+                    items, source = got, name
+                    break
 
     if items:
-        if len(_YT_CACHE) > 200:
+        if len(_YT_CACHE) > 400:
             _YT_CACHE.clear()
-        _YT_CACHE[q.lower()] = (now, items, source)
+        _YT_CACHE[ckey] = (now, items, source)
 
     resp = {"ok": True, "items": items, "source": source}
     if want_dbg:

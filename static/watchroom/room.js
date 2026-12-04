@@ -165,13 +165,13 @@ function setScreenMode(mode) {                     // 'none' | 'video' | 'yt' | 
 }
 function idle(title, sub) {
   const th = (theater && theater.themeKey) || S.theme;
-  if (th === "imax" && title === "온라인 시네마") {
+  if (th === "imax" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "IMAX GT";
     $("idleSub").textContent = "";
-  } else if (th === "chanel" && title === "온라인 시네마") {
+  } else if (th === "chanel" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "CHANEL";
     $("idleSub").textContent = "AND CINEMA";
-  } else if (th === "sphere" && title === "온라인 시네마") {
+  } else if (th === "sphere" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "SPHERE";
     $("idleSub").textContent = "IMMERSIVE DOME CINEMA";
   } else {
@@ -252,7 +252,7 @@ async function applyMedia(media, play) {
   if (!media) {
     S.localFile = null;
     setScreenMode("none");
-    idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
+    idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
     updatePlayerUi();
     syncMkvProbe();
     return;
@@ -1643,7 +1643,7 @@ function paintStyleGrid() {
       if (r.ok) {
         S.theme = key;
         theater && theater.setTheme(key);
-        if (!S.media && !S.localSolo) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
+        if (!S.media && !S.localSolo) idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
         paintStyleGrid();
         toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
       } else {
@@ -2769,7 +2769,7 @@ net.on("settings", (d) => {
     S.theme = d.theme;
     if (theater) theater.setTheme(d.theme);
     const info = THEMES[d.theme];
-    if (!S.media && !S.localSolo) idle("온라인 시네마", canControl() ? "아래 「영상 · 발표」로 영상이나 발표 자료를 열어 주세요" : "방장이 영상이나 발표 자료를 열면 시작돼요");
+    if (!S.media && !S.localSolo) idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
     if (info) toast(`극장 스타일이 「${info.name}」으로 바뀌었어요`);
   } else if (d.control && d.control !== prevControl) {
     toast(d.control === "host" ? "이제 방장만 재생을 조작해요" : "모두가 재생을 조작할 수 있어요");
@@ -2822,8 +2822,8 @@ async function boot() {
   try {
     const r = await fetch(`/api/watch/${code}`);
     info = await r.json();
-    if (!r.ok) { $("entryTitle").textContent = "방을 찾을 수 없어요"; $("entryErr").textContent = info.error || "이미 닫힌 방일 수 있어요"; return; }
-  } catch (e) { $("entryTitle").textContent = "서버에 연결하지 못했어요"; $("entryErr").textContent = "잠시 뒤에 다시 시도해 주세요"; return; }
+    if (!r.ok) { $("entry").classList.remove("is-loading"); $("entryTitle").textContent = "상영관을 찾을 수 없습니다"; $("entryErr").textContent = info.error || "이미 닫힌 방일 수 있습니다"; return; }
+  } catch (e) { $("entry").classList.remove("is-loading"); $("entryTitle").textContent = "서버에 연결할 수 없습니다"; $("entryErr").textContent = "잠시 후 다시 시도해 주세요"; return; }
 
   try {
     theater = new Theater({
@@ -2831,25 +2831,27 @@ async function boot() {
     });
   } catch (e) {
     console.error("Theater init error:", e);
-    $("entryTitle").textContent = "3D 상영관을 열지 못했어요";
+    $("entry").classList.remove("is-loading");
+    $("entryTitle").textContent = "3D 상영관을 초기화하지 못했습니다";
     $("entryErr").textContent = (e && e.message) || "WebGL 그래픽 초기화 오류입니다. 새로고침해 주세요.";
     return;
   }
   const q = store.get("wr_q", null);
   if (q) theater.setQuality(q);
   S.theme = info.theme || "classic";
-  idle("온라인 시네마", "곧 상영이 시작돼요");
+  idle("상영 대기 중", "영상을 선택하면 상영이 시작됩니다");
   theater.setMe(0, 26.6, 0);
   theater.setLightLevel(S.lightLevel);
   theater.start();
   window.__theater = theater;
 
+  $("entry").classList.remove("is-loading");
   $("entryTitle").textContent = info.title;
   if (info.schedule && !info.schedule.started && info.schedule.start_at > Date.now() / 1000) {
     const clk = fmtClock(info.schedule.start_at);
     $("entryInfo").textContent = `예약 상영회 · ${clk} 시작 (라운지에서 LP 대기) · 현재 ${info.count}/${info.max}명`;
   } else {
-    $("entryInfo").textContent = `지금 ${info.count}명 · 최대 ${info.max}명`;
+    $("entryInfo").textContent = `${info.count} / ${info.max}석`;
   }
   $("entryForm").hidden = false;
   let nm = store.get("wr_name", "");
@@ -2973,4 +2975,86 @@ window.__dbg = { vp, yp, lp, live, engine, net };
   window.addEventListener("blur", drop, { passive: true });
   document.addEventListener("visibilitychange", drop, { passive: true });
 })();
+
+/* ── Framer 스타일 커스텀 드롭다운 (상영관 내부 select 자동 적용) ── */
+(function initRoomFramerSelects() {
+  const closeAll = (except) => {
+    document.querySelectorAll(".fr-dd.open").forEach((el) => {
+      if (el === except) return;
+      el.classList.remove("open");
+      const b = el.querySelector(".fr-dd-btn");
+      if (b) b.setAttribute("aria-expanded", "false");
+    });
+  };
+  document.addEventListener("click", (e) => {
+    const inside = e.target && e.target.closest && e.target.closest(".fr-dd");
+    closeAll(inside || null);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(null); });
+
+  const enhance = (sel) => {
+    if (!sel || sel.dataset.frDone) return;
+    sel.dataset.frDone = "1";
+    sel.classList.add("fr-native");
+    const wrap = document.createElement("div");
+    wrap.className = "fr-dd" + (sel.closest("#player") ? " is-up" : "");
+    wrap.hidden = sel.hidden;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fr-dd-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<span class="fr-dd-lbl"></span><svg class="fr-dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    const menu = document.createElement("div");
+    menu.className = "fr-dd-menu";
+    menu.setAttribute("role", "listbox");
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+
+    const render = () => {
+      wrap.hidden = sel.hidden;
+      btn.disabled = sel.disabled;
+      const opts = Array.from(sel.options);
+      const cur = opts[sel.selectedIndex] || opts[0];
+      btn.querySelector(".fr-dd-lbl").textContent = cur ? cur.textContent : "";
+      menu.innerHTML = "";
+      opts.forEach((o, idx) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "fr-dd-opt";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", idx === sel.selectedIndex ? "true" : "false");
+        item.textContent = o.textContent;
+        item.onclick = (ev) => {
+          ev.stopPropagation();
+          sel.selectedIndex = idx;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          render();
+          closeAll(null);
+        };
+        menu.appendChild(item);
+      });
+    };
+
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (btn.disabled) return;
+      const wasOpen = wrap.classList.contains("open");
+      closeAll(null);
+      if (!wasOpen) {
+        render();
+        wrap.classList.add("open");
+        btn.setAttribute("aria-expanded", "true");
+      }
+    };
+    sel.addEventListener("change", render);
+    new MutationObserver(render).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "disabled"] });
+    render();
+  };
+
+  document.querySelectorAll("select").forEach(enhance);
+})();
+
 boot();

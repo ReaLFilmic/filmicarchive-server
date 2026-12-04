@@ -26,9 +26,11 @@
   <video id="live" playsinline autoplay></video>
   <div id="pres"></div>
   <div id="idle">
-    <div class="mark">FILM ARCHIVE</div>
-    <div class="big" id="idleTitle">온라인 시네마</div>
-    <div class="sm" id="idleSub">곧 상영이 시작돼요</div>
+    <div class="idle-frame" aria-hidden="true"></div>
+    <div class="mark">PROJECTION STANDBY</div>
+    <div class="big" id="idleTitle">상영 대기 중</div>
+    <div class="idle-rule" aria-hidden="true"></div>
+    <div class="sm" id="idleSub">영상을 선택하면 상영이 시작됩니다</div>
   </div>
 </div>
 
@@ -532,18 +534,25 @@
 </dialog>
 
 <!-- 입장 -->
-<div id="entry">
-  <div class="card">
-    <div class="mark">온라인 시네마</div>
-    <h1 id="entryTitle">입장 중…</h1>
-    <p id="entryInfo" class="sub"></p>
+<div id="entry" class="is-loading">
+  <div class="entry-load" id="entryLoad" aria-live="polite">
+    <div class="entry-bar"><i></i></div>
+    <span class="entry-load-txt" id="entryLoadTxt">상영관 연결 중</span>
+  </div>
+  <div class="card" id="entryCard">
+    <div class="entry-meta">
+      <span class="mark">CHECK-IN</span>
+      <span id="entryInfo" class="sub"></span>
+    </div>
+    <h1 id="entryTitle"></h1>
     <div id="entryForm" hidden>
-      <label>이름<input id="nameIn" maxlength="16" placeholder="영화관에서 쓸 이름" autocomplete="off"></label>
+      <label class="entry-fld"><span>이름</span><input id="nameIn" maxlength="16" placeholder="상영관에서 표시할 이름" autocomplete="off"></label>
+      <div class="swatch-lbl">좌석 아바타 색상</div>
       <div class="swatches" id="swatches" role="radiogroup" aria-label="옷 색"></div>
-      <button id="enterBtn" class="chip gold wide">입장하기</button>
+      <button id="enterBtn" class="entry-go">상영관 입장</button>
     </div>
     <p id="entryErr" class="err"></p>
-    <a href="/#together" class="sub back">← 방 목록으로</a>
+    <a href="/#together" class="sub back">← 상영관 목록</a>
   </div>
 </div>
 
