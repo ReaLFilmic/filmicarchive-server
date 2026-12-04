@@ -611,5 +611,5 @@ button, .ib, .chip, .fm-btn, .style-btn, .au-preset-btn, #reacts button, .yt-ite
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 dialog[open], #notice:not([hidden]) .card {
-  animation: wrDlgPop .26s cubic-bezier(.22,1,.36,1);
+  animation: wrDlgPop .26s cubic-bezier(.22,1,.36,1) both;
 }

@@ -1409,13 +1409,13 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     from{opacity:0;transform:translateY(-6px) scale(.93)}
     to{opacity:1;transform:translateY(0) scale(1)}
   }
-  .mover.anim-in{animation:iosFadeIn .2s ease-out}
+  .mover.anim-in{animation:iosFadeIn .22s ease-out both}
   .mover.anim-in .md-shell,
   .mover.anim-in .ms-shell{
-    animation:iosModalPop .3s cubic-bezier(.22,1,.36,1);
+    animation:iosModalPop .28s cubic-bezier(.22,1,.36,1) both;
   }
   @media (max-width:760px){
-    .mover.anim-in{animation:iosSheetUp .28s cubic-bezier(.22,1,.36,1)}
+    .mover.anim-in{animation:iosSheetUp .26s cubic-bezier(.22,1,.36,1) both}
     .mover.anim-in .md-shell,
     .mover.anim-in .ms-shell{animation:none}
   }
@@ -25307,16 +25307,15 @@ function film(id) { return FILM_BY_ID[id]; }
         ? '<button type="button" class="msect-morebtn" id="mSectMoreBtn">' +
             (sec.loading ? "불러오는 중…" : "더 보기") + '</button>'
         : "";
-      sv.innerHTML =
-        '<div class="ms-shell">' +
+      var msShell = ensureShell(sv, "ms-shell");
+      msShell.innerHTML =
           '<div class="mover-hd">' +
             '<button type="button" class="mover-back" id="mSectBack" aria-label="뒤로">←</button>' +
             '<h2>' + mEsc(sec.title) + '</h2>' +
             '<span class="mover-cnt">' + sec.items.length + '편</span>' +
           '</div>' +
           '<div class="msect-grid">' + cards + '</div>' +
-          moreHtml +
-        '</div>';
+          moreHtml;
 
       var bk = document.getElementById("mSectBack");
       if (bk) bk.onclick = function () { sv.hidden = true; mActiveSect = null; };
@@ -25372,10 +25371,11 @@ function film(id) { return FILM_BY_ID[id]; }
       };
       var sv = document.getElementById("msectview");
       if (!sv) return;
+      var wasOpen = !sv.hidden;
       sv.hidden = false;
       sv.scrollTop = 0;
       renderMobileSectionView();
-      triggerOverlayAnim(sv);
+      if (!wasOpen) triggerOverlayAnim(sv);
     }
 
     var msectview = document.getElementById("msectview");
@@ -25391,6 +25391,7 @@ function film(id) { return FILM_BY_ID[id]; }
     function openPersonFilmo(pid, role, name, fromTmdbId, prevItem) {
       var dv = document.getElementById("mdetail");
       if (!dv) return;
+      var wasOpen = !dv.hidden;
       var seq = ++mDetailSeq;
       dv.hidden = false;
       dv.scrollTop = 0;
@@ -25417,8 +25418,8 @@ function film(id) { return FILM_BY_ID[id]; }
                 }).join("") + '</div>'
               : '<p class="md-ov" style="color:#8e8e98">표시할 필모그래피가 없습니다.</p>');
 
-        dv.innerHTML =
-          '<div class="md-shell">' +
+        var mdShell = ensureShell(dv, "md-shell");
+        mdShell.innerHTML =
             '<div class="mover-hd">' +
               '<button type="button" class="mover-back" id="mFilmoBack" aria-label="뒤로">←</button>' +
               '<h2>' + mEsc(titleTxt) + ' 필모그래피</h2>' +
@@ -25433,8 +25434,7 @@ function film(id) { return FILM_BY_ID[id]; }
                 '</div>' +
               '</div>' +
               bodyHtml +
-            '</div>' +
-          '</div>';
+            '</div>';
 
         var bk = document.getElementById("mFilmoBack");
         if (bk) bk.onclick = function () {
@@ -25456,7 +25456,7 @@ function film(id) { return FILM_BY_ID[id]; }
       }
 
       renderFilmo(null, true);
-      triggerOverlayAnim(dv);
+      if (!wasOpen) triggerOverlayAnim(dv);
       if (typeof APP.personCredits === "function") {
         APP.personCredits(pid || 0, role, name, fromTmdbId || 0).then(function (data) {
           renderFilmo(data, false);
@@ -25471,6 +25471,7 @@ function film(id) { return FILM_BY_ID[id]; }
     function openMobileDetail(item) {
       var dv = document.getElementById("mdetail");
       if (!dv || !item) return;
+      var wasOpen = !dv.hidden;
       var seq = ++mDetailSeq;
       dv.hidden = false;
       dv.scrollTop = 0;
@@ -25748,8 +25749,8 @@ function film(id) { return FILM_BY_ID[id]; }
         var spVal = cmtSpoilerDraft !== null ? cmtSpoilerDraft : !!rec.spoiler;
         var needNickHint = !!(APP.me && APP.me.logged_in && !APP.me.nickname);
 
-        dv.innerHTML =
-          '<div class="md-shell">' +
+        var mdShell = ensureShell(dv, "md-shell");
+        mdShell.innerHTML =
           '<div class="mover-hd">' +
             '<button type="button" class="mover-back" id="mDetailBack" aria-label="뒤로">←</button>' +
             '<h2>' + mEsc(title) + '</h2>' +
@@ -25792,7 +25793,6 @@ function film(id) { return FILM_BY_ID[id]; }
               (needNickHint ? '<p class="md-cmt-hint">닉네임을 설정하면 다른 이용자 코멘트 목록에도 함께 공개됩니다.</p>' : '') +
             '</div>' +
             userCmtsHtml +
-          '</div>' +
           '</div>';
 
         var bk = document.getElementById("mDetailBack");
@@ -26031,7 +26031,7 @@ function film(id) { return FILM_BY_ID[id]; }
       }
 
       paint(null);
-      triggerOverlayAnim(dv);
+      if (!wasOpen) triggerOverlayAnim(dv);
       var initIid = (libFilm && libFilm.imdbId) || (libFilm && APP.media[libFilm.id] && APP.media[libFilm.id].imdbId) || null;
       var initHint = { en: (libFilm && libFilm.en) || "", year: (libFilm && libFilm.year) || item.year || "" };
       if (initIid) loadCritOnce(initIid, initHint);
@@ -26465,17 +26465,39 @@ function film(id) { return FILM_BY_ID[id]; }
     }
   });
 
+  function ensureShell(container, cls) {
+    var sh = container.querySelector(":scope > ." + cls);
+    if (!sh) {
+      container.innerHTML = "";
+      sh = document.createElement("div");
+      sh.className = cls;
+      container.appendChild(sh);
+    }
+    return sh;
+  }
+
   function triggerOverlayAnim(el) {
     if (!el) return;
+    if (el._animTimer) { clearTimeout(el._animTimer); el._animTimer = null; }
+    if (el._animDone) { el.removeEventListener("animationend", el._animDone); el._animDone = null; }
     el.classList.remove("anim-in");
     void el.offsetWidth;
     el.classList.add("anim-in");
-    el.addEventListener("animationend", function done(ev) {
-      if (ev.target === el || (ev.target.classList && (ev.target.classList.contains("md-shell") || ev.target.classList.contains("ms-shell")))) {
-        el.classList.remove("anim-in");
-        el.removeEventListener("animationend", done);
+    var isMob = window.innerWidth <= 760;
+    var finish = function () {
+      if (el._animTimer) { clearTimeout(el._animTimer); el._animTimer = null; }
+      if (el._animDone) { el.removeEventListener("animationend", el._animDone); el._animDone = null; }
+      el.classList.remove("anim-in");
+    };
+    el._animDone = function (ev) {
+      if (isMob) {
+        if (ev.target === el) finish();
+      } else {
+        if (ev.target && ev.target.classList && (ev.target.classList.contains("md-shell") || ev.target.classList.contains("ms-shell"))) finish();
       }
-    });
+    };
+    el.addEventListener("animationend", el._animDone);
+    el._animTimer = setTimeout(finish, 360);
   }
 
   (function bindApplePress() {
