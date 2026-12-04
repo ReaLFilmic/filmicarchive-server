@@ -1453,6 +1453,54 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .msheet-wrap,.msheet-wrap .msheet,.authwrap,.authwrap .authbox,.acctmenu{animation:none !important}
   }
 
+  /* ── 홈 큐레이션 로테이션 바 & 섹션 배지 ── */
+  .mhome-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:0 16px 14px;
+  }
+  .mhome-bar-lbl{
+    font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--m-mut,#7d7d88);
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .mhome-shuffle{
+    display:inline-flex;align-items:center;gap:6px;
+    height:32px;padding:0 13px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+    color:var(--m-ink,#F5F5F7);font-family:var(--sans);font-size:12px;font-weight:700;
+    letter-spacing:-.01em;
+  }
+  .mhome-shuffle:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26)}
+  .mhome-shuffle svg{width:13px;height:13px;display:block;flex:none;transition:transform .45s cubic-bezier(.22,1,.36,1)}
+  .mhome-shuffle.spinning svg{transform:rotate(360deg)}
+  html[data-mode="light"] .mhome-shuffle{
+    border-color:#dcdce2;background:#f4f4f7;color:#141418;
+  }
+  html[data-mode="light"] .mhome-shuffle:hover{background:#e9e9ef;border-color:#c6c6d0}
+
+  .msect-title-wrap{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+  .msect-title-wrap h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .msect-tag{
+    flex:none;font-size:10.5px;font-weight:700;letter-spacing:.01em;
+    padding:3px 8px;border-radius:999px;line-height:1.1;
+    background:rgba(255,255,255,.08);color:#c2c2cc;border:1px solid rgba(255,255,255,.10);
+  }
+  .msect-tag.award{background:rgba(218,170,72,.15);color:#f0ca75;border-color:rgba(218,170,72,.30)}
+  .msect-tag.cine{background:rgba(167,139,250,.14);color:#d2c2ff;border-color:rgba(167,139,250,.28)}
+  .msect-tag.pers{background:rgba(255,77,125,.14);color:#ff89a9;border-color:rgba(255,77,125,.28)}
+  html[data-mode="light"] .msect-tag{background:#f0f0f4;color:#555562;border-color:#e2e2e8}
+  html[data-mode="light"] .msect-tag.award{background:#fcf5e4;color:#8a6210;border-color:#ead6a4}
+  html[data-mode="light"] .msect-tag.cine{background:#f3efff;color:#5b3ba8;border-color:#dcd0fb}
+  html[data-mode="light"] .msect-tag.pers{background:#fff0f4;color:#c22452;border-color:#f9cdd9}
+
+  .msect-loading{
+    padding:14px 16px;font-size:12.5px;color:#8e8e98;
+  }
+  @media (min-width:761px){
+    .mhome-bar{padding:0 0 18px}
+    .mhome-bar-lbl{color:var(--h-mut,#7d7d88);font-size:12.5px}
+    .msect-loading{padding:14px 2px}
+  }
+
 </style>
 </head>
 <body>
@@ -23209,8 +23257,11 @@ function film(id) { return FILM_BY_ID[id]; }
     /* 연대별로 골고루 뽑을 때 씁니다. */
     if (o.from) q += "&primary_release_date.gte=" + o.from;
     if (o.to)   q += "&primary_release_date.lte=" + o.to;
-    /* 장르로 잘라 뽑으면 같은 상위권만 나오는 걸 흩뜨릴 수 있습니다. */
+    /* 장르 · 상영시간 조건으로 테마별 탐험 섹션을 만듭니다. */
     if (o.genre) q += "&with_genres=" + o.genre;
+    if (o.withoutGenres) q += "&without_genres=" + o.withoutGenres;
+    if (o.maxRuntime) q += "&with_runtime.lte=" + o.maxRuntime;
+    if (o.minRuntime) q += "&with_runtime.gte=" + o.minRuntime;
     return retry(function () {
       return tmdb("/discover/movie", auth(key), q);
     }, 2).then(function (r) { return r.results || []; });
@@ -25475,8 +25526,545 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
-  var mMostRatedCache = null, mTrendingCache = null, mKoCache = null, mTopRatedCache = null, mPredCache = null;
+  var mMostRatedCache = null, mTrendingCache = null, mKoCache = null, mTopRatedCache = null, mPredCache = null, mNowPlayingCache = null;
   var mHomeLoading = false, mHomeRetry = 0, mPredKey = "";
+  var mHomeSlotCache = {};       // dynamic deckId -> raw TMDB movie array
+  var mHomeSlotLoading = {};     // deckId -> true while fetching
+  var mHomeCuratedCache = {};    // deckId -> resolved movie array
+  var mHomeCuratedLoading = {};  // deckId -> true while resolving
+  var mHomeLikeCache = {};       // seedTmdbId -> similar movies array
+  var mHomeLikeLoading = {};     // seedTmdbId -> true
+  var mColPostersMap = null;     // /api/collection-posters 캐시
+  var mColPostersProm = null;
+  var mHomeShuffling = false;
+
+  /* ── 홈 큐레이션 4대 로테이션 덱 정의 ── */
+  var HOME_FESTIVAL_DECKS = [
+    {
+      id: "fest_cannes", title: "칸 영화제 황금종려상 수상작", tag: "영화제", tagCls: "award",
+      list: [
+        [2025, "그저 사고였을 뿐", "It Was Just an Accident"],
+        [2024, "아노라", "Anora"],
+        [2023, "추락의 해부", "Anatomie d'une chute"],
+        [2022, "슬픔의 삼각형", "Triangle of Sadness"],
+        [2021, "티탄", "Titane"],
+        [2019, "기생충", "Parasite", 496243],
+        [2018, "어느 가족", "Shoplifters"],
+        [2017, "더 스퀘어", "The Square"],
+        [2016, "나, 다니엘 블레이크", "I, Daniel Blake"],
+        [2014, "윈터 슬립", "Winter Sleep"],
+        [2013, "가장 따뜻한 색, 블루", "Blue Is the Warmest Color"],
+        [2012, "아무르", "Amour"],
+        [2011, "트리 오브 라이프", "The Tree of Life"],
+        [2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives"],
+        [2009, "하얀 리본", "The White Ribbon"],
+        [2007, "4개월, 3주… 그리고 2일", "4 Months, 3 Weeks and 2 Days"],
+        [2002, "피아니스트", "The Pianist"],
+        [2000, "어둠 속의 댄서", "Dancer in the Dark"]
+      ]
+    },
+    {
+      id: "fest_bluedragon", title: "최근 청룡영화상 최우수작품상 · 화제작", tag: "청룡영화상", tagCls: "award",
+      list: [
+        [2025, "어쩔수가없다", "No Other Choice"],
+        [2024, "하얼빈", "Harbin"],
+        [2024, "파묘", "Exhuma"],
+        [2023, "서울의 봄", "12.12: The Day"],
+        [2023, "밀수", "Smugglers"],
+        [2023, "콘크리트 유토피아", "Concrete Utopia"],
+        [2022, "헤어질 결심", "Decision to Leave"],
+        [2022, "올빼미", "The Night Owl"],
+        [2021, "모가디슈", "Escape from Mogadishu"],
+        [2021, "자산어보", "The Book of Fish"],
+        [2020, "남산의 부장들", "The Man Standing Next"],
+        [2019, "기생충", "Parasite", 496243],
+        [2017, "1987", "1987: When the Day Comes"],
+        [2017, "택시운전사", "A Taxi Driver"],
+        [2015, "내부자들", "Inside Men"],
+        [2015, "암살", "Assassination"],
+        [2013, "변호인", "The Attorney"],
+        [2012, "피에타", "Pieta", 123377]
+      ]
+    },
+    {
+      id: "fest_oscar", title: "아카데미 작품상 수상작", tag: "아카데미", tagCls: "award",
+      list: [
+        [2024, "아노라", "Anora"],
+        [2023, "오펜하이머", "Oppenheimer"],
+        [2022, "에브리씽 에브리웨어 올 앳 원스", "Everything Everywhere All at Once"],
+        [2021, "코다", "CODA"],
+        [2020, "노매드랜드", "Nomadland"],
+        [2019, "기생충", "Parasite", 496243],
+        [2018, "그린 북", "Green Book"],
+        [2017, "셰이프 오브 워터", "The Shape of Water"],
+        [2016, "문라이트", "Moonlight"],
+        [2015, "스포트라이트", "Spotlight"],
+        [2014, "버드맨", "Birdman"],
+        [2013, "노예 12년", "12 Years a Slave"],
+        [2012, "아르고", "Argo"],
+        [2011, "아티스트", "The Artist"],
+        [2010, "킹스 스피치", "The King's Speech"],
+        [2007, "노인을 위한 나라는 없다", "No Country for Old Men"],
+        [2006, "디파티드", "The Departed"],
+        [2003, "반지의 제왕: 왕의 귀환", "The Lord of the Rings: The Return of the King"]
+      ]
+    },
+    {
+      id: "fest_venice", title: "베니스 영화제 황금사자상 수상작", tag: "베니스", tagCls: "award",
+      list: [
+        [2025, "파더 마더 시스터 브라더", "Father Mother Sister Brother"],
+        [2024, "룸 넥스트 도어", "The Room Next Door"],
+        [2023, "가여운 것들", "Poor Things"],
+        [2021, "레벤느망", "Happening"],
+        [2020, "노매드랜드", "Nomadland"],
+        [2019, "조커", "Joker"],
+        [2018, "로마", "Roma"],
+        [2017, "셰이프 오브 워터", "The Shape of Water"],
+        [2014, "비둘기, 가지에 앉아 존재를 성찰하다", "A Pigeon Sat on a Branch Reflecting on Existence"],
+        [2012, "피에타", "Pieta", 123377],
+        [2011, "파우스트", "Faust"],
+        [2010, "썸웨어", "Somewhere"],
+        [2008, "레슬러", "The Wrestler"],
+        [2007, "색, 계", "Lust, Caution"],
+        [2006, "스틸 라이프", "Still Life"],
+        [2005, "브로크백 마운틴", "Brokeback Mountain"],
+        [2003, "리턴", "The Return"]
+      ]
+    },
+    {
+      id: "fest_berlin", title: "베를린 영화제 황금곰상 수상작", tag: "베를린", tagCls: "award",
+      list: [
+        [2025, "드림스", "Dreams"],
+        [2024, "다호메이", "Dahomey"],
+        [2023, "파리 아다망에서 만난 사람들", "On the Adamant"],
+        [2022, "알카라스의 여름", "Alcarràs"],
+        [2021, "배드 럭 뱅잉", "Bad Luck Banging or Loony Porn"],
+        [2020, "사탄은 없다", "There Is No Evil"],
+        [2019, "시너님", "Synonyms"],
+        [2017, "우리는 같은 꿈을 꾼다", "On Body and Soul"],
+        [2016, "화염의 바다", "Fire at Sea"],
+        [2015, "택시", "Taxi"],
+        [2014, "백일염화", "Black Coal, Thin Ice"],
+        [2011, "씨민과 나데르의 별거", "A Separation"],
+        [2008, "엘리트 부대", "Elite Squad"],
+        [2004, "미치고 싶을 때", "Head-On"],
+        [2001, "센과 치히로의 행방불명", "Spirited Away"],
+        [1999, "매그놀리아", "Magnolia"]
+      ]
+    },
+    {
+      id: "fest_baeksang", title: "백상예술대상 영화 부문 대상 · 작품상", tag: "백상예술대상", tagCls: "award",
+      list: [
+        [2024, "하얼빈", "Harbin"],
+        [2024, "파묘", "Exhuma"],
+        [2023, "서울의 봄", "12.12: The Day"],
+        [2022, "헤어질 결심", "Decision to Leave"],
+        [2022, "올빼미", "The Night Owl"],
+        [2021, "모가디슈", "Escape from Mogadishu"],
+        [2021, "자산어보", "The Book of Fish"],
+        [2020, "소리도 없이", "Voice of Silence"],
+        [2019, "기생충", "Parasite", 496243],
+        [2018, "공작", "The Spy Gone North"],
+        [2018, "증인", "Innocent Witness"],
+        [2017, "1987", "1987: When the Day Comes"],
+        [2017, "남한산성", "The Fortress"],
+        [2016, "아가씨", "The Handmaiden"],
+        [2016, "곡성", "The Wailing"],
+        [2016, "동주", "DongJu: The Portrait of a Poet"],
+        [2015, "암살", "Assassination"]
+      ]
+    }
+  ];
+
+  var HOME_CINEPHILE_DECKS = [
+    {
+      id: "cine_leedongjin", title: "이동진 평론가의 만점작", tag: "평론가", tagCls: "cine",
+      list: [
+        [2022, "헤어질 결심", "Decision to Leave"],
+        [2021, "드라이브 마이 카", "Drive My Car"],
+        [2019, "기생충", "Parasite", 496243],
+        [2019, "타오르는 여인의 초상", "Portrait of a Lady on Fire"],
+        [2018, "버닝", "Burning"],
+        [2017, "팬텀 스레드", "Phantom Thread"],
+        [2014, "보이후드", "Boyhood"],
+        [2012, "마스터", "The Master"],
+        [2007, "데어 윌 비 블러드", "There Will Be Blood"],
+        [2007, "노인을 위한 나라는 없다", "No Country for Old Men"],
+        [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind"],
+        [2003, "살인의 추억", "Memories of Murder"],
+        [2001, "멀홀랜드 드라이브", "Mulholland Drive"],
+        [2000, "화양연화", "In the Mood for Love"],
+        [1994, "중경삼림", "Chungking Express"],
+        [1994, "쇼생크 탈출", "The Shawshank Redemption"],
+        [1991, "베로니카의 이중생활", "The Double Life of Veronique"],
+        [1990, "클로즈 업", "Close-Up"]
+      ]
+    },
+    {
+      id: "cine_a24", title: "A24 시그니처 컬렉션", tag: "스튜디오", tagCls: "cine",
+      list: [
+        [2023, "존 오브 인터레스트", "The Zone of Interest"],
+        [2023, "패스트 라이브즈", "Past Lives"],
+        [2024, "시빌 워: 분열의 시대", "Civil War"],
+        [2022, "애프터썬", "Aftersun"],
+        [2022, "에브리씽 에브리웨어 올 앳 원스", "Everything Everywhere All at Once"],
+        [2021, "그린 나이트", "The Green Knight"],
+        [2020, "미나리", "Minari"],
+        [2019, "미드소마", "Midsommar"],
+        [2019, "언컷 젬스", "Uncut Gems"],
+        [2019, "라이트하우스", "The Lighthouse"],
+        [2018, "유전", "Hereditary"],
+        [2017, "플로리다 프로젝트", "The Florida Project"],
+        [2017, "레이디 버드", "Lady Bird"],
+        [2017, "고스트 스토리", "A Ghost Story"],
+        [2016, "문라이트", "Moonlight"],
+        [2015, "더 랍스터", "The Lobster"],
+        [2014, "엑스 마키나", "Ex Machina"]
+      ]
+    },
+    {
+      id: "cine_slow", title: "모더니즘 · 슬로우 시네마 거장전", tag: "아트하우스", tagCls: "cine",
+      list: [
+        [1979, "잠입자", "Stalker"],
+        [1975, "거울", "Mirror"],
+        [1972, "솔라리스", "Solaris"],
+        [1994, "사탄탱고", "Satantango"],
+        [2011, "토리노의 말", "The Turin Horse"],
+        [2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives"],
+        [2004, "열대병", "Tropical Malady"],
+        [2018, "콜드 워", "Cold War"],
+        [2013, "이다", "Ida"],
+        [1968, "휴일", "A Day Off"],
+        [2000, "하나 그리고 둘", "Yi Yi"],
+        [1991, "고령가 소년 살인사건", "A Brighter Summer Day"],
+        [1984, "파리, 텍사스", "Paris, Texas"],
+        [1987, "베를린 천사의 시", "Wings of Desire"],
+        [1953, "동경 이야기", "Tokyo Story"],
+        [1975, "잔느 딜망", "Jeanne Dielman"],
+        [2012, "아무르", "Amour"]
+      ]
+    },
+    {
+      id: "cine_bw", title: "명암의 미학, 흑백 영화 걸작선", tag: "흑백 시네마", tagCls: "cine",
+      list: [
+        [2018, "로마", "Roma"],
+        [2018, "콜드 워", "Cold War"],
+        [2013, "이다", "Ida"],
+        [2019, "라이트하우스", "The Lighthouse"],
+        [2021, "자산어보", "The Book of Fish"],
+        [2012, "프란시스 하", "Frances Ha"],
+        [1995, "증오", "La Haine"],
+        [1993, "쉰들러 리스트", "Schindler's List"],
+        [1980, "분노의 주먹", "Raging Bull"],
+        [1966, "페르소나", "Persona"],
+        [1963, "8과 1/2", "8½"],
+        [1960, "사이코", "Psycho"],
+        [1957, "12명의 성난 사람들", "12 Angry Men"],
+        [1957, "제7의 봉인", "The Seventh Seal"],
+        [1954, "7인의 사무라이", "Seven Samurai"],
+        [1950, "선셋 대로", "Sunset Boulevard"],
+        [1941, "시민 케인", "Citizen Kane"]
+      ]
+    },
+    {
+      id: "cine_jeong", title: "정성일의 시네필 안내서", tag: "시네필", tagCls: "cine",
+      list: [
+        [1941, "시민 케인", "Citizen Kane"],
+        [1958, "현기증", "Vertigo"],
+        [1953, "동경 이야기", "Tokyo Story"],
+        [1959, "400번의 구타", "The 400 Blows"],
+        [1960, "네 멋대로 해라", "Breathless"],
+        [1963, "8과 1/2", "8½"],
+        [1966, "페르소나", "Persona"],
+        [1976, "택시 드라이버", "Taxi Driver"],
+        [1979, "지옥의 묵시록", "Apocalypse Now"],
+        [1984, "파리, 텍사스", "Paris, Texas"],
+        [1989, "비정성시", "A City of Sadness"],
+        [1991, "고령가 소년 살인사건", "A Brighter Summer Day"],
+        [2000, "화양연화", "In the Mood for Love"],
+        [2001, "멀홀랜드 드라이브", "Mulholland Drive"],
+        [2002, "오아시스", "Oasis"],
+        [2003, "살인의 추억", "Memories of Murder"]
+      ]
+    },
+    {
+      id: "cine_21c", title: "21세기 시네마 걸작선", tag: "명작 큐레이션", tagCls: "cine",
+      list: [
+        [2001, "멀홀랜드 드라이브", "Mulholland Drive"],
+        [2000, "화양연화", "In the Mood for Love"],
+        [2007, "데어 윌 비 블러드", "There Will Be Blood"],
+        [2001, "센과 치히로의 행방불명", "Spirited Away"],
+        [2000, "하나 그리고 둘", "Yi Yi"],
+        [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind"],
+        [2007, "조디악", "Zodiac"],
+        [2006, "칠드런 오브 맨", "Children of Men"],
+        [2011, "트리 오브 라이프", "The Tree of Life"],
+        [2011, "씨민과 나데르의 별거", "A Separation"],
+        [2014, "보이후드", "Boyhood"],
+        [2015, "매드 맥스: 분노의 도로", "Mad Max: Fury Road"],
+        [2016, "문라이트", "Moonlight"],
+        [2019, "타오르는 여인의 초상", "Portrait of a Lady on Fire"],
+        [2019, "기생충", "Parasite", 496243],
+        [2022, "애프터썬", "Aftersun"],
+        [2023, "존 오브 인터레스트", "The Zone of Interest"]
+      ]
+    }
+  ];
+
+  var HOME_EXPLORE_DECKS = [
+    { id: "exp_ko2000", title: "2000년대 한국영화 황금기", tag: "시대 탐험", opts: { lang: "ko", from: "2000-01-01", to: "2009-12-31", sort: "vote_average.desc", minVotes: 120 }, maxPage: 2 },
+    { id: "exp_hk90", title: "1990년대 홍콩 시네마", tag: "국가 · 시대", opts: { lang: "cn", from: "1986-01-01", to: "2004-12-31", sort: "vote_average.desc", minVotes: 120 }, maxPage: 2 },
+    { id: "exp_french", title: "프랑스 시네마 명작선", tag: "유럽 영화", opts: { lang: "fr", sort: "vote_average.desc", minVotes: 300 }, maxPage: 3 },
+    { id: "exp_japan", title: "일본 시네마 · 애니메이션 명작", tag: "아시아", opts: { lang: "ja", sort: "vote_average.desc", minVotes: 450 }, maxPage: 3 },
+    { id: "exp_italy", title: "이탈리아 시네마 클래식 · 모던", tag: "유럽 영화", opts: { lang: "it", sort: "vote_average.desc", minVotes: 200 }, maxPage: 2 },
+    { id: "exp_thriller", title: "숨 막히는 심리 스릴러 · 미스터리", tag: "장르 탐험", opts: { genre: "53,9648", sort: "vote_average.desc", minVotes: 700 }, maxPage: 3 },
+    { id: "exp_sf", title: "상상력을 자극하는 SF 걸작", tag: "장르 탐험", opts: { genre: "878", sort: "vote_average.desc", minVotes: 900 }, maxPage: 3 },
+    { id: "exp_noir", title: "긴장감 넘치는 범죄 · 누아르", tag: "장르 탐험", opts: { genre: "80", sort: "vote_average.desc", minVotes: 900 }, maxPage: 3 },
+    { id: "exp_horror", title: "심야에 만나는 호러 · 오컬트", tag: "장르 탐험", opts: { genre: "27", sort: "vote_average.desc", minVotes: 500 }, maxPage: 3 },
+    { id: "exp_7080", title: "1970~80년대 시대의 걸작들", tag: "클래식", opts: { from: "1970-01-01", to: "1989-12-31", sort: "vote_average.desc", minVotes: 600 }, maxPage: 3 },
+    { id: "exp_90s", title: "1990년대 세계 영화 황금기", tag: "클래식", opts: { from: "1990-01-01", to: "1999-12-31", sort: "vote_average.desc", minVotes: 800 }, maxPage: 3 },
+    { id: "exp_short", title: "95분 이내, 짧지만 강렬한 걸작", tag: "짧은 영화", opts: { maxRuntime: 95, minRuntime: 60, sort: "vote_average.desc", minVotes: 600, withoutGenres: "16,99" }, maxPage: 2 }
+  ];
+
+  var HOME_TREND_DECKS = [
+    { id: "tr_now", title: "지금 한국 극장 상영작 · 기대작", tag: "현재 상영", kind: "nowPlaying" },
+    { id: "tr_trending", title: "지금 인기 있는 영화", tag: "트렌드", opts: { sort: "popularity.desc", minVotes: 150 } },
+    { id: "tr_most", title: "가장 평가가 많이 된 영화", tag: "인기 명작", opts: { sort: "vote_count.desc", minVotes: 300 } },
+    { id: "tr_ko", title: "한국영화 추천", tag: "한국영화", opts: { lang: "ko", sort: "vote_count.desc", minVotes: 80 } }
+  ];
+
+  var HOME_CUR_LS_KEY = "wr_home_cur_cache_v1";
+  var HOME_ROT_LS_KEY = "wr_home_rot_v1";
+  var mHomeCurStore = (function () {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HOME_CUR_LS_KEY) || "{}");
+      if (raw && typeof raw === "object") return raw;
+    } catch (e) {}
+    return {};
+  })();
+  function saveHomeCurStore() {
+    try {
+      var keys = Object.keys(mHomeCurStore);
+      if (keys.length > 600) {
+        keys.slice(0, keys.length - 500).forEach(function (k) { delete mHomeCurStore[k]; });
+      }
+      localStorage.setItem(HOME_CUR_LS_KEY, JSON.stringify(mHomeCurStore));
+    } catch (e) {}
+  }
+
+  function loadColPostersOnce() {
+    if (mColPostersMap) return Promise.resolve(mColPostersMap);
+    if (mColPostersProm) return mColPostersProm;
+    mColPostersProm = fetch("/api/collection-posters", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { mColPostersMap = (j && typeof j === "object") ? j : {}; return mColPostersMap; })
+      .catch(function () { mColPostersMap = {}; return mColPostersMap; });
+    return mColPostersProm;
+  }
+
+  function pickAntiRepeat(pool, poolKey, historyObj) {
+    var recent = Array.isArray(historyObj[poolKey]) ? historyObj[poolKey] : [];
+    var cands = pool.filter(function (d) { return recent.indexOf(d.id) < 0; });
+    if (!cands.length) cands = pool.slice();
+    var chosen = cands[Math.floor(Math.random() * cands.length)];
+    historyObj[poolKey] = [chosen.id].concat(recent.filter(function (x) { return x !== chosen.id; })).slice(0, Math.min(3, Math.max(1, pool.length - 1)));
+    return chosen;
+  }
+
+  var mHomePlan = null;
+  function pickHomeRotation() {
+    var hist = {};
+    try { hist = JSON.parse(localStorage.getItem(HOME_ROT_LS_KEY) || "{}") || {}; } catch (e) { hist = {}; }
+    var fest = pickAntiRepeat(HOME_FESTIVAL_DECKS, "fest", hist);
+    var exp = pickAntiRepeat(HOME_EXPLORE_DECKS, "exp", hist);
+    var cine = pickAntiRepeat(HOME_CINEPHILE_DECKS, "cine", hist);
+    var tr = pickAntiRepeat(HOME_TREND_DECKS, "trend", hist);
+    var expPage = (exp.maxPage && exp.maxPage > 1) ? (1 + Math.floor(Math.random() * exp.maxPage)) : 1;
+    var persKinds = ["like", "dir", "top", "rec"];
+    var persPref = pickAntiRepeat(persKinds.map(function (k) { return { id: k }; }), "pers", hist).id;
+    try { localStorage.setItem(HOME_ROT_LS_KEY, JSON.stringify(hist)); } catch (e) {}
+    mHomePlan = {
+      festival: fest,
+      explore: exp,
+      explorePage: expPage,
+      cinephile: cine,
+      trend: tr,
+      persPref: persPref,
+      seedSalt: Math.floor(Math.random() * 10000)
+    };
+    return mHomePlan;
+  }
+  pickHomeRotation();
+
+  function resolveCuratedDeck(deck) {
+    if (!deck || !deck.list) return;
+    if (mHomeCuratedCache[deck.id] || mHomeCuratedLoading[deck.id]) return;
+    mHomeCuratedLoading[deck.id] = true;
+    var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+    var a = key.length >= 20 ? auth(key) : null;
+    var now = Date.now();
+    var TTL = 14 * 86400 * 1000;
+
+    loadColPostersOnce().then(function (colMap) {
+      var results = new Array(deck.list.length);
+      var todo = [];
+
+      deck.list.forEach(function (entry, idx) {
+        var yr = entry[0], ko = entry[1], en = entry[2] || "", fixedTid = entry[3] || 0;
+        var ck = ko + "|" + yr;
+
+        // 1) localStorage 캐시 우선
+        var cached = mHomeCurStore[ck];
+        if (cached && cached.id && cached.poster_path && (now - (cached._ts || 0) < TTL)) {
+          results[idx] = {
+            id: cached.id, title: cached.title || ko, original_title: cached.original_title || en,
+            release_date: cached.release_date || (yr + "-01-01"),
+            poster_path: cached.poster_path, vote_average: cached.vote_average || 0,
+            genre_ids: cached.genre_ids || [], overview: cached.overview || ""
+          };
+          return;
+        }
+        // 2) 내 서재(library) 일치 확인
+        var libHit = fixedTid ? APP.findByTmdb(fixedTid) : null;
+        if (!libHit) {
+          libHit = (APP.library || []).filter(function (f) {
+            return (f.ko === ko || (en && f.en && f.en.toLowerCase() === en.toLowerCase())) &&
+                   (!f.year || Math.abs(parseInt(f.year, 10) - yr) <= 2);
+          })[0] || null;
+        }
+        if (libHit) {
+          var lTid = APP.tmdbIdOf(libHit.id) || fixedTid;
+          var lPost = mPosterOf(libHit);
+          if (lTid && lPost) {
+            var pPath = String(lPost).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+            if (pPath.charAt(0) === "/") {
+              results[idx] = {
+                id: lTid, title: libHit.ko || ko, original_title: libHit.en || en,
+                release_date: (libHit.year || yr) + "-01-01",
+                poster_path: pPath, vote_average: (libHit.imdb || 0),
+                genre_ids: [], overview: ""
+              };
+              return;
+            }
+          }
+        }
+        // 3) 서버 공유 포스터 캐시(/api/collection-posters) 확인
+        var srv = colMap && (colMap[ck] || colMap[ko + "|" + (yr + 1)] || colMap[ko + "|" + (yr - 1)]);
+        if (srv && srv[0] && srv[1]) {
+          results[idx] = {
+            id: srv[0], title: ko, original_title: en,
+            release_date: (srv[2] || yr) + "-01-01",
+            poster_path: srv[1], vote_average: 0, genre_ids: [], overview: ""
+          };
+          return;
+        }
+        todo.push({ idx: idx, yr: yr, ko: ko, en: en, fixedTid: fixedTid, ck: ck });
+      });
+
+      function publish(done) {
+        var clean = results.filter(Boolean);
+        if (clean.length || done) mHomeCuratedCache[deck.id] = clean;
+        if (done) mHomeCuratedLoading[deck.id] = false;
+        renderMobileHome();
+      }
+
+      if (!todo.length || !a) {
+        publish(true);
+        return;
+      }
+      // 이미 캐시된 항목이 절반 이상이면 먼저 즉시 표시
+      if (results.filter(Boolean).length >= 6) publish(false);
+
+      function lookupOne(item) {
+        if (item.fixedTid) {
+          return retry(function () { return tmdb("/movie/" + item.fixedTid, a, ""); }, 1)
+            .then(function (d) { return d && d.id && d.poster_path ? d : null; })
+            .catch(function () { return null; });
+        }
+        function pickBest(list) {
+          if (!Array.isArray(list) || !list.length) return null;
+          var best = null, bestSc = -1;
+          var enLow = (item.en || "").toLowerCase().trim();
+          var koLow = (item.ko || "").toLowerCase().trim();
+          list.forEach(function (m) {
+            if (!m || !m.id || !m.poster_path) return;
+            var my = parseInt(String(m.release_date || "").slice(0, 4), 10) || 0;
+            var yd = my ? Math.abs(my - item.yr) : 9;
+            if (my && yd > 3) return;
+            var sc = (yd === 0 ? 50 : yd === 1 ? 38 : yd === 2 ? 22 : 8);
+            var mt = String(m.title || "").toLowerCase().trim();
+            var mo = String(m.original_title || "").toLowerCase().trim();
+            if (mt === koLow || mo === enLow || mt === enLow) sc += 45;
+            else if ((koLow && mt.indexOf(koLow) >= 0) || (enLow && mo.indexOf(enLow) >= 0)) sc += 18;
+            sc += Math.min(25, Math.log((m.vote_count || 0) + 1) * 3.5);
+            if (sc > bestSc) { bestSc = sc; best = m; }
+          });
+          return best;
+        }
+        var q1 = item.en || item.ko;
+        return retry(function () {
+          return tmdb("/search/movie", a, "&query=" + encodeURIComponent(q1) + "&include_adult=false");
+        }, 1).then(function (r) {
+          var hit = pickBest(r && r.results);
+          if (hit || !item.en || item.en === item.ko) return hit;
+          return retry(function () {
+            return tmdb("/search/movie", a, "&query=" + encodeURIComponent(item.ko) + "&include_adult=false");
+          }, 1).then(function (r2) { return pickBest(r2 && r2.results); }).catch(function () { return null; });
+        }).catch(function () { return null; });
+      }
+
+      var cursor = 0, dirty = false;
+      function worker() {
+        if (cursor >= todo.length) return Promise.resolve();
+        var item = todo[cursor++];
+        return lookupOne(item).then(function (m) {
+          if (m && m.id && m.poster_path) {
+            var norm = {
+              id: m.id,
+              title: (APP.hasHangul && APP.hasHangul(m.title)) ? m.title : (item.ko || m.title || m.original_title),
+              original_title: m.original_title || item.en || "",
+              release_date: m.release_date || (item.yr + "-01-01"),
+              poster_path: m.poster_path,
+              vote_average: m.vote_average || 0,
+              genre_ids: Array.isArray(m.genre_ids) ? m.genre_ids : (Array.isArray(m.genres) ? m.genres.map(function (g) { return g.id; }) : []),
+              overview: m.overview || ""
+            };
+            results[item.idx] = norm;
+            mHomeCurStore[item.ck] = Object.assign({ _ts: Date.now() }, norm);
+            dirty = true;
+          }
+        }).then(worker);
+      }
+
+      var pool = [];
+      for (var w = 0; w < Math.min(4, todo.length); w++) pool.push(worker());
+      Promise.all(pool).then(function () {
+        if (dirty) saveHomeCurStore();
+        publish(true);
+      });
+    });
+  }
+
+  function ensureExploreDeck(deck, page) {
+    if (!deck || !deck.opts || typeof APP.popular !== "function") return;
+    var ck = deck.id + ":" + (page || 1);
+    if (mHomeSlotCache[ck] || mHomeSlotLoading[ck]) return;
+    mHomeSlotLoading[ck] = true;
+    APP.popular(page || 1, deck.opts).then(function (list) {
+      var clean = (list || []).filter(function (m) { return m && m.id && m.poster_path; });
+      if (clean.length < 8 && (page || 1) > 1) {
+        return APP.popular(1, deck.opts).then(function (list1) {
+          mHomeSlotCache[ck] = (list1 || []).filter(function (m) { return m && m.id && m.poster_path; });
+        });
+      }
+      mHomeSlotCache[ck] = clean;
+    }).catch(function () {
+      mHomeSlotCache[ck] = [];
+    }).then(function () {
+      mHomeSlotLoading[ck] = false;
+      renderMobileHome();
+    });
+  }
   var mSheetItem = null;
 
   function mEsc(s) {
@@ -25562,13 +26150,17 @@ function film(id) { return FILM_BY_ID[id]; }
       dirMap[d].films.push(f);
       dirMap[d].sum += APP.score(f.id);
     });
-    var topDir = null;
+    var topDirs = [];
     Object.keys(dirMap).forEach(function (d) {
       var g = dirMap[d];
       if (g.films.length < 2) return;
       g.avg = g.sum / g.films.length;
-      if (!topDir || g.avg > topDir.avg || (g.avg === topDir.avg && g.films.length > topDir.films.length)) topDir = g;
+      topDirs.push(g);
     });
+    topDirs.sort(function (a, b) { return (b.avg - a.avg) || (b.films.length - a.films.length); });
+    if (!mHomePlan) pickHomeRotation();
+    var plan = mHomePlan;
+    var topDir = topDirs.length ? topDirs[plan.seedSalt % Math.min(5, topDirs.length)] : null;
 
     var recent = lib.filter(function (f) {
       var r = APP.records && APP.records[f.id];
@@ -25680,9 +26272,56 @@ function film(id) { return FILM_BY_ID[id]; }
       });
     }
 
-    var sections = [];
+    // 로테이션 슬롯 비동기 로드 예약
+    resolveCuratedDeck(plan.festival);
+    resolveCuratedDeck(plan.cinephile);
+    ensureExploreDeck(plan.explore, plan.explorePage);
+    if (plan.trend && plan.trend.kind === "nowPlaying" && !mNowPlayingCache && typeof APP.nowPlaying === "function") {
+      mNowPlayingCache = [];
+      APP.nowPlaying().then(function (arr) {
+        mNowPlayingCache = (arr || []).filter(function (m) { return m && m.id && m.poster_path; });
+        renderMobileHome();
+      }).catch(function () { mNowPlayingCache = []; });
+    }
 
-    // 1. 예상 별점이 높은 작품 (내 별점 기반 취향 모델로 전체 후보를 점수화해 내림차순 정렬)
+    // 취향 파생: "《OOO》을 좋아했다면" 시드 작품 선정
+    var likePool = rated.filter(function (f) { return APP.score(f.id) >= 4 && APP.tmdbIdOf(f.id); });
+    var likeSeed = likePool.length ? likePool[plan.seedSalt % Math.min(8, likePool.length)] : null;
+    var likeSeedTid = likeSeed ? APP.tmdbIdOf(likeSeed.id) : 0;
+    if (likeSeedTid && !mHomeLikeCache[likeSeedTid] && !mHomeLikeLoading[likeSeedTid] && typeof APP.similarTo === "function") {
+      mHomeLikeLoading[likeSeedTid] = true;
+      APP.similarTo([{ tmdbId: likeSeedTid, ko: likeSeed.ko || "" }]).then(function (list) {
+        mHomeLikeCache[likeSeedTid] = (list || []).map(function (m) {
+          if (!m) return null;
+          var mid = m.tmdbId || m.id;
+          var pp = m.poster_path || (m.poster ? String(m.poster).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "") : "");
+          return {
+            id: mid, title: m.ko || m.title || "", original_title: m.en || m.original_title || "",
+            release_date: m.release_date || (m.year ? String(m.year) + "-01-01" : ""),
+            poster_path: pp, vote_average: m.vote_average != null ? m.vote_average : (m.pub ? m.pub * 2 : 0),
+            genre_ids: Array.isArray(m.genres) ? m.genres : (Array.isArray(m.genre_ids) ? m.genre_ids : []),
+            overview: m.overview || ""
+          };
+        }).filter(function (m) { return m && m.id && m.poster_path; });
+      }).catch(function () {
+        mHomeLikeCache[likeSeedTid] = [];
+      }).then(function () {
+        mHomeLikeLoading[likeSeedTid] = false;
+        renderMobileHome();
+      });
+    }
+
+    var sections = [];
+    var usedTmdb = {};
+    function markUsed(items) {
+      (items || []).forEach(function (it) { if (it && it.tmdbId) usedTmdb[it.tmdbId] = 1; });
+    }
+    function dedupeItems(items, keepMin) {
+      var filt = items.filter(function (it) { return !it.tmdbId || !usedTmdb[it.tmdbId]; });
+      return filt.length >= (keepMin || 6) ? filt : items;
+    }
+
+    // Slot 1 (고정 앵커): 예상 별점이 높은 작품 / 평균 별점이 높은 작품
     var predSeen = {}, predPool = [];
     [mPredCache, mTopRatedCache, mMostRatedCache, mTrendingCache].forEach(function (arr) {
       (arr || []).forEach(function (m) {
@@ -25697,70 +26336,158 @@ function film(id) { return FILM_BY_ID[id]; }
       return (APP.predictScore(b, profile).score || 0) - (APP.predictScore(a, profile).score || 0);
     });
     if (predPool.length) {
+      var predItems = predPool.slice(0, 24).map(function (m) { return fromTmdb(m); });
       sections.push({
         id: "pred", title: profile.n > 0 ? "예상 별점이 높은 작품" : "평균 별점이 높은 작품",
+        tag: profile.n > 0 ? "취향 예측" : "추천", tagCls: profile.n > 0 ? "pers" : "",
         predMode: true, userAvg: userAvg,
         tmdbOpts: { sort: "vote_average.desc", minVotes: 1500 }, page: 1,
-        items: predPool.slice(0, 24).map(function (m) { return fromTmdb(m); })
+        items: predItems
+      });
+      markUsed(predItems.slice(0, 12));
+    }
+
+    // Slot 2 (로테이션): 영화제 · 시상식 스포트라이트 (칸 · 청룡 · 아카데미 · 베니스 · 베를린 · 백상)
+    var festRaw = mHomeCuratedCache[plan.festival.id];
+    if (festRaw && festRaw.length) {
+      var festItems = festRaw.map(function (m) { return fromTmdb(m); });
+      sections.push({
+        id: plan.festival.id, title: plan.festival.title,
+        tag: plan.festival.tag, tagCls: plan.festival.tagCls || "award",
+        items: festItems
+      });
+      markUsed(festItems.slice(0, 12));
+    } else if (mHomeCuratedLoading[plan.festival.id]) {
+      sections.push({
+        id: plan.festival.id, title: plan.festival.title,
+        tag: plan.festival.tag, tagCls: plan.festival.tagCls || "award",
+        loading: true, items: []
       });
     }
 
-    // 2. 높은 별점을 준 작품 & 선호 감독 작품
-    if (rated.length >= 3) {
+    // Slot 3 (로테이션): 시대 · 국가 · 장르 탐험 (TMDB Discover 동적 쿼리)
+    var expKey = plan.explore.id + ":" + plan.explorePage;
+    var expRaw = mHomeSlotCache[expKey];
+    if (expRaw && expRaw.length) {
+      var expItems = dedupeItems(expRaw.map(function (m) { return fromTmdb(m); }), 8);
       sections.push({
-        id: "top", title: "높은 별점을 준 작품",
-        items: rated.map(function (f) { return fromLib(f, "★ "); })
+        id: plan.explore.id, title: plan.explore.title,
+        tag: plan.explore.tag, tagCls: "",
+        tmdbOpts: plan.explore.opts, page: plan.explorePage,
+        items: expItems
       });
+      markUsed(expItems.slice(0, 12));
     }
-    if (topDir) {
+
+    // Slot 4 (로테이션): 시네필 · 평론 · 스튜디오 컬렉션 (이동진 · A24 · 슬로우 시네마 · 흑백 · 정성일 · 21세기)
+    var cineRaw = mHomeCuratedCache[plan.cinephile.id];
+    if (cineRaw && cineRaw.length) {
+      var cineItems = cineRaw.map(function (m) { return fromTmdb(m); });
       sections.push({
-        id: "dir", title: "선호하는 감독 " + topDir.name + "의 작품",
-        items: topDir.films.map(function (f) { return fromLib(f, "★ "); })
+        id: plan.cinephile.id, title: plan.cinephile.title,
+        tag: plan.cinephile.tag, tagCls: plan.cinephile.tagCls || "cine",
+        items: cineItems
+      });
+      markUsed(cineItems.slice(0, 12));
+    } else if (mHomeCuratedLoading[plan.cinephile.id]) {
+      sections.push({
+        id: plan.cinephile.id, title: plan.cinephile.title,
+        tag: plan.cinephile.tag, tagCls: plan.cinephile.tagCls || "cine",
+        loading: true, items: []
       });
     }
 
-    // 3. 지금 인기 있는 영화 (popularity.desc)
-    if (mTrendingCache && mTrendingCache.length) {
+    // Slot 5 (개인화 로테이션): 선호 감독 / 비슷한 결 작품 / 높은 별점 / 최근 기록 중 1개
+    var persBuilt = false;
+    var tryOrder = [plan.persPref, "like", "dir", "top", "rec"];
+    for (var pi = 0; pi < tryOrder.length && !persBuilt; pi++) {
+      var pk = tryOrder[pi];
+      if (pk === "like" && likeSeed && mHomeLikeCache[likeSeedTid] && mHomeLikeCache[likeSeedTid].length >= 4) {
+        var lkItems = dedupeItems(mHomeLikeCache[likeSeedTid].map(function (m) { return fromTmdb(m); }), 4);
+        sections.push({
+          id: "like_" + likeSeedTid, title: "《" + (likeSeed.ko || likeSeed.en) + "》을 좋아했다면",
+          tag: "취향 맞춤", tagCls: "pers",
+          items: lkItems
+        });
+        markUsed(lkItems.slice(0, 10));
+        persBuilt = true;
+      } else if (pk === "dir" && topDir) {
+        sections.push({
+          id: "dir", title: "선호하는 감독 " + topDir.name + "의 작품",
+          tag: "선호 감독", tagCls: "pers",
+          items: topDir.films.map(function (f) { return fromLib(f, "★ "); })
+        });
+        persBuilt = true;
+      } else if (pk === "top" && rated.length >= 3) {
+        sections.push({
+          id: "top", title: "높은 별점을 준 작품",
+          tag: "내 서재", tagCls: "pers",
+          items: rated.map(function (f) { return fromLib(f, "★ "); })
+        });
+        persBuilt = true;
+      } else if (pk === "rec" && recent.length >= 3) {
+        sections.push({
+          id: "rec", title: "최근 기록한 영화",
+          tag: "최근 기록", tagCls: "pers",
+          items: recent.map(function (f) { return fromLib(f, "★ "); })
+        });
+        persBuilt = true;
+      }
+    }
+
+    // Slot 6 (로테이션): 트렌드 · 현재 상영작 · 한국영화
+    var trDeck = plan.trend;
+    var trList = null;
+    if (trDeck.id === "tr_now") trList = mNowPlayingCache;
+    else if (trDeck.id === "tr_trending") trList = mTrendingCache;
+    else if (trDeck.id === "tr_most") trList = mMostRatedCache;
+    else if (trDeck.id === "tr_ko") trList = mKoCache;
+    if (trList && trList.length) {
+      var trItems = dedupeItems(trList.map(function (m) { return fromTmdb(m); }), 8);
+      sections.push({
+        id: trDeck.id, title: trDeck.title,
+        tag: trDeck.tag, tagCls: "",
+        tmdbOpts: trDeck.opts || null, page: 1,
+        items: trItems
+      });
+      markUsed(trItems.slice(0, 12));
+    } else if (mTrendingCache && mTrendingCache.length) {
       sections.push({
         id: "trending", title: "지금 인기 있는 영화",
+        tag: "트렌드", tagCls: "",
         tmdbOpts: { sort: "popularity.desc", minVotes: 150 }, page: 1,
-        items: mTrendingCache.map(function (m) { return fromTmdb(m); })
-      });
-    }
-
-    // 4. 가장 평가가 많이 된 영화 (vote_count.desc)
-    if (mMostRatedCache && mMostRatedCache.length) {
-      sections.push({
-        id: "most", title: "가장 평가가 많이 된 영화",
-        tmdbOpts: { sort: "vote_count.desc", minVotes: 300 }, page: 1,
-        items: mMostRatedCache.map(function (m) { return fromTmdb(m); })
-      });
-    }
-
-    // 5. 한국영화 추천
-    if (mKoCache && mKoCache.length) {
-      sections.push({
-        id: "ko", title: "한국영화 추천",
-        tmdbOpts: { lang: "ko", minVotes: 80 }, page: 1,
-        items: mKoCache.map(function (m) { return fromTmdb(m); })
-      });
-    }
-
-    // 6. 최근 기록한 영화
-    if (recent.length >= 3) {
-      sections.push({
-        id: "rec", title: "최근 기록한 영화",
-        items: recent.map(function (f) { return fromLib(f, "★ "); })
+        items: dedupeItems(mTrendingCache.map(function (m) { return fromTmdb(m); }), 8)
       });
     }
 
     mSectionMeta = {};
-    var out = sections.map(function (sec) {
+    var barHtml =
+      '<div class="mhome-bar">' +
+        '<span class="mhome-bar-lbl">오늘의 시네마 큐레이션</span>' +
+        '<button type="button" class="mhome-shuffle' + (mHomeShuffling ? ' spinning' : '') + '" data-mact="shuffleHome" title="다른 영화제 · 테마 큐레이션으로 새로 구성">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>' +
+            '<path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' +
+          '</svg>' +
+          '<span>다른 큐레이션</span>' +
+        '</button>' +
+      '</div>';
+
+    var out = barHtml + sections.map(function (sec) {
       mHomeRows[sec.id] = sec.items;
       mSectionMeta[sec.id] = sec;
+      var tagHtml = sec.tag ? '<span class="msect-tag' + (sec.tagCls ? ' ' + sec.tagCls : '') + '">' + mEsc(sec.tag) + '</span>' : '';
+      if (sec.loading && !sec.items.length) {
+        return '<div class="msect">' +
+          '<div class="msect-hd">' +
+            '<div class="msect-title-wrap"><h3>' + mEsc(sec.title) + '</h3>' + tagHtml + '</div>' +
+          '</div>' +
+          '<p class="msect-loading">큐레이션 작품을 불러오는 중…</p>' +
+        '</div>';
+      }
       return '<div class="msect">' +
         '<div class="msect-hd">' +
-          '<h3>' + mEsc(sec.title) + '</h3>' +
+          '<div class="msect-title-wrap"><h3>' + mEsc(sec.title) + '</h3>' + tagHtml + '</div>' +
           '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' +
         '<div class="mrail-wrap">' +
@@ -25771,7 +26498,7 @@ function film(id) { return FILM_BY_ID[id]; }
       '</div>';
     }).join("");
 
-    if (!out) {
+    if (!sections.length) {
       out = '<div class="msect"><div class="msect-hd"><h3>' +
         (mHomeLoading ? '작품을 불러오는 중…' : '작품 목록을 불러오지 못했습니다') + '</h3>' +
         (mHomeLoading ? '' : '<button type="button" class="msect-more" data-mact="retryHome">다시 시도</button>') +
@@ -26935,6 +27662,13 @@ function film(id) { return FILM_BY_ID[id]; }
       var go = e.target.closest && e.target.closest("[data-mgo]");
       if (go) { closeMobileOverlays(); show(go.getAttribute("data-mgo")); window.scrollTo(0, 0); return; }
       var act = e.target.closest && e.target.closest("[data-mact]");
+      if (act && act.getAttribute("data-mact") === "shuffleHome") {
+        mHomeShuffling = true;
+        pickHomeRotation();
+        renderMobileHome();
+        setTimeout(function () { mHomeShuffling = false; var b = document.querySelector(".mhome-shuffle"); if (b) b.classList.remove("spinning"); }, 460);
+        return;
+      }
       if (act && act.getAttribute("data-mact") === "retryHome") {
         mHomeRetry = 0; mHomeLoading = false; renderMobileHome(); return;
       }
