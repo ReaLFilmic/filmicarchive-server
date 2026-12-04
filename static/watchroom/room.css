@@ -788,3 +788,417 @@ dialog[open], #notice:not([hidden]) .card {
   .sched-bar{top:162px;border-radius:14px;padding:8px 12px;gap:7px}
   .curtain-cue b{font-size:22px}
 }
+
+
+/* ══ HUD & 컨트롤 바 미니멀 시네마 글래스 UI 개편 (v89) ══ */
+:root{
+  --glass:rgba(14,14,17,.76);
+  --glass-edge:rgba(255,255,255,.11);
+  --glass-shadow:0 12px 34px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* 상단 바: 우측 메뉴를 단일 플로팅 글래스 독으로 통합 */
+#roomBar{
+  top:max(12px,env(safe-area-inset-top));
+  left:14px;right:14px;gap:8px;
+}
+#roomBar .rt{
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(18px) saturate(145%);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  padding:5px 16px;
+  max-width:min(440px,42vw);
+}
+#roomBar > .ib{
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(18px) saturate(145%);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+}
+#roomBar > .ib:hover{
+  background:rgba(255,255,255,.14);
+  border-color:rgba(255,255,255,.28);
+}
+.rb-dock{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:3px;
+  border-radius:999px;
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(18px) saturate(145%);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  flex:0 1 auto;
+  max-width:100%;
+}
+.rb-dock .chip{
+  height:30px;
+  padding:0 11px;
+  font-size:12.5px;
+  font-weight:500;
+  background:transparent;
+  border-color:transparent;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  color:rgba(244,244,246,.86);
+}
+.rb-dock .chip:hover{
+  background:rgba(255,255,255,.10);
+  border-color:transparent;
+  color:#ffffff;
+}
+.rb-dock .chip.on,
+.rb-dock #btnUiLock.on{
+  background:var(--lamp);
+  border-color:var(--lamp);
+  color:#111111;
+  font-weight:700;
+}
+
+/* 하단 재생 컨트롤러: 오버플로우 원천 차단 2단 플로팅 시네마 독 */
+#player{
+  width:min(920px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  bottom:max(14px,env(safe-area-inset-bottom));
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:6px;
+  padding:9px 14px 10px;
+  border-radius:20px;
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  overflow:hidden;
+}
+.p-seek-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-width:0;
+}
+.p-seek-row .tm{
+  min-width:44px;
+  font-size:11.5px;
+  font-weight:500;
+  letter-spacing:.01em;
+  color:rgba(255,255,255,.68);
+}
+#pCur{text-align:right}
+#pDur{text-align:left}
+#pSeek{
+  flex:1 1 auto;
+  min-width:80px;
+  height:18px;
+}
+#pSeek::-webkit-slider-runnable-track{
+  height:4px;
+  border-radius:999px;
+  background:linear-gradient(to right,#ffffff var(--p,0%),rgba(255,255,255,.18) var(--p,0%));
+  transition:height .15s ease;
+}
+#pSeek:hover::-webkit-slider-runnable-track{height:5px}
+#pSeek::-webkit-slider-thumb{
+  width:12px;height:12px;margin-top:-4px;
+  background:#ffffff;
+  box-shadow:0 1px 6px rgba(0,0,0,.65);
+  transition:transform .14s ease;
+}
+#pSeek:hover::-webkit-slider-thumb{transform:scale(1.18)}
+#pSeek::-moz-range-track{height:4px;border-radius:999px;background:rgba(255,255,255,.18)}
+#pSeek::-moz-range-progress{height:4px;border-radius:999px;background:#ffffff}
+#pSeek::-moz-range-thumb{width:12px;height:12px;background:#ffffff;box-shadow:0 1px 6px rgba(0,0,0,.65)}
+
+.p-ctrl-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  width:100%;
+  min-width:0;
+  flex-wrap:wrap;
+}
+.p-left,.p-right{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  min-width:0;
+  flex-wrap:wrap;
+}
+.p-vol-wrap{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:0 4px 0 0;
+}
+.p-sep{
+  width:1px;
+  height:18px;
+  background:rgba(255,255,255,.12);
+  margin:0 4px;
+  flex:none;
+}
+
+#player .ib,#player .chip{
+  height:32px;
+  padding:0 10px;
+  font-size:12.5px;
+  font-weight:500;
+  color:rgba(244,244,246,.88);
+  background:transparent;
+  border:1px solid transparent;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+}
+#player .ib.icon-sq{
+  width:32px;min-width:32px;height:32px;padding:0 !important;
+}
+#player .ib.big.icon-sq{
+  width:36px;min-width:36px;height:36px;padding:0 !important;
+  background:#f5f5f7;
+  border-color:#f5f5f7;
+  color:#0e0e10;
+  box-shadow:0 2px 10px rgba(0,0,0,.35);
+}
+#player .ib.big.icon-sq:hover{
+  background:#ffffff;
+  border-color:#ffffff;
+  color:#000000;
+}
+#player .p-skip{
+  width:32px;min-width:32px;height:32px;padding:0;
+  border-radius:999px;
+}
+#player .ib:not(.big):hover,
+#player .chip:not(.gold):not(.danger):not(.on):hover{
+  background:rgba(255,255,255,.10);
+  border-color:rgba(255,255,255,.10);
+  color:#ffffff;
+}
+#player .p-ico-chip{
+  padding:0 9px;
+  font-variant-numeric:tabular-nums;
+}
+#player .p-ico-chip svg{
+  flex:none;opacity:.88;
+}
+#pVol{
+  width:68px;
+  height:18px;
+}
+#pVol::-webkit-slider-runnable-track{
+  height:3px;border-radius:999px;
+  background:linear-gradient(to right,rgba(255,255,255,.92) var(--p,0%),rgba(255,255,255,.20) var(--p,0%));
+}
+#pVol::-webkit-slider-thumb{
+  width:11px;height:11px;margin-top:-4px;background:#ffffff;
+}
+#pVol::-moz-range-track{height:3px;background:rgba(255,255,255,.20)}
+#pVol::-moz-range-progress{height:3px;background:rgba(255,255,255,.92)}
+#pVol::-moz-range-thumb{width:11px;height:11px;background:#ffffff}
+
+#pRate,#pQual{
+  height:30px;
+  padding:0 8px;
+  font-size:12px;
+  font-weight:500;
+  color:rgba(244,244,246,.88);
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:999px;
+}
+#pRate:hover,#pQual:not(:disabled):hover{
+  background:rgba(255,255,255,.12);
+  border-color:rgba(255,255,255,.22);
+  color:#ffffff;
+}
+/* 개인 4K 재생 화질 고정 배지: 어색한 네이티브 드롭다운 화살표 제거 */
+#pQual:disabled{
+  appearance:none;
+  -webkit-appearance:none;
+  opacity:1;
+  padding:0 10px;
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:.03em;
+  color:#f5f5f7;
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.14);
+  cursor:default;
+}
+
+#player #pCC{
+  min-width:36px;
+  padding:0 10px;
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:.04em;
+  background:rgba(255,255,255,.06);
+  border-color:rgba(255,255,255,.08);
+}
+#player #pCC.on{
+  background:#f5f5f7;
+  border-color:#f5f5f7;
+  color:#111111;
+}
+#player #pLights.on{
+  background:rgba(255,255,255,.14);
+  border-color:rgba(255,255,255,.22);
+  color:#ffffff;
+}
+#player #pLock.on{
+  background:#f5f5f7;
+  border-color:#f5f5f7;
+  color:#111111;
+}
+#player .chip.danger{
+  background:rgba(227,139,128,.12);
+  border:1px solid rgba(227,139,128,.32);
+  color:#f5a49a;
+  font-weight:600;
+  padding:0 11px;
+}
+#player .chip.danger:hover{
+  background:rgba(227,139,128,.26);
+  border-color:rgba(227,139,128,.58);
+  color:#ffffff;
+}
+#player .chip.gold{
+  height:32px;
+  padding:0 13px;
+  background:#f5f5f7;
+  border-color:#f5f5f7;
+  color:#111111;
+  font-weight:700;
+  box-shadow:0 2px 10px rgba(0,0,0,.3);
+}
+#player .chip.gold:hover{
+  background:#ffffff;
+  border-color:#ffffff;
+  color:#000000;
+}
+
+body.is-pres .p-vol-wrap,
+body.is-pres .p-sep-vol{display:none !important}
+
+/* 채팅 · 리액션 · 힌트 · 자막 · 조명 팝오버 간격 정렬 */
+#chat{
+  left:14px;
+  bottom:112px;
+  width:min(330px,86vw);
+  gap:6px;
+}
+#reacts{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:3px 6px;
+  width:fit-content;
+  border-radius:999px;
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+#reacts button{
+  background:transparent;
+  border:none;
+  width:30px;height:30px;
+  font-size:16px;
+  border-radius:999px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s;
+}
+#reacts button:hover{
+  background:rgba(255,255,255,.12);
+  transform:translateY(-2px) scale(1.1);
+}
+#chatIn{
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  font-size:13px;
+}
+#chatIn:focus{border-color:rgba(255,255,255,.32)}
+#chatForm .chip{
+  background:var(--glass);
+  border:1px solid var(--glass-edge);
+  font-size:12.5px;
+  font-weight:600;
+}
+#chatForm .chip:hover{
+  background:rgba(255,255,255,.14);
+  border-color:rgba(255,255,255,.28);
+}
+
+#hint{
+  bottom:114px;
+  padding:5px 14px;
+  font-size:12px;
+  background:rgba(14,14,17,.62);
+  border:1px solid rgba(255,255,255,.08);
+  color:rgba(255,255,255,.68);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+#subs{bottom:122px}
+.light-pop{
+  bottom:max(108px,calc(env(safe-area-inset-bottom) + 98px));
+}
+#btnStand{bottom:116px}
+
+/* 중간 너비 데스크톱(960px 이하) 컴팩트 조정 */
+@media (max-width:960px){
+  .rb-dock .chip{padding:0 9px;font-size:12px}
+  #pVol{width:54px}
+}
+
+/* 모바일(760px 이하) 깔끔한 반응형 */
+@media (max-width:760px){
+  #roomBar{left:8px;right:8px;gap:6px}
+  #roomBar .rt{max-width:none;padding:6px 13px}
+  .rb-dock{
+    order:3;
+    flex:1 1 100%;
+    border-radius:16px;
+    flex-wrap:wrap;
+    justify-content:flex-start;
+    padding:4px;
+    gap:4px;
+  }
+  .rb-dock .chip{height:34px;min-height:34px;padding:0 10px;font-size:12.5px}
+  #player{
+    width:calc(100vw - 16px);
+    max-width:calc(100vw - 16px);
+    padding:8px 10px 9px;
+    border-radius:18px;
+    gap:6px;
+  }
+  .p-vol-wrap,.p-sep-vol,#pRate{display:none !important}
+  .p-ctrl-row{gap:6px}
+  #player .ib.icon-sq,#player .p-skip{width:36px;min-width:36px;height:36px}
+  #player .ib.big.icon-sq{width:40px;min-width:40px;height:40px}
+  #player .chip{height:34px;padding:0 10px;font-size:12px}
+  #player .p-sep{display:none}
+  #chat{left:8px;bottom:146px;width:min(310px,calc(100vw - 16px))}
+  #hint{bottom:212px}
+  #subs{bottom:148px}
+  .light-pop{bottom:max(126px,calc(env(safe-area-inset-bottom) + 118px))}
+  #joy,#btnStand{bottom:204px}
+}

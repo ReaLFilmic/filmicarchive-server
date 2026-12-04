@@ -799,13 +799,15 @@ function updatePlayerUi() {
     if ($("pClosePres")) $("pClosePres").hidden = !ok;
     if ($("pNotes")) $("pNotes").hidden = !curSlideNotes;
   } else {
+    const ICO_BACK10 = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="Archivo,sans-serif">10</text></svg>';
+    const ICO_FWD10 = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="Archivo,sans-serif">10</text></svg>';
     $("pPlay").innerHTML = playing ? ICO_PAUSE : ICO_PLAY;
     $("pPlay").title = "재생 / 일시정지";
     $("pBack").classList.remove("icon-sq");
-    $("pBack").textContent = "⟲10";
+    $("pBack").innerHTML = ICO_BACK10;
     $("pBack").title = "10초 뒤로";
     $("pFwd").classList.remove("icon-sq");
-    $("pFwd").textContent = "10⟳";
+    $("pFwd").innerHTML = ICO_FWD10;
     $("pFwd").title = "10초 앞으로";
     $("pSeek").min = "0";
     $("pSeek").max = "1000";
@@ -839,11 +841,16 @@ function paintQualityUi() {
   const sel = $("pQual");
   if (!sel) return;
   if (S.localSolo) {
-    const tag = formatResTag(S.localSolo.width, S.localSolo.height);
+    const w = S.localSolo.width, h = S.localSolo.height;
+    const tag = formatResTag(w, h);
+    const shortTag = (w >= 3840 || h >= 2160) ? "4K UHD"
+      : (w >= 2560 || h >= 1440) ? "QHD"
+      : (w >= 1920 || h >= 1080) ? "1080p"
+      : (w > 0 && h > 0 ? `${w}×${h}` : "원본");
     sel.hidden = false;
     sel.disabled = true;
-    sel.title = "개인 파일 원본 화질 (최대 4K UHD · 송출 없음)";
-    sel.innerHTML = `<option value="local4k">개인 ${tag}</option>`;
+    sel.title = `개인 파일 원본 재생 · ${tag} (송출 없음)`;
+    sel.innerHTML = `<option value="local4k">${shortTag}</option>`;
     sel.value = "local4k";
     return;
   }
@@ -1079,7 +1086,10 @@ function paintLights() {
   const lv = S.lightLevel;
   const label = lv === 0 ? "0% (암전)" : lv + "%";
   if ($("pLights")) {
-    $("pLights").textContent = lv === 0 ? "조명 0%" : `조명 ${lv}%`;
+    const ico = lv === 0
+      ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    $("pLights").innerHTML = `${ico}<span>${lv === 0 ? "암전" : lv + "%"}</span>`;
     $("pLights").classList.toggle("on", lv < 100);
     $("pLights").title = `극장 조명 ${label} (클릭해서 0~100% 조절)`;
   }
@@ -1163,7 +1173,10 @@ function applyVolume() {
   const playingNow = S.localSolo ? vp.playing() : !!(engine.target && engine.target.playing);
   cinemaAudio.apply(audioCfg, { inLounge, playing: playingNow });
   $("pVol").value = vol; setRange($("pVol"), vol);
-  $("pVolBtn").textContent = inLounge ? "라운지" : (vol === 0 ? "음소거" : `음량 ${vol}%`);
+  const icoVol = (inLounge || vol === 0)
+    ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  $("pVolBtn").innerHTML = `${icoVol}<span>${inLounge ? "라운지" : (vol === 0 ? "음소거" : vol + "%")}</span>`;
   if ($("aMaster")) $("aMaster").value = String(audioCfg.master);
   if ($("aMasterLbl")) $("aMasterLbl").textContent = `마스터 음량 (${vol}%)`;
 }
