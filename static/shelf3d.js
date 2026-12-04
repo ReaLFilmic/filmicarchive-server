@@ -744,7 +744,7 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
   g.fillStyle = "rgba(255,255,255,0.12)";
   g.fillRect(36, 862, W - 72, 1);
 
-  if (brandLogoImg && (caseStyle === "bluray" || caseStyle === "dvd")) {
+  if (brandLogoImg) {
     const bw = caseStyle === "dvd" ? 84 : 80;
     const bh = bw * (brandLogoImg.naturalHeight / Math.max(1, brandLogoImg.naturalWidth));
     g.save();
@@ -1976,7 +1976,7 @@ class PhotorealShelf3D {
       this.caseStyle,
       src.posterImg,
       src.titleLogoCanvas,
-      this.logoImg[this.caseStyle]
+      this.logoImg[this.caseStyle === "dvd" ? "dvd" : "bluray"]
     );
     if (sh.discLabelMat.map) sh.discLabelMat.map.dispose();
     sh.discLabelMat.map = tex;
@@ -2052,7 +2052,7 @@ class PhotorealShelf3D {
       style,
       shelfRec.posterImg,
       shelfRec.titleLogoCanvas,
-      this.logoImg[style]
+      this.logoImg[style === "dvd" ? "dvd" : "bluray"]
     );
     const discLabelMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
@@ -2096,18 +2096,20 @@ class PhotorealShelf3D {
 
     caseRec.hitMesh.userData.isShowcase = true;
 
-    // 시작 위치: 클릭된 책등의 정확한 3D 월드 좌표 & 방향(ry = +PI/2 -> 책등이 정면을 향함!)
-    const startPos = new THREE.Vector3(
-      shelfRec.basePos.x,
-      shelfRec.basePos.y + caseH / 2,
-      shelfRec.curZ - 0.72
-    );
+    // 시작 위치: 표지(face) 보기는 현재 슬롯 정면 각도에서, 책등(spine) 보기는 책등 방향(+PI/2)에서 자연스럽게 추출!
+    const fromFace = (this.view === "face");
+    const startPos = fromFace
+      ? new THREE.Vector3(shelfRec.basePos.x, shelfRec.curY + caseH / 2, shelfRec.curZ)
+      : new THREE.Vector3(shelfRec.basePos.x, shelfRec.basePos.y + caseH / 2, shelfRec.curZ - 0.72);
+    const startRotX = fromFace ? (shelfRec.baseRotX || 0) : 0;
+    const startRotY = fromFace ? (shelfRec.curRotY || 0) : (Math.PI / 2);
     root.position.copy(startPos);
-    root.rotation.set(0, Math.PI / 2, 0);
+    root.rotation.set(startRotX, startRotY, 0);
     this.showcaseGroup.add(root);
 
     this.showcase = {
       id: shelfRec.id,
+      fromFace,
       shelfRec,
       caseRec,
       root,
@@ -2118,6 +2120,8 @@ class PhotorealShelf3D {
       backdrop,
       hitMeshes: [caseRec.hitMesh, discHit],
       startPos,
+      startRotX,
+      startRotY,
       caseH,
       progress: 0,
       target: 1,
@@ -2127,7 +2131,7 @@ class PhotorealShelf3D {
   }
 
   _syncSpineShowcase() {
-    if (this.view !== "spine" || this.removeMode) {
+    if (this.removeMode) {
       if (this.showcase) this._destroyShowcase();
       return;
     }
@@ -2223,6 +2227,7 @@ class PhotorealShelf3D {
       });
 
       this._fitCameraAndCanvas(arch.cabW + 0.52, arch.totalH + 0.16, rows, isMobile);
+      this._syncSpineShowcase();
     } else {
       const perRow = isMobile ? 12 : 22;
       const rows = Math.max(1, Math.ceil(Math.max(1, n) / perRow));
@@ -2499,8 +2504,8 @@ class PhotorealShelf3D {
         moving = true;
       } else {
         const p = sh.progress;
-        const pCase = easeOutCubic(clamp(p / 0.54, 0, 1));
-        const pDisc = easeOutCubic(clamp((p - 0.36) / 0.64, 0, 1));
+        const pCase = easeOutCubic(clamp(p / (sh.fromFace ? 0.46 : 0.54), 0, 1));
+        const pDisc = easeOutCubic(clamp((p - (sh.fromFace ? 0.22 : 0.36)) / (sh.fromFace ? 0.78 : 0.64), 0, 1));
 
         const showZ = Math.max(2.35, this.camBase.z - 6.6);
         const showDist = Math.max(2.6, this.camBase.z - showZ);
@@ -2523,8 +2528,8 @@ class PhotorealShelf3D {
         const tiltY = cp.cx * 0.24 * pCase;
         const tiltX = -cp.cy * 0.16 * pCase;
         sh.root.rotation.set(
-          tiltX,
-          (Math.PI / 2) * (1 - pCase) + (0.16 + tiltY) * pCase,
+          sh.startRotX * (1 - pCase) + tiltX,
+          sh.startRotY * (1 - pCase) + (0.16 + tiltY) * pCase,
           0
         );
 
