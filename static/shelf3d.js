@@ -919,6 +919,280 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
   return tex;
 }
 
+/* ── 실물 광학 디스크(Blu-ray / DVD / CD) 원형 외곽 곡선 저작권 문구 렌더링 ── */
+function drawCurvedRimText(g, text, cx, cy, radius, startAngle, stepAngle) {
+  g.save();
+  g.font = "600 11.5px Archivo, 'Noto Sans KR', sans-serif";
+  g.fillStyle = "rgba(232,235,242,0.72)";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,0.85)";
+  g.shadowBlur = 2;
+  const chars = Array.from(text);
+  let ang = startAngle;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    g.save();
+    g.translate(cx + Math.cos(ang) * radius, cy + Math.sin(ang) * radius);
+    g.rotate(ang + Math.PI / 2);
+    g.fillText(ch, 0, 0);
+    g.restore();
+    ang += stepAngle;
+  }
+  g.restore();
+}
+
+/* ── 1024×1024 극실사 영화 프린팅 디스크 라벨 텍스처 (DRIVE 실물 DVD/BD 프린트 퀄리티) ── */
+function makeDiscLabelTexture(film, caseStyle, posterImg, titleLogoCanvas, brandLogoImg) {
+  const S = 1024;
+  const cx = S / 2, cy = S / 2;
+  const outerR = 496;
+  const hubR = 172;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const g = c.getContext("2d");
+
+  g.clearRect(0, 0, S, S);
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, outerR, 0, Math.PI * 2);
+  g.clip();
+
+  // 1. 기본 실버 메탈릭 베이스
+  const baseGr = g.createRadialGradient(cx, cy, hubR * 0.8, cx, cy, outerR);
+  baseGr.addColorStop(0.0, "#1d2028");
+  baseGr.addColorStop(0.6, "#13151b");
+  baseGr.addColorStop(1.0, "#090a0d");
+  g.fillStyle = baseGr;
+  g.fillRect(0, 0, S, S);
+
+  // 2. 영화 포스터 실물 프린팅 아트웍 (인물/핵심 구도가 중앙 홀 위쪽·우측에 걸리도록 자연스럽게 크롭)
+  if (posterImg && (posterImg.naturalWidth || posterImg.width) > 0) {
+    try {
+      const iw = posterImg.naturalWidth || posterImg.width;
+      const ih = posterImg.naturalHeight || posterImg.height;
+      const scale = Math.max(S / iw, S / ih) * 1.06;
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const dx = (S - dw) / 2;
+      // 세로 포스터의 상단~중상단 핵심 피사체가 원판 중앙 위쪽에 잘 걸리도록 오프셋
+      const dy = Math.min(0, -((dh - S) * 0.24));
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(posterImg, dx, dy, dw, dh);
+    } catch (e) {}
+  } else {
+    // 포스터 미로딩 시 세련된 메탈릭 타이포 베이스
+    const fbg = (film && film.bg) || "#1c1e26";
+    const gr = g.createLinearGradient(0, 0, 0, S);
+    gr.addColorStop(0, fbg);
+    gr.addColorStop(1, "#0b0c10");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+  }
+
+  // 3. 하단 타이틀 영역 가독성 확보용 실물 프린트 다크 그라데이션 + 외곽 미세 비네팅
+  const botGrad = g.createLinearGradient(0, S * 0.44, 0, S);
+  botGrad.addColorStop(0.0, "rgba(0,0,0,0.0)");
+  botGrad.addColorStop(0.32, "rgba(4,5,8,0.44)");
+  botGrad.addColorStop(0.66, "rgba(4,5,8,0.82)");
+  botGrad.addColorStop(1.0, "rgba(3,4,6,0.95)");
+  g.fillStyle = botGrad;
+  g.fillRect(0, S * 0.44, S, S * 0.56);
+
+  const rimVig = g.createRadialGradient(cx, cy, outerR * 0.72, cx, cy, outerR);
+  rimVig.addColorStop(0.0, "rgba(0,0,0,0)");
+  rimVig.addColorStop(0.84, "rgba(0,0,0,0.22)");
+  rimVig.addColorStop(1.0, "rgba(0,0,0,0.68)");
+  g.fillStyle = rimVig;
+  g.fillRect(0, 0, S, S);
+
+  // 4. 미세한 광학 디스크 실크스크린 방사형 광택(Anisotropic radial sheen)
+  g.save();
+  g.translate(cx, cy);
+  for (let i = 0; i < 2; i++) {
+    g.save();
+    g.rotate(i * Math.PI + 0.58);
+    const cone = g.createLinearGradient(-outerR, -120, outerR, 120);
+    cone.addColorStop(0.0, "rgba(255,255,255,0)");
+    cone.addColorStop(0.46, "rgba(255,255,255,0.03)");
+    cone.addColorStop(0.50, "rgba(255,255,255,0.11)");
+    cone.addColorStop(0.54, "rgba(255,255,255,0.03)");
+    cone.addColorStop(1.0, "rgba(255,255,255,0)");
+    g.fillStyle = cone;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, outerR, -0.45, 0.45);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  g.restore();
+
+  // 5. 하단 중앙 위 감독 크레딧 (예: A CHRISTOPHER NOLAN FILM 느낌의 소형 트래킹)
+  const dirStr = film && film.dir ? String(film.dir).toUpperCase() : "";
+  const yearStr = film && film.year ? String(film.year) : "";
+  if (dirStr) {
+    g.save();
+    g.font = "700 18px Archivo, 'Noto Sans KR', sans-serif";
+    g.fillStyle = "rgba(242,243,246,0.82)";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.shadowColor = "rgba(0,0,0,0.9)";
+    g.shadowBlur = 4;
+    g.fillText(`DIRECTED BY ${dirStr}`, cx, 672, 460);
+    g.restore();
+  }
+
+  // 6. 디스크 하단 공식 영화 타이틀 로고 (TMDB 투명 PNG) 또는 Black Han Sans 폴백
+  if (titleLogoCanvas && titleLogoCanvas.width > 0 && titleLogoCanvas.height > 0) {
+    const lw = titleLogoCanvas.width;
+    const lh = titleLogoCanvas.height;
+    const maxW = 540;
+    const maxH = 128;
+    const sc = Math.min(maxW / lw, maxH / lh);
+    const dw = lw * sc;
+    const dh = lh * sc;
+    g.save();
+    g.shadowColor = "rgba(0,0,0,0.88)";
+    g.shadowBlur = 10;
+    g.shadowOffsetY = 3;
+    g.drawImage(titleLogoCanvas, cx - dw / 2, 748 - dh / 2, dw, dh);
+    g.restore();
+  } else {
+    const raw = String((film && film.ko) || "").trim().slice(0, 18);
+    const fs = raw.length <= 4 ? 76 : raw.length <= 8 ? 64 : raw.length <= 12 ? 52 : 42;
+    g.save();
+    g.font = `400 ${fs}px "Black Han Sans", "Noto Sans KR", sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineJoin = "round";
+    g.strokeStyle = "rgba(0,0,0,0.72)";
+    g.lineWidth = Math.max(3, fs * 0.06);
+    g.fillStyle = "#f5f4ef";
+    g.shadowColor = "rgba(0,0,0,0.9)";
+    g.shadowBlur = 8;
+    g.strokeText(raw, cx, 748, 560);
+    g.fillText(raw, cx, 748, 560);
+    g.restore();
+  }
+
+  // 7. 하단 포맷 배지 영역 (공식 Blu-ray / DVD VIDEO 로고 + 스펙 마크)
+  const badgeY = 868;
+  g.save();
+  g.strokeStyle = "rgba(255,255,255,0.22)";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(cx - 170, 826);
+  g.lineTo(cx + 170, 826);
+  g.stroke();
+
+  if (brandLogoImg && (caseStyle === "bluray" || caseStyle === "dvd")) {
+    const bw = caseStyle === "dvd" ? 96 : 92;
+    const bh = bw * (brandLogoImg.naturalHeight / Math.max(1, brandLogoImg.naturalWidth));
+    g.globalAlpha = 0.90;
+    g.shadowColor = "rgba(0,0,0,0.8)";
+    g.shadowBlur = 4;
+    g.drawImage(brandLogoImg, cx - bw / 2, badgeY - bh / 2, bw, bh);
+  } else {
+    g.fillStyle = "rgba(235,237,242,0.82)";
+    g.font = "700 19px Archivo, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("FILM ARCHIVE · COLLECTOR DISC", cx, badgeY);
+  }
+
+  // 좌·우 작은 실물 디스크 사양 표기 (ALL REGION · DOLBY ATMOS / DTS-HD)
+  g.globalAlpha = 0.72;
+  g.fillStyle = "#e6e8ee";
+  g.font = "700 13px Archivo, sans-serif";
+  g.textAlign = "right";
+  g.fillText(caseStyle === "dvd" ? "NTSC · ALL" : "4K UHD · REGION A", cx - 72, badgeY + 1);
+  g.textAlign = "left";
+  g.fillText(yearStr ? `${yearStr} EDITION` : "ARCHIVAL MASTER", cx + 72, badgeY + 1);
+  g.restore();
+
+  // 8. 실물 디스크 외곽 곡선 마이크로 저작권 문구 (진짜 프린트 CD의 핵심 실사 디테일!)
+  const enTitle = String((film && (film.en || film.ko)) || "FILM ARCHIVE").toUpperCase().slice(0, 32);
+  const rimMsg = `FILM ARCHIVE COLLECTOR EDITION  ·  ${enTitle}  ·  ${yearStr || "2026"}  ·  ALL RIGHTS RESERVED  ·  UNAUTHORIZED DUPLICATION PROHIBITED  ·  DIGITAL MASTER  `;
+  drawCurvedRimText(g, rimMsg, cx, cy, outerR - 18, Math.PI * 0.62, 0.0158);
+
+  // 9. 중앙 클램핑 허브 경계 실버 메탈릭 링 + 미세 프린트 경계선
+  g.save();
+  g.strokeStyle = "rgba(235,240,248,0.58)";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(cx, cy, hubR + 3, 0, Math.PI * 2);
+  g.stroke();
+
+  g.strokeStyle = "rgba(255,255,255,0.28)";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(cx, cy, outerR - 2, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
+
+  g.restore(); // end outer clip
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+/* ── 실물 3D 광학 디스크 지오메트리 세트 (진짜 가운데 구멍이 뚫린 3D 원판!) ── */
+function buildOpticalDiscGeos() {
+  const outerR = 0.66;
+  const holeR  = 0.095;
+  const mirrorInR  = 0.196;
+  const labelInR   = 0.222;
+  const thickness  = 0.015;
+
+  // 1. 3D 폴리카보네이트 디스크 몸체 (외곽 0.66, 중앙 구멍 0.095)
+  const discShape = new THREE.Shape();
+  discShape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+  const centerHole = new THREE.Path();
+  centerHole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
+  discShape.holes.push(centerHole);
+
+  const bodyGeo = new THREE.ExtrudeGeometry(discShape, {
+    depth: thickness,
+    bevelEnabled: true,
+    bevelThickness: 0.0022,
+    bevelSize: 0.0022,
+    bevelSegments: 3,
+    curveSegments: 64,
+  });
+  bodyGeo.translate(0, 0, -thickness / 2);
+  bodyGeo.userData.sharedGeo = true;
+
+  // 2. 투명 폴리카보네이트 중앙 클램핑 허브 링 (0.095 .. 0.200)
+  const hubGeo = new THREE.RingGeometry(holeR, mirrorInR + 0.004, 64, 1);
+  hubGeo.userData.sharedGeo = true;
+
+  // 3. 실버 메탈릭 미러 클램핑 밴드 (0.196 .. 0.226)
+  const mirrorGeo = new THREE.RingGeometry(mirrorInR, labelInR + 0.004, 64, 1);
+  mirrorGeo.userData.sharedGeo = true;
+
+  // 4. 프린팅 라벨 앞면 (0.222 .. 0.654, RingGeometry의 평면 UV와 1:1 정합!)
+  const labelGeo = new THREE.RingGeometry(labelInR, outerR - 0.004, 64, 1);
+  labelGeo.userData.sharedGeo = true;
+
+  // 5. 뒷면 무지개 광학 데이터 기록면 (0.200 .. 0.654)
+  const dataGeo = new THREE.RingGeometry(mirrorInR, outerR - 0.004, 64, 1);
+  dataGeo.userData.sharedGeo = true;
+
+  return { outerR, holeR, thickness, bodyGeo, hubGeo, mirrorGeo, labelGeo, dataGeo };
+}
+
+function easeOutCubic(t) {
+  const k = 1 - clamp(t, 0, 1);
+  return 1 - k * k * k;
+}
+
+
 class PhotorealShelf3D {
   constructor(mountEl, callbacks) {
     this.mount = mountEl;
@@ -946,6 +1220,10 @@ class PhotorealShelf3D {
     this.cabinetGroup = new THREE.Group();
     this.casesGroup = new THREE.Group();
     this.lightsGroup = new THREE.Group();
+    this.showcaseGroup = new THREE.Group();
+    this.showcase = null;
+    this._layoutSig = "";
+    this._lastTime = performance.now();
 
     this.hovered = null;
     this.pointerNDC = new THREE.Vector2(99, 99);
@@ -1031,7 +1309,8 @@ class PhotorealShelf3D {
       this.fillLight,
       this.cabinetGroup,
       this.casesGroup,
-      this.lightsGroup
+      this.lightsGroup,
+      this.showcaseGroup
     );
 
     this.glowWashTex = makeGlowWashTex();
@@ -1225,6 +1504,53 @@ class PhotorealShelf3D {
 
     // 클리어: 기존 호평받은 미니멀 클리어 프레임 유지
     this.caseGeos.clear = buildShellGeos(1.44, 1.82, 0.150, 0.036, 0.032, 0.012, 0.010, null);
+
+    // 5. 실물 3D 광학 디스크(Blu-ray/DVD/CD) 공용 지오메트리 및 물리 재질
+    this.discGeos = buildOpticalDiscGeos();
+    this.matDiscPoly = new THREE.MeshPhysicalMaterial({
+      color: 0xd8dee8,
+      roughness: 0.14,
+      metalness: 0.55,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      iridescence: 0.72,
+      iridescenceIOR: 1.32,
+      envMapIntensity: 0.85,
+    });
+    this.matDiscHub = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f7fc,
+      roughness: 0.22,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.34,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.10,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.matDiscMirror = new THREE.MeshPhysicalMaterial({
+      color: 0xd8e0ec,
+      roughness: 0.10,
+      metalness: 0.94,
+      iridescence: 0.62,
+      iridescenceIOR: 1.35,
+      envMapIntensity: 1.15,
+      side: THREE.DoubleSide,
+    });
+    this.matDiscData = new THREE.MeshPhysicalMaterial({
+      color: 0xcbd5e8,
+      roughness: 0.12,
+      metalness: 0.94,
+      iridescence: 1.0,
+      iridescenceIOR: 1.38,
+      envMapIntensity: 1.20,
+    });
+    this.matShowcaseBackdrop = new THREE.MeshBasicMaterial({
+      color: 0x050507,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
   }
 
   _loadTex(path, isColor, repeat) {
@@ -1320,6 +1646,7 @@ class PhotorealShelf3D {
         if ("emissiveMap" in c.spineMat) c.spineMat.emissiveMap = st;
         c.spineMat.needsUpdate = true;
       }
+      if (this.showcase && this.showcase.id === c.id) this._refreshShowcaseDisc();
     };
 
     const cached = this.titleLogoCache.get(tid);
@@ -1392,7 +1719,9 @@ class PhotorealShelf3D {
     return (
       m === this.matBluOuter || m === this.matBluInner || m === this.matBluSpineShell ||
       m === this.matDvdOuter || m === this.matClearOuter || m === this.matClearInner ||
-      m === this.matSeam || m === this.matContact
+      m === this.matSeam || m === this.matContact ||
+      m === this.matDiscPoly || m === this.matDiscHub || m === this.matDiscMirror ||
+      m === this.matDiscData || m === this.matShowcaseBackdrop
     );
   }
 
@@ -1431,6 +1760,7 @@ class PhotorealShelf3D {
         if ("emissiveMap" in c.spineMat) c.spineMat.emissiveMap = st;
         c.spineMat.needsUpdate = true;
       }
+      if (this.showcase && this.showcase.id === c.id) this._refreshShowcaseDisc();
     };
 
     const cached = this.posterCache.get(proxied);
@@ -1864,22 +2194,240 @@ class PhotorealShelf3D {
     return { shelfTopYs, totalH, cabW, frontZ, backZ };
   }
 
+  /* ── 책등 클릭 시: 케이스가 선반에서 나와 앞면으로 회전하며 실물 3D 프린팅 CD가 미끄러져 나오는 쇼케이스 ── */
+  _destroyShowcase() {
+    if (this.showcase) {
+      if (this.showcase.shelfRec && this.showcase.shelfRec.group) {
+        this.showcase.shelfRec.group.visible = true;
+      }
+      if (this.showcase.caseRec) this.showcase.caseRec.alive = false;
+      if (this.showcase.discLabelMat && this.showcase.discLabelMat.map) {
+        this.showcase.discLabelMat.map.dispose();
+      }
+      this.showcase = null;
+    }
+    this._clearGroup(this.showcaseGroup, false);
+  }
+
+  _refreshShowcaseDisc() {
+    const sh = this.showcase;
+    if (!sh || !sh.discLabelMat || !sh.shelfRec) return;
+    const src = sh.shelfRec;
+    const tex = makeDiscLabelTexture(
+      src.film,
+      this.caseStyle,
+      src.posterImg,
+      src.titleLogoCanvas,
+      this.logoImg[this.caseStyle]
+    );
+    if (sh.discLabelMat.map) sh.discLabelMat.map.dispose();
+    sh.discLabelMat.map = tex;
+    sh.discLabelMat.emissiveMap = tex;
+    sh.discLabelMat.needsUpdate = true;
+  }
+
+  _openSpineShowcase(shelfRec) {
+    this._destroyShowcase();
+    if (!shelfRec) return;
+
+    const entry = this.items[shelfRec.slotIdx] || {};
+    const style = this.caseStyle;
+    const isDvd = style === "dvd";
+
+    // 1. 포커스용 부드러운 반투명 배경 스크림 (선반 위 다른 책등을 은은하게 눌러 꺼낸 케이스+CD를 돋보이게)
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), this.matShowcaseBackdrop);
+    backdrop.position.set(0, 0, 1.35);
+    this.showcaseGroup.add(backdrop);
+
+    // 2. 꺼내지는 실물 3D 히어로 어셈블리 (케이스 + 내부에서 미끄러져 나오는 3D 디스크)
+    const root = new THREE.Group();
+    const caseRec = this._buildFaceCase(shelfRec.film, style, entry.poster || "", entry.tmdbId || 0, shelfRec.slotIdx);
+    // 히어로 케이스의 포스터·로고를 이미 로딩된 shelfRec에서 즉시 복제해 0ms로 표시
+    if (shelfRec.posterImg && caseRec.coverMat) {
+      const proxied = toSameOriginPoster(entry.poster || "");
+      const hit = this.posterCache.get(proxied);
+      if (hit && hit.tex) {
+        caseRec.coverMat.map = hit.tex;
+        caseRec.coverMat.emissiveMap = hit.tex;
+        caseRec.coverMat.needsUpdate = true;
+      }
+    }
+    if (shelfRec.titleLogoCanvas) {
+      caseRec.titleLogoCanvas = shelfRec.titleLogoCanvas;
+    }
+    // 케이스 바닥 접촉 AO는 공중 쇼케이스에서는 숨김
+    caseRec.group.children.forEach((ch) => {
+      if (ch.material === this.matContact) ch.visible = false;
+    });
+    // 케이스 세로 중심이 y=0에 오도록 래핑
+    const caseH = isDvd ? 1.98 : 1.82;
+    const casePivot = new THREE.Group();
+    caseRec.group.position.set(0, -caseH / 2, 0);
+    casePivot.add(caseRec.group);
+    root.add(casePivot);
+
+    // 3. 진짜 가운데 구멍이 뚫린 3D 프린팅 광학 디스크(CD / Blu-ray / DVD) 조립
+    const dg = this.discGeos;
+    const discWrap = new THREE.Group();
+    const discSpin = new THREE.Group();
+
+    // 3a. 폴리카보네이트 3D 몸체
+    const discBody = new THREE.Mesh(dg.bodyGeo, this.matDiscPoly);
+    discBody.castShadow = true;
+    discBody.receiveShadow = true;
+    discSpin.add(discBody);
+
+    // 3b. 중앙 투명 클램핑 허브 링 + 실버 미러 밴드
+    const hubF = new THREE.Mesh(dg.hubGeo, this.matDiscHub);
+    hubF.position.z = dg.thickness / 2 + 0.0024;
+    const hubB = new THREE.Mesh(dg.hubGeo, this.matDiscHub);
+    hubB.position.z = -(dg.thickness / 2 + 0.0024);
+    const mirF = new THREE.Mesh(dg.mirrorGeo, this.matDiscMirror);
+    mirF.position.z = dg.thickness / 2 + 0.0025;
+    const mirB = new THREE.Mesh(dg.mirrorGeo, this.matDiscMirror);
+    mirB.position.z = -(dg.thickness / 2 + 0.0025);
+    discSpin.add(hubF, hubB, mirF, mirB);
+
+    // 3c. 1024×1024 영화 포스터 + 로고 + 원형 저작권 문구가 인쇄된 앞면 라벨
+    const discTex = makeDiscLabelTexture(
+      shelfRec.film,
+      style,
+      shelfRec.posterImg,
+      shelfRec.titleLogoCanvas,
+      this.logoImg[style]
+    );
+    const discLabelMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: discTex,
+      emissive: 0xffffff,
+      emissiveMap: discTex,
+      emissiveIntensity: 0.24,
+      roughness: 0.30,
+      metalness: 0.14,
+      specularIntensity: 0.42,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.14,
+      iridescence: 0.26,
+      iridescenceIOR: 1.32,
+      envMapIntensity: 0.46,
+    });
+    const labelFront = new THREE.Mesh(dg.labelGeo, discLabelMat);
+    labelFront.position.z = dg.thickness / 2 + 0.0028;
+    discSpin.add(labelFront);
+
+    // 3d. 뒷면 무지개빛 데이터 기록면
+    const dataBack = new THREE.Mesh(dg.dataGeo, this.matDiscData);
+    dataBack.rotation.y = Math.PI;
+    dataBack.position.z = -(dg.thickness / 2 + 0.0028);
+    discSpin.add(dataBack);
+
+    // 3e. 디스크 클릭 판정용 투명 히트메시
+    const discHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(dg.outerR + 0.04, dg.outerR + 0.04, 0.08, 24),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    discHit.rotation.x = Math.PI / 2;
+    discHit.userData.isShowcase = true;
+    discSpin.add(discHit);
+
+    discWrap.add(discSpin);
+    // 디스크는 케이스 내부(오른쪽 개폐 틈 안쪽)에서 대기하다가 우측(+X)으로 스르륵 미끄러져 나옴!
+    discWrap.position.set(0.0, 0.0, -0.012);
+    discWrap.visible = false;
+    root.add(discWrap);
+
+    caseRec.hitMesh.userData.isShowcase = true;
+
+    // 시작 위치: 클릭된 책등의 정확한 3D 월드 좌표 & 방향(ry = +PI/2 -> 책등이 정면을 향함!)
+    const startPos = new THREE.Vector3(
+      shelfRec.basePos.x,
+      shelfRec.basePos.y + caseH / 2,
+      shelfRec.curZ - 0.72
+    );
+    root.position.copy(startPos);
+    root.rotation.set(0, Math.PI / 2, 0);
+    this.showcaseGroup.add(root);
+
+    this.showcase = {
+      id: shelfRec.id,
+      shelfRec,
+      caseRec,
+      root,
+      casePivot,
+      discWrap,
+      discSpin,
+      discLabelMat,
+      backdrop,
+      hitMeshes: [caseRec.hitMesh, discHit],
+      startPos,
+      caseH,
+      progress: 0,
+      target: 1,
+      idleSpin: 0,
+      closing: false,
+    };
+  }
+
+  _syncSpineShowcase() {
+    if (this.view !== "spine" || this.removeMode) {
+      if (this.showcase) this._destroyShowcase();
+      return;
+    }
+    if (!this.selectedId) {
+      if (this.showcase) {
+        this.showcase.target = 0;
+        this.showcase.closing = true;
+      }
+      return;
+    }
+    if (this.showcase && this.showcase.id === this.selectedId) {
+      this.showcase.target = 1;
+      this.showcase.closing = false;
+      return;
+    }
+    const found = this.cases.find((c) => c.id === this.selectedId);
+    if (found) {
+      this._openSpineShowcase(found);
+    } else if (this.showcase) {
+      this._destroyShowcase();
+    }
+  }
+
   update(opts) {
     if (this.disposed) return;
-    this.view = opts.view === "spine" ? "spine" : "face";
-    this.caseStyle = opts.caseStyle || "clear";
-    this.selectedId = opts.selectedId || null;
-    this.removeMode = !!opts.removeMode;
-    this.items = Array.isArray(opts.items) ? opts.items : [];
+    const nextView = opts.view === "spine" ? "spine" : "face";
+    const nextStyle = opts.caseStyle || "clear";
+    const nextSel = opts.selectedId || null;
+    const nextRm = !!opts.removeMode;
+    const nextItems = Array.isArray(opts.items) ? opts.items : [];
+    const isMobile = window.matchMedia("(max-width: 760px)").matches;
+    const hostW = Math.max(300, this.mount.clientWidth || 720);
+    const sig = `${nextView}|${nextStyle}|${isMobile ? 1 : 0}|${Math.round(hostW / 24)}|` +
+      nextItems.map((it) => `${it.film && it.film.id}:${it.poster || ""}`).join(",");
+
     this.setLightMode(!!opts.isLight);
 
+    // ── 빠른 경로: 배치/보기/케이스가 그대로이고 선택 상태만 바뀌었으면 3D 씬을 리셋하지 않고 부드럽게 애니메이션! ──
+    if (this._layoutSig === sig && this.cases.length === nextItems.length) {
+      this.selectedId = nextSel;
+      this.removeMode = nextRm;
+      this._syncSpineShowcase();
+      return;
+    }
+
+    this._layoutSig = sig;
+    this.view = nextView;
+    this.caseStyle = nextStyle;
+    this.selectedId = nextSel;
+    this.removeMode = nextRm;
+    this.items = nextItems;
+
+    this._destroyShowcase();
     this.cases.forEach((c) => { c.alive = false; });
     this._clearGroup(this.casesGroup, false);
     this.cases = [];
     this.hovered = null;
     this.tipEl.hidden = true;
-
-    const isMobile = window.matchMedia("(max-width: 760px)").matches;
     const list = this.items;
     const n = list.length;
 
@@ -1953,6 +2501,7 @@ class PhotorealShelf3D {
       });
 
       this._fitCameraAndCanvas(arch.cabW + 0.52, arch.totalH + 0.16, rows, isMobile);
+      this._syncSpineShowcase();
     }
   }
 
@@ -1978,13 +2527,23 @@ class PhotorealShelf3D {
     this.camera.lookAt(this.camTarget);
   }
 
+  _hitShowcase(clientX, clientY) {
+    if (!this.showcase || this.showcase.closing || this.showcase.progress < 0.15) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    return this.raycaster.intersectObjects(this.showcase.hitMeshes, false).length > 0;
+  }
+
   _hitTest(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-    const meshes = this.cases.map((c) => c.hitMesh);
+    const meshes = this.cases.filter((c) => c.group.visible).map((c) => c.hitMesh);
     const hits = this.raycaster.intersectObjects(meshes, false);
     return hits.length ? hits[0].object.userData.caseRec : null;
   }
@@ -2000,9 +2559,10 @@ class PhotorealShelf3D {
       this.camParallax.tx = clamp(nx * 0.36, -0.36, 0.36);
       this.camParallax.ty = clamp(ny * 0.18, -0.18, 0.18);
 
-      const hit = this._hitTest(e.clientX, e.clientY);
+      const onShow = this._hitShowcase(e.clientX, e.clientY);
+      const hit = onShow ? null : this._hitTest(e.clientX, e.clientY);
       this.hovered = hit;
-      dom.style.cursor = hit ? (this.dragState && this.dragState.moved ? "grabbing" : "pointer") : "default";
+      dom.style.cursor = (onShow || hit) ? (this.dragState && this.dragState.moved ? "grabbing" : "pointer") : "default";
 
       if (this.dragState) {
         const dist = Math.hypot(e.clientX - this.dragState.x, e.clientY - this.dragState.y);
@@ -2011,7 +2571,11 @@ class PhotorealShelf3D {
         }
       }
 
-      if (hit) {
+      if (onShow && this.showcase && this.showcase.shelfRec) {
+        this.tipEl.textContent = this.showcase.shelfRec.film.ko + " · 클릭 또는 ESC로 다시 꽂아두기";
+        this.tipEl.classList.remove("rm");
+        this.tipEl.hidden = false;
+      } else if (hit) {
         const f = hit.film;
         const sc = this.cb.getScore ? this.cb.getScore(f.id) : 0;
         const badge = this.removeMode
@@ -2036,8 +2600,17 @@ class PhotorealShelf3D {
 
     dom.addEventListener("pointerdown", (e) => {
       if (e.button && e.button !== 0) return;
+      if (this._hitShowcase(e.clientX, e.clientY)) {
+        this.dragState = { isShowcase: true, x: e.clientX, y: e.clientY, moved: false };
+        return;
+      }
       const hit = this._hitTest(e.clientX, e.clientY);
-      if (!hit) return;
+      if (!hit) {
+        if (this.showcase && !this.showcase.closing) {
+          this.dragState = { isBackdrop: true, x: e.clientX, y: e.clientY, moved: false };
+        }
+        return;
+      }
       this.dragState = { fromId: hit.id, x: e.clientX, y: e.clientY, moved: false };
     });
 
@@ -2045,6 +2618,10 @@ class PhotorealShelf3D {
       const ds = this.dragState;
       this.dragState = null;
       if (!ds) return;
+      if ((ds.isShowcase || ds.isBackdrop) && this.showcase && this.cb.onPick) {
+        this.cb.onPick(this.showcase.id);
+        return;
+      }
       const hit = this._hitTest(e.clientX, e.clientY);
       if (ds.moved && hit && hit.id !== ds.fromId && this.cb.onSwap) {
         this.cb.onSwap(ds.fromId, hit.id);
@@ -2056,11 +2633,22 @@ class PhotorealShelf3D {
     });
 
     dom.addEventListener("pointercancel", () => { this.dragState = null; });
+
+    this._onKeyDown = (e) => {
+      if ((e.key === "Escape" || e.key === "Esc") && this.showcase && !this.showcase.closing && this.cb.onPick) {
+        this.cb.onPick(this.showcase.id);
+      }
+    };
+    window.addEventListener("keydown", this._onKeyDown);
   }
 
   _loop() {
     if (this.disposed) return;
     requestAnimationFrame(() => this._loop());
+
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (now - this._lastTime) / 1000));
+    this._lastTime = now;
 
     const cp = this.camParallax;
     cp.cx += (cp.tx - cp.cx) * 0.08;
@@ -2078,10 +2666,10 @@ class PhotorealShelf3D {
       const isSel = c.id === this.selectedId;
       const isHov = this.hovered === c;
 
-      const tgtZ = c.basePos.z + (isSel ? (isSpine ? 0.82 : 0.48) : isHov ? (isSpine ? 0.54 : 0.28) : 0);
+      const tgtZ = c.basePos.z + (isSel ? (isSpine ? 0.52 : 0.48) : isHov ? (isSpine ? 0.46 : 0.28) : 0);
       const tgtY = c.basePos.y + (isSel ? 0.05 : isHov ? 0.032 : 0);
       const tgtRotY = isSpine
-        ? (isSel ? -0.18 : isHov ? -0.06 : 0)
+        ? (isHov ? -0.05 : 0)
         : (c.baseRotY + (isSel ? 0.24 : isHov ? 0.14 : 0));
 
       c.curZ += (tgtZ - c.curZ) * 0.14;
@@ -2092,11 +2680,79 @@ class PhotorealShelf3D {
       c.group.rotation.y = c.curRotY;
     }
 
+    // ── 책등 클릭 3D 쇼케이스: 선반에서 꺼내기 → 앞면 회전 → 케이스 안에서 프린팅 CD 스르륵 이젝트 ──
+    if (this.showcase) {
+      const sh = this.showcase;
+      const speed = sh.target > sh.progress ? 1.45 : 2.15;
+      if (sh.target > sh.progress) {
+        sh.progress = Math.min(1, sh.progress + dt * speed);
+      } else if (sh.target < sh.progress) {
+        sh.progress = Math.max(0, sh.progress - dt * speed);
+      }
+
+      // 선반 위 원본 책등은 히어로 케이스가 나오기 시작하면 숨기고, 완전히 되돌아가면 다시 표시
+      if (sh.shelfRec && sh.shelfRec.group) {
+        sh.shelfRec.group.visible = sh.progress < 0.04;
+      }
+
+      if (sh.progress <= 0.001 && sh.target === 0) {
+        this._destroyShowcase();
+      } else {
+        const p = sh.progress;
+        // Phase 1 (0.00 ~ 0.54): 선반 슬롯에서 정면 히어로 위치로 부드럽게 뽑아 나오며 90° 회전
+        const pCase = easeOutCubic(clamp(p / 0.54, 0, 1));
+        // Phase 2 (0.38 ~ 1.00): 케이스 오른쪽 틈에서 실물 3D 프린팅 CD가 회전하며 매끄럽게 미끄러져 나옴
+        const pDisc = easeOutCubic(clamp((p - 0.38) / 0.62, 0, 1));
+
+        // 카메라 뷰포트 크기에 맞춰 PC·모바일 어디서나 케이스 + 튀어나온 CD가 완벽히 중앙에 들어오도록 자동 스케일
+        const showZ = Math.max(2.35, this.camBase.z - 6.6);
+        const showDist = Math.max(2.6, this.camBase.z - showZ);
+        const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+        const visH = 2 * showDist * Math.tan(vFov / 2);
+        const visW = visH * this.camera.aspect;
+        const heroScale = clamp(Math.min((visW * 0.80) / 2.38, (visH * 0.78) / 2.04), 0.72, 1.55);
+
+        const targetX = -0.38 * heroScale;
+        const targetY = 0.02;
+        const curScale = 1 + (heroScale - 1) * pCase;
+
+        sh.root.position.set(
+          sh.startPos.x + (targetX - sh.startPos.x) * pCase,
+          sh.startPos.y + (targetY - sh.startPos.y) * pCase,
+          sh.startPos.z + (showZ - sh.startPos.z) * pCase
+        );
+        sh.root.scale.setScalar(curScale);
+
+        // 책등 정면(+PI/2) → 살짝 입체감 있는 앞면 쇼케이스 각도(+0.18) + 마우스 미세 틸트
+        const tiltY = cp.cx * 0.24 * pCase;
+        const tiltX = -cp.cy * 0.16 * pCase;
+        sh.root.rotation.set(
+          tiltX,
+          (Math.PI / 2) * (1 - pCase) + (0.17 + tiltY) * pCase,
+          0
+        );
+
+        // 디스크 슬라이드 이젝트 + 자연스러운 원반 회전 (빛이 프린팅 라벨과 메탈릭 미러 링에 반짝임)
+        sh.discWrap.visible = pDisc > 0.01;
+        sh.discWrap.position.set(0.84 * pDisc, -0.02 * pDisc, -0.012 + 0.010 * pDisc);
+        if (pDisc > 0.98 && sh.target === 1) {
+          sh.idleSpin += dt * 0.22;
+        }
+        sh.discSpin.rotation.z = -(1 - pDisc) * 2.15 - sh.idleSpin;
+
+        // 포커스 스크림 배경 (케이스 바로 뒤에 위치)
+        sh.backdrop.position.z = showZ - 0.85;
+        this.matShowcaseBackdrop.opacity = (this.isLight ? 0.24 : 0.56) * pCase;
+      }
+    }
+
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
     this.disposed = true;
+    if (this._onKeyDown) window.removeEventListener("keydown", this._onKeyDown);
+    this._destroyShowcase();
     this.cases.forEach((c) => { c.alive = false; });
     this._clearGroup(this.casesGroup, false);
     this._clearGroup(this.cabinetGroup, true);
