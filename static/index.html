@@ -457,7 +457,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   /* ── 다크 모드 — 지면까지 검게, 표제는 흰색 ──
      변수만 바꾸면 카드 안 알약 버튼처럼 앞뒤 색이 겹치는 곳이 생깁니다.
      그래서 지면·표제·카드만 직접 지정합니다. */
-  html[data-mode="dark"]{ --page:#0B0B0B; --line:#2A2A2A; }
+  html[data-mode="dark"]{ --page:#000000; --line:#262626; }
   html[data-mode="dark"] body{color:#F0F0F0}
   html[data-mode="dark"] .display{color:#FFFFFF}
   html[data-mode="dark"] .arch{background:#FFFFFF}
@@ -688,8 +688,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       --m-ink:#141414; --m-sub:#767676; --m-mut:#A6A6A6; --m-rose:#FF2F6E;
     }
     html[data-mode="dark"]{
-      --page:#0D0D0D;
-      --m-bg:#0D0D0D; --m-surf:#171719; --m-line:#242428;
+      --page:#000000;
+      --m-bg:#000000; --m-surf:#141416; --m-line:#222226;
       --m-ink:#F5F5F7; --m-sub:#A0A0A8; --m-mut:#686870; --m-rose:#FF4D7D;
     }
     html[data-mode="light"]{ --page:#FFFFFF; }
@@ -1159,10 +1159,13 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .md-prow-lbl{font-size:11.5px;font-weight:700;color:#8e8e98;margin-top:8px}
   .md-prow-lbl:first-child{margin-top:0}
 
-  html{color-scheme:dark}
-  html[data-mode="light"]{color-scheme:light}
   #mdetail,#msectview,#mdetail .md-shell,#msectview .ms-shell{
+    color-scheme:dark;
     scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;
+  }
+  html[data-mode="light"] #mdetail,html[data-mode="light"] #msectview,
+  html[data-mode="light"] #mdetail .md-shell,html[data-mode="light"] #msectview .ms-shell{
+    color-scheme:light;
   }
   #mdetail::-webkit-scrollbar,#msectview::-webkit-scrollbar,
   #mdetail .md-shell::-webkit-scrollbar,#msectview .ms-shell::-webkit-scrollbar{width:6px;height:6px}
@@ -17570,14 +17573,12 @@ window.addEventListener("message", function (e) {
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
-    color-scheme:dark;
     --room:transparent;--panel:#151518;--panel2:#1b1b1f;--edge:rgba(255,255,255,.08);--edge-hi:rgba(255,255,255,.18);
     --lamp:#F4F4F6;--lamp-deep:#8C8C96;--paper:#F1F1F4;--mut:#8D8D96;--dim:#63636C;--bad:#D9736B;
     --dd-bg:#1D1D20;--dd-menu:#222226;--dd-hover:#151518;--dd-border:rgba(255,255,255,.08);
     --sans:"Archivo","Noto Sans KR",system-ui,sans-serif;
   }
   html[data-mode="light"]{
-    color-scheme:light;
     --room:transparent;--panel:#FFFFFF;--panel2:#F5F5F7;--edge:rgba(0,0,0,.09);--edge-hi:rgba(0,0,0,.22);
     --lamp:#141416;--lamp-deep:#55555E;--paper:#141416;--mut:#64646E;--dim:#8A8A94;
     --dd-bg:#FFFFFF;--dd-menu:#FFFFFF;--dd-hover:#F0F0F4;--dd-border:rgba(0,0,0,.12);
@@ -26824,6 +26825,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   var IFRAME_IOS_INJECT =
     "<style>" +
+    "html,body{background:transparent !important;}" +
     "html,body,button,a,[role=button]{-webkit-tap-highlight-color:transparent !important;}" +
     "button,a,[role=button]{touch-action:manipulation;}" +
     "button:focus:not(:focus-visible){outline:none;}" +

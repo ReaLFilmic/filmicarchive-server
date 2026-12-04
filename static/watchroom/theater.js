@@ -1929,21 +1929,8 @@ export class Theater {
 
     this._buildSeats();
 
-    // 영사기 볼류메트릭 빛줄기 (영사실 창에서 부드럽게 감쇠하는 그라데이션 광속 + 실시간 화면 색 연동)
-    const beamLen = ROOM.zMax - this.screen.z - 0.6;
-    const beam = new THREE.Mesh(
-      new THREE.ConeGeometry(7.8, beamLen, 32, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: lp.screenC, map: this.beamTex, transparent: true, opacity: 0.095,
-        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-      }),
-    );
-    beam.rotation.x = -Math.PI / 2;
-    beam.scale.set(2.05, 1, 1.25);
-    beam.position.set(0, (ROOM.h - 4.4 + this.screen.y) / 2, (ROOM.zMax + this.screen.z) / 2);
-    beam.visible = false;
-    scene.add(beam);
-    this.beam = beam;
+    // 영사기 볼류메트릭 빛줄기(광속 콘) 비활성화 — 화면 시야 방해 제거
+    this.beam = null;
 
     // CSS3D 스크린
     this.cssObj = new CSS3DObject(this.o.screenEl);
