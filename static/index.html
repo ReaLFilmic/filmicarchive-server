@@ -22166,10 +22166,14 @@ function film(id) { return FILM_BY_ID[id]; }
       }
       ok++;
     });
+    list.forEach(function (r) {
+      if (r && r.poster && r.tmdbId) saveLibPoster(r.tmdbId, r.poster);
+    });
     var merged = APP.dedupe();
     if (merged) { libSave(); libRefresh(); }
     APP.notify();
     KEYS.forEach(function (k) { if (made[k]) rebuild(k); });
+    try { renderMobileHome(); } catch (e) {}
 
     if (!ok) {
       var why = (miss[0] && miss[0].why) || "알 수 없음";
@@ -22408,6 +22412,41 @@ function film(id) { return FILM_BY_ID[id]; }
     };
   }
 
+  /* 초경량 서재 포스터 전용 캐시 (작품당 ~25바이트 -> 삼성 브라우저 5MB 용량 초과에도 절대 유실되지 않음) */
+  var LIB_POSTER_KEY = "wr_lib_posters_v1";
+  var mLibPosterMap = (function () {
+    try {
+      var o = JSON.parse(localStorage.getItem(LIB_POSTER_KEY) || "{}");
+      if (o && typeof o === "object") return o;
+    } catch (e) {}
+    return {};
+  })();
+  var _libPosterSaveT = null;
+  function flushLibPosterMap(immediate) {
+    clearTimeout(_libPosterSaveT);
+    var run = function () {
+      try { localStorage.setItem(LIB_POSTER_KEY, JSON.stringify(mLibPosterMap)); } catch (e) {}
+    };
+    if (immediate) run();
+    else _libPosterSaveT = setTimeout(run, 350);
+  }
+  function saveLibPoster(tid, url) {
+    if (!tid || !url) return;
+    var p = String(url).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+    if (!p) return;
+    var k = String(tid);
+    if (mLibPosterMap[k] !== p) {
+      mLibPosterMap[k] = p;
+      flushLibPosterMap(false);
+    }
+  }
+  function getLibPoster(tid) {
+    if (!tid) return "";
+    var p = mLibPosterMap[String(tid)];
+    if (!p) return "";
+    return p.charAt(0) === "/" ? (IMG + "w342" + p) : p;
+  }
+
   var _mediaSaveTimer = null;
   function saveMediaDebounced(immediate) {
     if (!$("remember") || !$("remember").checked) return;
@@ -22415,53 +22454,140 @@ function film(id) { return FILM_BY_ID[id]; }
     var runSave = function () {
       try {
         var list = mediaList();
-        if (list.length) Store.set("tmdb-media", JSON.stringify({ v: CACHE_VER, list: list }));
+        if (!list.length) return;
+        list.forEach(function (r) { if (r && r.poster && r.tmdbId) saveLibPoster(r.tmdbId, r.poster); });
+        flushLibPosterMap(true);
+        try {
+          localStorage.setItem("tmdb-media", JSON.stringify({ v: CACHE_VER, list: list }));
+        } catch (quotaErr) {
+          /* 삼성 브라우저 등에서 용량 초과 시 무거운 스틸컷을 제외한 경량 포스터 목록으로 폴백 저장 */
+          var slim = list.map(function (r) {
+            return { id: r.id, tmdbId: r.tmdbId, poster: r.poster, imdbId: r.imdbId || null, dirId: r.dirId || null };
+          });
+          try { localStorage.setItem("tmdb-media", JSON.stringify({ v: CACHE_VER, list: slim })); } catch (e2) {}
+        }
       } catch (e) {}
     };
     if (immediate) runSave();
     else _mediaSaveTimer = setTimeout(runSave, 600);
   }
 
-  /* 로그인 후 복원된 서재 작품 중 포스터 정보가 빠진 항목을 백그라운드로 자동 복구합니다. */
-  function hydrateLibraryPosters() {
-    var todo = (APP.library || []).filter(function (f) {
-      if (!f || !f.id) return false;
-      var md = APP.media[f.id];
+  /* 로그인 후 복원된 서재 작품 중 포스터가 빠진 항목을 우선순위(화면 노출작 -> 고평점순)로 즉시 복구합니다. */
+  var _hydratingIds = {};
+  var _hydrateQ = [];
+  var _hydrateActive = 0;
+  var _hydrateRepaintT = null;
+  var _hydrateDirty = false;
+  function scheduleHydrateRepaint(done) {
+    if (done) {
+      clearTimeout(_hydrateRepaintT);
+      _hydrateRepaintT = null;
+      if (_hydrateDirty) {
+        _hydrateDirty = false;
+        flushLibPosterMap(true);
+        saveMediaDebounced(true);
+        libSave();
+        APP.notify();
+        try { renderMobileHome(); } catch (e) {}
+        try { if (typeof window.__refreshMobileSection === "function") window.__refreshMobileSection(); } catch (e) {}
+      }
+      return;
+    }
+    if (_hydrateRepaintT) return;
+    _hydrateRepaintT = setTimeout(function () {
+      _hydrateRepaintT = null;
+      if (!_hydrateDirty) return;
+      flushLibPosterMap(false);
+      try { renderMobileHome(); } catch (e) {}
+      try { if (typeof window.__refreshMobileSection === "function") window.__refreshMobileSection(); } catch (e) {}
+    }, 180);
+  }
+
+  function hydrateLibraryPosters(priorityFilms) {
+    if (typeof APP.posterOf !== "function") return;
+    var hasPrio = Array.isArray(priorityFilms) && priorityFilms.length > 0;
+    var src = hasPrio ? priorityFilms : (APP.library || []).slice().sort(function (a, b) {
+      return (APP.score(b.id) || 0) - (APP.score(a.id) || 0);
+    });
+
+    var addedNow = [];
+    src.forEach(function (f) {
+      if (!f || !f.id) return;
+      var tid = APP.tmdbIdOf(f.id) || f.tmdbId || 0;
+      var md = APP.media[f.id] || (tid ? APP.media["t" + tid] : null);
       if (md && md.poster) {
         if (!f.poster) f.poster = md.poster;
-        return false;
+        if (!APP.media[f.id]) APP.media[f.id] = md;
+        if (tid) saveLibPoster(tid, md.poster);
+        return;
       }
       if (f.poster) {
-        APP.media[f.id] = { id: f.id, tmdbId: APP.tmdbIdOf(f.id), poster: f.poster, stills: [], trailer: null };
-        return false;
+        APP.media[f.id] = { id: f.id, tmdbId: tid, poster: f.poster, stills: [], trailer: null };
+        if (tid) saveLibPoster(tid, f.poster);
+        return;
       }
-      return !!APP.tmdbIdOf(f.id);
+      var fastUrl = getLibPoster(tid);
+      if (fastUrl) {
+        f.poster = fastUrl;
+        APP.media[f.id] = { id: f.id, tmdbId: tid, poster: fastUrl, stills: [], trailer: null };
+        _hydrateDirty = true;
+        return;
+      }
+      if (!tid && !(f.ko || f.en)) return;
+      if (_hydratingIds[f.id]) return;
+      _hydratingIds[f.id] = 1;
+      addedNow.push(f);
     });
-    if (!todo.length || typeof APP.posterOf !== "function") return;
-    var q = todo.slice(), changed = false;
-    function step() {
-      var f = q.shift();
-      if (!f) {
-        if (changed) {
-          saveMediaDebounced(true);
-          libSave();
-          APP.notify();
-          try { renderMobileHome(); } catch (e) {}
-        }
-        return Promise.resolve();
-      }
-      var tid = APP.tmdbIdOf(f.id);
-      return APP.posterOf(tid).then(function (d) {
-        if (d && d.poster) {
-          f.poster = d.poster;
-          APP.media[f.id] = { id: f.id, tmdbId: tid, poster: d.poster, stills: [], trailer: null };
-          changed = true;
-        }
-      }).catch(function () {}).then(function () {
-        return new Promise(function (g) { setTimeout(g, 80); }).then(step);
-      });
+
+    if (_hydrateDirty && !addedNow.length && _hydrateActive === 0) {
+      scheduleHydrateRepaint(true);
+      return;
     }
-    Promise.all([step(), step(), step()]);
+    if (!addedNow.length) return;
+
+    if (hasPrio) _hydrateQ = addedNow.concat(_hydrateQ);
+    else _hydrateQ = _hydrateQ.concat(addedNow);
+
+    function resolveOne(f) {
+      var tid = APP.tmdbIdOf(f.id) || f.tmdbId || 0;
+      if (tid) {
+        return APP.posterOf(tid).then(function (d) {
+          return (d && d.poster) ? { tid: tid, poster: d.poster } : null;
+        }).catch(function () { return null; });
+      }
+      if (typeof APP.searchMovies !== "function") return Promise.resolve(null);
+      return APP.searchMovies(f.ko || f.en, f.year || undefined).then(function (list) {
+        var hit = (list || []).filter(function (m) { return m && m.id && m.poster_path; })[0];
+        return hit ? { tid: hit.id, poster: IMG + "w342" + hit.poster_path } : null;
+      }).catch(function () { return null; });
+    }
+
+    function pump() {
+      while (_hydrateActive < 6 && _hydrateQ.length) {
+        var f = _hydrateQ.shift();
+        _hydrateActive++;
+        (function (filmObj) {
+          resolveOne(filmObj).then(function (res) {
+            if (res && res.poster) {
+              filmObj.poster = res.poster;
+              if (res.tid && !filmObj.tmdbId) { filmObj.tmdbId = res.tid; TMDBOF[filmObj.id] = res.tid; }
+              APP.media[filmObj.id] = { id: filmObj.id, tmdbId: res.tid || APP.tmdbIdOf(filmObj.id), poster: res.poster, stills: [], trailer: null };
+              if (res.tid) saveLibPoster(res.tid, res.poster);
+              _hydrateDirty = true;
+              scheduleHydrateRepaint(false);
+            }
+          }).catch(function () {}).then(function () {
+            _hydrateActive--;
+            if (_hydrateQ.length) {
+              setTimeout(pump, 30);
+            } else if (_hydrateActive === 0) {
+              scheduleHydrateRepaint(true);
+            }
+          });
+        })(f);
+      }
+    }
+    pump();
   }
 
   function libSave() {
@@ -22850,6 +22976,7 @@ function film(id) { return FILM_BY_ID[id]; }
               matched: f.ko + " (" + f.year + ")",
               poster: IMG + "w500" + d.poster_path, stills: backs,
               trailer: vid ? vid.key : null };
+            saveLibPoster(tmdbId, d.poster_path);
             saveMediaDebounced();
           }
           libSave(); libRefresh();
@@ -23500,12 +23627,14 @@ function film(id) { return FILM_BY_ID[id]; }
     if (!APP.requireLogin("포스터 변경")) return;
     if (!APP.media[filmId]) APP.media[filmId] = { id: filmId };
     APP.media[filmId].poster = url;
-    try {
-      if ($("remember") && $("remember").checked) {
-        Store.set("tmdb-media", JSON.stringify({ v: CACHE_VER, list: mediaList() }));
-      }
-    } catch (e) {}
+    var fObj = (APP.library || []).filter(function (x) { return x.id === filmId; })[0];
+    if (fObj) fObj.poster = url;
+    var tid = APP.tmdbIdOf(filmId);
+    if (tid && url) saveLibPoster(tid, url);
+    saveMediaDebounced(true);
+    libSave();
     APP.notify();
+    try { renderMobileHome(); } catch (e) {}
   };
 
   /* TMDB 에 올라온 다른 이용자의 리뷰. 영어권 글이 대부분이고 한국 영화는 거의 없습니다.
@@ -23976,6 +24105,7 @@ function film(id) { return FILM_BY_ID[id]; }
   function reloadAll() {
     APP.notify();
     KEYS.forEach(function (k) { if (made[k]) rebuild(k); });
+    try { renderMobileHome(); } catch (e) {}
   }
 
   function qlog(m) { $("qlog").innerHTML = m; }
@@ -26700,27 +26830,58 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   function mPosterOf(f) {
-    var md = (APP.media && APP.media[f.id]) || null;
-    if (md && md.poster) return md.poster;
-    if (f.poster) return f.poster;
+    if (!f) return "";
+    var tid = APP.tmdbIdOf(f.id) || f.tmdbId || 0;
+    var md = (APP.media && (APP.media[f.id] || (tid ? APP.media["t" + tid] : null))) || null;
+    if (md && md.poster) {
+      if (!f.poster) f.poster = md.poster;
+      if (tid) saveLibPoster(tid, md.poster);
+      return md.poster;
+    }
+    if (f.poster) {
+      if (tid) saveLibPoster(tid, f.poster);
+      return f.poster;
+    }
+    var fromCompact = getLibPoster(tid);
+    if (fromCompact) {
+      f.poster = fromCompact;
+      if (APP.media && !APP.media[f.id]) {
+        APP.media[f.id] = { id: f.id, tmdbId: tid, poster: fromCompact, stills: [], trailer: null };
+      }
+      return fromCompact;
+    }
+    if (mColPostersMap && f.ko && f.year) {
+      var ck = f.ko + "|" + f.year;
+      var srv = mColPostersMap[ck] || mColPostersMap[f.ko + "|" + (parseInt(f.year, 10) + 1)] || mColPostersMap[f.ko + "|" + (parseInt(f.year, 10) - 1)];
+      if (srv && srv[1] && (!tid || !srv[0] || Number(srv[0]) === Number(tid))) {
+        var srvUrl = IMG + "w342" + srv[1];
+        f.poster = srvUrl;
+        if (tid) saveLibPoster(tid, srv[1]);
+        return srvUrl;
+      }
+    }
     return "";
   }
 
   window.__mImgErr = function (el) {
     if (!el) return;
     var step = parseInt(el.getAttribute("data-retry") || "0", 10);
-    var src = el.getAttribute("data-orig") || el.getAttribute("src") || "";
-    if (!el.getAttribute("data-orig")) el.setAttribute("data-orig", src);
-    if (step === 0 && src.indexOf("/w342/") >= 0) {
+    var orig = el.getAttribute("data-orig") || el.getAttribute("src") || "";
+    if (!el.getAttribute("data-orig")) el.setAttribute("data-orig", orig);
+    if (step === 0 && orig) {
       el.setAttribute("data-retry", "1");
-      el.src = src.replace("/w342/", "/w500/");
-      return;
+      if (orig.indexOf("/w342/") >= 0) { el.src = orig.replace("/w342/", "/w500/"); return; }
+      if (orig.indexOf("/w500/") >= 0) { el.src = orig.replace("/w500/", "/w342/"); return; }
     }
-    if (step <= 1 && src) {
+    if (step <= 1 && orig) {
       el.setAttribute("data-retry", "2");
       setTimeout(function () {
-        el.src = src + (src.indexOf("?") >= 0 ? "&" : "?") + "r=" + Date.now();
-      }, 650);
+        if (orig.indexOf("/t/p/w") >= 0) {
+          el.src = orig.replace(/\/t\/p\/w\d+\//, "/t/p/w185/");
+        } else {
+          el.src = orig;
+        }
+      }, 450);
       return;
     }
     var box = el.parentNode;
@@ -27174,6 +27335,17 @@ function film(id) { return FILM_BY_ID[id]; }
     '</div>';
 
     host.innerHTML = out;
+    var missVis = [], missSeen = {};
+    sections.forEach(function (sec) {
+      (sec.items || []).slice(0, 18).forEach(function (it) {
+        if (it && it.kind === "lib" && !it.poster && it.id && !missSeen[it.id]) {
+          missSeen[it.id] = 1;
+          var fObj = (APP.library || []).filter(function (x) { return x.id === it.id; })[0];
+          if (fObj) missVis.push(fObj);
+        }
+      });
+    });
+    if (missVis.length) hydrateLibraryPosters(missVis);
     if (sections.length) scheduleHomePrewarm();
   }
 
@@ -27408,6 +27580,10 @@ function film(id) { return FILM_BY_ID[id]; }
       mDetailSeq++;
     }
     window.__resetMobileOverlays = closeMobileOverlays;
+    window.__refreshMobileSection = function () {
+      var sv = document.getElementById("msectview");
+      if (sv && !sv.hidden && mActiveSect) renderMobileSectionView();
+    };
 
     function renderMobileSectionView() {
       var sv = document.getElementById("msectview");
@@ -27415,7 +27591,16 @@ function film(id) { return FILM_BY_ID[id]; }
       var sec = mActiveSect;
       var profNow = APP.tasteProfile();
       if (sec.id === "pred") sec.title = profNow.n > 0 ? "예상 별점이 높은 작품" : "평균 별점이 높은 작품";
+      var missSect = [];
       sec.items.forEach(function (it) {
+        if (it.kind === "lib" && it.id) {
+          var fObj = (APP.library || []).filter(function (x) { return x.id === it.id; })[0];
+          if (fObj) {
+            var pNow = mPosterOf(fObj);
+            if (pNow) it.poster = pNow;
+            else missSect.push(fObj);
+          }
+        }
         if (it.kind === "tmdb" && it.rawTmdb) {
           var pr = APP.predictScore(it.rawTmdb, profNow);
           var yr = it.year || String(it.rawTmdb.release_date || "").slice(0, 4);
@@ -27447,6 +27632,7 @@ function film(id) { return FILM_BY_ID[id]; }
           '<div class="msect-grid">' + cards + '</div>' +
           moreHtml;
 
+      if (missSect.length) hydrateLibraryPosters(missSect.slice(0, 24));
       var bk = document.getElementById("mSectBack");
       if (bk) bk.onclick = function () { sv.hidden = true; mActiveSect = null; };
 
