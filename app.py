@@ -439,16 +439,95 @@ def save_collection_posters(uid):
     return jsonify({"ok": True, "received": len(rows)})
 
 
-# ══════════ 자유게시판 ══════════
-# 글쓰기는 로그인 + 닉네임이 있어야 하고, 읽기는 누구나 됩니다.
+# ══════════ 자유게시판 (글 · 사진 첨부 · 좋아요 · 댓글) ══════════
+# 글쓰기·댓글·좋아요·사진 업로드는 로그인(+닉네임)이 필요하고, 읽기는 누구나 됩니다.
+
+import base64 as _b64
 
 TITLE_MAX = 80
 BODY_MAX = 4000
+COMMENT_MAX = 1000
+POST_IMG_MAX_COUNT = 4
+POST_IMG_MAX_BYTES = 5 * 1024 * 1024   # 최대 5MB (클라이언트에서 자동 리사이즈·압축)
+
+_board_ready = False
+
+
+def _ensure_board_tables():
+    """자유게시판(글·댓글·좋아요·사진) 표가 없으면 한 번만 자동 생성합니다."""
+    global _board_ready
+    if _board_ready:
+        return
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS posts ("
+                "  id SERIAL PRIMARY KEY,"
+                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                "  title TEXT NOT NULL,"
+                "  body TEXT NOT NULL,"
+                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                "  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                "  deleted_at TIMESTAMPTZ)"
+            )
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS posts_recent "
+                "ON posts (created_at DESC) WHERE deleted_at IS NULL"
+            )
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS post_comments ("
+                "  id SERIAL PRIMARY KEY,"
+                "  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,"
+                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                "  body TEXT NOT NULL,"
+                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                "  deleted_at TIMESTAMPTZ)"
+            )
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS post_comments_post "
+                "ON post_comments (post_id, created_at ASC) WHERE deleted_at IS NULL"
+            )
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS post_likes ("
+                "  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,"
+                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                "  PRIMARY KEY (post_id, user_id))"
+            )
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS post_images ("
+                "  id SERIAL PRIMARY KEY,"
+                "  post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,"
+                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                "  mime TEXT NOT NULL,"
+                "  data BYTEA NOT NULL,"
+                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+            )
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS post_images_post "
+                "ON post_images (post_id, id ASC)"
+            )
+        conn.commit()
+    _board_ready = True
+
+
+def _detect_image_mime(raw):
+    """이미지 파일의 매직 바이트로 실제 형식만 허용합니다 (SVG 등 스크립트 차단)."""
+    if not raw or len(raw) < 12:
+        return None
+    if raw[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if raw[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def _need_nick(uid):
-    """닉네임이 없으면 글을 쓸 수 없습니다.
-       게시판에 이름 없는 글이 섞이면 누가 썼는지 알 수 없습니다."""
+    """닉네임이 없으면 글·댓글을 쓸 수 없습니다."""
     with db.connect() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT nickname FROM users WHERE id = %s", (uid,))
@@ -458,7 +537,8 @@ def _need_nick(uid):
 
 @app.route("/api/posts", methods=["GET"])
 def list_posts():
-    """목록. 본문은 미리보기만 잘라 보냅니다."""
+    """목록. 본문 미리보기 + 좋아요·댓글 수 + 첫 사진 썸네일 포함."""
+    _ensure_board_tables()
     try:
         page = max(1, int(request.args.get("page", 1)))
     except ValueError:
@@ -475,62 +555,197 @@ def list_posts():
             cur.execute(
                 "SELECT p.id, u.nickname, p.title, "
                 "       left(p.body, 120), p.created_at, "
-                "       (p.user_id = %s) AS mine "
+                "       (p.user_id = %s) AS mine, "
+                "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
+                "       (SELECT count(*) FROM post_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS cmts, "
+                "       (SELECT count(*) FROM post_images i WHERE i.post_id = p.id) AS img_cnt, "
+                "       (SELECT i.id FROM post_images i WHERE i.post_id = p.id ORDER BY i.id ASC LIMIT 1) AS thumb_id, "
+                "       EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) AS liked "
                 "FROM posts p JOIN users u ON u.id = p.user_id "
                 "WHERE p.deleted_at IS NULL "
                 "ORDER BY p.created_at DESC LIMIT %s OFFSET %s",
-                (me, size, (page - 1) * size))
+                (me, me, size, (page - 1) * size))
             rows = cur.fetchall()
 
     return jsonify({
         "total": total, "page": page, "size": size,
         "items": [{
-            "id": r[0], "who": r[1], "title": r[2],
-            "preview": r[3], "at": r[4].isoformat(), "mine": bool(r[5]),
+            "id": r[0],
+            "who": r[1] or "익명",
+            "title": r[2],
+            "preview": r[3],
+            "at": r[4].isoformat(),
+            "mine": bool(r[5]),
+            "likes": int(r[6] or 0),
+            "comments": int(r[7] or 0),
+            "image_count": int(r[8] or 0),
+            "thumb": (f"/api/posts/images/{r[9]}" if r[9] else None),
+            "liked": bool(r[10]),
         } for r in rows],
     })
 
 
 @app.route("/api/posts/<int:pid>", methods=["GET"])
 def read_post(pid):
+    _ensure_board_tables()
     me = session.get("user_id")
     with db.connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT p.id, u.nickname, p.title, p.body, p.created_at, "
-                "       p.updated_at, (p.user_id = %s) AS mine "
+                "SELECT p.id, p.user_id, u.nickname, p.title, p.body, p.created_at, "
+                "       p.updated_at, (p.user_id = %s) AS mine, "
+                "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
+                "       EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) AS liked "
                 "FROM posts p JOIN users u ON u.id = p.user_id "
                 "WHERE p.id = %s AND p.deleted_at IS NULL",
-                (me, pid))
+                (me, me, pid))
             r = cur.fetchone()
-    if not r:
-        return jsonify({"error": "없는 글입니다"}), 404
-    return jsonify({"id": r[0], "who": r[1], "title": r[2], "body": r[3],
-                    "at": r[4].isoformat(), "edited": (r[5].isoformat() if r[5] else None),
-                    "mine": bool(r[6])})
+            if not r:
+                return jsonify({"error": "없는 글입니다"}), 404
+
+            post_uid = r[1]
+            cur.execute(
+                "SELECT id FROM post_images WHERE post_id = %s ORDER BY id ASC",
+                (pid,))
+            images = [{"id": row[0], "url": f"/api/posts/images/{row[0]}"} for row in cur.fetchall()]
+
+            cur.execute(
+                "SELECT c.id, c.user_id, u.nickname, c.body, c.created_at, (c.user_id = %s) AS mine "
+                "FROM post_comments c JOIN users u ON u.id = c.user_id "
+                "WHERE c.post_id = %s AND c.deleted_at IS NULL "
+                "ORDER BY c.created_at ASC, c.id ASC",
+                (me, pid))
+            comments = [{
+                "id": c[0],
+                "who": c[2] or "익명",
+                "body": c[3],
+                "at": c[4].isoformat(),
+                "mine": bool(c[5]),
+                "is_author": (c[1] == post_uid),
+            } for c in cur.fetchall()]
+
+    return jsonify({
+        "id": r[0],
+        "who": r[2] or "익명",
+        "title": r[3],
+        "body": r[4],
+        "at": r[5].isoformat(),
+        "edited": (r[6].isoformat() if r[6] else None),
+        "mine": bool(r[7]),
+        "likes": int(r[8] or 0),
+        "liked": bool(r[9]),
+        "images": images,
+        "comments": comments,
+    })
+
+
+def _parse_image_ids(raw_ids):
+    if not isinstance(raw_ids, list):
+        return []
+    out, seen = [], set()
+    for x in raw_ids:
+        try:
+            n = int(x)
+        except (TypeError, ValueError):
+            continue
+        if n > 0 and n not in seen:
+            seen.add(n)
+            out.append(n)
+            if len(out) >= POST_IMG_MAX_COUNT:
+                break
+    return out
 
 
 def _read_post_body():
-    """제목·본문을 검사해 돌려줍니다. 문제가 있으면 (None, 오류응답)."""
+    """제목·본문·첨부 사진 ID를 검사해 돌려줍니다."""
     b = request.get_json(silent=True) or {}
     title = str(b.get("title", "")).strip()
     body = str(b.get("body", "")).strip()
+    has_img_field = "image_ids" in b
+    image_ids = _parse_image_ids(b.get("image_ids")) if has_img_field else None
     if not title:
         return None, (jsonify({"error": "제목을 적어주세요"}), 400)
-    if not body:
-        return None, (jsonify({"error": "내용을 적어주세요"}), 400)
-    return (title[:TITLE_MAX], body[:BODY_MAX]), None
+    if not body and not (image_ids and len(image_ids) > 0):
+        return None, (jsonify({"error": "내용이나 사진을 넣어주세요"}), 400)
+    return (title[:TITLE_MAX], body[:BODY_MAX], image_ids), None
+
+
+@app.route("/api/posts/images", methods=["POST"])
+@login_required
+def upload_post_image(uid):
+    """자유게시판 사진 1장을 DB에 저장하고 URL을 반환합니다."""
+    _ensure_board_tables()
+    if not _need_nick(uid):
+        return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
+
+    raw = None
+    if "file" in request.files:
+        f = request.files["file"]
+        raw = f.read(POST_IMG_MAX_BYTES + 1)
+    else:
+        b = request.get_json(silent=True) or {}
+        du = str(b.get("data_url", "")).strip()
+        if du.startswith("data:") and "," in du:
+            try:
+                raw = _b64.b64decode(du.split(",", 1)[1], validate=True)
+            except Exception:
+                raw = None
+
+    if not raw:
+        return jsonify({"error": "사진 파일이 비어 있습니다"}), 400
+    if len(raw) > POST_IMG_MAX_BYTES:
+        return jsonify({"error": "사진은 한 장당 최대 5MB까지 올릴 수 있어요"}), 400
+
+    mime = _detect_image_mime(raw)
+    if not mime:
+        return jsonify({"error": "JPG · PNG · WebP · GIF 이미지만 올릴 수 있어요"}), 400
+
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            # 글 작성 도중 취소된 오래된 미연결 사진 자동 정리
+            cur.execute(
+                "DELETE FROM post_images "
+                "WHERE post_id IS NULL AND created_at < now() - interval '24 hours'"
+            )
+            cur.execute(
+                "INSERT INTO post_images (post_id, user_id, mime, data) "
+                "VALUES (NULL, %s, %s, %s) RETURNING id",
+                (uid, mime, raw))
+            img_id = cur.fetchone()[0]
+        conn.commit()
+    return jsonify({"ok": True, "id": img_id, "url": f"/api/posts/images/{img_id}"})
+
+
+@app.route("/api/posts/images/<int:img_id>", methods=["GET"])
+def serve_post_image(img_id):
+    _ensure_board_tables()
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT mime, data FROM post_images WHERE id = %s",
+                (img_id,))
+            r = cur.fetchone()
+    if not r:
+        return Response("not found", status=404)
+    mime, data = r[0], bytes(r[1])
+    return Response(
+        data,
+        mimetype=mime,
+        headers={
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.route("/api/posts", methods=["POST"])
 @login_required
 def write_post(uid):
-    # 값 검사를 먼저 합니다. DB 에 다녀오기 전에 걸러내면
-    # 잘못된 요청 때문에 DB 를 건드리는 일이 없습니다.
+    _ensure_board_tables()
     got, err = _read_post_body()
     if err:
         return err
-    title, body = got
+    title, body, image_ids = got
 
     if not _need_nick(uid):
         return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
@@ -542,6 +757,11 @@ def write_post(uid):
                 "VALUES (%s, %s, %s) RETURNING id",
                 (uid, title, body))
             pid = cur.fetchone()[0]
+            if image_ids:
+                cur.execute(
+                    "UPDATE post_images SET post_id = %s "
+                    "WHERE id = ANY(%s) AND user_id = %s AND post_id IS NULL",
+                    (pid, image_ids, uid))
         conn.commit()
     return jsonify({"ok": True, "id": pid})
 
@@ -549,19 +769,30 @@ def write_post(uid):
 @app.route("/api/posts/<int:pid>", methods=["PUT"])
 @login_required
 def edit_post(uid, pid):
+    _ensure_board_tables()
     got, err = _read_post_body()
     if err:
         return err
-    title, body = got
+    title, body, image_ids = got
 
     with db.connect() as conn:
         with conn.cursor() as cur:
-            # user_id 조건이 반드시 있어야 합니다. 없으면 남의 글도 고쳐집니다.
             cur.execute(
                 "UPDATE posts SET title = %s, body = %s, updated_at = now() "
                 "WHERE id = %s AND user_id = %s AND deleted_at IS NULL",
                 (title, body, pid, uid))
             n = cur.rowcount
+            if n and image_ids is not None:
+                if image_ids:
+                    cur.execute(
+                        "DELETE FROM post_images WHERE post_id = %s AND NOT (id = ANY(%s))",
+                        (pid, image_ids))
+                    cur.execute(
+                        "UPDATE post_images SET post_id = %s "
+                        "WHERE id = ANY(%s) AND user_id = %s AND (post_id IS NULL OR post_id = %s)",
+                        (pid, image_ids, uid, pid))
+                else:
+                    cur.execute("DELETE FROM post_images WHERE post_id = %s", (pid,))
         conn.commit()
     if not n:
         return jsonify({"error": "내 글이 아니거나 없는 글입니다"}), 403
@@ -571,10 +802,9 @@ def edit_post(uid, pid):
 @app.route("/api/posts/<int:pid>", methods=["DELETE"])
 @login_required
 def remove_post(uid, pid):
+    _ensure_board_tables()
     with db.connect() as conn:
         with conn.cursor() as cur:
-            # 실제로 지우지 않고 표시만 합니다. 되살릴 수 있고,
-            # 실수로 남의 글을 지우는 사고에도 대비가 됩니다.
             cur.execute(
                 "UPDATE posts SET deleted_at = now() "
                 "WHERE id = %s AND user_id = %s AND deleted_at IS NULL",
@@ -583,6 +813,97 @@ def remove_post(uid, pid):
         conn.commit()
     if not n:
         return jsonify({"error": "내 글이 아니거나 없는 글입니다"}), 403
+    return jsonify({"ok": True})
+
+
+@app.route("/api/posts/<int:pid>/like", methods=["POST"])
+@login_required
+def toggle_post_like(uid, pid):
+    _ensure_board_tables()
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM posts WHERE id = %s AND deleted_at IS NULL",
+                (pid,))
+            if not cur.fetchone():
+                return jsonify({"error": "없는 글입니다"}), 404
+
+            cur.execute(
+                "DELETE FROM post_likes WHERE post_id = %s AND user_id = %s RETURNING 1",
+                (pid, uid))
+            if cur.fetchone():
+                liked = False
+            else:
+                cur.execute(
+                    "INSERT INTO post_likes (post_id, user_id) VALUES (%s, %s) "
+                    "ON CONFLICT (post_id, user_id) DO NOTHING",
+                    (pid, uid))
+                liked = True
+
+            cur.execute("SELECT count(*) FROM post_likes WHERE post_id = %s", (pid,))
+            likes = int(cur.fetchone()[0] or 0)
+        conn.commit()
+    return jsonify({"ok": True, "liked": liked, "likes": likes})
+
+
+@app.route("/api/posts/<int:pid>/comments", methods=["POST"])
+@login_required
+def add_post_comment(uid, pid):
+    _ensure_board_tables()
+    b = request.get_json(silent=True) or {}
+    body = str(b.get("body", "")).strip()
+    if not body:
+        return jsonify({"error": "댓글 내용을 적어주세요"}), 400
+    body = body[:COMMENT_MAX]
+
+    nick = _need_nick(uid)
+    if not nick:
+        return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
+
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id FROM posts WHERE id = %s AND deleted_at IS NULL",
+                (pid,))
+            pr = cur.fetchone()
+            if not pr:
+                return jsonify({"error": "없는 글입니다"}), 404
+            post_uid = pr[0]
+
+            cur.execute(
+                "INSERT INTO post_comments (post_id, user_id, body) "
+                "VALUES (%s, %s, %s) RETURNING id, created_at",
+                (pid, uid, body))
+            cid, created_at = cur.fetchone()
+        conn.commit()
+
+    return jsonify({
+        "ok": True,
+        "comment": {
+            "id": cid,
+            "who": nick,
+            "body": body,
+            "at": created_at.isoformat(),
+            "mine": True,
+            "is_author": (uid == post_uid),
+        },
+    })
+
+
+@app.route("/api/posts/<int:pid>/comments/<int:cid>", methods=["DELETE"])
+@login_required
+def remove_post_comment(uid, pid, cid):
+    _ensure_board_tables()
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE post_comments SET deleted_at = now() "
+                "WHERE id = %s AND post_id = %s AND user_id = %s AND deleted_at IS NULL",
+                (cid, pid, uid))
+            n = cur.rowcount
+        conn.commit()
+    if not n:
+        return jsonify({"error": "내 댓글이 아니거나 없는 댓글입니다"}), 403
     return jsonify({"ok": True})
 
 
