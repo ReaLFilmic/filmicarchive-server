@@ -1248,7 +1248,7 @@ class PhotorealShelf3D {
     this.caseGeos.clear = buildShellGeos(1.44, 1.82, 0.150, 0.036, 0.032, 0.012, 0.010, null);
 
     this.spineGeos = {};
-    const buildSharedSpine = (SW, baseH, SD, bulge, bevT, bevS, topTrim, botTrim) => {
+    const buildSharedSpine = (SW, baseH, SD, bulge, bevT, bevS, topTrim, botTrim, winRatio) => {
       const bodyGeo = makeRoundedSpineBodyGeo(SW, baseH, SD, bulge, bevT, bevS, isMob);
       bodyGeo.userData.sharedGeo = true;
       const frontGeo = makeCurvedSpineFaceGeo(SW, baseH, bulge, topTrim, botTrim, isMob ? 8 : 12);
@@ -1256,11 +1256,47 @@ class PhotorealShelf3D {
       const hitGeo = new THREE.BoxGeometry(SW + 0.01, baseH + 0.04, SD + bulge + 0.06);
       hitGeo.translate(0, baseH / 2, (-SD + bulge) / 2);
       hitGeo.userData.sharedGeo = true;
-      return { SW, baseH, SD, bulge, bodyGeo, frontGeo, hitGeo };
+
+      // 책등 우측(+X) 실물 앞표지 지오메트리 (rotateY(+PI/2) → u=0이 책등 z=0, u=1이 개폐쪽 z=-SD, 법선 +X!)
+      let artW, artH, artZ, artY;
+      if (winRatio) {
+        const ml = SD * winRatio.ml, mr = SD * winRatio.mr;
+        const mt = baseH * winRatio.mt, mb = baseH * winRatio.mb;
+        artW = (SD - ml - mr) + 0.012;
+        artH = (baseH - mt - mb) + 0.012;
+        artZ = -(ml + (SD - ml - mr) * 0.5);
+        artY = mb + (baseH - mt - mb) * 0.5;
+      } else {
+        const m = 0.026;
+        artW = SD - m * 2;
+        artH = baseH - m * 2;
+        artZ = -SD * 0.5;
+        artY = baseH * 0.5;
+      }
+      const sideArtGeo = new THREE.PlaneGeometry(artW, artH);
+      sideArtGeo.rotateY(Math.PI / 2);
+      sideArtGeo.translate(SW / 2 + 0.0018, artY, artZ);
+      sideArtGeo.userData.sharedGeo = true;
+
+      const sideFrameGeo = new THREE.PlaneGeometry(SD - 0.006, baseH - 0.006);
+      sideFrameGeo.rotateY(Math.PI / 2);
+      sideFrameGeo.translate(SW / 2 + 0.0036, baseH * 0.5, -SD * 0.5);
+      sideFrameGeo.userData.sharedGeo = true;
+
+      const sideEdgeGeo = new THREE.PlaneGeometry(artW, artH);
+      sideEdgeGeo.rotateY(Math.PI / 2);
+      sideEdgeGeo.translate(SW / 2 + 0.0030, artY, artZ);
+      sideEdgeGeo.userData.sharedGeo = true;
+
+      return { SW, baseH, SD, bulge, bodyGeo, frontGeo, hitGeo, sideArtGeo, sideFrameGeo, sideEdgeGeo };
     };
-    this.spineGeos.bluray = buildSharedSpine(0.222, 1.80, 1.44, 0.072, 0.022, 0.014, 0.030, 0.026);
-    this.spineGeos.dvd    = buildSharedSpine(0.240, 1.94, 1.44, 0.062, 0.018, 0.012, 0.024, 0.022);
-    this.spineGeos.clear  = buildSharedSpine(0.214, 1.80, 1.44, 0.012, 0.006, 0.005, 0.008, 0.008);
+    this.spineGeos.bluray = buildSharedSpine(0.222, 1.80, 1.44, 0.072, 0.022, 0.014, 0.030, 0.026, {
+      ml: 36 / 768, mr: 26 / 768, mt: 132 / 972, mb: 27 / 972,
+    });
+    this.spineGeos.dvd    = buildSharedSpine(0.240, 1.94, 1.44, 0.062, 0.018, 0.012, 0.024, 0.022, {
+      ml: 36 / 768, mr: 26 / 768, mt: 118 / 1059, mb: 29 / 1059,
+    });
+    this.spineGeos.clear  = buildSharedSpine(0.214, 1.80, 1.44, 0.012, 0.006, 0.005, 0.008, 0.008, null);
 
     this.discGeos = buildOpticalDiscGeos(isMob);
     this.discBackTex = isMob ? makeDiscBackDataTexture() : null;
@@ -1748,7 +1784,24 @@ class PhotorealShelf3D {
     return rec;
   }
 
-  _buildSpineCase(film, style, posterUrl, tmdbId, hJitter, slotIdx) {
+  _ensureSpineSideCover(c) {
+    if (!c || !c.alive || !c.sideWrap) return;
+    if (!c.sideWrap.visible) c.sideWrap.visible = true;
+    if (c._sidePosterLoaded) return;
+    c._sidePosterLoaded = true;
+    // 이미 캐시된 고화질 포스터가 있으면 즉시 쓰고, 없으면 경량 w342/w500 로드 (노출/호버 시에만 온디맨드!)
+    if (c.posterUrl) {
+      this._loadPosterForCase(c, c.posterUrl, this.isMobile ? "w342" : "w500");
+    } else if (c.coverMat && c.coverMat.map === this.blankTex) {
+      const ft = new THREE.CanvasTexture(makeTypoCoverCanvas(c.film));
+      ft.colorSpace = THREE.SRGBColorSpace;
+      c.coverMat.map = ft;
+      c.coverMat.emissiveMap = ft;
+      c.coverMat.needsUpdate = true;
+    }
+  }
+
+  _buildSpineCase(film, style, posterUrl, tmdbId, hJitter, slotIdx, sideExposed = false) {
     const isDvd = style === "dvd";
     const isClear = style === "clear";
     const sg = this.spineGeos[style] || this.spineGeos.clear;
@@ -1771,6 +1824,37 @@ class PhotorealShelf3D {
     front.scale.y = scaleY;
     g.add(front);
 
+    // 우측(+X) 실물 앞표지 (포스터 + 실사 블루레이/DVD 쉘 프레임): 노출된 끝 케이스나 호버·추출 시 즉시 표시!
+    const wantSz = this.isMobile ? "w342" : "w500";
+    const cachedHit = posterUrl ? this.posterCache.get(toSameOriginPoster(posterUrl, wantSz)) : null;
+    const initTex = (cachedHit && cachedHit.ready) ? cachedHit.tex : this.blankTex;
+
+    const sideWrap = new THREE.Group();
+    sideWrap.scale.y = scaleY;
+    sideWrap.visible = !!sideExposed;
+
+    const coverMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: initTex,
+      emissive: 0xffffff,
+      emissiveMap: initTex,
+      emissiveIntensity: 0.24,
+      roughness: 0.78,
+      metalness: 0.0,
+      envMapIntensity: 0.16,
+    });
+    const sideArt = new THREE.Mesh(sg.sideArtGeo, coverMat);
+    sideWrap.add(sideArt);
+
+    if (!isClear && this.frameMat[style]) {
+      const sideFrame = new THREE.Mesh(sg.sideFrameGeo, this.frameMat[style]);
+      sideWrap.add(sideFrame);
+    } else {
+      const sideEdge = new THREE.Mesh(sg.sideEdgeGeo, this.matClearEdge);
+      sideWrap.add(sideEdge);
+    }
+    g.add(sideWrap);
+
     const hitMesh = new THREE.Mesh(sg.hitGeo, this.matHitHidden);
     hitMesh.scale.y = scaleY;
     g.add(hitMesh);
@@ -1781,20 +1865,30 @@ class PhotorealShelf3D {
       caseStyle: style,
       group: g,
       hitMesh,
-      coverMat: null,
+      sideWrap,
+      sideExposed: !!sideExposed,
+      _sidePosterLoaded: false,
+      coverMat,
       spineMat,
       scaleY,
       instIdx: slotIdx,
-      moodBg: film.bg || "#1b1c21",
+      moodBg: (cachedHit && cachedHit.mood) || film.bg || "#1b1c21",
       titleLogoCanvas: null,
-      posterImg: null,
+      posterImg: (cachedHit && cachedHit.img) || null,
       posterUrl: posterUrl || "",
       tmdbId: tmdbId || 0,
       _queuedRedraw: false,
       alive: true,
     };
     hitMesh.userData.caseRec = rec;
-    if (posterUrl) this._loadSpinePosterImg(rec, posterUrl);
+
+    if (sideExposed) {
+      // 우측 면이 바로 보이는 끝 케이스는 고화질 앞표지를 즉시 로드 (책등 배경도 함께 채워짐)
+      this._ensureSpineSideCover(rec);
+    } else if (posterUrl) {
+      // 안쪽 책등은 초경량 w185만 로드해 VRAM 절약 (호버 시 앞표지 온디맨드 로드)
+      this._loadSpinePosterImg(rec, posterUrl);
+    }
     if (tmdbId) this._loadTitleLogoForCase(rec, tmdbId);
     return rec;
   }
@@ -2209,7 +2303,8 @@ class PhotorealShelf3D {
         const hJitter = ((hSeed % 5) - 2) * 0.012;
         const zJitter = ((hSeed % 7) - 3) * 0.012;
 
-        const c = this._buildSpineCase(entry.film, this.caseStyle, entry.poster, entry.tmdbId, hJitter, idx);
+        const sideExposed = (col === perRow - 1) || (idx === n - 1);
+        const c = this._buildSpineCase(entry.film, this.caseStyle, entry.poster, entry.tmdbId, hJitter, idx, sideExposed);
         const bx = startX + col * spW + spW * 0.5;
         const by = arch.shelfTopYs[r];
         const bz = 0.62 + zJitter;
@@ -2465,6 +2560,12 @@ class PhotorealShelf3D {
       const tgtRotY = isSpine
         ? (isHov ? -0.05 : 0)
         : (c.baseRotY + (isSel ? 0.24 : isHov ? 0.14 : 0));
+
+      if (isSpine && c.sideWrap && !c.sideExposed) {
+        const showSide = isHov || isSel || (c.curZ > c.basePos.z + 0.02);
+        if (showSide) this._ensureSpineSideCover(c);
+        else if (c.sideWrap.visible) c.sideWrap.visible = false;
+      }
 
       const dz = tgtZ - c.curZ;
       const dy = tgtY - c.curY;
