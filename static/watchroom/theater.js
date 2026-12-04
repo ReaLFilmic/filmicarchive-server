@@ -516,7 +516,9 @@ function makeDownlightTex() {
   return tex;
 }
 
-/** 상영관 테마의 광원 색온도·스크린 반사를 반영한 실사 PMREM 환경맵 */
+const PBR_TEX_VER = "pbr90";
+
+/** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
   if (!THREE.PMREMGenerator) return null;
   const prof = LIGHTING_PROFILES[(pal && pal.imax) ? "imax" : (pal && pal.sphere) ? "sphere" : (pal && pal.chanel) ? "chanel" : "classic"] || LIGHTING_PROFILES.classic;
@@ -526,47 +528,68 @@ function buildCinemaEnvMap(renderer, pal) {
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(prof.fogColor || 0x08080b);
 
-  // 대형 스크린 발광면 (앞쪽 금속·가죽·벨벳 스페큘러 하이라이트의 핵심)
-  const scrPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(22, 12),
-    new THREE.MeshBasicMaterial({ color: scrHex, side: THREE.DoubleSide }),
-  );
-  scrPlane.position.set(0, 3.5, -12);
+  // 대형 스크린 발광면 (앞쪽 금속·대리석·가죽·벨벳 스페큘러 하이라이트의 핵심)
+  const scrMat = new THREE.MeshBasicMaterial({ color: scrHex, side: THREE.DoubleSide });
+  scrMat.color.multiplyScalar(1.35);
+  const scrPlane = new THREE.Mesh(new THREE.PlaneGeometry(24, 13), scrMat);
+  scrPlane.position.set(0, 3.6, -12);
   envScene.add(scrPlane);
 
-  // 좌우 벽등 워시 띠
+  // 좌우 벽등 워시 띠 (따뜻한 유리 브래킷 반사)
+  const sconceStripMat = new THREE.MeshBasicMaterial({ color: sconceHex, side: THREE.DoubleSide });
+  sconceStripMat.color.multiplyScalar(1.15);
   for (const sx of [-1, 1]) {
-    for (const z of [-7, -2, 3, 8]) {
-      const strip = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.1, 4.8),
-        new THREE.MeshBasicMaterial({ color: sconceHex, side: THREE.DoubleSide }),
-      );
-      strip.position.set(sx * 10.5, 2.2, z);
+    for (const z of [-8, -3, 2, 7, 11]) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 4.6), sconceStripMat);
+      strip.position.set(sx * 10.5, 2.4, z);
       strip.rotation.y = sx * Math.PI / 2;
       envScene.add(strip);
     }
   }
-  // 천장 은은한 반사광 띠
+  // 천장 다운라이트 어레이 (대리석·월넛·가죽 clearcoat 상단 하이라이트)
+  const dlMat = new THREE.MeshBasicMaterial({ color: sconceHex, side: THREE.DoubleSide });
+  dlMat.color.multiplyScalar(0.95);
+  const dlGeo = new THREE.CircleGeometry(0.75, 16);
+  for (const dx of [-5.5, 0, 5.5]) {
+    for (const dz of [-6, 0, 6]) {
+      const dl = new THREE.Mesh(dlGeo, dlMat);
+      dl.position.set(dx, 9.8, dz);
+      dl.rotation.x = Math.PI / 2;
+      envScene.add(dl);
+    }
+  }
+  // 천장 은은한 반사광 띠 + 바닥 난반사
   const ceilBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 12),
+    new THREE.PlaneGeometry(18, 14),
     new THREE.MeshBasicMaterial({ color: scrHex, side: THREE.DoubleSide }),
   );
-  ceilBounce.material.color.multiplyScalar(0.28);
+  ceilBounce.material.color.multiplyScalar(0.26);
   ceilBounce.position.set(0, 9.5, -4);
   ceilBounce.rotation.x = Math.PI / 2;
   envScene.add(ceilBounce);
 
-  const rt = pmrem.fromScene(envScene, 0.045);
+  const floorBounce = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 20),
+    new THREE.MeshBasicMaterial({ color: (pal && pal.hemiGround) || 0x1a1214, side: THREE.DoubleSide }),
+  );
+  floorBounce.material.color.multiplyScalar(0.45);
+  floorBounce.position.set(0, -6.0, 0);
+  floorBounce.rotation.x = -Math.PI / 2;
+  envScene.add(floorBounce);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
   return rt;
 }
 
+const _pbrLoader = new THREE.TextureLoader();
 function loadPbrTex(url, { repeat = [1, 1], color = true, aniso = 8 } = {}) {
-  const loader = new THREE.TextureLoader();
-  const tex = loader.load(url);
+  const sep = url.includes("?") ? "&" : "?";
+  const tex = _pbrLoader.load(url + sep + "v=" + PBR_TEX_VER);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat[0], repeat[1]);
   tex.anisotropy = aniso;
+  tex.channel = 0; // Three.js r170: aoMap 포함 모든 PBR 맵이 primary UV(repeat) 공유
   if (color) tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -655,35 +678,42 @@ function buildChanelTextures(aniso) {
   const carpetMap    = reg(loadPbrTex(B + "crimson_carpet_albedo.jpg",  { repeat: [1, 1], color: true,  aniso }));
   const carpetNormal = reg(loadPbrTex(B + "crimson_carpet_normal.jpg",  { repeat: [1, 1], color: false, aniso }));
   const carpetRough  = reg(loadPbrTex(B + "crimson_carpet_rough.jpg",   { repeat: [1, 1], color: false, aniso }));
+  const carpetAo     = reg(loadPbrTex(B + "crimson_carpet_ao.jpg",      { repeat: [1, 1], color: false, aniso }));
 
   const wallMap      = reg(loadPbrTex(B + "vault_concrete_albedo.jpg",  { repeat: [1, 1], color: true,  aniso }));
   const wallNormal   = reg(loadPbrTex(B + "vault_concrete_normal.jpg",  { repeat: [1, 1], color: false, aniso }));
   const wallRough    = reg(loadPbrTex(B + "vault_concrete_rough.jpg",   { repeat: [1, 1], color: false, aniso }));
+  const wallAo       = reg(loadPbrTex(B + "vault_concrete_ao.jpg",      { repeat: [1, 1], color: false, aniso }));
 
-  // 실제 샤넬 마틀라쎄 퀄팅 가죽 (좌석: 딥 옥스블러드 버건디 퀄팅 가죽)
+  // 실제 샤넬 마틀라쎄 퀄팅 가죽 (좌석: 딥 옥스블러드 버건디 퀄팅 가죽 + 박음질 AO)
   const seatMap      = reg(loadPbrTex(B + "quilted_oxblood_albedo.jpg", { repeat: [1.3, 1.3], color: true,  aniso }));
   const seatNormal   = reg(loadPbrTex(B + "quilted_leather_normal.jpg", { repeat: [1.3, 1.3], color: false, aniso }));
   const seatRough    = reg(loadPbrTex(B + "quilted_leather_rough.jpg",  { repeat: [1.3, 1.3], color: false, aniso }));
+  const seatAo       = reg(loadPbrTex(B + "quilted_leather_ao.jpg",     { repeat: [1.3, 1.3], color: false, aniso }));
 
   const ceilMap      = reg(loadPbrTex(B + "vault_concrete_albedo.jpg",  { repeat: [6, 8],   color: true,  aniso }));
   const ceilNormal   = reg(loadPbrTex(B + "vault_concrete_normal.jpg",  { repeat: [6, 8],   color: false, aniso }));
+  const ceilRough    = reg(loadPbrTex(B + "vault_concrete_rough.jpg",   { repeat: [6, 8],   color: false, aniso }));
+  const ceilAo       = reg(loadPbrTex(B + "vault_concrete_ao.jpg",      { repeat: [6, 8],   color: false, aniso }));
 
   // 무대도 사진과 동일한 크림슨 레드 플러시 카펫 마감
   const stageMap     = reg(loadPbrTex(B + "crimson_carpet_albedo.jpg",  { repeat: [10, 2],  color: true,  aniso }));
   const stageNormal  = reg(loadPbrTex(B + "crimson_carpet_normal.jpg",  { repeat: [10, 2],  color: false, aniso }));
   const stageRough   = reg(loadPbrTex(B + "crimson_carpet_rough.jpg",   { repeat: [10, 2],  color: false, aniso }));
+  const stageAo      = reg(loadPbrTex(B + "crimson_carpet_ao.jpg",      { repeat: [10, 2],  color: false, aniso }));
 
   const curtainMap    = reg(loadPbrTex(B + "crimson_canopy_albedo.jpg", { repeat: [2, 2],   color: true,  aniso }));
   const curtainNormal = reg(loadPbrTex(B + "crimson_canopy_normal.jpg", { repeat: [2, 2],   color: false, aniso }));
-  const curtainRough  = reg(loadPbrTex(B + "crimson_carpet_rough.jpg",  { repeat: [2, 2],   color: false, aniso }));
+  const curtainRough  = reg(loadPbrTex(B + "crimson_canopy_rough.jpg",  { repeat: [2, 2],   color: false, aniso }));
+  const curtainAo     = reg(loadPbrTex(B + "crimson_canopy_ao.jpg",     { repeat: [2, 2],   color: false, aniso }));
 
   return {
-    carpetMap, carpetNormal, carpetRough,
-    wallMap, wallNormal, wallRough,
-    seatMap, seatNormal, seatRough,
-    curtainMap, curtainNormal, curtainRough,
-    ceilMap, ceilNormal,
-    stageMap, stageNormal, stageRough,
+    carpetMap, carpetNormal, carpetRough, carpetAo,
+    wallMap, wallNormal, wallRough, wallAo,
+    seatMap, seatNormal, seatRough, seatAo,
+    curtainMap, curtainNormal, curtainRough, curtainAo,
+    ceilMap, ceilNormal, ceilRough, ceilAo,
+    stageMap, stageNormal, stageRough, stageAo,
     dispose() { list.forEach((t) => t.dispose()); },
   };
 }
@@ -694,38 +724,44 @@ function buildThemeTextures(pal, aniso) {
   const reg = (t) => { list.push(t); return t; };
   const C = "/watchroom/textures/cinema/";
 
-  // 1024×1024 실사 PBR 맵 로드 (월드 스케일 UV 적용으로 바닥·계단·벽 어디서나 늘림 없이 선명)
+  // 1024×1024 포토리얼 PBR 4종 맵 (Albedo + NormalGL + Roughness + AmbientOcclusion)
   const carpetMap    = reg(loadPbrTex(C + "cinema_carpet_albedo.jpg", { repeat: [1, 1], color: true,  aniso }));
   const carpetNormal = reg(loadPbrTex(C + "cinema_carpet_normal.jpg", { repeat: [1, 1], color: false, aniso }));
   const carpetRough  = reg(loadPbrTex(C + "cinema_carpet_rough.jpg",  { repeat: [1, 1], color: false, aniso }));
+  const carpetAo     = reg(loadPbrTex(C + "cinema_carpet_ao.jpg",     { repeat: [1, 1], color: false, aniso }));
 
   const wallMap      = reg(loadPbrTex(C + "plaster_wall_albedo.jpg",  { repeat: [1, 1], color: true,  aniso }));
   const wallNormal   = reg(loadPbrTex(C + "plaster_wall_normal.jpg",  { repeat: [1, 1], color: false, aniso }));
   const wallRough    = reg(loadPbrTex(C + "plaster_wall_rough.jpg",   { repeat: [1, 1], color: false, aniso }));
+  const wallAo       = reg(loadPbrTex(C + "plaster_wall_ao.jpg",      { repeat: [1, 1], color: false, aniso }));
 
   const seatMap      = reg(loadPbrTex(C + "velvet_seat_albedo.jpg",   { repeat: [1.6, 1.6], color: true,  aniso }));
   const seatNormal   = reg(loadPbrTex(C + "velvet_seat_normal.jpg",   { repeat: [1.6, 1.6], color: false, aniso }));
   const seatRough    = reg(loadPbrTex(C + "velvet_seat_rough.jpg",    { repeat: [1.6, 1.6], color: false, aniso }));
+  const seatAo       = reg(loadPbrTex(C + "velvet_seat_ao.jpg",       { repeat: [1.6, 1.6], color: false, aniso }));
 
   const ceilMap      = reg(loadPbrTex(C + "ceiling_grid_albedo.jpg",  { repeat: [9, 13],  color: true,  aniso }));
   const ceilNormal   = reg(loadPbrTex(C + "ceiling_grid_normal.jpg",  { repeat: [9, 13],  color: false, aniso }));
   const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.jpg",   { repeat: [9, 13],  color: false, aniso }));
+  const ceilAo       = reg(loadPbrTex(C + "ceiling_grid_ao.jpg",      { repeat: [9, 13],  color: false, aniso }));
 
   const stageMap     = reg(loadPbrTex(C + "dark_wood_albedo.jpg",     { repeat: [10, 2],  color: true,  aniso }));
   const stageNormal  = reg(loadPbrTex(C + "dark_wood_normal.jpg",     { repeat: [10, 2],  color: false, aniso }));
   const stageRough   = reg(loadPbrTex(C + "dark_wood_rough.jpg",      { repeat: [10, 2],  color: false, aniso }));
+  const stageAo      = reg(loadPbrTex(C + "dark_wood_ao.jpg",         { repeat: [10, 2],  color: false, aniso }));
 
   const curtainMap    = reg(loadPbrTex(C + "velvet_seat_albedo.jpg",  { repeat: [4, 4],   color: true,  aniso }));
   const curtainNormal = reg(loadPbrTex(C + "velvet_seat_normal.jpg",  { repeat: [4, 4],   color: false, aniso }));
   const curtainRough  = reg(loadPbrTex(C + "velvet_seat_rough.jpg",   { repeat: [4, 4],   color: false, aniso }));
+  const curtainAo     = reg(loadPbrTex(C + "velvet_seat_ao.jpg",      { repeat: [4, 4],   color: false, aniso }));
 
   return {
-    carpetMap, carpetNormal, carpetRough,
-    wallMap, wallNormal, wallRough,
-    seatMap, seatNormal, seatRough,
-    curtainMap, curtainNormal, curtainRough,
-    ceilMap, ceilNormal, ceilRough,
-    stageMap, stageNormal, stageRough,
+    carpetMap, carpetNormal, carpetRough, carpetAo,
+    wallMap, wallNormal, wallRough, wallAo,
+    seatMap, seatNormal, seatRough, seatAo,
+    curtainMap, curtainNormal, curtainRough, curtainAo,
+    ceilMap, ceilNormal, ceilRough, ceilAo,
+    stageMap, stageNormal, stageRough, stageAo,
     dispose() { list.forEach((t) => t.dispose()); },
   };
 }
@@ -1202,7 +1238,7 @@ export class Theater {
     this.dirLight.position.set(3, 25, -18);
     this.dirLight.target.position.set(0, 4.5, 8);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.mapSize.set(2048, 2048);
     this.dirLight.shadow.camera.left = -22;
     this.dirLight.shadow.camera.right = 22;
     this.dirLight.shadow.camera.top = 24;
@@ -1245,39 +1281,51 @@ export class Theater {
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
 
     const isCh = !!pal.chanel;
-    this.matCarpet = new THREE.MeshStandardMaterial({
+    this.matCarpet = new THREE.MeshPhysicalMaterial({
       color: isCh ? 0xffffff : pal.carpet,
-      map: tex.carpetMap, normalMap: tex.carpetNormal, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: tex.carpetRough, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.24,
+      map: tex.carpetMap, normalMap: tex.carpetNormal, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: tex.carpetRough, aoMap: tex.carpetAo, aoMapIntensity: 0.72,
+      roughness: 0.94, metalness: 0.01, envMapIntensity: 0.24,
+      sheen: 0.45, sheenRoughness: 0.78, sheenColor: new THREE.Color(isCh ? 0xb8242b : pal.carpetAcc),
     });
     this.matWall = new THREE.MeshStandardMaterial({
       color: isCh ? 0xffffff : pal.wall,
-      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.42, 0.42),
-      roughnessMap: tex.wallRough, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.22,
+      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.65,
+      roughness: 0.92, metalness: 0.02, envMapIntensity: 0.22,
     });
     this.matCeil = new THREE.MeshStandardMaterial({
       color: isCh ? 0xffffff : 0xd8dce6,
-      map: tex.ceilMap, normalMap: tex.ceilNormal, normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: tex.ceilRough || null, roughness: 0.88, metalness: 0.16, envMapIntensity: 0.55,
+      map: tex.ceilMap, normalMap: tex.ceilNormal, normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: tex.ceilRough || null, aoMap: tex.ceilAo || null, aoMapIntensity: 0.72,
+      roughness: 0.88, metalness: 0.14, envMapIntensity: 0.55,
     });
-    this.matStage = new THREE.MeshStandardMaterial({
+    this.matStage = new THREE.MeshPhysicalMaterial({
       color: isCh ? 0xffffff : pal.stage,
-      map: tex.stageMap, normalMap: tex.stageNormal, normalScale: new THREE.Vector2(0.65, 0.65),
-      roughnessMap: tex.stageRough, roughness: isCh ? 0.92 : 0.58, metalness: isCh ? 0.02 : 0.08, envMapIntensity: isCh ? 0.24 : 0.52,
+      map: tex.stageMap, normalMap: tex.stageNormal, normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: tex.stageRough, aoMap: tex.stageAo, aoMapIntensity: 0.65,
+      roughness: isCh ? 0.92 : 0.54, metalness: isCh ? 0.02 : 0.06, envMapIntensity: isCh ? 0.26 : 0.62,
+      clearcoat: isCh ? 0.0 : 0.32, clearcoatRoughness: 0.30,
+      sheen: isCh ? 0.48 : 0.0, sheenRoughness: 0.76, sheenColor: new THREE.Color(0xb8242b),
     });
-    this.matCurtain = new THREE.MeshStandardMaterial({
+    this.matCurtain = new THREE.MeshPhysicalMaterial({
       color: isCh ? 0xffffff : pal.curtain,
-      map: tex.curtainMap, normalMap: tex.curtainNormal, normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: tex.curtainRough, roughness: 0.9, metalness: 0.02, envMapIntensity: 0.25,
+      map: tex.curtainMap, normalMap: tex.curtainNormal, normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: tex.curtainRough, aoMap: tex.curtainAo, aoMapIntensity: 0.75,
+      roughness: 0.90, metalness: 0.01, envMapIntensity: 0.28,
+      sheen: 0.90, sheenRoughness: 0.52, sheenColor: new THREE.Color(isCh ? 0xc4222c : pal.seat),
     });
     const C_TEX = "/watchroom/textures/cinema/";
     const brushedMap   = loadPbrTex(C_TEX + "brushed_metal_albedo.jpg", { repeat: [1, 3], color: true,  aniso: this.maxAniso });
     const brushedNorm  = loadPbrTex(C_TEX + "brushed_metal_normal.jpg", { repeat: [1, 3], color: false, aniso: this.maxAniso });
     const brushedRough = loadPbrTex(C_TEX + "brushed_metal_rough.jpg",  { repeat: [1, 3], color: false, aniso: this.maxAniso });
+    const brushedAo    = loadPbrTex(C_TEX + "brushed_metal_ao.jpg",     { repeat: [1, 3], color: false, aniso: this.maxAniso });
+    this._brushedPbr = { map: brushedMap, normalMap: brushedNorm, roughnessMap: brushedRough, aoMap: brushedAo };
     this.matAccentMetal = new THREE.MeshStandardMaterial({
       color: pal.accent,
-      map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: brushedRough, roughness: 0.36, metalness: 0.82, envMapIntensity: 1.05,
+      map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: brushedRough, aoMap: brushedAo, aoMapIntensity: 0.45,
+      roughness: 0.34, metalness: 0.85, envMapIntensity: 1.15,
     });
 
     // 상영관별 동적 계단·유도등 그룹 (테마 전환 시 좌석 배치와 함께 자동 재구성)
@@ -1330,28 +1378,32 @@ export class Theater {
       color: 0x1b1918, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.3, 0.3),
       roughnessMap: brushedRough, roughness: 0.48, metalness: 0.62, envMapIntensity: 0.85,
     });
-    const doorWalnutMat = new THREE.MeshStandardMaterial({
+    const doorWoodAlb = loadPbrTex(C_TEX + "dark_wood_albedo.jpg", { repeat: [1, 1], color: true,  aniso: this.maxAniso });
+    const doorWoodNrm = loadPbrTex(C_TEX + "dark_wood_normal.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso });
+    const doorWoodRgh = loadPbrTex(C_TEX + "dark_wood_rough.jpg",  { repeat: [1, 1], color: false, aniso: this.maxAniso });
+    const doorWoodAo  = loadPbrTex(C_TEX + "dark_wood_ao.jpg",     { repeat: [1, 1], color: false, aniso: this.maxAniso });
+    const doorWalnutMat = new THREE.MeshPhysicalMaterial({
       color: 0xdccbb8,
-      map: loadPbrTex(C_TEX + "dark_wood_albedo.jpg", { repeat: [1, 1], color: true, aniso: this.maxAniso }),
-      normalMap: loadPbrTex(C_TEX + "dark_wood_normal.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: loadPbrTex(C_TEX + "dark_wood_rough.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      roughness: 0.56, metalness: 0.06, envMapIntensity: 0.58,
+      map: doorWoodAlb, normalMap: doorWoodNrm, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: doorWoodRgh, aoMap: doorWoodAo, aoMapIntensity: 0.6,
+      roughness: 0.50, metalness: 0.04, clearcoat: 0.36, clearcoatRoughness: 0.28, envMapIntensity: 0.68,
     });
-    const doorMoldMat = new THREE.MeshStandardMaterial({
+    const doorMoldMat = new THREE.MeshPhysicalMaterial({
       color: 0x9c8876,
-      map: loadPbrTex(C_TEX + "dark_wood_albedo.jpg", { repeat: [1, 1], color: true, aniso: this.maxAniso }),
-      normalMap: loadPbrTex(C_TEX + "dark_wood_normal.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: loadPbrTex(C_TEX + "dark_wood_rough.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      roughness: 0.62, metalness: 0.08, envMapIntensity: 0.48,
+      map: doorWoodAlb, normalMap: doorWoodNrm, normalScale: new THREE.Vector2(0.78, 0.78),
+      roughnessMap: doorWoodRgh, aoMap: doorWoodAo, aoMapIntensity: 0.65,
+      roughness: 0.56, metalness: 0.05, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.55,
     });
     const doorBrassMat = new THREE.MeshStandardMaterial({
       color: 0xc8a060,
-      map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.4, 0.4),
-      roughnessMap: brushedRough, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.25,
+      map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: brushedRough, aoMap: brushedAo, aoMapIntensity: 0.4,
+      roughness: 0.26, metalness: 0.90, envMapIntensity: 1.35,
     });
-    const sillMat = new THREE.MeshStandardMaterial({ color: 0x1e1a17, roughness: 0.42, metalness: 0.42 });
+    const sillMat = new THREE.MeshStandardMaterial({
+      color: 0x26211e, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: brushedRough, roughness: 0.40, metalness: 0.55, envMapIntensity: 0.85,
+    });
 
     // 문턱: 상영관 끝(z=28.80)과 라운지 바닥(z=29.30) 사이(z=28.80..29.30)를 깔끔하게 잇는 단차 없는 브론즈 스톤 문턱
     slab(floorW, 0.35, 0.50, 0, LOUNGE_FLOOR_Y - 0.175, ROOM.zMax + 0.25, this.matCarpet);
@@ -1436,11 +1488,13 @@ export class Theater {
       [-6.5, 16.4, 5.4],  [1.2, 15.8, 6.0],  [8.4, 17.2, 5.0],  [-15.2, 15.2, 4.4],
     ];
     const stripGeo = new THREE.BoxGeometry(0.14, 0.24, 1.0);
-    this.wallPanels = new THREE.InstancedMesh(
-      stripGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.08, envMapIntensity: 0.3 }),
-      2 * stripSpecs.length,
-    );
+    this.wallPanelMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.6,
+      roughness: 0.88, metalness: 0.05, envMapIntensity: 0.3,
+    });
+    this.wallPanels = new THREE.InstancedMesh(stripGeo, this.wallPanelMat, 2 * stripSpecs.length);
     const sdum = new THREE.Object3D();
     let pi = 0;
     for (const sx of [-1, 1]) {
@@ -1456,25 +1510,25 @@ export class Theater {
     this._paintWallPanels();
 
     // 하부 다크 월넛 웨인스코팅 몰딩 & 좌우 앞쪽 원목 비상구 문 (1:1 실사 우드 UV + 패닉바 + 백라이트 EXIT 유도등)
-    const woodDadoMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(C_TEX + "dark_wood_albedo.jpg", { repeat: [1, 1], color: true, aniso: this.maxAniso }),
-      normalMap: loadPbrTex(C_TEX + "dark_wood_normal.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      normalScale: new THREE.Vector2(0.72, 0.72),
-      roughnessMap: loadPbrTex(C_TEX + "dark_wood_rough.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      roughness: 0.56, metalness: 0.06, envMapIntensity: 0.52,
+    const woodDadoMat = new THREE.MeshPhysicalMaterial({
+      map: doorWoodAlb, normalMap: doorWoodNrm, normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: doorWoodRgh, aoMap: doorWoodAo, aoMapIntensity: 0.6,
+      roughness: 0.50, metalness: 0.04, clearcoat: 0.34, clearcoatRoughness: 0.30, envMapIntensity: 0.62,
     });
-    const exitDoorMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(C_TEX + "dark_wood_albedo.jpg", { repeat: [1, 1], color: true, aniso: this.maxAniso }),
-      normalMap: loadPbrTex(C_TEX + "dark_wood_normal.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: loadPbrTex(C_TEX + "dark_wood_rough.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso }),
-      roughness: 0.54, metalness: 0.06, envMapIntensity: 0.55,
+    const exitDoorMat = new THREE.MeshPhysicalMaterial({
+      map: doorWoodAlb, normalMap: doorWoodNrm, normalScale: new THREE.Vector2(0.82, 0.82),
+      roughnessMap: doorWoodRgh, aoMap: doorWoodAo, aoMapIntensity: 0.6,
+      roughness: 0.48, metalness: 0.04, clearcoat: 0.36, clearcoatRoughness: 0.28, envMapIntensity: 0.65,
     });
     const steelBarMat = new THREE.MeshStandardMaterial({
-      color: 0xd0d4dc, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.3, 0.3),
-      roughnessMap: brushedRough, roughness: 0.24, metalness: 0.90, envMapIntensity: 1.25,
+      color: 0xd0d4dc, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: brushedRough, aoMap: brushedAo, aoMapIntensity: 0.35,
+      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.35,
     });
-    const exitHousingMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.42, metalness: 0.65 });
+    const exitHousingMat = new THREE.MeshStandardMaterial({
+      color: 0x16181c, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.25, 0.25),
+      roughnessMap: brushedRough, roughness: 0.40, metalness: 0.70, envMapIntensity: 0.85,
+    });
     const exitGreenTex = makeExitSignTexture({ red: false, aniso: this.maxAniso });
     const exitGreenFaceMat = new THREE.MeshBasicMaterial({ map: exitGreenTex, color: 0xffffff });
     this.dimFixedMats.push({ m: exitGreenFaceMat, base: new THREE.Color(0xffffff) });
@@ -1520,16 +1574,19 @@ export class Theater {
     const sconceGlassMap  = loadPbrTex(C_TEX + "sconce_glass_albedo.jpg", { repeat: [1, 1], color: true,  aniso: this.maxAniso });
     const sconceGlassNorm = loadPbrTex(C_TEX + "sconce_glass_normal.jpg", { repeat: [1, 1], color: false, aniso: this.maxAniso });
     const sconceGeo = new THREE.CylinderGeometry(0.085, 0.085, 2.08, 16, 1, false);
-    this.sconceMat = new THREE.MeshStandardMaterial({
+    this.sconceMat = new THREE.MeshPhysicalMaterial({
       color: pal.sconce,
       map: sconceGlassMap,
       normalMap: sconceGlassNorm,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       emissive: new THREE.Color(pal.sconce),
       emissiveMap: sconceGlassMap,
       emissiveIntensity: 1.15,
-      roughness: 0.28,
-      metalness: 0.05,
+      roughness: 0.26,
+      metalness: 0.02,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 0.9,
     });
     this.glowMats.push({ m: this.sconceMat, base: new THREE.Color(pal.sconce), low: 0.0, kind: "sconce" });
     const sconceMesh = new THREE.InstancedMesh(sconceGeo, this.sconceMat, 2 * sconceCount);
@@ -1765,60 +1822,94 @@ export class Theater {
       return b;
     };
 
-    // 1. 1024×1024 실사 PBR 재질 (헤리티지 다크 벽돌 · 네로 마르퀴나 골드 대리석 · 훈제 월넛 · 퀄팅 가죽)
+    // 1. 1024×1024 포토리얼 PBR 물리 재질 (헤리티지 벽돌 · 네로 마르퀴나 골드 대리석 · 훈제 월넛 · 퀄팅 가죽 + AO/Clearcoat/Sheen)
+    const bp = this._brushedPbr || {};
     const brickMat = new THREE.MeshStandardMaterial({
       map: loadPbrTex(L + "brick_albedo.jpg", { repeat: [7, 2.6], color: true, aniso }),
       normalMap: loadPbrTex(L + "brick_normal.jpg", { repeat: [7, 2.6], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.35, 1.35),
+      normalScale: new THREE.Vector2(1.45, 1.45),
       roughnessMap: loadPbrTex(L + "brick_rough.jpg", { repeat: [7, 2.6], color: false, aniso }),
-      roughness: 0.92, metalness: 0.03, envMapIntensity: 0.28,
+      aoMap: loadPbrTex(L + "brick_ao.jpg", { repeat: [7, 2.6], color: false, aniso }),
+      aoMapIntensity: 0.85,
+      roughness: 0.92, metalness: 0.02, envMapIntensity: 0.28,
     });
-    const walnutMat = new THREE.MeshStandardMaterial({
+    const walnutMat = new THREE.MeshPhysicalMaterial({
       map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [3, 2], color: true, aniso }),
       normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [3, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.88, 0.88),
       roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [3, 2], color: false, aniso }),
-      roughness: 0.54, metalness: 0.08, envMapIntensity: 0.65,
+      aoMap: loadPbrTex(L + "walnut_ao.jpg", { repeat: [3, 2], color: false, aniso }),
+      aoMapIntensity: 0.62,
+      roughness: 0.48, metalness: 0.04, clearcoat: 0.42, clearcoatRoughness: 0.24, envMapIntensity: 0.78,
     });
-    const walnutDarkMat = new THREE.MeshStandardMaterial({
+    const walnutDarkMat = new THREE.MeshPhysicalMaterial({
       color: 0xbda898,
       map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
       normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(0.8, 0.8),
       roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.54, metalness: 0.06, envMapIntensity: 0.55,
+      aoMap: loadPbrTex(L + "walnut_ao.jpg", { repeat: [1, 1], color: false, aniso }),
+      aoMapIntensity: 0.62,
+      roughness: 0.50, metalness: 0.04, clearcoat: 0.36, clearcoatRoughness: 0.28, envMapIntensity: 0.66,
     });
-    const pillarWalnutMat = new THREE.MeshStandardMaterial({
+    const pillarWalnutMat = new THREE.MeshPhysicalMaterial({
       color: 0xb69e8a,
       map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [1, 3], color: true, aniso }),
       normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [1, 3], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.78, 0.78),
+      normalScale: new THREE.Vector2(0.82, 0.82),
       roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [1, 3], color: false, aniso }),
-      roughness: 0.52, metalness: 0.06, envMapIntensity: 0.58,
+      aoMap: loadPbrTex(L + "walnut_ao.jpg", { repeat: [1, 3], color: false, aniso }),
+      aoMapIntensity: 0.62,
+      roughness: 0.48, metalness: 0.04, clearcoat: 0.38, clearcoatRoughness: 0.26, envMapIntensity: 0.68,
     });
-    const marbleMat = new THREE.MeshStandardMaterial({
+    const marbleMat = new THREE.MeshPhysicalMaterial({
       map: loadPbrTex(L + "marble_albedo.jpg", { repeat: [1.5, 4.5], color: true, aniso }),
       normalMap: loadPbrTex(L + "marble_normal.jpg", { repeat: [1.5, 4.5], color: false, aniso }),
       normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: loadPbrTex(L + "marble_rough.jpg", { repeat: [1.5, 4.5], color: false, aniso }),
-      roughness: 0.24, metalness: 0.16, envMapIntensity: 1.15,
+      aoMap: loadPbrTex(L + "marble_ao.jpg", { repeat: [1.5, 4.5], color: false, aniso }),
+      aoMapIntensity: 0.45,
+      roughness: 0.20, metalness: 0.08, clearcoat: 0.90, clearcoatRoughness: 0.08, envMapIntensity: 1.35,
     });
-    const blackLeatherMat = new THREE.MeshStandardMaterial({
+    const blackLeatherMat = new THREE.MeshPhysicalMaterial({
       map: loadPbrTex(C + "quilted_black_albedo.jpg", { repeat: [8, 1.4], color: true, aniso }),
       normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [8, 1.4], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.4, 1.4),
+      normalScale: new THREE.Vector2(1.45, 1.45),
       roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [8, 1.4], color: false, aniso }),
-      roughness: 0.50, metalness: 0.12, envMapIntensity: 0.85,
+      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [8, 1.4], color: false, aniso }),
+      aoMapIntensity: 0.82,
+      roughness: 0.48, metalness: 0.06, clearcoat: 0.38, clearcoatRoughness: 0.34,
+      sheen: 0.22, sheenRoughness: 0.7, envMapIntensity: 0.92,
     });
-    const blackIronMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.42, metalness: 0.72, envMapIntensity: 0.85 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.16, metalness: 0.94, envMapIntensity: 1.35 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99c56, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.25 });
-    const ceilDarkMat = new THREE.MeshStandardMaterial({ color: 0x0d0b0a, roughness: 0.92, metalness: 0.05 });
-    const velvetStageMat = new THREE.MeshStandardMaterial({
+    const blackIronMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1e22, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: bp.roughnessMap || null, roughness: 0.40, metalness: 0.78, envMapIntensity: 0.92,
+    });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce0e6, roughness: 0.14, metalness: 0.96, envMapIntensity: 1.45 });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xc99c56, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: bp.roughnessMap || null, roughness: 0.24, metalness: 0.90, envMapIntensity: 1.35,
+    });
+    const ceilDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x181513,
+      map: loadPbrTex("/watchroom/textures/cinema/plaster_wall_albedo.jpg", { repeat: [8, 6], color: true, aniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_normal.jpg", { repeat: [8, 6], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_rough.jpg", { repeat: [8, 6], color: false, aniso }),
+      aoMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_ao.jpg", { repeat: [8, 6], color: false, aniso }),
+      aoMapIntensity: 0.65,
+      roughness: 0.94, metalness: 0.03,
+    });
+    const velvetStageMat = new THREE.MeshPhysicalMaterial({
       color: 0x3b1116,
       map: loadPbrTex("/watchroom/textures/cinema/velvet_seat_albedo.jpg", { repeat: [4, 4], color: true, aniso }),
       normalMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_normal.jpg", { repeat: [4, 4], color: false, aniso }),
-      roughness: 0.88, metalness: 0.03,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_rough.jpg", { repeat: [4, 4], color: false, aniso }),
+      aoMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_ao.jpg", { repeat: [4, 4], color: false, aniso }),
+      aoMapIntensity: 0.72,
+      roughness: 0.90, metalness: 0.01,
+      sheen: 0.92, sheenRoughness: 0.50, sheenColor: new THREE.Color(0x9e2432),
     });
     const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc070 });
     const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd99e });
@@ -2038,10 +2129,15 @@ export class Theater {
     }
 
     // 다크 버건디 퀄팅 가죽 바 스툴 5개 (등받이 링 + 황동 발받침 링)
-    const stoolCushMat = new THREE.MeshStandardMaterial({
+    const stoolCushMat = new THREE.MeshPhysicalMaterial({
       map: loadPbrTex(C + "quilted_oxblood_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
       normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.52, metalness: 0.08,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [1, 1], color: false, aniso }),
+      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [1, 1], color: false, aniso }),
+      aoMapIntensity: 0.80,
+      roughness: 0.48, metalness: 0.05, clearcoat: 0.36, clearcoatRoughness: 0.34,
+      sheen: 0.22, sheenRoughness: 0.7, envMapIntensity: 0.85,
     });
     const stoolTopGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.11, 20);
     const stoolLegGeo = new THREE.CylinderGeometry(0.032, 0.045, 0.74, 12);
@@ -2069,7 +2165,10 @@ export class Theater {
       c.rotation.y = Math.PI;
       scene.add(c);
     }
-    const pianoMat = new THREE.MeshStandardMaterial({ color: 0x0e0d0f, roughness: 0.14, metalness: 0.22, envMapIntensity: 1.25 });
+    const pianoMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0c0b0e, roughness: 0.10, metalness: 0.08,
+      clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.45,
+    });
     slab(2.2, 1.38, 0.68, -2.8, fy + 0.24 + 0.69, 52.3, pianoMat);
     slab(2.16, 0.12, 0.44, -2.8, fy + 0.24 + 0.74, 51.82, pianoMat);
     slab(1.92, 0.04, 0.26, -2.8, fy + 0.24 + 0.81, 51.78, new THREE.MeshStandardMaterial({ color: 0xe2d8c5, roughness: 0.35 }));
@@ -2262,13 +2361,16 @@ export class Theater {
     const armGeo = new THREE.ExtrudeGeometry(rr(0.08, 0.54, 0.03), { depth: 0.52, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 2 });
     armGeo.translate(0, 0.34, -0.26);
 
-    const clubLeatherMat = new THREE.MeshStandardMaterial({
+    const clubLeatherMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       map: loadPbrTex(C + "quilted_oxblood_albedo.jpg", { repeat: [1.2, 1.2], color: true, aniso }),
       normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [1.2, 1.2], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.25, 1.25),
       roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [1.2, 1.2], color: false, aniso }),
-      roughness: 0.54, metalness: 0.08, envMapIntensity: 0.75,
+      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [1.2, 1.2], color: false, aniso }),
+      aoMapIntensity: 0.80,
+      roughness: 0.48, metalness: 0.05, clearcoat: 0.36, clearcoatRoughness: 0.34,
+      sheen: 0.24, sheenRoughness: 0.68, envMapIntensity: 0.85,
     });
     this.cafeChairCushion = new THREE.InstancedMesh(seatBaseGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
     this.cafeChairShell = new THREE.InstancedMesh(seatBackGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
@@ -2460,12 +2562,15 @@ export class Theater {
     const B = "/watchroom/textures/chanel/";
     const aniso = this.maxAniso;
 
+    const bp = this._brushedPbr || {};
     const vaultAlb = loadPbrTex(B + "vault_concrete_albedo.jpg", { repeat: [6, 8], color: true, aniso });
     const vaultNrm = loadPbrTex(B + "vault_concrete_normal.jpg", { repeat: [6, 8], color: false, aniso });
     const vaultRgh = loadPbrTex(B + "vault_concrete_rough.jpg",  { repeat: [6, 8], color: false, aniso });
+    const vaultAo  = loadPbrTex(B + "vault_concrete_ao.jpg",     { repeat: [6, 8], color: false, aniso });
     const vaultMat = new THREE.MeshStandardMaterial({
-      map: vaultAlb, normalMap: vaultNrm, normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: vaultRgh, roughness: 0.95, metalness: 0.02, side: THREE.BackSide, envMapIntensity: 0.18,
+      map: vaultAlb, normalMap: vaultNrm, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: vaultRgh, aoMap: vaultAo, aoMapIntensity: 0.75,
+      roughness: 0.95, metalness: 0.02, side: THREE.BackSide, envMapIntensity: 0.20,
     });
 
     // 1. 아치형 배럴 볼트 천장 (rotateX(-PI/2) 로 위쪽 천장(y=18.0..26.7)으로만 아치형 곡면 형성, 좌석 침범 0%)
@@ -2481,9 +2586,13 @@ export class Theater {
     // 2. 스크린 위 상징적인 비대칭 크림슨 삼각 어쿠스틱 캐노피 (사진 중앙 상단!)
     const canAlb = loadPbrTex(B + "crimson_canopy_albedo.jpg", { repeat: [0.16, 0.16], color: true, aniso });
     const canNrm = loadPbrTex(B + "crimson_canopy_normal.jpg", { repeat: [0.16, 0.16], color: false, aniso });
-    const canopyMat = new THREE.MeshStandardMaterial({
-      map: canAlb, normalMap: canNrm, normalScale: new THREE.Vector2(1.4, 1.4),
-      roughness: 0.84, metalness: 0.04, envMapIntensity: 0.4,
+    const canRgh = loadPbrTex(B + "crimson_canopy_rough.jpg",  { repeat: [0.16, 0.16], color: false, aniso });
+    const canAo  = loadPbrTex(B + "crimson_canopy_ao.jpg",     { repeat: [0.16, 0.16], color: false, aniso });
+    const canopyMat = new THREE.MeshPhysicalMaterial({
+      map: canAlb, normalMap: canNrm, normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: canRgh, aoMap: canAo, aoMapIntensity: 0.75,
+      roughness: 0.86, metalness: 0.02, envMapIntensity: 0.38,
+      sheen: 0.82, sheenRoughness: 0.56, sheenColor: new THREE.Color(0xd62b36),
     });
     const triShape = new THREE.Shape();
     triShape.moveTo(-16.2, 0);
@@ -2499,12 +2608,27 @@ export class Theater {
     const qBlkAlb = loadPbrTex(B + "quilted_black_albedo.jpg",   { repeat: [12, 2.2], color: true, aniso });
     const qNrm    = loadPbrTex(B + "quilted_leather_normal.jpg", { repeat: [12, 2.2], color: false, aniso });
     const qRgh    = loadPbrTex(B + "quilted_leather_rough.jpg",  { repeat: [12, 2.2], color: false, aniso });
-    const qBlkMat = new THREE.MeshStandardMaterial({
-      map: qBlkAlb, normalMap: qNrm, normalScale: new THREE.Vector2(1.6, 1.6),
-      roughnessMap: qRgh, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.85,
+    const qAo     = loadPbrTex(B + "quilted_leather_ao.jpg",     { repeat: [12, 2.2], color: false, aniso });
+    const qBlkMat = new THREE.MeshPhysicalMaterial({
+      map: qBlkAlb, normalMap: qNrm, normalScale: new THREE.Vector2(1.65, 1.65),
+      roughnessMap: qRgh, aoMap: qAo, aoMapIntensity: 0.85,
+      roughness: 0.48, metalness: 0.06, clearcoat: 0.38, clearcoatRoughness: 0.34,
+      sheen: 0.22, sheenRoughness: 0.72, envMapIntensity: 0.92,
     });
-    const redDadoMat = new THREE.MeshStandardMaterial({ color: 0x6e0b10, roughness: 0.82, metalness: 0.04 });
-    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.38, metalness: 0.72, envMapIntensity: 0.9 });
+    const redDadoMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: loadPbrTex(B + "crimson_carpet_albedo.jpg", { repeat: [14, 1], color: true, aniso }),
+      normalMap: loadPbrTex(B + "crimson_carpet_normal.jpg", { repeat: [14, 1], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: loadPbrTex(B + "crimson_carpet_rough.jpg", { repeat: [14, 1], color: false, aniso }),
+      aoMap: loadPbrTex(B + "crimson_carpet_ao.jpg", { repeat: [14, 1], color: false, aniso }),
+      aoMapIntensity: 0.72,
+      roughness: 0.90, metalness: 0.02, sheen: 0.55, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xc4222c),
+    });
+    const darkMetal = new THREE.MeshStandardMaterial({
+      color: 0x1e2024, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: bp.roughnessMap || null, roughness: 0.36, metalness: 0.78, envMapIntensity: 0.95,
+    });
 
     for (const sx of [-1, 1]) {
       const dado = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 46), redDadoMat);
@@ -2519,9 +2643,12 @@ export class Theater {
     // 4. 오른쪽 벽: 따뜻한 조명이 비치는 타공 어쿠스틱 패널 + 블랙 스틸 비상구 문 + 빨간 소화기 (사진 우측 디테일!)
     const perfAlb = loadPbrTex(B + "perf_panel_albedo.jpg", { repeat: [5, 4], color: true, aniso });
     const perfNrm = loadPbrTex(B + "perf_panel_normal.jpg", { repeat: [5, 4], color: false, aniso });
+    const perfRgh = loadPbrTex(B + "perf_panel_rough.jpg",  { repeat: [5, 4], color: false, aniso });
+    const perfAo  = loadPbrTex(B + "perf_panel_ao.jpg",     { repeat: [5, 4], color: false, aniso });
     const perfMat = new THREE.MeshStandardMaterial({
-      map: perfAlb, normalMap: perfNrm, normalScale: new THREE.Vector2(1.2, 1.2),
-      roughness: 0.76, metalness: 0.05,
+      map: perfAlb, normalMap: perfNrm, normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: perfRgh, aoMap: perfAo, aoMapIntensity: 0.85,
+      roughness: 0.58, metalness: 0.45, envMapIntensity: 0.85,
     });
     const perfPanel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.6, 14.0), perfMat);
     perfPanel.position.set(ROOM.xMax - 0.24, 9.5, -10.0);
@@ -2994,17 +3121,21 @@ export class Theater {
       color: 0xd8dce4,
       map: loadPbrTex(C + "speaker_cab_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
       normalMap: loadPbrTex(C + "speaker_cab_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: loadPbrTex(C + "speaker_cab_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.78, metalness: 0.18, envMapIntensity: 0.45,
+      aoMap: loadPbrTex(C + "speaker_cab_ao.jpg", { repeat: [1, 1], color: false, aniso }),
+      aoMapIntensity: 0.65,
+      roughness: 0.80, metalness: 0.16, envMapIntensity: 0.45,
     });
     const grilleMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: loadPbrTex(C + "speaker_grille_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
       normalMap: loadPbrTex(C + "speaker_grille_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.25, 1.25),
       roughnessMap: loadPbrTex(C + "speaker_grille_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.62, metalness: 0.45, envMapIntensity: 0.55,
+      aoMap: loadPbrTex(C + "speaker_grille_ao.jpg", { repeat: [1, 1], color: false, aniso }),
+      aoMapIntensity: 0.82,
+      roughness: 0.58, metalness: 0.52, envMapIntensity: 0.65,
     });
 
     const sideCabGeo = new THREE.BoxGeometry(0.42, 0.88, 0.58);
@@ -3139,22 +3270,38 @@ export class Theater {
     const cupGeo = new THREE.CylinderGeometry(0.052, 0.046, 0.05, 12);
     cupGeo.translate(0, 0.725, -0.22);
 
-    this.seatFabricMat = new THREE.MeshStandardMaterial({
+    const isChSeat = !!(this.pal && this.pal.chanel);
+    const bpSeat = this._brushedPbr || {};
+    this.seatFabricMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(0.9, 0.9),
-      roughnessMap: tex.seatRough, roughness: 0.80, metalness: 0.04, envMapIntensity: 0.45,
+      map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(isChSeat ? 1.25 : 1.0, isChSeat ? 1.25 : 1.0),
+      roughnessMap: tex.seatRough, aoMap: tex.seatAo, aoMapIntensity: isChSeat ? 0.82 : 0.68,
+      roughness: isChSeat ? 0.50 : 0.86, metalness: isChSeat ? 0.05 : 0.01,
+      clearcoat: isChSeat ? 0.36 : 0.0, clearcoatRoughness: 0.34,
+      sheen: isChSeat ? 0.22 : 0.88, sheenRoughness: isChSeat ? 0.70 : 0.52,
+      sheenColor: new THREE.Color(isChSeat ? 0x6b1822 : 0xe8e4e0),
+      envMapIntensity: isChSeat ? 0.78 : 0.42,
     });
     const C_ARM = "/watchroom/textures/cinema/";
-    this.seatArmMat = new THREE.MeshStandardMaterial({
+    this.seatArmMat = new THREE.MeshPhysicalMaterial({
       color: 0xd0d2d8,
       map: loadPbrTex(C_ARM + "leather_arm_albedo.jpg", { repeat: [2, 2], color: true, aniso: this.maxAniso }),
       normalMap: loadPbrTex(C_ARM + "leather_arm_normal.jpg", { repeat: [2, 2], color: false, aniso: this.maxAniso }),
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(0.88, 0.88),
       roughnessMap: loadPbrTex(C_ARM + "leather_arm_rough.jpg", { repeat: [2, 2], color: false, aniso: this.maxAniso }),
-      roughness: 0.62, metalness: 0.08, envMapIntensity: 0.55,
+      aoMap: loadPbrTex(C_ARM + "leather_arm_ao.jpg", { repeat: [2, 2], color: false, aniso: this.maxAniso }),
+      aoMapIntensity: 0.62,
+      roughness: 0.54, metalness: 0.04, clearcoat: 0.32, clearcoatRoughness: 0.36,
+      sheen: 0.18, sheenRoughness: 0.72, envMapIntensity: 0.65,
     });
-    const baseMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.55, metalness: 0.42 });
-    const cupMat = new THREE.MeshStandardMaterial({ color: 0x090a0c, roughness: 0.35, metalness: 0.65 });
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: 0x15161a, map: bpSeat.map || null, normalMap: bpSeat.normalMap || null, normalScale: new THREE.Vector2(0.25, 0.25),
+      roughnessMap: bpSeat.roughnessMap || null, roughness: 0.52, metalness: 0.55, envMapIntensity: 0.65,
+    });
+    const cupMat = new THREE.MeshStandardMaterial({
+      color: 0x0d0e12, map: bpSeat.map || null, normalMap: bpSeat.normalMap || null, normalScale: new THREE.Vector2(0.2, 0.2),
+      roughnessMap: bpSeat.roughnessMap || null, roughness: 0.30, metalness: 0.75, envMapIntensity: 0.9,
+    });
 
     this.seatCushion = new THREE.InstancedMesh(cushionGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
     this.seatBack = new THREE.InstancedMesh(backGeo, this.seatFabricMat, THEATER_SEAT_COUNT);
@@ -3244,38 +3391,64 @@ export class Theater {
     this.matCarpet.map = tex.carpetMap;
     this.matCarpet.normalMap = tex.carpetNormal;
     this.matCarpet.roughnessMap = tex.carpetRough;
+    this.matCarpet.aoMap = tex.carpetAo || null;
+    if (this.matCarpet.sheenColor) this.matCarpet.sheenColor.setHex(isCh ? 0xb8242b : pal.carpetAcc);
     this.matCarpet.needsUpdate = true;
 
     this.matWall.color.setHex(isCh ? 0xffffff : pal.wall);
     this.matWall.map = tex.wallMap;
     this.matWall.normalMap = tex.wallNormal;
     this.matWall.roughnessMap = tex.wallRough;
+    this.matWall.aoMap = tex.wallAo || null;
     this.matWall.needsUpdate = true;
 
+    if (this.wallPanelMat) {
+      this.wallPanelMat.map = tex.wallMap;
+      this.wallPanelMat.normalMap = tex.wallNormal;
+      this.wallPanelMat.roughnessMap = tex.wallRough;
+      this.wallPanelMat.aoMap = tex.wallAo || null;
+      this.wallPanelMat.needsUpdate = true;
+    }
     this._paintWallPanels();
 
     this.matCeil.color.setHex(isCh ? 0xffffff : 0xd8dce6);
     this.matCeil.map = tex.ceilMap;
     this.matCeil.normalMap = tex.ceilNormal;
     this.matCeil.roughnessMap = tex.ceilRough || null;
+    this.matCeil.aoMap = tex.ceilAo || null;
     this.matCeil.needsUpdate = true;
 
     this.matStage.color.setHex(isCh ? 0xffffff : pal.stage);
-    this.matStage.roughness = isCh ? 0.92 : 0.58;
+    this.matStage.roughness = isCh ? 0.92 : 0.54;
+    this.matStage.clearcoat = isCh ? 0.0 : 0.32;
+    this.matStage.sheen = isCh ? 0.48 : 0.0;
     this.matStage.map = tex.stageMap;
     this.matStage.normalMap = tex.stageNormal;
     this.matStage.roughnessMap = tex.stageRough;
+    this.matStage.aoMap = tex.stageAo || null;
     this.matStage.needsUpdate = true;
 
     this.matCurtain.color.setHex(isCh ? 0xffffff : pal.curtain);
     this.matCurtain.map = tex.curtainMap;
     this.matCurtain.normalMap = tex.curtainNormal;
     this.matCurtain.roughnessMap = tex.curtainRough;
+    this.matCurtain.aoMap = tex.curtainAo || null;
+    if (this.matCurtain.sheenColor) this.matCurtain.sheenColor.setHex(isCh ? 0xc4222c : pal.seat);
     this.matCurtain.needsUpdate = true;
 
     this.seatFabricMat.map = tex.seatMap;
     this.seatFabricMat.normalMap = tex.seatNormal;
+    this.seatFabricMat.normalScale.set(isCh ? 1.25 : 1.0, isCh ? 1.25 : 1.0);
     this.seatFabricMat.roughnessMap = tex.seatRough;
+    this.seatFabricMat.aoMap = tex.seatAo || null;
+    this.seatFabricMat.aoMapIntensity = isCh ? 0.82 : 0.68;
+    this.seatFabricMat.roughness = isCh ? 0.50 : 0.86;
+    this.seatFabricMat.metalness = isCh ? 0.05 : 0.01;
+    this.seatFabricMat.clearcoat = isCh ? 0.36 : 0.0;
+    this.seatFabricMat.sheen = isCh ? 0.22 : 0.88;
+    this.seatFabricMat.sheenRoughness = isCh ? 0.70 : 0.52;
+    if (this.seatFabricMat.sheenColor) this.seatFabricMat.sheenColor.setHex(isCh ? 0x6b1822 : 0xe8e4e0);
+    this.seatFabricMat.envMapIntensity = isCh ? 0.78 : 0.42;
     this.seatFabricMat.needsUpdate = true;
 
     const lp = LIGHTING_PROFILES[key] || LIGHTING_PROFILES.classic;
