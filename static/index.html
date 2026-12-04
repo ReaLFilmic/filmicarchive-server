@@ -21099,15 +21099,17 @@ pickPreset("imax-yongsan");
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --room:transparent; --panel:#161616; --panel2:#1F1F1F; --edge:#2A2A2A;
-    --lamp:#F2F2F2; --lamp-deep:#8C8C8C;
-    --paper:#F0F0F0; --mut:#8A8A8A; --dim:#6C6C6C; --rose:#FF4D7D;
+    --room:transparent; --panel:#141416; --panel2:#1C1C20; --edge:rgba(255,255,255,.09);
+    --edge-hi:rgba(255,255,255,.22);
+    --lamp:#F2F2F4; --lamp-deep:#8C8C96;
+    --paper:#F2F2F4; --mut:#92929C; --dim:#6E6E78; --rose:#FF4D7D;
     --sans:"Noto Sans KR",system-ui,sans-serif;
   }
   html[data-mode="light"]{
-    --panel:#FFFFFF; --panel2:#EFEFEF; --edge:#DADADA;
-    --paper:#161616; --mut:#6B6B6B; --dim:#8B8B8B;
-    --lamp:#141414; --lamp-deep:#2E2E2E; --rose:#E03165;
+    --panel:#FFFFFF; --panel2:#F4F4F7; --edge:#E4E4EA;
+    --edge-hi:#BEBEC8;
+    --paper:#161618; --mut:#666670; --dim:#8A8A94;
+    --lamp:#141416; --lamp-deep:#3A3A44; --rose:#E03165;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--room);color:var(--paper);
@@ -21120,12 +21122,18 @@ pickPreset("imax-yongsan");
   button{font-family:var(--sans);font-size:13px;padding:7px 14px;
     border-radius:999px;border:1px solid var(--edge);background:none;
     color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;
-    justify-content:center;gap:5px}
-  button:hover{color:var(--paper);border-color:var(--lamp-deep)}
+    justify-content:center;gap:6px;white-space:nowrap;line-height:1.2;
+    transition:color .15s,border-color .15s,background .15s,transform .18s cubic-bezier(.22,1,.36,1)}
+  button svg{width:15px;height:15px;display:block;flex:none;pointer-events:none}
+  button:hover{color:var(--paper);border-color:var(--edge-hi)}
+  button:focus{outline:none}
+  button:focus-visible{outline:1.5px solid var(--edge-hi);outline-offset:2px}
   button.go{background:var(--lamp);border-color:var(--lamp);
-    color:#111111;font-weight:600}
-  html[data-mode="light"] button.go{color:#FFFFFF}
-  button:disabled{opacity:.5;cursor:default}
+    color:#111114;font-weight:600}
+  button.go:hover{opacity:.9;color:#111114;border-color:var(--lamp)}
+  html[data-mode="light"] button.go,
+  html[data-mode="light"] button.go:hover{color:#FFFFFF}
+  button:disabled{opacity:.42;cursor:default}
 
   /* 목록 */
   .list{border-top:1px solid var(--edge)}
@@ -21177,11 +21185,10 @@ pickPreset("imax-yongsan");
   .post-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;
     padding:14px 0 18px;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);
     flex-wrap:wrap}
-  .like-btn{height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--edge);
-    background:var(--panel);color:var(--paper);font-size:13.5px;font-weight:600;gap:7px;
-    transition:transform .2s cubic-bezier(.22,1,.36,1),border-color .16s,background .16s,color .16s}
-  .like-btn svg{width:16px;height:16px;display:block;flex:none;transition:transform .22s cubic-bezier(.22,1,.36,1)}
-  .like-btn.on{border-color:rgba(255,77,125,.55);background:rgba(255,77,125,.12);color:var(--rose)}
+  .like-btn{height:36px;padding:0 15px;border-radius:999px;border:1px solid var(--edge);
+    background:var(--panel);color:var(--paper);font-size:13px;font-weight:600;gap:6px}
+  .like-btn svg{width:15px;height:15px;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+  .like-btn.on{border-color:rgba(255,77,125,.5);background:rgba(255,77,125,.12);color:var(--rose)}
   .like-btn.on svg{transform:scale(1.12)}
   .like-btn .lc{font-variant-numeric:tabular-nums}
   .post .acts{display:flex;gap:6px;margin-left:auto}
@@ -21205,40 +21212,82 @@ pickPreset("imax-yongsan");
   .cmt-body{font-size:13.5px;line-height:1.68;white-space:pre-wrap;word-break:break-word;color:var(--paper)}
   .cmt-empty{padding:20px 2px;font-size:12.5px;color:var(--dim)}
 
-  .cmt-form{margin-top:14px;display:flex;flex-direction:column;gap:8px}
-  .cmt-form textarea{min-height:78px;padding:10px 12px;font-size:13.5px;line-height:1.6;resize:vertical}
-  .cmt-form-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  /* 댓글 통합 입력 카드 (거친 흰색 포커스 아웃라인 제거) */
+  .cmt-composer{margin-top:14px;border:1px solid var(--edge);border-radius:12px;
+    background:var(--panel);overflow:hidden;transition:border-color .18s ease}
+  .cmt-composer:focus-within{border-color:var(--edge-hi)}
+  .cmt-composer textarea{display:block;width:100%;min-height:74px;padding:12px 14px 8px;
+    border:0;outline:none !important;box-shadow:none !important;background:transparent;
+    color:var(--paper);font-family:var(--sans);font-size:13.5px;line-height:1.6;resize:none}
+  .cmt-composer textarea::placeholder{color:var(--dim)}
+  .cmt-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 10px 9px 14px;border-top:1px solid var(--edge);background:rgba(255,255,255,.015)}
+  html[data-mode="light"] .cmt-foot{background:#FAFAFC}
   .cmt-msg{font-size:12px;color:#D98A80}
-  .cmt-login-bar{margin-top:14px;padding:14px;border:1px solid var(--edge);border-radius:10px;
+  .cmt-hint{font-size:11.5px;color:var(--dim)}
+  .cmt-foot .go{height:32px;padding:0 14px;font-size:12.5px}
+  .cmt-login-bar{margin-top:14px;padding:13px 15px;border:1px solid var(--edge);border-radius:12px;
     background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:10px;
     font-size:13px;color:var(--mut)}
 
-  /* 글쓰기 · 사진 첨부 */
-  .form{display:flex;flex-direction:column;gap:10px}
-  input,textarea{font-family:var(--sans);font-size:14px;padding:11px 13px;
-    border:1px solid var(--edge);border-radius:8px;
-    background:var(--panel);color:var(--paper);width:100%}
-  textarea{min-height:200px;resize:vertical;line-height:1.8}
-  input::placeholder,textarea::placeholder{color:var(--dim)}
-  .cnt{font-size:11.5px;color:var(--dim);text-align:right}
+  /* ── 미니멀 통합 에디터 (제목 · 본문 · 사진 · 툴바 일체형) ── */
+  .composer{position:relative;border:1px solid var(--edge);border-radius:14px;
+    background:var(--panel);overflow:hidden;transition:border-color .2s ease}
+  .composer:focus-within{border-color:var(--edge-hi)}
+  .composer.over{border-color:var(--lamp)}
+  .composer.over::after{content:"여기에 사진을 놓아 첨부하세요";position:absolute;inset:0;z-index:20;
+    display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;
+    color:var(--paper);background:rgba(12,12,14,.78);backdrop-filter:blur(4px);pointer-events:none}
+  html[data-mode="light"] .composer.over::after{background:rgba(255,255,255,.86)}
 
-  .img-box{border:1px dashed var(--edge);border-radius:10px;padding:12px;
-    background:var(--panel);display:flex;flex-direction:column;gap:10px;transition:border-color .15s}
-  .img-box.over{border-color:var(--lamp)}
-  .img-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .img-hint{font-size:12px;color:var(--dim)}
-  .img-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-  .img-grid:empty{display:none}
-  .img-card{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;
-    border:1px solid var(--edge);background:var(--panel2)}
+  .comp-ti{display:block;width:100%;border:0;border-bottom:1px solid var(--edge);
+    outline:none !important;box-shadow:none !important;background:transparent;
+    color:var(--paper);font-family:var(--sans);font-size:18px;font-weight:700;
+    letter-spacing:-.02em;padding:18px 20px 14px;line-height:1.4}
+  .comp-ti::placeholder{color:var(--dim);font-weight:600}
+
+  .comp-bo{display:block;width:100%;min-height:250px;border:0;
+    outline:none !important;box-shadow:none !important;background:transparent;
+    color:var(--paper);font-family:var(--sans);font-size:14.5px;line-height:1.82;
+    padding:16px 20px 18px;resize:none}
+  .comp-bo::placeholder{color:var(--dim)}
+
+  /* 첨부된 사진만 있을 때 나타나는 깔끔한 썸네일 스트립 */
+  .comp-imgs{display:flex;gap:10px;flex-wrap:wrap;padding:0 20px 16px}
+  .comp-imgs:empty{display:none}
+  .img-card{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;
+    border:1px solid var(--edge);background:var(--panel2);flex:none}
   .img-card img{width:100%;height:100%;object-fit:cover;display:block}
-  .img-card.busy img{opacity:.45}
-  .img-card .rm{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;
-    min-height:0 !important;border-radius:999px;border:0;background:rgba(0,0,0,.72);
-    color:#fff;font-size:13px;line-height:1}
-  .img-card .rm:hover{background:rgba(220,38,38,.9);color:#fff}
+  .img-card.busy img{opacity:.42}
+  .img-card .rm{position:absolute;top:5px;right:5px;width:22px;height:22px;padding:0;
+    min-height:0 !important;border-radius:999px;border:0;background:rgba(0,0,0,.74);
+    color:#fff;font-size:12px;line-height:1}
+  .img-card .rm:hover{background:rgba(220,38,38,.92);color:#fff;border-color:transparent}
   .img-card .st{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.45)}
+    font-size:10.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.45)}
+
+  /* 에디터 하단 통합 툴바 */
+  .comp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 14px 10px 16px;border-top:1px solid var(--edge);
+    background:rgba(255,255,255,.02)}
+  html[data-mode="light"] .comp-foot{background:#FAFAFC}
+  .comp-left{display:flex;align-items:center;gap:10px;min-width:0}
+  .comp-right{display:flex;align-items:center;gap:12px;flex:none}
+
+  .img-btn{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);
+    background:rgba(255,255,255,.03);color:var(--paper);font-size:12.5px;font-weight:500;
+    gap:6px;white-space:nowrap;flex:none}
+  .img-btn svg{width:16px;height:16px;flex:none;opacity:.88}
+  .img-btn:hover:not(:disabled){background:rgba(255,255,255,.08);border-color:var(--edge-hi)}
+  html[data-mode="light"] .img-btn{background:#FFFFFF}
+  html[data-mode="light"] .img-btn:hover:not(:disabled){background:#F0F0F5}
+  .img-btn .icnt{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .comp-hint{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cnt{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .comp-right .go{height:34px;padding:0 18px;font-size:13px}
+
+  .msg{min-height:18px;font-size:12.5px;color:#D98A80;margin:8px 2px 0}
+  .msg.ok{color:#8FBF9B}
 
   /* 사진 확대 라이트박스 */
   .zoom-ov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.88);
@@ -21249,8 +21298,6 @@ pickPreset("imax-yongsan");
     border-radius:999px;background:rgba(20,20,24,.85);border:1px solid rgba(255,255,255,.22);
     color:#fff;font-size:16px}
 
-  .msg{min-height:18px;font-size:12.5px;color:#D98A80}
-  .msg.ok{color:#8FBF9B}
   .pager{display:flex;gap:6px;justify-content:center;margin-top:18px}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
@@ -21261,12 +21308,17 @@ pickPreset("imax-yongsan");
     .wrap{padding:4px 6px 40px !important}
     h1{font-size:21px !important;line-height:1.3 !important;margin-bottom:8px !important}
     h2{font-size:17.5px !important;line-height:1.35 !important}
-    button{min-height:38px;font-size:13.5px}
-    input,textarea{font-size:16px !important;min-height:42px}
+    button{min-height:36px;font-size:13px}
+    .comp-ti{font-size:17px !important;padding:15px 15px 12px}
+    .comp-bo{font-size:15.5px !important;padding:14px 15px;min-height:210px}
+    .comp-imgs{padding:0 15px 14px;gap:8px}
+    .img-card{width:76px;height:76px}
+    .comp-foot{padding:9px 12px}
+    .comp-hint{display:none}
+    .cmt-composer textarea{font-size:15px !important}
     .row{padding:13px 4px !important;gap:10px}
     .row .ti-t{font-size:15px !important;line-height:1.45 !important}
     .row .thumb-wrap{width:56px;height:56px}
-    .img-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .post-imgs.n3{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
 </style>
@@ -21324,10 +21376,11 @@ var reportHeight = function(){};
     }catch(e){ return ""; }
   }
 
-  var ICO_HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
-  var ICO_HEART_ON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
-  var ICO_CMT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
-  var ICO_IMG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+  var ICO_BACK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+  var ICO_HEART = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+  var ICO_HEART_ON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+  var ICO_CMT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  var ICO_IMG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
 
   var me = null;
   var page = 1;
@@ -21346,7 +21399,6 @@ var reportHeight = function(){};
     });
   }
 
-  /* 클라이언트에서 고화질 사진을 적정 크기(최대 1600px, JPEG 0.84)로 가볍게 압축해 업로드합니다. */
   function compressImage(file){
     return new Promise(function(resolve){
       if (!file) return resolve(null);
@@ -21493,9 +21545,10 @@ var reportHeight = function(){};
       : '<p class="cmt-empty">아직 댓글이 없습니다. 첫 댓글을 남겨보세요.</p>';
 
     var cmtFormHtml = me
-      ? '<div class="cmt-form">' +
-          '<textarea id="cmtIn" maxlength="1000" placeholder="댓글을 남겨주세요 (Ctrl+Enter로 바로 등록)"></textarea>' +
-          '<div class="cmt-form-foot">' +
+      ? '<div class="cmt-composer">' +
+          '<textarea id="cmtIn" maxlength="1000" placeholder="댓글을 남겨주세요"></textarea>' +
+          '<div class="cmt-foot">' +
+            '<span class="cmt-hint" id="cmtHint">Ctrl+Enter로 등록</span>' +
             '<span class="cmt-msg" id="cmtMsg"></span>' +
             '<button type="button" class="go" id="cmtSend">댓글 달기</button>' +
           '</div>' +
@@ -21503,7 +21556,7 @@ var reportHeight = function(){};
       : '<div class="cmt-login-bar"><span>로그인하면 좋아요와 댓글을 남길 수 있어요.</span><button type="button" id="needlogin">로그인</button></div>';
 
     $("view").innerHTML =
-      '<div class="bar"><button id="back">← 목록</button></div>' +
+      '<div class="bar"><button id="back">' + ICO_BACK + '<span>목록</span></button></div>' +
       '<div class="post">' +
         '<h2>' + esc(p.title) + '</h2>' +
         '<p class="meta">' + esc(p.who) + ' · ' + when(p.at) +
@@ -21528,6 +21581,11 @@ var reportHeight = function(){};
 
     var cmtIn = $("cmtIn");
     if (cmtIn) {
+      cmtIn.addEventListener("input", function(){
+        cmtIn.style.height = "auto";
+        cmtIn.style.height = Math.max(74, Math.min(240, cmtIn.scrollHeight)) + "px";
+        reportHeight();
+      });
       cmtIn.addEventListener("keydown", function(ev){
         if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
           ev.preventDefault();
@@ -21570,10 +21628,15 @@ var reportHeight = function(){};
 
   function submitComment(){
     if (!curPost || !me) return;
-    var inp = $("cmtIn"), msg = $("cmtMsg"), btn = $("cmtSend");
+    var inp = $("cmtIn"), msg = $("cmtMsg"), hint = $("cmtHint"), btn = $("cmtSend");
     if (!inp) return;
     var txt = inp.value.trim();
-    if (!txt) { if (msg) msg.textContent = "댓글 내용을 적어주세요"; inp.focus(); return; }
+    if (!txt) {
+      if (hint) hint.hidden = true;
+      if (msg) msg.textContent = "댓글 내용을 적어주세요";
+      inp.focus();
+      return;
+    }
     if (btn) btn.disabled = true;
     if (msg) msg.textContent = "";
     api("/api/posts/" + curPost.id + "/comments", {
@@ -21582,6 +21645,7 @@ var reportHeight = function(){};
     }).then(function(res){
       if (btn) btn.disabled = false;
       if (!res.ok) {
+        if (hint) hint.hidden = true;
         if (msg) msg.textContent = (res.d && res.d.error) || "댓글을 등록하지 못했습니다";
         return;
       }
@@ -21591,7 +21655,7 @@ var reportHeight = function(){};
     });
   }
 
-  /* ── 글쓰기 · 수정 (사진 최대 4장 첨부) ── */
+  /* ── 글쓰기 · 수정 (통합 미니멀 에디터 + 사진 최대 4장) ── */
   function showForm(pid, title, body, initImages){
     curPost = null;
     var photos = (initImages || []).map(function(im){
@@ -21599,36 +21663,46 @@ var reportHeight = function(){};
     });
 
     $("view").innerHTML =
-      '<div class="bar"><button id="back">← 목록</button></div>' +
-      '<div class="form">' +
-        '<input id="ti" maxlength="80" placeholder="제목" value="' + esc(title || "") + '">' +
-        '<textarea id="bo" maxlength="4000" placeholder="내용을 적어주세요 (사진 붙여넣기 Ctrl+V 지원)">' + esc(body || "") + '</textarea>' +
-        '<div class="cnt" id="cnt">0 / 4000</div>' +
-        '<div class="img-box" id="imgBox">' +
-          '<div class="img-bar">' +
-            '<button type="button" id="pickImgBtn">' + ICO_IMG + '<span id="pickImgTxt">사진 추가 (0 / ' + MAX_IMGS + ')</span></button>' +
+      '<div class="bar"><button id="back">' + ICO_BACK + '<span>목록</span></button></div>' +
+      '<div class="composer" id="composer">' +
+        '<input class="comp-ti" id="ti" maxlength="80" placeholder="제목을 입력하세요" value="' + esc(title || "") + '">' +
+        '<textarea class="comp-bo" id="bo" maxlength="4000" placeholder="영화 이야기나 감상을 자유롭게 적어보세요">' + esc(body || "") + '</textarea>' +
+        '<div class="comp-imgs" id="imgGrid"></div>' +
+        '<div class="comp-foot">' +
+          '<div class="comp-left">' +
+            '<button type="button" class="img-btn" id="pickImgBtn">' + ICO_IMG + '<span>사진</span><span class="icnt" id="pickImgCnt">0/' + MAX_IMGS + '</span></button>' +
             '<input type="file" id="imgIn" accept="image/*" multiple hidden>' +
-            '<span class="img-hint">JPG · PNG · WebP · GIF · 최대 ' + MAX_IMGS + '장 (끌어다 놓기 가능)</span>' +
+            '<span class="comp-hint">Ctrl+V 붙여넣기 · 드래그 첨부</span>' +
           '</div>' +
-          '<div class="img-grid" id="imgGrid"></div>' +
+          '<div class="comp-right">' +
+            '<span class="cnt" id="cnt">0 / 4000</span>' +
+            '<button type="button" class="go" id="save">' + (pid ? "수정" : "올리기") + '</button>' +
+          '</div>' +
         '</div>' +
-        '<div class="msg" id="msg"></div>' +
-        '<div class="acts"><button class="go" id="save">' + (pid ? "수정" : "올리기") + '</button></div>' +
-      '</div>';
+      '</div>' +
+      '<div class="msg" id="msg"></div>';
 
-    var bo = $("bo"), cnt = $("cnt"), imgGrid = $("imgGrid"), imgBox = $("imgBox");
-    var pickBtn = $("pickImgBtn"), pickTxt = $("pickImgTxt"), imgIn = $("imgIn"), msg = $("msg");
+    var comp = $("composer"), bo = $("bo"), cnt = $("cnt"), imgGrid = $("imgGrid");
+    var pickBtn = $("pickImgBtn"), pickCnt = $("pickImgCnt"), imgIn = $("imgIn"), msg = $("msg");
 
-    function tick(){ cnt.textContent = bo.value.length + " / 4000"; }
+    function autoGrow(){
+      bo.style.height = "auto";
+      bo.style.height = Math.max(250, bo.scrollHeight) + "px";
+      reportHeight();
+    }
+    function tick(){
+      cnt.textContent = bo.value.length + " / 4000";
+      autoGrow();
+    }
     bo.addEventListener("input", tick); tick();
 
     function paintPhotos(){
-      pickTxt.textContent = "사진 추가 (" + photos.length + " / " + MAX_IMGS + ")";
+      pickCnt.textContent = photos.length + "/" + MAX_IMGS;
       pickBtn.disabled = photos.length >= MAX_IMGS;
       imgGrid.innerHTML = photos.map(function(ph, i){
         return '<div class="img-card' + (ph.busy ? ' busy' : '') + '">' +
           '<img src="' + esc(ph.url) + '" alt="첨부 미리보기">' +
-          (ph.busy ? '<span class="st">올리는 중…</span>' : '') +
+          (ph.busy ? '<span class="st">올리는 중</span>' : '') +
           '<button type="button" class="rm" data-rmimg="' + i + '" aria-label="사진 빼기">✕</button>' +
         '</div>';
       }).join("");
@@ -21681,13 +21755,24 @@ var reportHeight = function(){};
         paintPhotos();
       }
     });
-    ["dragenter","dragover"].forEach(function(ev){
-      imgBox.addEventListener(ev, function(e){ e.preventDefault(); imgBox.classList.add("over"); });
+
+    /* 에디터 카드 전체로 사진 드래그 앤 드롭 지원 */
+    var dragDepth = 0;
+    comp.addEventListener("dragenter", function(e){
+      e.preventDefault();
+      dragDepth++;
+      comp.classList.add("over");
     });
-    ["dragleave","drop"].forEach(function(ev){
-      imgBox.addEventListener(ev, function(e){ e.preventDefault(); imgBox.classList.remove("over"); });
+    comp.addEventListener("dragover", function(e){ e.preventDefault(); });
+    comp.addEventListener("dragleave", function(e){
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) comp.classList.remove("over");
     });
-    imgBox.addEventListener("drop", function(e){
+    comp.addEventListener("drop", function(e){
+      e.preventDefault();
+      dragDepth = 0;
+      comp.classList.remove("over");
       if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
     });
     bo.addEventListener("paste", function(e){
@@ -21711,8 +21796,8 @@ var reportHeight = function(){};
         msg.className = "msg"; msg.textContent = "사진 업로드가 끝난 뒤 올려주세요"; return;
       }
       var imageIds = photos.map(function(p){ return p.id; }).filter(Boolean);
-      if (!t) { msg.className = "msg"; msg.textContent = "제목을 적어주세요"; return; }
-      if (!b && !imageIds.length) { msg.className = "msg"; msg.textContent = "내용이나 사진을 넣어주세요"; return; }
+      if (!t) { msg.className = "msg"; msg.textContent = "제목을 적어주세요"; $("ti").focus(); return; }
+      if (!b && !imageIds.length) { msg.className = "msg"; msg.textContent = "내용이나 사진을 넣어주세요"; bo.focus(); return; }
       $("save").disabled = true;
       msg.className = "msg"; msg.textContent = "올리는 중…";
 
