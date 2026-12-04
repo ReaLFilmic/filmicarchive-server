@@ -176,37 +176,64 @@ export class YouTubePlayer extends Emitter {
     this._token = 0;
     this._cc = true;          // 유튜브 자체 자막(CC). false 면 꺼 둡니다
     this._ccTouched = false;  // 우리가 한 번이라도 껐는지 (안 껐으면 유튜브 기본 동작을 그대로 둡니다)
-    this._qual = "auto";      // 요청 화질 ("auto" | "highres" | "hd2160" | "hd1440" | "hd1080" | "hd720" | "large" | "medium" | "small")
+    this._qual = "auto";      // 요청 화질 ("auto" | "hd2160" | "hd1440" | "hd1080" | "hd720" | "large" | "medium" | "small")
+  }
+
+  static QUAL_ORDER = ["hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small", "tiny"];
+
+  _normQual(q) {
+    if (!q || q === "default" || q === "auto") return "auto";
+    if (q === "highres") return "hd2160";
+    return YouTubePlayer.QUAL_ORDER.includes(q) ? q : "auto";
   }
 
   _applyQuality() {
     if (!this.ready || !this.p) return;
     try {
-      const q = this._qual || "auto";
-      if (q === "auto" || q === "default") {
-        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange("tiny", "highres");
-        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality("default");
+      const q = this._normQual(this._qual);
+      const avail = this.getQualityLevels();
+      if (q === "auto") {
+        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange("tiny", "hd2160");
+        const top = avail.length ? avail[0] : "hd2160";
+        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(top);
       } else {
-        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange(q, q);
-        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(q);
+        let target = q;
+        if (avail.length && !avail.includes(q)) {
+          const wantIdx = YouTubePlayer.QUAL_ORDER.indexOf(q);
+          const best = avail.find((lv) => YouTubePlayer.QUAL_ORDER.indexOf(lv) >= wantIdx) || avail[0];
+          if (best) target = best;
+        }
+        if (typeof this.p.setPlaybackQualityRange === "function") this.p.setPlaybackQualityRange(target, target);
+        if (typeof this.p.setPlaybackQuality === "function") this.p.setPlaybackQuality(target);
       }
     } catch (e) { /* 무시 */ }
   }
 
   setQuality(q) {
-    this._qual = q || "auto";
+    this._qual = this._normQual(q);
     this._applyQuality();
     this._emitQuality();
   }
 
   getQuality() {
-    if (!this.ready || !this.p) return this._qual || "auto";
-    try { return this.p.getPlaybackQuality() || "auto"; } catch (e) { return "auto"; }
+    if (!this.ready || !this.p) return this._normQual(this._qual);
+    try {
+      const cur = this.p.getPlaybackQuality() || "auto";
+      return cur === "highres" ? "hd2160" : cur;
+    } catch (e) { return "auto"; }
   }
 
   getQualityLevels() {
     if (!this.ready || !this.p) return [];
-    try { return this.p.getAvailableQualityLevels() || []; } catch (e) { return []; }
+    try {
+      const raw = this.p.getAvailableQualityLevels() || [];
+      const set = new Set();
+      raw.forEach((lv) => {
+        if (lv === "highres") set.add("hd2160");
+        else if (YouTubePlayer.QUAL_ORDER.includes(lv)) set.add(lv);
+      });
+      return YouTubePlayer.QUAL_ORDER.filter((lv) => set.has(lv));
+    } catch (e) { return []; }
   }
 
   _emitQuality() {
@@ -245,9 +272,9 @@ export class YouTubePlayer extends Emitter {
     const holder = document.createElement("div");
     this.mount.appendChild(holder);
     this.p = new window.YT.Player(holder, {
-      width: "100%", height: "100%", videoId: id,
+      width: "3840", height: "2160", videoId: id,
       playerVars: { controls: 0, disablekb: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3,
-                    fs: 0, cc_load_policy: 0, start: Math.floor(start || 0), origin: location.origin },
+                    fs: 0, cc_load_policy: 0, vq: "hd2160", start: Math.floor(start || 0), origin: location.origin },
       events: {
         onReady: () => {
           if (token !== this._token) return;
@@ -263,11 +290,14 @@ export class YouTubePlayer extends Emitter {
         onStateChange: (e) => {
           this.state = e.data;
           if (e.data === 0) this.emit("ended");
+          if (e.data === 3) {
+            this._applyQuality();
+          }
           if (e.data === 1) {
             this._title();
-            if (this._qual && this._qual !== "auto") this._applyQuality();
+            this._applyQuality();
             this._emitQuality();
-            setTimeout(() => this._emitQuality(), 900);
+            setTimeout(() => { if (token === this._token) { this._applyQuality(); this._emitQuality(); } }, 750);
             // 자막 모듈은 재생이 시작될 때 다시 켜지므로, 꺼 둔 상태면 그때마다 한 번 더 끕니다
             if (!this._cc) { this._applyCaptions(); setTimeout(() => this._applyCaptions(), 800); }
           }

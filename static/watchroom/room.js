@@ -108,6 +108,7 @@ const voice = new VoiceChat(net);
 const cinemaAudio = new CinemaAudioEngine();
 yp.setCaptions(S.ytCC);
 let ytQualPref = store.get("wr_yt_qual", "auto");
+if (ytQualPref === "highres") ytQualPref = "hd2160";
 let ytQualState = { selected: ytQualPref, current: "auto", levels: [] };
 yp.setQuality(ytQualPref);
 let liveSrcQual = store.get("wr_live_src_qual", "high");
@@ -287,6 +288,7 @@ async function applyMedia(media, play) {
   }
   engine.setTarget(S.play);
   theater && theater.setPlaying(true);
+  autoDimForCinemaMedia();
   updatePlayerUi();
   syncMkvProbe();
 }
@@ -519,6 +521,7 @@ async function openPersonalLocalFile(file) {
     theater.set4kMode(is4k || w >= 2560);
     theater.setPlaying(true);
   }
+  autoDimForCinemaMedia();
   idle("개인 파일 불러오는 중…", file.name);
   vp.loadFile(file);
   syncMkvProbe();
@@ -861,14 +864,17 @@ function paintQualityUi() {
   }
 
   if (m.kind === "youtube") {
-    const rawLevels = (ytQualState.levels || []).filter((lv) => lv && lv !== "auto" && lv !== "default" && YT_QUAL_LABELS[lv]);
-    const list = rawLevels.length ? rawLevels : ["hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
-    const curTag = YT_QUAL_LABELS[ytQualState.current] && ytQualState.current !== "auto" ? ` (${YT_QUAL_LABELS[ytQualState.current]})` : "";
+    const order = ["hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
+    const rawSet = new Set((ytQualState.levels || []).map((lv) => (lv === "highres" ? "hd2160" : lv)).filter((lv) => order.includes(lv)));
+    // 2160p(4K)까지는 언제든 요청할 수 있도록 기본 목록과 병합
+    const list = rawSet.size ? order.filter((lv) => lv === "hd2160" || rawSet.has(lv)) : order;
+    const curNorm = ytQualState.current === "highres" ? "hd2160" : ytQualState.current;
+    const curTag = YT_QUAL_LABELS[curNorm] && curNorm !== "auto" ? ` (${YT_QUAL_LABELS[curNorm]})` : " (최대 2160p)";
     const opts = [{ v: "auto", t: `화질 자동${curTag}` }].concat(list.map((lv) => ({ v: lv, t: YT_QUAL_LABELS[lv] || lv })));
     const want = opts.some((o) => o.v === ytQualPref) ? ytQualPref : "auto";
     sel.hidden = false;
     sel.disabled = false;
-    sel.title = "유튜브 영상 화질 선택";
+    sel.title = "유튜브 영상 화질 선택 (최대 2160p 4K)";
     sel.innerHTML = opts.map((o) => `<option value="${o.v}">${o.t}</option>`).join("");
     sel.value = want;
     return;
@@ -1108,6 +1114,14 @@ function setLightLevel(pct) {
   store.set("wr_lights", lv === 0 ? "1" : "0");
   if (theater) theater.setLightLevel(lv);
   paintLights();
+}
+function autoDimForCinemaMedia() {
+  // 예약 상영회 대기(라운지) 중이거나 이미 정시 암전(0%)으로 개막된 상태는 유지하고,
+  // 일반 영화(로컬/URL/개인 4K)·유튜브 재생 시 자동으로 5% 조명으로 전환
+  const schedWait = !!(S.schedule && !S.schedule.started && theater && theater.zone === "lounge");
+  const schedBlackout = !!(S.schedule && S.schedule.started && S.lightLevel === 0);
+  if (schedWait || schedBlackout) return;
+  if (S.lightLevel !== 5) setLightLevel(5);
 }
 $("pLights").onclick = (e) => {
   e.stopPropagation();
