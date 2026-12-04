@@ -1526,7 +1526,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   </div>
 
   <header class="topbar">
-    <button class="mark" id="goHome" title="처음으로">
+    <button class="mark" id="goHome" title="홈 · 새로고침">
       <span class="arch"></span><span class="wm">FILM ARCHIVE</span></button>
 
     <nav class="menu" id="menu" aria-label="주 메뉴"></nav>
@@ -27828,6 +27828,12 @@ function film(id) { return FILM_BY_ID[id]; }
 
   var home = document.getElementById("goHome");
   if (home) home.addEventListener("click", function () {
+    if (current === "mhome") {
+      try { history.replaceState(null, "", "#home"); } catch (e) {}
+      location.reload();
+      return;
+    }
+    pickHomeRotation();
     show("mhome");
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
