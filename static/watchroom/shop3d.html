@@ -126,7 +126,7 @@
     pointer-events:none;
   }
   body.is-touch #shopJoy{display:block}
-  @media (any-pointer:coarse),(max-width:760px){#shopJoy{display:block}}
+  @media (pointer:coarse){#shopJoy{display:block}}
   body.modal-open #shopJoy{display:none !important}
   body.joy-active #shopJoy{border-color:rgba(96,165,250,.75);background:rgba(24,36,58,.62)}
   @media (max-height:520px){
@@ -187,6 +187,29 @@
   body.fps-look .hover-tip{transform:translate(-50%,18px)}
   .hover-tip.show{opacity:1}
   .hover-tip span{color:var(--mut);margin-left:5px;font-size:11px}
+
+  /* 블루레이 진열대 로딩 커튼 (60편 포스터 일괄 준비 후 한 번에 오픈) */
+  #shopCurtain{
+    position:fixed;inset:0;z-index:55;
+    background:radial-gradient(ellipse at 50% 42%, #151926 0%, #090a0e 72%);
+    display:flex;align-items:center;justify-content:center;padding:24px;
+    opacity:1;transition:opacity .38s ease,visibility .38s ease;
+  }
+  #shopCurtain.done{opacity:0;visibility:hidden;pointer-events:none}
+  .sc-card{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .sc-disc{width:54px;height:54px;border-radius:50%;
+    background:conic-gradient(from 0deg, #1d5fd1, #60a5fa, #f0be62, #1d5fd1);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 32px rgba(58,130,246,.38);animation:scSpin 2.2s linear infinite}
+  .sc-disc::after{content:"";width:18px;height:18px;border-radius:50%;background:#0c0e14;border:2px solid rgba(255,255,255,.35)}
+  @keyframes scSpin{to{transform:rotate(360deg)}}
+  .sc-kicker{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:#7cb2ff;text-transform:uppercase}
+  .sc-title{font-size:19px;font-weight:800;letter-spacing:-.02em;color:#f4f4f7;margin:0}
+  .sc-sub{font-size:12.5px;color:var(--mut);margin:0}
+  .sc-bar{width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden;margin-top:4px}
+  .sc-bar i{display:block;height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,#3b82f6,#f0be62);transition:width .18s ease}
+  .sc-pct{font-size:12px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
 
   /* 영업 시작 / 난이도 선택 / 종료 오버레이 */
   .modal-bg{position:fixed;inset:0;z-index:40;background:rgba(6,6,9,.76);backdrop-filter:blur(12px);
@@ -249,6 +272,17 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+
+<div id="shopCurtain" role="status" aria-live="polite">
+  <div class="sc-card">
+    <div class="sc-disc" aria-hidden="true"></div>
+    <div class="sc-kicker">FILM ARCHIVE · 3D BLU-RAY BOUTIQUE</div>
+    <h2 class="sc-title" id="scTitle">블루레이 진열대 세팅 중</h2>
+    <p class="sc-sub" id="scSub">60편의 블루레이 포스터를 한 번에 진열하고 있습니다...</p>
+    <div class="sc-bar"><i id="scBarFill"></i></div>
+    <div class="sc-pct" id="scPct">0 / 60 (0%)</div>
+  </div>
+</div>
 
 <header class="topbar">
   <div class="top-left">
@@ -365,6 +399,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/shop3d.js?v=127"></script>
+<script type="module" src="/watchroom/shop3d.js?v=129"></script>
 </body>
 </html>

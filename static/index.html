@@ -20799,6 +20799,7 @@ window.addEventListener("message", function (e) {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   function say(m) { var e = $("live"); if (e) e.textContent = m; }
+  function escQ(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
   var MAX = 5;
   var film = null, stills = [], step = 0, viewIdx = 0, tries = [], over = false;
@@ -20951,7 +20952,7 @@ window.addEventListener("message", function (e) {
     if (!tries.length) return "";
     return '<ul class="log">' + tries.map(function (t, i) {
       return '<li class="' + (t.ok ? "right" : "wrong") + '"><b>' +
-        (t.ok ? t.text : (t.skip ? "넘김" : t.text)) + "</b>" +
+        (t.ok ? escQ(t.text) : (t.skip ? "넘김" : escQ(t.text))) + "</b>" +
         "<em>" + (i + 1) + "번째</em></li>";
     }).join("") + "</ul>";
   }
@@ -20965,10 +20966,10 @@ window.addEventListener("message", function (e) {
       }
       box.innerHTML = hits.slice(0, 6).map(function (x) {
         return '<button class="hit" data-pick="' + x.id + '" ' +
-          'data-name="' + (x.title || x.original_title).replace(/"/g, "") + '">' +
+          'data-name="' + escQ(x.title || x.original_title) + '">' +
           (x.poster_path ? '<img src="https://image.tmdb.org/t/p/w92' + x.poster_path + '" alt="">'
                          : '<span class="noimg"></span>') +
-          "<b>" + (x.title || x.original_title) + "</b>" +
+          "<b>" + escQ(x.title || x.original_title) + "</b>" +
           '<span class="hy">' + String(x.release_date || "").slice(0, 4) + "</span></button>";
       }).join("");
       Array.prototype.forEach.call(box.querySelectorAll("[data-pick]"), function (b) {
@@ -21026,15 +21027,15 @@ window.addEventListener("message", function (e) {
       '</div>' +
       '<div class="done ' + (won ? "win" : "lose") + '">' +
         "<h2>" + (won ? n + "번째에 맞혔습니다" : "다음에 다시") + "</h2>" +
-        '<p class="meta">정답 · <b>' + film.ko + "</b>" +
-          (film.en && film.en !== film.ko ? " (" + film.en + ")" : "") + "</p>" +
+        '<p class="meta">정답 · <b>' + escQ(film.ko) + "</b>" +
+          (film.en && film.en !== film.ko ? " (" + escQ(film.en) + ")" : "") + "</p>" +
         '<div class="row">' +
           (film.poster ? '<img class="p" src="' + film.poster + '" alt="">' : "") +
           '<div class="txt">' +
             '<p class="meta">' + [film.year, film.runtime && (film.runtime + "분"),
-              film.genres, film.crew.length && ("감독 " + film.crew[0][1])]
+              escQ(film.genres), film.crew.length && ("감독 " + escQ(film.crew[0][1]))]
               .filter(Boolean).join(" · ") + "</p>" +
-            (film.overview ? '<p class="ov">' + film.overview.slice(0, 200) +
+            (film.overview ? '<p class="ov">' + escQ(film.overview.slice(0, 200)) +
               (film.overview.length > 200 ? "…" : "") + "</p>" : "") +
             '<div class="acts">' +
               (film.trailer ? '<a class="chipbtn" style="text-decoration:none" ' +
@@ -27673,8 +27674,11 @@ function film(id) { return FILM_BY_ID[id]; }
       "if(!p||ev.pointerId!==pid)return;" +
       "var el=p,moved=Math.hypot(ev.clientX-sx,ev.clientY-sy),dur=Date.now()-st;" +
       "p=null;pid=null;el.classList.remove('is-pressed');" +
-      "if(moved<=14&&dur<600&&el.isConnected&&!el.disabled){" +
-        "setTimeout(function(){if(!didClick&&el.isConnected&&!el.disabled){didClick=true;el.click();}},0);" +
+      "if(ev.pointerType==='mouse'&&moved<=10&&dur<500&&el.isConnected&&!el.disabled){" +
+        "var hit=document.elementFromPoint(ev.clientX,ev.clientY);" +
+        "if(hit&&(hit===el||el.contains(hit))){" +
+          "setTimeout(function(){if(!didClick&&el.isConnected&&!el.disabled){didClick=true;el.click();}},40);" +
+        "}" +
       "}" +
     "},{passive:true});" +
     "function drop(){if(p){p.classList.remove('is-pressed');p=null;pid=null;}Array.prototype.forEach.call(document.querySelectorAll('.is-pressed'),function(x){x.classList.remove('is-pressed');});}" +
@@ -31145,10 +31149,13 @@ function film(id) { return FILM_BY_ID[id]; }
       var el = pressedEl, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
       pressedEl = null; pid = null;
       el.classList.remove("is-pressed");
-      if (moved <= 14 && dur < 600 && el.isConnected && !el.disabled) {
-        setTimeout(function () {
-          if (!didClick && el.isConnected && !el.disabled) { didClick = true; el.click(); }
-        }, 0);
+      if (e.pointerType === "mouse" && moved <= 10 && dur < 500 && el.isConnected && !el.disabled) {
+        var hit = document.elementFromPoint(e.clientX, e.clientY);
+        if (hit && (hit === el || el.contains(hit))) {
+          setTimeout(function () {
+            if (!didClick && el.isConnected && !el.disabled) { didClick = true; el.click(); }
+          }, 40);
+        }
       }
     }, { passive: true });
     function dropPress() {

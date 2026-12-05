@@ -30,8 +30,10 @@ app.register_blueprint(critics_bp)        # IMDb · 메타크리틱 · 로튼토
 
 import gzip as _gzip
 import hashlib as _hashlib
+import threading as _threading
 
 _GZIP_CACHE = {}  # (path, raw_len, etag_or_sha) -> gz_bytes
+_GZIP_LOCK = _threading.Lock()
 _GZIP_MIMES = (
     "text/html", "text/css", "application/javascript", "text/javascript",
     "application/json", "image/svg+xml",
@@ -67,15 +69,17 @@ def _optimize_response(resp):
         ckey = None
         if path.endswith((".js", ".css", ".html", ".svg")) or path in ("/", "/shop3d"):
             ckey = (path, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
-            gz = _GZIP_CACHE.get(ckey)
+            with _GZIP_LOCK:
+                gz = _GZIP_CACHE.get(ckey)
         else:
             gz = None
         if gz is None:
             gz = _gzip.compress(raw, compresslevel=5)
             if ckey is not None:
-                if len(_GZIP_CACHE) >= 32:
-                    _GZIP_CACHE.clear()
-                _GZIP_CACHE[ckey] = gz
+                with _GZIP_LOCK:
+                    if len(_GZIP_CACHE) >= 32:
+                        _GZIP_CACHE.clear()
+                    _GZIP_CACHE[ckey] = gz
         resp.set_data(gz)
         resp.headers["Content-Encoding"] = "gzip"
         resp.headers["Content-Length"] = str(len(gz))

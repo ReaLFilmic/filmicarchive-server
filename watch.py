@@ -1575,6 +1575,7 @@ _POSTER_FALLBACK_PATHS = {
     238: "/3bhkrj58Vtu7enYsRolD1fZdja1.jpg",   # The Godfather (1972)
     155: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg",   # The Dark Knight (2008)
 }
+_MEDIA_CACHE_LOCK = threading.Lock()
 _POSTER_PATH_CACHE = {}   # (tmdb_id, lang) -> (ts, poster_path)
 _SHOP_RESOLVED_ID = {}    # film_id -> (ts, tmdb_id)
 _SHOP_BUNDLE_CACHE = {}   # (diff, aisle, sz) -> (ts, json_bytes)
@@ -1704,10 +1705,11 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
         if not poster_path:
             poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
         if poster_path and poster_path.startswith("/"):
-            if len(_POSTER_PATH_CACHE) >= 800:
-                oldest_p = min(_POSTER_PATH_CACHE.items(), key=lambda kv: kv[1][0])[0]
-                _POSTER_PATH_CACHE.pop(oldest_p, None)
-            _POSTER_PATH_CACHE[pkey] = (now, poster_path)
+            with _MEDIA_CACHE_LOCK:
+                if len(_POSTER_PATH_CACHE) >= 800:
+                    oldest_p = min(_POSTER_PATH_CACHE.items(), key=lambda kv: kv[1][0])[0]
+                    _POSTER_PATH_CACHE.pop(oldest_p, None)
+                _POSTER_PATH_CACHE[pkey] = (now, poster_path)
 
     if not poster_path or not poster_path.startswith("/"):
         return None, ""
@@ -1733,10 +1735,11 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
     if not img_bytes:
         return None, ""
 
-    if len(_POSTER_CACHE) >= 600:
-        oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
-        _POSTER_CACHE.pop(oldest, None)
-    _POSTER_CACHE[ckey] = (now, img_bytes, mime)
+    with _MEDIA_CACHE_LOCK:
+        if len(_POSTER_CACHE) >= 600:
+            oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _POSTER_CACHE.pop(oldest, None)
+        _POSTER_CACHE[ckey] = (now, img_bytes, mime)
     return img_bytes, mime
 
 
@@ -1802,30 +1805,39 @@ def _prewarm_shop_bundle_async(diff="normal", want_sz="w185"):
     if want_sz not in ("w185", "w342"):
         want_sz = "w185"
     pkey = (diff, want_sz)
-    if pkey in _SHOP_PREWARM_RUNNING:
-        return
     dmap = _SHOP_CATALOG_META[diff]
-    need_any = any(
-        not (_SHOP_BUNDLE_CACHE.get((diff, a, want_sz)) and _now() - _SHOP_BUNDLE_CACHE[(diff, a, want_sz)][0] < _POSTER_TTL)
-        for a in dmap
-    )
-    if not need_any:
-        return
-    _SHOP_PREWARM_RUNNING.add(pkey)
+    with _SHOP_BUNDLE_META_LOCK:
+        if pkey in _SHOP_PREWARM_RUNNING:
+            return
+        need_any = any(
+            not (_SHOP_BUNDLE_CACHE.get((diff, a, want_sz)) and _now() - _SHOP_BUNDLE_CACHE[(diff, a, want_sz)][0] < _POSTER_TTL)
+            for a in dmap
+        )
+        if not need_any:
+            return
+        _SHOP_PREWARM_RUNNING.add(pkey)
 
     def _job():
         try:
             for aisle in dmap:
                 _build_shop_poster_bundle(diff, want_sz, aisle)
         finally:
-            _SHOP_PREWARM_RUNNING.discard(pkey)
+            with _SHOP_BUNDLE_META_LOCK:
+                _SHOP_PREWARM_RUNNING.discard(pkey)
 
     threading.Thread(target=_job, daemon=True).start()
 
 
 def _boot_prewarm_shop():
-    time.sleep(2.5)
-    _prewarm_shop_bundle_async("normal", "w185")
+    time.sleep(2.0)
+    # 서버 기동 직후 보통 → 어려움 → 시네필 3개 난이도(180편)를 순차 예열해 첫 입장 지연을 최소화합니다.
+    for dk in ("normal", "hard", "cinephile"):
+        for aisle in _SHOP_CATALOG_META[dk]:
+            try:
+                _build_shop_poster_bundle(dk, "w185", aisle)
+            except Exception:
+                pass
+            time.sleep(0.15)
 
 
 threading.Thread(target=_boot_prewarm_shop, daemon=True).start()
@@ -1986,10 +1998,11 @@ def watch_movie_logo(tmdb_id):
             except Exception:
                 continue
 
-    if len(_LOGO_CACHE) >= 600:
-        oldest = min(_LOGO_CACHE.items(), key=lambda kv: kv[1][0])[0]
-        _LOGO_CACHE.pop(oldest, None)
-    _LOGO_CACHE[tmdb_id] = (now, img_bytes, mime)
+    with _MEDIA_CACHE_LOCK:
+        if len(_LOGO_CACHE) >= 600:
+            oldest = min(_LOGO_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _LOGO_CACHE.pop(oldest, None)
+        _LOGO_CACHE[tmdb_id] = (now, img_bytes, mime)
 
     if not img_bytes:
         return "", 204, {"Cache-Control": "public, max-age=86400"}
@@ -2015,10 +2028,11 @@ def watch_tmdb_img(subpath):
         ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if not (r.ok and r.content and ct.startswith("image/")):
             return "not found", 404
-        if len(_TMDB_IMG_CACHE) >= 500:
-            oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
-            _TMDB_IMG_CACHE.pop(oldest, None)
-        _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
+        with _MEDIA_CACHE_LOCK:
+            if len(_TMDB_IMG_CACHE) >= 500:
+                oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
+                _TMDB_IMG_CACHE.pop(oldest, None)
+            _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
         return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=86400"})
     except Exception:
         return "upstream error", 502

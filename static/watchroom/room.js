@@ -14,14 +14,19 @@ import { SlideViewer } from "/watchroom/slides.js";
 
 const $ = (id) => document.getElementById(id);
 (function detectTouchRoom() {
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "");
+  const isCoarsePrimary = () => !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
   const apply = () => {
-    const isT = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) ||
-      (window.matchMedia && window.matchMedia("(any-pointer:coarse)").matches) || window.innerWidth <= 900;
-    document.body.classList.toggle("is-touch", !!isT);
+    document.body.classList.toggle("is-touch", isMobileUa || isCoarsePrimary());
   };
   apply();
   window.addEventListener("resize", apply);
-  window.addEventListener("touchstart", () => document.body.classList.add("is-touch"), { once: true, passive: true });
+  window.addEventListener("touchstart", () => document.body.classList.add("is-touch"), { passive: true });
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && !isMobileUa && !isCoarsePrimary()) {
+      document.body.classList.remove("is-touch");
+    }
+  }, { passive: true });
 })();
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -2716,6 +2721,7 @@ window.addEventListener("keydown", (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (e.key === "Escape" && $("lightPop") && !$("lightPop").hidden) { e.preventDefault(); closeLightPop(); return; }
+  if (e.key === "Escape" && $("ccPop") && !$("ccPop").hidden) { e.preventDefault(); closeCcPop(); return; }
   if (k === "l") { e.preventDefault(); setUiLocked(!S.uiLocked); }
   else if (e.key === "Escape" && S.uiLocked && !(theater && theater.fpsLook)) { e.preventDefault(); setUiLocked(false); }
   else if (k === "f") theater && theater.focusScreen();
@@ -3271,8 +3277,11 @@ window.__dbg = { vp, yp, lp, live, engine, net };
     const cur = el, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
     el = null; pid = null;
     cur.classList.remove("is-pressed");
-    if (moved <= 14 && dur < 600 && cur.isConnected && !cur.disabled) {
-      setTimeout(() => { if (!didClick && cur.isConnected && !cur.disabled) { didClick = true; cur.click(); } }, 0);
+    if (e.pointerType === "mouse" && moved <= 10 && dur < 500 && cur.isConnected && !cur.disabled) {
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      if (hit && (hit === cur || cur.contains(hit))) {
+        setTimeout(() => { if (!didClick && cur.isConnected && !cur.disabled) { didClick = true; cur.click(); } }, 40);
+      }
     }
   }, { passive: true });
   const drop = () => { if (el) { el.classList.remove("is-pressed"); el = null; pid = null; } document.querySelectorAll(".is-pressed").forEach((x) => x.classList.remove("is-pressed")); };

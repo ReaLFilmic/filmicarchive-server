@@ -408,6 +408,9 @@ class BlurayShop3D {
     this.diff = DIFFICULTIES[this.diffKey];
     this.builtDiffKey = null;
     this.loadGen = 0;
+    this._spawnTimer = null;
+    this._postersReadyPromise = Promise.resolve();
+    this._postersLoaded = false;
 
     // 3D 오브젝트 & 상태
     this.shelfRoot = null;
@@ -445,19 +448,26 @@ class BlurayShop3D {
     this._rebuildShelvesForDifficulty(this.diffKey);
     this._bindUI();
     this._bindControls();
+    const isMobUa = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "");
+    const isCoarsePrimary = () => !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     const detectTouch = () => {
-      const isT = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) ||
-        (window.matchMedia && window.matchMedia("(any-pointer:coarse)").matches) || window.innerWidth <= 900;
-      document.body.classList.toggle("is-touch", !!isT);
+      document.body.classList.toggle("is-touch", isMobUa || isCoarsePrimary());
     };
     detectTouch();
     window.addEventListener("resize", detectTouch);
-    window.addEventListener("touchstart", () => document.body.classList.add("is-touch"), { once: true, passive: true });
+    window.addEventListener("touchstart", () => document.body.classList.add("is-touch"), { passive: true });
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" && !isMobUa && !isCoarsePrimary()) {
+        document.body.classList.remove("is-touch");
+      }
+    }, { passive: true });
 
     this._selectDifficulty(this.diffKey);
     if (qs.get("autostart") === "1") {
       this._startGame(qMode);
     } else {
+      // 모달로 진입한 경우 모달 뒤에서 포스터 로딩이 진행되도록 커튼은 바로 걷고, 게임 시작 시 완료를 보장
+      this._hideCurtain();
       document.body.classList.add("modal-open");
     }
     this._clock = new THREE.Clock();
@@ -755,6 +765,11 @@ class BlurayShop3D {
       geoArt:  new THREE.PlaneGeometry(caseW * 0.90, caseH * 0.83),
       geoFrm:  new THREE.PlaneGeometry(caseW, caseH),
       geoHl:   new THREE.PlaneGeometry(caseW + 0.07, caseH + 0.07),
+      geoRackBack:  new THREE.BoxGeometry(4.2, 3.06, 0.06),
+      geoRackSide:  new THREE.BoxGeometry(0.10, 3.06, 0.42),
+      geoRackPlank: new THREE.BoxGeometry(4.2, 0.065, 0.42),
+      geoRackBar:   new THREE.BoxGeometry(4.04, 0.016, 0.016),
+      geoPlaque:    A.geoPlaque,
     };
   }
 
@@ -817,23 +832,23 @@ class BlurayShop3D {
       rack.rotation.y = def.rotY;
 
       const rackW = 4.2, rackH = 3.06, rackD = 0.42;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(rackW, rackH, 0.06), this.matDarkWood);
+      const back = new THREE.Mesh(A.geoRackBack, this.matDarkWood);
       back.position.set(0, rackH / 2, -rackD / 2 + 0.03);
       rack.add(back);
 
       [-rackW / 2 + 0.05, rackW / 2 - 0.05].forEach(sx => {
-        const side = new THREE.Mesh(new THREE.BoxGeometry(0.10, rackH, rackD), this.matDarkWood);
+        const side = new THREE.Mesh(A.geoRackSide, this.matDarkWood);
         side.position.set(sx, rackH / 2, 0);
         rack.add(side);
       });
 
       const shelfYs = [0.34, 1.22, 2.10, rackH - 0.04];
       shelfYs.forEach(sy => {
-        const plank = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.065, rackD), this.matDarkWood);
+        const plank = new THREE.Mesh(A.geoRackPlank, this.matDarkWood);
         plank.position.set(0, sy, 0);
         plank.receiveShadow = true;
         rack.add(plank);
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(rackW - 0.16, 0.016, 0.016), this.matBrass);
+        const bar = new THREE.Mesh(A.geoRackBar, this.matBrass);
         bar.position.set(0, sy + 0.01, rackD / 2 + 0.005);
         rack.add(bar);
       });
@@ -913,121 +928,168 @@ class BlurayShop3D {
     this._loadAllShopPostersFast(dk);
   }
 
-  _applyPosterUri(rec, uri, gen) {
-    if (!rec || !uri) return;
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => {
-      if (gen !== this.loadGen) return;
-      const tex = new THREE.Texture(img);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = this.maxAniso;
-      tex.needsUpdate = true;
-      rec.artMat.map = tex;
-      rec.artMat.emissiveMap = tex;
-      rec.artMat.needsUpdate = true;
-      rec.posterDataUrl = uri;
-      if (this.heldCase === rec) {
-        const hp = document.getElementById("heldPoster");
-        if (hp) hp.src = uri;
-      }
-    };
-    img.src = uri;
+  _showCurtain(diffLabel) {
+    const el = document.getElementById("shopCurtain");
+    if (!el) return;
+    const t = document.getElementById("scTitle");
+    if (t) t.textContent = `${diffLabel || this.diff.label} 블루레이 진열 중`;
+    el.classList.remove("done");
   }
 
-  async _loadAllShopPostersFast(diffKey) {
-    const gen = ++this.loadGen;
-    const dk = CATALOGS[diffKey] ? diffKey : "normal";
-    const activeCatalog = CATALOGS[dk];
-    const aisles = ["sf", "horror", "kr", "auteur", "drama"];
+  _hideCurtain() {
+    const el = document.getElementById("shopCurtain");
+    if (el) el.classList.add("done");
+  }
+
+  _updateCurtainProgress(done, total) {
+    const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 100;
+    const bar = document.getElementById("scBarFill");
+    if (bar) bar.style.width = pct + "%";
+    const txt = document.getElementById("scPct");
+    if (txt) txt.textContent = `${done} / ${total} (${pct}%)`;
     const progEl = document.getElementById("posterProg");
-    let loaded = 0;
-    const bump = () => {
-      if (gen !== this.loadGen) return;
-      loaded++;
-      if (!progEl) return;
-      if (loaded >= activeCatalog.length) {
+    if (progEl) {
+      if (done >= total) {
         progEl.style.display = "none";
       } else {
         progEl.style.display = "inline-flex";
-        progEl.textContent = `포스터 ${loaded}/${activeCatalog.length}`;
+        progEl.textContent = `포스터 ${done}/${total}`;
       }
-    };
-    if (progEl) {
-      progEl.style.display = "inline-flex";
-      progEl.textContent = `포스터 0/${activeCatalog.length}`;
     }
+  }
 
-    let cache = null;
-    try { if ("caches" in window) cache = await caches.open("fa-shop3d-posters-v3"); } catch (_) {}
-
-    const applyBundle = (aisle, bundle) => {
-      if (gen !== this.loadGen) return;
-      const map = (bundle && bundle.posters) || {};
-      const films = activeCatalog.filter(f => f.aisle === aisle);
-      const missing = [];
-      for (const f of films) {
-        const rec = this.caseById.get(f.id);
-        const uri = map[f.id];
-        if (rec && uri) {
-          this._applyPosterUri(rec, uri, gen);
-          bump();
-        } else if (rec) {
-          missing.push(rec);
+  _decodePosterUri(rec, uri, gen) {
+    return new Promise((resolve) => {
+      if (!rec || !uri) { resolve(null); return; }
+      const img = new Image();
+      img.decoding = "async";
+      const finish = (ok) => {
+        if (!ok || gen !== this.loadGen) { resolve(null); return; }
+        const tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.maxAniso;
+        tex.needsUpdate = true;
+        rec.artMat.map = tex;
+        rec.artMat.emissiveMap = tex;
+        rec.artMat.needsUpdate = true;
+        rec.posterDataUrl = uri;
+        if (this.heldCase === rec) {
+          const hp = document.getElementById("heldPoster");
+          if (hp) hp.src = uri;
         }
-      }
-      if (missing.length) {
-        missing.forEach((rec) => {
-          this.texLoader.load(
-            rec.posterUrl,
-            (tex) => {
-              if (gen !== this.loadGen) { tex.dispose(); return; }
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.anisotropy = this.maxAniso;
-              rec.artMat.map = tex;
-              rec.artMat.emissiveMap = tex;
-              rec.artMat.needsUpdate = true;
-              bump();
-            },
-            undefined,
-            () => {
-              if (gen !== this.loadGen) return;
-              const fb = makeFallbackPosterTex(rec.film);
-              rec.artMat.map = fb;
-              rec.artMat.emissiveMap = fb;
-              rec.artMat.needsUpdate = true;
-              bump();
-            }
-          );
-        });
-      }
-    };
+        try { if (this.renderer && this.renderer.initTexture) this.renderer.initTexture(tex); } catch (_) {}
+        resolve(tex);
+      };
+      img.onload = () => finish(true);
+      img.onerror = () => finish(false);
+      img.src = uri;
+    });
+  }
 
-    aisles.forEach(async (aisle) => {
-      const url = `/api/watch/shop-posters?diff=${encodeURIComponent(dk)}&sz=${this.posterSz}&aisle=${aisle}`;
-      try {
-        if (cache) {
-          const hit = await cache.match(url);
-          if (hit) {
-            const cachedBundle = await hit.json();
-            if (cachedBundle && cachedBundle.posters && Object.keys(cachedBundle.posters).length >= 8) {
-              applyBundle(aisle, cachedBundle);
-              return;
+  _loadAllShopPostersFast(diffKey) {
+    const gen = ++this.loadGen;
+    const dk = CATALOGS[diffKey] ? diffKey : "normal";
+    const activeCatalog = CATALOGS[dk];
+    const total = activeCatalog.length;
+    const aisles = ["sf", "horror", "kr", "auteur", "drama"];
+    this._postersLoaded = false;
+    this._updateCurtainProgress(0, total);
+
+    const runLoad = async () => {
+      let loaded = 0;
+      const bump = () => {
+        if (gen !== this.loadGen) return;
+        loaded = Math.min(total, loaded + 1);
+        this._updateCurtainProgress(loaded, total);
+      };
+
+      let cache = null;
+      try { if ("caches" in window) cache = await caches.open("fa-shop3d-posters-v3"); } catch (_) {}
+
+      const loadSingleFallback = (rec) => new Promise((resolve) => {
+        this.texLoader.load(
+          rec.posterUrl,
+          (tex) => {
+            if (gen !== this.loadGen) { tex.dispose(); resolve(); return; }
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = this.maxAniso;
+            rec.artMat.map = tex;
+            rec.artMat.emissiveMap = tex;
+            rec.artMat.needsUpdate = true;
+            try { if (this.renderer && this.renderer.initTexture) this.renderer.initTexture(tex); } catch (_) {}
+            bump();
+            resolve();
+          },
+          undefined,
+          () => {
+            if (gen !== this.loadGen) { resolve(); return; }
+            const fb = makeFallbackPosterTex(rec.film);
+            rec.artMat.map = fb;
+            rec.artMat.emissiveMap = fb;
+            rec.artMat.needsUpdate = true;
+            bump();
+            resolve();
+          }
+        );
+      });
+
+      const loadAisle = async (aisle) => {
+        const url = `/api/watch/shop-posters?diff=${encodeURIComponent(dk)}&sz=${this.posterSz}&aisle=${aisle}`;
+        let bundle = null;
+        try {
+          if (cache) {
+            const hit = await cache.match(url);
+            if (hit) {
+              const cachedBundle = await hit.json();
+              if (cachedBundle && cachedBundle.posters && Object.keys(cachedBundle.posters).length >= 8) {
+                bundle = cachedBundle;
+              }
             }
           }
-        }
-        const res = await fetch(url);
-        if (!res.ok) { applyBundle(aisle, null); return; }
-        const clone = res.clone();
-        const bundle = await res.json();
-        if (cache && bundle && bundle.posters && Object.keys(bundle.posters).length >= 8) {
-          cache.put(url, clone).catch(() => {});
-        }
-        applyBundle(aisle, bundle);
-      } catch (_) {
-        applyBundle(aisle, null);
+          if (!bundle) {
+            const res = await fetch(url);
+            if (res.ok) {
+              const clone = res.clone();
+              const parsed = await res.json();
+              if (cache && parsed && parsed.posters && Object.keys(parsed.posters).length >= 8) {
+                cache.put(url, clone).catch(() => {});
+              }
+              bundle = parsed;
+            }
+          }
+        } catch (_) {}
+
+        if (gen !== this.loadGen) return;
+        const map = (bundle && bundle.posters) || {};
+        const films = activeCatalog.filter(f => f.aisle === aisle);
+        await Promise.all(films.map(async (f) => {
+          const rec = this.caseById.get(f.id);
+          if (!rec) return;
+          const uri = map[f.id];
+          if (uri) {
+            const tex = await this._decodePosterUri(rec, uri, gen);
+            if (tex) { bump(); return; }
+          }
+          await loadSingleFallback(rec);
+        }));
+      };
+
+      await Promise.all(aisles.map(loadAisle));
+      if (gen === this.loadGen) {
+        this._postersLoaded = true;
+        this._updateCurtainProgress(total, total);
+        // 커튼을 걷기 직전 1프레임 선렌더하여 60개 텍스처 GPU 업로드를 깔끔하게 완료
+        try { this.renderer.render(this.scene, this.camera); } catch (_) {}
       }
-    });
+    };
+
+    // 최대 8.5초 안전 캡을 두어 외부 TMDB 지연 시에도 무한 대기가 발생하지 않게 보장
+    const p = runLoad();
+    this._postersReadyPromise = Promise.race([
+      p,
+      new Promise((resolve) => setTimeout(resolve, 8500)),
+    ]);
+    return this._postersReadyPromise;
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -1141,6 +1203,7 @@ class BlurayShop3D {
   }
 
   _updateCustomer(dt) {
+    if (!this.running) return;
     const c = this.customer;
     if (!c) {
       this.doorTarget = 0;
@@ -1221,7 +1284,8 @@ class BlurayShop3D {
       if (c.grp.position.z > 9.1) {
         this.scene.remove(c.grp);
         this.customer = null;
-        setTimeout(() => this._spawnNextCustomer(), 600);
+        clearTimeout(this._spawnTimer);
+        this._spawnTimer = setTimeout(() => this._spawnNextCustomer(), 600);
       }
     }
   }
@@ -1483,9 +1547,11 @@ class BlurayShop3D {
     this._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  _startGame(mode) {
+  async _startGame(mode) {
+    clearTimeout(this._spawnTimer);
+    this._spawnTimer = null;
     this.mode = mode;
-    this.running = true;
+    this.running = false;
     this.money = 0;
     this.served = 0;
     this.correct = 0;
@@ -1495,6 +1561,11 @@ class BlurayShop3D {
     this.rating = 5.0;
     this.usedReqIdx.clear();
     this.heldCase = null;
+    if (this.customer) {
+      this.scene.remove(this.customer.grp);
+      this.customer = null;
+    }
+    this._setOrderVisible(false);
     document.getElementById("heldPanel").classList.remove("show");
     document.getElementById("modalBg").classList.add("hidden");
     document.body.classList.remove("modal-open");
@@ -1502,11 +1573,24 @@ class BlurayShop3D {
     this.audio.startBgm();
     this._updateStatsHUD();
     this._warpTo("counter");
+
+    // 60편 포스터가 아직 준비 중이면 커튼 뒤에서 모두 채운 뒤 한 번에 오픈!
+    const myGen = this.loadGen;
+    if (!this._postersLoaded) {
+      this._showCurtain(this.diff.label);
+      await this._postersReadyPromise;
+      if (myGen !== this.loadGen) return;
+    }
+    this._hideCurtain();
+    this.running = true;
     this._spawnNextCustomer();
   }
 
   _openDifficultyModal() {
+    clearTimeout(this._spawnTimer);
+    this._spawnTimer = null;
     this._exitFpsLook();
+    this._hideCurtain();
     this.running = false;
     this._setOrderVisible(false);
     document.getElementById("modalTitle").textContent = "난이도 · 영업 설정";
@@ -1517,6 +1601,8 @@ class BlurayShop3D {
   }
 
   _finishDaily() {
+    clearTimeout(this._spawnTimer);
+    this._spawnTimer = null;
     this.running = false;
     this._exitFpsLook();
     this._setOrderVisible(false);
@@ -1999,8 +2085,11 @@ class BlurayShop3D {
     if (!el || e.pointerId !== pid) return;
     const cur = el, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
     el = null; pid = null;
-    if (moved <= 14 && dur < 600 && cur.isConnected && !cur.disabled) {
-      setTimeout(() => { if (!didClick && cur.isConnected && !cur.disabled) { didClick = true; cur.click(); } }, 0);
+    if (e.pointerType === "mouse" && moved <= 10 && dur < 500 && cur.isConnected && !cur.disabled) {
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      if (hit && (hit === cur || cur.contains(hit))) {
+        setTimeout(() => { if (!didClick && cur.isConnected && !cur.disabled) { didClick = true; cur.click(); } }, 40);
+      }
     }
   }, { passive: true });
   document.addEventListener("pointercancel", () => { el = null; pid = null; }, { passive: true });
