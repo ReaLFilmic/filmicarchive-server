@@ -2,7 +2,7 @@
 :root{
   --room:#0E0E0E; --panel:rgba(16,16,16,.86); --panel-solid:#161616; --edge:#2E2E2E;
   --lamp:#F2F2F2; --lamp-deep:#8A8A8A; --paper:#F4F4F4; --mut:#9E9E9E; --bad:#E38B80; --ok:#8FC27A;
-  --sans:"Archivo","Noto Sans KR",system-ui,-apple-system,sans-serif;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Archivo","Noto Sans KR",system-ui,sans-serif;
   --sub-size:24px;
 }
 *{box-sizing:border-box}

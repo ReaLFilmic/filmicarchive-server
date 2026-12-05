@@ -96,6 +96,13 @@ CREATE TABLE IF NOT EXISTS screenings (
   started       BOOLEAN NOT NULL DEFAULT false,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS critics_cache (
+  cache_key     TEXT PRIMARY KEY,
+  payload       JSONB NOT NULL,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL
+);
 """
 
 

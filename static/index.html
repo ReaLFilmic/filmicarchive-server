@@ -24,7 +24,9 @@
 <meta name="twitter:description" content="내가 본 영화를 모아두는 곳">
 <meta name="twitter:image" content="https://film-archive-alpha.vercel.app/og-v2.png">
 <meta name="description" content="내가 본 영화를 모아두는 곳 — 기록 · 진열장 · 콜라주 · 취향 분석 · 관람 계획">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&amp;family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>
   :root{
     --page:#F2F2F2;          /* 지면 — 옅은 세이지 크림 */
@@ -34,8 +36,8 @@
     --mut:#696969;
     --dim:#8A8A8A;
     --line:#D6D6D6;
-    --disp:"Archivo","Noto Sans KR",system-ui,sans-serif;
-    --sans:"Noto Sans KR",system-ui,sans-serif;
+    --disp:"Archivo","Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
   html{color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) #000000}
@@ -48,8 +50,9 @@
   html[data-mode="light"]::-webkit-scrollbar-track,html[data-mode="light"] body::-webkit-scrollbar-track{background:#f5f5f7}
   html[data-mode="light"]::-webkit-scrollbar-thumb,html[data-mode="light"] body::-webkit-scrollbar-thumb{background:rgba(0,0,0,.20);border:2px solid #f5f5f7}
   html[data-mode="light"]::-webkit-scrollbar-thumb:hover,html[data-mode="light"] body::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.36)}
-  body{color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.7;
-    -webkit-font-smoothing:antialiased}
+  body{color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.7;letter-spacing:-.015em;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
+    font-feature-settings:"tnum","ss05"}
 
   .shell{max-width:1280px;margin:0 auto;padding:30px 20px 60px}
 
@@ -81,15 +84,15 @@
   .mark:hover{opacity:.7}
   .mark:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 
-  .menu{display:flex;gap:30px;margin-left:8px}
-  .menu button{font-family:var(--sans);font-size:14.5px;background:none;border:0;
-    padding:3px 0 6px;color:var(--mut);cursor:pointer;position:relative;
+  .menu{display:flex;gap:28px;margin-left:8px}
+  .menu button{font-family:var(--sans);font-size:14px;font-weight:500;letter-spacing:-.025em;
+    background:none;border:0;padding:4px 0 7px;color:var(--mut);cursor:pointer;position:relative;
     transition:color .16s}
   .menu button:hover{color:var(--ink)}
-  .menu button[aria-current="true"]{color:var(--ink);font-weight:500}
+  .menu button[aria-current="true"]{color:var(--ink);font-weight:700}
   /* 밑줄은 글자 폭에 딱 맞춥니다. 상자를 만들지 않습니다. */
   .menu button[aria-current="true"]::after{content:"";position:absolute;
-    left:0;right:0;bottom:0;height:2px;background:var(--ink)}
+    left:0;right:0;bottom:0;height:2px;border-radius:99px;background:var(--ink)}
   .menu button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
   .topright{margin-left:auto;display:flex;align-items:center;gap:5px}
@@ -1577,8 +1580,9 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     padding:3px 0 6px !important;
     min-height:0 !important;
     font-family:var(--sans);
-    font-size:14.5px !important;
-    font-weight:400;
+    font-size:14px !important;
+    font-weight:500;
+    letter-spacing:-.025em;
     color:var(--mut) !important;
     position:relative;
     white-space:nowrap;
@@ -1595,13 +1599,14 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .topbar .topright .pill[aria-expanded="true"]{
     background:none !important;
     color:var(--ink) !important;
-    font-weight:500;
+    font-weight:700;
   }
   .topbar .topright .pill[aria-current="true"]::after{
     content:"";
     position:absolute;
     left:0;right:0;bottom:0;
     height:2px;
+    border-radius:99px;
     background:var(--ink);
   }
   .topbar .topright .pill:active,
@@ -25270,12 +25275,15 @@ function film(id) { return FILM_BY_ID[id]; }
     } catch (e) {}
   }
 
-  /* 서버(/api/critics)에서 OMDb + Rotten Tomatoes 직접 조회를 통합 수행합니다.
-     오프라인/정적 파일 실행 시에는 브라우저 OMDb 직접 조회로 자동 폴백합니다. */
-  APP.critByTmdb = function (tmdbId, imdbId, filmId, hint) {
+  /* 2단계 초고속 평론 점수 조회 (L1/L2 DB 캐시 → fast=1 IMDb·메타크리틱 즉시 표시 → 필요 시 RT 백그라운드 보강) */
+  var _critInFlight = {};
+  var _critPrefetched = {};
+
+  APP.critByTmdb = function (tmdbId, imdbId, filmId, hint, onUpdate) {
     var tkeyCache = tmdbId ? ("t" + tmdbId) : "";
     var hit = (filmId && APP.crit[filmId]) || (tkeyCache && APP.crit[tkeyCache]) || null;
     if (hit && hit._v === CRIT_VER && (hit.rt != null || hit.rtAudience != null || hit._checked)) {
+      if (typeof onUpdate === "function") try { onUpdate(hit, false); } catch (e) {}
       return Promise.resolve(hit);
     }
 
@@ -25286,10 +25294,10 @@ function film(id) { return FILM_BY_ID[id]; }
     var hintEn = (hint && hint.en) || (f && f.en) || "";
     var hintYear = (hint && hint.year) || (f && f.year) || "";
 
-    function storeOut(out) {
+    function storeOut(out, isComplete) {
       if (!out) return null;
       out._v = CRIT_VER;
-      out._checked = 1;
+      if (isComplete) out._checked = 1;
       if (out.imdbId) {
         if (f && !f.imdbId) f.imdbId = out.imdbId;
         if (filmId && APP.media[filmId] && !APP.media[filmId].imdbId) APP.media[filmId].imdbId = out.imdbId;
@@ -25334,7 +25342,7 @@ function film(id) { return FILM_BY_ID[id]; }
             var imdbVal = (d.imdbRating && d.imdbRating !== "N/A") ? parseFloat(d.imdbRating) : null;
             if ((imdbVal == null || isNaN(imdbVal)) && imRow && imRow.Value) { var ip = parseFloat(imRow.Value); if (!isNaN(ip)) imdbVal = ip; }
             if (isNaN(imdbVal)) imdbVal = null;
-            return storeOut({
+            var res = storeOut({
               imdbId: iid,
               meta: metaVal,
               rt: rtVal,
@@ -25342,39 +25350,118 @@ function film(id) { return FILM_BY_ID[id]; }
               rtCertified: false,
               rtUrl: (d.tomatoURL && String(d.tomatoURL).indexOf("http") === 0) ? d.tomatoURL : null,
               imdb: imdbVal
-            });
+            }, true);
+            if (typeof onUpdate === "function") try { onUpdate(res, false); } catch (e) {}
+            return res;
           });
       }).catch(function () { return null; });
     }
 
     var canUseServer = (location.protocol === "http:" || location.protocol === "https:");
     if (canUseServer && (tmdbId || resolvedIid || hintEn)) {
-      var qs = [];
-      if (tmdbId) qs.push("tmdb_id=" + encodeURIComponent(tmdbId));
-      if (resolvedIid) qs.push("imdb_id=" + encodeURIComponent(resolvedIid));
-      if (hintEn) qs.push("en=" + encodeURIComponent(hintEn));
-      if (hintYear) qs.push("year=" + encodeURIComponent(String(hintYear).slice(0, 4)));
-      if (omdbKey) qs.push("omdb_key=" + encodeURIComponent(omdbKey));
-      if (tkey.length >= 20) qs.push("tmdb_key=" + encodeURIComponent(tkey));
+      var dedupeKey = tkeyCache || resolvedIid || (hintEn + ":" + hintYear);
+      var baseQs = [];
+      if (tmdbId) baseQs.push("tmdb_id=" + encodeURIComponent(tmdbId));
+      if (resolvedIid) baseQs.push("imdb_id=" + encodeURIComponent(resolvedIid));
+      if (hintEn) baseQs.push("en=" + encodeURIComponent(hintEn));
+      if (hintYear) baseQs.push("year=" + encodeURIComponent(String(hintYear).slice(0, 4)));
+      if (omdbKey) baseQs.push("omdb_key=" + encodeURIComponent(omdbKey));
+      if (tkey.length >= 20) baseQs.push("tmdb_key=" + encodeURIComponent(tkey));
 
-      return fetch("/api/critics?" + qs.join("&"), { credentials: "same-origin" })
+      function normServerResp(d) {
+        return {
+          imdbId: d.imdbId || resolvedIid || null,
+          meta: d.meta != null ? d.meta : null,
+          rt: d.rt != null ? d.rt : null,
+          rtAudience: d.rtAudience != null ? d.rtAudience : null,
+          rtCertified: !!d.rtCertified,
+          rtUrl: d.rtUrl || null,
+          imdb: d.imdb != null ? d.imdb : null
+        };
+      }
+
+      if (_critInFlight[dedupeKey]) {
+        return _critInFlight[dedupeKey].then(function (res) {
+          if (typeof onUpdate === "function" && res) try { onUpdate(res, false); } catch (e) {}
+          return res;
+        });
+      }
+
+      var job = fetch("/api/critics?" + baseQs.join("&") + "&fast=1", { credentials: "same-origin" })
         .then(function (r) { if (!r.ok) throw new Error("server " + r.status); return r.json(); })
         .then(function (d) {
           if (!d || d.error) return fallbackOmdbClient();
-          return storeOut({
-            imdbId: d.imdbId || resolvedIid || null,
-            meta: d.meta != null ? d.meta : null,
-            rt: d.rt != null ? d.rt : null,
-            rtAudience: d.rtAudience != null ? d.rtAudience : null,
-            rtCertified: !!d.rtCertified,
-            rtUrl: d.rtUrl || null,
-            imdb: d.imdb != null ? d.imdb : null
-          });
+          var fastObj = storeOut(normServerResp(d), !d.rtPending);
+          if (!d.rtPending) {
+            if (typeof onUpdate === "function") try { onUpdate(fastObj, false); } catch (e) {}
+            return fastObj;
+          }
+          // 1단계: IMDb · 메타크리틱을 먼저 화면에 즉시 표시!
+          if (typeof onUpdate === "function") try { onUpdate(fastObj, true); } catch (e) {}
+          // 2단계: 서버 백그라운드 RT 보강 결과 수령
+          var rtQs = baseQs.slice();
+          if (fastObj.imdbId && !resolvedIid) rtQs.push("imdb_id=" + encodeURIComponent(fastObj.imdbId));
+          return fetch("/api/critics?" + rtQs.join("&") + "&rt_only=1", { credentials: "same-origin" })
+            .then(function (r2) { return r2.ok ? r2.json() : null; })
+            .then(function (d2) {
+              var finalObj = (d2 && !d2.error) ? storeOut(normServerResp(d2), true) : storeOut(fastObj, true);
+              if (typeof onUpdate === "function") try { onUpdate(finalObj, false); } catch (e) {}
+              return finalObj;
+            })
+            .catch(function () {
+              var finalObj = storeOut(fastObj, true);
+              if (typeof onUpdate === "function") try { onUpdate(finalObj, false); } catch (e) {}
+              return finalObj;
+            });
         })
-        .catch(function () { return fallbackOmdbClient(); });
+        .catch(function () { return fallbackOmdbClient(); })
+        .then(function (res) { delete _critInFlight[dedupeKey]; return res; });
+
+      _critInFlight[dedupeKey] = job;
+      return job;
     }
 
     return fallbackOmdbClient();
+  };
+
+  /* 카드 호버 시 백그라운드로 미리 점수를 예열 (클릭 시 0초 즉시 표시!) */
+  APP.prefetchCrit = function (tmdbId, en, year) {
+    if (!tmdbId || !(location.protocol === "http:" || location.protocol === "https:")) return;
+    var tk = "t" + tmdbId;
+    if (_critPrefetched[tk]) return;
+    var hit = APP.crit[tk];
+    if (hit && hit._v === CRIT_VER && (hit.rt != null || hit._checked)) return;
+    _critPrefetched[tk] = 1;
+    var omdbKey = (($("omdb") && $("omdb").value) || MY_OMDB_KEY || "").replace(/\s+/g, "");
+    var tkey = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+    var qs = ["tmdb_id=" + encodeURIComponent(tmdbId), "fast=1"];
+    if (en) qs.push("en=" + encodeURIComponent(en));
+    if (year) qs.push("year=" + encodeURIComponent(String(year).slice(0, 4)));
+    if (omdbKey) qs.push("omdb_key=" + encodeURIComponent(omdbKey));
+    if (tkey.length >= 20) qs.push("tmdb_key=" + encodeURIComponent(tkey));
+    fetch("/api/critics?" + qs.join("&"), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || d.error) return;
+        if (d.meta != null || d.imdb != null || d.rt != null) {
+          var prev = APP.crit[tk] || {};
+          if (!prev._checked) {
+            APP.crit[tk] = {
+              _v: CRIT_VER,
+              _checked: d.rtPending ? 0 : 1,
+              imdbId: d.imdbId || prev.imdbId || null,
+              meta: d.meta != null ? d.meta : (prev.meta != null ? prev.meta : null),
+              rt: d.rt != null ? d.rt : (prev.rt != null ? prev.rt : null),
+              rtAudience: d.rtAudience != null ? d.rtAudience : null,
+              rtCertified: !!d.rtCertified,
+              rtUrl: d.rtUrl || null,
+              imdb: d.imdb != null ? d.imdb : (prev.imdb != null ? prev.imdb : null)
+            };
+            _saveCritCache();
+          }
+        }
+      })
+      .catch(function () {});
   };
 
   APP.critLoad = function (filmId) {
@@ -27685,7 +27772,10 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   var IFRAME_IOS_INJECT =
+    "<link rel=\"stylesheet\" as=\"style\" crossorigin href=\"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css\">" +
     "<style>" +
+    ":root{--sans:\"Pretendard Variable\",Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Noto Sans KR\",system-ui,sans-serif !important;}" +
+    "body,button,input,select,textarea{font-family:\"Pretendard Variable\",Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Noto Sans KR\",system-ui,sans-serif;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}" +
     "html{color-scheme:dark !important;}" +
     "html[data-mode=\"light\"]{color-scheme:light !important;}" +
     "html,body{background:transparent !important;}" +
@@ -29051,6 +29141,50 @@ function film(id) { return FILM_BY_ID[id]; }
           picked++;
         }
       }
+      // 홈/서재 상단 미조회 작품 최대 24편의 IMDb·메타크리틱·RT 점수를 조용히 배치 예열
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        var batch = [], seenT = {};
+        Object.keys(mHomeRows || {}).forEach(function (rk) {
+          (mHomeRows[rk] || []).slice(0, 8).forEach(function (it) {
+            if (!it || !it.tmdbId || seenT[it.tmdbId] || batch.length >= 24) return;
+            var hitC = APP.crit["t" + it.tmdbId];
+            if (hitC && hitC._v === CRIT_VER && (hitC.rt != null || hitC._checked)) return;
+            seenT[it.tmdbId] = 1;
+            batch.push({ id: it.tmdbId, en: it.en || "", year: it.year || "" });
+          });
+        });
+        if (batch.length) {
+          fetch("/api/critics/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ items: batch })
+          }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            var scs = (d && d.scores) || {};
+            var changed = false;
+            Object.keys(scs).forEach(function (tid) {
+              var s = scs[tid];
+              if (!s || (s.meta == null && s.imdb == null && s.rt == null)) return;
+              var tk = "t" + tid;
+              var prev = APP.crit[tk] || {};
+              if (prev._checked) return;
+              APP.crit[tk] = {
+                _v: CRIT_VER,
+                _checked: s.rt != null ? 1 : 0,
+                imdbId: s.imdbId || prev.imdbId || null,
+                meta: s.meta != null ? s.meta : (prev.meta != null ? prev.meta : null),
+                rt: s.rt != null ? s.rt : (prev.rt != null ? prev.rt : null),
+                rtAudience: prev.rtAudience != null ? prev.rtAudience : null,
+                rtCertified: !!prev.rtCertified,
+                rtUrl: prev.rtUrl || null,
+                imdb: s.imdb != null ? s.imdb : (prev.imdb != null ? prev.imdb : null)
+              };
+              changed = true;
+            });
+            if (changed) _saveCritCache();
+          }).catch(function () {});
+        }
+      }
     };
     setTimeout(function () {
       if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
@@ -30127,18 +30261,27 @@ function film(id) { return FILM_BY_ID[id]; }
       var _cachedCrit = (libFilm && APP.crit[libFilm.id]) || (tid && APP.crit["t" + tid]) || null;
       var curCrit = (_cachedCrit && _cachedCrit._v === CRIT_VER) ? _cachedCrit : null;
       var critDone = !!(curCrit && (curCrit.rt != null || curCrit.rtAudience != null || curCrit._checked));
+      var critRtOnlyPending = false;
       var critRequested = false;
       function loadCritOnce(iid, hintObj) {
         if (critDone || critRequested || (!tid && !iid)) return;
         if (typeof APP.critByTmdb !== "function") { critDone = true; return; }
         critRequested = true;
-        APP.critByTmdb(tid, iid || null, libFilm ? libFilm.id : null, hintObj || null).then(function (c) {
+        APP.critByTmdb(tid, iid || null, libFilm ? libFilm.id : null, hintObj || null, function (partial, rtPending) {
           if (seq !== mDetailSeq) return;
-          curCrit = c || null;
+          if (partial) curCrit = partial;
+          critRtOnlyPending = !!rtPending;
+          critDone = !rtPending;
+          paint(curInfo);
+        }).then(function (c) {
+          if (seq !== mDetailSeq) return;
+          if (c) curCrit = c;
+          critRtOnlyPending = false;
           critDone = true;
           paint(curInfo);
         }).catch(function () {
           if (seq !== mDetailSeq) return;
+          critRtOnlyPending = false;
           critDone = true;
           paint(curInfo);
         });
@@ -30214,7 +30357,8 @@ function film(id) { return FILM_BY_ID[id]; }
           ratingsParts.push('<span class="md-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
         }
         if (!critDone && tid) {
-          ratingsParts.push('<span class="md-rload">IMDb · 메타크리틱 · 로튼토마토 불러오는 중…</span>');
+          var hasAnyCrit = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null));
+          ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasAnyCrit ? '로튼토마토 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
         }
         var ratingsHtml = ratingsParts.length ? '<div class="md-ratings">' + ratingsParts.join("") + '</div>' : '';
 
@@ -30806,6 +30950,19 @@ function film(id) { return FILM_BY_ID[id]; }
         setTimeout(function () { var d = document.getElementById("imp"); if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth" }); } }, 80);
       }
     });
+
+    // 영화 카드 호버 시 120ms 후 평론 점수 선예열 (클릭 즉시 표시!)
+    var _hovCritTimer = null;
+    if (mhome) mhome.addEventListener("mouseover", function (e) {
+      var card = e.target && e.target.closest && e.target.closest(".mcard");
+      if (!card || typeof APP.prefetchCrit !== "function") return;
+      clearTimeout(_hovCritTimer);
+      _hovCritTimer = setTimeout(function () {
+        var r = card.getAttribute("data-mrow"), i = parseInt(card.getAttribute("data-midx"), 10);
+        var it = mHomeRows[r] && mHomeRows[r][i];
+        if (it && it.tmdbId) APP.prefetchCrit(it.tmdbId, it.en || "", it.year || "");
+      }, 120);
+    }, { passive: true });
 
     var wrap = document.getElementById("msheetWrap");
     if (wrap) wrap.addEventListener("click", function (e) {
