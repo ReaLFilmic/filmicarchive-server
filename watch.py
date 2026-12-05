@@ -2071,6 +2071,328 @@ def watch_movie_logo(tmdb_id):
     return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
 
 
+_QUIZ_STILLS_CACHE = {}   # tmdb_id -> (ts, dict_payload)
+_QUIZ_IMG_CACHE = {}      # url -> (ts, bytes, mimetype)
+_QUIZ_IMG_ALLOWED_HOSTS = (
+    "m.media-amazon.com",
+    "images-na.ssl-images-amazon.com",
+    "film-grab.com",
+    "www.film-grab.com",
+    "i0.wp.com",
+    "i1.wp.com",
+    "i2.wp.com",
+)
+_QUIZ_BAD_CAPTION_RE = re.compile(
+    r"\b(poster|key\s*art|banner|promotional|wallpaper|behind\s+the\s+scenes|"
+    r"premiere|red\s+carpet|photocall|at\s+an\s+event|on\s+the\s+set|dvd|blu-?ray\s+cover)\b",
+    re.I,
+)
+
+
+def _normalize_imdb_still_url(url, max_w=960):
+    """IMDb Amazon CDN URL을 빠르고 선명한 960px 가로 스틸컷 URL로 정규화합니다."""
+    u = str(url or "").strip()
+    if not u.startswith("https://"):
+        return ""
+    if "media-amazon.com/images/" in u:
+        u = re.sub(r"\._V1_.*?\.(jpg|jpeg|png|webp)$", f"._V1_QL80_UX{max_w}_.jpg", u, flags=re.I)
+        if "._V1_" not in u and u.lower().endswith((".jpg", ".jpeg", ".png")):
+            base, ext = u.rsplit(".", 1)
+            u = f"{base}._V1_QL80_UX{max_w}_.{ext}"
+    return u
+
+
+def _filter_imdb_still_nodes(nodes, max_out=16):
+    """IMDb 이미지 노드에서 오직 `type == still_frame` + 가로 와이드스크린 실제 영화 장면만 추출합니다."""
+    out = []
+    seen = set()
+    for nd in nodes:
+        if not isinstance(nd, dict):
+            continue
+        itype = str(nd.get("type") or nd.get("imageType") or "").strip().lower()
+        if itype != "still_frame":
+            continue
+        url = str(nd.get("url") or "").strip()
+        if not url.startswith("https://"):
+            continue
+        w = int(nd.get("width") or 0)
+        h = int(nd.get("height") or 0)
+        if w > 0 and h > 0:
+            ar = w / float(h)
+            if w < 600 or h < 280 or ar < 1.42 or ar > 2.75:
+                continue
+        cap_obj = nd.get("caption")
+        cap = (cap_obj.get("plainText") if isinstance(cap_obj, dict) else str(cap_obj or "")).strip()
+        if cap and _QUIZ_BAD_CAPTION_RE.search(cap):
+            continue
+        norm_u = _normalize_imdb_still_url(url, 960)
+        if not norm_u or norm_u in seen:
+            continue
+        seen.add(norm_u)
+        out.append(norm_u)
+
+    if len(out) <= max_out:
+        return out
+    # 영화 전반·중반·후반에 걸쳐 고르게 샘플링 (앞쪽 홍보용 스틸 1~2장 편중 방지)
+    start = 1 if len(out) >= max_out + 4 else 0
+    sliced = out[start:]
+    step = len(sliced) / float(max_out)
+    return [sliced[int(i * step)] for i in range(max_out)]
+
+
+def _fetch_imdb_stills_graphql(imdb_id):
+    """IMDb 공식 GraphQL API에서 `still_frame`만 직접 조회합니다 (포스터 0%)."""
+    if not imdb_id or not re.match(r"^tt\d+$", imdb_id):
+        return []
+    headers = {
+        "User-Agent": _YT_UA,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Origin": "https://www.imdb.com",
+        "Referer": f"https://www.imdb.com/title/{imdb_id}/mediaindex/",
+    }
+    queries = [
+        {
+            "query": (
+                "query($id: ID!) { title(id: $id) { "
+                "images(first: 60, filter: { types: [\"still_frame\"] }) { "
+                "edges { node { url width height type caption { plainText } } } } } }"
+            ),
+            "variables": {"id": imdb_id},
+        },
+        {
+            "query": (
+                "query($id: ID!) { title(id: $id) { "
+                "images(first: 90) { "
+                "edges { node { url width height type caption { plainText } } } } } }"
+            ),
+            "variables": {"id": imdb_id},
+        },
+    ]
+    for endpoint in ("https://api.graphql.imdb.com/", "https://caching.graphql.imdb.com/"):
+        for payload in queries:
+            try:
+                r = _YT_SESSION.post(endpoint, json=payload, headers=headers, timeout=4.8)
+                if not r.ok:
+                    continue
+                body = r.json() or {}
+                edges = (((body.get("data") or {}).get("title") or {}).get("images") or {}).get("edges") or []
+                nodes = [e.get("node") for e in edges if isinstance(e, dict) and e.get("node")]
+                stills = _filter_imdb_still_nodes(nodes, 16)
+                if len(stills) >= 5:
+                    return stills
+            except Exception:
+                continue
+    return []
+
+
+def _fetch_imdb_stills_html(imdb_id):
+    """IMDb mediaindex?contentTypes=still_frame 페이지의 __NEXT_DATA__ JSON에서 스틸컷을 추출합니다."""
+    if not imdb_id or not re.match(r"^tt\d+$", imdb_id):
+        return []
+    headers = {
+        "User-Agent": _YT_UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    try:
+        r = _YT_SESSION.get(
+            f"https://www.imdb.com/title/{imdb_id}/mediaindex/?contentTypes=still_frame",
+            headers=headers,
+            timeout=5.0,
+        )
+        if not r.ok or "__NEXT_DATA__" not in r.text:
+            return []
+        m = re.search(r'<script[^>]+id="__NEXT_DATA__"[^>]*>([\s\S]*?)</script>', r.text)
+        if not m:
+            return []
+        data = json.loads(m.group(1))
+        nodes = []
+
+        def _walk(obj):
+            if isinstance(obj, dict):
+                if obj.get("type") == "still_frame" and obj.get("url"):
+                    nodes.append(obj)
+                else:
+                    for v in obj.values():
+                        _walk(v)
+            elif isinstance(obj, list):
+                for it in obj:
+                    _walk(it)
+
+        _walk(data)
+        return _filter_imdb_still_nodes(nodes, 16)
+    except Exception:
+        return []
+
+
+def _fetch_filmgrab_stills(en_title, year=""):
+    """Film-Grab(영화 실제 프레임 캡처 아카이브)에서 해당 영화의 스틸컷을 가져옵니다 (포스터 0%)."""
+    title_clean = str(en_title or "").strip()
+    if not title_clean or len(title_clean) < 2:
+        return []
+    norm = lambda s: re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
+    want = norm(title_clean)
+    if not want:
+        return []
+    try:
+        r = _YT_SESSION.get(
+            "https://film-grab.com/wp-json/wp/v2/posts",
+            params={"search": title_clean, "per_page": 8},
+            headers={"User-Agent": _YT_UA, "Accept": "application/json"},
+            timeout=5.0,
+        )
+        if not r.ok:
+            return []
+        posts = r.json()
+        if not isinstance(posts, list):
+            return []
+        import html as _html_mod
+        best_post = None
+        for p in posts:
+            pt = _html_mod.unescape(str(((p.get("title") or {}).get("rendered")) or ""))
+            pn = norm(pt)
+            if not pn:
+                continue
+            if pn == want or (want in pn and abs(len(pn) - len(want)) <= 6):
+                content_txt = str(((p.get("content") or {}).get("rendered")) or "")
+                if year and str(year) in content_txt:
+                    best_post = p
+                    break
+                if best_post is None:
+                    best_post = p
+        if not best_post:
+            return []
+        html_body = str(((best_post.get("content") or {}).get("rendered")) or "")
+        # Film-Grab 본문의 실제 프레임 이미지 URL 추출 (저해상도 썸네일 제외)
+        raw_urls = re.findall(
+            r'https://(?:www\.)?film-grab\.com/wp-content/uploads/[^"\'\s<>)]+\.(?:jpg|jpeg|png|webp)',
+            html_body,
+            flags=re.I,
+        )
+        frames = []
+        seen = set()
+        for u in raw_urls:
+            # 썸네일(-150x150, -300x...)을 원본 프레임 URL로 승격 또는 중복 제거
+            full_u = re.sub(r"-\d{2,4}x\d{2,4}(\.(?:jpg|jpeg|png|webp))$", r"\1", u, flags=re.I)
+            if full_u not in seen:
+                seen.add(full_u)
+                frames.append(full_u)
+        if len(frames) < 5:
+            return []
+        # 오프닝/엔딩 타이틀 카드 회피를 위해 맨 앞·맨 뒤 2~3장 제외 후 균등 샘플링
+        trim = 3 if len(frames) >= 18 else (1 if len(frames) >= 9 else 0)
+        core = frames[trim : len(frames) - trim] if trim else frames
+        if len(core) <= 14:
+            return core
+        step = len(core) / 14.0
+        return [core[int(i * step)] for i in range(14)]
+    except Exception:
+        return []
+
+
+@bp.route("/api/watch/quiz-stills/<int:tmdb_id>", methods=["GET"])
+def watch_quiz_stills(tmdb_id):
+    """영화 퀴즈 전용 — 포스터를 배제하고 IMDb still_frame · Film-Grab 실제 영화 장면 스틸컷만 반환합니다."""
+    if tmdb_id <= 0 or tmdb_id > 10_000_000:
+        return jsonify({"ok": False, "source": "none", "stills": []}), 400
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        hit = _QUIZ_STILLS_CACHE.get(tmdb_id)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return jsonify(hit[1])
+
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    imdb_id = ""
+    en_title = ""
+    year = ""
+    if key:
+        headers = {"User-Agent": _YT_UA}
+        params = {"language": "en-US"}
+        if len(key) > 80 or key.startswith("eyJ"):
+            headers["Authorization"] = "Bearer " + key
+        else:
+            params["api_key"] = key
+        try:
+            r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=4.2)
+            if r.ok:
+                d = r.json() or {}
+                imdb_id = str(d.get("imdb_id") or "").strip()
+                en_title = str(d.get("title") or d.get("original_title") or "").strip()
+                year = str(d.get("release_date") or "")[:4]
+        except Exception:
+            pass
+
+    source = "none"
+    raw_stills = []
+    if imdb_id:
+        raw_stills = _fetch_imdb_stills_graphql(imdb_id)
+        if len(raw_stills) >= 5:
+            source = "imdb"
+        else:
+            raw_stills = _fetch_imdb_stills_html(imdb_id)
+            if len(raw_stills) >= 5:
+                source = "imdb"
+    if len(raw_stills) < 5 and en_title:
+        fg = _fetch_filmgrab_stills(en_title, year)
+        if len(fg) >= 5:
+            raw_stills = fg
+            source = "filmgrab"
+
+    from urllib.parse import quote as _uquote
+    proxied = [f"/api/watch/quiz-img?u={_uquote(u, safe='')}" for u in raw_stills]
+    payload = {
+        "ok": True,
+        "tmdb_id": tmdb_id,
+        "imdb_id": imdb_id,
+        "source": source,
+        "stills": proxied,
+    }
+    # 성공 시 24시간, 미확보 시 15분 캐시
+    ttl_ts = now if len(proxied) >= 5 else (now - _POSTER_TTL + 900)
+    with _MEDIA_CACHE_LOCK:
+        if len(_QUIZ_STILLS_CACHE) >= 500:
+            oldest = min(_QUIZ_STILLS_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _QUIZ_STILLS_CACHE.pop(oldest, None)
+        _QUIZ_STILLS_CACHE[tmdb_id] = (ttl_ts, payload)
+    return jsonify(payload)
+
+
+@bp.route("/api/watch/quiz-img", methods=["GET"])
+def watch_quiz_img():
+    """영화 퀴즈 실제 스틸컷(IMDb · Film-Grab 허용 도메인 전용) 동일 출처 프록시."""
+    u = (request.args.get("u") or "").strip()
+    if not u.startswith("https://") or len(u) > 600:
+        return "invalid url", 400
+    from urllib.parse import urlparse as _uparse
+    host = (_uparse(u).hostname or "").lower()
+    if host not in _QUIZ_IMG_ALLOWED_HOSTS:
+        return "forbidden host", 403
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        hit = _QUIZ_IMG_CACHE.get(u)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
+    try:
+        headers = {"User-Agent": _YT_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"}
+        if "film-grab.com" in host:
+            headers["Referer"] = "https://film-grab.com/"
+        r = _YT_SESSION.get(u, headers=headers, timeout=6.5)
+        ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if not (r.ok and r.content and ct.startswith("image/")):
+            return "not found", 404
+        if len(r.content) > 6_000_000:
+            return "too large", 413
+        with _MEDIA_CACHE_LOCK:
+            if len(_QUIZ_IMG_CACHE) >= 300:
+                oldest = min(_QUIZ_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
+                _QUIZ_IMG_CACHE.pop(oldest, None)
+            _QUIZ_IMG_CACHE[u] = (now, r.content, ct)
+        return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=86400"})
+    except Exception:
+        return "upstream error", 502
+
+
 @bp.route("/api/watch/tmdb-img/<path:subpath>", methods=["GET"])
 def watch_tmdb_img(subpath):
     """3D 진열장 WebGL 텍스처용 TMDB 이미지 동일 출처 프록시 (CORS 오류 방지 + 24시간 메모리 캐시)."""

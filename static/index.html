@@ -20849,13 +20849,13 @@ window.addEventListener("message", function (e) {
 
   function save() {
     try {
-      window.localStorage.setItem("quiz-" + todayKST(),
+      window.localStorage.setItem("quiz-v2-" + todayKST(),
         JSON.stringify({ step: step, tries: tries, over: over, id: film && film.tmdbId }));
     } catch (e) {}
   }
   function load() {
     try {
-      var raw = window.localStorage.getItem("quiz-" + todayKST());
+      var raw = window.localStorage.getItem("quiz-v2-" + todayKST());
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
@@ -20892,13 +20892,13 @@ window.addEventListener("message", function (e) {
       if (!ok || !ok.length) throw new Error("문제를 가져오지 못했습니다");
       var startIdx = (baseSeed >> 5) % ok.length;
       var order = [];
-      for (var i = 0; i < Math.min(ok.length, 6); i++) {
+      for (var i = 0; i < Math.min(ok.length, 8); i++) {
         order.push(ok[(startIdx + i) % ok.length]);
       }
 
       function tryOne(idx) {
         if (idx >= order.length) {
-          if (triesLeft < 3) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
+          if (triesLeft < 4) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
           throw new Error("중복 없는 스틸컷 5장을 갖춘 작품을 찾지 못했습니다");
         }
         var cand = order[idx];
@@ -21108,6 +21108,7 @@ window.addEventListener("message", function (e) {
     pickQuizWithCleanStills(rndSeed, 0).then(function (res) {
       film = res.film;
       stills = res.stills;
+      stills.forEach(function (u) { var im = new Image(); im.src = u; });
       if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
       render();
     }).catch(function (e) {
@@ -21126,6 +21127,7 @@ window.addEventListener("message", function (e) {
     pickQuizWithCleanStills(null, 0).then(function (res) {
       film = res.film;
       stills = res.stills;
+      stills.forEach(function (u) { var im = new Image(); im.src = u; });
       if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
       var saved = load();
       if (saved && saved.id === film.tmdbId) {
@@ -25679,17 +25681,23 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   };
 
-  /* 퀴즈용 — 포스터·키아트·중복 장면을 시각적으로 걸러 실제 스틸컷만 가져옵니다. */
-  function analyzeStillThumb(filePath) {
+  /* 퀴즈용 — IMDb still_frame · Film-Grab 실제 영화 장면 스틸컷만 받아 시각적 중복·타이틀카드를 제거합니다. */
+  function analyzeStillUrl(imgUrl) {
     return new Promise(function (resolve) {
       var done = false;
       function finish(res) { if (!done) { done = true; resolve(res); } }
-      var timer = setTimeout(function () { finish(null); }, 2800);
+      var timer = setTimeout(function () { finish(null); }, 4200);
       var img = new Image();
       img.decoding = "async";
       img.onload = function () {
         clearTimeout(timer);
         try {
+          var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
+          // 세로형·정사각형(포스터/프로필) 즉시 차단
+          if (nw > 0 && nh > 0 && (nw / nh) < 1.38) {
+            finish({ reject: true });
+            return;
+          }
           var W = 32, H = 18;
           var cv = document.createElement("canvas");
           cv.width = W; cv.height = H;
@@ -25718,7 +25726,7 @@ function film(id) { return FILM_BY_ID[id]; }
             }
           }
 
-          // 2) 8x5 RGB 컬러 벡터 + 포스터/일러스트/타이틀카드 판별
+          // 2) 8x5 RGB 컬러 분포 벡터 + 암전/타이틀카드/필러박스 차단
           var rgb = [];
           for (var ry = 0; ry < 5; ry++) {
             for (var rx = 0; rx < 8; rx++) {
@@ -25729,22 +25737,16 @@ function film(id) { return FILM_BY_ID[id]; }
             }
           }
 
-          var tot = W * H, darkCnt = 0, brightCnt = 0, neonCnt = 0, vividCnt = 0;
+          var tot = W * H, darkCnt = 0, brightCnt = 0;
           var lArr = [], rArr = [], cArr = [];
           for (var py = 0; py < H; py++) {
             for (var pxI = 0; pxI < W; pxI++) {
-              var idx = (py * W + pxI) * 4;
-              var r = px[idx], g = px[idx + 1], b = px[idx + 2];
-              var yv = 0.299 * r + 0.587 * g + 0.114 * b;
-              if (yv < 14) darkCnt++;
-              if (yv > 242) brightCnt++;
-              var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-              var sat = mx > 0 ? (mx - mn) / mx : 0;
-              var val = mx / 255;
-              if (sat > 0.72 && val > 0.26) neonCnt++;
-              if (sat > 0.58 && val > 0.30) vividCnt++;
-              if (pxI <= 5) lArr.push(yv);
-              else if (pxI >= W - 6) rArr.push(yv);
+              var idxP = (py * W + pxI) * 4;
+              var yv = 0.299 * px[idxP] + 0.587 * px[idxP + 1] + 0.114 * px[idxP + 2];
+              if (yv < 12) darkCnt++;
+              if (yv > 244) brightCnt++;
+              if (pxI <= 4) lArr.push(yv);
+              else if (pxI >= W - 5) rArr.push(yv);
               else if (pxI >= 9 && pxI <= 22) cArr.push(yv);
             }
           }
@@ -25758,28 +25760,19 @@ function film(id) { return FILM_BY_ID[id]; }
             return Math.sqrt(v / arr.length);
           }
           var lStd = stdOf(lArr), rStd = stdOf(rArr), cStd = stdOf(cArr);
-          // 세로 포스터를 16:9 단색/검정 여백 중앙에 붙여놓은 형태
-          var isPillarboxPoster = (lStd < 11 && rStd < 11 && cStd > 24);
-          // 암전/흰배경 타이틀 카드
-          var isTitleCard = (darkCnt / tot > 0.78) || (brightCnt / tot > 0.72) || (cStd < 9);
-          // 에어브러시 일러스트·팬아트·키아트 특유의 극단적 과채도
-          var neonRatio = neonCnt / tot;
-          var vividRatio = vividCnt / tot;
-          var artScore = (isPillarboxPoster ? 10 : 0) + (isTitleCard ? 10 : 0) +
-            (neonRatio > 0.34 ? 4 : (neonRatio > 0.22 ? 1.5 : 0)) +
-            (vividRatio > 0.55 ? 2 : 0);
+          var isPillarbox = (lStd < 8 && rStd < 8 && cStd > 26);
+          var isTitleCard = (darkCnt / tot > 0.84) || (brightCnt / tot > 0.78) || (cStd < 8);
 
           finish({
             hash: hash,
             hashFlip: hashFlip,
             rgb: rgb,
-            reject: isPillarboxPoster || isTitleCard || neonRatio > 0.42,
-            artScore: artScore
+            reject: isPillarbox || isTitleCard
           });
         } catch (e) { finish(null); }
       };
       img.onerror = function () { clearTimeout(timer); finish(null); };
-      img.src = "/api/watch/tmdb-img/w300" + filePath;
+      img.src = imgUrl;
     });
   }
 
@@ -25798,113 +25791,65 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   APP.stills = function (tmdbId, n, opts) {
-    var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
-    if (!tmdbId || key.length < 20) return Promise.resolve([]);
     var need = n || 5;
     var isQuiz = !!(opts && opts.quiz);
-    var exclPath = (opts && opts.excludeBackdrop) || "";
 
+    /* 영화 퀴즈 모드: 포스터가 섞이는 TMDB backdrops 를 일절 쓰지 않고,
+       서버의 IMDb still_frame · Film-Grab 실제 영화 장면 전용 파이프라인만 사용합니다! */
+    if (isQuiz) {
+      if (!tmdbId) return Promise.resolve([]);
+      return fetch("/api/watch/quiz-stills/" + encodeURIComponent(tmdbId))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          var rawUrls = (d && Array.isArray(d.stills)) ? d.stills : [];
+          if (rawUrls.length < need) return [];
+          var sample = rawUrls.slice(0, 14);
+          return Promise.all(sample.map(function (u) {
+            return analyzeStillUrl(u).then(function (info) { return { u: u, info: info }; });
+          })).then(function (items) {
+            var valid = items.filter(function (it) { return it.info && !it.info.reject; });
+            if (valid.length < need) return [];
+
+            function pickDistinct(list, minHam, minFlip, minRgb) {
+              var chosen = [];
+              for (var j = 0; j < list.length && chosen.length < need; j++) {
+                var cur = list[j];
+                var dup = false;
+                for (var k = 0; k < chosen.length; k++) {
+                  var prev = chosen[k];
+                  if (hammingBits(cur.info.hash, prev.info.hash) < minHam ||
+                      hammingBits(cur.info.hash, prev.info.hashFlip) < minFlip ||
+                      meanRgbDiff(cur.info.rgb, prev.info.rgb) < minRgb) {
+                    dup = true;
+                    break;
+                  }
+                }
+                if (!dup) chosen.push(cur);
+              }
+              return chosen;
+            }
+
+            var picked = pickDistinct(valid, 13, 11, 0.085);
+            if (picked.length < need) picked = pickDistinct(valid, 9, 8, 0.055);
+            if (picked.length < need) return [];
+            return picked.slice(0, need).map(function (it) { return it.u; });
+          });
+        })
+        .catch(function () { return []; });
+    }
+
+    var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+    if (!tmdbId || key.length < 20) return Promise.resolve([]);
     return retry(function () {
       return tmdb("/movie/" + tmdbId + "/images", auth(key), "&include_image_language=null");
     }, 2).then(function (d) {
       var seen = {};
       var allClean = (d.backdrops || []).filter(function (b) {
-        if (!b || !b.file_path) return false;
-        if (seen[b.file_path]) return false;
+        if (!b || !b.file_path || seen[b.file_path]) return false;
         seen[b.file_path] = 1;
-        // 퀴즈 모드에서는 언어 텍스트가 들어간 포스터/배너 완전 제외
-        if (isQuiz && b.iso_639_1) return false;
-        if (isQuiz && exclPath && b.file_path === exclPath) return false;
-        var ar = b.aspect_ratio || ((b.width && b.height) ? (b.width / b.height) : 1.778);
-        if (isQuiz && (ar < 1.60 || ar > 2.45)) return false;
-        if (isQuiz && b.width && b.width < 1000) return false;
         return true;
       });
-
-      if (!isQuiz) {
-        if (!allClean.length) {
-          allClean = (d.backdrops || []).filter(function (b) { return b && b.file_path; });
-        }
-        return allClean.slice(0, need).map(function (b) { return IMG + "w780" + b.file_path; });
-      }
-
-      if (allClean.length < need) return [];
-
-      // TMDB 상단(고투표수) 배경은 공식 키아트·일러스트 포스터인 경우가 많아 제외하고,
-      // 투표수가 낮은 실제 영화 프레임 캡처(scene still)를 우선 후보로 추출합니다.
-      var skipTop = allClean.length >= need + 6 ? Math.min(5, Math.floor(allClean.length * 0.25))
-                  : (allClean.length >= need + 3 ? 2 : 0);
-      var primary = allClean.slice(skipTop).filter(function (b) { return (b.vote_count || 0) <= 3; });
-      var secondary = allClean.slice(skipTop).filter(function (b) { return (b.vote_count || 0) > 3; });
-      var pool = primary.length >= need ? primary.concat(secondary.slice(0, 4))
-               : allClean.slice(Math.min(1, Math.max(0, allClean.length - need)));
-
-      // 표준 HD/4K 프레임 캡처 해상도와 낮은 vote_count 우선 정렬 후 최대 16장 균등 샘플링
-      var indexed = pool.map(function (b, idx) {
-        var stdRes = (b.width === 1920 || b.width === 1280 || b.width === 3840 || b.width === 2560) ? 0 : 1;
-        return { b: b, idx: idx, vc: b.vote_count || 0, stdRes: stdRes };
-      });
-      indexed.sort(function (a, b) {
-        return (a.vc > 2 ? 1 : 0) - (b.vc > 2 ? 1 : 0) ||
-               a.vc - b.vc || a.stdRes - b.stdRes || b.idx - a.idx;
-      });
-
-      var sampleN = Math.min(indexed.length, 16);
-      var candidates = [];
-      if (indexed.length <= sampleN) {
-        candidates = indexed.map(function (x) { return x.b; });
-      } else {
-        var step = indexed.length / sampleN;
-        for (var i = 0; i < sampleN; i++) {
-          candidates.push(indexed[Math.floor(i * step)].b);
-        }
-      }
-
-      // 브라우저 Canvas 로 썸네일 시각 분석 (중복·유사 프레임 제거 + 포스터/일러스트/타이틀카드 차단)
-      return Promise.all(candidates.map(function (b) {
-        return analyzeStillThumb(b.file_path).then(function (info) {
-          return { b: b, info: info };
-        });
-      })).then(function (items) {
-        var analyzed = items.filter(function (it) { return !!it.info; });
-        if (analyzed.length < need) {
-          // 프록시 접근 불가(로컬 파일 등) 시 메타데이터 필터링된 고유 목록 반환
-          return candidates.slice(0, need).map(function (b) { return IMG + "w780" + b.file_path; });
-        }
-
-        // 포스터·타이틀카드·극과채도 일러스트 배제 후, 실사 영화 스틸 점수 순 정렬
-        var clean = analyzed.filter(function (it) { return !it.info.reject; });
-        clean.sort(function (a, b) {
-          return a.info.artScore - b.info.artScore ||
-                 (a.b.vote_count || 0) - (b.b.vote_count || 0);
-        });
-
-        function pickDistinct(list, minHam, minFlip, minRgb) {
-          var chosen = [];
-          for (var j = 0; j < list.length && chosen.length < need; j++) {
-            var cur = list[j];
-            var dup = false;
-            for (var k = 0; k < chosen.length; k++) {
-              var prev = chosen[k];
-              if (hammingBits(cur.info.hash, prev.info.hash) < minHam ||
-                  hammingBits(cur.info.hash, prev.info.hashFlip) < minFlip ||
-                  meanRgbDiff(cur.info.rgb, prev.info.rgb) < minRgb) {
-                dup = true;
-                break;
-              }
-            }
-            if (!dup) chosen.push(cur);
-          }
-          return chosen;
-        }
-
-        // 엄격한 시각적 중복 배제 기준 (1차 엄격 -> 부족 시 2차 완화, 그래도 중복은 엄격 차단)
-        var picked = pickDistinct(clean, 14, 12, 0.09);
-        if (picked.length < need) {
-          picked = pickDistinct(clean, 10, 9, 0.065);
-        }
-        return picked.slice(0, need).map(function (it) { return IMG + "w780" + it.b.file_path; });
-      });
+      return allClean.slice(0, need).map(function (b) { return IMG + "w780" + b.file_path; });
     }).catch(function () { return []; });
   };
 
