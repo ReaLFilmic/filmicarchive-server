@@ -245,6 +245,20 @@ function needGesture() {
 }
 
 /* ── 영상 적용 ── */
+// 유튜브 시네마 음향 확장 배포 주소 (추후 Chrome 웹 스토어 링크로 이 한 줄만 교체하면 됩니다)
+const YT_AUDIO_EXT_URL = "/watchroom/filmic-cinema-audio-ext.zip";
+const YT_DUAL_AUTO_ENABLED = false; // Render 클라우드 IP 봇 차단 방지 — 기본은 확장 프로그램 안내 방식
+
+function detectAudioExtEnv() {
+  const ua = navigator.userAgent || "";
+  const isMobile = /Android|iPhone|iPad|iPod|Mobi/i.test(ua);
+  const isEdge = /Edg\//i.test(ua);
+  const isWhale = /Whale\//i.test(ua);
+  const isChromium = !isMobile && /(Chrome|Chromium|Edg|Whale|OPR|Vivaldi)\//i.test(ua);
+  const extPage = isEdge ? "edge://extensions" : (isWhale ? "whale://extensions" : "chrome://extensions");
+  return { isMobile, isChromium, extPage };
+}
+
 /* ── 전용 크롬 확장(tabCapture) 시네마 음향 실시간 브리지 (방법 B: 차단 0% · 새 창 없음) ── */
 const extAudio = {
   installed: false,
@@ -314,7 +328,7 @@ const ytDual = {
   stallSince: 0,
 
   wantsDsp() {
-    if (extAudio.active) return false;
+    if (!YT_DUAL_AUTO_ENABLED || extAudio.active) return false;
     return !!(S.media && S.media.kind === "youtube" && !S.localSolo && audioCfg.enabled !== false && audioCfg.preset !== "original");
   },
 
@@ -2135,34 +2149,86 @@ let unfoldRunning = false;
 
 function paintAudioEmbedNotice() {
   const el = $("aYtNote");
+  const card = $("aYtExtCard");
   if (!el) return;
   const isYt = !!(S.media && S.media.kind === "youtube" && !S.localSolo);
-  el.classList.remove("is-ok", "is-warn");
+  el.classList.remove("is-ok", "is-warn", "is-info");
   if (!isYt) {
     el.hidden = true;
+    if (card) card.hidden = true;
     return;
   }
-  el.hidden = false;
+
   if (extAudio.active) {
+    if (card) card.hidden = true;
+    el.hidden = false;
     el.classList.add("is-ok");
     el.textContent = "시네마 음향 확장 연결됨 — 유튜브에도 HRTF 7.1 · 그랜드 시네마 900 · 6밴드 EQ가 실시간 적용 중이에요.";
-  } else if (ytDual.active) {
-    el.classList.add("is-ok");
-    el.textContent = "유튜브 듀얼 싱크 활성화 — 시네마 음향 프로세싱(HRTF 7.1 · EQ · 잔향)이 적용 중이에요.";
-  } else if (ytDual.loading) {
-    el.classList.add("is-warn");
-    el.textContent = "유튜브 오디오 스트림을 시네마 음향 엔진에 연결하는 중이에요…";
-  } else if (audioCfg.enabled === false || audioCfg.preset === "original") {
-    el.textContent = "현재 원본 스테레오(오리지널) 모드예요. 위에서 시어터 · 애트모스 등 프리셋을 골라보세요.";
-  } else if (extAudio.installed) {
-    el.classList.add("is-warn");
-    el.textContent = "브라우저 우측 상단의 Film Archive 확장 아이콘을 한 번 누르면 유튜브에 시네마 음향이 즉시 적용돼요.";
-  } else if (ytDual.failed) {
-    el.classList.add("is-warn");
-    el.textContent = "Render 클라우드 IP 제한으로 서버 오디오 분리가 차단됐어요. 전용 크롬 확장 프로그램을 켜면 차단 없이 유튜브에 시네마 음향이 적용돼요.";
-  } else {
-    el.hidden = true;
+    return;
   }
+
+  if (extAudio.installed) {
+    if (card) card.hidden = true;
+    el.hidden = false;
+    el.classList.add("is-warn");
+    el.textContent = "확장 프로그램이 설치되어 있어요. 브라우저 우측 상단의 Film Archive 아이콘을 한 번 누르면 유튜브에 시네마 음향이 바로 적용돼요.";
+    return;
+  }
+
+  const env = detectAudioExtEnv();
+  if (env.isChromium && card) {
+    el.hidden = true;
+    card.hidden = false;
+    const dl = $("aYtExtDl");
+    const cp = $("aYtExtCopy");
+    const addr = $("aYtExtAddr");
+    const guide = $("aYtExtGuide");
+    const isStore = /^https?:\/\//i.test(YT_AUDIO_EXT_URL);
+    if (dl) {
+      dl.href = YT_AUDIO_EXT_URL;
+      if (isStore) {
+        dl.removeAttribute("download");
+        dl.target = "_blank";
+        dl.rel = "noopener";
+        dl.textContent = "확장 프로그램 설치하기 ↗";
+      } else {
+        dl.setAttribute("download", "filmic-cinema-audio-ext.zip");
+        dl.removeAttribute("target");
+        dl.textContent = "확장 프로그램 다운로드 (.zip)";
+      }
+    }
+    if (cp) {
+      cp.hidden = isStore;
+      cp.textContent = `${env.extPage} 복사`;
+    }
+    if (addr) addr.textContent = env.extPage;
+    if (guide) guide.hidden = isStore;
+    return;
+  }
+
+  if (card) card.hidden = true;
+  el.hidden = false;
+  el.classList.add("is-info");
+  el.textContent = "유튜브 시네마 음향 프로세싱은 PC 크롬·엣지 확장 프로그램에서 지원해요. 내 파일 재생은 현재 기기에서도 바로 적용됩니다.";
+}
+
+if ($("aYtExtCopy")) {
+  $("aYtExtCopy").onclick = async () => {
+    const { extPage } = detectAudioExtEnv();
+    try {
+      await navigator.clipboard.writeText(extPage);
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = extPage;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (__) {}
+      ta.remove();
+    }
+    toast(`${extPage} 주소를 복사했어요 — 새 탭 주소창에 붙여넣어 주세요`, 2600);
+  };
 }
 
 function triggerCrowdCheer() {
@@ -2391,6 +2457,7 @@ async function runSpeakerTestAll() {
 
 function openAudioDialog() {
   cinemaAudio.ensure();
+  window.postMessage({ tag: "fa-ext-ping" }, "*");
   paintAudioUi();
   $("audioDlg").showModal();
 }
