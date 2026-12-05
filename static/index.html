@@ -26177,7 +26177,7 @@ function film(id) { return FILM_BY_ID[id]; }
   /* 메타스코어 · 로튼토마토는 TMDB 에 없습니다. OMDb 에 IMDb 번호로 물어봅니다.
      한 번 받은 값은 저장해 두고 다시 요청하지 않습니다. */
   APP.crit = {};
-  var CRIT_VER = 4;
+  var CRIT_VER = 5;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
     return (c && c._v === CRIT_VER) ? c : null;
@@ -26198,7 +26198,7 @@ function film(id) { return FILM_BY_ID[id]; }
   APP.critByTmdb = function (tmdbId, imdbId, filmId, hint, onUpdate) {
     var tkeyCache = tmdbId ? ("t" + tmdbId) : "";
     var hit = (filmId && APP.crit[filmId]) || (tkeyCache && APP.crit[tkeyCache]) || null;
-    if (hit && hit._v === CRIT_VER && (hit.rt != null || hit.rtAudience != null || hit._checked)) {
+    if (hit && hit._v === CRIT_VER && hit._checked) {
       if (typeof onUpdate === "function") try { onUpdate(hit, false); } catch (e) {}
       return Promise.resolve(hit);
     }
@@ -26303,29 +26303,39 @@ function film(id) { return FILM_BY_ID[id]; }
         });
       }
 
-      var job = fetch("/api/critics?" + baseQs.join("&") + "&fast=1", { credentials: "same-origin" })
+      function fetchWithTo(url, ms) {
+        var ac = (typeof AbortController === "function") ? new AbortController() : null;
+        var to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, ms) : null;
+        return fetch(url, { credentials: "same-origin", signal: ac ? ac.signal : undefined })
+          .then(function (r) { if (to) clearTimeout(to); return r; })
+          .catch(function (err) { if (to) clearTimeout(to); throw err; });
+      }
+      var job = fetchWithTo("/api/critics?" + baseQs.join("&") + "&fast=1", 3800)
         .then(function (r) { if (!r.ok) throw new Error("server " + r.status); return r.json(); })
         .then(function (d) {
           if (!d || d.error) return fallbackOmdbClient();
-          var fastObj = storeOut(normServerResp(d), !d.rtPending);
-          if (!d.rtPending) {
+          var fastDone = !d.rtPending;
+          var fastComplete = fastDone && (d.complete !== false);
+          var fastObj = storeOut(normServerResp(d), fastComplete);
+          if (fastDone) {
             if (typeof onUpdate === "function") try { onUpdate(fastObj, false); } catch (e) {}
             return fastObj;
           }
-          // 1단계: IMDb · 메타크리틱을 먼저 화면에 즉시 표시!
+          // 1단계: 확보된 IMDb · 메타크리틱을 화면에 즉시 표시!
           if (typeof onUpdate === "function") try { onUpdate(fastObj, true); } catch (e) {}
-          // 2단계: 서버 백그라운드 RT 보강 결과 수령
+          // 2단계: 서버 백그라운드 보강(RT · Meta · IMDb) 결과 수령 (최대 4.5초)
           var rtQs = baseQs.slice();
           if (fastObj.imdbId && !resolvedIid) rtQs.push("imdb_id=" + encodeURIComponent(fastObj.imdbId));
-          return fetch("/api/critics?" + rtQs.join("&") + "&rt_only=1", { credentials: "same-origin" })
+          return fetchWithTo("/api/critics?" + rtQs.join("&") + "&rt_only=1", 4500)
             .then(function (r2) { return r2.ok ? r2.json() : null; })
             .then(function (d2) {
-              var finalObj = (d2 && !d2.error) ? storeOut(normServerResp(d2), true) : storeOut(fastObj, true);
+              var isFull = !!(d2 && !d2.error && d2.complete !== false);
+              var finalObj = (d2 && !d2.error) ? storeOut(normServerResp(d2), isFull) : storeOut(fastObj, false);
               if (typeof onUpdate === "function") try { onUpdate(finalObj, false); } catch (e) {}
               return finalObj;
             })
             .catch(function () {
-              var finalObj = storeOut(fastObj, true);
+              var finalObj = storeOut(fastObj, false);
               if (typeof onUpdate === "function") try { onUpdate(finalObj, false); } catch (e) {}
               return finalObj;
             });
@@ -26346,7 +26356,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var tk = "t" + tmdbId;
     if (_critPrefetched[tk]) return;
     var hit = APP.crit[tk];
-    if (hit && hit._v === CRIT_VER && (hit.rt != null || hit._checked)) return;
+    if (hit && hit._v === CRIT_VER && hit._checked) return;
     _critPrefetched[tk] = 1;
     var omdbKey = (($("omdb") && $("omdb").value) || MY_OMDB_KEY || "").replace(/\s+/g, "");
     var tkey = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
@@ -26414,9 +26424,12 @@ function film(id) { return FILM_BY_ID[id]; }
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (key.length < 20) return Promise.reject(new Error("TMDB 키가 없습니다"));
     var a = auth(key);
-    return detail(tmdbId, a).then(function (d) {
-      return retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2)
-        .then(function (c) {
+    return Promise.all([
+      detail(tmdbId, a),
+      retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2).catch(function () { return { crew: [], cast: [] }; })
+    ]).then(function (pair) {
+      var d = pair[0], c = pair[1] || { crew: [], cast: [] };
+      return (function () {
           var crew = (c.crew || []);
           /* [직무, 이름, 사람 번호] — 여러 직무 중 먼저 있는 것을 씁니다. */
           function row(label, jobs) {
@@ -26462,7 +26475,7 @@ function film(id) { return FILM_BY_ID[id]; }
                    .filter(Boolean),
             cast: (c.cast || []).slice(0, 6).map(function (x) { return [x.name, x.character || "", x.id]; })
           };
-        });
+      })();
     });
   };
 
@@ -31096,7 +31109,7 @@ function film(id) { return FILM_BY_ID[id]; }
         var batch = [], seenT = {};
         Object.keys(mHomeRows || {}).forEach(function (rk) {
           (mHomeRows[rk] || []).slice(0, 8).forEach(function (it) {
-            if (!it || !it.tmdbId || seenT[it.tmdbId] || batch.length >= 24) return;
+            if (!it || !it.tmdbId || seenT[it.tmdbId] || batch.length >= 12) return;
             var hitC = APP.crit["t" + it.tmdbId];
             if (hitC && hitC._v === CRIT_VER && (hitC.rt != null || hitC._checked)) return;
             seenT[it.tmdbId] = 1;
@@ -31137,9 +31150,9 @@ function film(id) { return FILM_BY_ID[id]; }
       }
     };
     setTimeout(function () {
-      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
+      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 6000 });
       else run();
-    }, 2200);
+    }, 5500);
   }
   var mSheetItem = null;
 
@@ -32350,7 +32363,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var cmtSpoilerDraft = null;
       var _cachedCrit = (libFilm && APP.crit[libFilm.id]) || (tid && APP.crit["t" + tid]) || null;
       var curCrit = (_cachedCrit && _cachedCrit._v === CRIT_VER) ? _cachedCrit : null;
-      var critDone = !!(curCrit && (curCrit.rt != null || curCrit.rtAudience != null || curCrit._checked));
+      var critDone = !!(curCrit && curCrit._checked);
       var critRtOnlyPending = false;
       var critRequested = false;
       function loadCritOnce(iid, hintObj) {
@@ -32447,8 +32460,8 @@ function film(id) { return FILM_BY_ID[id]; }
           ratingsParts.push('<span class="md-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
         }
         if (!critDone && tid) {
-          var hasAnyCrit = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null));
-          ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasAnyCrit ? '로튼토마토 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
+          var hasAnyCrit = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null || curCrit.rt != null));
+          ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasAnyCrit ? '추가 평론 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
         }
         var ratingsHtml = ratingsParts.length ? '<div class="md-ratings">' + ratingsParts.join("") + '</div>' : '';
 
@@ -32953,8 +32966,11 @@ function film(id) { return FILM_BY_ID[id]; }
       paint(null);
       if (!wasOpen) triggerOverlayAnim(dv);
       var initIid = (libFilm && libFilm.imdbId) || (libFilm && APP.media[libFilm.id] && APP.media[libFilm.id].imdbId) || null;
-      var initHint = { en: (libFilm && libFilm.en) || "", year: (libFilm && libFilm.year) || item.year || "" };
-      if (initIid) loadCritOnce(initIid, initHint);
+      var initHint = {
+        en: (libFilm && libFilm.en) || (item.rawTmdb && item.rawTmdb.original_title) || item.en || "",
+        year: (libFilm && libFilm.year) || item.year || ""
+      };
+      if (initIid || tid) loadCritOnce(initIid, initHint);
       if (tid && typeof APP.preview === "function") {
         APP.preview(tid).then(function (detail) {
           if (detail) {
@@ -33129,7 +33145,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var curInfo = payload.detail || null;
       var _cachedCrit = (libFilm && APP.crit[libFilm.id]) || (tid && APP.crit["t" + tid]) || null;
       var curCrit = (_cachedCrit && _cachedCrit._v === CRIT_VER) ? _cachedCrit : null;
-      var critDone = !!(curCrit && (curCrit.rt != null || curCrit.rtAudience != null || curCrit._checked));
+      var critDone = !!(curCrit && curCrit._checked);
       var critRtOnlyPending = false;
       var critRequested = false;
       var cmtDraft = null;
