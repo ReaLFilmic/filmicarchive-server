@@ -1576,18 +1576,91 @@ _POSTER_FALLBACK_PATHS = {
     155: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg",   # The Dark Knight (2008)
 }
 _POSTER_PATH_CACHE = {}   # (tmdb_id, lang) -> (ts, poster_path)
-_SHOP_BUNDLE_CACHE = {}   # (aisle, sz) -> (ts, json_bytes)
-_SHOP_BUNDLE_LOCKS = {}   # (aisle, sz) -> threading.Lock
+_SHOP_RESOLVED_ID = {}    # film_id -> (ts, tmdb_id)
+_SHOP_BUNDLE_CACHE = {}   # (diff, aisle, sz) -> (ts, json_bytes)
+_SHOP_BUNDLE_LOCKS = {}   # (diff, aisle, sz) -> threading.Lock
 _SHOP_BUNDLE_META_LOCK = threading.Lock()
-_SHOP_AISLE_IDS = {
-    "sf":     (157336, 27205, 155, 603, 335984, 438631, 329865, 76341, 62, 280, 348, 49047),
-    "horror": (539, 426, 567, 694, 274, 419430, 530385, 493922, 9552, 1091, 805, 15),
-    "kr":     (496243, 11423, 670, 705996, 290098, 491584, 293670, 238, 680, 807, 103, 6977),
-    "auteur": (843, 11104, 1398, 593, 1396, 440298, 25538, 18148, 505192, 758866, 531428, 120467),
-    "drama":  (313369, 244786, 76, 38, 152601, 278, 11216, 37165, 872585, 129, 128, 372058),
+_SHOP_CATALOG_META = {'normal': {'sf': [('interstellar', 157336, 'Interstellar', 2014, 'en'), ('inception', 27205, 'Inception', 2010, 'en'), ('darkknight', 155, 'The Dark Knight', 2008, 'en'), ('matrix', 603, 'The Matrix', 1999, 'en'), ('avatar', 19995, 'Avatar', 2009, 'en'), ('martian', 286217, 'The Martian', 2015, 'en'), ('dune', 438631, 'Dune', 2021, 'en'), ('jurassic', 0, 'Jurassic Park', 1993, 'en'), ('t2', 280, 'Terminator 2: Judgment Day', 1991, 'en'), ('bttf', 0, 'Back to the Future', 1985, 'en'), ('endgame', 299534, 'Avengers: Endgame', 2019, 'en'), ('spiderverse', 0, 'Spider-Man: Into the Spider-Verse', 2018, 'en')], 'horror': [('lotr1', 0, 'The Lord of the Rings: The Fellowship of the Ring', 2001, 'en'), ('hp3', 673, 'Harry Potter and the Prisoner of Azkaban', 2004, 'en'), ('pirates1', 22, 'Pirates of the Caribbean: The Curse of the Black Pearl', 2003, 'en'), ('gladiator', 98, 'Gladiator', 2000, 'en'), ('m1917', 530915, '1917', 2019, 'en'), ('topgun2', 361743, 'Top Gun: Maverick', 2022, 'en'), ('mifallout', 353081, 'Mission: Impossible - Fallout', 2018, 'en'), ('skyfall', 37724, 'Skyfall', 2012, 'en'), ('madmax', 76341, 'Mad Max: Fury Road', 2015, 'en'), ('getout', 419430, 'Get Out', 2017, 'en'), ('quietplace', 0, 'A Quiet Place', 2018, 'en'), ('knivesout', 0, 'Knives Out', 2019, 'en')], 'kr': [('parasite', 496243, 'Parasite', 2019, 'ko'), ('memories', 11423, 'Memories of Murder', 2003, 'ko'), ('oldboy', 670, 'Oldboy', 2003, 'ko'), ('busan', 0, 'Train to Busan', 2016, 'ko'), ('extremejob', 0, 'Extreme Job', 2019, 'ko'), ('veteran', 0, 'Veteran', 2015, 'ko'), ('outlaws', 0, 'The Outlaws', 2017, 'ko'), ('taxidriver_kr', 0, 'A Taxi Driver', 2017, 'ko'), ('seoulspring', 0, '12.12: The Day', 2023, 'ko'), ('exhuma', 0, 'Exhuma', 2024, 'ko'), ('newworld', 0, 'New World', 2013, 'ko'), ('tazza', 0, 'Tazza: The High Rollers', 2006, 'ko')], 'auteur': [('shawshank', 278, 'The Shawshank Redemption', 1994, 'en'), ('forrest', 0, 'Forrest Gump', 1994, 'en'), ('titanic', 597, 'Titanic', 1997, 'en'), ('truman', 37165, 'The Truman Show', 1998, 'en'), ('greenbook', 0, 'Green Book', 2018, 'en'), ('goodwill', 0, 'Good Will Hunting', 1997, 'en'), ('deadpoets', 0, 'Dead Poets Society', 1989, 'en'), ('intern', 0, 'The Intern', 2015, 'en'), ('oppenheimer', 872585, 'Oppenheimer', 2023, 'en'), ('bohemian', 0, 'Bohemian Rhapsody', 2018, 'en'), ('catchme', 0, 'Catch Me If You Can', 2002, 'en'), ('walter', 0, 'The Secret Life of Walter Mitty', 2013, 'en')], 'drama': [('lalaland', 313369, 'La La Land', 2016, 'en'), ('abouttime', 0, 'About Time', 2013, 'en'), ('beginagain', 0, 'Begin Again', 2013, 'en'), ('notebook', 0, 'The Notebook', 2004, 'en'), ('spirited', 129, 'Spirited Away', 2001, 'ja'), ('yourname', 372058, 'Your Name.', 2016, 'ja'), ('howl', 0, "Howl's Moving Castle", 2004, 'ja'), ('totoro', 0, 'My Neighbor Totoro', 1988, 'ja'), ('toystory', 0, 'Toy Story', 1995, 'en'), ('insideout', 150540, 'Inside Out', 2015, 'en'), ('coco', 354912, 'Coco', 2017, 'en'), ('soul', 508442, 'Soul', 2020, 'en')]}, 'hard': {'sf': [('br2049', 335984, 'Blade Runner 2049', 2017, 'en'), ('bladerunner', 0, 'Blade Runner', 1982, 'en'), ('arrival', 329865, 'Arrival', 2016, 'en'), ('2001', 62, '2001: A Space Odyssey', 1968, 'en'), ('alien', 348, 'Alien', 1979, 'en'), ('gravity', 49047, 'Gravity', 2013, 'en'), ('childrenofmen', 0, 'Children of Men', 2006, 'en'), ('exmachina', 0, 'Ex Machina', 2014, 'en'), ('district9', 0, 'District 9', 2009, 'en'), ('minority', 180, 'Minority Report', 2002, 'en'), ('dunkirk', 374720, 'Dunkirk', 2017, 'en'), ('eeaao', 0, 'Everything Everywhere All at Once', 2022, 'en')], 'horror': [('psycho', 539, 'Psycho', 1960, 'en'), ('shining', 694, 'The Shining', 1980, 'en'), ('lambs', 274, 'The Silence of the Lambs', 1991, 'en'), ('midsommar', 530385, 'Midsommar', 2019, 'en'), ('hereditary', 493922, 'Hereditary', 2018, 'en'), ('exorcist', 9552, 'The Exorcist', 1973, 'en'), ('thing', 1091, 'The Thing', 1982, 'en'), ('sixthsense', 0, 'The Sixth Sense', 1999, 'en'), ('shutter', 0, 'Shutter Island', 2010, 'en'), ('blackswan', 0, 'Black Swan', 2010, 'en'), ('nightcrawler', 0, 'Nightcrawler', 2014, 'en'), ('gonegirl', 0, 'Gone Girl', 2014, 'en')], 'kr': [('decision', 705996, 'Decision to Leave', 2022, 'ko'), ('handmaiden', 290098, 'The Handmaiden', 2016, 'ko'), ('wailing', 293670, 'The Wailing', 2016, 'ko'), ('chaser', 0, 'The Chaser', 2008, 'ko'), ('mother_kr', 0, 'Mother', 2009, 'ko'), ('godfather', 238, 'The Godfather', 1972, 'en'), ('godfather2', 0, 'The Godfather Part II', 1974, 'en'), ('goodfellas', 0, 'GoodFellas', 1990, 'en'), ('pulpfiction', 680, 'Pulp Fiction', 1994, 'en'), ('se7en', 807, 'Se7en', 1995, 'en'), ('taxidriver', 103, 'Taxi Driver', 1976, 'en'), ('nocountry', 6977, 'No Country for Old Men', 2007, 'en')], 'auteur': [('whiplash', 244786, 'Whiplash', 2014, 'en'), ('fightclub', 0, 'Fight Club', 1999, 'en'), ('socialnet', 0, 'The Social Network', 2010, 'en'), ('zodiac', 0, 'Zodiac', 2007, 'en'), ('twbb', 0, 'There Will Be Blood', 2007, 'en'), ('birdman', 0, 'Birdman', 2014, 'en'), ('gbh', 120467, 'Grand Budapest Hotel', 2014, 'en'), ('paradiso', 11216, 'Cinema Paradiso', 1988, 'it'), ('lifeisb', 0, 'Life Is Beautiful', 1997, 'it'), ('amelie', 0, 'Amélie', 2001, 'fr'), ('schindler', 0, "Schindler's List", 1993, 'en'), ('panslab', 0, "Pan's Labyrinth", 2006, 'es')], 'drama': [('beforesunrise', 76, 'Before Sunrise', 1995, 'en'), ('eternal', 38, 'Eternal Sunshine of the Spotless Mind', 2004, 'en'), ('her', 152601, 'Her', 2013, 'en'), ('summer500', 0, '(500) Days of Summer', 2009, 'en'), ('brokeback', 0, 'Brokeback Mountain', 2005, 'en'), ('carol', 0, 'Carol', 2015, 'en'), ('cmbyn', 0, 'Call Me by Your Name', 2017, 'en'), ('moonlight', 0, 'Moonlight', 2016, 'en'), ('mononoke', 128, 'Princess Mononoke', 1997, 'ja'), ('akira', 0, 'Akira', 1988, 'ja'), ('gits', 0, 'Ghost in the Shell', 1995, 'ja'), ('perfectblue', 0, 'Perfect Blue', 1997, 'ja')]}, 'cinephile': {'sf': [('stalker', 1398, 'Stalker', 1979, 'ru'), ('solaris', 593, 'Solaris', 1972, 'ru'), ('clockwork', 0, 'A Clockwork Orange', 1971, 'en'), ('brazil', 0, 'Brazil', 1985, 'en'), ('monkeys12', 0, 'Twelve Monkeys', 1995, 'en'), ('strangelove', 0, 'Dr. Strangelove', 1964, 'en'), ('metropolis', 0, 'Metropolis', 1927, 'de'), ('lajetee', 0, 'La Jetée', 1962, 'fr'), ('undertheskin', 0, 'Under the Skin', 2013, 'en'), ('melancholia', 0, 'Melancholia', 2011, 'en'), ('holymotors', 0, 'Holy Motors', 2012, 'fr'), ('videodrome', 0, 'Videodrome', 1983, 'en')], 'horror': [('vertigo', 426, 'Vertigo', 1958, 'en'), ('rearwindow', 567, 'Rear Window', 1954, 'en'), ('rosemary', 805, "Rosemary's Baby", 1968, 'en'), ('kane', 15, 'Citizen Kane', 1941, 'en'), ('mulholland', 0, 'Mulholland Drive', 2001, 'en'), ('bluevelvet', 0, 'Blue Velvet', 1986, 'en'), ('suspiria77', 0, 'Suspiria', 1977, 'it'), ('eyeswithout', 0, 'Eyes Without a Face', 1960, 'fr'), ('dontlooknow', 0, "Don't Look Now", 1973, 'en'), ('repulsion', 0, 'Repulsion', 1965, 'en'), ('funnygames', 0, 'Funny Games', 1997, 'de'), ('m1931', 832, 'M', 1931, 'de')], 'kr': [('burning', 491584, 'Burning', 2018, 'ko'), ('oasis', 0, 'Oasis', 2002, 'ko'), ('peppermint', 0, 'Peppermint Candy', 1999, 'ko'), ('poetry', 0, 'Poetry', 2010, 'ko'), ('springgoes', 0, 'One Fine Spring Day', 2001, 'ko'), ('augxmas', 0, 'Christmas in August', 1998, 'ko'), ('housemaid60', 0, 'The Housemaid', 1960, 'ko'), ('savegreen', 0, 'Save the Green Planet!', 2003, 'ko'), ('sympathy', 0, 'Sympathy for Mr. Vengeance', 2002, 'ko'), ('bittersweet', 0, 'A Bittersweet Life', 2005, 'ko'), ('thirdman', 0, 'The Third Man', 1949, 'en'), ('samourai', 0, 'Le Samouraï', 1967, 'fr')], 'auteur': [('mirror', 1396, 'Mirror', 1975, 'ru'), ('sacrifice', 0, 'The Sacrifice', 1986, 'sv'), ('nostalghia', 0, 'Nostalghia', 1983, 'it'), ('coldwar', 440298, 'Cold War', 2018, 'pl'), ('ida', 0, 'Ida', 2013, 'pl'), ('persona', 0, 'Persona', 1966, 'sv'), ('seventhseal', 0, 'The Seventh Seal', 1957, 'sv'), ('eighthalf', 0, '8½', 1963, 'it'), ('dolcevita', 0, 'La Dolce Vita', 1960, 'it'), ('blows400', 0, 'The 400 Blows', 1959, 'fr'), ('breathless', 0, 'Breathless', 1960, 'fr'), ('paristexas', 0, 'Paris, Texas', 1984, 'en')], 'drama': [('itmfl', 843, 'In the Mood for Love', 2000, 'cn'), ('chungking', 11104, 'Chungking Express', 1994, 'cn'), ('happytog', 0, 'Happy Together', 1997, 'cn'), ('yiyi', 25538, 'Yi Yi', 2000, 'zh'), ('brighter', 0, 'A Brighter Summer Day', 1991, 'zh'), ('tokyostory', 18148, 'Tokyo Story', 1953, 'ja'), ('sevensamurai', 0, 'Seven Samurai', 1954, 'ja'), ('shoplifters', 505192, 'Shoplifters', 2018, 'ja'), ('drivemycar', 758866, 'Drive My Car', 2021, 'ja'), ('portrait', 531428, 'Portrait of a Lady on Fire', 2019, 'fr'), ('aftersun', 0, 'Aftersun', 2022, 'en'), ('pastlives', 0, 'Past Lives', 2023, 'en')]}}
+_SHOP_FILM_LOOKUP = {
+    item[0]: item
+    for dmap in _SHOP_CATALOG_META.values()
+    for items in dmap.values()
+    for item in items
 }
-_SHOP_TMDB_IDS = tuple(tid for ids in _SHOP_AISLE_IDS.values() for tid in ids)
 _ALLOWED_POSTER_SZ = ("w185", "w342", "w500", "w780")
+
+
+def _resolve_shop_tmdb_id(film_id, tmdb_id, en_title, year, orig_lang=""):
+    """사전 검증 ID가 없으면 TMDB 영문 원제 + 개봉 연도로 정확한 TMDB ID를 찾아 캐시합니다."""
+    if tmdb_id and tmdb_id > 0:
+        return tmdb_id
+    now = _now()
+    hit = _SHOP_RESOLVED_ID.get(film_id)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return hit[1]
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    if not key or not en_title:
+        return 0
+    headers = {"User-Agent": _YT_UA}
+    base_params = {"query": en_title, "language": "en-US", "include_adult": "false"}
+    if len(key) > 80 or key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        base_params["api_key"] = key
+
+    def _pick(results):
+        if not results:
+            return 0
+        want_en = re.sub(r"[^a-z0-9]+", "", en_title.lower())
+        best_id, best_sc = 0, -1
+        for r in results[:10]:
+            rid = int(r.get("id") or 0)
+            if not rid:
+                continue
+            ry = 0
+            rd = str(r.get("release_date") or "")
+            if len(rd) >= 4 and rd[:4].isdigit():
+                ry = int(rd[:4])
+            sc = 0
+            if ry == year:
+                sc += 60
+            elif ry and abs(ry - year) == 1:
+                sc += 35
+            elif ry and abs(ry - year) <= 2:
+                sc += 15
+            t1 = re.sub(r"[^a-z0-9]+", "", str(r.get("title") or "").lower())
+            t2 = re.sub(r"[^a-z0-9]+", "", str(r.get("original_title") or "").lower())
+            if want_en and (t1 == want_en or t2 == want_en):
+                sc += 40
+            elif want_en and (want_en in t1 or want_en in t2):
+                sc += 15
+            if orig_lang and str(r.get("original_language") or "") == orig_lang:
+                sc += 15
+            if r.get("poster_path"):
+                sc += 10
+            sc += min(10, float(r.get("popularity") or 0) * 0.2)
+            if sc > best_sc:
+                best_sc = sc
+                best_id = rid
+        return best_id
+
+    found_id = 0
+    for with_yr in (True, False):
+        params = dict(base_params)
+        if with_yr and year:
+            params["primary_release_year"] = str(year)
+        try:
+            r = _YT_SESSION.get("https://api.themoviedb.org/3/search/movie", params=params, headers=headers, timeout=4.0)
+            if r.ok:
+                found_id = _pick((r.json() or {}).get("results") or [])
+                if found_id:
+                    break
+        except Exception:
+            continue
+
+    if found_id:
+        _SHOP_RESOLVED_ID[film_id] = (now, found_id)
+    return found_id
 
 
 def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
@@ -1631,7 +1704,7 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
         if not poster_path:
             poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
         if poster_path and poster_path.startswith("/"):
-            if len(_POSTER_PATH_CACHE) >= 600:
+            if len(_POSTER_PATH_CACHE) >= 800:
                 oldest_p = min(_POSTER_PATH_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _POSTER_PATH_CACHE.pop(oldest_p, None)
             _POSTER_PATH_CACHE[pkey] = (now, poster_path)
@@ -1660,20 +1733,23 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
     if not img_bytes:
         return None, ""
 
-    if len(_POSTER_CACHE) >= 420:
+    if len(_POSTER_CACHE) >= 600:
         oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
         _POSTER_CACHE.pop(oldest, None)
     _POSTER_CACHE[ckey] = (now, img_bytes, mime)
     return img_bytes, mime
 
 
-def _build_shop_poster_bundle(want_sz="w342", aisle="all"):
-    """3D 블루레이 가게 구역별(12편) 또는 전체(60편) 포스터를 병렬 프리페치해 JSON 번들로 캐시합니다."""
+def _build_shop_poster_bundle(diff="normal", want_sz="w185", aisle="all"):
+    """3D 블루레이 가게 난이도별·구역별(12편) 포스터를 병렬 프리페치해 JSON 번들로 캐시합니다."""
+    if diff not in _SHOP_CATALOG_META:
+        diff = "normal"
     if want_sz not in ("w185", "w342"):
-        want_sz = "w342"
-    if aisle not in _SHOP_AISLE_IDS:
+        want_sz = "w185"
+    dmap = _SHOP_CATALOG_META[diff]
+    if aisle not in dmap:
         aisle = "all"
-    bkey = (aisle, want_sz)
+    bkey = (diff, aisle, want_sz)
     now = _now()
     hit = _SHOP_BUNDLE_CACHE.get(bkey)
     if hit and now - hit[0] < _POSTER_TTL:
@@ -1689,24 +1765,28 @@ def _build_shop_poster_bundle(want_sz="w342", aisle="all"):
             return hit[1]
 
         import base64
-        ids = _SHOP_AISLE_IDS[aisle] if aisle in _SHOP_AISLE_IDS else _SHOP_TMDB_IDS
+        items = dmap[aisle] if aisle in dmap else [it for lst in dmap.values() for it in lst]
         posters = {}
 
-        def _one(tid):
-            data, mime = _fetch_poster_bytes(tid, "ko-KR", want_sz)
+        def _one(it):
+            fid, tid, en_t, yr, lg = it
+            rtid = _resolve_shop_tmdb_id(fid, tid, en_t, yr, lg)
+            if not rtid:
+                return fid, ""
+            data, mime = _fetch_poster_bytes(rtid, "ko-KR", want_sz)
             if data:
                 b64 = base64.b64encode(data).decode("ascii")
-                return str(tid), f"data:{mime};base64,{b64}"
-            return str(tid), ""
+                return fid, f"data:{mime};base64,{b64}"
+            return fid, ""
 
-        workers = 8 if aisle in _SHOP_AISLE_IDS else 10
+        workers = 8 if aisle in dmap else 10
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            for tid_s, uri in pool.map(_one, ids):
+            for fid, uri in pool.map(_one, items):
                 if uri:
-                    posters[tid_s] = uri
+                    posters[fid] = uri
 
-        payload = json.dumps({"aisle": aisle, "sz": want_sz, "posters": posters}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        min_ok = max(8, int(len(ids) * 0.65))
+        payload = json.dumps({"diff": diff, "aisle": aisle, "sz": want_sz, "posters": posters}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        min_ok = max(8, int(len(items) * 0.65))
         if len(posters) >= min_ok:
             _SHOP_BUNDLE_CACHE[bkey] = (_now(), payload)
         return payload
@@ -1715,34 +1795,37 @@ def _build_shop_poster_bundle(want_sz="w342", aisle="all"):
 _SHOP_PREWARM_RUNNING = set()
 
 
-def _prewarm_shop_bundle_async(want_sz="w185"):
-    """단일 백그라운드 스레드에서 5개 구역을 순차적으로 워밍업해 TMDB 레이트 제한/풀 고갈을 방지합니다."""
+def _prewarm_shop_bundle_async(diff="normal", want_sz="w185"):
+    """단일 백그라운드 스레드에서 지정 난이도 5개 구역을 순차 예열합니다."""
+    if diff not in _SHOP_CATALOG_META:
+        diff = "normal"
     if want_sz not in ("w185", "w342"):
         want_sz = "w185"
-    if want_sz in _SHOP_PREWARM_RUNNING:
+    pkey = (diff, want_sz)
+    if pkey in _SHOP_PREWARM_RUNNING:
         return
+    dmap = _SHOP_CATALOG_META[diff]
     need_any = any(
-        not (_SHOP_BUNDLE_CACHE.get((a, want_sz)) and _now() - _SHOP_BUNDLE_CACHE[(a, want_sz)][0] < _POSTER_TTL)
-        for a in _SHOP_AISLE_IDS
+        not (_SHOP_BUNDLE_CACHE.get((diff, a, want_sz)) and _now() - _SHOP_BUNDLE_CACHE[(diff, a, want_sz)][0] < _POSTER_TTL)
+        for a in dmap
     )
     if not need_any:
         return
-    _SHOP_PREWARM_RUNNING.add(want_sz)
+    _SHOP_PREWARM_RUNNING.add(pkey)
 
     def _job():
         try:
-            for aisle in _SHOP_AISLE_IDS:
-                _build_shop_poster_bundle(want_sz, aisle)
+            for aisle in dmap:
+                _build_shop_poster_bundle(diff, want_sz, aisle)
         finally:
-            _SHOP_PREWARM_RUNNING.discard(want_sz)
+            _SHOP_PREWARM_RUNNING.discard(pkey)
 
     threading.Thread(target=_job, daemon=True).start()
 
 
-# 서버 기동 직후 백그라운드에서 3D 블루레이 가게 w185 포스터 캐시를 미리 준비합니다.
 def _boot_prewarm_shop():
     time.sleep(2.5)
-    _prewarm_shop_bundle_async("w185")
+    _prewarm_shop_bundle_async("normal", "w185")
 
 
 threading.Thread(target=_boot_prewarm_shop, daemon=True).start()
@@ -1750,26 +1833,52 @@ threading.Thread(target=_boot_prewarm_shop, daemon=True).start()
 
 @bp.route("/api/watch/shop-prewarm", methods=["GET"])
 def watch_shop_prewarm():
-    """영화 게임 탭 진입 시 3D 블루레이 가게 포스터 캐시를 미리 예열합니다."""
-    _prewarm_shop_bundle_async("w185")
+    """영화 게임 탭 진입/난이도 선택 시 해당 난이도의 60편 포스터를 미리 예열합니다."""
+    diff = request.args.get("diff", "normal").strip()
+    if diff not in _SHOP_CATALOG_META:
+        diff = "normal"
+    _prewarm_shop_bundle_async(diff, "w185")
+    dmap = _SHOP_CATALOG_META[diff]
     ready = sum(
-        1 for a in _SHOP_AISLE_IDS
-        if _SHOP_BUNDLE_CACHE.get((a, "w185")) and _now() - _SHOP_BUNDLE_CACHE[(a, "w185")][0] < _POSTER_TTL
+        1 for a in dmap
+        if _SHOP_BUNDLE_CACHE.get((diff, a, "w185")) and _now() - _SHOP_BUNDLE_CACHE[(diff, a, "w185")][0] < _POSTER_TTL
     )
-    return jsonify({"ok": True, "ready": ready, "total": len(_SHOP_AISLE_IDS)})
+    return jsonify({"ok": True, "diff": diff, "ready": ready, "total": len(dmap)})
 
 
 @bp.route("/api/watch/shop-posters", methods=["GET"])
 def watch_shop_posters():
-    """3D 블루레이 가게 구역별(12편) / 전체(60편) 포스터 고속 번들."""
+    """3D 블루레이 가게 난이도별·구역별(12편) 포스터 고속 번들."""
+    diff = request.args.get("diff", "normal").strip()
+    if diff not in _SHOP_CATALOG_META:
+        diff = "normal"
     sz = request.args.get("sz", "w185").strip()
     if sz not in ("w185", "w342"):
         sz = "w185"
     aisle = request.args.get("aisle", "all").strip()
-    if aisle not in _SHOP_AISLE_IDS:
+    if aisle not in _SHOP_CATALOG_META[diff]:
         aisle = "all"
-    payload = _build_shop_poster_bundle(sz, aisle)
+    payload = _build_shop_poster_bundle(diff, sz, aisle)
     return Response(payload, mimetype="application/json", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@bp.route("/api/watch/shop-poster/<film_id>", methods=["GET"])
+def watch_shop_poster_one(film_id):
+    """3D 블루레이 가게 개별 포스터 폴백 프록시 (film_id 기반)."""
+    it = _SHOP_FILM_LOOKUP.get(film_id)
+    if not it:
+        return "not found", 404
+    fid, tid, en_t, yr, lg = it
+    sz = request.args.get("sz", "w185").strip()
+    if sz not in _ALLOWED_POSTER_SZ:
+        sz = "w185"
+    rtid = _resolve_shop_tmdb_id(fid, tid, en_t, yr, lg)
+    if not rtid:
+        return "not found", 404
+    img_bytes, mime = _fetch_poster_bytes(rtid, "ko-KR", sz)
+    if not img_bytes:
+        return "not found", 404
+    return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @bp.route("/api/watch/poster/<int:tmdb_id>", methods=["GET"])
@@ -2668,7 +2777,10 @@ def room_page(code):
 
 @bp.route("/shop3d")
 def shop3d_page():
-    _prewarm_shop_bundle_async("w185")
+    diff = request.args.get("diff", "normal").strip()
+    if diff not in _SHOP_CATALOG_META:
+        diff = "normal"
+    _prewarm_shop_bundle_async(diff, "w185")
     resp = current_app.send_static_file("watchroom/shop3d.html")
     resp.headers["Cache-Control"] = "no-cache"
     return resp

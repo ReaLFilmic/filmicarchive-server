@@ -2753,18 +2753,30 @@ function setUiLocked(locked) {
     $("btnUiUnlock").hidden = !S.uiLocked;
     $("btnUiUnlock").classList.remove("peek");
   }
+  const isTouchUi = document.body.classList.contains("is-touch");
   if (S.uiLocked) {
     closeLightPop();
+    closeCcPop();
     document.body.classList.remove("mob-chat-open");
     if ($("btnMobChat")) { $("btnMobChat").classList.remove("on"); $("btnMobChat").setAttribute("aria-pressed", "false"); }
     clearTimeout(idleT);
-    if (document.activeElement === $("chatIn")) $("chatIn").blur();
-    if ($("btnUiUnlock")) {
-      $("btnUiUnlock").classList.add("peek");
-      clearTimeout(unlockPeekT);
-      unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 3200);
+    if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
+    if (isTouchUi) {
+      if ($("btnUiUnlock")) {
+        $("btnUiUnlock").hidden = false;
+        $("btnUiUnlock").classList.add("peek");
+        clearTimeout(unlockPeekT);
+        unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 3200);
+      }
+      toast("화면 잠금 켜짐 — 화면을 탭한 뒤 우상단 '잠금 해제'를 누르세요", 2600);
+    } else {
+      // PC에서는 잠금 시 버튼·토스트 등 아무것도 표시하지 않음 (L 또는 ESC로 즉시 해제)
+      if ($("btnUiUnlock")) {
+        $("btnUiUnlock").hidden = true;
+        $("btnUiUnlock").classList.remove("peek");
+      }
+      if ($("toast")) $("toast").classList.remove("on");
     }
-    toast("화면 잠금 켜짐 — 화면을 탭한 뒤 우상단 '잠금 해제'를 누르세요", 2600);
   } else {
     clearTimeout(unlockPeekT);
     wake();
@@ -2772,7 +2784,7 @@ function setUiLocked(locked) {
   }
 }
 function peekUnlockBtn() {
-  if (!S.uiLocked || !$("btnUiUnlock")) return;
+  if (!S.uiLocked || !document.body.classList.contains("is-touch") || !$("btnUiUnlock")) return;
   $("btnUiUnlock").classList.add("peek");
   clearTimeout(unlockPeekT);
   unlockPeekT = setTimeout(() => $("btnUiUnlock") && $("btnUiUnlock").classList.remove("peek"), 4000);

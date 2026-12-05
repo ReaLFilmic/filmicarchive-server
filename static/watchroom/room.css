@@ -1671,3 +1671,26 @@ body.joy-active #mobActs{
 
 /* 전체화면 시네마 모드에서는 상단 제목 최소화 + 더 넓은 시야 */
 body.is-fullscreen #hint{display:none !important}
+
+
+/* ══ PC 온라인 상영관 화면 잠금 시 화면 위 UI 100% 완전 소거 (L 또는 ESC로 해제) ══ */
+body.ui-locked:not(.is-touch) #btnUiUnlock,
+body.ui-locked:not(.is-touch) #toast,
+body.ui-locked:not(.is-touch) #floats,
+body.ui-locked:not(.is-touch) #curtainCue,
+body.ui-locked:not(.is-touch) #roomBar,
+body.ui-locked:not(.is-touch) #player,
+body.ui-locked:not(.is-touch) #chat,
+body.ui-locked:not(.is-touch) #hint,
+body.ui-locked:not(.is-touch) #voiceBar,
+body.ui-locked:not(.is-touch) #btnStand,
+body.ui-locked:not(.is-touch) #joy,
+body.ui-locked:not(.is-touch) #mobActs,
+body.ui-locked:not(.is-touch) #presNotes,
+body.ui-locked:not(.is-touch) #lightPop,
+body.ui-locked:not(.is-touch) #ccPop,
+body.ui-locked:not(.is-touch) #schedBar{
+  opacity:0 !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}

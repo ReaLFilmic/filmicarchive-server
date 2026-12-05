@@ -2118,14 +2118,14 @@ window.addEventListener("message", function (e) {
       <h1>3D 블루레이 가게</h1>
       <p class="sub">매장 안을 직접 걸어 다니며 손님의 취향 요청에 맞는 블루레이를 진열대에서 꺼내 건네주는 3D 인터랙티브 게임입니다.</p>
     </div>
-    <span class="sh-badge"><span class="sh-dot"></span>60 TITLES · 5 AISLES</span>
+    <span class="sh-badge"><span class="sh-dot"></span>180 TITLES · 60 × 3 DIFFICULTIES</span>
   </div>
 
   <section class="hero">
     <div>
       <div class="hero-kicker">3D INTERACTIVE BLU-RAY BOUTIQUE</div>
       <h2>손님이 문을 열고 들어옵니다.<br>진열대에서 딱 맞는 블루레이를 꺼내주세요.</h2>
-      <p>월넛 진열대와 대리석 카운터, 60편의 실사 블루레이 케이스로 채워진 3D 매장에서 감독·장르·시대·영화제 단서를 듣고 정확한 작품을 찾아 전달하세요.</p>
+      <p>보통·어려움·시네필 난이도마다 60편씩, 총 180편의 서로 다른 블루레이가 5개 구역 진열대에 채워집니다. 손님의 요청을 듣고 정확한 작품을 꺼내 건네주세요.</p>
       <div class="spec-chips">
         <span class="spec-chip">PC · WASD &amp; 더블클릭 FPS 시점</span>
         <span class="spec-chip">모바일 · 조이스틱 &amp; 터치 회전</span>
@@ -2153,8 +2153,8 @@ window.addEventListener("message", function (e) {
     </div>
   </section>
 
-  <h3 class="sec-title">5개 테마 진열대 · 60편 큐레이션</h3>
-  <div class="aisle-grid">
+  <h3 class="sec-title" id="aisleHeading">보통 난이도 · 5개 테마 진열대 (전용 60편)</h3>
+  <div class="aisle-grid" id="aisleGrid">
     <div class="acard"><div class="num">AISLE 01 · 12편</div><b>SF · 스릴러</b><p>인터스텔라, 인셉션, 듄, 컨택트, 매트릭스, 2001 스페이스 오디세이, 에이리언 등</p></div>
     <div class="acard"><div class="num">AISLE 02 · 12편</div><b>클래식 · 호러</b><p>싸이코, 현기증, 이창, 샤이닝, 양들의 침묵, 겟 아웃, 미드소마, 시민 케인 등</p></div>
     <div class="acard"><div class="num">AISLE 03 · 12편</div><b>한국 · 범죄</b><p>기생충, 살인의 추억, 올드보이, 헤어질 결심, 버닝, 곡성, 대부, 택시 드라이버 등</p></div>
@@ -2171,9 +2171,39 @@ window.addEventListener("message", function (e) {
 <script>
 (function(){
   var DIFF = {
-    normal:    { label:"보통",   cnt:6,  note:"75초 여유 시간 · 무료 힌트 · 호버 시 감독/연도 표시 · 손님 6명" },
-    hard:      { label:"어려움", cnt:8,  note:"48초 제한 · 힌트 ₩3,000 차감 · 2회 오답 퇴장 · 보상 1.4배 · 손님 8명" },
-    cinephile: { label:"시네필", cnt:10, note:"34초 제한 · 힌트 금지 · 단서 숨김 · 1회 오답 즉시 퇴장 · 보상 2.0배 · 손님 10명" }
+    normal: {
+      label:"보통", cnt:6,
+      note:"대중 명작·흥행작 60편 · 75초 여유 · 무료 힌트 · 호버 시 감독/연도 표시 · 손님 6명",
+      aisles: [
+        ["SF · 블록버스터", "인터스텔라, 인셉션, 다크 나이트, 매트릭스, 아바타, 듄, 쥬라기 공원, 백 투 더 퓨처 등"],
+        ["액션 · 판타지", "반지의 제왕, 해리 포터, 글래디에이터, 1917, 탑건: 매버릭, 매드맥스, 겟 아웃 등"],
+        ["한국 흥행 · 범죄", "기생충, 살인의 추억, 올드보이, 부산행, 극한직업, 베테랑, 서울의 봄, 파묘, 신세계 등"],
+        ["현대 명작 · 드라마", "쇼생크 탈출, 포레스트 검프, 타이타닉, 트루먼 쇼, 그린 북, 오펜하이머, 보헤미안 랩소디 등"],
+        ["로맨스 · 음악 · 애니", "라라랜드, 어바웃 타임, 비긴 어게인, 센과 치히로, 너의 이름은., 토이 스토리, 코코, 소울 등"]
+      ]
+    },
+    hard: {
+      label:"어려움", cnt:8,
+      note:"비평 걸작·누아르·SF 60편(보통과 0편 중복) · 48초 · 유료 힌트 · 2회 오답 퇴장 · 1.4배",
+      aisles: [
+        ["SF · 디스토피아", "블레이드 러너(1982/2049), 컨택트, 2001 스페이스 오디세이, 에이리언, 칠드런 오브 멘, 엑스 마키나 등"],
+        ["서스펜스 · 호러", "싸이코, 샤이닝, 양들의 침묵, 미드소마, 유전, 엑소시스트, 괴물(1982), 블랙 스완, 나를 찾아줘 등"],
+        ["한국 누아르 · 범죄", "헤어질 결심, 아가씨, 곡성, 추격자, 마더, 대부 1·2, 좋은 친구들, 펄프 픽션, 세븐, 택시 드라이버 등"],
+        ["거장 · 비평 걸작", "위플래쉬, 파이트 클럽, 조디악, 데어 윌 비 블러드, 버드맨, 그랜드 부다페스트 호텔, 시네마 천국 등"],
+        ["감성 · 재패니메이션", "비포 선라이즈, 이터널 선샤인, 그녀, 캐롤, 문라이트, 모노노케 히메, 아키라, 공각기동대, 퍼펙트 블루 등"]
+      ]
+    },
+    cinephile: {
+      label:"시네필", cnt:10,
+      note:"거장·고전·슬로우시네마 60편(완전 독립) · 34초 · 힌트 금지 · 1회 오답 퇴장 · 2.0배",
+      aisles: [
+        ["모더니즘 SF · 컬트", "스토커, 솔라리스, 시계태엽 오렌지, 브라질, 닥터 스트레인지러브, 메트로폴리스, 라 제테, 홀리 모터스 등"],
+        ["고전 서스펜스 · 린치", "현기증, 이창, 로즈메리의 아기, 시민 케인, 멀홀랜드 드라이브, 블루 벨벳, 서스페리아, 퍼니 게임, M 등"],
+        ["한국 작가 · 누아르", "버닝, 오아시스, 박하사탕, 시, 봄날은 간다, 8월의 크리스마스, 하녀(1960), 제3의 사나이, 한밤의 암살자 등"],
+        ["슬로우 시네마 · 유럽", "거울, 희생, 노스탤지아, 콜드 워, 이다, 페르소나, 제7의 봉인, 8과 1/2, 400번의 구타, 파리 텍사스 등"],
+        ["아시아 거장 · 아트", "화양연화, 중경삼림, 해피 투게더, 하나 그리고 둘, 동경 이야기, 7인의 사무라이, 어느 가족, 애프터썬 등"]
+      ]
+    }
   };
   var cur = "normal";
   function pick(k){
@@ -2183,6 +2213,15 @@ window.addEventListener("message", function (e) {
     });
     document.getElementById("dnote").textContent = DIFF[cur].note;
     document.getElementById("btnDaily").textContent = "일일 영업 시작 (" + DIFF[cur].label + " · " + DIFF[cur].cnt + "명) →";
+    var hd = document.getElementById("aisleHeading");
+    if (hd) hd.textContent = DIFF[cur].label + " 난이도 · 5개 테마 진열대 (전용 60편)";
+    var gr = document.getElementById("aisleGrid");
+    if (gr) {
+      gr.innerHTML = DIFF[cur].aisles.map(function(a, idx){
+        return '<div class="acard"><div class="num">AISLE 0' + (idx+1) + ' · 12편</div><b>' + a[0] + '</b><p>' + a[1] + '</p></div>';
+      }).join("");
+    }
+    try { fetch("/api/watch/shop-prewarm?diff=" + encodeURIComponent(cur)).catch(function(){}); } catch (e) {}
   }
   function launch(mode){
     var url = "/shop3d?diff=" + encodeURIComponent(cur) + "&mode=" + encodeURIComponent(mode) + "&autostart=1";
@@ -2194,7 +2233,6 @@ window.addEventListener("message", function (e) {
   document.getElementById("btnDaily").addEventListener("click", function(){ launch("daily"); });
   document.getElementById("btnEndless").addEventListener("click", function(){ launch("endless"); });
   pick("normal");
-  try { fetch("/api/watch/shop-prewarm").catch(function(){}); } catch (e) {}
 })();
 <\/script>
 </body>
@@ -5529,6 +5567,8 @@ function canEmbed() {
   } catch (e) { return location.protocol === "http:" || location.protocol === "https:"; }
 }
 
+var __sleeveHydrating = {};
+var __sleeveHydrated = {};
 function trailerHTML(f, cls) {
   var md = MED(f);
   var tag = (cls === "trailer") ? "tt" : "trailer-tag";
@@ -5537,8 +5577,8 @@ function trailerHTML(f, cls) {
     var embed = canEmbed();
     return '<div class="' + cls + ' tw" data-key="' + md.trailer + '" data-embed="' + embed + '" ' +
       'role="button" tabindex="0" aria-label="' + f.ko + ' 예고편" style="background:#000">' +
-      (thumb ? '<img src="' + thumb + '" alt="" style="position:absolute;inset:0;' +
-               'width:100%;height:100%;object-fit:cover;opacity:.5">' : "") +
+      (thumb ? '<img src="' + thumb + '" alt="" decoding="async" referrerpolicy="no-referrer" style="position:absolute;inset:0;' +
+               'width:100%;height:100%;object-fit:cover;opacity:.58">' : "") +
       '<span class="play"></span>' +
       '<span class="' + tag + '">' +
         (embed ? "눌러서 재생" : "눌러서 유튜브에서 보기") + "</span>" +
@@ -5547,22 +5587,25 @@ function trailerHTML(f, cls) {
       (embed ? "" : '<span class="whyout">파일을 직접 열면 유튜브가 재생을 막습니다</span>') +
       "</div>";
   }
+  var loading = !!__sleeveHydrating[f.id];
   return '<div class="' + cls + '" role="button" tabindex="0" aria-label="예고편 자리">' +
     '<span class="glow" style="background:radial-gradient(circle at 50% 50%,' +
-      f.fg + '55,' + f.bg + ' 70%)"></span><span class="play"></span>' +
-    '<span class="' + (cls === "trailer" ? "tt" : "trailer-tag") + '">' +
-    (md ? "예고편 없음" : "예고편 자리 — 위에서 TMDB 를 연결하세요") + '</span></div>';
+      (f.fg || "#444") + '55,' + (f.bg || "#151518") + ' 70%)"></span><span class="play"></span>' +
+    '<span class="' + tag + '">' +
+    (loading ? "예고편 불러오는 중…" : (md ? "등록된 예고편 없음" : "예고편 불러오는 중…")) + '</span></div>';
 }
 function stillsHTML(f, n) {
   var md = MED(f);
   if (md && md.stills && md.stills.length) {
     return md.stills.slice(0, n).map(function (u) {
       return '<div data-zoom="' + u + '" role="button" tabindex="0" aria-label="스틸컷 확대" ' +
-             'style="background-image:url(' + u + ');background-size:cover;' +
-             'background-position:center;cursor:zoom-in"></div>';
+             'style="position:relative;overflow:hidden;background:#141418;cursor:zoom-in">' +
+             '<img src="' + u + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ' +
+             'style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block"></div>';
     }).join("");
   }
-  return f.stills.slice(0, n).map(function (c) {
+  var arr = Array.isArray(f.stills) && f.stills.length ? f.stills : ["#1c1d22", "#18191e", "#14151a"];
+  return arr.slice(0, n).map(function (c) {
     return '<div style="background:' + c + '"></div>';
   }).join("");
 }
@@ -7036,14 +7079,75 @@ window.addEventListener("message", function (e) {
     close = function () { document.removeEventListener("keydown", onKey); gone(); };
   }
 
+  function hydrateSleeveMedia(f) {
+    if (!f || !f.id || __sleeveHydrating[f.id] || __sleeveHydrated[f.id]) return;
+    var md = MED(f);
+    var hasTrailer = !!(md && md.trailer);
+    var hasStills  = !!(md && md.stills && md.stills.length);
+    if (hasTrailer && hasStills) { __sleeveHydrated[f.id] = 1; return; }
+    if (!APP || typeof APP.preview !== "function") return;
+
+    __sleeveHydrating[f.id] = 1;
+    var tid = f.tmdbId || (md && md.tmdbId) || 0;
+    var resolveTid = tid
+      ? Promise.resolve(tid)
+      : (typeof APP.searchMovies === "function"
+          ? APP.searchMovies(f.ko || f.en || "").then(function (hits) {
+              if (!hits || !hits.length) return 0;
+              var yr = String(f.year || "");
+              var exact = yr ? hits.filter(function (h) { return String(h.release_date || "").slice(0, 4) === yr; })[0] : null;
+              return (exact || hits[0]).id || 0;
+            }).catch(function () { return 0; })
+          : Promise.resolve(0));
+
+    resolveTid.then(function (idNum) {
+      if (!idNum) return null;
+      f.tmdbId = idNum;
+      return APP.preview(idNum).then(function (d) {
+        if (!d) return null;
+        var st = Array.isArray(d.stills) ? d.stills.slice(0, 3) : [];
+        if (!st.length && typeof APP.stills === "function") {
+          return APP.stills(idNum, 3).then(function (extra) {
+            if (extra && extra.length) d.stills = extra;
+            return d;
+          }).catch(function () { return d; });
+        }
+        return d;
+      });
+    }).then(function (d) {
+      delete __sleeveHydrating[f.id];
+      __sleeveHydrated[f.id] = 1;
+      if (d) {
+        APP.media = APP.media || {};
+        var curM = APP.media[f.id] || { id: f.id, tmdbId: d.tmdbId, poster: f.poster || d.poster || "", stills: [], trailer: null };
+        curM.tmdbId = d.tmdbId || curM.tmdbId;
+        if (!curM.poster && d.poster) curM.poster = d.poster;
+        if (d.stills && d.stills.length) curM.stills = d.stills;
+        if (d.trailer) curM.trailer = d.trailer;
+        APP.media[f.id] = curM;
+        if ((!f.crew || !f.crew.length) && d.crew && d.crew.length) f.crew = d.crew;
+        if ((!f.cast || !f.cast.length) && d.cast && d.cast.length) f.cast = d.cast;
+        if (!f.runtime && d.runtime) f.runtime = d.runtime;
+        if ((!f.genres || !f.genres.length) && d.genres) f.genres = d.genres;
+      }
+      if (selected === f.id) renderSleeve();
+    }).catch(function () {
+      delete __sleeveHydrating[f.id];
+      __sleeveHydrated[f.id] = 1;
+      if (selected === f.id) renderSleeve();
+    });
+  }
+
   function pick(id) {
     selected = (selected === id) ? null : id;
     renderShelf();
-    renderSleeve();
     if (selected) {
       var f = byId(id);
-      say(f.ko + "을 꺼냈습니다. 예고편과 스틸컷이 열렸습니다.");
-      /* 모바일에서도 3D 케이스·디스크 연출을 바로 감상할 수 있도록 자동 하단 스크롤 제거 */
+      if (f) hydrateSleeveMedia(f);
+      renderSleeve();
+      if (f) say(f.ko + "을 꺼냈습니다. 예고편과 스틸컷이 열렸습니다.");
+    } else {
+      renderSleeve();
     }
   }
 
@@ -7091,8 +7195,8 @@ window.addEventListener("message", function (e) {
           (genresArr.length ? '<div class="sh-tags">' + genresArr.slice(0, 4).map(function(g){ return '<span>' + g + '</span>'; }).join("") + '</div>' : '') +
           '<div class="sh-rate-row">' + starsHTML(f) + '</div>' +
           '<div class="sh-badges">' +
-            '<span class="cb imdb"><b>' + f.imdb.toFixed(1) + '</b>IMDb</span>' +
-            '<span class="cb pub"><b>' + f.pub.toFixed(1) + '</b>5점 환산</span>' +
+            (f.imdb ? '<span class="cb imdb"><b>' + Number(f.imdb).toFixed(1) + '</b>IMDb</span>' : '') +
+            (f.pub ? '<span class="cb pub"><b>' + Number(f.pub).toFixed(1) + '</b>5점 환산</span>' : '') +
           '</div>' +
           critHTML(f) +
           '<div class="movebar">' +
@@ -7119,13 +7223,13 @@ window.addEventListener("message", function (e) {
       "</div></div>" +
 
       '<div class="block"><h3>크레딧</h3><table class="sl-tbl">' +
-        f.crew.map(function (c) {
+        (Array.isArray(f.crew) ? f.crew : []).map(function (c) {
           return "<tr><th>" + c[0] + "</th><td>" + c[1] + "</td></tr>";
         }).join("") +
         (genresArr.length ? "<tr><th>장르</th><td>" + genresArr.join(" · ") + "</td></tr>" : "") +
       "</table></div>" +
       '<div class="block block-last"><h3>출연</h3><table class="sl-tbl sl-cast">' +
-        f.cast.slice(0, 5).map(function (c) {
+        (Array.isArray(f.cast) ? f.cast : []).slice(0, 5).map(function (c) {
           return "<tr><th>" + c[0] + "</th><td>" + c[1] + "</td></tr>";
         }).join("") +
       "</table></div>";
@@ -23691,7 +23795,7 @@ function film(id) { return FILM_BY_ID[id]; }
   function detail(id, a) {
     return retry(function () {
       return tmdb("/movie/" + id, a,
-        "&append_to_response=images,videos,credits,watch/providers&include_image_language=ko,en,null");
+        "&append_to_response=images,videos,credits,watch/providers&include_image_language=ko,en,null&include_video_language=ko,en,null");
     }, 2);
   }
 
@@ -23832,9 +23936,13 @@ function film(id) { return FILM_BY_ID[id]; }
         return detail(hit.id, a).then(function (d) {
           var backs = (d.images && d.images.backdrops || [])
             .slice(0, 6).map(function (b) { return IMG + "w780" + b.file_path; });
-          var vid = (d.videos && d.videos.results || []).filter(function (v) {
-            return v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser");
-          })[0];
+          var ytVids = (d.videos && d.videos.results || []).filter(function (v) {
+            return v && v.site === "YouTube" && v.key;
+          });
+          var vid = ytVids.filter(function (v) { return v.type === "Trailer" && v.iso_639_1 === "ko"; })[0]
+                 || ytVids.filter(function (v) { return v.type === "Trailer"; })[0]
+                 || ytVids.filter(function (v) { return v.type === "Teaser"; })[0]
+                 || ytVids[0];
           var dirC = ((d.credits && d.credits.crew) || []).filter(function (c) {
             return c.job === "Director";
           })[0];
@@ -24695,9 +24803,13 @@ function film(id) { return FILM_BY_ID[id]; }
           APP.library.push(f);
           var backs = (d.images && d.images.backdrops || [])
             .slice(0, 6).map(function (b) { return IMG + "w780" + b.file_path; });
-          var vid = (d.videos && d.videos.results || []).filter(function (v) {
-            return v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser");
-          })[0];
+          var ytVids = (d.videos && d.videos.results || []).filter(function (v) {
+            return v && v.site === "YouTube" && v.key;
+          });
+          var vid = ytVids.filter(function (v) { return v.type === "Trailer" && v.iso_639_1 === "ko"; })[0]
+                 || ytVids.filter(function (v) { return v.type === "Trailer"; })[0]
+                 || ytVids.filter(function (v) { return v.type === "Teaser"; })[0]
+                 || ytVids[0];
           if (d.poster_path) {
             f.poster = IMG + "w500" + d.poster_path;
             APP.media[f.id] = { id: f.id, tmdbId: tmdbId, how: "기록에서 담기",
@@ -25262,9 +25374,13 @@ function film(id) { return FILM_BY_ID[id]; }
             }
             return null;
           }
-          var vid = (d.videos && d.videos.results || []).filter(function (v) {
-            return v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser");
-          })[0];
+          var ytVids = (d.videos && d.videos.results || []).filter(function (v) {
+            return v && v.site === "YouTube" && v.key;
+          });
+          var vid = ytVids.filter(function (v) { return v.type === "Trailer" && v.iso_639_1 === "ko"; })[0]
+                 || ytVids.filter(function (v) { return v.type === "Trailer"; })[0]
+                 || ytVids.filter(function (v) { return v.type === "Teaser"; })[0]
+                 || ytVids[0];
           return {
             tmdbId: tmdbId,
             imdbId: d.imdb_id || null,
