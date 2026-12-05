@@ -1045,8 +1045,143 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-mode="light"] .md-ov{color:#333338}
   .md-people{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#b8b8c2}
   .md-people b{color:inherit;font-weight:700;margin-right:6px}
-  .md-stills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
-  .md-stills img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;display:block;background:#1e1e22}
+  .md-stills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+  .md-still-btn{
+    position:relative;display:block;width:100%;padding:0;border:1px solid rgba(255,255,255,.08);
+    border-radius:8px;overflow:hidden;background:#1a1a20;cursor:pointer;
+    aspect-ratio:16/10;transition:border-color .18s ease,transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease;
+  }
+  .md-still-btn img{
+    width:100%;height:100%;object-fit:cover;display:block;
+    transition:transform .28s cubic-bezier(.22,1,.36,1),filter .2s ease;
+  }
+  .md-still-btn:hover{border-color:rgba(255,255,255,.28);box-shadow:0 8px 22px rgba(0,0,0,.42)}
+  .md-still-btn:hover img{transform:scale(1.045)}
+  .md-still-btn::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(180deg,rgba(0,0,0,0) 58%,rgba(0,0,0,.38) 100%);
+    opacity:0;transition:opacity .18s ease;
+  }
+  .md-still-btn:hover::after{opacity:1}
+  .md-still-ico{
+    position:absolute;right:6px;bottom:6px;z-index:2;width:24px;height:24px;border-radius:50%;
+    background:rgba(12,12,16,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.18);color:#f3f3f6;
+    display:grid;place-items:center;opacity:0;transform:scale(.9);
+    transition:opacity .18s ease,transform .18s cubic-bezier(.22,1,.36,1);pointer-events:none;
+  }
+  .md-still-btn:hover .md-still-ico{opacity:1;transform:scale(1)}
+  .md-still-more{
+    position:absolute;inset:0;z-index:3;display:grid;place-items:center;
+    background:rgba(8,8,12,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+    color:#ffffff;font-size:15px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+  }
+  html[data-mode="light"] .md-still-btn{border-color:#e2e2ea;background:#eeeef2}
+  html[data-mode="light"] .md-still-btn:hover{border-color:#b4b4c2;box-shadow:0 8px 20px rgba(0,0,0,.14)}
+
+  /* ══ 시네마 스틸컷 라이트박스 뷰어 (#stillViewer) ══ */
+  .still-viewer{
+    position:fixed;inset:0;z-index:1260;display:flex;flex-direction:column;
+    background:rgba(6,6,9,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    color:#f4f4f7;font-family:var(--sans);user-select:none;-webkit-user-select:none;
+    overscroll-behavior:contain;
+  }
+  .still-viewer[hidden]{display:none !important}
+  .still-viewer.anim-in{animation:iosFadeIn .2s ease-out both}
+  .still-viewer.anim-in .sv-frame{animation:iosModalPop .26s cubic-bezier(.22,1,.36,1) both}
+
+  .sv-hd{
+    flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:calc(14px + env(safe-area-inset-top)) 18px 12px;
+    border-bottom:1px solid rgba(255,255,255,.07);
+    background:linear-gradient(180deg,rgba(8,8,12,.72),rgba(8,8,12,0));
+  }
+  .sv-meta{min-width:0;display:flex;align-items:center;gap:10px}
+  .sv-title{
+    margin:0;font-size:15px;font-weight:700;letter-spacing:-.02em;color:#f5f5f7;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .sv-cnt{
+    flex:none;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.11);
+    color:#d4d4de;font-variant-numeric:tabular-nums;
+  }
+  .sv-acts{flex:none;display:flex;align-items:center;gap:8px}
+  .sv-orig{
+    display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);
+    color:#e6e6ee;font-size:12px;font-weight:600;text-decoration:none;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .sv-orig:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28);color:#ffffff}
+  .sv-close{
+    width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.07);color:#f5f5f7;display:grid;place-items:center;
+    cursor:pointer;padding:0;transition:background .15s,border-color .15s;
+  }
+  .sv-close:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.30)}
+
+  .sv-stage{
+    flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;
+    padding:16px 68px;overflow:hidden;
+  }
+  .sv-frame{
+    position:relative;display:flex;align-items:center;justify-content:center;
+    max-width:min(1260px,100%);max-height:100%;border-radius:12px;overflow:hidden;
+    background:#0d0d11;border:1px solid rgba(255,255,255,.10);
+    box-shadow:0 30px 96px rgba(0,0,0,.78);
+  }
+  .sv-frame img{
+    display:block;max-width:min(1260px,calc(100vw - 140px));max-height:calc(100vh - 200px);
+    width:auto;height:auto;object-fit:contain;
+    transition:opacity .18s ease;
+  }
+  .sv-nav{
+    position:absolute;top:50%;transform:translateY(-50%);z-index:4;
+    width:44px;height:44px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.15);background:rgba(16,16,22,.72);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    color:#f5f5f7;display:grid;place-items:center;cursor:pointer;padding:0;
+    transition:background .15s,border-color .15s,transform .15s;
+  }
+  .sv-nav:hover{background:rgba(36,36,46,.92);border-color:rgba(255,255,255,.32)}
+  .sv-nav:active{transform:translateY(-50%) scale(.94) !important}
+  .sv-nav.prev{left:16px}
+  .sv-nav.next{right:16px}
+  .sv-nav[hidden]{display:none !important}
+
+  .sv-foot{
+    flex:none;padding:10px 18px calc(16px + env(safe-area-inset-bottom));
+    display:flex;justify-content:center;
+    background:linear-gradient(0deg,rgba(8,8,12,.76),rgba(8,8,12,0));
+  }
+  .sv-strip{
+    display:flex;align-items:center;gap:8px;max-width:min(860px,100%);
+    overflow-x:auto;scrollbar-width:none;padding:3px 4px;
+  }
+  .sv-strip::-webkit-scrollbar{display:none}
+  .sv-thumb{
+    flex:none;width:72px;aspect-ratio:16/10;padding:0;border-radius:6px;overflow:hidden;
+    border:2px solid transparent;background:#16161c;opacity:.46;cursor:pointer;
+    transition:opacity .16s ease,border-color .16s ease,transform .16s ease;
+  }
+  .sv-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .sv-thumb:hover{opacity:.82}
+  .sv-thumb[aria-current="true"]{opacity:1;border-color:#ffffff;transform:translateY(-1px)}
+
+  @media (max-width:760px){
+    .sv-hd{padding:calc(12px + env(safe-area-inset-top)) 14px 10px}
+    .sv-title{font-size:14px}
+    .sv-orig span{display:none}
+    .sv-orig{width:34px;padding:0;justify-content:center}
+    .sv-stage{padding:10px 10px}
+    .sv-frame{border-radius:8px}
+    .sv-frame img{max-width:calc(100vw - 20px);max-height:calc(100vh - 186px)}
+    .sv-nav{width:36px;height:36px}
+    .sv-nav.prev{left:8px}
+    .sv-nav.next{right:8px}
+    .sv-thumb{width:58px}
+  }
   .md-trailer-link{
     display:inline-flex;align-items:center;justify-content:center;width:100%;height:40px;
     border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);
@@ -2077,6 +2212,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <section class="mover" id="msectview" aria-label="섹션 전체 목록" hidden></section>
   <section class="mover" id="mdetail" aria-label="작품 상세 정보" hidden></section>
   <section class="mover" id="cinemaModal" aria-label="상영 시간표 · 좌석 · 평가" hidden></section>
+  <div class="still-viewer" id="stillViewer" role="dialog" aria-modal="true" aria-label="스틸컷 크게 보기" hidden></div>
 
   <div class="frame" id="frame"></div>
   <section class="authgate" id="authgate" aria-label="로그인 안내" hidden></section>
@@ -3483,7 +3619,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -5777,7 +5931,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -9023,7 +9195,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -12068,7 +12258,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -13424,7 +13632,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -14893,7 +15119,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -16218,7 +16462,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -17234,7 +17496,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -18720,7 +19000,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -20650,7 +20948,25 @@ document.addEventListener("click", function (e) {
   }
 
   var zm = t.closest && t.closest("[data-zoom]");
-  if (zm) { openZoom(zm.getAttribute("data-zoom")); return; }
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
 });
 
 /* 스틸컷 확대 */
@@ -25590,7 +25906,7 @@ function film(id) { return FILM_BY_ID[id]; }
             overview: d.overview || "",
             poster: d.poster_path ? IMG + "w342" + d.poster_path : null,
             backdropPath: d.backdrop_path || "",
-            stills: (d.images && d.images.backdrops || []).slice(0, 3)
+            stills: (d.images && d.images.backdrops || []).slice(0, 12)
                       .map(function (b) { return IMG + "w780" + b.file_path; }),
             trailer: vid ? vid.key : null,
             ott: (function () {
@@ -26397,6 +26713,14 @@ function film(id) { return FILM_BY_ID[id]; }
 
   APP.goTab = function (k) {
     try { show(k); window.scrollTo(0, 0); return true; } catch (e) { return false; }
+  };
+
+  APP.openStillViewer = function (urls, startIdx, title) {
+    if (typeof window.__openStillViewer === "function") {
+      window.__openStillViewer(urls, startIdx || 0, title || "");
+      return true;
+    }
+    return false;
   };
 
   /* 게임용 — 감독과 주연을 한 번에 가져옵니다.
@@ -28035,6 +28359,12 @@ function film(id) { return FILM_BY_ID[id]; }
     }
     if (d && d.tag === "proto-nav" && d.k) {
       try { show(d.k); window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (d && d.tag === "proto-still" && (d.src || d.urls)) {
+      var list = Array.isArray(d.urls) && d.urls.length ? d.urls : [d.src];
+      if (typeof APP.openStillViewer === "function") APP.openStillViewer(list, d.idx || 0, d.title || "");
+      else if (typeof window.__openStillViewer === "function") window.__openStillViewer(list, d.idx || 0, d.title || "");
       return;
     }
     if (!d || !d.blob) return;
@@ -30701,6 +31031,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (sv) { sv.hidden = true; sv.classList.remove("anim-in"); }
       if (dv) { dv.hidden = true; dv.classList.remove("anim-in"); }
       if (cm) { cm.hidden = true; cm.classList.remove("anim-in"); }
+      var stv = document.getElementById("stillViewer"); if (stv) { stv.hidden = true; stv.classList.remove("anim-in"); stv.innerHTML = ""; }
       if (sw) sw.hidden = true;
       mActiveSect = null;
       mDetailSeq++;
@@ -31189,9 +31520,21 @@ function film(id) { return FILM_BY_ID[id]; }
 
         var mediaHtml = "";
         if (trailer || stills.length) {
-          mediaHtml = '<div class="md-card"><h3>예고편 · 스틸컷</h3>' +
+          var visStills = stills.slice(0, 6);
+          var extraCnt = stills.length - visStills.length;
+          mediaHtml = '<div class="md-card"><div class="md-card-hd"><h3>예고편 · 스틸컷</h3>' +
+            (stills.length ? '<span class="md-card-sub">' + stills.length + '장 · 눌러서 크게 보기</span>' : '') +
+            '</div>' +
             (trailer ? '<a class="md-trailer-link" href="https://www.youtube.com/watch?v=' + encodeURIComponent(trailer) + '" target="_blank" rel="noopener">▶ 유튜브 예고편 보기</a>' : '') +
-            (stills.length ? '<div class="md-stills">' + stills.slice(0, 3).map(function (u) { return '<img src="' + mEsc(u) + '" alt="" loading="lazy">'; }).join("") + '</div>' : '') +
+            (visStills.length ? '<div class="md-stills">' + visStills.map(function (u, sIdx) {
+              var isLastMore = (extraCnt > 0 && sIdx === visStills.length - 1);
+              return '<button type="button" class="md-still-btn" data-still-idx="' + sIdx + '" aria-label="스틸컷 ' + (sIdx + 1) + '번 크게 보기">' +
+                '<img src="' + mEsc(u) + '" alt="' + mEsc(title) + ' 스틸컷 ' + (sIdx + 1) + '" loading="lazy">' +
+                (isLastMore
+                  ? '<span class="md-still-more">+' + extraCnt + '</span>'
+                  : '<span class="md-still-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>') +
+              '</button>';
+            }).join("") + '</div>' : '') +
           '</div>';
         }
 
@@ -31390,6 +31733,16 @@ function film(id) { return FILM_BY_ID[id]; }
             });
           }
         };
+
+        // 스틸컷 클릭 → 시네마 라이트박스 뷰어
+        Array.prototype.forEach.call(dv.querySelectorAll(".md-still-btn"), function (b) {
+          b.onclick = function () {
+            var sIdx = parseInt(b.getAttribute("data-still-idx"), 10) || 0;
+            if (typeof window.__openStillViewer === "function") {
+              window.__openStillViewer(stills, sIdx, title);
+            }
+          };
+        });
 
         // 감독 · 출연 클릭 → 필모그래피
         Array.prototype.forEach.call(dv.querySelectorAll(".md-pchip"), function (b) {
@@ -32314,7 +32667,167 @@ function film(id) { return FILM_BY_ID[id]; }
       if (e.target === cmElBg) cmElBg.hidden = true;
     });
 
+    /* ══ 시네마 스틸컷 라이트박스 뷰어 (#stillViewer) ══ */
+    var svState = { urls: [], idx: 0, title: "", seq: 0 };
+
+    function svUpgradeUrl(u, size) {
+      var s = String(u || "");
+      if (s.indexOf("https://image.tmdb.org/t/p/") === 0) {
+        return s.replace(/\/t\/p\/w\d+\//, "/t/p/" + (size || "w1280") + "/");
+      }
+      return s;
+    }
+
+    function closeStillViewer() {
+      var el = document.getElementById("stillViewer");
+      if (!el || el.hidden) return;
+      el.hidden = true;
+      el.classList.remove("anim-in");
+      el.innerHTML = "";
+      svState.seq++;
+    }
+
+    function renderStillViewer() {
+      var el = document.getElementById("stillViewer");
+      if (!el || !svState.urls.length) return;
+      var total = svState.urls.length;
+      var i = ((svState.idx % total) + total) % total;
+      svState.idx = i;
+      var rawUrl = svState.urls[i];
+      var hdUrl = svUpgradeUrl(rawUrl, "w1280");
+      var origUrl = svUpgradeUrl(rawUrl, "original");
+      var seqNow = ++svState.seq;
+
+      var stripHtml = total > 1
+        ? '<div class="sv-foot"><div class="sv-strip" id="svStrip">' +
+            svState.urls.map(function (u, idx) {
+              return '<button type="button" class="sv-thumb" data-svidx="' + idx + '" aria-current="' + (idx === i) + '" aria-label="스틸컷 ' + (idx + 1) + '번">' +
+                '<img src="' + mEsc(u) + '" alt="" loading="lazy">' +
+              '</button>';
+            }).join("") +
+          '</div></div>'
+        : '';
+
+      el.innerHTML =
+        '<div class="sv-hd">' +
+          '<div class="sv-meta">' +
+            (svState.title ? '<h2 class="sv-title">' + mEsc(svState.title) + '</h2>' : '<h2 class="sv-title">스틸컷</h2>') +
+            '<span class="sv-cnt">' + (i + 1) + ' / ' + total + '</span>' +
+          '</div>' +
+          '<div class="sv-acts">' +
+            '<a class="sv-orig" href="' + mEsc(origUrl) + '" target="_blank" rel="noopener" title="원본 고화질로 열기">' +
+              '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
+              '<span>원본</span>' +
+            '</a>' +
+            '<button type="button" class="sv-close" id="svCloseBtn" aria-label="닫기">' +
+              '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sv-stage" id="svStage">' +
+          '<button type="button" class="sv-nav prev" id="svPrev"' + (total <= 1 ? ' hidden' : '') + ' aria-label="이전 스틸컷">' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>' +
+          '</button>' +
+          '<div class="sv-frame">' +
+            '<img id="svImg" src="' + mEsc(rawUrl) + '" alt="' + mEsc((svState.title || "영화") + " 스틸컷 " + (i + 1)) + '">' +
+          '</div>' +
+          '<button type="button" class="sv-nav next" id="svNext"' + (total <= 1 ? ' hidden' : '') + ' aria-label="다음 스틸컷">' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>' +
+          '</button>' +
+        '</div>' +
+        stripHtml;
+
+      // 캐시된 썸네일(w780)을 0ms로 먼저 띄우고 뒤에서 고화질(w1280)로 끊김 없이 교체
+      if (hdUrl && hdUrl !== rawUrl) {
+        var hi = new Image();
+        hi.onload = function () {
+          if (svState.seq !== seqNow) return;
+          var im = document.getElementById("svImg");
+          if (im) im.src = hdUrl;
+        };
+        hi.src = hdUrl;
+      }
+      // 인접 스틸컷 미리 예열
+      if (total > 1) {
+        var nxtU = svUpgradeUrl(svState.urls[(i + 1) % total], "w1280");
+        var prvU = svUpgradeUrl(svState.urls[(i - 1 + total) % total], "w1280");
+        var p1 = new Image(); p1.src = nxtU;
+        var p2 = new Image(); p2.src = prvU;
+      }
+
+      var cBtn = document.getElementById("svCloseBtn");
+      if (cBtn) cBtn.onclick = closeStillViewer;
+      var pBtn = document.getElementById("svPrev");
+      if (pBtn) pBtn.onclick = function (ev) { ev.stopPropagation(); svState.idx--; renderStillViewer(); };
+      var nBtn = document.getElementById("svNext");
+      if (nBtn) nBtn.onclick = function (ev) { ev.stopPropagation(); svState.idx++; renderStillViewer(); };
+
+      var strip = document.getElementById("svStrip");
+      if (strip) {
+        Array.prototype.forEach.call(strip.querySelectorAll("[data-svidx]"), function (b) {
+          b.onclick = function (ev) {
+            ev.stopPropagation();
+            var idxN = parseInt(b.getAttribute("data-svidx"), 10);
+            if (!isNaN(idxN) && idxN !== svState.idx) { svState.idx = idxN; renderStillViewer(); }
+          };
+        });
+        var curTh = strip.querySelector('[aria-current="true"]');
+        if (curTh && curTh.scrollIntoView) {
+          try { curTh.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch (_) {}
+        }
+      }
+
+      var stg = document.getElementById("svStage");
+      if (stg) {
+        stg.onclick = function (ev) {
+          if (ev.target === stg) closeStillViewer();
+        };
+        var tsx = 0, tsy = 0, swiping = false;
+        stg.addEventListener("touchstart", function (ev) {
+          if (!ev.touches || ev.touches.length !== 1) return;
+          tsx = ev.touches[0].clientX; tsy = ev.touches[0].clientY; swiping = true;
+        }, { passive: true });
+        stg.addEventListener("touchend", function (ev) {
+          if (!swiping || !ev.changedTouches || !ev.changedTouches.length) return;
+          swiping = false;
+          var dx = ev.changedTouches[0].clientX - tsx;
+          var dy = ev.changedTouches[0].clientY - tsy;
+          if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15 && total > 1) {
+            svState.idx += (dx < 0 ? 1 : -1);
+            renderStillViewer();
+          } else if (dy > 78 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+            closeStillViewer();
+          }
+        }, { passive: true });
+      }
+    }
+
+    window.__openStillViewer = function (urls, startIdx, title) {
+      var list = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
+      if (!list.length) return;
+      var el = document.getElementById("stillViewer");
+      if (!el) return;
+      var wasOpen = !el.hidden;
+      svState.urls = list;
+      svState.idx = Math.max(0, Math.min(list.length - 1, parseInt(startIdx, 10) || 0));
+      svState.title = title || "";
+      el.hidden = false;
+      renderStillViewer();
+      if (!wasOpen) {
+        el.classList.remove("anim-in");
+        void el.offsetWidth;
+        el.classList.add("anim-in");
+      }
+    };
+
     window.addEventListener("keydown", function (e) {
+      var stv = document.getElementById("stillViewer");
+      if (stv && !stv.hidden) {
+        if (e.key === "Escape") { e.preventDefault(); closeStillViewer(); return; }
+        if (e.key === "ArrowLeft" && svState.urls.length > 1) { e.preventDefault(); svState.idx--; renderStillViewer(); return; }
+        if (e.key === "ArrowRight" && svState.urls.length > 1) { e.preventDefault(); svState.idx++; renderStillViewer(); return; }
+        return;
+      }
       if (e.key === "Escape") {
         var dv = document.getElementById("mdetail");
         if (dv && !dv.hidden) { dv.hidden = true; renderMobileHome(); return; }
