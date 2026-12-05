@@ -287,10 +287,44 @@ const extAudio = {
     this._lastListenerAt = now;
     window.postMessage({ tag: "fa-ext-listener", pos: [x, y, z, yaw, pitch] }, "*");
   },
+
+  _fsReqSeq: 0,
+  _fsWaiters: new Map(),
+  setFullscreen(enter) {
+    if (!this.installed) return Promise.resolve({ ok: false });
+    const reqId = ++this._fsReqSeq;
+    return new Promise((resolve) => {
+      const to = setTimeout(() => {
+        this._fsWaiters.delete(reqId);
+        resolve({ ok: false });
+      }, 900);
+      this._fsWaiters.set(reqId, (res) => {
+        clearTimeout(to);
+        resolve(res);
+      });
+      window.postMessage({ tag: "fa-ext-fullscreen", reqId, enter }, "*");
+    });
+  },
 };
 
 window.addEventListener("message", (e) => {
-  if (e.source !== window || !e.data || e.data.tag !== "fa-ext-status") return;
+  if (e.source !== window || !e.data) return;
+  if (e.data.tag === "fa-ext-fullscreen-res") {
+    const fn = extAudio._fsWaiters.get(e.data.reqId);
+    if (fn) {
+      extAudio._fsWaiters.delete(e.data.reqId);
+      fn({ ok: !!e.data.ok, fullscreen: !!e.data.fullscreen });
+    }
+    return;
+  }
+  if (e.data.tag === "fa-ext-win-state-res") {
+    if (extFullscreen !== !!e.data.fullscreen) {
+      extFullscreen = !!e.data.fullscreen;
+      try { syncFullscreenUi(); } catch (_) {}
+    }
+    return;
+  }
+  if (e.data.tag !== "fa-ext-status") return;
   const wasActive = extAudio.active;
   extAudio.installed = !!e.data.installed;
   extAudio.active = !!e.data.active;
@@ -2963,8 +2997,9 @@ $("btnInvite").onclick = async () => {
   catch (e) { prompt("이 링크를 복사해서 친구에게 보내세요", location.href); }
 };
 let pseudoFullscreen = false;
+let extFullscreen = false;
 function isFullscreenNow() {
-  return !!(document.fullscreenElement || document.webkitFullscreenElement || pseudoFullscreen);
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || pseudoFullscreen || extFullscreen);
 }
 function syncFullscreenUi() {
   const on = isFullscreenNow();
@@ -2996,6 +3031,12 @@ $("btnFull").onclick = async () => {
   const on = isFullscreenNow();
   if (on) {
     pseudoFullscreen = false;
+    if (extFullscreen && extAudio.installed) {
+      const res = await extAudio.setFullscreen(false);
+      if (res && res.ok) extFullscreen = false;
+    } else {
+      extFullscreen = false;
+    }
     try {
       if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
       else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
@@ -3003,6 +3044,16 @@ $("btnFull").onclick = async () => {
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
     syncFullscreenUi();
     return;
+  }
+  // 확장 프로그램(tabCapture)이 켜져 있으면 크롬이 requestFullscreen을 탭 내부로 제한하므로
+  // 확장의 chrome.windows.update API로 진짜 OS 전체 화면으로 전환합니다!
+  if (extAudio.active && extAudio.installed) {
+    const res = await extAudio.setFullscreen(true);
+    if (res && res.ok && res.fullscreen) {
+      extFullscreen = true;
+      syncFullscreenUi();
+      return;
+    }
   }
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -3016,7 +3067,7 @@ $("btnFull").onclick = async () => {
   }
   if (!enteredNative) {
     pseudoFullscreen = true;
-    toast("전체 화면 감상 모드로 전환했어요", 1800);
+    toast("전체 화면 감상 모드로 전환했어요 (F11로 창 전체 화면 가능)", 2200);
   }
   try {
     if (window.matchMedia && window.matchMedia("(pointer:coarse)").matches && screen.orientation && screen.orientation.lock) {
@@ -3025,6 +3076,11 @@ $("btnFull").onclick = async () => {
   } catch (_) {}
   syncFullscreenUi();
 };
+window.addEventListener("resize", () => {
+  if (extAudio.installed && (extFullscreen || extAudio.active)) {
+    window.postMessage({ tag: "fa-ext-win-state" }, "*");
+  }
+}, { passive: true });
 $("btnLeave").onclick = () => { net.leaveBeacon(); location.href = "/#together"; };
 $("btnStand").onclick = () => doInteract();
 if ($("btnMobSit")) $("btnMobSit").onclick = () => doInteract();
