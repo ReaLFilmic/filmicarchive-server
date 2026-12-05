@@ -1414,6 +1414,15 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
 
   /* ══ 상영 전용 통합 모달 (#cinemaModal: 시간표 · 좌석 · 시야 · 평가 한번에) ══ */
+  /* 인물·감독 필모그래피 모달 카드 내 별점 배지 */
+  .md-rec-post{position:relative}
+  .md-filmo-my{
+    position:absolute;right:6px;top:6px;padding:2px 6px;border-radius:6px;
+    background:rgba(12,12,16,.84);backdrop-filter:blur(6px);
+    border:1px solid rgba(245,197,24,.38);color:#f5c518;
+    font-size:10.5px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums;
+  }
+
   #cinemaModal.mover{z-index:1155}
   #cinemaModal .cm-shell{width:100%;min-height:100%;background:#0e0e11;color:#f3f3f6}
   html[data-mode="light"] #cinemaModal .cm-shell{background:#ffffff;color:#141416}
@@ -12571,11 +12580,21 @@ window.addEventListener("message", function (e) {
 
   function openDirector(name){
     if (!name) return;
-    var lf = liveFilms(), pid = null;
+    var lf = liveFilms(), pid = null, fromTid = 0;
     for (var i = 0; i < lf.length; i++) {
-      if (String(lf[i].dir || "").split(",")[0].trim() === name && lf[i].dirId) { pid = lf[i].dirId; break; }
+      if (String(lf[i].dir || "").split(",")[0].trim() === name) {
+        if (!pid && lf[i].dirId) pid = lf[i].dirId;
+        if (!fromTid) {
+          fromTid = (typeof APP.tmdbIdOf === "function" && APP.tmdbIdOf(lf[i].id)) || lf[i].tmdbId || 0;
+        }
+        if (pid && fromTid) break;
+      }
     }
-    if (APP.openPerson) APP.openPerson(name, { id: pid || null, role: "dir" });
+    var opt = { id: pid || null, role: "dir", fromTmdbId: fromTid || 0 };
+    try { if (typeof APP.openPersonModal === "function" && APP.openPersonModal(name, opt)) return; } catch (e) {}
+    try { if (window.parent && typeof window.parent.__openPersonModal === "function") { window.parent.__openPersonModal(name, opt); return; } } catch (e) {}
+    try { if (window.parent && window.parent !== window) { window.parent.postMessage({ tag: "proto-person", name: name, opt: opt }, "*"); return; } } catch (e) {}
+    if (APP.openPerson) APP.openPerson(name, opt);
   }
 
   function openOutside(x){
@@ -12867,7 +12886,7 @@ window.addEventListener("message", function (e) {
     var bits = [];
     if (bestGen) bits.push("<b>" + esc(bestGen) + "</b> 장르");
     if (bestDec) bits.push("<b>" + bestDec + "년대</b> 영화");
-    if (topDir)  bits.push("<b>" + esc(topDir) + "</b> 감독");
+    if (topDir)  bits.push('<b data-dir="' + esc(topDir) + '" style="cursor:pointer;text-decoration:underline;text-underline-offset:3px">' + esc(topDir) + '</b> 감독');
     var summaryText = bits.length
       ? bits.join(", ") + "에서 가장 높은 만족도를 보이고 있어요."
       : "별점을 조금 더 남기면 선호 장르와 시대 분석이 더 또렷해집니다.";
@@ -25410,16 +25429,35 @@ function film(id) { return FILM_BY_ID[id]; }
               var list = asDirector
                 ? (c.crew || []).filter(function (x) { return x.job === "Director"; })
                 : (c.cast || []);
-              var hit = list.filter(function (x) { return x.name === name; })[0];
+              var hit = list.filter(function (x) { return x.name === name; })[0]
+                     || (asDirector ? list[0] : null);
               return hit ? hit.id : null;
             }).catch(function () { return null; })
         : Promise.resolve(null);
 
       return viaFilm.then(function (id) {
         if (id || !name) return id;
+        var qNames = [name];
+        try {
+          if (typeof PEOPLE_HINT !== "undefined" && Array.isArray(PEOPLE_HINT)) {
+            var nKey = normT(name);
+            for (var hi = 0; hi < PEOPLE_HINT.length; hi++) {
+              var row = PEOPLE_HINT[hi];
+              if (normT(row[0]) === nKey || (row[4] && normT(row[4]) === nKey)) {
+                if (row[1] && qNames.indexOf(row[1]) < 0) qNames.unshift(row[1]);
+                break;
+              }
+            }
+          }
+        } catch (e) {}
+        if (typeof findPersonAny === "function") {
+          return findPersonAny(qNames, role, a).then(function (p) {
+            return p ? p.id : null;
+          }).catch(function () { return null; });
+        }
         return retry(function () {
           return tmdb("/search/person", a,
-            "&query=" + encodeURIComponent(name) + "&include_adult=false");
+            "&query=" + encodeURIComponent(qNames[0]) + "&include_adult=false");
         }, 2).then(function (r) {
           var list = r.results || [];
           var want = asDirector ? "Directing" : "Acting";
@@ -26495,6 +26533,14 @@ function film(id) { return FILM_BY_ID[id]; }
   APP.openCinemaModal = function (payload) {
     if (typeof window.__openCinemaModal === "function") {
       window.__openCinemaModal(payload);
+      return true;
+    }
+    return false;
+  };
+
+  APP.openPersonModal = function (name, opt) {
+    if (typeof window.__openPersonModal === "function") {
+      window.__openPersonModal(name, opt || {});
       return true;
     }
     return false;
@@ -28127,6 +28173,11 @@ function film(id) { return FILM_BY_ID[id]; }
     if (d && d.tag === "proto-cinema-modal" && d.payload) {
       if (typeof APP.openCinemaModal === "function") APP.openCinemaModal(d.payload);
       else if (typeof window.__openCinemaModal === "function") window.__openCinemaModal(d.payload);
+      return;
+    }
+    if (d && d.tag === "proto-person" && d.name) {
+      if (typeof APP.openPersonModal === "function") APP.openPersonModal(d.name, d.opt || {});
+      else if (typeof window.__openPersonModal === "function") window.__openPersonModal(d.name, d.opt || {});
       return;
     }
     if (!d || !d.blob) return;
@@ -30401,8 +30452,13 @@ function film(id) { return FILM_BY_ID[id]; }
                   var dispTitle = APP.filmoTitle(m, lang);
                   var roleDisp = (m.job && m.job !== "Director") ? APP.formatFilmoRole(m.job, lang) : "";
                   var sub = [m.year ? m.year + "년" : "", roleDisp].filter(Boolean).join(" · ");
+                  var libM = m.id && typeof APP.findByTmdb === "function" ? APP.findByTmdb(m.id) : null;
+                  var mySc = libM ? (Number(APP.score(libM.id)) || 0) : 0;
                   return '<button type="button" class="md-rec-card" data-fidx="' + idx + '">' +
-                    '<div class="md-rec-post">' + (m.poster ? '<img src="' + mEsc(m.poster) + '" alt="' + mEsc(dispTitle) + '" loading="lazy">' : '') + '</div>' +
+                    '<div class="md-rec-post">' +
+                      (m.poster ? '<img src="' + mEsc(m.poster) + '" alt="' + mEsc(dispTitle) + '" loading="lazy">' : '') +
+                      (mySc > 0 ? '<span class="md-filmo-my">★ ' + mySc.toFixed(1) + '</span>' : '') +
+                    '</div>' +
                     '<span class="md-rec-t">' + mEsc(dispTitle) + '</span>' +
                     (sub ? '<span class="md-rec-s">' + mEsc(sub) + '</span>' : '') +
                   '</button>';
@@ -30429,7 +30485,16 @@ function film(id) { return FILM_BY_ID[id]; }
                 '<div class="md-filmo-photo">' + photoHtml + '</div>' +
                 '<div class="md-filmo-info">' +
                   '<h1 class="md-title" style="margin:0 0 2px">' + mEsc(titleTxt) + '</h1>' +
-                  '<p class="md-meta" style="margin:0">' + mEsc(roleTxt) + (films.length ? ' · ' + films.length + '편' : '') + trNote + '</p>' +
+                  '<p class="md-meta" style="margin:0">' + (function () {
+                    var myCnt = 0, mySum = 0;
+                    films.forEach(function (m) {
+                      var lf = m.id && typeof APP.findByTmdb === "function" ? APP.findByTmdb(m.id) : null;
+                      var sc = lf ? (Number(APP.score(lf.id)) || 0) : 0;
+                      if (sc > 0) { myCnt++; mySum += sc; }
+                    });
+                    var myTxt = myCnt ? (' · 내 평가 ' + myCnt + '편 (평균 ★ ' + (mySum / myCnt).toFixed(1) + ')') : '';
+                    return mEsc(roleTxt) + (films.length ? ' · ' + films.length + '편' : '') + myTxt;
+                  })() + trNote + '</p>' +
                 '</div>' +
                 langSegHtml +
               '</div>' +
@@ -30439,7 +30504,7 @@ function film(id) { return FILM_BY_ID[id]; }
         var bk = document.getElementById("mFilmoBack");
         if (bk) bk.onclick = function () {
           if (prevItem) openMobileDetail(prevItem);
-          else { dv.hidden = true; renderMobileHome(); }
+          else { dv.hidden = true; if (current === "mhome") renderMobileHome(); }
         };
 
         Array.prototype.forEach.call(dv.querySelectorAll("[data-flang]"), function (lb) {
@@ -30458,9 +30523,11 @@ function film(id) { return FILM_BY_ID[id]; }
           b.onclick = function () {
             var m = films[parseInt(b.getAttribute("data-fidx"), 10)];
             if (m && m.id) {
+              var resolvedPid = (curData && curData.id) || pid || 0;
               openMobileDetail({
                 kind: "tmdb", id: null, tmdbId: m.id,
-                title: APP.filmoTitle(m, APP.filmoLang), year: m.year, poster: m.poster || ""
+                title: APP.filmoTitle(m, APP.filmoLang), year: m.year, poster: m.poster || "",
+                _backToPerson: { pid: resolvedPid, role: role, name: titleTxt, fromTmdbId: fromTmdbId || 0, prevItem: prevItem || null }
               });
             }
           };
@@ -30498,6 +30565,12 @@ function film(id) { return FILM_BY_ID[id]; }
         renderFilmo(null, false);
       }
     }
+
+    window.__openPersonModal = function (name, opt) {
+      opt = opt || {};
+      var role = opt.role === "cast" ? "cast" : "dir";
+      openPersonFilmo(opt.id || 0, role, name || "", opt.fromTmdbId || 0, null);
+    };
 
     function openMobileDetail(item) {
       var dv = document.getElementById("mdetail");
@@ -30842,8 +30915,13 @@ function film(id) { return FILM_BY_ID[id]; }
 
         var bk = document.getElementById("mDetailBack");
         if (bk) bk.onclick = function () {
+          if (item && item._backToPerson) {
+            var bp = item._backToPerson;
+            openPersonFilmo(bp.pid, bp.role, bp.name, bp.fromTmdbId, bp.prevItem);
+            return;
+          }
           dv.hidden = true;
-          renderMobileHome();
+          if (current === "mhome") renderMobileHome();
           if (mActiveSect) renderMobileSectionView();
         };
 
