@@ -46,10 +46,10 @@ export const THEMES = {
     name: "샤넬 시네마",
     swatch: "#8f131b",
     chanel: true,
-    wall: 0x1c1d20, wallAlt: 0x141518, carpet: 0x8e1316, carpetAcc: 0xb01b1e,
-    seat: 0xffffff, hover: 0xd94854, accent: 0xf4c97a, ceiling: 0x1a1b1e,
-    curtain: 0x6b0d14, stage: 0x9c1618, sconce: 0xffd599, light: 0xffc67c,
-    hemiSky: 0xd8dce8, hemiGround: 0x450d10,
+    wall: 0x16171a, wallAlt: 0x101114, carpet: 0x761018, carpetAcc: 0x991822,
+    seat: 0xd8c2c5, hover: 0xd94854, accent: 0xe6c486, ceiling: 0x141518,
+    curtain: 0x5c0c14, stage: 0x7c121a, sconce: 0xffe0aa, light: 0xffcf8a,
+    hemiSky: 0xdfd8cf, hemiGround: 0x3b0c12,
   },
   imax: {
     name: "IMAX GT관 (1.43:1)",
@@ -106,7 +106,7 @@ export const THEMES = {
 /* ── 8개 상영관별 시그니처 좌석 재질 프로파일 (벨벳 · 마틀라쎄 퀄팅 가죽 · 퍼포레이티드 나파 · 풀그레인 · 헤링본 울) ── */
 const SEAT_MATERIAL_PROFILES = {
   classic:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x8f1c2e, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
-  chanel:   { base: "/watchroom/textures/chanel/", prefix: "quilted_oxblood", normalPrefix: "quilted_leather", repeat: [0.95, 0.95], roughness: 0.48, metalness: 0.05, clearcoat: 0.34, clearcoatRoughness: 0.32, sheen: 0.00, sheenRoughness: 0.72, sheenColor: 0x5c1420, normalScale: 1.45, aoIntensity: 0.85, envMapIntensity: 0.78 },
+  chanel:   { base: "/watchroom/textures/chanel/", prefix: "quilted_oxblood", normalPrefix: "quilted_leather", repeat: [0.92, 0.92], roughness: 0.40, metalness: 0.06, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.24, sheenRoughness: 0.56, sheenColor: 0x8c1f2e, normalScale: 1.72, aoIntensity: 0.88, envMapIntensity: 0.94 },
   imax:     { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.52, metalness: 0.04, clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.00, sheenRoughness: 0.76, sheenColor: 0x3b4860, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.68 },
   sphere:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.48, metalness: 0.05, clearcoat: 0.32, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.74, sheenColor: 0x455a7c, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.72 },
   noir:     { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.48, metalness: 0.04, clearcoat: 0.30, clearcoatRoughness: 0.36, sheen: 0.00, sheenRoughness: 0.75, sheenColor: 0x484b54, normalScale: 1.30, aoIntensity: 0.72, envMapIntensity: 0.68 },
@@ -2478,7 +2478,8 @@ export class Theater {
       addTableLamp(tb.x, tb.z, fy + 0.745);
     }
 
-    // 8. 24개 입체 둥근 가죽 클럽 체어 (베벨 ExtrudeGeometry + 퀄팅 가죽 PBR 노멀맵)
+    // 8. 24개 하이엔드 파리지앵 재즈 라운지 클럽 암체어
+    //    (감싸는 곡면 배럴 등받이 · 2단 퀼팅 가죽 쿠션 & 요추 필로우 · 월넛 하부 프레임 & 4각 테이퍼드 다리 · 샴페인 브라스 사보/파이핑 · 바닥 Contact AO)
     const rr = (w, h, r) => {
       const s = new THREE.Shape(), hw = w / 2, hh = h / 2;
       s.moveTo(-hw + r, -hh); s.lineTo(hw - r, -hh); s.quadraticCurveTo(hw, -hh, hw, -hh + r);
@@ -2487,49 +2488,191 @@ export class Theater {
       s.lineTo(-hw, -hh + r); s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
       return s;
     };
-    const seatBaseGeo = new THREE.ExtrudeGeometry(rr(0.56, 0.12, 0.045), { depth: 0.50, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2 });
-    seatBaseGeo.translate(0, 0.45, -0.25);
-    const seatBackGeo = new THREE.ExtrudeGeometry(rr(0.56, 0.50, 0.07), { depth: 0.09, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2 });
-    seatBackGeo.rotateX(-0.16);
-    seatBackGeo.translate(0, 0.76, 0.22);
-    const armGeo = new THREE.ExtrudeGeometry(rr(0.08, 0.54, 0.03), { depth: 0.52, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 2 });
-    armGeo.translate(0, 0.34, -0.26);
 
-    const clubLeatherMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: loadPbrTex(C + "quilted_oxblood_albedo.jpg", { repeat: [1.2, 1.2], color: true, aniso }),
-      normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [1.2, 1.2], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [1.2, 1.2], color: false, aniso }),
-      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [1.2, 1.2], color: false, aniso }),
-      aoMapIntensity: 0.80,
-      roughness: 0.45, metalness: 0.08, envMapIntensity: 0.88,
+    // 8-1) 곡면 말굽형 배럴 등받이 + 일체형 암레스트 쉘 (뒷면이 높고 팔걸이 쪽으로 우아하게 내려오는 라운지 암체어 실루엣)
+    const buildClubBarrelGeo = () => {
+      const segs = 26, rOut = 0.42, rIn = 0.325, yBot = 0.34;
+      const maxAng = Math.PI * 0.56; // 뒤쪽(+Z) 중심에서 좌우 팔걸이 앞쪽까지 감싸는 202° 곡선
+      const pos = [], nrm = [], idx = [];
+      const hAt = (t) => {
+        // t: 0(중앙 등받이 최고점) -> 1(양쪽 팔걸이 끝)
+        const curve = Math.cos(t * Math.PI * 0.5);
+        return 0.64 + 0.28 * Math.pow(Math.max(0, curve), 1.35);
+      };
+      // 각 각도 단면의 4개 링 버텍스: [0] 하단외부, [1] 상단외부, [2] 상단내부, [3] 하단내부
+      // (둥근 상단 크레스트를 위해 6포인트 프로파일로 부드럽게 말아 올림)
+      const profCount = 6;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const ang = -maxAng + u * (maxAng * 2); // 0 => +Z(뒤), ±PI/2 => ±X
+        const sx = Math.sin(ang), cz = Math.cos(ang);
+        const t = Math.abs(ang) / maxAng;
+        const yTop = hAt(t);
+        const rMid = (rOut + rIn) * 0.5;
+        const halfT = (rOut - rIn) * 0.5;
+        // 뒤쪽으로 갈수록 미세하게 6도 젖혀진 착좌감
+        const lean = (yTop - yBot) * 0.14 * Math.max(0, cz);
+        const pts = [
+          [rOut * sx,                 yBot,                  rOut * cz],
+          [rOut * sx,                 yTop - halfT * 0.85,   rOut * cz + lean * 0.88],
+          [(rMid + halfT * 0.45) * sx, yTop,                 (rMid + halfT * 0.45) * cz + lean],
+          [(rMid - halfT * 0.45) * sx, yTop,                 (rMid - halfT * 0.45) * cz + lean],
+          [rIn * sx,                  yTop - halfT * 0.85,   rIn * cz + lean * 0.88],
+          [rIn * sx,                  yBot,                  rIn * cz],
+        ];
+        const ns = [
+          [sx, -0.08, cz],
+          [sx,  0.22, cz],
+          [sx * 0.35, 0.94, cz * 0.35],
+          [-sx * 0.35, 0.94, -cz * 0.35],
+          [-sx,  0.22, -cz],
+          [-sx, -0.08, -cz],
+        ];
+        for (let p = 0; p < profCount; p++) {
+          pos.push(pts[p][0], pts[p][1], pts[p][2]);
+          const nl = Math.hypot(ns[p][0], ns[p][1], ns[p][2]) || 1;
+          nrm.push(ns[p][0] / nl, ns[p][1] / nl, ns[p][2] / nl);
+        }
+      }
+      for (let i = 0; i < segs; i++) {
+        for (let p = 0; p < profCount; p++) {
+          const pn = (p + 1) % profCount;
+          const a = i * profCount + p;
+          const b = (i + 1) * profCount + p;
+          const c = (i + 1) * profCount + pn;
+          const d = i * profCount + pn;
+          idx.push(a, b, c, a, c, d);
+        }
+      }
+      // 좌·우 팔걸이 앞쪽 마감 캡
+      const capEnd = (ringIdx, flip) => {
+        const base = ringIdx * profCount;
+        const tris = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]];
+        for (const [a, b, c] of tris) {
+          if (flip) idx.push(base + a, base + c, base + b);
+          else idx.push(base + a, base + b, base + c);
+        }
+      };
+      capEnd(0, true);
+      capEnd(segs, false);
+
+      let geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+      geo.setIndex(idx);
+      geo = applyBoxUV(geo, 0.48, 0.48, false);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const clubShellGeo = buildClubBarrelGeo();
+
+    // 8-2) 도톰한 라운드 시트 쿠션 + 허리를 받쳐주는 독립 퀼팅 요추 필로우
+    let clubCushGeo = new THREE.ExtrudeGeometry(rr(0.60, 0.13, 0.055), {
+      depth: 0.52, curveSegments: 8, bevelEnabled: true, bevelThickness: 0.042, bevelSize: 0.036, bevelSegments: 3,
     });
-    this.cafeChairCushion = new THREE.InstancedMesh(seatBaseGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
-    this.cafeChairShell = new THREE.InstancedMesh(seatBackGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
-    const cafeChairArms = new THREE.InstancedMesh(armGeo, walnutDarkMat, LOUNGE_SEAT_COUNT * 2);
+    clubCushGeo = applyBoxUV(clubCushGeo, 0.48, 0.48, true);
+    clubCushGeo.translate(0, 0.43, -0.26);
+
+    let clubPillowGeo = new THREE.ExtrudeGeometry(rr(0.46, 0.24, 0.075), {
+      depth: 0.09, curveSegments: 6, bevelEnabled: true, bevelThickness: 0.036, bevelSize: 0.032, bevelSegments: 3,
+    });
+    clubPillowGeo = applyBoxUV(clubPillowGeo, 0.44, 0.44, true);
+    clubPillowGeo.rotateX(-0.20);
+    clubPillowGeo.translate(0, 0.62, 0.21);
+
+    // 8-3) 월넛 원목 하부 에이프런 프레임 & 샴페인 브라스 테두리 파이핑 몰딩
+    const clubApronGeo = new THREE.CylinderGeometry(0.39, 0.37, 0.075, 24);
+    clubApronGeo.translate(0, 0.335, 0.0);
+    const clubBrassTrimGeo = new THREE.TorusGeometry(0.395, 0.011, 8, 28);
+    clubBrassTrimGeo.rotateX(Math.PI / 2);
+    clubBrassTrimGeo.translate(0, 0.305, 0.0);
+
+    // 8-4) 우아하게 바깥으로 뻗은 테이퍼드 월넛 다리 4개 + 샴페인 브라스 사보(발끝 금속 캡)
+    const legUpperGeo = new THREE.CylinderGeometry(0.023, 0.016, 0.27, 10);
+    legUpperGeo.translate(0, 0.195, 0);
+    const legFerruleGeo = new THREE.CylinderGeometry(0.0165, 0.014, 0.075, 10);
+    legFerruleGeo.translate(0, 0.0375, 0);
+
+    // 8-5) 라운지 체어 바닥 Contact AO 그림자
+    const cAoCan = document.createElement("canvas");
+    cAoCan.width = cAoCan.height = 128;
+    const cAoCtx = cAoCan.getContext("2d");
+    const cAoGrd = cAoCtx.createRadialGradient(64, 64, 12, 64, 64, 60);
+    cAoGrd.addColorStop(0.0, "rgba(0,0,0,0.68)");
+    cAoGrd.addColorStop(0.55, "rgba(0,0,0,0.34)");
+    cAoGrd.addColorStop(1.0, "rgba(0,0,0,0.0)");
+    cAoCtx.fillStyle = cAoGrd;
+    cAoCtx.fillRect(0, 0, 128, 128);
+    const clubAoGeo = new THREE.PlaneGeometry(1.06, 1.06);
+    clubAoGeo.rotateX(-Math.PI / 2);
+    clubAoGeo.translate(0, 0.008, 0.02);
+    const clubAoMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(cAoCan), transparent: true, opacity: 0.84, depthWrite: false, fog: true,
+    });
+
+    const clubLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: loadPbrTex(C + "quilted_oxblood_albedo.jpg", { repeat: [1.15, 1.15], color: true, aniso }),
+      normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [1.15, 1.15], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [1.15, 1.15], color: false, aniso }),
+      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [1.15, 1.15], color: false, aniso }),
+      aoMapIntensity: 0.85,
+      roughness: 0.42, metalness: 0.06,
+      clearcoat: 0.34, clearcoatRoughness: 0.28,
+      sheen: 0.20, sheenRoughness: 0.58, sheenColor: new THREE.Color(0x9a5c3c),
+      envMapIntensity: 0.96,
+    });
+
+    this.cafeChairShell    = new THREE.InstancedMesh(clubShellGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
+    this.cafeChairCushion  = new THREE.InstancedMesh(clubCushGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
+    this.cafeChairPillow   = new THREE.InstancedMesh(clubPillowGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
+    const cafeChairApron   = new THREE.InstancedMesh(clubApronGeo, walnutDarkMat, LOUNGE_SEAT_COUNT);
+    const cafeChairTrim    = new THREE.InstancedMesh(clubBrassTrimGeo, brassMat, LOUNGE_SEAT_COUNT);
+    const cafeChairLegs    = new THREE.InstancedMesh(legUpperGeo, walnutDarkMat, LOUNGE_SEAT_COUNT * 4);
+    const cafeChairSabots  = new THREE.InstancedMesh(legFerruleGeo, brassMat, LOUNGE_SEAT_COUNT * 4);
+    const cafeChairAO      = new THREE.InstancedMesh(clubAoGeo, clubAoMat, LOUNGE_SEAT_COUNT);
 
     const dummy = new THREE.Object3D();
+    const legDummy = new THREE.Object3D();
+    const legCorners = [
+      [-0.27, -0.25,  0.11, -0.11],
+      [ 0.27, -0.25,  0.11,  0.11],
+      [-0.27,  0.25, -0.11, -0.11],
+      [ 0.27,  0.25, -0.11,  0.11],
+    ];
     for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
       const s = SEATS[THEATER_SEAT_COUNT + i];
       dummy.position.set(s.x, s.y, s.z);
       dummy.rotation.set(0, s.yaw, 0);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      this.cafeChairCushion.setMatrixAt(i, dummy.matrix);
       this.cafeChairShell.setMatrixAt(i, dummy.matrix);
+      this.cafeChairCushion.setMatrixAt(i, dummy.matrix);
+      this.cafeChairPillow.setMatrixAt(i, dummy.matrix);
+      cafeChairApron.setMatrixAt(i, dummy.matrix);
+      cafeChairTrim.setMatrixAt(i, dummy.matrix);
+      cafeChairAO.setMatrixAt(i, dummy.matrix);
 
-      const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
-      for (let side = 0; side < 2; side++) {
-        const ox = side === 0 ? -0.32 : 0.32;
-        dummy.position.set(s.x + ox * cos, s.y, s.z - ox * sin);
-        dummy.rotation.set(0, s.yaw, 0);
-        dummy.updateMatrix();
-        cafeChairArms.setMatrixAt(i * 2 + side, dummy.matrix);
+      for (let li = 0; li < 4; li++) {
+        const [lx, lz, rx, rz] = legCorners[li];
+        legDummy.position.set(lx, 0, lz);
+        legDummy.rotation.set(rx, 0, rz);
+        legDummy.scale.set(1, 1, 1);
+        legDummy.updateMatrix();
+        legDummy.matrix.premultiply(dummy.matrix);
+        cafeChairLegs.setMatrixAt(i * 4 + li, legDummy.matrix);
+        cafeChairSabots.setMatrixAt(i * 4 + li, legDummy.matrix);
       }
     }
-    this.cafeChairCushion.computeBoundingSphere();
     this.cafeChairShell.computeBoundingSphere();
-    scene.add(this.cafeChairCushion, this.cafeChairShell, cafeChairArms);
+    this.cafeChairCushion.computeBoundingSphere();
+    this.cafeChairPillow.computeBoundingSphere();
+    scene.add(
+      this.cafeChairShell, this.cafeChairCushion, this.cafeChairPillow,
+      cafeChairApron, cafeChairTrim, cafeChairLegs, cafeChairSabots, cafeChairAO
+    );
     this._paintCafeChairs();
 
     // 9. 최적화된 재즈바 2-포인트 앰버 조명 (6개 → 2개 통합, rootScene 배치로 라운지 컬링 시 셰이더 재컴파일 방지)
@@ -2546,28 +2689,25 @@ export class Theater {
 
   _paintCafeChairs() {
     if (!this.cafeChairShell || !this.cafeChairCushion) return;
-    const sc = new THREE.Color(), cc = new THREE.Color();
+    const sc = new THREE.Color(), cc = new THREE.Color(), pc = new THREE.Color();
     for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
       const id = THEATER_SEAT_COUNT + i;
       const s = SEATS[id];
       const taken = this.occupied.has(id);
-      // 재즈바 다크 코냑 가죽 / 딥 버건디 / 다크 에스프레소
-      const baseHex = s.chairKind === "wood" ? 0xd9b8a0 : (s.chairKind === "leather" ? 0xffffff : 0xc4a896);
-      if (id === this.hoverSeat && !taken) {
-        sc.setHex(0xc29252);
-        cc.setHex(0xd4a462);
-      } else if (id === this.mySeat) {
-        sc.setHex(baseHex).multiplyScalar(1.28);
-        cc.setHex(baseHex).multiplyScalar(1.28);
-      } else {
-        sc.setHex(baseHex).multiplyScalar(taken ? 0.55 : 1.0);
-        cc.setHex(baseHex).multiplyScalar(taken ? 0.55 : 0.92);
-      }
+      // 파리지앵 재즈 라운지: 코냑 새들 레더(롱테이블) · 딥 보르도 옥스블러드(우측 라운지) · 에스프레소 타바코(무대 앞)
+      const baseHex = s.chairKind === "wood" ? 0xd4a47c : (s.chairKind === "leather" ? 0xebcdd2 : 0xb38b6d);
+      const pillHex = s.chairKind === "wood" ? 0xe5be99 : (s.chairKind === "leather" ? 0xf6dce0 : 0xc9a385);
+      const mul = id === this.mySeat ? 1.18 : (taken ? 0.62 : 1.0);
+      sc.setHex(baseHex).multiplyScalar(mul);
+      cc.setHex(baseHex).multiplyScalar(mul * 0.94);
+      pc.setHex(pillHex).multiplyScalar(mul * 1.04);
       this.cafeChairShell.setColorAt(i, sc);
       this.cafeChairCushion.setColorAt(i, cc);
+      if (this.cafeChairPillow) this.cafeChairPillow.setColorAt(i, pc);
     }
     this.cafeChairShell.instanceColor.needsUpdate = true;
     this.cafeChairCushion.instanceColor.needsUpdate = true;
+    if (this.cafeChairPillow) this.cafeChairPillow.instanceColor.needsUpdate = true;
   }
 
   /* ── 16:9 ↔ IMAX GT 1.43:1 스크린 레이아웃 동적 반영 ── */
@@ -2648,6 +2788,7 @@ export class Theater {
     if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isSphere;
     if (this.chanelGroup) this.chanelGroup.visible = !darkHide && isChanel;
+    if (this.chanelSeatGroup) this.chanelSeatGroup.visible = !darkHide && isChanel;
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isSphere;
     if (this.sphereGroup) this.sphereGroup.visible = isSphere;
     if (this.sphereScreen && !isSphere) this.sphereScreen.visible = false;
@@ -2821,11 +2962,85 @@ export class Theater {
       g.add(can, lens);
     }
 
-    // 6. 샤넬 시네마 전용 스크린 하단 웜 골드 무대 조명
-    const stageWarm = new THREE.PointLight(0xffcb78, 95, 36, 1.35);
-    stageWarm.position.set(0, 4.2, -20.0);
-    g.add(stageWarm);
-    this.chanelLights.push({ l: stageWarm, base: 95 });
+    // 5-B. 샤넬 오뜨 꾸뛰르 아키텍처 디테일: 샴페인 골드 아치 볼트 리브 · 벽면 브라스 몰딩 · 플루티드 필라스터 · 웜 코브 업라이트
+    const chanelGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xdcb97a,
+      map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: bp.roughnessMap || null,
+      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
+    });
+    const chanelLacquerMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0e0f12, roughness: 0.16, metalness: 0.18,
+      clearcoat: 0.95, clearcoatRoughness: 0.10, envMapIntensity: 1.25,
+    });
+    const coveGlowMat = new THREE.MeshBasicMaterial({ color: 0xffdfa8 });
+    this.dimFixedMats.push({ m: coveGlowMat, base: new THREE.Color(0xffdfa8) });
+
+    // 8개의 배럴 볼트 천장 구조 리브 아치 (블랙 래커 리브 + 내측 샴페인 골드 엣지)
+    const ribArcGeo = new THREE.TorusGeometry(vaultR - 0.16, 0.20, 8, 40, Math.PI);
+    const ribGoldGeo = new THREE.TorusGeometry(vaultR - 0.34, 0.055, 8, 40, Math.PI);
+    for (const rz of [-18.5, -12.0, -5.5, 1.0, 7.5, 14.0, 20.5, 26.2]) {
+      const rib = new THREE.Mesh(ribArcGeo, chanelLacquerMat);
+      rib.scale.set(1.0, 0.44, 1.0);
+      rib.position.set(0, 18.0, rz);
+      const ribG = new THREE.Mesh(ribGoldGeo, chanelGoldMat);
+      ribG.scale.set(1.0, 0.44, 1.0);
+      ribG.position.set(0, 18.0, rz);
+      g.add(rib, ribG);
+    }
+
+    // 양옆 벽면 아치 스프링라인(y=17.9) 샴페인 골드 코니스 + 은은한 웜 코브 간접 조명 띠
+    for (const sx of [-1, 1]) {
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, vaultLen - 0.8), chanelLacquerMat);
+      cornice.position.set(sx * (ROOM.xMax - 0.18), 17.88, (ROOM.zMin + ROOM.zMax) / 2);
+      const corniceGold = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, vaultLen - 0.8), chanelGoldMat);
+      corniceGold.position.set(sx * (ROOM.xMax - 0.34), 17.78, (ROOM.zMin + ROOM.zMax) / 2);
+      const coveStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, vaultLen - 2.0), coveGlowMat);
+      coveStrip.position.set(sx * (ROOM.xMax - 0.22), 18.06, (ROOM.zMin + ROOM.zMax) / 2);
+      g.add(cornice, corniceGold, coveStrip);
+
+      // 하부 크림슨 카펫 몰딩 ↔ 블랙 마틀라쎄 퀄팅 ↔ 상부 콘크리트 경계 샴페인 골드 체어레일
+      const railLen = sx > 0 ? 28.0 : 38.0;
+      const railZ   = sx > 0 ? 11.0 : 6.0;
+      const lowRail = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.085, sx > 0 ? 41.8 : 46.0), chanelGoldMat);
+      lowRail.position.set(sx * (ROOM.xMax - 0.045), 5.34, sx > 0 ? 4.1 : 2.0);
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.095, railLen), chanelGoldMat);
+      midRail.position.set(sx * (ROOM.xMax - 0.048), 10.44, railZ);
+      g.add(lowRail, midRail);
+
+      // 리듬감 있는 블랙 래커 & 샴페인 골드 수직 필라스터 + 아르데코 벽등 (우측 타공 패널/비상구와 비충돌)
+      const pilZs = sx > 0 ? [-1.5, 4.5, 10.5, 16.5, 22.5] : [-13.5, -7.5, -1.5, 4.5, 10.5, 16.5, 22.5];
+      for (const pz of pilZs) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.16, 12.2, 0.42), chanelLacquerMat);
+        pil.position.set(sx * (ROOM.xMax - 0.08), 11.6, pz);
+        const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 12.2, 0.038), chanelGoldMat);
+        trimL.position.set(sx * (ROOM.xMax - 0.085), 11.6, pz - 0.19);
+        const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 12.2, 0.038), chanelGoldMat);
+        trimR.position.set(sx * (ROOM.xMax - 0.085), 11.6, pz + 0.19);
+        const lampBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.35, 0.055), coveGlowMat);
+        lampBar.position.set(sx * (ROOM.xMax - 0.175), 12.2, pz);
+        const lampCapT = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.13), chanelGoldMat);
+        lampCapT.position.set(sx * (ROOM.xMax - 0.16), 12.90, pz);
+        const lampCapB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.13), chanelGoldMat);
+        lampCapB.position.set(sx * (ROOM.xMax - 0.16), 11.50, pz);
+        g.add(pil, trimL, trimR, lampBar, lampCapT, lampCapB);
+      }
+    }
+
+    // 비대칭 크림슨 삼각 어쿠스틱 캐노피 하단 샴페인 골드 스컬프처 몰딩 & 프로시니엄 골드 프레임
+    const canopyGoldBar = new THREE.Mesh(new THREE.BoxGeometry(32.6, 0.14, 1.02), chanelGoldMat);
+    canopyGoldBar.position.set(0, SCREEN_169.y + SCREEN_169.h / 2 + 0.28, SCREEN_169.z + 0.36);
+    const stageGoldLip = new THREE.Mesh(new THREE.BoxGeometry(ROOM.xMax * 2 - 0.6, 0.08, 0.12), chanelGoldMat);
+    stageGoldLip.position.set(0, 1.42, -20.36);
+    g.add(canopyGoldBar, stageGoldLip);
+
+    // 6. 샤넬 시네마 전용 스크린 하단 웜 샴페인 골드 무대 조명 + 아치 천장 워시 조명
+    const stageWarm = new THREE.PointLight(0xffd28e, 86, 38, 1.35);
+    stageWarm.position.set(0, 4.4, -19.8);
+    const vaultWarm = new THREE.PointLight(0xffe0b0, 46, 46, 1.45);
+    vaultWarm.position.set(0, 16.4, 6.0);
+    g.add(stageWarm, vaultWarm);
+    this.chanelLights.push({ l: stageWarm, base: 86 }, { l: vaultWarm, base: 46 });
 
     g.visible = !!this.pal.chanel;
     this.scene.add(g);
@@ -3658,9 +3873,63 @@ export class Theater {
       im.receiveShadow = true;
     });
 
+    // 8) 샤넬 시네마 전용 오뜨 꾸뛰르 샴페인 골드 좌석 트림 (헤드레스트 골드 크레스트 · 팔걸이 골드 인레이 · 브라스 컵홀더 링)
+    const chGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xe0bd7d,
+      map: bpSeat.map || null, normalMap: bpSeat.normalMap || null, normalScale: new THREE.Vector2(0.24, 0.24),
+      roughnessMap: bpSeat.roughnessMap || null,
+      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
+    });
+    const crestGeo = new THREE.BoxGeometry(0.68, 0.026, 0.042);
+    crestGeo.translate(0, 1.445, 0.34);
+    const armTrimGeo = new THREE.BoxGeometry(0.022, 0.018, 0.68);
+    armTrimGeo.translate(0, 0.728, -0.02);
+    const cupGoldGeo = new THREE.TorusGeometry(0.054, 0.0085, 8, 16);
+    cupGoldGeo.rotateX(Math.PI / 2);
+    cupGoldGeo.translate(0, 0.752, -0.22);
+
+    this.chanelSeatCrest = new THREE.InstancedMesh(crestGeo, chGoldMat, THEATER_SEAT_COUNT);
+    this.chanelSeatArmTrim = new THREE.InstancedMesh(armTrimGeo, chGoldMat, THEATER_SEAT_COUNT * 2);
+    this.chanelSeatCupGold = new THREE.InstancedMesh(cupGoldGeo, chGoldMat, THEATER_SEAT_COUNT * 2);
+    this.chanelSeatGroup = new THREE.Group();
+    this.chanelSeatGroup.add(this.chanelSeatCrest, this.chanelSeatArmTrim, this.chanelSeatCupGold);
+    this.chanelSeatGroup.visible = !!(this.pal && this.pal.chanel);
+
+    // 샤넬 팔걸이 전용 블랙 마틀라쎄 퀄팅 가죽 맵 준비
+    this._stdArmMaps = {
+      map: this.seatArmMat.map,
+      normalMap: this.seatArmMat.normalMap,
+      roughnessMap: this.seatArmMat.roughnessMap,
+      aoMap: this.seatArmMat.aoMap,
+    };
+    const CH_B = "/watchroom/textures/chanel/";
+    this._chanelArmMaps = {
+      map: loadPbrTex(CH_B + "quilted_black_albedo.jpg", { repeat: [0.85, 0.85], color: true, aniso: this.maxAniso }),
+      normalMap: loadPbrTex(CH_B + "quilted_leather_normal.jpg", { repeat: [0.85, 0.85], color: false, aniso: this.maxAniso }),
+      roughnessMap: loadPbrTex(CH_B + "quilted_leather_rough.jpg", { repeat: [0.85, 0.85], color: false, aniso: this.maxAniso }),
+      aoMap: loadPbrTex(CH_B + "quilted_leather_ao.jpg", { repeat: [0.85, 0.85], color: false, aniso: this.maxAniso }),
+    };
+    this._syncSeatArmStyle(!!(this.pal && this.pal.chanel));
+
     this._applySeatMatrices();
-    scene.add(this.seatCushion, this.seatBack, this.seatHead, this.seatBase, this.seatArms, this.seatCups, this.seatFloorAO);
+    scene.add(
+      this.seatCushion, this.seatBack, this.seatHead, this.seatBase,
+      this.seatArms, this.seatCups, this.seatFloorAO, this.chanelSeatGroup
+    );
     this._paintSeats();
+  }
+
+  _syncSeatArmStyle(isChanel) {
+    if (!this.seatArmMat || !this._stdArmMaps || !this._chanelArmMaps) return;
+    const m = isChanel ? this._chanelArmMaps : this._stdArmMaps;
+    this.seatArmMat.map = m.map;
+    this.seatArmMat.normalMap = m.normalMap;
+    this.seatArmMat.roughnessMap = m.roughnessMap;
+    this.seatArmMat.aoMap = m.aoMap;
+    this.seatArmMat.roughness = isChanel ? 0.36 : 0.56;
+    this.seatArmMat.metalness = isChanel ? 0.08 : 0.05;
+    this.seatArmMat.envMapIntensity = isChanel ? 0.92 : 0.55;
+    this.seatArmMat.needsUpdate = true;
   }
 
   /** 현재 상영관의 SEATS 좌표·회전(yaw)을 모든 좌석 인스턴스에 즉시 반영합니다. */
@@ -3680,17 +3949,22 @@ export class Theater {
       this.seatHead.setMatrixAt(i, dum.matrix);
       if (this.seatBase) this.seatBase.setMatrixAt(i, dum.matrix);
       if (this.seatFloorAO) this.seatFloorAO.setMatrixAt(i, dum.matrix);
+      if (this.chanelSeatCrest) this.chanelSeatCrest.setMatrixAt(i, dum.matrix);
 
-      // 좌·우 팔걸이 & 컵홀더도 좌석 회전각에 맞춰 정확히 회전 배치
+      // 좌·우 팔걸이 & 컵홀더 & 샤넬 골드 트림도 좌석 회전각에 맞춰 정확히 회전 배치
       dum.position.set(s.x - 0.52 * cos, s.y, s.z + 0.52 * sin);
       dum.updateMatrix();
       this.seatArms.setMatrixAt(i * 2, dum.matrix);
       if (this.seatCups) this.seatCups.setMatrixAt(i * 2, dum.matrix);
+      if (this.chanelSeatArmTrim) this.chanelSeatArmTrim.setMatrixAt(i * 2, dum.matrix);
+      if (this.chanelSeatCupGold) this.chanelSeatCupGold.setMatrixAt(i * 2, dum.matrix);
 
       dum.position.set(s.x + 0.52 * cos, s.y, s.z - 0.52 * sin);
       dum.updateMatrix();
       this.seatArms.setMatrixAt(i * 2 + 1, dum.matrix);
       if (this.seatCups) this.seatCups.setMatrixAt(i * 2 + 1, dum.matrix);
+      if (this.chanelSeatArmTrim) this.chanelSeatArmTrim.setMatrixAt(i * 2 + 1, dum.matrix);
+      if (this.chanelSeatCupGold) this.chanelSeatCupGold.setMatrixAt(i * 2 + 1, dum.matrix);
     }
     this.seatCushion.instanceMatrix.needsUpdate = true;
     this.seatBack.instanceMatrix.needsUpdate = true;
@@ -3699,6 +3973,9 @@ export class Theater {
     if (this.seatFloorAO) this.seatFloorAO.instanceMatrix.needsUpdate = true;
     this.seatArms.instanceMatrix.needsUpdate = true;
     if (this.seatCups) this.seatCups.instanceMatrix.needsUpdate = true;
+    if (this.chanelSeatCrest) this.chanelSeatCrest.instanceMatrix.needsUpdate = true;
+    if (this.chanelSeatArmTrim) this.chanelSeatArmTrim.instanceMatrix.needsUpdate = true;
+    if (this.chanelSeatCupGold) this.chanelSeatCupGold.instanceMatrix.needsUpdate = true;
     this.seatCushion.computeBoundingSphere();
     this.seatBack.computeBoundingSphere();
     this.seatHead.computeBoundingSphere();
@@ -3800,6 +4077,7 @@ export class Theater {
     if (this.seatFabricMat.sheenColor) this.seatFabricMat.sheenColor.setHex(sp.sheenColor);
     this.seatFabricMat.envMapIntensity = sp.envMapIntensity;
     this.seatFabricMat.needsUpdate = true;
+    this._syncSeatArmStyle(isCh);
 
     const lp = LIGHTING_PROFILES[key] || LIGHTING_PROFILES.classic;
     this.lightProf = lp;
@@ -4545,6 +4823,7 @@ export class Theater {
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isSphere;
     if (this.stdArchGroup) this.stdArchGroup.visible = !hide && !isChanel && !isSphere;
     if (this.chanelGroup) this.chanelGroup.visible = !hide && isChanel;
+    if (this.chanelSeatGroup) this.chanelSeatGroup.visible = !hide && isChanel;
     if (this.stepGroup) this.stepGroup.visible = !hide;
     if (this.seatCushion) this.seatCushion.visible = !hide;
     if (this.seatBack) this.seatBack.visible = !hide;
@@ -4619,7 +4898,6 @@ export class Theater {
       if (d.moved < 8) {
         if (document.body.classList.contains("ui-locked")) return;
         if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) this.emit("lpclick");
-        else this.emit("click", this.pickSeat(e.clientX, e.clientY));
       }
     };
     cv.addEventListener("pointerup", mouseUp);
@@ -4685,9 +4963,7 @@ export class Theater {
             if (this.zone === "lounge" && this.pickLpBar(t.clientX, t.clientY)) {
               this.emit("lpclick");
             } else {
-              const hitSeat = this.pickSeat(t.clientX, t.clientY);
-              this.emit("click", hitSeat);
-              if (hitSeat < 0) this.emit("tapblank");
+              this.emit("tapblank");
             }
           }
         }
@@ -4888,14 +5164,11 @@ export class Theater {
     this._lastHoverAt = now;
     if (this._darkCulled) return;
     const onLp = this.zone === "lounge" && this.pickLpBar(cx, cy);
-    const s = onLp ? -1 : this.pickSeat(cx, cy);
-    const next = s >= 0 && !this.occupied.has(s) && s !== this.mySeat ? s : -1;
-    if (next !== this.hoverSeat || onLp !== this.hoverLp) {
-      this.hoverSeat = next;
+    if (this.hoverSeat !== -1 || onLp !== this.hoverLp) {
+      this.hoverSeat = -1;
       this.hoverLp = onLp;
-      this._paintSeats();
-      this.o.canvas.style.cursor = (onLp || next >= 0) ? "pointer" : "";
-      this.emit("hover", onLp ? -2 : next);
+      this.o.canvas.style.cursor = onLp ? "pointer" : "";
+      this.emit("hover", onLp ? -2 : -1);
     }
   }
 

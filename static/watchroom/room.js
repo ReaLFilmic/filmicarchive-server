@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=123";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=131";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
@@ -2553,7 +2553,10 @@ function syncFullscreenUi() {
   if (on) {
     document.body.classList.remove("mob-chat-open");
     if ($("btnMobChat")) { $("btnMobChat").classList.remove("on"); $("btnMobChat").setAttribute("aria-pressed", "false"); }
-    if (theater && theater.zone !== "lounge") theater.focusScreen(true);
+  }
+  if (theater) {
+    theater.resize();
+    setTimeout(() => { if (theater) theater.resize(); }, 80);
   }
 }
 document.addEventListener("fullscreenchange", () => {
@@ -2665,7 +2668,7 @@ function doInteract() {
   if (theater.isNearLpBar && theater.isNearLpBar()) { openLpDialog(); return; }
   const s = theater.nearestFreeSeat();
   if (s >= 0) sitAt(s);
-  else toast("가까운 빈 좌석이나 LP 바가 없어요. 직접 클릭해 보세요");
+  else toast("가까운 빈 좌석이나 LP 바가 없어요. 좌석 가까이 이동해 E 키를 눌러보세요");
 }
 function paintHint(hoverSeat = -1) {
   if (!theater) return;
@@ -2704,11 +2707,11 @@ function paintHint(hoverSeat = -1) {
     }
     $("hint").textContent = seated
       ? "라운지 · V 마이크 켜기/끄기 · E 일어나기"
-      : "라운지 · LP 바에서 유튜브 음악 틀기 · V 마이크 · 의자 눌러 앉기";
+      : "라운지 · LP 바 클릭/E로 유튜브 음악 · V 마이크 · 의자 앞에서 E 앉기";
     return;
   }
   if (seated) { $("hint").textContent = "드래그로 둘러보기 · F 화면 맞추기 · V 마이크 · E 일어나기"; return; }
-  $("hint").textContent = "WASD 이동 · Space 점프 · V 마이크 · 빈 좌석 눌러 앉기";
+  $("hint").textContent = "WASD 이동 · Space 점프 · V 마이크 · 좌석 가까이서 E 앉기";
 }
 
 /* ── 키보드 ── */
@@ -3218,7 +3221,7 @@ function theaterWire() {
     theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge") paintHint(); });
     theater.on("lpclick", () => { if (S.joined && !S.uiLocked) openLpDialog(); });
     theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });
-    theater.on("click", (seat) => { if (seat >= 0 && S.joined && !S.uiLocked) sitAt(seat); });
+    // 좌석 클릭 착석 비활성화 (실수 클릭 방지 — E 키 또는 모바일 앉기 버튼으로 착석)
     theater.on("tapblank", () => {
       if (!S.joined || S.uiLocked) return;
       if (document.body.classList.contains("idle")) wake();
