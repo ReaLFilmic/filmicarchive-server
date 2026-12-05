@@ -1576,14 +1576,17 @@ _POSTER_FALLBACK_PATHS = {
     155: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg",   # The Dark Knight (2008)
 }
 _POSTER_PATH_CACHE = {}   # (tmdb_id, lang) -> (ts, poster_path)
-_SHOP_BUNDLE_CACHE = {}   # sz -> (ts, json_bytes)
-_SHOP_BUNDLE_LOCKS = {}   # sz -> threading.Lock
+_SHOP_BUNDLE_CACHE = {}   # (aisle, sz) -> (ts, json_bytes)
+_SHOP_BUNDLE_LOCKS = {}   # (aisle, sz) -> threading.Lock
 _SHOP_BUNDLE_META_LOCK = threading.Lock()
-_SHOP_TMDB_IDS = (
-    157336, 27205, 155, 603, 335984, 438631, 76341, 62,
-    496243, 670, 11423, 705996, 290098, 238, 680, 807,
-    843, 313369, 76, 38, 278, 11216, 129, 120467,
-)
+_SHOP_AISLE_IDS = {
+    "sf":     (157336, 27205, 155, 603, 335984, 438631, 329865, 76341, 62, 280, 348, 49047),
+    "horror": (539, 426, 567, 694, 274, 419430, 530385, 493922, 9552, 1091, 805, 15),
+    "kr":     (496243, 11423, 670, 705996, 290098, 491584, 293670, 238, 680, 807, 103, 6977),
+    "auteur": (843, 11104, 1398, 593, 1396, 440298, 25538, 18148, 505192, 758866, 531428, 120467),
+    "drama":  (313369, 244786, 76, 38, 152601, 278, 11216, 37165, 872585, 129, 128, 372058),
+}
+_SHOP_TMDB_IDS = tuple(tid for ids in _SHOP_AISLE_IDS.values() for tid in ids)
 _ALLOWED_POSTER_SZ = ("w185", "w342", "w500", "w780")
 
 
@@ -1605,26 +1608,30 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
         key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
         if key:
             headers = {"User-Agent": _YT_UA}
-            params = {"language": lang}
-            if len(key) > 80 or key.startswith("eyJ"):
-                headers["Authorization"] = "Bearer " + key
-            else:
-                params["api_key"] = key
-            try:
-                r = _YT_SESSION.get(
-                    f"https://api.themoviedb.org/3/movie/{tmdb_id}",
-                    params=params,
-                    headers=headers,
-                    timeout=3.8,
-                )
-                if r.ok:
-                    poster_path = str((r.json() or {}).get("poster_path") or "").strip()
-            except Exception:
-                poster_path = ""
+            try_langs = (lang, "en-US") if lang != "en-US" else ("en-US",)
+            for lg in try_langs:
+                params = {"language": lg}
+                if len(key) > 80 or key.startswith("eyJ"):
+                    headers["Authorization"] = "Bearer " + key
+                else:
+                    params["api_key"] = key
+                try:
+                    r = _YT_SESSION.get(
+                        f"https://api.themoviedb.org/3/movie/{tmdb_id}",
+                        params=params,
+                        headers=headers,
+                        timeout=3.8,
+                    )
+                    if r.ok:
+                        poster_path = str((r.json() or {}).get("poster_path") or "").strip()
+                        if poster_path.startswith("/"):
+                            break
+                except Exception:
+                    poster_path = ""
         if not poster_path:
             poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
         if poster_path and poster_path.startswith("/"):
-            if len(_POSTER_PATH_CACHE) >= 400:
+            if len(_POSTER_PATH_CACHE) >= 600:
                 oldest_p = min(_POSTER_PATH_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _POSTER_PATH_CACHE.pop(oldest_p, None)
             _POSTER_PATH_CACHE[pkey] = (now, poster_path)
@@ -1653,32 +1660,36 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
     if not img_bytes:
         return None, ""
 
-    if len(_POSTER_CACHE) >= 240:
+    if len(_POSTER_CACHE) >= 420:
         oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
         _POSTER_CACHE.pop(oldest, None)
     _POSTER_CACHE[ckey] = (now, img_bytes, mime)
     return img_bytes, mime
 
 
-def _build_shop_poster_bundle(want_sz="w342"):
-    """3D 블루레이 가게 24편 포스터를 서버에서 16스레드 병렬 프리페치해 단일 JSON 번들로 캐시합니다."""
+def _build_shop_poster_bundle(want_sz="w342", aisle="all"):
+    """3D 블루레이 가게 구역별(12편) 또는 전체(60편) 포스터를 병렬 프리페치해 JSON 번들로 캐시합니다."""
     if want_sz not in ("w185", "w342"):
         want_sz = "w342"
+    if aisle not in _SHOP_AISLE_IDS:
+        aisle = "all"
+    bkey = (aisle, want_sz)
     now = _now()
-    hit = _SHOP_BUNDLE_CACHE.get(want_sz)
+    hit = _SHOP_BUNDLE_CACHE.get(bkey)
     if hit and now - hit[0] < _POSTER_TTL:
         return hit[1]
 
     with _SHOP_BUNDLE_META_LOCK:
-        lk = _SHOP_BUNDLE_LOCKS.setdefault(want_sz, threading.Lock())
+        lk = _SHOP_BUNDLE_LOCKS.setdefault(bkey, threading.Lock())
 
     with lk:
         now = _now()
-        hit = _SHOP_BUNDLE_CACHE.get(want_sz)
+        hit = _SHOP_BUNDLE_CACHE.get(bkey)
         if hit and now - hit[0] < _POSTER_TTL:
             return hit[1]
 
         import base64
+        ids = _SHOP_AISLE_IDS[aisle] if aisle in _SHOP_AISLE_IDS else _SHOP_TMDB_IDS
         posters = {}
 
         def _one(tid):
@@ -1688,32 +1699,38 @@ def _build_shop_poster_bundle(want_sz="w342"):
                 return str(tid), f"data:{mime};base64,{b64}"
             return str(tid), ""
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
-            for tid_s, uri in pool.map(_one, _SHOP_TMDB_IDS):
+        workers = 12 if aisle in _SHOP_AISLE_IDS else 16
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for tid_s, uri in pool.map(_one, ids):
                 if uri:
                     posters[tid_s] = uri
 
-        payload = json.dumps({"sz": want_sz, "posters": posters}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        # 20편 이상 성공했을 때만 24시간 캐시 (일시적 장애로 빈 번들이 캐시되는 것 방지)
-        if len(posters) >= 16:
-            _SHOP_BUNDLE_CACHE[want_sz] = (_now(), payload)
+        payload = json.dumps({"aisle": aisle, "sz": want_sz, "posters": posters}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        min_ok = max(8, int(len(ids) * 0.65))
+        if len(posters) >= min_ok:
+            _SHOP_BUNDLE_CACHE[bkey] = (_now(), payload)
         return payload
 
 
 def _prewarm_shop_bundle_async(want_sz="w342"):
-    hit = _SHOP_BUNDLE_CACHE.get(want_sz)
-    if hit and _now() - hit[0] < _POSTER_TTL:
-        return
-    threading.Thread(target=_build_shop_poster_bundle, args=(want_sz,), daemon=True).start()
+    for aisle in _SHOP_AISLE_IDS:
+        bkey = (aisle, want_sz)
+        hit = _SHOP_BUNDLE_CACHE.get(bkey)
+        if hit and _now() - hit[0] < _POSTER_TTL:
+            continue
+        threading.Thread(target=_build_shop_poster_bundle, args=(want_sz, aisle), daemon=True).start()
 
 
 @bp.route("/api/watch/shop-posters", methods=["GET"])
 def watch_shop_posters():
-    """3D 블루레이 가게 24편 포스터 단일 요청 고속 번들."""
+    """3D 블루레이 가게 구역별(12편) / 전체(60편) 포스터 고속 번들."""
     sz = request.args.get("sz", "w342").strip()
     if sz not in ("w185", "w342"):
         sz = "w342"
-    payload = _build_shop_poster_bundle(sz)
+    aisle = request.args.get("aisle", "all").strip()
+    if aisle not in _SHOP_AISLE_IDS:
+        aisle = "all"
+    payload = _build_shop_poster_bundle(sz, aisle)
     return Response(payload, mimetype="application/json", headers={"Cache-Control": "public, max-age=86400"})
 
 

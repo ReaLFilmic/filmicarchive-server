@@ -4585,45 +4585,22 @@ export class Theater {
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener("blur", () => this.keys.clear());
 
-    const activeTouches = new Map();
-    let pinchDist0 = 0, pinchFov0 = 72;
+    // ── 데스크톱 마우스 시점 회전 · 클릭 (pointerType === "mouse" 전용) ──
     cv.addEventListener("pointerdown", (e) => {
-      if (this.fpsLook) return;
-      if (e.pointerType === "touch" && this.joy.id === e.pointerId) return;
-      if (e.pointerType === "touch") {
-        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (activeTouches.size === 2) {
-          const pts = [...activeTouches.values()];
-          pinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-          pinchFov0 = this.camera.fov;
-          this.drag = null;
-          return;
-        }
-      }
+      if (e.pointerType !== "mouse" || this.fpsLook) return;
       try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, ptype: e.pointerType };
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0 };
     });
     cv.addEventListener("pointermove", (e) => {
-      if (this.fpsLook) return;
-      if (e.pointerType === "touch" && activeTouches.has(e.pointerId)) {
-        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (activeTouches.size === 2 && pinchDist0 > 0) {
-          const pts = [...activeTouches.values()];
-          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-          this.camera.fov = clamp(pinchFov0 * (pinchDist0 / dist), 22, 92);
-          this.camera.updateProjectionMatrix();
-          this.focusAnim = null;
-          return;
-        }
-      }
+      if (e.pointerType !== "mouse" || this.fpsLook) return;
       if (this.drag && this.drag.id === e.pointerId) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         this.drag.x = e.clientX; this.drag.y = e.clientY;
         this.drag.moved += Math.abs(dx) + Math.abs(dy);
-        const sens = (this.camera.fov / 72) * (e.pointerType === "touch" ? 0.0052 : 0.0042);
+        const sens = (this.camera.fov / 72) * 0.0042;
         this._look(-dx * sens, -dy * sens);
         this.focusAnim = null;
-      } else if (e.pointerType === "mouse") {
+      } else {
         this._hover(e.clientX, e.clientY);
       }
     });
@@ -4635,27 +4612,97 @@ export class Theater {
       this._look(-dx * sens, -dy * sens);
       this.focusAnim = null;
     });
-    const up = (e) => {
-      if (e.pointerType === "touch") {
-        activeTouches.delete(e.pointerId);
-        if (activeTouches.size < 2) pinchDist0 = 0;
-      }
-      if (this.fpsLook) return;
+    const mouseUp = (e) => {
+      if (e.pointerType !== "mouse" || this.fpsLook) return;
       if (!this.drag || this.drag.id !== e.pointerId) return;
       const d = this.drag; this.drag = null;
-      if (d.moved < 10) {
+      if (d.moved < 8) {
         if (document.body.classList.contains("ui-locked")) return;
-        if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) {
-          this.emit("lpclick");
-        } else {
-          const hitSeat = this.pickSeat(e.clientX, e.clientY);
-          this.emit("click", hitSeat);
-          if (hitSeat < 0 && d.ptype === "touch") this.emit("tapblank");
-        }
+        if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) this.emit("lpclick");
+        else this.emit("click", this.pickSeat(e.clientX, e.clientY));
       }
     };
-    cv.addEventListener("pointerup", up);
-    cv.addEventListener("pointercancel", (e) => { activeTouches.delete(e.pointerId); pinchDist0 = 0; this.drag = null; });
+    cv.addEventListener("pointerup", mouseUp);
+    cv.addEventListener("pointercancel", (e) => { if (e.pointerType === "mouse") this.drag = null; });
+
+    // ── 모바일 네이티브 멀티터치 (좌측 조이스틱 + 우측 시점 회전 동시 지원 + 2손가락 핀치 줌) ──
+    const lookTouches = new Map(); // touch.identifier -> { x, y }
+    let lookDrag = null;           // { id, x, y, sx, sy, moved }
+    let pinchDist0 = 0, pinchFov0 = 68;
+
+    const handleCanvasTouchStart = (e) => {
+      if (this.fpsLook) return;
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (this.joy.id === t.identifier) continue;
+        lookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+      }
+      if (lookTouches.size >= 2) {
+        const pts = [...lookTouches.values()];
+        pinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        pinchFov0 = this.camera.fov;
+        lookDrag = null;
+      } else if (lookTouches.size === 1 && !lookDrag) {
+        const [id, pt] = [...lookTouches.entries()][0];
+        lookDrag = { id, x: pt.x, y: pt.y, sx: pt.x, sy: pt.y, moved: 0 };
+      }
+    };
+    const handleCanvasTouchMove = (e) => {
+      let relevant = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (!lookTouches.has(t.identifier)) continue;
+        relevant = true;
+        lookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+        if (lookTouches.size === 1 && lookDrag && lookDrag.id === t.identifier) {
+          const dx = t.clientX - lookDrag.x, dy = t.clientY - lookDrag.y;
+          lookDrag.x = t.clientX; lookDrag.y = t.clientY;
+          lookDrag.moved += Math.abs(dx) + Math.abs(dy);
+          const sens = (this.camera.fov / 72) * 0.0056;
+          this._look(-dx * sens, -dy * sens);
+          this.focusAnim = null;
+        }
+      }
+      if (!relevant) return;
+      e.preventDefault();
+      if (lookTouches.size >= 2 && pinchDist0 > 0) {
+        const pts = [...lookTouches.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        this.camera.fov = clamp(pinchFov0 * (pinchDist0 / dist), 22, 92);
+        this.camera.updateProjectionMatrix();
+        this.focusAnim = null;
+      }
+    };
+    const handleCanvasTouchEnd = (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (!lookTouches.has(t.identifier)) continue;
+        lookTouches.delete(t.identifier);
+        if (lookDrag && lookDrag.id === t.identifier) {
+          const d = lookDrag; lookDrag = null;
+          if (d.moved < 16 && !document.body.classList.contains("ui-locked")) {
+            if (this.zone === "lounge" && this.pickLpBar(t.clientX, t.clientY)) {
+              this.emit("lpclick");
+            } else {
+              const hitSeat = this.pickSeat(t.clientX, t.clientY);
+              this.emit("click", hitSeat);
+              if (hitSeat < 0) this.emit("tapblank");
+            }
+          }
+        }
+      }
+      if (lookTouches.size < 2) pinchDist0 = 0;
+      if (lookTouches.size === 1 && !lookDrag) {
+        const [id, pt] = [...lookTouches.entries()][0];
+        lookDrag = { id, x: pt.x, y: pt.y, sx: pt.x, sy: pt.y, moved: 99 };
+      }
+    };
+    cv.addEventListener("touchstart", handleCanvasTouchStart, { passive: false });
+    window.addEventListener("touchmove", handleCanvasTouchMove, { passive: false });
+    window.addEventListener("touchend", handleCanvasTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", handleCanvasTouchEnd, { passive: true });
+
     cv.addEventListener("dblclick", (e) => {
       e.preventDefault();
       this.focusAnim = null;
@@ -4686,36 +4733,78 @@ export class Theater {
       this.focusAnim = null;
     }, { passive: false });
 
+    // ── 가상 조이스틱 (네이티브 Touch Events + 데스크톱 Mouse 폴백, window 전역 추적) ──
     const j = this.o.joystick;
     if (j) {
       const knob = j.querySelector(".knob");
-      const set = (e) => {
+      let joyCenter = { x: 0, y: 0, R: 40 };
+      const updateJoyCenter = () => {
         const r = j.getBoundingClientRect();
-        const R = Math.max(28, r.width * 0.40);
-        let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-        const len = Math.hypot(dx, dy);
-        if (len > R) { dx = dx / len * R; dy = dy / len * R; }
-        const dead = 4;
-        this.joy.x = len < dead ? 0 : dx / R;
-        this.joy.y = len < dead ? 0 : dy / R;
-        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyCenter.x = r.left + r.width / 2;
+        joyCenter.y = r.top + r.height / 2;
+        joyCenter.R = Math.max(30, r.width * 0.42);
       };
-      j.addEventListener("pointerdown", (e) => {
-        e.preventDefault(); e.stopPropagation();
-        try { j.setPointerCapture(e.pointerId); } catch (_) {}
-        this.joy.id = e.pointerId;
-        document.body.classList.add("joy-active");
-        set(e);
-      });
-      j.addEventListener("pointermove", (e) => { if (this.joy.id === e.pointerId) set(e); });
-      const end = (e) => {
-        if (this.joy.id !== e.pointerId) return;
-        this.joy.id = null; this.joy.x = this.joy.y = 0;
-        knob.style.transform = "";
+      const applyJoyXY = (cx, cy) => {
+        let dx = cx - joyCenter.x, dy = cy - joyCenter.y;
+        const len = Math.hypot(dx, dy);
+        if (len > joyCenter.R) { dx = (dx / len) * joyCenter.R; dy = (dy / len) * joyCenter.R; }
+        const dead = 4;
+        this.joy.x = len < dead ? 0 : dx / joyCenter.R;
+        this.joy.y = len < dead ? 0 : dy / joyCenter.R;
+        if (knob) knob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      };
+      const resetJoy = () => {
+        this.joy.id = null;
+        this.joy.x = 0;
+        this.joy.y = 0;
+        if (knob) knob.style.transform = "";
         document.body.classList.remove("joy-active");
       };
-      j.addEventListener("pointerup", end);
-      j.addEventListener("pointercancel", end);
+
+      j.addEventListener("touchstart", (e) => {
+        if (this.joy.id !== null) return;
+        const t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.joy.id = t.identifier;
+        updateJoyCenter();
+        document.body.classList.add("joy-active");
+        applyJoyXY(t.clientX, t.clientY);
+      }, { passive: false });
+
+      window.addEventListener("touchmove", (e) => {
+        if (this.joy.id === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === this.joy.id) {
+            e.preventDefault();
+            applyJoyXY(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      const onJoyTouchEnd = (e) => {
+        if (this.joy.id === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === this.joy.id) { resetJoy(); break; }
+        }
+      };
+      window.addEventListener("touchend", onJoyTouchEnd, { passive: true });
+      window.addEventListener("touchcancel", onJoyTouchEnd, { passive: true });
+
+      // 데스크톱/테스트용 마우스 폴백
+      let joyMouseDown = false;
+      j.addEventListener("mousedown", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        joyMouseDown = true;
+        updateJoyCenter();
+        document.body.classList.add("joy-active");
+        applyJoyXY(e.clientX, e.clientY);
+      });
+      window.addEventListener("mousemove", (e) => { if (joyMouseDown) applyJoyXY(e.clientX, e.clientY); });
+      window.addEventListener("mouseup", () => { if (joyMouseDown) { joyMouseDown = false; resetJoy(); } });
     }
   }
 

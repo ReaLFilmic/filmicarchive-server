@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=120";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=123";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
@@ -13,6 +13,16 @@ import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
 
 const $ = (id) => document.getElementById(id);
+(function detectTouchRoom() {
+  const apply = () => {
+    const isT = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) ||
+      (window.matchMedia && window.matchMedia("(any-pointer:coarse)").matches) || window.innerWidth <= 900;
+    document.body.classList.toggle("is-touch", !!isT);
+  };
+  apply();
+  window.addEventListener("resize", apply);
+  window.addEventListener("touchstart", () => document.body.classList.add("is-touch"), { once: true, passive: true });
+})();
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } },
@@ -3191,9 +3201,10 @@ function theaterWire() {
     theater.on("click", (seat) => { if (seat >= 0 && S.joined && !S.uiLocked) sitAt(seat); });
     theater.on("tapblank", () => {
       if (!S.joined || S.uiLocked) return;
-      if (theater && theater.me && theater.me.seat >= 0) {
-        if (document.body.classList.contains("idle")) wake();
-        else { clearTimeout(idleT); document.body.classList.add("idle"); }
+      if (document.body.classList.contains("idle")) wake();
+      else if (theater && theater.me && theater.me.seat >= 0) {
+        clearTimeout(idleT);
+        document.body.classList.add("idle");
       }
     });
     theater.on("hover", (seat) => paintHint(seat));

@@ -1411,14 +1411,58 @@ body.ui-locked .ui-unlock-btn.peek{
 /* 착석 중 / 전체화면 중 / 몰입 모드에서는 조이스틱 & 이동 패드 완전 숨김 (화면 섞임 원천 차단) */
 body.is-seated #joy,
 body.is-seated #mobActs,
-body.is-fullscreen #joy,
-body.is-fullscreen #mobActs,
 body.immersive #joy,
 body.immersive #mobActs,
 body.mob-chat-open #joy,
 body.mob-chat-open #mobActs{
   display:none !important;
   pointer-events:none !important;
+}
+
+/* S-Pen / 갤럭시 등 pointer:coarse 누락 기기까지 완벽 지원하는 body.is-touch 규칙 */
+body.is-touch .mob-only{display:inline-flex !important}
+body.is-touch #joy{
+  display:block;
+  left:max(16px,env(safe-area-inset-left)) !important;
+  bottom:max(120px,calc(env(safe-area-inset-bottom) + 112px)) !important;
+  width:104px !important;
+  height:104px !important;
+  background:rgba(16,16,22,.46) !important;
+  border:1.5px solid rgba(255,255,255,.26) !important;
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  box-shadow:0 8px 24px rgba(0,0,0,.45);
+  opacity:1 !important;
+  pointer-events:auto !important;
+  touch-action:none !important;
+  z-index:15 !important;
+}
+body.is-touch #joy .knob{
+  width:44px !important;height:44px !important;margin:-22px 0 0 -22px !important;
+  background:rgba(255,255,255,.78) !important;box-shadow:0 2px 10px rgba(0,0,0,.45);
+}
+body.is-touch.joy-active #joy{border-color:rgba(255,255,255,.55) !important;background:rgba(28,32,44,.58) !important}
+body.is-touch #mobActs{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  position:absolute;
+  right:max(14px,env(safe-area-inset-right));
+  bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));
+  opacity:1 !important;
+  pointer-events:auto !important;
+  z-index:15 !important;
+}
+body.is-touch #mobActs .chip{
+  height:42px !important;min-width:68px;justify-content:center;padding:0 14px !important;
+  border-radius:13px !important;font-size:13px !important;font-weight:700 !important;
+  box-shadow:0 6px 18px rgba(0,0,0,.44);touch-action:manipulation !important;
+}
+body.is-touch.idle #joy,
+body.is-touch.idle #mobActs{
+  bottom:max(24px,calc(env(safe-area-inset-bottom) + 18px)) !important;
+  opacity:.82 !important;
+  pointer-events:auto !important;
 }
 
 /* 조이스틱 사용 중에는 fade-out 방지 */

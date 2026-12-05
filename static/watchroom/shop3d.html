@@ -33,35 +33,46 @@
   button{font-family:var(--sans);cursor:pointer}
 
   /* 상단 HUD 바 */
-  .topbar{position:fixed;top:12px;left:12px;right:12px;z-index:20;display:flex;align-items:center;
-    justify-content:space-between;gap:10px;pointer-events:none;flex-wrap:wrap}
-  .top-left,.top-right{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap}
-  .pill-btn{height:36px;padding:0 13px;border-radius:11px;border:1px solid var(--edge);
-    background:var(--glass);backdrop-filter:blur(14px);color:var(--paper);
+  .topbar{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));
+    right:max(12px,env(safe-area-inset-right));z-index:20;display:flex;align-items:center;
+    justify-content:space-between;gap:8px;pointer-events:none;flex-wrap:wrap}
+  .top-left,.top-right{display:flex;align-items:center;gap:7px;pointer-events:auto;flex-wrap:wrap}
+  .pill-btn{height:36px;padding:0 12px;border-radius:11px;border:1px solid var(--edge);
+    background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--paper);
     font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;
     white-space:nowrap;transition:border-color .15s,background .15s,transform .12s}
   .pill-btn:hover{border-color:var(--edge-hi);background:var(--glass-hi)}
   .pill-btn:active{transform:scale(.96)}
-  .brand-chip{height:36px;padding:0 14px;border-radius:11px;border:1px solid rgba(58,130,246,.32);
+  .pill-btn.on{background:#f3f3f6;border-color:#f3f3f6;color:#0b0b0d;font-weight:700}
+  .pill-btn.sq{width:36px;padding:0;justify-content:center}
+
+  .brand-chip{height:36px;padding:0 13px;border-radius:11px;border:1px solid rgba(58,130,246,.32);
     background:rgba(16,24,42,.78);backdrop-filter:blur(14px);display:inline-flex;align-items:center;gap:8px;
-    font-size:12.5px;font-weight:700;letter-spacing:.02em;color:#dbe9ff}
+    font-size:12px;font-weight:700;letter-spacing:.02em;color:#dbe9ff}
   .brand-dot{width:8px;height:8px;border-radius:50%;background:#4e95ff;box-shadow:0 0 10px #4e95ff}
 
-  .stats{display:flex;align-items:center;gap:6px;padding:4px 10px;height:36px;border-radius:11px;
+  .diff-chip{height:36px;padding:0 11px;border-radius:11px;border:1px solid var(--edge);
+    background:var(--glass);backdrop-filter:blur(14px);display:inline-flex;align-items:center;gap:5px;
+    font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#dbeafe;cursor:pointer;transition:border-color .15s}
+  .diff-chip:hover{border-color:var(--edge-hi)}
+  .diff-chip.hard{border-color:rgba(240,190,98,.42);color:#fcd37a;background:rgba(46,34,14,.78)}
+  .diff-chip.cinephile{border-color:rgba(235,111,103,.48);color:#ffb3ad;background:rgba(52,18,22,.82)}
+
+  .stats{display:flex;align-items:center;gap:4px;padding:4px 9px;height:36px;border-radius:11px;
     border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(14px);font-size:12px}
-  .stat{display:inline-flex;align-items:center;gap:4px;padding:0 6px;color:var(--mut);white-space:nowrap}
+  .stat{display:inline-flex;align-items:center;gap:4px;padding:0 5px;color:var(--mut);white-space:nowrap}
   .stat b{color:var(--paper);font-weight:700}
   .stat.gold b{color:var(--gold)}
   .stat-sep{width:1px;height:14px;background:var(--edge)}
 
   /* 손님 요청 카드 (상단 중앙) */
-  .order-wrap{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:18;
-    width:min(560px,calc(100vw - 24px));pointer-events:none;transition:opacity .25s,transform .25s}
+  .order-wrap{position:fixed;top:max(56px,calc(env(safe-area-inset-top) + 48px));left:50%;transform:translateX(-50%);z-index:18;
+    width:min(580px,calc(100vw - 24px));pointer-events:none;transition:opacity .25s,transform .25s}
   .order-wrap.hidden{opacity:0;transform:translate(-50%,-10px)}
-  .order-card{pointer-events:auto;background:rgba(15,15,20,.86);backdrop-filter:blur(18px);
-    border:1px solid var(--edge-hi);border-radius:16px;padding:14px 16px;
+  .order-card{pointer-events:auto;background:rgba(15,15,20,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--edge-hi);border-radius:16px;padding:13px 16px;
     box-shadow:0 18px 44px rgba(0,0,0,.55)}
-  .order-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .order-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
   .cust-id{display:flex;align-items:center;gap:9px;min-width:0}
   .cust-ava{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
     font-size:13px;font-weight:800;color:#fff;flex:none;border:1px solid rgba(255,255,255,.22)}
@@ -69,9 +80,14 @@
   .cust-name{font-size:13px;font-weight:700;color:var(--paper);line-height:1.2}
   .cust-role{font-size:11px;color:var(--mut)}
   .order-acts{display:flex;align-items:center;gap:6px}
+  .tries-pill{height:26px;padding:0 9px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.06);color:var(--mut);font-size:11px;font-weight:700;
+    display:inline-flex;align-items:center;white-space:nowrap}
+  .tries-pill.warn{border-color:rgba(235,111,103,.45);color:#ffb3ad;background:rgba(235,111,103,.14)}
   .hint-btn{height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(240,190,98,.35);
     background:rgba(240,190,98,.12);color:var(--gold);font-size:11px;font-weight:700;white-space:nowrap}
   .hint-btn:hover{background:rgba(240,190,98,.22)}
+  .hint-btn[hidden]{display:none}
   .order-quote{font-size:14.5px;font-weight:600;color:#fff;line-height:1.5;margin:0}
   .order-hint{margin-top:7px;padding:6px 10px;border-radius:8px;background:rgba(240,190,98,.11);
     border:1px solid rgba(240,190,98,.24);font-size:12px;color:#f6d591;display:none}
@@ -84,28 +100,56 @@
   .toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.94);z-index:35;
     padding:12px 20px;border-radius:14px;background:rgba(14,14,18,.92);backdrop-filter:blur(16px);
     border:1px solid var(--edge-hi);font-size:14px;font-weight:700;text-align:center;
-    pointer-events:none;opacity:0;transition:opacity .22s,transform .22s;max-width:min(420px,calc(100vw - 32px));
+    pointer-events:none;opacity:0;transition:opacity .22s,transform .22s;max-width:min(440px,calc(100vw - 32px));
     box-shadow:0 18px 46px rgba(0,0,0,.6)}
   .toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   .toast.ok{border-color:rgba(98,209,143,.55);color:#bdf5d2}
   .toast.bad{border-color:rgba(235,111,103,.55);color:#ffc5c0}
   .toast small{display:block;margin-top:4px;font-size:12px;font-weight:500;color:var(--mut)}
 
-  /* 하단 좌측: 구역 빠른 이동 + 조작 안내 */
-  .nav-dock{position:fixed;left:12px;bottom:14px;z-index:20;display:flex;flex-direction:column;gap:8px;
-    max-width:calc(100vw - 24px)}
-  .warp-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .warp-btn{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);
+  /* 모바일 가상 조이스틱 (좌측 하단, body.is-touch / 터치 기기 자동 표시) */
+  #shopJoy{
+    position:fixed;
+    left:max(16px,env(safe-area-inset-left));
+    bottom:max(62px,calc(env(safe-area-inset-bottom) + 56px));
+    width:104px;height:104px;border-radius:50%;
+    background:rgba(16,18,26,.48);border:1.5px solid rgba(255,255,255,.26);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 8px 24px rgba(0,0,0,.45);
+    display:none;touch-action:none;z-index:21;pointer-events:auto;
+  }
+  #shopJoy .knob{
+    position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;
+    border-radius:50%;background:rgba(255,255,255,.78);box-shadow:0 2px 10px rgba(0,0,0,.45);
+    pointer-events:none;
+  }
+  body.is-touch #shopJoy{display:block}
+  @media (any-pointer:coarse),(max-width:760px){#shopJoy{display:block}}
+  body.modal-open #shopJoy{display:none !important}
+  body.joy-active #shopJoy{border-color:rgba(96,165,250,.75);background:rgba(24,36,58,.62)}
+  @media (max-height:520px){
+    #shopJoy{width:88px;height:88px;bottom:max(52px,calc(env(safe-area-inset-bottom) + 46px))}
+    #shopJoy .knob{width:38px;height:38px;margin:-19px 0 0 -19px}
+  }
+
+  /* 하단 좌측: 6구역 빠른 이동 + 조작 안내 */
+  .nav-dock{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));
+    z-index:20;display:flex;flex-direction:column;gap:7px;max-width:calc(100vw - 24px)}
+  .warp-row{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .warp-row::-webkit-scrollbar{display:none}
+  .warp-btn{height:33px;padding:0 11px;border-radius:10px;border:1px solid var(--edge);
     background:var(--glass);backdrop-filter:blur(14px);color:var(--mut);font-size:12px;font-weight:600;
-    white-space:nowrap;transition:all .15s}
+    white-space:nowrap;flex:none;transition:all .15s}
   .warp-btn:hover{color:var(--paper);border-color:var(--edge-hi)}
-  .warp-btn.active{background:rgba(58,130,246,.22);border-color:rgba(96,165,250,.55);color:#fff}
+  .warp-btn.active{background:rgba(58,130,246,.24);border-color:rgba(96,165,250,.60);color:#fff}
   .ctrl-tip{font-size:11px;color:rgba(255,255,255,.52);padding-left:2px;text-shadow:0 1px 4px rgba(0,0,0,.9)}
 
   /* 하단 우측: 손에 든 블루레이 케이스 인스펙터 */
-  .held-panel{position:fixed;right:14px;bottom:14px;z-index:22;width:min(340px,calc(100vw - 24px));
-    background:rgba(14,15,20,.90);backdrop-filter:blur(18px);border:1px solid rgba(90,154,255,.38);
-    border-radius:16px;padding:13px 14px;box-shadow:0 20px 50px rgba(0,0,0,.62);
+  .held-panel{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
+    z-index:22;width:min(340px,calc(100vw - 24px));
+    background:rgba(14,15,20,.90);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid rgba(90,154,255,.38);border-radius:16px;padding:13px 14px;
+    box-shadow:0 20px 50px rgba(0,0,0,.62);
     transform:translateY(18px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
   .held-panel.show{transform:translateY(0);opacity:1;pointer-events:auto}
   .held-top{display:flex;gap:12px;align-items:center}
@@ -133,7 +177,6 @@
   body.fps-look #crosshair{opacity:1;transform:scale(1)}
   body.fps-look #crosshair.aim{border-color:#60a5fa;background:rgba(96,165,250,.45);transform:scale(1.35)}
   body.fps-look #gl{cursor:none !important}
-  .pill-btn.on{background:#f3f3f6;border-color:#f3f3f6;color:#0b0b0d;font-weight:700}
   @media (pointer:coarse),(max-width:760px){#btnFpsLook{display:none}}
 
   .hover-tip{position:fixed;z-index:16;pointer-events:none;padding:6px 11px;border-radius:9px;
@@ -143,19 +186,38 @@
   .hover-tip.show{opacity:1}
   .hover-tip span{color:var(--mut);margin-left:5px;font-size:11px}
 
-  /* 영업 시작 / 종료 오버레이 */
-  .modal-bg{position:fixed;inset:0;z-index:40;background:rgba(6,6,9,.72);backdrop-filter:blur(10px);
-    display:flex;align-items:center;justify-content:center;padding:18px;transition:opacity .25s}
+  /* 영업 시작 / 난이도 선택 / 종료 오버레이 */
+  .modal-bg{position:fixed;inset:0;z-index:40;background:rgba(6,6,9,.76);backdrop-filter:blur(12px);
+    display:flex;align-items:center;justify-content:center;padding:16px;transition:opacity .25s;overflow-y:auto}
   .modal-bg.hidden{opacity:0;pointer-events:none}
-  .modal{width:min(440px,100%);background:#14151a;border:1px solid var(--edge-hi);border-radius:20px;
-    padding:26px 24px 22px;box-shadow:0 28px 80px rgba(0,0,0,.72);text-align:center}
-  .modal-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;color:#7cb2ff;text-transform:uppercase;margin-bottom:6px}
-  .modal h1{font-size:24px;font-weight:800;letter-spacing:-.025em;margin:0 0 8px}
-  .modal p{font-size:13.5px;color:var(--mut);margin:0 0 18px;line-height:1.6}
-  .modal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
-  .mstat{background:rgba(255,255,255,.04);border:1px solid var(--edge);border-radius:12px;padding:11px 8px}
-  .mstat b{display:block;font-size:18px;color:var(--gold);font-weight:800}
+  .modal{width:min(480px,100%);background:#14151a;border:1px solid var(--edge-hi);border-radius:20px;
+    padding:24px 22px 20px;box-shadow:0 28px 80px rgba(0,0,0,.74);text-align:center}
+  .modal-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;color:#7cb2ff;text-transform:uppercase;margin-bottom:5px}
+  .modal h1{font-size:23px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px}
+  .modal p{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.58}
+  .modal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+  .mstat{background:rgba(255,255,255,.04);border:1px solid var(--edge);border-radius:12px;padding:10px 8px}
+  .mstat b{display:block;font-size:17px;color:var(--gold);font-weight:800}
   .mstat span{font-size:11px;color:var(--mut)}
+
+  /* 난이도 선택 카드 3종 */
+  .diff-lbl{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;
+    text-align:left;margin:0 0 7px 2px}
+  .diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .diff-card{padding:11px 8px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.035);
+    color:var(--paper);text-align:center;transition:border-color .15s,background .15s,transform .12s}
+  .diff-card:hover{border-color:var(--edge-hi);background:rgba(255,255,255,.06)}
+  .diff-card b{display:block;font-size:14px;font-weight:800;margin-bottom:3px}
+  .diff-card span{display:block;font-size:11px;color:var(--mut);line-height:1.35}
+  .diff-card[aria-pressed="true"][data-diff="normal"]{border-color:#60a5fa;background:rgba(58,130,246,.16)}
+  .diff-card[aria-pressed="true"][data-diff="normal"] b{color:#93c5fd}
+  .diff-card[aria-pressed="true"][data-diff="hard"]{border-color:#f0be62;background:rgba(240,190,98,.16)}
+  .diff-card[aria-pressed="true"][data-diff="hard"] b{color:#fcd37a}
+  .diff-card[aria-pressed="true"][data-diff="cinephile"]{border-color:#eb6f67;background:rgba(235,111,103,.18)}
+  .diff-card[aria-pressed="true"][data-diff="cinephile"] b{color:#ffb3ad}
+  .diff-note{font-size:12px;color:#c9cad6;background:rgba(255,255,255,.04);border:1px solid var(--edge);
+    border-radius:10px;padding:8px 11px;margin-bottom:16px;line-height:1.5;text-align:left}
+
   .modal-btns{display:flex;flex-direction:column;gap:8px}
   .mbtn-pri{height:44px;border:0;border-radius:12px;background:#f4f4f6;color:#0b0b0d;font-size:14px;font-weight:800}
   .mbtn-pri:hover{opacity:.9}
@@ -163,15 +225,23 @@
     color:var(--paper);font-size:13px;font-weight:600}
   .mbtn-sec:hover{border-color:var(--edge-hi)}
 
-  @media (max-width:720px){
+  @media (max-width:760px){
     .brand-chip{display:none}
-    .topbar{top:8px;left:8px;right:8px}
-    .order-wrap{top:52px}
-    .order-card{padding:11px 13px}
+    .topbar{top:max(8px,env(safe-area-inset-top));left:8px;right:8px}
+    .order-wrap{top:max(50px,calc(env(safe-area-inset-top) + 44px))}
+    .order-card{padding:10px 12px}
     .order-quote{font-size:13.5px}
-    .nav-dock{left:8px;bottom:10px}
+    .nav-dock{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom))}
     .ctrl-tip{display:none}
-    .held-panel{right:8px;left:8px;bottom:56px;width:auto}
+    .held-panel{right:8px;left:130px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 48px));width:auto;padding:10px 11px}
+    .held-poster{width:42px;height:62px}
+    .held-title{font-size:13.5px}
+  }
+  @media (max-height:520px){
+    .order-wrap{top:46px;width:min(520px,calc(100vw - 24px))}
+    .order-card{padding:8px 12px}
+    .order-quote{font-size:13px}
+    .held-panel{bottom:50px;padding:10px 12px}
   }
 </style>
 </head>
@@ -180,8 +250,9 @@
 
 <header class="topbar">
   <div class="top-left">
-    <button type="button" class="pill-btn" id="btnBack">← 온라인 시네마</button>
-    <div class="brand-chip"><span class="brand-dot"></span>3D BLU-RAY SHOP</div>
+    <button type="button" class="pill-btn" id="btnBack">← 영화 게임</button>
+    <div class="brand-chip"><span class="brand-dot"></span>3D BLU-RAY · 60 TITLES</div>
+    <button type="button" class="diff-chip" id="diffChip" title="클릭해 난이도 변경">보통 · 1.0×</button>
   </div>
   <div class="top-right">
     <div class="stats" aria-label="영업 현황">
@@ -194,6 +265,9 @@
       <span class="stat gold">★ <b id="stRating">5.0</b></span>
     </div>
     <button type="button" class="pill-btn" id="btnFpsLook" title="더블클릭으로도 켜기/끄기 가능">🎯 마우스 시점</button>
+    <button type="button" class="pill-btn sq" id="btnFull" title="전체 화면 (F)" aria-label="전체 화면" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    </button>
     <button type="button" class="pill-btn" id="btnAudio" title="매장 사운드 켜기/끄기">🔊 사운드</button>
   </div>
 </header>
@@ -209,6 +283,7 @@
         </div>
       </div>
       <div class="order-acts">
+        <span class="tries-pill" id="triesPill" hidden>기회 2회</span>
         <button type="button" class="hint-btn" id="btnHint">힌트 보기</button>
       </div>
     </div>
@@ -222,14 +297,18 @@
 <div id="crosshair" aria-hidden="true"></div>
 <div class="hover-tip" id="hoverTip"></div>
 
+<div id="shopJoy" aria-hidden="true"><div class="knob"></div></div>
+
 <div class="nav-dock">
   <div class="warp-row" id="warpRow">
-    <button type="button" class="warp-btn active" data-warp="counter">카운터</button>
-    <button type="button" class="warp-btn" data-warp="sf">SF · 스릴러</button>
-    <button type="button" class="warp-btn" data-warp="kr">한국 · 범죄</button>
-    <button type="button" class="warp-btn" data-warp="art">드라마 · 아트</button>
+    <button type="button" class="warp-btn active" data-warp="counter">1 카운터</button>
+    <button type="button" class="warp-btn" data-warp="sf">2 SF · 스릴러</button>
+    <button type="button" class="warp-btn" data-warp="horror">3 클래식 · 호러</button>
+    <button type="button" class="warp-btn" data-warp="kr">4 한국 · 범죄</button>
+    <button type="button" class="warp-btn" data-warp="auteur">5 거장 · 아트</button>
+    <button type="button" class="warp-btn" data-warp="drama">6 드라마 · 로맨스</button>
   </div>
-  <div class="ctrl-tip">WASD 이동 · 더블클릭 마우스 시점 조작(ESC 해제) · 블루레이 클릭해 꺼내기 · E 건네기 · R 내려놓기</div>
+  <div class="ctrl-tip">WASD 이동 · 더블클릭 마우스 시점(ESC 해제) · F 전체화면 · 1~6 구역 이동 · E 건네기 · R 내려놓기</div>
 </div>
 
 <div class="held-panel" id="heldPanel">
@@ -252,12 +331,30 @@
   <div class="modal" id="modalBox">
     <div class="modal-kicker">FILM ARCHIVE · 3D BLU-RAY BOUTIQUE</div>
     <h1 id="modalTitle">블루레이 가게 오픈</h1>
-    <p id="modalDesc">가게에 손님이 들어오면 요청에 맞는 블루레이를 3D 진열대에서 직접 찾아 꺼낸 뒤 카운터에서 건네주세요.</p>
+    <p id="modalDesc">5개 구역 60편의 블루레이 진열대를 돌아다니며 손님 요청에 딱 맞는 작품을 꺼내 건네주세요.</p>
     <div class="modal-grid" id="modalStats" style="display:none">
       <div class="mstat"><b id="msMoney">₩0</b><span>오늘 매출</span></div>
       <div class="mstat"><b id="msAcc">100%</b><span>추천 정확도</span></div>
       <div class="mstat"><b id="msStreak">0</b><span>최고 연속</span></div>
     </div>
+
+    <div class="diff-lbl">난이도 선택</div>
+    <div class="diff-grid" id="diffGrid" role="group" aria-label="난이도 선택">
+      <button type="button" class="diff-card" data-diff="normal" aria-pressed="true">
+        <b>보통</b>
+        <span>75초 · 무료 힌트<br>보상 1.0×</span>
+      </button>
+      <button type="button" class="diff-card" data-diff="hard" aria-pressed="false">
+        <b>어려움</b>
+        <span>48초 · 힌트 유료<br>2회 오답 퇴장 · 1.4×</span>
+      </button>
+      <button type="button" class="diff-card" data-diff="cinephile" aria-pressed="false">
+        <b>시네필</b>
+        <span>34초 · 힌트 없음<br>1회 오답 퇴장 · 2.0×</span>
+      </button>
+    </div>
+    <div class="diff-note" id="diffNote"></div>
+
     <div class="modal-btns">
       <button type="button" class="mbtn-pri" id="btnStartDaily">일일 영업 시작 (손님 6명)</button>
       <button type="button" class="mbtn-sec" id="btnStartEndless">무한 영업 모드로 열기</button>
@@ -265,6 +362,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/shop3d.js?v=121"></script>
+<script type="module" src="/watchroom/shop3d.js?v=123"></script>
 </body>
 </html>
