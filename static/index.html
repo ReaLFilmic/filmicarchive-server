@@ -20340,10 +20340,21 @@ window.addEventListener("message", function (e) {
   .primary:hover{filter:brightness(1.07)}
   .primary[disabled]{opacity:.5;cursor:default;filter:none}
 
-  .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  .head{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:0 0 12px}
   .head .day{font-size:13px;color:var(--lamp);font-weight:700}
-  .head .tries{margin-left:auto;font-size:12px;color:var(--dim)}
+  .head .qstat{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;
+    background:#202026;border:1px solid var(--edge);color:#d4d4dc}
+  .head .qstat.streak{background:rgba(245,197,24,.14);border-color:rgba(245,197,24,.38);color:#f5c518}
+  html[data-mode="light"] .head .qstat{background:#efefef;color:#333;border-color:#d8d8e0}
+  html[data-mode="light"] .head .qstat.streak{background:rgba(184,130,0,.12);border-color:rgba(184,130,0,.35);color:#9a6c00}
+  .head .hright{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .head .tries{font-size:12px;color:var(--dim)}
   .head .tries b{color:var(--paper)}
+  .head .qnew{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;
+    background:#1e1e24;border:1px solid var(--edge);color:#d8d8e0;min-height:30px}
+  .head .qnew:hover{background:#2c2c34;color:#fff;border-color:#52525c}
+  html[data-mode="light"] .head .qnew{background:#efefef;color:#222;border-color:#d4d4dc}
+  html[data-mode="light"] .head .qnew:hover{background:#141416;color:#fff;border-color:#141416}
 
   .frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;
     background:#141412;border:1px solid var(--edge)}
@@ -20460,7 +20471,7 @@ window.addEventListener("message", function (e) {
 
   <h1>영화 퀴즈</h1>
 
-  <div id="stage"><p class="load">오늘의 문제를 준비하는 중…</p></div>
+  <div id="stage"><p class="load">랜덤 영화 스틸컷을 준비하는 중…</p></div>
 
   <p aria-live="polite" class="sr" id="live"></p>
 </div>
@@ -20745,35 +20756,66 @@ window.addEventListener("message", function (e) {
   function escQ(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
   var MAX = 5;
+  var PLAYED_LS_KEY = "quiz_played_v3";
+  var STATS_LS_KEY  = "quiz_stats_v3";
   var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, step = 0, viewIdx = 0, tries = [], over = false;
+  var bankSize = 641;
+  var playedOrder = [];
   var playedIds = {};
+  var quizStats = { solved: 0, streak: 0, best: 0 };
 
-  /* 한국 날짜 — 자정이 지나면 문제가 바뀝니다. */
+  (function loadQuizHistory() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(PLAYED_LS_KEY) || "[]");
+      if (Array.isArray(raw)) {
+        playedOrder = raw.map(Number).filter(Boolean).slice(-240);
+        playedOrder.forEach(function (id) { playedIds[id] = 1; });
+      }
+    } catch (e) {}
+    try {
+      var st = JSON.parse(window.localStorage.getItem(STATS_LS_KEY) || "null");
+      if (st && typeof st === "object") {
+        quizStats.solved = Number(st.solved) || 0;
+        quizStats.streak = Number(st.streak) || 0;
+        quizStats.best   = Number(st.best) || 0;
+      }
+    } catch (e) {}
+  })();
+
+  function rememberPlayed(tid) {
+    var n = Number(tid) || 0;
+    if (!n) return;
+    playedIds[n] = 1;
+    playedOrder = playedOrder.filter(function (x) { return x !== n; });
+    playedOrder.push(n);
+    if (playedOrder.length > 240) {
+      var drop = playedOrder.shift();
+      delete playedIds[drop];
+    }
+    try { window.localStorage.setItem(PLAYED_LS_KEY, JSON.stringify(playedOrder)); } catch (e) {}
+  }
+
+  function recordOutcome(won) {
+    if (won) {
+      quizStats.solved++;
+      quizStats.streak++;
+      if (quizStats.streak > quizStats.best) quizStats.best = quizStats.streak;
+    } else {
+      quizStats.streak = 0;
+    }
+    try { window.localStorage.setItem(STATS_LS_KEY, JSON.stringify(quizStats)); } catch (e) {}
+  }
+
   function todayKST() {
     var k = new Date(Date.now() + 9 * 3600000);
     return k.getUTCFullYear() + "-" +
       String(k.getUTCMonth() + 1).padStart(2, "0") + "-" +
       String(k.getUTCDate()).padStart(2, "0");
   }
-
-  /* 날짜를 숫자로 — 같은 날이면 항상 같은 문제가 나옵니다. */
   function seed(s) {
     var n = 0;
     for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 100000;
     return n;
-  }
-
-  function save() {
-    try {
-      window.localStorage.setItem("quiz-v2-" + todayKST(),
-        JSON.stringify({ step: step, tries: tries, over: over, id: film && film.tmdbId }));
-    } catch (e) {}
-  }
-  function load() {
-    try {
-      var raw = window.localStorage.getItem("quiz-v2-" + todayKST());
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
   }
 
   var quizRound = 0;
@@ -20812,11 +20854,13 @@ window.addEventListener("message", function (e) {
     }).catch(function () {});
   }
 
-  function pickQuizWithCleanStills(roundSeed, attempt) {
-    var isToday = (roundSeed == null);
+  function pickQuizWithCleanStills(roundSeed, attempt, extraExcludeId) {
+    var excl = playedOrder.slice(-120);
+    if (extraExcludeId && excl.indexOf(extraExcludeId) < 0) excl.push(extraExcludeId);
     if ((attempt || 0) === 0 && typeof APP.fetchQuizReady === "function") {
-      return APP.fetchQuizReady(isToday ? "today" : "random", todayKST(), playedIds).then(function (hit) {
+      return APP.fetchQuizReady("random", "", excl).then(function (hit) {
         if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
+          if (hit.bankSize) bankSize = hit.bankSize;
           hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
           var stub = {
             tmdbId: hit.tmdbId,
@@ -20900,8 +20944,15 @@ window.addEventListener("message", function (e) {
     var img = stills[viewIdx] || stills[0] || null;
 
     $("stage").innerHTML =
-      '<div class="head"><span class="day">' + (quizRound === 0 ? (todayKST() + " 오늘의 문제") : ("랜덤 문제 #" + quizRound)) + "</span>" +
-        '<span class="tries">남은 기회 <b>' + (MAX - used) + "</b> / " + MAX + "</span></div>" +
+      '<div class="head">' +
+        '<span class="day">랜덤 출제 · ' + bankSize + '편 문제은행</span>' +
+        (quizStats.streak > 0 ? '<span class="qstat streak">연속 정답 ' + quizStats.streak + '</span>' : '') +
+        (quizStats.solved > 0 ? '<span class="qstat">정답 ' + quizStats.solved + '편</span>' : '') +
+        '<div class="hright">' +
+          '<span class="tries">남은 기회 <b>' + (MAX - used) + '</b> / ' + MAX + '</span>' +
+          '<button type="button" class="qnew" id="btnNewNow">다른 문제 ↻</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="frame">' +
         (img ? '<img id="quizFrameImg" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
              : '<div class="no">스틸컷을 불러오는 중입니다.</div>') +
@@ -20947,6 +20998,8 @@ window.addEventListener("message", function (e) {
       if (first) first.click();
     });
     $("skip").addEventListener("click", function () { submit(null, true); });
+    var bn = $("btnNewNow");
+    if (bn) bn.addEventListener("click", function () { startRandomQuiz(); });
     ans.focus();
   }
 
@@ -20989,9 +21042,9 @@ window.addEventListener("message", function (e) {
 
     if (!skip && pick && pick.id === film.tmdbId) {
       over = true; tries.push({ text: pick.name, ok: true });
-      if (quizRound === 0) save();
+      recordOutcome(true);
       renderDone(true);
-      say("맞혔습니다 — " + film.ko);
+      say("맞혔습니다 — " + (film.ko || film.en));
       return;
     }
 
@@ -21001,11 +21054,10 @@ window.addEventListener("message", function (e) {
     viewIdx = Math.min(step, stills.length - 1);
     if (tries.length >= MAX) {
       over = true;
-      if (quizRound === 0) save();
+      recordOutcome(false);
       renderDone(false);
       return;
     }
-    if (quizRound === 0) save();
     render();
     say(skip ? "다음 장면입니다." : "틀렸습니다. 다음 장면입니다.");
   }
@@ -21044,7 +21096,7 @@ window.addEventListener("message", function (e) {
                 'href="https://www.youtube.com/watch?v=' + film.trailer +
                 '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
               '<button class="chipbtn" id="add">서재에 담기</button>' +
-              '<button class="primary" id="nextQuiz" style="margin-left:auto">다른 스틸컷 문제 →</button>' +
+              '<button class="primary" id="nextQuiz" style="margin-left:auto">다음 랜덤 문제 →</button>' +
             "</div>" +
           "</div>" +
         "</div>" +
@@ -21095,9 +21147,9 @@ window.addEventListener("message", function (e) {
   }
 
   function warmNextRandomQuiz() {
-    if (nextQuizPrefetch || typeof APP.pickQuizStills !== "function") return;
+    if (nextQuizPrefetch || (typeof APP.fetchQuizReady !== "function" && typeof APP.pickQuizStills !== "function")) return;
     var nextSeed = Math.floor(Math.random() * 1e7) + (quizRound + 1) * 193;
-    nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0).catch(function () {
+    nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0, film && film.tmdbId).catch(function () {
       nextQuizPrefetch = null;
       return null;
     });
@@ -21109,21 +21161,21 @@ window.addEventListener("message", function (e) {
     var pre = nextQuizPrefetch;
     nextQuizPrefetch = null;
     if (!pre) {
-      $("stage").innerHTML = '<p class="load">실제 영화 스틸컷 5장을 준비하는 중…</p>';
+      $("stage").innerHTML = '<p class="load">랜덤 영화 스틸컷을 준비하는 중…</p>';
     }
     var rndSeed = Math.floor(Math.random() * 1e7) + quizRound * 97;
     var p = pre
-      ? pre.then(function (r) { return r || pickQuizWithCleanStills(rndSeed, 0); })
-      : pickQuizWithCleanStills(rndSeed, 0);
+      ? pre.then(function (r) { return (r && (!film || r.film.tmdbId !== film.tmdbId)) ? r : pickQuizWithCleanStills(rndSeed, 0, film && film.tmdbId); })
+      : pickQuizWithCleanStills(rndSeed, 0, film && film.tmdbId);
     p.then(function (res) {
       film = res.film;
       stills = res.stills;
       backupStills = (res.backups || []).slice();
       stills.forEach(function (u) { var im = new Image(); im.src = u; });
-      if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
+      if (film && film.tmdbId) rememberPlayed(film.tmdbId);
       render();
       if (res.needHydrate) hydrateFilmPreviewBg(film);
-      setTimeout(warmNextRandomQuiz, 1200);
+      setTimeout(warmNextRandomQuiz, 700);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
@@ -21132,34 +21184,14 @@ window.addEventListener("message", function (e) {
     });
   }
 
-  /* ── 시작 ── */
+  /* ── 시작: 하루 1문제 제한 없이 641편 문제은행에서 매번 랜덤 출제 ── */
   (function boot() {
     if (!APP.canSearch()) {
       $("stage").innerHTML =
-        '<p class="load">위쪽 <b>TMDB 연결</b>에서 키를 넣으면 오늘의 문제가 나옵니다.</p>';
+        '<p class="load">위쪽 <b>TMDB 연결</b>에서 키를 넣으면 랜덤 영화 퀴즈가 시작됩니다.</p>';
       return;
     }
-
-    pickQuizWithCleanStills(null, 0).then(function (res) {
-      film = res.film;
-      stills = res.stills;
-      backupStills = (res.backups || []).slice();
-      stills.forEach(function (u) { var im = new Image(); im.src = u; });
-      if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
-      var saved = load();
-      if (saved && saved.id === film.tmdbId) {
-        step = saved.step || 0; tries = saved.tries || []; over = !!saved.over;
-        viewIdx = Math.min(step, stills.length - 1);
-      }
-      render();
-      if (res.needHydrate) hydrateFilmPreviewBg(film);
-      setTimeout(warmNextRandomQuiz, 1200);
-    }).catch(function (e) {
-      $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
-        '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
-      var rb = $("quizRetryBtn");
-      if (rb) rb.addEventListener("click", function () { startRandomQuiz(); });
-    });
+    startRandomQuiz();
   })();
 })();
 <\/script>
@@ -25982,52 +26014,63 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
-  /* 영화 퀴즈 원샷 초고속 조회 (/api/watch/quiz-ready) — 컬렉션 탭 진입 시 선예열 캐시 연동 */
-  var _quizTodayMemo = { day: "", p: null };
-  APP.fetchQuizReady = function (mode, dayStr, playedMap) {
+  /* 영화 퀴즈 문제은행 원샷 무작위 조회 (/api/watch/quiz-ready) — 컬렉션 진입 시 1회용 선예열 캐시 연동 */
+  var _quizRandPre = null;
+  APP.prewarmQuizRandom = function () {
+    if (_quizRandPre || !(location.protocol === "http:" || location.protocol === "https:")) return;
+    var playedMap = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem("quiz_played_v3") || "[]");
+      if (Array.isArray(raw)) raw.slice(-100).forEach(function (id) { if (id) playedMap[id] = 1; });
+    } catch (e) {}
+    _quizRandPre = APP.fetchQuizReady("random", "", playedMap, true).then(function (res) {
+      if (res && res.stills && res.stills[0]) { var im = new Image(); im.src = res.stills[0]; }
+      if (!res) _quizRandPre = null;
+      return res;
+    }).catch(function () { _quizRandPre = null; return null; });
+  };
+  APP.fetchQuizReady = function (mode, dayStr, playedMap, skipPre) {
     if (!(location.protocol === "http:" || location.protocol === "https:")) {
       return Promise.resolve(null);
     }
-    var m = mode === "random" ? "random" : "today";
-    if (m === "today" && _quizTodayMemo.day === dayStr && _quizTodayMemo.p) {
-      return _quizTodayMemo.p;
+    var m = (mode === "today") ? "today" : "random";
+    if (m === "random" && !skipPre && _quizRandPre) {
+      var hitPre = _quizRandPre;
+      _quizRandPre = null;
+      return hitPre.then(function (res) {
+        if (res && (!playedMap || !playedMap[res.tmdbId])) return res;
+        return APP.fetchQuizReady("random", "", playedMap, true);
+      });
     }
     var qs = ["mode=" + m];
     if (m === "today" && dayStr) qs.push("day=" + encodeURIComponent(dayStr));
     if (m === "random" && playedMap) {
-      var ex = Object.keys(playedMap).filter(Boolean).slice(0, 40).join(",");
+      var keys = Array.isArray(playedMap) ? playedMap : Object.keys(playedMap);
+      var ex = keys.filter(Boolean).slice(-120).join(",");
       if (ex) qs.push("exclude=" + encodeURIComponent(ex));
     }
     var ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 6500) : null;
-    var p = fetch("/api/watch/quiz-ready?" + qs.join("&"), { signal: ac ? ac.signal : undefined })
+    return fetch("/api/watch/quiz-ready?" + qs.join("&"), { signal: ac ? ac.signal : undefined })
       .then(function (r) { if (to) clearTimeout(to); return r.ok ? r.json() : null; })
       .then(function (d) {
         var pk = d && d.picked;
-        if (!pk || !pk.tmdb_id || !Array.isArray(pk.stills) || pk.stills.length < 5) {
-          if (m === "today" && _quizTodayMemo.day === dayStr) _quizTodayMemo.p = null;
-          return null;
-        }
+        if (!pk || !pk.tmdb_id || !Array.isArray(pk.stills) || pk.stills.length < 5) return null;
         return {
           tmdbId: pk.tmdb_id,
           ko: pk.ko || "",
           en: pk.en || "",
           year: pk.year || "",
           source: pk.source || "",
+          bankSize: (d && d.bankSize) || 641,
           stills: pk.stills.slice(0, 5),
           backups: pk.stills.slice(5)
         };
       })
       .catch(function () {
         if (to) clearTimeout(to);
-        if (m === "today" && _quizTodayMemo.day === dayStr) _quizTodayMemo.p = null;
         return null;
       });
-    if (m === "today" && dayStr) {
-      _quizTodayMemo.day = dayStr;
-      _quizTodayMemo.p = p;
-    }
-    return p;
   };
 
   /* 후보 영화 배치를 서버에서 병렬 조회 + 서버 선검증·RAM 캐시 완료 스틸을 즉시 반환 */
@@ -32454,14 +32497,8 @@ function film(id) { return FILM_BY_ID[id]; }
     frame.hidden = isMHome || finding || needLogin;
     document.getElementById("searchview").hidden = !finding;
     if (isMHome) renderMobileHome();
-    if (k === "collection" && typeof APP.fetchQuizReady === "function") {
-      try {
-        var _kd = new Date(Date.now() + 9 * 3600000);
-        var _ks = _kd.getUTCFullYear() + "-" + String(_kd.getUTCMonth() + 1).padStart(2, "0") + "-" + String(_kd.getUTCDate()).padStart(2, "0");
-        APP.fetchQuizReady("today", _ks).then(function (res) {
-          if (res && res.stills && res.stills[0]) { var im = new Image(); im.src = res.stills[0]; }
-        });
-      } catch (e) {}
+    if (k === "collection" && typeof APP.prewarmQuizRandom === "function") {
+      try { APP.prewarmQuizRandom(); } catch (e) {}
     }
     if (finding) syncSearch();
     renderSubBar(k);

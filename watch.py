@@ -2457,7 +2457,7 @@ _QUIZ_BAD_CAPTION_RE = re.compile(
     r"premiere|red\s+carpet|photocall|at\s+an\s+event|on\s+the\s+set|dvd|blu-?ray\s+cover)\b",
     re.I,
 )
-_QUIZ_CATALOG = [(157336, '인터스텔라', 'Interstellar', 2014), (27205, '인셉션', 'Inception', 2010), (155, '다크 나이트', 'The Dark Knight', 2008), (603, '매트릭스', 'The Matrix', 1999), (19995, '아바타', 'Avatar', 2009), (286217, '마션', 'The Martian', 2015), (438631, '듄', 'Dune', 2021), (280, '터미네이터 2: 심판의 날', 'Terminator 2: Judgment Day', 1991), (299534, '어벤져스: 엔드게임', 'Avengers: Endgame', 2019), (673, '해리 포터와 아즈카반의 죄수', 'Harry Potter and the Prisoner of Azkaban', 2004), (22, '캐리비안의 해적: 블랙펄의 저주', 'Pirates of the Caribbean: The Curse of the Black Pearl', 2003), (98, '글래디에이터', 'Gladiator', 2000), (530915, '1917', '1917', 2019), (361743, '탑건: 매버릭', 'Top Gun: Maverick', 2022), (353081, '미션 임파서블: 폴아웃', 'Mission: Impossible - Fallout', 2018), (37724, '007 스카이폴', 'Skyfall', 2012), (76341, '매드맥스: 분노의 도로', 'Mad Max: Fury Road', 2015), (419430, '겟 아웃', 'Get Out', 2017), (496243, '기생충', 'Parasite', 2019), (11423, '살인의 추억', 'Memories of Murder', 2003), (670, '올드보이', 'Oldboy', 2003), (278, '쇼생크 탈출', 'The Shawshank Redemption', 1994), (597, '타이타닉', 'Titanic', 1997), (37165, '트루먼 쇼', 'The Truman Show', 1998), (872585, '오펜하이머', 'Oppenheimer', 2023), (313369, '라라랜드', 'La La Land', 2016), (129, '센과 치히로의 행방불명', 'Spirited Away', 2001), (372058, '너의 이름은.', 'Your Name.', 2016), (150540, '인사이드 아웃', 'Inside Out', 2015), (354912, '코코', 'Coco', 2017), (508442, '소울', 'Soul', 2020), (335984, '블레이드 러너 2049', 'Blade Runner 2049', 2017), (329865, '컨택트', 'Arrival', 2016), (62, '2001 스페이스 오디세이', '2001: A Space Odyssey', 1968), (348, '에이리언', 'Alien', 1979), (49047, '그래비티', 'Gravity', 2013), (180, '마이너리티 리포트', 'Minority Report', 2002), (374720, '덩케르크', 'Dunkirk', 2017), (539, '싸이코', 'Psycho', 1960), (694, '샤이닝', 'The Shining', 1980), (274, '양들의 침묵', 'The Silence of the Lambs', 1991), (530385, '미드소마', 'Midsommar', 2019), (493922, '유전', 'Hereditary', 2018), (9552, '엑소시스트', 'The Exorcist', 1973), (1091, '괴물 (1982)', 'The Thing', 1982), (705996, '헤어질 결심', 'Decision to Leave', 2022), (290098, '아가씨', 'The Handmaiden', 2016), (293670, '곡성', 'The Wailing', 2016), (238, '대부', 'The Godfather', 1972), (680, '펄프 픽션', 'Pulp Fiction', 1994), (807, '세븐', 'Se7en', 1995), (103, '택시 드라이버', 'Taxi Driver', 1976), (6977, '노인을 위한 나라는 없다', 'No Country for Old Men', 2007), (244786, '위플래쉬', 'Whiplash', 2014), (120467, '그랜드 부다페스트 호텔', 'Grand Budapest Hotel', 2014), (11216, '시네마 천국', 'Cinema Paradiso', 1988), (76, '비포 선라이즈', 'Before Sunrise', 1995), (38, '이터널 선샤인', 'Eternal Sunshine of the Spotless Mind', 2004), (152601, '그녀', 'Her', 2013), (128, '모노노케 히메', 'Princess Mononoke', 1997), (1398, '스토커', 'Stalker', 1979), (593, '솔라리스', 'Solaris', 1972), (426, '현기증', 'Vertigo', 1958), (567, '이창', 'Rear Window', 1954), (805, '로즈메리의 아기', "Rosemary's Baby", 1968), (15, '시민 케인', 'Citizen Kane', 1941), (832, 'M', 'M', 1931), (491584, '버닝', 'Burning', 2018), (1396, '거울', 'Mirror', 1975), (440298, '콜드 워', 'Cold War', 2018), (843, '화양연화', 'In the Mood for Love', 2000), (11104, '중경삼림', 'Chungking Express', 1994), (25538, '하나 그리고 둘', 'Yi Yi', 2000), (18148, '동경 이야기', 'Tokyo Story', 1953), (505192, '어느 가족', 'Shoplifters', 2018), (758866, '드라이브 마이 카', 'Drive My Car', 2021), (531428, '타오르는 여인의 초상', 'Portrait of a Lady on Fire', 2019), (123377, '피에타', 'Pieta', 2012), (586863, '레 미제라블', 'Les Misérables', 2021), (36095, '큐어', 'CURE', 2022), (14633, '텐', 'Ten', 2026), (414, '배트맨 포에버', 'Batman Forever', 1995), (9268, '이레이저', 'Eraser', 1996), (10545, '노틀담의 꼽추', 'The Hunchback of Notre Dame', 1996), (2668, '슬리피 할로우', 'Sleepy Hollow', 1999), (9946, '엔드 오브 데이즈', 'End of Days', 1999), (2277, '바이센테니얼 맨', 'Bicentennial Man', 1999), (2655, '왓 라이즈 비니스', 'What Lies Beneath', 2000), (11688, '쿠스코? 쿠스코!', "The Emperor's New Groove", 2000), (644, '에이 아이', 'A.I. Artificial Intelligence', 2001), (869, '혹성탈출', 'Planet of the Apes', 2001), (8665, 'K-19: 위도우메이커', 'K-19: The Widowmaker', 2002), (11692, '플루토 내쉬', 'The Adventures of Pluto Nash', 2002), (672, '해리 포터와 비밀의 방', 'Harry Potter and the Chamber of Secrets', 2002), (3131, '갱스 오브 뉴욕', 'Gangs of New York', 2002), (10601, '피터 팬', 'Peter Pan', 2003), (2023, '히달고', 'Hidalgo', 2004), (314, '캣우먼', 'Catwoman', 2004), (2059, '내셔널 트레져', 'National Treasure', 2004), (561, '콘스탄틴', 'Constantine', 2005), (9738, '판타스틱 4', 'Fantastic Four', 2005), (7552, '뻔뻔한 딕 & 제인', 'Fun with Dick and Jane', 2005), (9836, '해피 피트', 'Happy Feet', 2006), (1372, '블러드 다이아몬드', 'Blood Diamond', 2006), (2486, '에라곤', 'Eragon', 2006), (4982, '아메리칸 갱스터', 'American Gangster', 2007), (5375, '산타는 괴로워', 'Fred Claus', 2007), (18162, '로스트 랜드: 공룡 왕국', 'Land of the Lost', 2009), (18487, '펠햄 123', 'The Taking of Pelham 1 2 3', 2009), (11322, '퍼블릭 에너미', 'Public Enemies', 2009), (22794, '하늘에서 음식이 내린다면', 'Cloudy with a Chance of Meatballs', 2009), (16523, '괴물들이 사는 나라', 'Where the Wild Things Are', 2009), (22972, '그린존', 'Green Zone', 2010), (37786, '섹스 앤 더 시티 2', 'Sex and the City 2', 2010), (27581, '스탠바이 캅', 'The Other Guys', 2010), (44048, '언스토퍼블', 'Unstoppable', 2010), (37710, '투어리스트', 'The Tourist', 2010), (39451, '미트 페어런츠 3', 'Little Fockers', 2010), (76163, '익스펜더블 2', 'The Expendables 2', 2012), (68718, '장고: 분노의 추적자', 'Django Unchained', 2012)]
+_QUIZ_CATALOG = [(157336, '인터스텔라', 'Interstellar', 2014), (27205, '인셉션', 'Inception', 2010), (155, '다크 나이트', 'The Dark Knight', 2008), (603, '매트릭스', 'The Matrix', 1999), (19995, '아바타', 'Avatar', 2009), (286217, '마션', 'The Martian', 2015), (438631, '듄', 'Dune', 2021), (280, '터미네이터 2: 심판의 날', 'Terminator 2: Judgment Day', 1991), (299534, '어벤져스: 엔드게임', 'Avengers: Endgame', 2019), (673, '해리 포터와 아즈카반의 죄수', 'Harry Potter and the Prisoner of Azkaban', 2004), (22, '캐리비안의 해적: 블랙펄의 저주', 'Pirates of the Caribbean: The Curse of the Black Pearl', 2003), (98, '글래디에이터', 'Gladiator', 2000), (530915, '1917', '1917', 2019), (361743, '탑건: 매버릭', 'Top Gun: Maverick', 2022), (353081, '미션 임파서블: 폴아웃', 'Mission: Impossible - Fallout', 2018), (37724, '007 스카이폴', 'Skyfall', 2012), (76341, '매드맥스: 분노의 도로', 'Mad Max: Fury Road', 2015), (419430, '겟 아웃', 'Get Out', 2017), (496243, '기생충', 'Parasite', 2019), (11423, '살인의 추억', 'Memories of Murder', 2003), (670, '올드보이', 'Oldboy', 2003), (278, '쇼생크 탈출', 'The Shawshank Redemption', 1994), (597, '타이타닉', 'Titanic', 1997), (37165, '트루먼 쇼', 'The Truman Show', 1998), (872585, '오펜하이머', 'Oppenheimer', 2023), (313369, '라라랜드', 'La La Land', 2016), (129, '센과 치히로의 행방불명', 'Spirited Away', 2001), (372058, '너의 이름은.', 'Your Name.', 2016), (150540, '인사이드 아웃', 'Inside Out', 2015), (354912, '코코', 'Coco', 2017), (508442, '소울', 'Soul', 2020), (335984, '블레이드 러너 2049', 'Blade Runner 2049', 2017), (329865, '컨택트', 'Arrival', 2016), (62, '2001 스페이스 오디세이', '2001: A Space Odyssey', 1968), (348, '에이리언', 'Alien', 1979), (49047, '그래비티', 'Gravity', 2013), (180, '마이너리티 리포트', 'Minority Report', 2002), (374720, '덩케르크', 'Dunkirk', 2017), (539, '싸이코', 'Psycho', 1960), (694, '샤이닝', 'The Shining', 1980), (274, '양들의 침묵', 'The Silence of the Lambs', 1991), (530385, '미드소마', 'Midsommar', 2019), (493922, '유전', 'Hereditary', 2018), (9552, '엑소시스트', 'The Exorcist', 1973), (1091, '괴물 (1982)', 'The Thing', 1982), (705996, '헤어질 결심', 'Decision to Leave', 2022), (290098, '아가씨', 'The Handmaiden', 2016), (293670, '곡성', 'The Wailing', 2016), (238, '대부', 'The Godfather', 1972), (680, '펄프 픽션', 'Pulp Fiction', 1994), (807, '세븐', 'Se7en', 1995), (103, '택시 드라이버', 'Taxi Driver', 1976), (6977, '노인을 위한 나라는 없다', 'No Country for Old Men', 2007), (244786, '위플래쉬', 'Whiplash', 2014), (120467, '그랜드 부다페스트 호텔', 'Grand Budapest Hotel', 2014), (11216, '시네마 천국', 'Cinema Paradiso', 1988), (76, '비포 선라이즈', 'Before Sunrise', 1995), (38, '이터널 선샤인', 'Eternal Sunshine of the Spotless Mind', 2004), (152601, '그녀', 'Her', 2013), (128, '모노노케 히메', 'Princess Mononoke', 1997), (1398, '스토커', 'Stalker', 1979), (593, '솔라리스', 'Solaris', 1972), (426, '현기증', 'Vertigo', 1958), (567, '이창', 'Rear Window', 1954), (805, '로즈메리의 아기', "Rosemary's Baby", 1968), (15, '시민 케인', 'Citizen Kane', 1941), (832, 'M', 'M', 1931), (491584, '버닝', 'Burning', 2018), (1396, '거울', 'Mirror', 1975), (440298, '콜드 워', 'Cold War', 2018), (843, '화양연화', 'In the Mood for Love', 2000), (11104, '중경삼림', 'Chungking Express', 1994), (25538, '하나 그리고 둘', 'Yi Yi', 2000), (18148, '동경 이야기', 'Tokyo Story', 1953), (505192, '어느 가족', 'Shoplifters', 2018), (758866, '드라이브 마이 카', 'Drive My Car', 2021), (531428, '타오르는 여인의 초상', 'Portrait of a Lady on Fire', 2019), (123377, '피에타', 'Pieta', 2012), (586863, '레 미제라블', 'Les Misérables', 2021), (36095, '큐어', 'CURE', 2022), (14633, '텐', 'Ten', 2002), (414, '배트맨 포에버', 'Batman Forever', 1995), (9268, '이레이저', 'Eraser', 1996), (10545, '노틀담의 꼽추', 'The Hunchback of Notre Dame', 1996), (2668, '슬리피 할로우', 'Sleepy Hollow', 1999), (9946, '엔드 오브 데이즈', 'End of Days', 1999), (2277, '바이센테니얼 맨', 'Bicentennial Man', 1999), (2655, '왓 라이즈 비니스', 'What Lies Beneath', 2000), (11688, '쿠스코? 쿠스코!', "The Emperor's New Groove", 2000), (644, '에이 아이', 'A.I. Artificial Intelligence', 2001), (869, '혹성탈출', 'Planet of the Apes', 2001), (8665, 'K-19: 위도우메이커', 'K-19: The Widowmaker', 2002), (11692, '플루토 내쉬', 'The Adventures of Pluto Nash', 2002), (672, '해리 포터와 비밀의 방', 'Harry Potter and the Chamber of Secrets', 2002), (3131, '갱스 오브 뉴욕', 'Gangs of New York', 2002), (10601, '피터 팬', 'Peter Pan', 2003), (2023, '히달고', 'Hidalgo', 2004), (314, '캣우먼', 'Catwoman', 2004), (2059, '내셔널 트레져', 'National Treasure', 2004), (561, '콘스탄틴', 'Constantine', 2005), (9738, '판타스틱 4', 'Fantastic Four', 2005), (7552, '뻔뻔한 딕 & 제인', 'Fun with Dick and Jane', 2005), (9836, '해피 피트', 'Happy Feet', 2006), (1372, '블러드 다이아몬드', 'Blood Diamond', 2006), (2486, '에라곤', 'Eragon', 2006), (4982, '아메리칸 갱스터', 'American Gangster', 2007), (5375, '산타는 괴로워', 'Fred Claus', 2007), (18162, '로스트 랜드: 공룡 왕국', 'Land of the Lost', 2009), (18487, '펠햄 123', 'The Taking of Pelham 1 2 3', 2009), (11322, '퍼블릭 에너미', 'Public Enemies', 2009), (22794, '하늘에서 음식이 내린다면', 'Cloudy with a Chance of Meatballs', 2009), (16523, '괴물들이 사는 나라', 'Where the Wild Things Are', 2009), (22972, '그린존', 'Green Zone', 2010), (37786, '섹스 앤 더 시티 2', 'Sex and the City 2', 2010), (27581, '스탠바이 캅', 'The Other Guys', 2010), (44048, '언스토퍼블', 'Unstoppable', 2010), (37710, '투어리스트', 'The Tourist', 2010), (39451, '미트 페어런츠 3', 'Little Fockers', 2010), (76163, '익스펜더블 2', 'The Expendables 2', 2012), (68718, '장고: 분노의 추적자', 'Django Unchained', 2012), (116711, '에픽: 숲속의 전설', 'Epic', 2013), (106646, '더 울프 오브 월 스트리트', 'The Wolf of Wall Street', 2013), (76649, '폼페이: 최후의 날', 'Pompeii', 2014), (157353, '트랜센던스', 'Transcendence', 2014), (184315, '허큘리스', 'Hercules', 2014), (302429, '스트레인지 매직', 'Strange Magic', 2015), (205775, '하트 오브 더 씨', 'In the Heart of the Sea', 2015), (271969, '벤허', 'Ben-Hur', 2016), (375588, '후드', 'Robin Hood', 2018), (428078, '모털 엔진', 'Mortal Engines', 2018), (400157, '원더랜드', 'Wonder Park', 2019), (458253, '잃어버린 세계를 찾아서', 'Missing Link', 2019), (522162, '미드웨이', 'Midway', 2019), (431693, '스파이 지니어스', 'Spies in Disguise', 2019), (527774, '라야와 마지막 드래곤', 'Raya and the Last Dragon', 2021), (617653, '라스트 듀얼: 최후의 결투', 'The Last Duel', 2021), (511809, '웨스트 사이드 스토리', 'West Side Story', 2021), (476669, '킹스맨: 퍼스트 에이전트', "The King's Man", 2021), (755566, '데이 시프트', 'Day Shift', 2022), (629176, '사마리탄', 'Samaritan', 2022), (744594, '화이트 노이즈', 'White Noise', 2022), (603692, '존 윅 4', 'John Wick: Chapter 4', 2023), (502356, '슈퍼 마리오 브라더스', 'The Super Mario Bros. Movie', 2023), (569094, '스파이더맨: 어크로스 더 유니버스', 'Spider-Man: Across the Spider-Verse', 2023), (299054, '익스펜더블 4', 'Expend4bles', 2023), (695721, '헝거게임: 노래하는 새와 뱀의 발라드', 'The Hunger Games: The Ballad of Songbirds & Snakes', 2023), (1229349, '맵고 뜨겁게', '热辣滚烫', 2024), (967847, '고스트버스터즈: 오싹한 뉴욕', 'Ghostbusters: Frozen Empire', 2024), (614933, '아틀라스', 'Atlas', 2024), (573435, '나쁜 녀석들: 라이드 오어 다이', 'Bad Boys: Ride or Die', 2024), (519182, '슈퍼배드 4', 'Despicable Me 4', 2024), (956842, '플라이 미 투 더 문', 'Fly Me to the Moon', 2024), (831815, '다람이 무비: 비키니 시티를 구하라', 'Saving Bikini Bottom: The Sandy Cheeks Movie', 2024), (1233413, '씨너스: 죄인들', 'Sinners', 2025), (552524, '릴로 & 스티치', 'Lilo & Stitch', 2025), (803796, '케이팝 데몬 헌터스', 'KPop Demon Hunters', 2025), (1408, '컷스로트 아일랜드', 'Cutthroat Island', 1995), (9705, '스워드피쉬', 'Swordfish', 2001), (83542, '클라우드 아틀라스', 'Cloud Atlas', 2012), (109439, '행오버 3', 'The Hangover Part III', 2013), (172385, '리오 2', 'Rio 2', 2014), (407451, '시간의 주름', 'A Wrinkle in Time', 2018), (343668, '킹스맨: 골든 서클', 'Kingsman: The Golden Circle', 2017), (565770, '블루 비틀', 'Blue Beetle', 2023), (563, '스타쉽 트루퍼스', 'Starship Troopers', 1997), (2789, '리딕: 헬리온 최후의 빛', 'The Chronicles of Riddick', 2004), (7840, '10,000 BC', '10,000 BC', 2008), (10198, '공주와 개구리', 'The Princess and the Frog', 2009), (64682, '위대한 개츠비', 'The Great Gatsby', 2013), (77931, '개구쟁이 스머프 2', 'The Smurfs 2', 2013), (257088, '포인트 브레이크', 'Point Break', 2015), (278154, '아이스 에이지: 지구 대충돌', 'Ice Age: Collision Course', 2016), (305470, '파워 레인져스: 더 비기닝', 'Power Rangers', 2017), (1242898, '프레데터: 죽음의 땅', 'Predator: Badlands', 2025), (369885, '얼라이드', 'Allied', 2016), (8489, '알리', 'Ali', 2001), (10733, '알라모', 'The Alamo', 2004), (10588, '더 캣', 'The Cat in the Hat', 2003), (481848, '콜 오브 와일드', 'The Call of the Wild', 2020), (714, '007 네버 다이', 'Tomorrow Never Dies', 1997), (2024, '패트리어트: 늪 속의 여우', 'The Patriot', 2000), (36658, '엑스맨  2', 'X2', 2003), (13700, '카우 삼총사', 'Home on the Range', 2004), (10204, '80일간의 세계일주', 'Around the World in 80 Days', 2004), (163, '오션스 트웰브', "Ocean's Twelve", 2004), (2567, '에비에이터', 'The Aviator', 2004), (787, '미스터 & 미세스 스미스', 'Mr. & Mrs. Smith', 2005), (1593, '박물관이 살아있다!', 'Night at the Museum', 2006), (1250, '고스트 라이더', 'Ghost Rider', 2007), (1571, '다이 하드 4.0', 'Live Free or Die Hard', 2007), (34544, 'A-특공대', 'The A-Team', 2010), (27576, '솔트', 'Salt', 2010), (41513, '개구쟁이 스머프', 'The Smurfs', 2011), (39254, '리얼 스틸', 'Real Steel', 2011), (50619, '브레이킹 던 Part 1', 'The Twilight Saga: Breaking Dawn - Part 1', 2011), (80274, '엔더스 게임', "Ender's Game", 2013), (53182, '300: 제국의 부활', '300: Rise of an Empire', 2014), (262500, '인서전트', 'Insurgent', 2015), (254128, '샌 안드레아스', 'San Andreas', 2015), (262504, '다이버전트 시리즈: 얼리전트', 'Allegiant', 2016), (296524, '딥워터 호라이즌', 'Deepwater Horizon', 2016), (283366, '미스 페레그린과 이상한 아이들의 집', "Miss Peregrine's Home for Peculiar Children", 2016), (274870, '패신저스', 'Passengers', 2016), (315837, '공각기동대: 고스트 인 더 쉘', 'Ghost in the Shell', 2017), (383498, '데드풀 2', 'Deadpool 2', 2018), (479455, '맨 인 블랙: 인터내셔널', 'Men in Black: International', 2019), (550988, '프리 가이', 'Free Guy', 2021), (580489, '베놈 2: 렛 데어 비 카니지', 'Venom: Let There Be Carnage', 2021), (675353, '수퍼 소닉 2', 'Sonic the Hedgehog 2', 2022), (594767, '샤잠! 신들의 분노', 'Shazam! Fury of the Gods', 2023), (639720, '이프: 상상의 친구', 'IF', 2024), (799766, '베러맨', 'Better Man', 2024), (798645, '더 러닝 맨', 'The Running Man', 2025), (364689, '페르디난드', 'Ferdinand', 2017), (38745, '걸리버 여행기', "Gulliver's Travels", 2010), (1895, '스타워즈 에피소드 3: 시스의 복수', 'Star Wars: Episode III - Revenge of the Sith', 2005), (36955, '트루 라이즈', 'True Lies', 1994), (1893, '스타워즈 에피소드 1: 보이지 않는 위험', 'Star Wars: Episode I - The Phantom Menace', 1999), (1995, '툼 레이더', 'Lara Croft: Tomb Raider', 2001), (585, '몬스터 주식회사', 'Monsters, Inc.', 2001), (1535, '스파이 게임', 'Spy Game', 2001), (12100, '윈드토커', 'Windtalkers', 2002), (68724, '엘리시움', 'Elysium', 2013), (290595, '헌츠맨: 윈터스 워', "The Huntsman: Winter's War", 2016), (399361, '트리플 프런티어', 'Triple Frontier', 2019), (365177, '보더랜드', 'Borderlands', 2024), (9619, '단테스 피크', "Dante's Peak", 1997), (335983, '베놈', 'Venom', 2018), (696806, '애덤 프로젝트', 'The Adam Project', 2022), (37834, '나잇 & 데이', 'Knight and Day', 2010), (602666, '당인가탐안 3: 밀실 살인사건', '唐人街探案3', 2021), (696506, '미키 17', 'Mickey 17', 2025), (1911, '13번째 전사', 'The 13th Warrior', 1999), (10865, '아틀란티스: 잃어버린 제국', 'Atlantis: The Lost Empire', 2001), (1894, '스타워즈 에피소드 2: 클론의 습격', 'Star Wars: Episode II - Attack of the Clones', 2002), (10996, '스튜어트 리틀 2', 'Stuart Little 2', 2002), (9471, '미녀 삼총사: 맥시멈 스피드', "Charlie's Angels: Full Throttle", 2003), (9477, '킹 아더', 'King Arthur', 2004), (2048, '아이, 로봇', 'I, Robot', 2004), (920, '카', 'Cars', 2006), (7459, '스피드 레이서', 'Speed Racer', 2008), (42888, '에브리씽 유브 갓', 'How Do You Know', 2010), (40805, '그린 호넷', 'The Green Hornet', 2011), (50620, '브레이킹 던 Part 2', 'The Twilight Saga: Breaking Dawn - Part 2', 2012), (87827, '라이프 오브 파이', 'Life of Pi', 2012), (75612, '오블리비언', 'Oblivion', 2013), (76170, '더 울버린', 'The Wolverine', 2013), (97020, '로보캅', 'RoboCop', 2014), (166424, '판타스틱 4', 'Fantastic Four', 2015), (291805, '나우 유 씨 미 2', 'Now You See Me 2', 2016), (324668, '제이슨 본', 'Jason Bourne', 2016), (274855, '지오스톰', 'Geostorm', 2017), (427641, '램페이지', 'Rampage', 2018), (426543, '호두까기 인형과 4개의 왕국', 'The Nutcracker and the Four Realms', 2018), (335787, '언차티드', 'Uncharted', 2022), (592831, '메갈로폴리스', 'Megalopolis', 2024), (912649, '베놈: 라스트 댄스', 'Venom: The Last Dance', 2024), (1155281, '봉신연의 II: 서기전란', '封神第二部：战火西岐', 2025), (1062722, '프랑켄슈타인', 'Frankenstein', 2025), (939243, '수퍼 소닉 3', 'Sonic the Hedgehog 3', 2024), (8871, '그린치', 'How the Grinch Stole Christmas', 2000), (415, '배트맨 앤 로빈', 'Batman & Robin', 1997), (955, '미션 임파서블 2', 'Mission: Impossible II', 2000), (671, '해리 포터와 마법사의 돌', "Harry Potter and the Philosopher's Stone", 2001), (435, '투모로우', 'The Day After Tomorrow', 2004), (591, '다빈치 코드', 'The Da Vinci Code', 2006), (18823, '타이탄', 'Clash of the Titans', 2010), (51497, '분노의 질주: 언리미티드', 'Fast Five', 2011), (12445, '해리 포터와 죽음의 성물 2', 'Harry Potter and the Deathly Hallows: Part 2', 2011), (58574, '셜록 홈즈: 그림자 게임', 'Sherlock Holmes: A Game of Shadows', 2011), (64635, '토탈 리콜', 'Total Recall', 2012), (86834, '노아', 'Noah', 2014), (98566, '닌자터틀', 'Teenage Mutant Ninja Turtles', 2014), (131631, '헝거게임: 모킹제이', 'The Hunger Games: Mockingjay - Part 1', 2014), (136799, '트롤', 'Trolls', 2016), (262841, '몬스터 트럭', 'Monster Trucks', 2016), (121856, '어쌔신 크리드', "Assassin's Creed", 2016), (295693, '보스 베이비', 'The Boss Baby', 2017), (282035, '미이라', 'The Mummy', 2017), (447200, '스카이스크래퍼', 'Skyscraper', 2018), (512200, '쥬만지: 넥스트 레벨', 'Jumanji: The Next Level', 2019), (475430, '아르테미스 파울', 'Artemis Fowl', 2020), (412656, '카오스 워킹', 'Chaos Walking', 2021), (787699, '웡카', 'Wonka', 2023), (746036, '스턴트맨', 'The Fall Guy', 2024), (1635, '아일랜드', 'The Island', 2005), (181533, '박물관이 살아있다: 비밀의 무덤', 'Night at the Museum: Secret of the Tomb', 2014), (10567, '다이너소어', 'Dinosaur', 2000), (10009, '브라더 베어', 'Brother Bear', 2003), (166428, '드래곤 길들이기 3', 'How to Train Your Dragon: The Hidden World', 2019), (615656, '메가로돈 2', 'Meg 2: The Trench', 2023), (929, '고질라', 'Godzilla', 1998), (37135, '타잔', 'Tarzan', 1999), (2133, '퍼펙트 스톰', 'The Perfect Storm', 2000), (8961, '나쁜 녀석들 II', 'Bad Boys II', 2003), (7364, '사하라', 'Sahara', 2005), (1495, '킹덤 오브 헤븐', 'Kingdom of Heaven', 2005), (1979, '판타스틱 4: 실버 서퍼의 위협', 'Fantastic Four: Rise of the Silver Surfer', 2007), (6637, '내셔널 트레져: 비밀의 책', 'National Treasure: Book of Secrets', 2007), (9502, '쿵푸팬더', 'Kung Fu Panda', 2008), (6972, '오스트레일리아', 'Australia', 2008), (13183, '왓치맨', 'Watchmen', 2009), (38055, '메가마인드', 'Megamind', 2010), (17578, '틴틴: 유니콘호의 비밀', 'The Adventures of Tintin', 2011), (417859, '장화신은 고양이', 'Puss in Boots', 2011), (65759, '해피 피트 2', 'Happy Feet Two', 2011), (70981, '프로메테우스', 'Prometheus', 2012), (49040, '본 레거시', 'The Bourne Legacy', 2012), (72559, '지.아이.조 2', 'G.I. Joe: Retaliation', 2013), (82700, '애프터 어스', 'After Earth', 2013), (49524, 'R.I.P.D.: 알.아이.피.디.', 'R.I.P.D.', 2013), (101299, '헝거게임: 캣칭 파이어', 'The Hunger Games: Catching Fire', 2013), (102899, '앤트맨', 'Ant-Man', 2015), (400650, '메리 포핀스 리턴즈', 'Mary Poppins Returns', 2018), (539972, '크레이븐 더 헌터', 'Kraven the Hunter', 2024), (74, '우주전쟁', 'War of the Worlds', 2005), (270946, '마다가스카의 펭귄', 'Penguins of Madagascar', 2014), (10137, '스튜어트 리틀', 'Stuart Little', 1999), (36643, '007 언리미티드', 'The World Is Not Enough', 1999), (10048, '스텔스', 'Stealth', 2005), (82, '마이애미 바이스', 'Miami Vice', 2006), (44896, '랭고', 'Rango', 2011), (49519, '크루즈 패밀리', 'The Croods', 2013), (77950, '터보', 'Turbo', 2013), (228161, '홈', 'Home', 2015), (281957, '레버넌트: 죽음에서 돌아온 자', 'The Revenant', 2015), (308531, '닌자터틀: 어둠의 히어로', 'Teenage Mutant Ninja Turtles: Out of the Shadows', 2016), (424783, '범블비', 'Bumblebee', 2018), (2114, '파이널 환타지', 'Final Fantasy: The Spirits Within', 2001), (1927, '헐크', 'Hulk', 2003), (557, '스파이더맨', 'Spider-Man', 2002), (95, '아마겟돈', 'Armageddon', 1998), (944, '리썰 웨폰 4', 'Lethal Weapon 4', 1998), (676, '진주만', 'Pearl Harbor', 2001), (608, '맨 인 블랙 2', 'Men in Black II', 2002), (9016, '보물성', 'Treasure Planet', 2002), (616, '라스트 사무라이', 'The Last Samurai', 2003), (11774, '레모니 스니켓의 위험한 대결', "Lemony Snicket's A Series of Unfortunate Events", 2004), (5174, '러시아워 3', 'Rush Hour 3', 2007), (1726, '아이언맨', 'Iron Man', 2008), (1771, '퍼스트 어벤져', 'Captain America: The First Avenger', 2011), (147441, '엑소더스: 신들과 왕들', 'Exodus: Gods and Kings', 2014), (205584, '갓 오브 이집트', 'Gods of Egypt', 2016), (267935, '마이 리틀 자이언트', 'The BFG', 2016), (363088, '앤트맨과 와스프', 'Ant-Man and the Wasp', 2018), (453405, '제미니 맨', 'Gemini Man', 2019), (36669, '007 어나더데이', 'Die Another Day', 2002), (43074, '고스트버스터즈', 'Ghostbusters', 2016), (1735, '미이라 3: 황제의 무덤', 'The Mummy: Tomb of the Dragon Emperor', 2008), (56292, '미션 임파서블: 고스트 프로토콜', 'Mission: Impossible - Ghost Protocol', 2011), (80321, '마다가스카 3: 이번엔 서커스다!', "Madagascar 3: Europe's Most Wanted", 2012), (81188, '가디언즈', 'Rise of the Guardians', 2012), (82703, '천재강아지 미스터 피바디', 'Mr. Peabody & Sherman', 2014), (82702, '드래곤 길들이기 2', 'How to Train Your Dragon 2', 2014), (140300, '쿵푸팬더 3', 'Kung Fu Panda 3', 2016), (346698, '바비', 'Barbie', 2023), (406759, '문폴', 'Moonfall', 2022), (11619, '플러쉬', 'Flushed Away', 2006), (297762, '원더 우먼', 'Wonder Woman', 2017), (604, '매트릭스 2: 리로디드', 'The Matrix Reloaded', 2003), (605, '매트릭스 3: 레볼루션', 'The Matrix Revolutions', 2003), (8619, '마스터 앤드 커맨더: 위대한 정복자', 'Master and Commander: The Far Side of the World', 2003), (809, '슈렉 2', 'Shrek 2', 2004), (272, '배트맨 비긴즈', 'Batman Begins', 2005), (118, '찰리와 초콜릿 공장', 'Charlie and the Chocolate Factory', 2005), (9982, '치킨 리틀', 'Chicken Little', 2005), (674, '해리 포터와 불의 잔', 'Harry Potter and the Goblet of Fire', 2005), (956, '미션 임파서블 3', 'Mission: Impossible III', 2006), (36557, '007 카지노 로얄', 'Casino Royale', 2006), (1267, '로빈슨 가족', 'Meet the Robinsons', 2007), (1858, '트랜스포머', 'Transformers', 2007), (2062, '라따뚜이', 'Ratatouille', 2007), (675, '해리 포터와 불사조 기사단', 'Harry Potter and the Order of the Phoenix', 2007), (5559, '꿀벌 대소동', 'Bee Movie', 2007), (6479, '나는 전설이다', 'I Am Legend', 2007), (1724, '인크레더블 헐크', 'The Incredible Hulk', 2008), (8960, '핸콕', 'Hancock', 2008), (10527, '마다가스카 2', 'Madagascar: Escape 2 Africa', 2008), (13053, '볼트', 'Bolt', 2008), (4922, '벤자민 버튼의 시간은 거꾸로 간다', 'The Curious Case of Benjamin Button', 2008), (13448, '천사와 악마', 'Angels & Demons', 2009), (2080, '엑스맨 탄생: 울버린', 'X-Men Origins: Wolverine', 2009), (13475, '스타 트렉: 더 비기닝', 'Star Trek', 2009), (18360, '박물관이 살아있다 2', 'Night at the Museum: Battle of the Smithsonian', 2009), (19585, 'G-포스: 기니피그 특공대', 'G-Force', 2009), (7978, '울프맨', 'The Wolfman', 2010), (10196, '라스트 에어벤더', 'The Last Airbender', 2010), (27022, '마법사의 제자', "The Sorcerer's Apprentice", 2010), (50321, '화성은 엄마가 필요해', 'Mars Needs Moms', 2011), (10195, '토르: 천둥의 신', 'Thor', 2011), (49444, '쿵푸팬더 2', 'Kung Fu Panda 2', 2011), (57165, '타이탄의 분노', 'Wrath of the Titans', 2012), (62213, '다크 섀도우', 'Dark Shadows', 2012), (117251, '화이트 하우스 다운', 'White House Down', 2013), (109445, '겨울왕국', 'Frozen', 2013), (135397, '쥬라기 월드', 'Jurassic World', 2015), (177677, '미션 임파서블: 로그네이션', 'Mission: Impossible - Rogue Nation', 2015), (266647, '팬', 'Pan', 2015), (269149, '주토피아', 'Zootopia', 2016), (277834, '모아나', 'Moana', 2016), (311324, '그레이트 월', 'The Great Wall', 2016), (281338, '혹성탈출: 종의 전쟁', 'War for the Planet of the Apes', 2017), (268896, '퍼시픽 림: 업라이징', 'Pacific Rim: Uprising', 2018), (345940, '메가로돈', 'The Meg', 2018), (447404, '명탐정 피카츄', 'Pokémon Detective Pikachu', 2019), (330457, '겨울왕국 2', 'Frozen II', 2019), (509967, '6 언더그라운드', '6 Underground', 2019), (379686, '스페이스 잼: 새로운 시대', 'Space Jam: A New Legacy', 2021), (566525, '샹치와 텐 링즈의 전설', 'Shang-Chi and the Legend of the Ten Rings', 2021), (568124, '엔칸토: 마법의 세계', 'Encanto', 2021), (532639, '피노키오', 'Pinocchio', 2022), (823464, '고질라 X 콩: 뉴 엠파이어', 'Godzilla x Kong: The New Empire', 2024), (280180, '비버리 힐스 캅: 액셀 F', 'Beverly Hills Cop: Axel F', 2024), (402431, '위키드', 'Wicked', 2024), (1241982, '모아나 2', 'Moana 2', 2024), (950387, 'A MINECRAFT MOVIE 마인크래프트 무비', 'A Minecraft Movie', 2025), (1087192, '드래곤 길들이기', 'How to Train Your Dragon', 2025), (1022787, '엘리오', 'Elio', 2025), (967941, '위키드: 포 굿', 'Wicked: For Good', 2025), (1084242, '주토피아 2', 'Zootopia 2', 2025), (493529, '던전 앤 드래곤: 도적들의 명예', 'Dungeons & Dragons: Honor Among Thieves', 2023), (299537, '캡틴 마블', 'Captain Marvel', 2019), (1263256, '해피 길모어 2', 'Happy Gilmore 2', 2025), (1966, '알렉산더', 'Alexander', 2004), (10140, '나니아 연대기: 새벽 출정호의 항해', 'The Chronicles of Narnia: The Voyage of the Dawn Treader', 2010), (87101, '터미네이터 제니시스', 'Terminator Genisys', 2015), (718821, '트위스터스', 'Twisters', 2024), (616747, '헌티드 맨션', 'Haunted Mansion', 2023), (749170, '국가 원수', 'Heads of State', 2025), (993710, '백 인 액션', 'Back in Action', 2025), (398978, '아이리시맨', 'The Irishman', 2019), (1639, '스피드 2', 'Speed 2: Cruise Control', 1997), (7131, '반 헬싱', 'Van Helsing', 2004), (503, '포세이돈', 'Poseidon', 2006), (810, '슈렉 3', 'Shrek the Third', 2007), (2310, '베오울프', 'Beowulf', 2007), (49538, '엑스맨: 퍼스트 클래스', 'X-Men: First Class', 2011), (82992, '분노의 질주: 더 맥시멈', 'Fast & Furious 6', 2013), (124905, '고질라', 'Godzilla', 2014), (131634, '헝거게임: 더 파이널', 'The Hunger Games: Mockingjay - Part 2', 2015), (68735, '워크래프트: 전쟁의 서막', 'Warcraft', 2016), (321612, '미녀와 야수', 'Beauty and the Beast', 2017), (297802, '아쿠아맨', 'Aquaman', 2018), (429617, '스파이더맨: 파 프롬 홈', 'Spider-Man: Far From Home', 2019), (512195, '레드 노티스', 'Red Notice', 2021), (653346, '혹성탈출: 새로운 시대', 'Kingdom of the Planet of the Apes', 2024), (49849, '카우보이 & 에이리언', 'Cowboys & Aliens', 2011), (5255, '폴라 익스프레스', 'The Polar Express', 2004), (10191, '드래곤 길들이기', 'How to Train Your Dragon', 2010), (10192, '슈렉 포에버', 'Shrek Forever After', 2010), (82690, '주먹왕 랄프', 'Wreck-It Ralph', 2012), (177572, '빅 히어로', 'Big Hero 6', 2014), (47933, '인디펜던스 데이: 리써전스', 'Independence Day: Resurgence', 2016), (753342, '나폴레옹', 'Napoleon', 2023), (786892, '퓨리오사: 매드맥스 사가', 'Furiosa: A Mad Max Saga', 2024), (8487, '와일드 와일드 웨스트', 'Wild Wild West', 1999), (20526, '트론: 새로운 시작', 'TRON: Legacy', 2010), (44826, '휴고', 'Hugo', 2011), (58595, '스노우 화이트 앤 더 헌츠맨', 'Snow White and the Huntsman', 2012), (76338, '토르: 다크 월드', 'Thor: The Dark World', 2013), (100402, '캡틴 아메리카: 윈터 솔져', 'Captain America: The Winter Soldier', 2014), (119450, '혹성탈출: 반격의 서막', 'Dawn of the Planet of the Apes', 2014), (118340, '가디언즈 오브 갤럭시', 'Guardians of the Galaxy', 2014), (241259, '거울나라의 앨리스', 'Alice Through the Looking Glass', 2016), (351286, '쥬라기 월드: 폴른 킹덤', 'Jurassic World: Fallen Kingdom', 2018), (399579, '알리타: 배틀 엔젤', 'Alita: Battle Angel', 2019), (329996, '덤보', 'Dumbo', 2019), (373571, '고질라: 킹 오브 몬스터', 'Godzilla: King of the Monsters', 2019), (9804, '워터월드', 'Waterworld', 1995), (652, '트로이', 'Troy', 2004), (2698, '에반 올마이티', 'Evan Almighty', 2007), (15512, '몬스터 vs 에이리언', 'Monsters vs Aliens', 2009), (14160, '업', 'Up', 2009), (14869, '지.아이.조: 전쟁의 서막', 'G.I. Joe: The Rise of Cobra', 2009), (64686, '47 로닌', '47 Ronin', 2013), (105864, '굿 다이노', 'The Good Dinosaur', 2015), (278927, '정글북', 'The Jungle Book', 2016), (297761, '수어사이드 스쿼드', 'Suicide Squad', 2016), (274857, '킹 아서: 제왕의 검', 'King Arthur: Legend of the Sword', 2017), (260514, '카 3: 새로운 도전', 'Cars 3', 2017), (315635, '스파이더맨: 홈커밍', 'Spider-Man: Homecoming', 2017), (333339, '레디 플레이어 원', 'Ready Player One', 2018), (404368, '주먹왕 랄프 2: 인터넷 속으로', 'Ralph Breaks the Internet', 2018), (407436, '모글리: 정글의 전설', 'Mowgli: Legend of the Jungle', 2018), (301528, '토이 스토리 4', 'Toy Story 4', 2019), (448119, '닥터 두리틀', 'Dolittle', 2020), (508947, '메이의 새빨간 비밀', 'Turning Red', 2022), (800158, '더 킬러', 'The Killer', 2023), (1022796, '위시', 'Wish', 2023), (1054867, '원 배틀 애프터 어나더', 'One Battle After Another', 2025), (76757, '주피터 어센딩', 'Jupiter Ascending', 2015), (339964, '발레리안: 천 개 행성의 도시', 'Valerian and the City of a Thousand Planets', 2017), (137113, '엣지 오브 투모로우', 'Edge of Tomorrow', 2014), (246655, '엑스맨: 아포칼립스', 'X-Men: Apocalypse', 2016), (411, '나니아 연대기: 사자, 마녀 그리고 옷장', 'The Chronicles of Narnia: The Lion, the Witch and the Wardrobe', 2005), (2268, '황금나침반', 'The Golden Compass', 2007), (10681, '월•E', 'WALL·E', 2008), (68726, '퍼시픽 림', 'Pacific Rim', 2013), (102651, '말레피센트', 'Maleficent', 2014), (258489, '레전드 오브 타잔', 'The Legend of Tarzan', 2016), (284052, '닥터 스트레인지', 'Doctor Strange', 2016), (259316, '신비한 동물사전', 'Fantastic Beasts and Where to Find Them', 2016), (284053, '토르: 라그나로크', 'Thor: Ragnarok', 2017), (877269, '스트레인지 월드', 'Strange World', 2022), (822119, '캡틴 아메리카: 브레이브 뉴 월드', 'Captain America: Brave New World', 2025), (986056, '썬더볼츠*', 'Thunderbolts*', 2025), (1234821, '쥬라기 월드: 새로운 시작', 'Jurassic World Rebirth', 2025), (420817, '알라딘', 'Aladdin', 2019), (217, '인디아나 존스: 크리스탈 해골의 왕국', 'Indiana Jones and the Kingdom of the Crystal Skull', 2008), (62177, '메리다와 마법의 숲', 'Brave', 2012), (188927, '스타 트렉: 비욘드', 'Star Trek Beyond', 2016), (293167, '콩: 스컬 아일랜드', 'Kong: Skull Island', 2017), (420809, '말레피센트 2', 'Maleficent: Mistress of Evil', 2019), (290859, '터미네이터: 다크 페이트', 'Terminator: Dark Fate', 2019), (436969, '더 수어사이드 스쿼드', 'The Suicide Squad', 2021), (414906, '더 배트맨', 'The Batman', 2022), (54138, '스타 트렉: 다크니스', 'Star Trek Into Darkness', 2013), (168259, '분노의 질주: 더 세븐', 'Furious 7', 2015), (158852, '투모로우랜드', 'Tomorrowland', 2015), (624860, '매트릭스: 리저렉션', 'The Matrix Resurrections', 2021), (693134, '듄: 파트 2', 'Dune: Part Two', 2024), (889737, '조커: 폴리 아 되', 'Joker: Folie à Deux', 2024), (38356, '트랜스포머 3 : 달의 어둠', 'Transformers: Dark of the Moon', 2011), (81005, '잭 더 자이언트 킬러', 'Jack the Giant Slayer', 2013), (667538, '트랜스포머: 비스트의 서막', 'Transformers: Rise of the Beasts', 2023), (296, '터미네이터 3: 라이즈 오브 더 머신', 'Terminator 3: Rise of the Machines', 2003), (558, '스파이더맨 2', 'Spider-Man 2', 2004), (58, '캐리비안의 해적: 망자의 함', "Pirates of the Caribbean: Dead Man's Chest", 2006), (10764, '007 퀀텀 오브 솔러스', 'Quantum of Solace', 2008), (534, '터미네이터 4: 미래전쟁의 시작', 'Terminator Salvation', 2009), (8373, '트랜스포머: 패자의 역습', 'Transformers: Revenge of the Fallen', 2009), (14161, '2012', '2012', 2009), (17979, '크리스마스 캐롤', 'A Christmas Carol', 2009), (12155, '이상한 나라의 앨리스', 'Alice in Wonderland', 2010), (10138, '아이언맨 2', 'Iron Man 2', 2010), (20662, '로빈후드', 'Robin Hood', 2010), (9543, '페르시아의 왕자: 시간의 모래', 'Prince of Persia: The Sands of Time', 2010), (10193, '토이 스토리 3', 'Toy Story 3', 2010), (49013, '카 2', 'Cars 2', 2011), (44912, '그린 랜턴: 반지의 선택', 'Green Lantern', 2011), (68728, '오즈: 그레이트 앤드 파워풀', 'Oz the Great and Powerful', 2013), (68721, '아이언맨 3', 'Iron Man 3', 2013), (72190, '월드워 Z', 'World War Z', 2013), (62211, '몬스터 대학교', 'Monsters University', 2013), (102382, '어메이징 스파이더맨 2', 'The Amazing Spider-Man 2', 2014), (127380, '도리를 찾아서', 'Finding Dory', 2016), (330459, '로그 원: 스타워즈 스토리', 'Rogue One: A Star Wars Story', 2016), (283995, '가디언즈 오브 갤럭시 Vol. 2', 'Guardians of the Galaxy Vol. 2', 2017), (284054, '블랙 팬서', 'Black Panther', 2018), (260513, '인크레더블 2', 'Incredibles 2', 2018), (338952, '신비한 동물들과 그린델왈드의 범죄', 'Fantastic Beasts: The Crimes of Grindelwald', 2018), (320288, '엑스맨: 다크 피닉스', 'Dark Phoenix', 2019), (384018, '분노의 질주: 홉스 & 쇼', 'Fast & Furious Presents: Hobbs & Shaw', 2019), (508439, '온워드: 단 하루의 기적', 'Onward', 2020), (337401, '뮬란', 'Mulan', 2020), (464052, '원더 우먼 1984', 'Wonder Woman 1984', 2020), (399566, '고질라 VS. 콩', 'Godzilla vs. Kong', 2021), (385128, '분노의 질주: 더 얼티메이트', 'F9', 2021), (337404, '크루엘라', 'Cruella', 2021), (508943, '루카', 'Luca', 2021), (497698, '블랙 위도우', 'Black Widow', 2021), (451048, '정글 크루즈', 'Jungle Cruise', 2021), (588228, '내일의 전쟁', 'The Tomorrow War', 2021), (779029, '장진호', '长津湖', 2021), (524434, '이터널스', 'Eternals', 2021), (634649, '스파이더맨: 노 웨이 홈', 'Spider-Man: No Way Home', 2021), (928123, '장진호지수문교', '长津湖之水门桥', 2022), (338953, '신비한 동물들과 덤블도어의 비밀', 'Fantastic Beasts: The Secrets of Dumbledore', 2022), (718789, '버즈 라이트이어', 'Lightyear', 2022), (725201, '그레이 맨', 'The Gray Man', 2022), (436270, '블랙 아담', 'Black Adam', 2022), (640146, '앤트맨과 와스프: 퀀텀매니아', 'Ant-Man and the Wasp: Quantumania', 2023), (976573, '엘리멘탈', 'Elemental', 2023), (466420, '플라워 킬링 문', 'Killers of the Flower Moon', 2023), (848538, '아가일', 'Argylle', 2024), (1022789, '인사이드 아웃 2', 'Inside Out 2', 2024), (533535, '데드풀과 울버린', 'Deadpool & Wolverine', 2024), (762509, '무파사: 라이온 킹', 'Mufasa: The Lion King', 2024), (617126, '판타스틱 4: 새로운 출발', 'The Fantastic 4: First Steps', 2025), (577922, '테넷', 'Tenet', 2020), (572802, '아쿠아맨과 로스트 킹덤', 'Aquaman and the Lost Kingdom', 2023), (254, '킹콩', 'King Kong', 2005), (44833, '배틀쉽', 'Battleship', 2012), (36668, '엑스맨: 최후의 전쟁', 'X-Men: The Last Stand', 2006), (91314, '트랜스포머: 사라진 시대', 'Transformers: Age of Extinction', 2014), (812583, '나이브스 아웃: 웨이크 업 데드 맨', 'Wake Up Dead Man: A Knives Out Mystery', 2025), (1930, '어메이징 스파이더맨', 'The Amazing Spider-Man', 2012), (57201, '론 레인저', 'The Lone Ranger', 2013), (335988, '트랜스포머: 최후의 기사', 'Transformers: The Last Knight', 2017), (24428, '어벤져스', 'The Avengers', 2012), (298618, '플래시', 'The Flash', 2023), (575264, '미션 임파서블: 데드 레코닝 PART ONE', 'Mission: Impossible - Dead Reckoning Part One', 2023), (533533, '트론: 아레스', 'TRON: Ares', 2025), (1452, '수퍼맨 리턴즈', 'Superman Returns', 2006), (2454, '나니아 연대기: 캐스피언 왕자', 'The Chronicles of Narnia: Prince Caspian', 2008), (41154, '맨 인 블랙 3', 'Men in Black 3', 2012), (49521, '맨 오브 스틸', 'Man of Steel', 2013), (1061474, '슈퍼맨', 'Superman', 2025), (166426, '캐리비안의 해적: 죽은 자는 말이 없다', 'Pirates of the Caribbean: Dead Men Tell No Tales', 2017), (99861, '어벤져스: 에이지 오브 울트론', 'Avengers: Age of Ultron', 2015), (206647, '007 스펙터', 'Spectre', 2015), (140607, '스타워즈 에피소드 7: 깨어난 포스', 'Star Wars: The Force Awakens', 2015), (767, '해리 포터와 혼혈왕자', 'Harry Potter and the Half-Blood Prince', 2009), (12444, '해리 포터와 죽음의 성물 1', 'Harry Potter and the Deathly Hallows: Part 1', 2010), (49026, '다크 나이트 라이즈', 'The Dark Knight Rises', 2012), (49051, '호빗: 뜻밖의 여정', 'The Hobbit: An Unexpected Journey', 2012), (57158, '호빗: 스마우그의 폐허', 'The Hobbit: The Desolation of Smaug', 2013), (127585, '엑스맨: 데이즈 오브 퓨처 패스트', 'X-Men: Days of Future Past', 2014), (122917, '호빗: 다섯 군대 전투', 'The Hobbit: The Battle of the Five Armies', 2014), (209112, '배트맨 대 슈퍼맨: 저스티스의 시작', 'Batman v Superman: Dawn of Justice', 2016), (271110, '캡틴 아메리카: 시빌 워', 'Captain America: Civil War', 2016), (337339, '분노의 질주: 더 익스트림', 'The Fate of the Furious', 2017), (348350, '한 솔로: 스타워즈 스토리', 'Solo: A Star Wars Story', 2018), (370172, '007 노 타임 투 다이', 'No Time to Die', 2021), (616037, '토르: 러브 앤 썬더', 'Thor: Love and Thunder', 2022), (505642, '블랙 팬서: 와칸다 포에버', 'Black Panther: Wakanda Forever', 2022), (447365, '가디언즈 오브 갤럭시 Vol. 3', 'Guardians of the Galaxy Vol. 3', 2023), (845781, '레드 원', 'Red One', 2024), (559, '스파이더맨 3', 'Spider-Man 3', 2007), (38757, '라푼젤', 'Tangled', 2010), (420818, '라이온 킹', 'The Lion King', 2019), (49529, '존 카터: 바숨 전쟁의 서막', 'John Carter', 2012), (447273, '백설공주', 'Snow White', 2025), (609681, '더 마블스', 'The Marvels', 2023), (335977, '인디아나 존스: 운명의 다이얼', 'Indiana Jones and the Dial of Destiny', 2023), (453395, '닥터 스트레인지: 대혼돈의 멀티버스', 'Doctor Strange in the Multiverse of Madness', 2022), (447277, '인어공주', 'The Little Mermaid', 2023), (285, '캐리비안의 해적: 세상의 끝에서', "Pirates of the Caribbean: At World's End", 2007), (141052, '저스티스 리그', 'Justice League', 2017), (181808, '스타워즈 에피소드 8: 라스트 제다이', 'Star Wars: The Last Jedi', 2017), (299536, '어벤져스: 인피니티 워', 'Avengers: Infinity War', 2018), (911430, 'F1 더 무비', 'F1', 2025), (558449, '글래디에이터 II', 'Gladiator II', 2024), (777443, '일렉트릭 스테이트', 'The Electric State', 2025), (385687, '분노의 질주: 라이드 오어 다이', 'Fast X', 2023), (83533, '아바타: 불과 재', 'Avatar: Fire and Ash', 2025), (1865, '캐리비안의 해적: 낯선 조류', 'Pirates of the Caribbean: On Stranger Tides', 2011), (575265, '미션 임파서블: 파이널 레코닝', 'Mission: Impossible - The Final Reckoning', 2025), (76600, '아바타: 물의 길', 'Avatar: The Way of Water', 2022), (181812, '스타워즈 에피소드 9: 라이즈 오브 스카이워커', 'Star Wars: The Rise of Skywalker', 2019), (507086, '쥬라기 월드: 도미니언', 'Jurassic World Dominion', 2022)]
 _QUIZ_CATALOG_MAP = {row[0]: row for row in _QUIZ_CATALOG}
 
 
@@ -3201,39 +3201,109 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
     return payload
 
 
-def _prewarm_more_quiz_bg(exclude_set, count=2):
-    """랜덤 퀴즈 1편 소비 후 백그라운드에서 다음 후보 2편을 조용히 선예열합니다."""
+_QUIZ_PREWARM_RUNNING = False
+_QUIZ_PREWARM_LOCK = threading.Lock()
+
+
+def _quiz_db_cached_ids():
+    """PostgreSQL quiz_stills_cache 에 이미 저장된 tmdb_id 집합을 빠르게 가져옵니다."""
+    if not _ensure_quiz_db():
+        return set()
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT tmdb_id FROM quiz_stills_cache")
+                return {int(r[0]) for r in cur.fetchall() if r and r[0]}
+    except Exception:
+        return set()
+
+
+def _quiz_db_hydrate_ram_sample(limit=60):
+    """기동 직후 DB에 이미 검증 저장된 스틸컷 최대 60편을 RAM에 한 번에 올려 즉시 응답합니다."""
+    if not _ensure_quiz_db():
+        return 0
+    try:
+        with db.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT tmdb_id, source, stills FROM quiz_stills_cache ORDER BY random() LIMIT %s",
+                    (int(limit),),
+                )
+                rows = cur.fetchall()
+        now = _now()
+        loaded = 0
+        with _MEDIA_CACHE_LOCK:
+            for tid, src, st in rows:
+                if isinstance(st, str):
+                    try:
+                        st = json.loads(st)
+                    except Exception:
+                        continue
+                if isinstance(st, list) and len(st) >= 5:
+                    meta = _QUIZ_CATALOG_MAP.get(int(tid))
+                    _QUIZ_STILLS_CACHE[int(tid)] = (now, {
+                        "ok": True,
+                        "tmdb_id": int(tid),
+                        "ko": meta[1] if meta else "",
+                        "en": meta[2] if meta else "",
+                        "year": meta[3] if meta else 0,
+                        "source": str(src or "imdb"),
+                        "verified": True,
+                        "stills": st,
+                    })
+                    loaded += 1
+        return loaded
+    except Exception:
+        return 0
+
+
+def _prewarm_more_quiz_bg(exclude_set=None, count=3):
+    """백그라운드에서 아직 미캐싱된 641편 문제은행 작품을 무작위로 골라 DB + RAM에 꾸준히 채워둡니다."""
+    global _QUIZ_PREWARM_RUNNING
+    with _QUIZ_PREWARM_LOCK:
+        if _QUIZ_PREWARM_RUNNING:
+            return
+        _QUIZ_PREWARM_RUNNING = True
+    ex_copy = set(exclude_set or ())
+
     def _job():
-        done = 0
-        for row in _QUIZ_CATALOG:
-            tid = row[0]
-            if tid in exclude_set or tid in _QUIZ_STILLS_CACHE:
-                continue
-            try:
-                res = _resolve_quiz_stills_for_movie(tid)
-                if res and len(res.get("stills") or []) >= 5:
-                    done += 1
-            except Exception:
-                pass
-            if done >= count:
-                break
-            time.sleep(0.25)
+        global _QUIZ_PREWARM_RUNNING
+        try:
+            db_have = _quiz_db_cached_ids()
+            with _MEDIA_CACHE_LOCK:
+                ram_have = set(_QUIZ_STILLS_CACHE.keys())
+            skip = db_have | ram_have | ex_copy
+            todo = [r[0] for r in _QUIZ_CATALOG if r[0] not in skip]
+            if not todo:
+                return
+            rng = secrets.SystemRandom()
+            rng.shuffle(todo)
+            done = 0
+            for tid in todo[: count * 3]:
+                try:
+                    res = _resolve_quiz_stills_for_movie(tid)
+                    if res and len(res.get("stills") or []) >= 5:
+                        done += 1
+                except Exception:
+                    pass
+                if done >= count:
+                    break
+                time.sleep(0.3)
+        finally:
+            with _QUIZ_PREWARM_LOCK:
+                _QUIZ_PREWARM_RUNNING = False
 
     threading.Thread(target=_job, daemon=True).start()
 
 
 def _boot_prewarm_quiz():
-    """서버 기동 1.5초 후: 오늘의 퀴즈 1순위 → 내일 퀴즈 2순위 → 대표 명작 10편 순으로 즉시 선예열!"""
+    """서버 기동 직후: 기존 DB 문제은행 60편을 RAM에 올리고, 미캐싱 랜덤 24편을 백그라운드로 추가 예열합니다."""
     time.sleep(1.5)
-    today_tid = _quiz_day_film(_quiz_kst_day(0))[0]
-    tmrw_tid = _quiz_day_film(_quiz_kst_day(1))[0]
-    order = [today_tid, tmrw_tid] + [r[0] for r in _QUIZ_CATALOG[:12] if r[0] not in (today_tid, tmrw_tid)]
-    for tid in order:
-        try:
-            _resolve_quiz_stills_for_movie(tid)
-        except Exception:
-            pass
-        time.sleep(0.25)
+    try:
+        _quiz_db_hydrate_ram_sample(60)
+    except Exception:
+        pass
+    _prewarm_more_quiz_bg(set(), count=24)
 
 
 threading.Thread(target=_boot_prewarm_quiz, daemon=True).start()
@@ -3241,8 +3311,8 @@ threading.Thread(target=_boot_prewarm_quiz, daemon=True).start()
 
 @bp.route("/api/watch/quiz-ready", methods=["GET"])
 def watch_quiz_ready():
-    """영화 퀴즈 초고속 원샷 엔드포인트 (오늘의 문제 / 랜덤 문제 — L1 RAM·L2 DB 히트 시 ~30ms 즉시 반환!)."""
-    mode = (request.args.get("mode") or "today").strip().lower()
+    """영화 퀴즈 문제은행(641편) 초고속 무작위 출제 엔드포인트 (DB/RAM 히트 시 ~30ms 즉시 반환)."""
+    mode = (request.args.get("mode") or "random").strip().lower()
     day_str = (request.args.get("day") or _quiz_kst_day(0)).strip()[:10]
     raw_ex = (request.args.get("exclude") or "").strip()
     ex_set = set()
@@ -3250,66 +3320,74 @@ def watch_quiz_ready():
         tok = tok.strip()
         if tok.isdigit():
             ex_set.add(int(tok))
+    bank_size = len(_QUIZ_CATALOG)
 
     if mode == "today":
-        # 1) 오늘의 고정 명작 확인 (기동 예열 덕분에 대부분 L1 RAM / L2 DB 0.03초 히트!)
-        base_idx = _quiz_day_seed(day_str) % len(_QUIZ_CATALOG)
+        base_idx = _quiz_day_seed(day_str) % bank_size
         for offset in range(4):
-            row = _QUIZ_CATALOG[(base_idx + offset) % len(_QUIZ_CATALOG)]
+            row = _QUIZ_CATALOG[(base_idx + offset) % bank_size]
             res = _resolve_quiz_stills_for_movie(row[0])
             if res and len(res.get("stills") or []) >= 5:
-                return jsonify({"ok": True, "picked": res})
+                return jsonify({"ok": True, "bankSize": bank_size, "picked": res})
         db_any = _quiz_db_get_any_ready()
         if db_any:
             _prewarm_proxied_urls_bg(db_any.get("stills"))
-            return jsonify({"ok": True, "picked": db_any})
-        return jsonify({"ok": False, "picked": None}), 503
+            return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
+        return jsonify({"ok": False, "bankSize": bank_size, "picked": None}), 503
 
-    # mode == "random": 이미 RAM 또는 DB에 준비된 미플레이 작품부터 0.03초 즉시 반환!
+    # mode == "random" (기본): 전체 문제은행에서 매번 진짜 무작위 출제!
     now = _now()
-    with _MEDIA_CACHE_LOCK:
-        ram_cands = [
-            v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
-            if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 5
-        ]
-    if ram_cands:
-        picked = ram_cands[int(now * 1000) % len(ram_cands)]
-        ex_set.add(picked["tmdb_id"])
-        _prewarm_more_quiz_bg(ex_set, count=2)
-        return jsonify({"ok": True, "picked": picked})
+    rng = secrets.SystemRandom()
 
+    # 1) PostgreSQL 영구 문제은행에서 미플레이 작품 무작위 1편 (수백 편 풀에서 균일 추출, ~25ms)
     db_any = _quiz_db_get_any_ready(exclude_ids=ex_set)
     if db_any:
         with _MEDIA_CACHE_LOCK:
             _QUIZ_STILLS_CACHE[db_any["tmdb_id"]] = (now, db_any)
         _prewarm_proxied_urls_bg(db_any.get("stills"))
         ex_set.add(db_any["tmdb_id"])
-        _prewarm_more_quiz_bg(ex_set, count=2)
-        return jsonify({"ok": True, "picked": db_any})
+        _prewarm_more_quiz_bg(ex_set, count=3)
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
 
-    # RAM/DB 모두 비어 있는 첫 요청 시: 미플레이 명작 3편을 병렬 First-Win 조회
+    # 2) DB 미사용/초기 기동 시 RAM 캐시에서 무작위 1편 (~1ms)
+    with _MEDIA_CACHE_LOCK:
+        ram_cands = [
+            v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
+            if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 5
+        ]
+    if ram_cands:
+        picked = rng.choice(ram_cands)
+        ex_set.add(picked["tmdb_id"])
+        _prewarm_more_quiz_bg(ex_set, count=3)
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": picked})
+
+    # 3) 첫 기동 등 미캐시 상태일 때 641편 카탈로그에서 무작위 3편 병렬 First-Win 즉시 조회 (~1.5초)
     unplayed = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]
-    start = int(now * 100) % len(unplayed)
-    batch = [unplayed[(start + i) % len(unplayed)] for i in range(min(3, len(unplayed)))]
+    batch = rng.sample(unplayed, min(3, len(unplayed)))
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(batch))
     try:
         futs = [ex.submit(_resolve_quiz_stills_for_movie, tid) for tid in batch]
         try:
-            for fut in concurrent.futures.as_completed(futs, timeout=3.8):
+            for fut in concurrent.futures.as_completed(futs, timeout=4.2):
                 try:
                     res = fut.result()
                 except Exception:
                     continue
                 if res and len(res.get("stills") or []) >= 5:
                     ex_set.add(res["tmdb_id"])
-                    _prewarm_more_quiz_bg(ex_set, count=2)
-                    return jsonify({"ok": True, "picked": res})
+                    _prewarm_more_quiz_bg(ex_set, count=3)
+                    return jsonify({"ok": True, "bankSize": bank_size, "picked": res})
         except concurrent.futures.TimeoutError:
             pass
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
 
-    return jsonify({"ok": False, "picked": None}), 503
+    # 모두 소진 시 exclude 해제하고 DB에서 아무 1편 반환
+    db_fb = _quiz_db_get_any_ready()
+    if db_fb:
+        _prewarm_proxied_urls_bg(db_fb.get("stills"))
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": db_fb})
+    return jsonify({"ok": False, "bankSize": bank_size, "picked": None}), 503
 
 
 @bp.route("/api/watch/quiz-stills/<int:tmdb_id>", methods=["GET"])
