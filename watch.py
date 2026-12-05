@@ -1480,6 +1480,38 @@ _YT_AUDIO_POS_TTL = 1200    # 20분 캐시 (GoogleVideo 서명 URL 유효 기간
 _YT_AUDIO_NEG_TTL = 60      # 실패 시 60초 쿨다운
 
 
+_YT_COOKIE_FILE = None
+_YT_COOKIE_LOCK = threading.Lock()
+
+
+def _get_yt_cookie_file():
+    """Render 환경변수 YOUTUBE_COOKIES 또는 YOUTUBE_COOKIES_B64 가 설정돼 있으면 임시 cookies.txt 로 준비합니다."""
+    global _YT_COOKIE_FILE
+    if _YT_COOKIE_FILE and os.path.exists(_YT_COOKIE_FILE):
+        return _YT_COOKIE_FILE
+    raw = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    b64 = os.environ.get("YOUTUBE_COOKIES_B64", "").strip()
+    if not raw and b64:
+        try:
+            raw = base64.b64decode(b64).decode("utf-8", errors="ignore").strip()
+        except Exception:
+            raw = ""
+    if not raw:
+        return None
+    with _YT_COOKIE_LOCK:
+        if _YT_COOKIE_FILE and os.path.exists(_YT_COOKIE_FILE):
+            return _YT_COOKIE_FILE
+        try:
+            import tempfile as _tf
+            fd, path = _tf.mkstemp(prefix="yt_cookies_", suffix=".txt")
+            with os.fdopen(fd, "w", encoding="utf-8") as cf:
+                cf.write(raw.replace("\\n", "\n"))
+            _YT_COOKIE_FILE = path
+            return path
+        except Exception:
+            return None
+
+
 def _extract_yt_audio_ytdlp(vid):
     """전략 1: yt-dlp Python API (android/ios/tv_embedded 클라이언트 우선)."""
     try:
@@ -1498,6 +1530,9 @@ def _extract_yt_audio_ytdlp(vid):
         "extractor_retries": 1,
         "nocheckcertificate": True,
     }
+    cfile = _get_yt_cookie_file()
+    if cfile:
+        base_opts["cookiefile"] = cfile
     client_sets = [
         ["android", "ios"],
         ["tv_embedded", "web"],

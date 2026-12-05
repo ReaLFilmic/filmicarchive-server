@@ -245,6 +245,60 @@ function needGesture() {
 }
 
 /* ── 영상 적용 ── */
+/* ── 전용 크롬 확장(tabCapture) 시네마 음향 실시간 브리지 (방법 B: 차단 0% · 새 창 없음) ── */
+const extAudio = {
+  installed: false,
+  active: false,
+  _lastListenerAt: 0,
+
+  pushConfig() {
+    if (!this.active) return;
+    const inLounge = !!(theater && theater.zone === "lounge");
+    const isYt = !!(S.media && S.media.kind === "youtube" && !S.localSolo);
+    const playingNow = S.localSolo ? vp.playing() : !!(engine.target && engine.target.playing);
+    // 유튜브 재생(극장 내부) + 테스트 미실행일 때만 확장 DSP 적용, 그 외(로컬 영상·라운지 LP·스피커 테스트)엔 원음 바이패스
+    const bypass = inLounge || !isYt || spTestRunning || unfoldRunning;
+    window.postMessage({
+      tag: "fa-ext-config",
+      cfg: { ...audioCfg, eq: { ...(audioCfg.eq || DEFAULT_AUDIO.eq) } },
+      opts: { inLounge, playing: playingNow },
+      bypass,
+    }, "*");
+  },
+
+  pushListener(x, y, z, yaw, pitch) {
+    if (!this.active) return;
+    const now = performance.now();
+    if (now - this._lastListenerAt < 120) return;
+    this._lastListenerAt = now;
+    window.postMessage({ tag: "fa-ext-listener", pos: [x, y, z, yaw, pitch] }, "*");
+  },
+};
+
+window.addEventListener("message", (e) => {
+  if (e.source !== window || !e.data || e.data.tag !== "fa-ext-status") return;
+  const wasActive = extAudio.active;
+  extAudio.installed = !!e.data.installed;
+  extAudio.active = !!e.data.active;
+  if (extAudio.active) {
+    // 확장이 켜지면 서버 오디오 분리(ytDual)를 중단하고 확장 DSP 로 전환
+    if (typeof ytDual !== "undefined" && (ytDual.active || ytDual.loading || ytDual.failed)) {
+      ytDual.stop(false);
+    }
+    extAudio.pushConfig();
+    if (theater) {
+      extAudio._lastListenerAt = 0;
+      extAudio.pushListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
+    }
+    if (!wasActive) toast("시네마 음향 확장이 연결됐어요 — 유튜브에도 입체 음향이 적용됩니다", 2600);
+  } else if (wasActive) {
+    toast("시네마 음향 확장 연결을 해제했어요", 1800);
+  }
+  try { applyVolume(); } catch (_) {}
+  try { paintAudioEmbedNotice(); } catch (_) {}
+});
+setTimeout(() => window.postMessage({ tag: "fa-ext-ping" }, "*"), 200);
+
 /* ── 유튜브 듀얼 싱크 시네마 음향 엔진 (방법 A: 유튜브 4K 무음 영상 + 서버 오디오 프록시 → cinemaAudio DSP) ── */
 const ytAudEl = $("ytAud");
 const ytDual = {
@@ -260,6 +314,7 @@ const ytDual = {
   stallSince: 0,
 
   wantsDsp() {
+    if (extAudio.active) return false;
     return !!(S.media && S.media.kind === "youtube" && !S.localSolo && audioCfg.enabled !== false && audioCfg.preset !== "original");
   },
 
@@ -984,6 +1039,7 @@ function updatePlayerUi() {
   const pres = !solo && isPres();
   const playing = solo ? vp.playing() : (pres ? false : (engine.target ? engine.target.playing : false));
   cinemaAudio.apply(null, { playing, inLounge: !!(theater && theater.zone === "lounge") });
+  extAudio.pushConfig();
   if ($("pExitLocal")) $("pExitLocal").hidden = !solo;
 
   const ICO_PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8.5 5.6c0-.9 1-1.45 1.78-.98l10.2 6.4c.72.45.72 1.51 0 1.96l-10.2 6.4c-.78.47-1.78-.08-1.78-.98V5.6z"/></svg>';
@@ -1541,7 +1597,11 @@ function applyVolume() {
   } else {
     vp.setVolume(eff);
   }
-  if (ytDual.active) {
+  if (extAudio.active) {
+    yp.setVolume(1.0);
+    yp.setMuted(inLounge || vol === 0);
+    extAudio.pushConfig();
+  } else if (ytDual.active) {
     yp.setVolume(0);
     yp.setMuted(true);
     if (ytAudEl) {
@@ -2083,17 +2143,23 @@ function paintAudioEmbedNotice() {
     return;
   }
   el.hidden = false;
-  if (ytDual.active) {
+  if (extAudio.active) {
+    el.classList.add("is-ok");
+    el.textContent = "시네마 음향 확장 연결됨 — 유튜브에도 HRTF 7.1 · 그랜드 시네마 900 · 6밴드 EQ가 실시간 적용 중이에요.";
+  } else if (ytDual.active) {
     el.classList.add("is-ok");
     el.textContent = "유튜브 듀얼 싱크 활성화 — 시네마 음향 프로세싱(HRTF 7.1 · EQ · 잔향)이 적용 중이에요.";
   } else if (ytDual.loading) {
     el.classList.add("is-warn");
     el.textContent = "유튜브 오디오 스트림을 시네마 음향 엔진에 연결하는 중이에요…";
-  } else if (!ytDual.wantsDsp()) {
-    el.textContent = "현재 원본 스테레오(오리지널) 모드예요. 위에서 시어터 · 애트모스 등 프리셋을 고르면 유튜브에도 시네마 음향이 적용돼요.";
+  } else if (audioCfg.enabled === false || audioCfg.preset === "original") {
+    el.textContent = "현재 원본 스테레오(오리지널) 모드예요. 위에서 시어터 · 애트모스 등 프리셋을 골라보세요.";
+  } else if (extAudio.installed) {
+    el.classList.add("is-warn");
+    el.textContent = "브라우저 우측 상단의 Film Archive 확장 아이콘을 한 번 누르면 유튜브에 시네마 음향이 즉시 적용돼요.";
   } else if (ytDual.failed) {
     el.classList.add("is-warn");
-    el.textContent = ytDual.reason || "이 영상은 유튜브 서버 제한으로 원본 사운드로 재생 중이에요.";
+    el.textContent = "Render 클라우드 IP 제한으로 서버 오디오 분리가 차단됐어요. 전용 크롬 확장 프로그램을 켜면 차단 없이 유튜브에 시네마 음향이 적용돼요.";
   } else {
     el.hidden = true;
   }
@@ -2276,6 +2342,7 @@ function selectAudioPreset(key) {
 function stopSpeakerTest() {
   spTestCancel = true;
   spTestRunning = false;
+  extAudio.pushConfig();
   spTestingId = null;
   cinemaAudio.stopEffects();
   $("aTestStop").hidden = true;
@@ -2287,6 +2354,7 @@ function stopSpeakerTest() {
 async function runSpeakerTestAll() {
   if (spTestRunning) { stopSpeakerTest(); return; }
   spTestRunning = true;
+  extAudio.pushConfig();
   spTestCancel = false;
   cinemaAudio.ensure(); cinemaAudio.resume();
   const list = getOrderedSpeakers(AUDITORIUM_SPEAKERS);
@@ -2818,6 +2886,7 @@ setInterval(() => {
   if (!theater) return;
   if (theater.zone === "lounge") voice.updateSpatial(theater.me, theater.avatars);
   cinemaAudio.setListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
+  extAudio.pushListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
   if ($("audioDlg") && $("audioDlg").open && !spTestRunning) renderSpeakerSvg();
 }, 220);
 $("setQ").onchange = (e) => { store.set("wr_q", e.target.value); theater && theater.setQuality(e.target.value); };
