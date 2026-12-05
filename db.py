@@ -103,6 +103,13 @@ CREATE TABLE IF NOT EXISTS critics_cache (
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at    TIMESTAMPTZ NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS quiz_stills_cache (
+  tmdb_id       INTEGER PRIMARY KEY,
+  source        TEXT NOT NULL,
+  stills        JSONB NOT NULL,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 
