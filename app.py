@@ -357,6 +357,120 @@ def set_nickname(uid):
 
 
 
+_CF_CACHE = {}  # uid -> (ts, payload_dict)
+_CF_LOCK = _threading.Lock()
+_CF_TTL = 300   # 5분 캐시
+
+
+@app.route("/api/cf-predictions", methods=["GET"])
+@login_required
+def cf_predictions(uid):
+    """왓챠피디아식 User-User 협업 필터링(평균 보정 피어슨 상관계수 + 공통 작품 수축 + Z-score 복원)으로
+       나와 취향이 비슷한 회원들이 평가한 미관람 작품의 예상 별점을 계산합니다."""
+    import math
+    now = time.time()
+    force = request.args.get("refresh") == "1"
+    if not force:
+        with _CF_LOCK:
+            hit = _CF_CACHE.get(uid)
+        if hit and now - hit[0] < _CF_TTL:
+            return jsonify(hit[1])
+
+    with db.connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id, tmdb_id, score FROM records "
+                "WHERE score IS NOT NULL AND score > 0"
+            )
+            rows = cur.fetchall()
+
+    by_user = {}
+    for u, tid, sc in rows:
+        u_i, t_i, s_f = int(u), int(tid), float(sc)
+        d = by_user.get(u_i)
+        if d is None:
+            d = {}
+            by_user[u_i] = d
+        d[t_i] = s_f
+
+    me = by_user.get(int(uid)) or {}
+    if len(me) < 3:
+        payload = {"ok": True, "peers": 0, "preds": {}}
+        with _CF_LOCK:
+            _CF_CACHE[uid] = (now, payload)
+        return jsonify(payload)
+
+    me_mean = sum(me.values()) / len(me)
+    me_var = sum((v - me_mean) ** 2 for v in me.values()) / len(me)
+    me_std = math.sqrt(me_var) if me_var > 1e-4 else 0.75
+
+    neighbors = []
+    for other_uid, omap in by_user.items():
+        if other_uid == int(uid) or len(omap) < 3:
+            continue
+        common = [t for t in me if t in omap]
+        n_c = len(common)
+        if n_c < 2:
+            continue
+        o_mean = sum(omap.values()) / len(omap)
+        num = 0.0
+        den_a = 0.0
+        den_b = 0.0
+        for t in common:
+            da = me[t] - me_mean
+            db_v = omap[t] - o_mean
+            num += da * db_v
+            den_a += da * da
+            den_b += db_v * db_v
+        if den_a <= 1e-6 or den_b <= 1e-6:
+            diff_avg = sum(abs(me[t] - omap[t]) for t in common) / n_c
+            sim = max(0.0, 1.0 - diff_avg / 2.5) * 0.35
+        else:
+            sim = num / math.sqrt(den_a * den_b)
+        if sim <= 0.08:
+            continue
+        w = sim * (n_c / (n_c + 4.0))
+        o_var = sum((v - o_mean) ** 2 for v in omap.values()) / len(omap)
+        o_std = math.sqrt(o_var) if o_var > 1e-4 else 0.75
+        neighbors.append((w, o_mean, o_std, omap))
+
+    neighbors.sort(key=lambda x: x[0], reverse=True)
+    neighbors = neighbors[:40]
+
+    acc = {}
+    for w, o_mean, o_std, omap in neighbors:
+        for tid, sc in omap.items():
+            if tid in me:
+                continue
+            z = (sc - o_mean) / o_std
+            st = acc.get(tid)
+            if st is None:
+                acc[tid] = [w * z, w, 1]
+            else:
+                st[0] += w * z
+                st[1] += w
+                st[2] += 1
+
+    preds = {}
+    for tid, (wz, ws, cnt) in acc.items():
+        if ws <= 0.05:
+            continue
+        pred_val = me_mean + (wz / (ws + 0.6)) * me_std
+        pred_val = max(0.5, min(5.0, round(pred_val * 10.0) / 10.0))
+        preds[str(tid)] = {
+            "score": pred_val,
+            "n": cnt,
+            "conf": round(min(1.0, ws / (ws + 0.8)), 3),
+        }
+
+    payload = {"ok": True, "peers": len(neighbors), "preds": preds}
+    with _CF_LOCK:
+        if len(_CF_CACHE) > 200:
+            _CF_CACHE.clear()
+        _CF_CACHE[uid] = (now, payload)
+    return jsonify(payload)
+
+
 @app.route("/api/comments")
 def public_comments():
     """한 작품에 달린 다른 사람들의 코멘트.

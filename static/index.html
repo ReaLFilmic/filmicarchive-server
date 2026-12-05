@@ -23952,6 +23952,7 @@ function film(id) { return FILM_BY_ID[id]; }
           self.notify();
           if (self.me) {
             try { hydrateLibraryPosters(); } catch (e) {}
+            try { if (typeof APP.loadCfPredictions === "function") APP.loadCfPredictions(false); } catch (e) {}
             try {
               self.restoreMissing()
                 .then(function () { try { hydrateLibraryPosters(); } catch (e) {} })
@@ -26484,15 +26485,35 @@ function film(id) { return FILM_BY_ID[id]; }
     10770: "TV영화", 53: "스릴러", 10752: "전쟁", 37: "서부"
   };
 
+  APP.cfPreds = {};
+  APP.cfPeers = 0;
+  var _cfFetching = false;
+  APP.loadCfPredictions = function (force) {
+    if (!(APP.me && APP.me.logged_in)) { APP.cfPreds = {}; APP.cfPeers = 0; return Promise.resolve(); }
+    if (_cfFetching && !force) return Promise.resolve();
+    _cfFetching = true;
+    return fetch("/api/cf-predictions" + (force ? "?refresh=1" : ""), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.ok && d.preds && typeof d.preds === "object") {
+          APP.cfPreds = d.preds;
+          APP.cfPeers = Number(d.peers) || 0;
+          try { if (typeof renderMobileHome === "function") renderMobileHome(); } catch (e) {}
+        }
+      })
+      .catch(function () {})
+      .then(function () { _cfFetching = false; });
+  };
+
   APP.tasteProfile = function () {
     if (!(APP.me && APP.me.logged_in)) {
-      return { n: 0, overall: 0, pubMean: 0, pubN: 0, bias: 0, biasN: 0, gen: {}, dec: {}, dir: {} };
+      return { n: 0, overall: 0, std: 0.75, pubMean: 0, pubN: 0, bias: 0, biasN: 0, gen: {}, dec: {}, dir: {}, lang: {} };
     }
     var lib = APP.library || [];
     var recs = APP.records || {};
     var sum = 0, n = 0;
     var pubSum = 0, pubN = 0, biasSum = 0, biasN = 0;
-    var genRaw = {}, decRaw = {}, dirRaw = {};
+    var genRaw = {}, decRaw = {}, dirRaw = {}, langRaw = {}, scoresArr = [];
     var seenIds = {};
 
     lib.forEach(function (f) {
@@ -26500,7 +26521,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var sc = APP.score(f.id);
       if (!(sc > 0)) return;
       seenIds[f.id] = 1;
-      sum += sc; n++;
+      sum += sc; n++; scoresArr.push(sc);
 
       var pub = f.pub || (f.imdb ? f.imdb / 2 : 0);
       if (pub > 0) {
@@ -26530,13 +26551,19 @@ function film(id) { return FILM_BY_ID[id]; }
         if (!dirRaw[dirName]) dirRaw[dirName] = { sum: 0, n: 0 };
         dirRaw[dirName].sum += sc; dirRaw[dirName].n++;
       }
+
+      var lg = String(f.lang || f.original_language || "").trim().toLowerCase();
+      if (lg) {
+        if (!langRaw[lg]) langRaw[lg] = { sum: 0, n: 0 };
+        langRaw[lg].sum += sc; langRaw[lg].n++;
+      }
     });
 
     /* 서재에 아직 동기화되지 않은 서버 기록의 별점도 전체 평균에 포함합니다. */
     Object.keys(recs).forEach(function (id) {
       if (seenIds[id]) return;
       var sc = recs[id] && recs[id].score;
-      if (sc > 0) { sum += sc; n++; }
+      if (sc > 0) { sum += sc; n++; scoresArr.push(sc); }
     });
 
     var overall = n ? (sum / n) : 0;
@@ -26552,16 +26579,25 @@ function film(id) { return FILM_BY_ID[id]; }
       return out;
     }
 
+    var variance = 0;
+    if (scoresArr.length >= 2) {
+      scoresArr.forEach(function (v) { variance += (v - overall) * (v - overall); });
+      variance = variance / scoresArr.length;
+    }
+    var userStd = variance > 0.04 ? Math.sqrt(variance) : 0.72;
+
     return {
       n: n,
       overall: overall,
+      std: userStd,
       pubMean: pubMean,
       pubN: pubN,
       bias: bias,
       biasN: biasN,
       gen: finish(genRaw),
       dec: finish(decRaw),
-      dir: finish(dirRaw)
+      dir: finish(dirRaw),
+      lang: finish(langRaw)
     };
   };
 
@@ -26608,12 +26644,15 @@ function film(id) { return FILM_BY_ID[id]; }
 
     function shr(c, k) { return c / (c + k); }
 
-    /* 1) 내 전체 평균 별점 & 대중 대비 성향(bias)으로 기준점 산출 */
+    /* 1) 내 전체 평균 · 표준편차(분산) · 대중 대비 성향(bias)으로 왓챠식 기준점 산출 */
     var base;
     if (pub > 0) {
-      var scaledPub = pub + P.bias * shr(P.biasN, 3);
-      var overallW = 0.32 * shr(P.n, 4);
-      base = scaledPub * (1 - overallW) + P.overall * overallW;
+      var pubRef = P.pubN >= 3 ? P.pubMean : 3.55;
+      var spreadScale = Math.max(0.65, Math.min(1.45, (P.std || 0.75) / 0.65));
+      var calibratedPub = P.overall + (pub - pubRef) * spreadScale * shr(P.biasN, 2)
+                        + (pub + P.bias * shr(P.biasN, 3) - P.overall) * (1 - shr(P.biasN, 2));
+      var overallW = 0.24 * shr(P.n, 5);
+      base = calibratedPub * (1 - overallW) + P.overall * overallW;
     } else {
       base = P.overall;
     }
@@ -26675,9 +26714,34 @@ function film(id) { return FILM_BY_ID[id]; }
       }
     }
 
-    /* 5) 높게 평가한 작품과의 유사도 보너스(있을 경우) */
+    /* 5) 언어/국가 취향 편차 반영 */
+    var mLang = String(movie.original_language || movie.lang || "").trim().toLowerCase();
+    if (mLang && P.lang && P.lang[mLang] && P.lang[mLang].n >= 2) {
+      var lObj = P.lang[mLang];
+      var lAdj = lObj.gap * shr(lObj.n, 3) * 0.42;
+      delta += lAdj;
+      var langLabels = { ko: "한국 영화", en: "영미권 영화", fr: "프랑스 영화", ja: "일본 영화", it: "이탈리아 영화", zh: "중화권 영화", cn: "홍콩 영화", fa: "이란 영화", de: "독일 영화", es: "스페인어권 영화" };
+      if (langLabels[mLang] && Math.abs(lAdj) >= 0.08) {
+        reasons.push({ w: Math.abs(lAdj), t: langLabels[mLang] + " 평균 ★" + lObj.mean.toFixed(1) });
+      }
+    }
+
+    /* 6) 높게 평가한 작품과의 유사도 보너스(있을 경우) */
     if (movie._simBoost) {
       delta += Number(movie._simBoost) * shr(P.n, 3);
+    }
+
+    /* 7) 왓챠피디아식 User-User 협업 필터링(CF) 블렌딩 — 나와 취향이 비슷한 회원들의 실제 평가 반영 */
+    var cfHit = (tid && APP.cfPreds) ? APP.cfPreds[String(tid)] : null;
+    if (cfHit && cfHit.score > 0) {
+      var contentEst = base + delta;
+      var cfW = (cfHit.n / (cfHit.n + 2.0)) * 0.62 * (cfHit.conf || 0.7);
+      base = contentEst * (1 - cfW) + Number(cfHit.score) * cfW;
+      delta = 0;
+      reasons.push({
+        w: 0.95 + cfW,
+        t: "비슷한 취향 회원 " + cfHit.n + "명 기반 ★" + Number(cfHit.score).toFixed(1)
+      });
     }
 
     var finalVal = Math.max(0.5, Math.min(5.0, base + delta));
