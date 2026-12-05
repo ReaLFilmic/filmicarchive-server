@@ -1137,17 +1137,27 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     transition:opacity .18s ease;
   }
   .sv-nav{
-    position:absolute;top:50%;transform:translateY(-50%);z-index:4;
-    width:44px;height:44px;border-radius:50%;
-    border:1px solid rgba(255,255,255,.15);background:rgba(16,16,22,.72);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    color:#f5f5f7;display:grid;place-items:center;cursor:pointer;padding:0;
-    transition:background .15s,border-color .15s,transform .15s;
+    position:absolute;top:0;bottom:0;margin:auto 0;z-index:4;
+    width:42px;height:76px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.10);
+    background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 10px 28px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12);
+    color:rgba(245,245,248,.82);display:grid;place-items:center;cursor:pointer;padding:0;
+    transition:background .18s ease,border-color .18s ease,color .18s ease,transform .14s cubic-bezier(.22,1,.36,1),box-shadow .18s ease;
   }
-  .sv-nav:hover{background:rgba(36,36,46,.92);border-color:rgba(255,255,255,.32)}
-  .sv-nav:active{transform:translateY(-50%) scale(.94) !important}
-  .sv-nav.prev{left:16px}
-  .sv-nav.next{right:16px}
+  .sv-nav:hover{
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.08));
+    border-color:rgba(255,255,255,.24);
+    color:#ffffff;
+    box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .sv-nav:active,.sv-nav.is-pressed{
+    transform:scale(.94) !important;
+    background:rgba(255,255,255,.18);
+  }
+  .sv-nav.prev{left:14px}
+  .sv-nav.next{right:14px}
   .sv-nav[hidden]{display:none !important}
 
   .sv-foot{
@@ -1177,7 +1187,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .sv-stage{padding:10px 10px}
     .sv-frame{border-radius:8px}
     .sv-frame img{max-width:calc(100vw - 20px);max-height:calc(100vh - 186px)}
-    .sv-nav{width:36px;height:36px}
+    .sv-nav{width:36px;height:60px}
     .sv-nav.prev{left:8px}
     .sv-nav.next{right:8px}
     .sv-thumb{width:58px}
@@ -1750,8 +1760,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       border-color .16s ease,
       color .16s ease;
   }
-  button:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):not(.fr-dd-btn):not(.fr-dd-opt):active,
-  button.is-pressed:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):not(.fr-dd-btn):not(.fr-dd-opt){
+  button:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):not(.fr-dd-btn):not(.fr-dd-opt):not(.sv-nav):active,
+  button.is-pressed:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):not(.fr-dd-btn):not(.fr-dd-opt):not(.sv-nav){
     transform:scale(.982) !important;
     opacity:.86;
   }
@@ -32828,13 +32838,13 @@ function film(id) { return FILM_BY_ID[id]; }
         '</div>' +
         '<div class="sv-stage" id="svStage">' +
           '<button type="button" class="sv-nav prev" id="svPrev"' + (total <= 1 ? ' hidden' : '') + ' aria-label="이전 스틸컷">' +
-            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 18 8.5 12 14.5 6"/></svg>' +
           '</button>' +
           '<div class="sv-frame">' +
             '<img id="svImg" src="' + mEsc(rawUrl) + '" alt="' + mEsc((svState.title || "영화") + " 스틸컷 " + (i + 1)) + '">' +
           '</div>' +
           '<button type="button" class="sv-nav next" id="svNext"' + (total <= 1 ? ' hidden' : '') + ' aria-label="다음 스틸컷">' +
-            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9.5 18 15.5 12 9.5 6"/></svg>' +
           '</button>' +
         '</div>' +
         stripHtml;
