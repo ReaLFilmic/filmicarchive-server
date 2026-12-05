@@ -769,7 +769,7 @@ class BlurayShop3D {
       geoRackSide:  new THREE.BoxGeometry(0.10, 3.06, 0.42),
       geoRackPlank: new THREE.BoxGeometry(4.2, 0.065, 0.42),
       geoRackBar:   new THREE.BoxGeometry(4.04, 0.016, 0.016),
-      geoPlaque:    A.geoPlaque,
+      geoPlaque:    new THREE.PlaneGeometry(3.4, 0.44),
     };
   }
 
@@ -854,7 +854,7 @@ class BlurayShop3D {
       });
 
       const plaque = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, 0.44),
+        A.geoPlaque,
         new THREE.MeshBasicMaterial({
           map: makeSignTex(def.sub, def.title, {
             w: 768, h: 120, bg: "#14161e", border: "#c89b52", fg: "#f7e6c4", subFg: "#80b3ff", titleSize: 40, subSize: 18,
@@ -2095,4 +2095,14 @@ class BlurayShop3D {
   document.addEventListener("pointercancel", () => { el = null; pid = null; }, { passive: true });
 })();
 
-new BlurayShop3D();
+try {
+  new BlurayShop3D();
+} catch (err) {
+  console.error("BlurayShop3D init failed:", err);
+  const t = document.getElementById("scTitle");
+  const s = document.getElementById("scSub");
+  const p = document.getElementById("scPct");
+  if (t) t.textContent = "3D 매장을 열지 못했습니다";
+  if (s) s.textContent = (err && err.message) ? err.message : "잠시 후 새로고침해 주세요.";
+  if (p) p.innerHTML = '<button type="button" class="pill-btn" onclick="location.reload()">새로고침</button>';
+}
