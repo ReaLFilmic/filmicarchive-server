@@ -10447,7 +10447,7 @@ window.addEventListener("message", function (e) {
   .stagebox{position:relative;border-radius:12px;overflow:hidden;background:#08080a;
     border:1px solid var(--edge);display:flex;align-items:center;justify-content:center}
   html[data-mode="light"] .stagebox{background:#eaeaf0}
-  #cv{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;cursor:pointer;touch-action:manipulation}
+  #cv{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
   .stage-hint{margin:10px 0 0;font-size:12px;color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 
   /* 우측 설정 패널 */
@@ -10487,12 +10487,13 @@ window.addEventListener("message", function (e) {
   .dl-note.bad{color:var(--bad)}
   .dl-preview{width:100%;border-radius:8px;border:1px solid var(--edge);margin-top:6px;display:block}
 
-  /* ── 슬롯 피커 & 편집 모달 (직관적 영화 채우기) ── */
-  .modal-bg{position:fixed;inset:0;z-index:200;background:rgba(6,6,10,.76);backdrop-filter:blur(8px);
-    display:flex;align-items:flex-start;justify-content:center;padding:28px 14px 40px;overflow-y:auto}
+  /* ── 슬롯 피커 & 편집 모달 (iframe 바깥 스크롤 기준 실시간 뷰포트 배치) ── */
+  body{position:relative}
+  .modal-bg{position:absolute;left:0;right:0;top:0;height:100vh;z-index:200;background:rgba(6,6,10,.78);backdrop-filter:blur(8px);
+    display:flex;align-items:center;justify-content:center;padding:16px 14px;overflow:hidden}
   .modal-bg[hidden]{display:none !important}
-  .modal{width:min(660px,100%);background:#131318;border:1px solid var(--edge-hi);border-radius:18px;
-    padding:18px 20px 20px;box-shadow:0 28px 80px rgba(0,0,0,.74);color:var(--paper)}
+  .modal{width:min(660px,100%);max-height:100%;display:flex;flex-direction:column;background:#131318;border:1px solid var(--edge-hi);border-radius:18px;
+    padding:18px 20px 18px;box-shadow:0 28px 80px rgba(0,0,0,.74);color:var(--paper);overflow:hidden}
   html[data-mode="light"] .modal{background:#FFFFFF;color:#141416}
   .mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
   .mhead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
@@ -10524,7 +10525,7 @@ window.addEventListener("message", function (e) {
     background:var(--panel2);color:var(--paper);font-size:13.5px;outline:none}
   .msearch input:focus{border-color:var(--edge-hi)}
 
-  .mgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-height:46vh;overflow-y:auto;padding-right:2px}
+  .mgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;flex:1 1 auto;min-height:160px;max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px;overscroll-behavior:contain}
   @media (max-width:600px){.mgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
   .mitem{text-align:left;border:1px solid var(--edge);background:var(--panel2);border-radius:10px;padding:5px;
     transition:border-color .14s,transform .12s;color:var(--paper)}
@@ -10543,8 +10544,8 @@ window.addEventListener("message", function (e) {
     .wrap{padding:6px 10px 44px}
     .cs-head h1{font-size:22px}
     .stage-card,.side{padding:13px}
-    .modal-bg{padding:12px 10px 30px}
-    .modal{padding:14px 14px 16px}
+    .modal-bg{padding:10px 8px;align-items:flex-end}
+    .modal{padding:14px 13px 16px;border-radius:16px}
   }
 </style>
 <script>
@@ -10830,8 +10831,8 @@ window.addEventListener("message", function (e) {
     } catch (e) {}
     if (f.poster) return f.poster;
     try {
-      if (typeof APP.posterOf === "function") {
-        var fromParent = APP.posterOf(f);
+      if (typeof APP.posterUrlOf === "function") {
+        var fromParent = APP.posterUrlOf(f);
         if (fromParent) return fromParent;
       }
     } catch (e) {}
@@ -11244,7 +11245,11 @@ window.addEventListener("message", function (e) {
   }
   $("swapCancel").onclick = function () { state.swapFrom = -1; syncSwapBanner(); render(); };
 
+  var suppressClickUntil = 0;
+
+  /* PC 마우스 호버 · 드래그 스왑 (모바일 터치는 스크롤과 충돌하지 않도록 click 으로만 처리!) */
   cv.addEventListener("pointermove", function (e) {
+    if (e.pointerType && e.pointerType !== "mouse") return;
     var h = hitSlot(e);
     if (dragFrom >= 0) {
       if (Math.hypot(e.clientX - dragSX, e.clientY - dragSY) > 10) dragMoved = true;
@@ -11262,6 +11267,7 @@ window.addEventListener("message", function (e) {
     if (hoverIdx !== -1) { hoverIdx = -1; render(); }
   });
   cv.addEventListener("pointerdown", function (e) {
+    if (e.pointerType && e.pointerType !== "mouse") return;
     if (e.button && e.button !== 0) return;
     var h = hitSlot(e);
     if (h < 0) return;
@@ -11269,6 +11275,7 @@ window.addEventListener("message", function (e) {
     dragSX = e.clientX; dragSY = e.clientY;
   });
   cv.addEventListener("pointerup", function (e) {
+    if (e.pointerType && e.pointerType !== "mouse") return;
     if (dragFrom < 0) return;
     var from = dragFrom, to = hitSlot(e), moved = dragMoved;
     dragFrom = -1; dragTo = -1; dragMoved = false;
@@ -11280,13 +11287,17 @@ window.addEventListener("message", function (e) {
       state.swapFrom = -1;
       syncSwapBanner();
       render();
+      suppressClickUntil = Date.now() + 350;
       say((from + 1) + "번과 " + (to + 1) + "번 자리를 바꿨습니다.");
-      return;
     }
+  });
 
-    if (to < 0) { render(); return; }
+  /* PC · 모바일 공통 확실한 탭/클릭 핸들러 */
+  cv.addEventListener("click", function (e) {
+    if (Date.now() < suppressClickUntil) return;
+    var to = hitSlot(e);
+    if (to < 0) return;
 
-    // 자리 바꾸기 모드 중이면 즉시 스왑
     if (state.swapFrom >= 0) {
       if (state.swapFrom !== to) {
         var t2 = state.slots[state.swapFrom];
@@ -11309,6 +11320,39 @@ window.addEventListener("message", function (e) {
   var tmdbTimer = null;
   var tmdbHits = [];
 
+  function positionSlotModal() {
+    var bg = $("slotModalBg");
+    var md = $("slotModal");
+    var gr = $("slotGrid");
+    if (!bg || bg.hidden) return;
+    var vh = (OUTER && OUTER.vh) || window.innerHeight || 700;
+    var top = Math.max(0, (OUTER && OUTER.top) || 0);
+    var isMob = false;
+    try {
+      if (window.parent && window.parent !== window && window.frameElement) {
+        var fr = window.frameElement.getBoundingClientRect();
+        vh = window.parent.innerHeight || vh;
+        top = Math.max(0, -fr.top);
+        isMob = (window.parent.innerWidth || 999) <= 760;
+      } else {
+        isMob = window.innerWidth <= 760;
+      }
+    } catch (e) {}
+    var usableH = Math.max(320, isMob ? (vh - 68) : vh);
+    var docH = Math.max(document.body.scrollHeight || 0, document.documentElement.scrollHeight || 0, top + usableH);
+    if (top + usableH > docH) top = Math.max(0, docH - usableH);
+    bg.style.top = Math.round(top) + "px";
+    bg.style.height = Math.round(usableH) + "px";
+    if (md) md.style.maxHeight = Math.max(260, Math.round(usableH - (isMob ? 20 : 40))) + "px";
+    if (gr) gr.style.maxHeight = Math.max(180, Math.round(usableH * 0.46)) + "px";
+  }
+
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.tag === "proto-scroll") {
+      if (!$("slotModalBg").hidden) positionSlotModal();
+    }
+  });
+
   function openSlotModal(slotIdx, forceTab) {
     activeSlot = slotIdx;
     var curF = state.slots[slotIdx];
@@ -11321,7 +11365,12 @@ window.addEventListener("message", function (e) {
     renderSlotCurBox(curF);
     syncModalTab();
     $("slotModalBg").hidden = false;
-    setTimeout(function () { if (modalTab === "tmdb") $("slotSearchIn").focus(); }, 60);
+    positionSlotModal();
+    var isMob = false;
+    try { isMob = ((window.parent && window.parent.innerWidth) || window.innerWidth) <= 760; } catch (e) {}
+    if (!isMob && modalTab === "tmdb") {
+      setTimeout(function () { $("slotSearchIn").focus(); }, 60);
+    }
   }
 
   function closeSlotModal() {
@@ -23554,8 +23603,12 @@ function film(id) { return FILM_BY_ID[id]; }
         .then(function () {
           self.notify();
           if (self.me) {
-            hydrateLibraryPosters();
-            self.restoreMissing().then(function () { hydrateLibraryPosters(); });
+            try { hydrateLibraryPosters(); } catch (e) {}
+            try {
+              self.restoreMissing()
+                .then(function () { try { hydrateLibraryPosters(); } catch (e) {} })
+                .catch(function () {});
+            } catch (e) {}
           }
         });
     },
@@ -29302,7 +29355,7 @@ function film(id) { return FILM_BY_ID[id]; }
     return "";
   }
 
-  APP.posterOf = mPosterOf;
+  APP.posterUrlOf = mPosterOf;
 
   window.__mImgErr = function (el) {
     if (!el) return;
@@ -32024,6 +32077,8 @@ function film(id) { return FILM_BY_ID[id]; }
       renderMobileChrome(current);
     } catch (e) {}
     if (APP.me && !APP.me.nickname) askNick("");
+  }).catch(function () {
+    try { paintAcct(); } catch (e) {}
   });
 
   document.addEventListener("visibilitychange", function () {
