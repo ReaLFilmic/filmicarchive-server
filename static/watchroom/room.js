@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=134";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=135";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
@@ -13,6 +13,7 @@ import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 (function detectTouchRoom() {
   const isMobileUa = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "");
   const isCoarsePrimary = () => !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
@@ -2731,9 +2732,12 @@ function doInteract() {
   if (!theater) return;
   if (theater.me.seat >= 0) { standUp(); return; }
   if (theater.isNearLpBar && theater.isNearLpBar()) { openLpDialog(); return; }
+  const aimPf = theater.fpsLook && theater.pickPoster ? theater.pickPoster(window.innerWidth / 2, window.innerHeight / 2) : null;
+  const nearPf = aimPf || (theater.nearestPosterFrame && theater.nearestPosterFrame());
+  if (nearPf) { openPosterDialog(nearPf); return; }
   const s = theater.nearestFreeSeat();
   if (s >= 0) sitAt(s);
-  else toast("가까운 빈 좌석이나 LP 바가 없어요. 좌석 가까이 이동해 E 키를 눌러보세요");
+  else toast("가까운 빈 좌석, 포스터 액자 또는 LP 바가 없어요");
 }
 function paintHint(hoverSeat = -1) {
   if (!theater) return;
@@ -2743,8 +2747,10 @@ function paintHint(hoverSeat = -1) {
   document.body.classList.toggle("is-seated", seated);
   if ($("joy")) $("joy").classList.toggle("hide", seated);
   $("btnStand").hidden = !seated;
+  const nearPoster = !seated && theater.nearestPosterFrame ? theater.nearestPosterFrame() : null;
   if ($("btnMobSit")) {
-    $("btnMobSit").textContent = (inLounge && theater.isNearLpBar && theater.isNearLpBar()) ? "LP 바" : "앉기";
+    $("btnMobSit").textContent = (inLounge && theater.isNearLpBar && theater.isNearLpBar())
+      ? "LP 바" : (nearPoster ? "포스터" : "앉기");
   }
   if (fps) {
     $("hint").textContent = inLounge
@@ -2759,7 +2765,7 @@ function paintHint(hoverSeat = -1) {
     return;
   }
   if (hoverSeat === -3) {
-    $("hint").textContent = "클릭해서 벽면 영화 포스터 액자 교체하기";
+    $("hint").textContent = "포스터 액자 · 클릭 또는 E 키로 영화 포스터 교체";
     return;
   }
   if (hoverSeat >= 0) {
@@ -2774,12 +2780,17 @@ function paintHint(hoverSeat = -1) {
       $("hint").textContent = "LP 바 앞 · E 키 또는 LP 바 클릭으로 라운지 유튜브 배경 음악 틀기";
       return;
     }
+    if (nearPoster) {
+      $("hint").textContent = `${nearPoster.label} 앞 · 클릭 또는 E 키로 영화 포스터 교체`;
+      return;
+    }
     $("hint").textContent = seated
       ? "라운지 · V 마이크 켜기/끄기 · E 일어나기"
       : "라운지 · LP 바 클릭/E로 유튜브 음악 · V 마이크 · 의자 앞에서 E 앉기";
     return;
   }
   if (seated) { $("hint").textContent = "드래그로 둘러보기 · F 화면 맞추기 · V 마이크 · E 일어나기"; return; }
+  if (nearPoster) { $("hint").textContent = `${nearPoster.label} 앞 · 클릭 또는 E 키로 영화 포스터 교체`; return; }
   $("hint").textContent = "WASD 이동 · Space 점프 · V 마이크 · 좌석 가까이서 E 앉기";
 }
 
@@ -3297,7 +3308,7 @@ function theaterWire() {
   const wait = setInterval(() => {
     if (!theater) return;
     clearInterval(wait);
-    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge") paintHint(); });
+    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge" || (theater.pal && (theater.pal.chanel || theater.pal.opera))) paintHint(); });
     theater.on("lpclick", () => { if (S.joined && !S.uiLocked) openLpDialog(); });
     theater.on("posterclick", (pf) => { if (S.joined && !S.uiLocked && pf) openPosterDialog(pf); });
     theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });

@@ -43,7 +43,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "imax", "sphere", "noir", "midnight", "emerald", "ivory")
+THEMES = ("classic", "chanel", "opera", "imax", "sphere", "noir", "midnight", "emerald", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -474,9 +474,10 @@ def _trigger_screening_start(room, now=None):
 
     # 2) 라운지 대기 인원 및 서 있는 관객을 상영관 명당 좌석부터 자동 착석
     is_vip = (room.theme == "chanel")
-    cap = 30 if is_vip else THEATER_SEAT_COUNT
-    cols = 6 if is_vip else SEAT_COLS
-    mid_r = 2 if is_vip else 7
+    is_op = (room.theme == "opera")
+    cap = 30 if is_vip else (36 if is_op else THEATER_SEAT_COUNT)
+    cols = 6 if is_vip else (12 if is_op else SEAT_COLS)
+    mid_r = 2 if is_vip else (1 if is_op else 7)
     taken = {m.seat for m in room.members.values() if 0 <= m.seat < cap}
     free = [s for s in range(cap) if s not in taken]
     free.sort(key=lambda s: (abs((s // cols) - mid_r), abs((s % cols) - (cols - 1) / 2.0)))
@@ -1915,22 +1916,40 @@ def watch_tmdb_search():
     else:
         params["api_key"] = key
     items = []
+    seen = set()
+    queries = [q]
+    compact = re.sub(r"\s+", "", q)
+    if compact and compact != q:
+        queries.append(compact)
     try:
-        r = _YT_SESSION.get("https://api.themoviedb.org/3/search/movie", params=params, headers=headers, timeout=4.5)
-        if r.ok:
-            for d in ((r.json() or {}).get("results") or [])[:12]:
-                tid = int(d.get("id") or 0)
-                pp = str(d.get("poster_path") or "").strip()
-                if not tid or not pp:
+        for q_try in queries:
+            for lang_try in ("ko-KR", "en-US"):
+                p = dict(params)
+                p["query"] = q_try
+                p["language"] = lang_try
+                r = _YT_SESSION.get("https://api.themoviedb.org/3/search/movie", params=p, headers=headers, timeout=4.5)
+                if not r.ok:
                     continue
-                rd = str(d.get("release_date") or "")
-                items.append({
-                    "id": tid,
-                    "title": str(d.get("title") or d.get("original_title") or "")[:80],
-                    "en": str(d.get("original_title") or "")[:80],
-                    "year": rd[:4] if len(rd) >= 4 else "",
-                    "thumb": f"/api/watch/tmdb-img/w185{pp}",
-                })
+                for d in ((r.json() or {}).get("results") or [])[:14]:
+                    tid = int(d.get("id") or 0)
+                    pp = str(d.get("poster_path") or "").strip()
+                    if not tid or not pp or tid in seen:
+                        continue
+                    seen.add(tid)
+                    rd = str(d.get("release_date") or "")
+                    items.append({
+                        "id": tid,
+                        "title": str(d.get("title") or d.get("original_title") or "")[:80],
+                        "en": str(d.get("original_title") or "")[:80],
+                        "year": rd[:4] if len(rd) >= 4 else "",
+                        "thumb": f"/api/watch/tmdb-img/w185{pp}",
+                    })
+                    if len(items) >= 12:
+                        break
+                if items:
+                    break
+            if items:
+                break
     except Exception:
         return jsonify({"ok": False, "error": "영화 검색에 실패했어요", "items": []}), 502
     return jsonify({"ok": True, "items": items})
@@ -2505,9 +2524,10 @@ def _a_seatall(room, m, b):
         return bad
     taken = set(room.seat_map())
     is_vip = (room.theme == "chanel")
-    cap = 30 if is_vip else THEATER_SEAT_COUNT
-    cols = 6 if is_vip else SEAT_COLS
-    mid_r = 2 if is_vip else 7
+    is_op = (room.theme == "opera")
+    cap = 30 if is_vip else (36 if is_op else THEATER_SEAT_COUNT)
+    cols = 6 if is_vip else (12 if is_op else SEAT_COLS)
+    mid_r = 2 if is_vip else (1 if is_op else 7)
     free = [s for s in range(cap) if s not in taken]
     # 명당 구역(중앙 열·중앙 좌석)부터 먼저 채우도록 정렬
     free.sort(key=lambda s: (abs((s // cols) - mid_r), abs((s % cols) - (cols - 1) / 2.0)))
@@ -2807,7 +2827,7 @@ def _a_swarm(room, m, b):
     return jsonify({"ok": True, "peers": peers})
 
 
-_POSTER_SLOTS = ("ch_l1", "ch_l2", "ch_r1", "ch_r2", "lg_l", "lg_r")
+_POSTER_SLOTS = ("ch_l1", "ch_l2", "ch_r1", "ch_r2", "op_l1", "op_r1", "lg_l", "lg_r")
 
 
 def _a_poster(room, m, b):
