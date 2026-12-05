@@ -29,188 +29,323 @@ const AISLE_META = {
   ],
 };
 
+// 단계별 난이도(1단계 ~ 6단계)에서 출제되는 손님 요청 풀
+// tier: 1(기본) | 2(장면·소품 추리 + 복합) | 3(블라인드·고난도)
+// count: 2 -> 2편 세트(더블 피처) 주문 (서로 다른 2편을 건네야 완료)
 const REQUESTS_BY_DIFF = {
   normal: [
-    { quote: "크리스토퍼 놀란 감독 작품 중 하나 추천해 주세요! 오늘 밤 크게 틀어놓고 보고 싶어요.",
-      hint: "SF·블록버스터(인터스텔라·인셉션·다크 나이트) 또는 현대 명작(오펜하이머) 코너를 확인하세요.",
-      test: f => f.dir === "크리스토퍼 놀란", reward: 20000 },
-    { quote: "제임스 카메론 감독의 초대형 스케일 명작 블루레이 하나만 골라주실래요?",
-      hint: "아바타, 터미네이터 2, 타이타닉 중 하나를 꺼내주세요.",
-      test: f => f.dir === "제임스 카메론", reward: 20000 },
-    { quote: "지브리 감성이 담긴 미야자키 하야오 감독 애니메이션 블루레이를 선물하려고 해요!",
-      hint: "로맨스·애니 코너에 센과 치히로, 하울의 움직이는 성, 이웃집 토토로가 있어요.",
-      test: f => f.dir === "미야자키 하야오", reward: 20000 },
-    { quote: "픽사(Pixar) 애니메이션 중에서 가족이랑 보기 좋은 블루레이 추천 부탁해요.",
-      hint: "로맨스·애니 코너에 토이 스토리, 인사이드 아웃, 코코, 소울이 있어요.",
-      test: f => f.tags.includes("픽사"), reward: 20000 },
-    { quote: "한국 천만 관객 돌파 흥행작 블루레이 한 편 추천해 주세요!",
-      hint: "한국 흥행·범죄 코너(극한직업, 베테랑, 택시운전사, 서울의 봄, 파묘)를 살펴보세요.",
-      test: f => f.tags.includes("천만영화"), reward: 20000 },
-    { quote: "봉준호 감독 블루레이를 모으고 있는데, 재고 있는 걸로 아무거나 꺼내주실래요?",
-      hint: "한국 흥행·범죄 코너의 기생충 또는 살인의 추억을 찾아보세요.",
-      test: f => f.dir === "봉준호", reward: 21000 },
-    { quote: "시간여행이 핵심 소재인 재미있는 영화 블루레이가 있을까요?",
-      hint: "백 투 더 퓨처, 터미네이터 2, 어벤져스: 엔드게임, 어바웃 타임 등이 시간여행 영화예요.",
-      test: f => f.tags.includes("시간여행"), reward: 20000 },
-    { quote: "우주나 외계 행성을 배경으로 한 SF 블록버스터 블루레이 찾고 있어요!",
-      hint: "SF·블록버스터 코너의 인터스텔라, 마션, 듄, 아바타를 확인하세요.",
-      test: f => f.genres.includes("우주") || f.tags.includes("우주") || f.tags.includes("외계행성"), reward: 19000 },
-    { quote: "마법이나 반지가 등장하는 장대한 판타지 모험 영화 블루레이 있나요?",
-      hint: "액션·판타지 코너의 반지의 제왕이나 해리 포터를 찾아보세요.",
-      test: f => f.id === "lotr1" || f.id === "hp3", reward: 21000 },
-    { quote: "슈퍼히어로가 주인공인 화끈한 액션 블루레이 하나만 추천해 주세요!",
-      hint: "SF·블록버스터 코너의 다크 나이트, 어벤져스: 엔드게임, 스파이더맨: 뉴 유니버스예요.",
-      test: f => f.tags.includes("히어로"), reward: 19000 },
-    { quote: "스파이·첩보 액션이 박진감 넘치는 블루레이 한 편 골라주세요.",
-      hint: "액션·판타지 코너의 미션 임파서블: 폴아웃 또는 007 스카이폴이에요.",
-      test: f => f.tags.includes("첩보"), reward: 21000 },
-    { quote: "지친 마음을 위로해 주는 따뜻한 힐링·감동 영화 블루레이 추천해 주세요.",
-      hint: "인턴, 월터의 상상은 현실이 된다, 비긴 어게인, 토토로, 소울 등을 살펴보세요.",
-      test: f => f.tags.includes("힐링"), reward: 19000 },
-    { quote: "음악이 끝내주는 영화 블루레이가 필요해요. 사운드 크게 틀고 볼 거예요!",
-      hint: "라라랜드, 비긴 어게인, 보헤미안 랩소디, 코코, 소울, 그린 북 중 골라보세요.",
-      test: f => f.genres.includes("음악"), reward: 19000 },
-    { quote: "주말에 연인과 보기 좋은 달콤하고 아련한 로맨스 블루레이 하나 주세요.",
-      hint: "로맨스·애니 코너(라라랜드, 어바웃 타임, 노트북 등)나 타이타닉을 확인하세요.",
-      test: f => f.genres.includes("로맨스"), reward: 18000 },
-    { quote: "피터 위어 감독의 울림이 큰 인생 드라마 명작 블루레이 있나요?",
-      hint: "현대 명작 코너의 트루먼 쇼 또는 죽은 시인의 사회예요.",
-      test: f => f.dir === "피터 위어", reward: 22000 },
-    { quote: "오싹하면서도 반전이나 긴장감이 뛰어난 호러·스릴러 블루레이 추천해 주세요!",
-      hint: "겟 아웃, 콰이어트 플레이스, 부산행, 파묘 등을 찾아보세요.",
-      test: f => f.genres.includes("호러"), reward: 20000 },
+    // ── Tier 1 (1단계 오픈 첫날: 좁은 조건·명확한 힌트) ──
+    { tier: 1, quote: "봉준호 감독의 한국 영화 중 2019년 칸 황금종려상과 아카데미를 휩쓴 작품 주세요.",
+      hint: "한국 흥행·범죄 코너의 2019년작입니다.",
+      test: f => f.id === "parasite", reward: 22000 },
+    { tier: 1, quote: "2014년 웜홀 너머로 떠나는 우주 가족 드라마 블루레이 찾고 있어요.",
+      hint: "SF·블록버스터 코너, 한스 짐머 음악의 2014년작이에요.",
+      test: f => f.id === "interstellar", reward: 22000 },
+    { tier: 1, quote: "지브리 작품 중 2001년 온천 마을을 배경으로 한 아카데미 수상작 주세요.",
+      hint: "로맨스·애니 코너의 미야자키 하야오 2001년작이에요.",
+      test: f => f.id === "spirited", reward: 22000 },
+    { tier: 1, quote: "멕시코의 죽은 자들의 날과 기타 선율이 어우러진 2017년 픽사 애니 있나요?",
+      hint: "로맨스·애니 코너의 2017년 픽사 가족 영화예요.",
+      test: f => f.id === "coco", reward: 22000 },
+    { tier: 1, quote: "사막 한가운데를 미친 듯이 질주하는 2015년 호주 액션 영화 블루레이 주세요!",
+      hint: "액션·판타지 코너의 조지 밀러 감독작이에요.",
+      test: f => f.id === "madmax", reward: 22000 },
+    { tier: 1, quote: "치킨집으로 위장 잠입한 형사들이 대박 나는 한국 천만 코미디 영화 주세요.",
+      hint: "한국 흥행·범죄 코너의 2019년 코미디예요.",
+      test: f => f.id === "extremejob", reward: 21000 },
+    { tier: 1, quote: "1994년 감옥 안에서 20년간 희망을 잃지 않는 클래식 드라마 블루레이 있나요?",
+      hint: "현대 명작 코너의 1994년 고전이에요.",
+      test: f => f.id === "shawshank", reward: 22000 },
+    { tier: 1, quote: "1985년 드로리안 자동차를 타고 과거로 돌아가는 시간여행 고전 주세요!",
+      hint: "SF·블록버스터 코너의 80년대 클래식이에요.",
+      test: f => f.id === "bttf", reward: 22000 },
+
+    // ── Tier 2 (2단계 단골 응대: 장면/소품 추리 + 복합·제외 조건 + 2편 세트) ──
+    { tier: 2, quote: "빨간 약과 파란 약 중 하나를 골라 가상현실에서 깨어나는 1999년 사이버펑크 SF 주세요.",
+      hint: "SF·블록버스터 코너, 1990년대 후반 총격전 명작이에요.",
+      test: f => f.id === "matrix", reward: 25000 },
+    { tier: 2, quote: "크리스토퍼 놀란 감독이 아닌, 2015년 화성에 홀로 남아 감자를 키우는 SF 영화 주세요.",
+      hint: "SF·블록버스터 코너의 리들리 스콧 작품이에요.",
+      test: f => f.id === "martian", reward: 26000 },
+    { tier: 2, quote: "팽이가 쓰러지는지 끝까지 지켜보게 만드는 꿈속의 하이스트 스릴러 주세요.",
+      hint: "SF·블록버스터 코너, 2010년 무의식 소재 영화예요.",
+      test: f => f.id === "inception", reward: 25000 },
+    { tier: 2, quote: "소리 내면 죽는 세상에서 침묵 속에 가족을 지키는 2018년 호러 스릴러 있나요?",
+      hint: "액션·판타지 코너의 침묵 생존 호러예요.",
+      test: f => f.id === "quietplace", reward: 26000 },
+    { tier: 2, quote: "1차 세계대전 전장을 끊김 없는 원테이크 카메라로 가로지르는 2019년 영국 전쟁 영화 주세요.",
+      hint: "액션·판타지 코너의 샘 멘데스 감독작이에요.",
+      test: f => f.id === "m1917", reward: 27000 },
+    { tier: 2, quote: "풍수지리와 굿판이 얽히는 2024년 한국 천만 오컬트 미스터리 주세요.",
+      hint: "한국 흥행·범죄 코너의 최신 2024년작이에요.",
+      test: f => f.id === "exhuma", reward: 25000 },
+    { tier: 2, quote: "자신의 인생 전체가 24시간 생중계되는 세트장인 줄 몰랐던 남자의 1998년 영화 주세요.",
+      hint: "현대 명작 코너의 피터 위어 1998년작이에요.",
+      test: f => f.id === "truman", reward: 26000 },
+    { tier: 2, quote: "아이슬란드로 직접 사진을 찾으러 떠나며 껍질을 깨는 2013년 힐링 모험 영화 있나요?",
+      hint: "현대 명작 코너의 여행·사진 테마 작품이에요.",
+      test: f => f.id === "walter", reward: 26000 },
+    { tier: 2, quote: "머릿속 다섯 감정이 본부에서 소녀의 성장을 돕는 2015년 픽사 애니 주세요.",
+      hint: "로맨스·애니 코너의 2015년작이에요.",
+      test: f => f.id === "insideout", reward: 25000 },
+    { tier: 2, quote: "재즈 피아니스트가 사후 세계 직전에서 살아 숨 쉬는 순간의 의미를 깨닫는 2020년 애니 주세요.",
+      hint: "로맨스·애니 코너의 2020년 뉴욕 재즈 애니예요.",
+      test: f => f.id === "soul", reward: 26000 },
+    { tier: 2, quote: "화투판과 찰진 대사로 전설이 된 2006년 한국 범죄 도박극 블루레이 있나요?",
+      hint: "한국 흥행·범죄 코너의 최동훈 2006년작이에요.",
+      test: f => f.id === "tazza", reward: 26000 },
+    { tier: 2, quote: "장도리 복도 액션과 충격적인 반전으로 칸을 뒤흔든 2003년 한국 스릴러 주세요.",
+      hint: "한국 흥행·범죄 코너의 2003년 복수극이에요.",
+      test: f => f.id === "oldboy", reward: 26000 },
+    { tier: 2, count: 2, quote: "【2편 세트】 서로 다른 감독의 한국 천만 관객 영화 2편을 묶어 주세요!",
+      hint: "한국 흥행·범죄 코너에서 천만영화 2편을 서로 다른 감독으로 고르세요.",
+      test: (f, picked) => f.tags.includes("천만영화") && (!picked.length || picked.every(p => p.dir !== f.dir)),
+      reward: 36000 },
+    { tier: 2, count: 2, quote: "【2편 세트】 영국 또는 일본 감독의 영화로 2편 세트 추천해 주세요!",
+      hint: "액션·판타지, 현대 명작, 로맨스·애니 코너에서 영국·일본작 2편을 찾으세요.",
+      test: (f) => f.country === "영국" || f.country === "일본",
+      reward: 35000 },
   ],
   hard: [
-    { quote: "데이빗 핀처 감독 특유의 차갑고 집요한 스릴러·드라마 블루레이 하나 꺼내주세요.",
-      hint: "세븐, 나를 찾아줘, 파이트 클럽, 소셜 네트워크, 조디악 중 하나를 찾아보세요.",
-      test: f => f.dir === "데이빗 핀처", reward: 24000 },
-    { quote: "마틴 스코세이지 감독의 뉴욕·범죄 또는 심리 스릴러 블루레이를 찾고 있어요.",
-      hint: "택시 드라이버, 좋은 친구들, 셔터 아일랜드 중 하나를 꺼내주세요.",
-      test: f => f.dir === "마틴 스코세이지", reward: 24000 },
-    { quote: "드니 빌뇌브 감독의 철학적이고 압도적인 SF 블루레이를 소장하고 싶어요.",
-      hint: "SF·디스토피아 코너의 블레이드 러너 2049 또는 컨택트예요.",
-      test: f => f.dir === "드니 빌뇌브", reward: 25000 },
-    { quote: "사이버펑크 세계관과 디스토피아를 그린 SF 걸작 블루레이 추천해 주세요.",
-      hint: "블레이드 러너(1982/2049)나 감성·애니 코너의 아키라·공각기동대를 보세요.",
-      test: f => f.tags.includes("사이버펑크"), reward: 25000 },
-    { quote: "A24 스타일의 현대 민속·오컬트 공포 영화(아리 에스터 감독) 블루레이 있나요?",
-      hint: "서스펜스·호러 코너의 미드소마 또는 유전을 꺼내주세요.",
-      test: f => f.dir === "아리 에스터", reward: 26000 },
-    { quote: "알폰소 쿠아론 감독의 경이로운 롱테이크가 돋보이는 SF 블루레이 있나요?",
-      hint: "SF·디스토피아 코너의 그래비티 또는 칠드런 오브 멘이에요.",
-      test: f => f.dir === "알폰소 쿠아론", reward: 26000 },
-    { quote: "나홍진 감독 특유의 숨 막히는 한국 스릴러·오컬트 블루레이 한 편 추천해 주세요.",
-      hint: "한국 누아르·범죄 코너의 곡성 또는 추격자를 찾아보세요.",
-      test: f => f.dir === "나홍진", reward: 25000 },
-    { quote: "박찬욱 감독의 매혹적인 미장센이 돋보이는 2010~2020년대 한국영화 주세요.",
-      hint: "한국 누아르·범죄 코너의 아가씨 또는 헤어질 결심이에요.",
-      test: f => f.dir === "박찬욱", reward: 25000 },
-    { quote: "칸 영화제 황금종려상을 수상한 미국 범죄·누아르 명작 블루레이 있나요?",
-      hint: "펄프 픽션(1994) 또는 택시 드라이버(1976)가 칸 황금종려상 수상작이에요.",
-      test: f => f.tags.includes("황금종려상"), reward: 27000 },
-    { quote: "프랜시스 포드 코폴라 감독의 마피아 가족 대서사시 블루레이 한 편 꺼내주세요.",
-      hint: "한국 누아르·범죄 코너의 대부 또는 대부 2예요.",
-      test: f => f.dir === "프랜시스 포드 코폴라", reward: 25000 },
-    { quote: "고립된 겨울 공간에서 광기와 의심이 폭발하는 1980년대 호러 명작 있나요?",
-      hint: "서스펜스·호러 코너의 샤이닝(1980) 또는 괴물(1982)이에요.",
-      test: f => f.decade === 1980 && f.genres.includes("호러"), reward: 27000 },
-    { quote: "인공지능(AI)과의 관계나 튜링 테스트를 깊이 있게 다룬 SF 영화 블루레이 주세요.",
-      hint: "2001 스페이스 오디세이, 엑스 마키나, 그녀(Her), 공각기동대 중 하나예요.",
-      test: f => f.tags.includes("인공지능"), reward: 25000 },
-    { quote: "1980~90년대 일본 애니메이션(재패니메이션)의 전설적인 명작 블루레이 있나요?",
-      hint: "감성·애니 코너의 모노노케 히메, 아키라, 공각기동대, 퍼펙트 블루예요.",
-      test: f => f.country === "일본" && f.genres.includes("애니메이션"), reward: 24000 },
-    { quote: "스탠리 큐브릭 감독의 차가운 미학이 담긴 고전 명작 블루레이 추천해 주세요.",
-      hint: "2001 스페이스 오디세이 또는 샤이닝 중 하나를 찾아보세요.",
-      test: f => f.dir === "스탠리 큐브릭", reward: 26000 },
-    { quote: "이탈리아 감독이 만든 따뜻하고 눈물 나는 감동 명작 블루레이 있나요?",
-      hint: "거장·비평 코너의 시네마 천국 또는 인생은 아름다워예요.",
-      test: f => f.id === "paradiso" || f.id === "lifeisb", reward: 26000 },
-    { quote: "배경음악 없이 동전 던지기와 사막 추격전으로 서스펜스를 만든 2007년 아카데미 작품상작 있나요?",
-      hint: "코엔 형제의 노인을 위한 나라는 없다예요.",
-      test: f => f.id === "nocountry", reward: 28000 },
+    // ── Tier 2 (3단계 비평 컬렉션: 좁은 단서 + 2편 세트) ──
+    { tier: 2, quote: "일곱 가지 대죄를 따라 비 내리는 도시의 연쇄살인을 쫓는 1995년 스릴러 주세요.",
+      hint: "한국 누아르·범죄 코너의 1995년 충격 결말작이에요.",
+      test: f => f.id === "se7en", reward: 28000 },
+    { tier: 2, quote: "아기가 태어나지 않는 2027년 디스토피아 영국을 롱테이크로 담은 2006년 SF 주세요.",
+      hint: "SF·디스토피아 코너의 알폰소 쿠아론 2006년작이에요.",
+      test: f => f.id === "childrenofmen", reward: 30000 },
+    { tier: 2, quote: "외계인의 원형 문자를 해독하며 시간의 개념이 바뀌는 2016년 언어학 SF 주세요.",
+      hint: "SF·디스토피아 코너의 2016년 철학 SF예요.",
+      test: f => f.id === "arrival", reward: 29000 },
+    { tier: 2, quote: "백야의 스웨덴 시골 축제에서 대낮에 벌어지는 기묘한 민속 호러 주세요.",
+      hint: "서스펜스·호러 코너의 2019년 A24 공포예요.",
+      test: f => f.id === "midsommar", reward: 29000 },
+    { tier: 2, quote: "남극 연구 기지에서 누가 괴물인지 서로 의심하는 1982년 고립 SF 호러 주세요.",
+      hint: "서스펜스·호러 코너의 존 카펜터 1982년작이에요.",
+      test: f => f.id === "thing", reward: 30000 },
+    { tier: 2, quote: "배경음악 없이 동전 던지기로 생사를 가르는 2007년 사막 범죄 스릴러 주세요.",
+      hint: "한국 누아르·범죄 코너의 2007년 아카데미 작품상작이에요.",
+      test: f => f.id === "nocountry", reward: 30000 },
+    { tier: 2, quote: "피가 튀도록 드럼 스틱을 쥐고 광기 어린 지휘자와 맞서는 2014년 음악 영화 주세요.",
+      hint: "거장·비평 코너의 2014년 재즈 드럼 영화예요.",
+      test: f => f.id === "whiplash", reward: 28000 },
+    { tier: 2, quote: "파스텔 색감과 완벽한 대칭 구도로 동유럽 호텔의 추억을 그린 2014년 동화 코미디 주세요.",
+      hint: "거장·비평 코너의 웨스 앤더슨 2014년작이에요.",
+      test: f => f.id === "gbh", reward: 29000 },
+    { tier: 2, quote: "헤어진 연인의 기억을 지우는 시술 도중 기억을 지키려 도망치는 2004년 겨울 로맨스 주세요.",
+      hint: "감성·애니 코너의 2004년 SF 로맨스예요.",
+      test: f => f.id === "eternal", reward: 28000 },
+    { tier: 2, quote: "아이돌을 그만두고 배우로 전향한 소녀의 자아가 무너지는 1997년 일본 심리 스릴러 애니 주세요.",
+      hint: "감성·애니 코너의 곤 사토시 1997년작이에요.",
+      test: f => f.id === "perfectblue", reward: 30000 },
+    { tier: 2, count: 2, quote: "【2편 세트】 1990년대 개봉작 중 서로 다른 감독의 명작 2편을 묶어 주세요!",
+      hint: "1990~1999년 작품 2편을 서로 다른 감독으로 골라보세요.",
+      test: (f, picked) => f.decade === 1990 && (!picked.length || picked.every(p => p.dir !== f.dir)),
+      reward: 42000 },
+    { tier: 2, count: 2, quote: "【2편 세트】 A24 제작 또는 배급 작품 2편을 세트로 담아 주세요!",
+      hint: "SF·디스토피아, 서스펜스·호러, 감성·애니 코너에서 A24 작품 2편을 찾으세요.",
+      test: f => f.tags.includes("A24"),
+      reward: 44000 },
+
+    // ── Tier 3 (4단계 주말 러시: 블라인드 장면·오브제 단서 + VIP) ──
+    { tier: 3, quote: "빗속 옥상 독백과 종이접기 유니콘으로 기억되는 1982년 사이버펑크 원조작 주세요.",
+      hint: "SF·디스토피아 코너, 1982년 리들리 스콧 걸작이에요.",
+      test: f => f.id === "bladerunner", reward: 32000 },
+    { tier: 3, quote: "검은 모노리스와 붉은 눈의 인공지능 HAL 9000이 등장하는 1968년 우주 서사 주세요.",
+      hint: "SF·디스토피아 코너의 1968년 고전이에요.",
+      test: f => f.id === "2001", reward: 32000 },
+    { tier: 3, quote: "고립된 저택에서 인공지능 여성의 의식을 튜링 테스트로 검증하는 2014년 영국 SF 주세요.",
+      hint: "SF·디스토피아 코너의 2014년 심리전 SF예요.",
+      test: f => f.id === "exmachina", reward: 32000 },
+    { tier: 3, quote: "폭설에 갇힌 거대한 호텔과 정원 미로 속에서 아버지가 광기에 물드는 1980년 공포 고전 주세요.",
+      hint: "서스펜스·호러 코너의 1980년작이에요.",
+      test: f => f.id === "shining", reward: 31000 },
+    { tier: 3, quote: "사건 현장을 밤새 카메라로 찍어 방송국에 파는 LA의 냉혈한 프리랜서 스릴러(2014) 주세요.",
+      hint: "서스펜스·호러 코너의 LA 밤거리 스릴러예요.",
+      test: f => f.id === "nightcrawler", reward: 32000 },
+    { tier: 3, quote: "안개 낀 바닷가와 산을 오가며 피의자에게 빠져드는 2022년 한국 수사 멜로 주세요.",
+      hint: "한국 누아르·범죄 코너의 2022년 칸 감독상작이에요.",
+      test: f => f.id === "decision", reward: 31000 },
+    { tier: 3, quote: "석유 시추와 탐욕으로 영혼이 황폐해져 가는 2007년 사막의 인물 대서사극 주세요.",
+      hint: "거장·비평 코너의 폴 토마스 앤더슨 2007년작이에요.",
+      test: f => f.id === "twbb", reward: 33000 },
+    { tier: 3, quote: "브로드웨이 연극 무대 뒤를 원테이크와 재즈 드럼으로 따라가는 2014년 작품상작 주세요.",
+      hint: "거장·비평 코너의 2014년 원테이크 블랙코미디예요.",
+      test: f => f.id === "birdman", reward: 32000 },
+    { tier: 3, quote: "기차에서 우연히 만난 두 사람이 비엔나에서 해 뜰 때까지 걸으며 대화하는 1995년 로맨스 주세요.",
+      hint: "감성·애니 코너의 1995년 유럽 여행 로맨스예요.",
+      test: f => f.id === "beforesunrise", reward: 31000 },
+    { tier: 3, quote: "빨간 오토바이로 네오 도쿄를 질주하는 1988년 사이버펑크 재패니메이션 전설 주세요.",
+      hint: "감성·애니 코너의 1988년작이에요.",
+      test: f => f.id === "akira", reward: 31000 },
+    { tier: 3, count: 2, quote: "【2편 세트】 서로 다른 감독의 1970년대 고전 명작 2편을 세트로 묶어 주세요!",
+      hint: "1970~1979년 고전 2편을 서로 다른 감독으로 찾으세요.",
+      test: (f, picked) => f.decade === 1970 && (!picked.length || picked.every(p => p.dir !== f.dir)),
+      reward: 46000 },
+    { tier: 3, count: 2, quote: "【2편 세트】 2010년대 한국 스릴러·미스터리 2편을 서로 다른 감독으로 골라 주세요!",
+      hint: "한국 누아르·범죄 코너에서 2010년대 감독이 다른 2편을 찾으세요.",
+      test: (f, picked) => f.country === "한국" && f.decade === 2010 && (!picked.length || picked.every(p => p.dir !== f.dir)),
+      reward: 45000 },
   ],
   cinephile: [
-    { quote: "안드레이 타르코프스키 감독의 시적인 슬로우 시네마 블루레이 한 편을 소장하고 싶어요.",
-      hint: "모더니즘 SF(스토커·솔라리스) 또는 슬로우·유럽(거울·희생·노스탤지아) 코너에 있어요.",
-      test: f => f.dir === "안드레이 타르코프스키", reward: 28000 },
-    { quote: "파벨 파블리코프스키 감독의 4:3 흑백 화면으로 담아낸 폴란드 현대사 작품 있나요?",
-      hint: "슬로우·유럽 코너의 콜드 워 또는 이다예요.",
-      test: f => f.dir === "파벨 파블리코프스키", reward: 30000 },
-    { quote: "이창동 감독이 연출한 한국 작가주의 걸작 블루레이로 한 편 꺼내주세요.",
-      hint: "한국 작가·누아르 코너의 버닝, 오아시스, 박하사탕, 시 중 하나예요.",
-      test: f => f.dir === "이창동", reward: 28000 },
-    { quote: "허진호 감독 특유의 담백하고 아련한 한국 멜로 고전 블루레이 찾고 있어요.",
-      hint: "한국 작가·누아르 코너의 봄날은 간다 또는 8월의 크리스마스예요.",
-      test: f => f.dir === "허진호", reward: 30000 },
-    { quote: "데이빗 린치 감독의 꿈과 현실이 뒤섞인 초현실 미스터리 블루레이 있나요?",
-      hint: "고전 서스펜스·린치 코너의 멀홀랜드 드라이브 또는 블루 벨벳이에요.",
-      test: f => f.dir === "데이빗 린치", reward: 30000 },
-    { quote: "1950년대 알프레드 히치콕의 시선과 집착을 다룬 서스펜스 걸작을 원해요.",
-      hint: "고전 서스펜스·린치 코너의 현기증(1958) 또는 이창(1954)이에요.",
-      test: f => f.dir === "알프레드 히치콕" && f.decade === 1950, reward: 30000 },
-    { quote: "잉마르 베리만 감독이 스웨덴 흑백 영상으로 죽음이나 자아를 탐구한 고전 있나요?",
-      hint: "슬로우·유럽 코너의 페르소나 또는 제7의 봉인이에요.",
-      test: f => f.dir === "잉마르 베리만", reward: 30000 },
-    { quote: "1959~60년 프랑스 누벨바그의 포문을 연 흑백 혁명작 블루레이 하나 주세요.",
-      hint: "트뤼포의 400번의 구타 또는 고다르의 네 멋대로 해라예요.",
-      test: f => f.tags.includes("누벨바그"), reward: 30000 },
-    { quote: "왕가위 감독이 홍콩의 밤과 사랑의 여운을 담아낸 블루레이로 한 편 주세요.",
-      hint: "아시아 거장 코너의 화양연화, 중경삼림, 해피 투게더 중 하나예요.",
-      test: f => f.dir === "왕가위", reward: 28000 },
-    { quote: "에드워드 양 감독이 타이베이의 가족과 청춘을 응시한 대만 뉴웨이브 걸작 있나요?",
-      hint: "아시아 거장 코너의 하나 그리고 둘 또는 고령가 소년 살인사건이에요.",
-      test: f => f.dir === "에드워드 양", reward: 32000 },
-    { quote: "프리츠 랑 감독이 독일 바이마르 시대에 남긴 표현주의 SF 또는 초기 유성 걸작 주세요.",
-      hint: "메트로폴리스(1927) 또는 M(1931) 중 하나예요.",
-      test: f => f.dir === "프리츠 랑", reward: 32000 },
-    { quote: "페데리코 펠리니 감독이 로마와 영화감독의 내면을 흑백으로 그려낸 이탈리아 고전 있나요?",
-      hint: "슬로우·유럽 코너의 8과 1/2 또는 달콤한 인생(1960)이에요.",
-      test: f => f.dir === "페데리코 펠리니", reward: 30000 },
-    { quote: "다다미 높이의 낮은 시선으로 전후 일본의 노부부와 가족을 그린 1953년 걸작 주세요.",
-      hint: "오즈 야스지로의 동경 이야기예요.",
-      test: f => f.id === "tokyostory", reward: 34000 },
-    { quote: "1941년 '로즈버드'라는 마지막 말과 딥 포커스 촬영으로 영화사를 바꾼 흑백 걸작 주세요.",
-      hint: "오슨 웰스의 시민 케인이에요.",
+    // ── Tier 2 (5단계 시네필 아카이브: 힌트 없음 · 단판 승부) ──
+    { tier: 2, quote: "안개 낀 금지 구역 '존'으로 안내인을 따라 들어가 욕망을 마주하는 1979년 소련 SF 주세요.",
+      hint: "모더니즘 SF 코너의 1979년 슬로우 시네마예요.",
+      test: f => f.id === "stalker", reward: 35000 },
+    { tier: 2, quote: "정지 사진만으로 시간여행과 기억을 엮어낸 1962년 프랑스 흑백 포토로망 주세요.",
+      hint: "모더니즘 SF 코너의 1962년 프랑스 작품이에요.",
+      test: f => f.id === "lajetee", reward: 38000 },
+    { tier: 2, quote: "1958년 샌프란시스코, 고소공포증 형사가 집착과 환상에 빠져드는 서스펜스 걸작 주세요.",
+      hint: "고전 서스펜스 코너의 1958년작이에요.",
+      test: f => f.id === "vertigo", reward: 34000 },
+    { tier: 2, quote: "'로즈버드'라는 마지막 말과 딥 포커스 촬영으로 영화사를 바꾼 1941년 흑백 걸작 주세요.",
+      hint: "고전 서스펜스 코너의 1941년작이에요.",
       test: f => f.id === "kane", reward: 34000 },
-    { quote: "1960년 김기영 감독이 계단과 중산층 가정의 욕망을 그려낸 한국영화 불멸의 고전 있나요?",
-      hint: "한국 작가·누아르 코너의 하녀(1960)예요.",
-      test: f => f.id === "housemaid60", reward: 34000 },
-    { quote: "무라카미 하루키 원작을 바탕으로 한 칸 영화제 화제작(한국 또는 일본) 블루레이 있나요?",
-      hint: "이창동의 버닝 또는 하마구치 류스케의 드라이브 마이 카예요.",
-      test: f => f.tags.includes("무라카미 하루키"), reward: 32000 },
-    { quote: "정지 사진(포토로망)만으로 시간여행과 기억을 엮어낸 1962년 프랑스 단편 걸작 있나요?",
-      hint: "크리스 마르케의 라 제테(La Jetée)예요.",
-      test: f => f.id === "lajetee", reward: 36000 },
-    { quote: "1984년 빔 벤더스 감독이 텍사스 사막과 네온빛 고독으로 칸 황금종려상을 받은 작품 주세요.",
-      hint: "슬로우·유럽 코너의 파리, 텍사스예요.",
-      test: f => f.id === "paristexas", reward: 34000 },
+    { tier: 2, quote: "휘파람 소리로 살인마를 추적하는 1931년 독일 초기 유성 범죄 고전 주세요.",
+      hint: "고전 서스펜스 코너의 1931년 독일 고전이에요.",
+      test: f => f.id === "m1931", reward: 36000 },
+    { tier: 2, quote: "계단과 쥐약, 중산층 가정의 욕망을 강렬한 흑백으로 그려낸 1960년 한국영화 고전 주세요.",
+      hint: "한국 작가·누아르 코너의 1960년작이에요.",
+      test: f => f.id === "housemaid60", reward: 35000 },
+    { tier: 2, quote: "다다미 높이의 낮은 카메라로 전후 일본 노부부의 쓸쓸함을 담은 1953년 고전 주세요.",
+      hint: "아시아 거장 코너의 1953년 일본 고전이에요.",
+      test: f => f.id === "tokyostory", reward: 35000 },
+    { tier: 2, quote: "해변에서 죽음의 사신과 흑백 체스를 두는 1957년 스웨덴 고전 걸작 주세요.",
+      hint: "슬로우·유럽 코너의 1957년 스웨덴 고전이에요.",
+      test: f => f.id === "seventhseal", reward: 35000 },
+    { tier: 2, quote: "4:3 흑백 화면과 재즈 선율 위로 폴란드 현대사의 사랑을 담은 2018년 칸 감독상작 주세요.",
+      hint: "슬로우·유럽 코너의 2018년 폴란드 작품이에요.",
+      test: f => f.id === "coldwar", reward: 34000 },
+    { tier: 2, quote: "치파오와 좁은 골목, 말하지 못한 감정이 스며드는 2000년 홍콩 멜로의 정점 주세요.",
+      hint: "아시아 거장 코너의 2000년 홍콩 작품이에요.",
+      test: f => f.id === "itmfl", reward: 34000 },
+    { tier: 2, quote: "유통기한 5월 1일 파인애플 통조림과 네온 불빛이 떠오르는 1994년 홍콩 영화 주세요.",
+      hint: "아시아 거장 코너의 1994년작이에요.",
+      test: f => f.id === "chungking", reward: 34000 },
+    { tier: 2, quote: "빛바랜 미니DV 캠코더 영상으로 튀르키예의 여름 휴가를 되짚는 2022년 영국 A24 걸작 주세요.",
+      hint: "아시아 거장 코너의 2022년작이에요.",
+      test: f => f.id === "aftersun", reward: 35000 },
+
+    // ── Tier 3 (6단계 마스터 큐레이터: 초고난도 미장센/소품 블라인드 + 2편 세트) ──
+    { tier: 3, quote: "바닷가로 끝없이 달려가다 카메라를 응시하는 마지막 프리즈 프레임의 1959년 프랑스 작품 주세요.",
+      hint: "슬로우·유럽 코너의 1959년 누벨바그 시초작이에요.",
+      test: f => f.id === "blows400", reward: 38000 },
+    { tier: 3, quote: "점프컷 편집으로 파리 거리를 질주하며 영화 문법을 뒤엎은 1960년 프랑스 범죄 고전 주세요.",
+      hint: "슬로우·유럽 코너의 1960년 누벨바그작이에요.",
+      test: f => f.id === "breathless", reward: 38000 },
+    { tier: 3, quote: "트레비 분수 앞의 밤과 로마의 공허한 화려함을 담은 1960년 칸 황금종려상작 주세요.",
+      hint: "슬로우·유럽 코너의 1960년 이탈리아 고전이에요.",
+      test: f => f.id === "dolcevita", reward: 38000 },
+    { tier: 3, quote: "전후 비엔나의 거대한 관람차와 지터 선율, 빛과 그림자의 1949년 영국 누아르 주세요.",
+      hint: "한국 작가·누아르 코너의 1949년 칸 황금종려상작이에요.",
+      test: f => f.id === "thirdman", reward: 39000 },
+    { tier: 3, quote: "트렌치코트와 중절모, 새장 속 작은 새와 고독을 나누는 1967년 프랑스 킬러 누아르 주세요.",
+      hint: "한국 작가·누아르 코너의 1967년 프랑스 작품이에요.",
+      test: f => f.id === "samourai", reward: 39000 },
+    { tier: 3, quote: "물의 도시 베니스, 붉은 코트와 충격적인 교차 편집으로 유명한 1973년 영국 호러 주세요.",
+      hint: "고전 서스펜스 코너의 1973년작이에요.",
+      test: f => f.id === "dontlooknow", reward: 40000 },
+    { tier: 3, quote: "강렬한 원색 조명과 발레 학교의 마녀를 그린 1977년 이탈리아 지알로 호러 걸작 주세요.",
+      hint: "고전 서스펜스 코너의 1977년 이탈리아 작품이에요.",
+      test: f => f.id === "suspiria77", reward: 39000 },
+    { tier: 3, quote: "꺼지지 않게 촛불을 들고 온천 풀을 건너는 9분 롱테이크가 압권인 1983년 슬로우 시네마 주세요.",
+      hint: "슬로우·유럽 코너의 1983년작이에요.",
+      test: f => f.id === "nostalghia", reward: 40000 },
+    { tier: 3, quote: "관객에게 말을 걸고 리모컨으로 시간을 되감아 제4의 벽을 부수는 1997년 오스트리아 스릴러 주세요.",
+      hint: "고전 서스펜스 코너의 1997년작이에요.",
+      test: f => f.id === "funnygames", reward: 40000 },
+    { tier: 3, quote: "라면 먹고 갈래요라는 대사와 녹음기 속 자연의 소리가 남은 2001년 한국 멜로 주세요.",
+      hint: "한국 작가·누아르 코너의 2001년작이에요.",
+      test: f => f.id === "springgoes", reward: 36000 },
+    { tier: 3, quote: "시간을 거꾸로 거슬러 기차 선로 위의 절규에서 시작하는 1999년 한국 현대사 걸작 주세요.",
+      hint: "한국 작가·누아르 코너의 1999년작이에요.",
+      test: f => f.id === "peppermint", reward: 37000 },
+    { tier: 3, quote: "파리 시내를 흰 리무진으로 돌며 하루에 아홉 가지 삶을 연기하는 2012년 초현실 프랑스 영화 주세요.",
+      hint: "모더니즘 SF 코너의 2012년작이에요.",
+      test: f => f.id === "holymotors", reward: 40000 },
+    { tier: 3, count: 2, quote: "【2편 세트】 1960년대 이전(1920~1959년) 제작된 흑백 고전 2편을 세트로 골라 주세요!",
+      hint: "1960년보다 먼저 개봉한 흑백 고전 2편을 찾으세요.",
+      test: f => f.year < 1960 && f.tags.includes("흑백"),
+      reward: 56000 },
+    { tier: 3, count: 2, quote: "【2편 세트】 서로 다른 국가의 칸 황금종려상 수상작 2편을 묶어 주세요!",
+      hint: "황금종려상 수상작 2편을 서로 다른 국적으로 찾으세요.",
+      test: (f, picked) => f.tags.includes("황금종려상") && (!picked.length || picked.every(p => p.country !== f.country)),
+      reward: 58000 },
+    { tier: 3, count: 2, quote: "【2편 세트】 일본과 대만 거장 감독의 작품으로 각 1편씩(총 2편) 세트를 만들어 주세요!",
+      hint: "아시아 거장 코너에서 일본작 1편 + 대만작 1편을 고르세요.",
+      test: (f, picked) => (f.country === "일본" || f.country === "대만") && (!picked.length || picked.every(p => p.country !== f.country)),
+      reward: 56000 },
   ],
 };
 
-const DIFFICULTIES = {
-  normal: {
-    key: "normal", label: "보통", mult: 1.0, dailyTarget: 6, patience: 75,
-    hintAllowed: true, hintCost: 0, maxMistakes: 99, wrongTimePenalty: 0,
-    hideHoverMeta: false, hideHeldGenres: false,
-    signSub: "NORMAL EDITION · 60 POPULAR CLASSICS",
-    note: "대중 명작·흥행작 60편 · 75초 여유 · 무료 힌트 · 호버 시 감독/연도 표시",
+// ── 6단계 커리어 스테이지 정의 (1단계 → 6단계 점진적 난이도 상승) ──
+const STAGES = [
+  {
+    stage: 1, key: "s1", catalogKey: "normal",
+    label: "1단계 · 오픈 첫날", shortLabel: "1단계", badgeCls: "normal",
+    mult: 1.0, dailyTarget: 5, patience: 48, minRating: 3.0,
+    hintAllowed: true, hintCost: 3000, maxMistakes: 3, wrongTimePenalty: 5,
+    hideHoverMeta: true, hideHeldGenres: false, hideHeldAll: false,
+    tiers: [1, 2], vipChance: 0, doubleChance: 0,
+    signSub: "STAGE 1 · OPENING DAY (60 CLASSICS)",
+    note: "대중 명작 60편 · 손님 5명 · 48초 · 기회 3회 · 유료 힌트(-₩3,000) · 호버 단서 숨김 · 평점 ★3.0+ 클리어",
   },
-  hard: {
-    key: "hard", label: "어려움", mult: 1.4, dailyTarget: 8, patience: 48,
-    hintAllowed: true, hintCost: 3000, maxMistakes: 2, wrongTimePenalty: 12,
-    hideHoverMeta: true, hideHeldGenres: false,
-    signSub: "HARD EDITION · 60 CRITICS & GENRE GEMS",
-    note: "비평 걸작·누아르·SF 60편(보통과 0편 중복) · 48초 · 유료 힌트 · 2회 오답 퇴장 · 1.4배",
+  {
+    stage: 2, key: "s2", catalogKey: "normal",
+    label: "2단계 · 단골의 시험", shortLabel: "2단계", badgeCls: "normal",
+    mult: 1.25, dailyTarget: 6, patience: 40, minRating: 3.2,
+    hintAllowed: true, hintCost: 4000, maxMistakes: 2, wrongTimePenalty: 8,
+    hideHoverMeta: true, hideHeldGenres: false, hideHeldAll: false,
+    tiers: [2], vipChance: 0.18, doubleChance: 0.28,
+    signSub: "STAGE 2 · REGULARS & DOUBLE FEATURES",
+    note: "대중 60편 · 손님 6명 · 40초 · 기회 2회 · 장면 추리 + 2편 세트 주문 등장 · 평점 ★3.2+ 클리어",
   },
-  cinephile: {
-    key: "cinephile", label: "시네필", mult: 2.0, dailyTarget: 10, patience: 34,
+  {
+    stage: 3, key: "s3", catalogKey: "hard",
+    label: "3단계 · 비평 컬렉션", shortLabel: "3단계", badgeCls: "hard",
+    mult: 1.5, dailyTarget: 7, patience: 38, minRating: 3.3,
+    hintAllowed: true, hintCost: 5000, maxMistakes: 2, wrongTimePenalty: 10,
+    hideHoverMeta: true, hideHeldGenres: false, hideHeldAll: false,
+    tiers: [2, 3], vipChance: 0.22, doubleChance: 0.25,
+    signSub: "STAGE 3 · CRITICS & NOIR ARCHIVE (60 GEMS)",
+    note: "비평·누아르·SF 60편 교체 · 손님 7명 · 38초 · 기회 2회 · 오답 -10초 · 평점 ★3.3+ 클리어",
+  },
+  {
+    stage: 4, key: "s4", catalogKey: "hard",
+    label: "4단계 · 주말 러시", shortLabel: "4단계", badgeCls: "hard",
+    mult: 1.8, dailyTarget: 8, patience: 32, minRating: 3.4,
+    hintAllowed: true, hintCost: 6000, maxMistakes: 2, wrongTimePenalty: 10,
+    hideHoverMeta: true, hideHeldGenres: true, hideHeldAll: false,
+    tiers: [3, 2], vipChance: 0.35, doubleChance: 0.32,
+    signSub: "STAGE 4 · WEEKEND RUSH HOUR",
+    note: "비평 60편 · 손님 8명 · 32초 · VIP 성급 손님 + 블라인드 장면 단서 + 장르 숨김 · 평점 ★3.4+ 클리어",
+  },
+  {
+    stage: 5, key: "s5", catalogKey: "cinephile",
+    label: "5단계 · 시네필 아카이브", shortLabel: "5단계", badgeCls: "cinephile",
+    mult: 2.2, dailyTarget: 8, patience: 30, minRating: 3.5,
     hintAllowed: false, hintCost: 0, maxMistakes: 1, wrongTimePenalty: 0,
-    hideHoverMeta: true, hideHeldGenres: true,
-    signSub: "CINEPHILE ARCHIVE · 60 AUTEUR MASTERPIECES",
-    note: "거장·고전·슬로우시네마 60편(완전 독립) · 34초 · 힌트 금지 · 1회 오답 퇴장 · 2.0배",
+    hideHoverMeta: true, hideHeldGenres: true, hideHeldAll: false,
+    tiers: [2, 3], vipChance: 0.25, doubleChance: 0.25,
+    signSub: "STAGE 5 · AUTEUR MASTERPIECES (60 CLASSICS)",
+    note: "거장·고전·슬로우 60편 교체 · 손님 8명 · 30초 · 힌트 금지 · 1회 오답 즉시 퇴장 · 평점 ★3.5+ 클리어",
   },
-};
+  {
+    stage: 6, key: "s6", catalogKey: "cinephile",
+    label: "6단계 · 마스터 큐레이터", shortLabel: "6단계", badgeCls: "cinephile",
+    mult: 3.0, dailyTarget: 10, patience: 26, minRating: 3.8,
+    hintAllowed: false, hintCost: 0, maxMistakes: 1, wrongTimePenalty: 0,
+    hideHoverMeta: true, hideHeldGenres: true, hideHeldAll: true,
+    tiers: [3], vipChance: 0.42, doubleChance: 0.35,
+    signSub: "STAGE 6 · MASTER CURATOR FINAL TRIAL",
+    note: "거장 60편 · 손님 10명 · 26초 · 힌트 금지 · 단판 승부 · 감독/연도/장르 전부 숨김 · 평점 ★3.8+ 클리어",
+  },
+];
+
+const DIFFICULTIES = {};
+STAGES.forEach(s => { DIFFICULTIES[s.key] = s; });
+const LEGACY_DIFF_TO_STAGE = { normal: "s1", hard: "s3", cinephile: "s5" };
+const STAGE_UNLOCK_LS = "shop3d_max_stage_v1";
 
 const PERSONAS = [
   { name: "지민", role: "영화과 학생", coat: 0x3b4d63, hair: 0x1a1512, skin: 0xe6be9e, badge: "#3b82f6" },
@@ -404,7 +539,14 @@ class BlurayShop3D {
     const qs = new URLSearchParams(window.location.search);
     const qDiff = qs.get("diff");
     const qMode = qs.get("mode") === "endless" ? "endless" : "daily";
-    this.diffKey = DIFFICULTIES[qDiff] ? qDiff : "normal";
+    this.maxUnlockedStage = 1;
+    try {
+      const savedMax = parseInt(localStorage.getItem(STAGE_UNLOCK_LS) || "1", 10);
+      if (savedMax >= 1 && savedMax <= STAGES.length) this.maxUnlockedStage = savedMax;
+    } catch (_) {}
+    const mapped = LEGACY_DIFF_TO_STAGE[qDiff] || qDiff;
+    const initKey = DIFFICULTIES[mapped] ? mapped : ("s" + Math.min(this.maxUnlockedStage, STAGES.length));
+    this.diffKey = initKey;
     this.diff = DIFFICULTIES[this.diffKey];
     this.builtDiffKey = null;
     this.loadGen = 0;
@@ -801,7 +943,17 @@ class BlurayShop3D {
   }
 
   _rebuildShelvesForDifficulty(diffKey) {
-    const dk = CATALOGS[diffKey] ? diffKey : "normal";
+    const diffMeta = DIFFICULTIES[diffKey] || STAGES[0];
+    const dk = CATALOGS[diffMeta.catalogKey] ? diffMeta.catalogKey : "normal";
+
+    if (this.mainSignMesh && this.mainSignMesh.material) {
+      if (this.mainSignMesh.material.map) this.mainSignMesh.material.map.dispose();
+      this.mainSignMesh.material.map = makeSignTex("FILM ARCHIVE · BLU-RAY", diffMeta.signSub, {
+        w: 1024, h: 192, bg: "#10131c", border: "#d4a957", fg: "#f7e8c6", subFg: "#7eb4ff", titleSize: 54, subSize: 22,
+      });
+      this.mainSignMesh.material.needsUpdate = true;
+    }
+
     if (this.builtDiffKey === dk && this.shelfRoot) return;
     this._disposeShelves();
     this.builtDiffKey = dk;
@@ -809,14 +961,6 @@ class BlurayShop3D {
     const shelfDefs = AISLE_META[dk] || AISLE_META.normal;
     const activeCatalog = CATALOGS[dk] || CATALOGS.normal;
     const A = this._shelfAssets;
-
-    if (this.mainSignMesh && this.mainSignMesh.material) {
-      if (this.mainSignMesh.material.map) this.mainSignMesh.material.map.dispose();
-      this.mainSignMesh.material.map = makeSignTex("FILM ARCHIVE · BLU-RAY", DIFFICULTIES[dk].signSub, {
-        w: 1024, h: 192, bg: "#10131c", border: "#d4a957", fg: "#f7e8c6", subFg: "#7eb4ff", titleSize: 54, subSize: 22,
-      });
-      this.mainSignMesh.material.needsUpdate = true;
-    }
 
     shelfDefs.forEach((def) => {
       const btn = document.querySelector(`.warp-btn[data-warp="${def.key}"]`);
@@ -1171,12 +1315,31 @@ class BlurayShop3D {
     }
 
     // 현재 난이도 전용 60편 진열대에 딱 맞는 요청 풀에서 출제
-    const reqList = REQUESTS_BY_DIFF[this.diffKey] || REQUESTS_BY_DIFF.normal;
-    const eligible = reqList.map((r, i) => ({ r, i }));
+    const catKey = this.diff.catalogKey || "normal";
+    const reqList = REQUESTS_BY_DIFF[catKey] || REQUESTS_BY_DIFF.normal;
+    const allowedTiers = this.diff.tiers || [1, 2, 3];
+    const wantDouble = (this.diff.doubleChance || 0) > 0 && Math.random() < this.diff.doubleChance;
+
+    let eligible = reqList
+      .map((r, i) => ({ r, i }))
+      .filter(x => allowedTiers.includes(x.r.tier || 1) && (wantDouble ? (x.r.count === 2) : (x.r.count !== 2)));
+    if (!eligible.length) {
+      eligible = reqList.map((r, i) => ({ r, i })).filter(x => allowedTiers.includes(x.r.tier || 1));
+    }
+    if (!eligible.length) eligible = reqList.map((r, i) => ({ r, i }));
+
     let pool = eligible.filter(x => !this.usedReqIdx.has(x.i));
     if (!pool.length) { this.usedReqIdx.clear(); pool = eligible; }
     const pick = pool[Math.floor(Math.random() * pool.length)];
     this.usedReqIdx.add(pick.i);
+
+    const isVip = !!(this.diff.vipChance && Math.random() < this.diff.vipChance);
+    const needCount = pick.r.count || 1;
+    let basePat = this.diff.patience * (needCount > 1 ? 1.38 : 1.0) * (isVip ? 0.78 : 1.0);
+    if (this.mode === "endless" && this.served > 0) {
+      basePat = Math.max(18, basePat * Math.pow(0.97, Math.min(18, this.served)));
+    }
+    basePat = Math.round(basePat);
 
     const persona = PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
     const rig = this._buildCustomerMesh(persona);
@@ -1188,12 +1351,15 @@ class BlurayShop3D {
       ...rig,
       persona,
       req: pick.r,
+      isVip,
+      needCount,
+      pickedFilms: [],
       state: "entering",
       animT: 0,
       reactT: 0,
       reactType: "",
-      patience: this.diff.patience,
-      maxPatience: this.diff.patience,
+      patience: basePat,
+      maxPatience: basePat,
       mistakes: 0,
       hintUsed: false,
       chimePlayed: false,
@@ -1244,7 +1410,7 @@ class BlurayShop3D {
       }
 
       // 일일 모드 또는 어려움/시네필 난이도에서는 인내심 타이머 작동
-      const timed = (this.mode === "daily") || (this.diffKey !== "normal");
+      const timed = true;
       if (timed) {
         c.patience = Math.max(0, c.patience - dt);
         const pct = (c.patience / c.maxPatience) * 100;
@@ -1314,9 +1480,12 @@ class BlurayShop3D {
     const f = rec.film;
     document.getElementById("heldPoster").src = rec.posterDataUrl || rec.posterUrl;
     document.getElementById("heldTitle").textContent = f.ko;
-    if (this.diff.hideHeldGenres) {
+    if (this.diff.hideHeldAll) {
+      document.getElementById("heldSub").textContent = f.en || "";
+      document.getElementById("heldChips").innerHTML = `<span class="held-chip">마스터 모드 · 모든 메타 숨김</span>`;
+    } else if (this.diff.hideHeldGenres) {
       document.getElementById("heldSub").textContent = `${f.en} · ${f.year}`;
-      document.getElementById("heldChips").innerHTML = `<span class="held-chip">시네필 모드 · 단서 숨김</span>`;
+      document.getElementById("heldChips").innerHTML = `<span class="held-chip">${this.diff.shortLabel} · 장르/감독 숨김</span>`;
     } else {
       document.getElementById("heldSub").textContent = `${f.dir} · ${f.year} · ${f.country}`;
       document.getElementById("heldChips").innerHTML = f.genres.map(g => `<span class="held-chip">${g}</span>`).join("");
@@ -1345,21 +1514,44 @@ class BlurayShop3D {
     const req = this.customer.req;
     this.attempts++;
 
-    if (req.test(film)) {
+    const pickedSoFar = this.customer.pickedFilms || [];
+    const alreadyPicked = pickedSoFar.some(p => p.id === film.id);
+    if (alreadyPicked) {
+      this.audio.wrong();
+      this._showToast(`《${film.ko}》는 이미 세트에 담았어요!`, "서로 다른 2편을 골라주세요.", "bad");
+      return;
+    }
+
+    if (req.test(film, pickedSoFar)) {
+      pickedSoFar.push(film);
+      this.customer.pickedFilms = pickedSoFar;
+      const needN = this.customer.needCount || 1;
+      if (pickedSoFar.length < needN) {
+        this.audio.pickCase();
+        this.heldCase = null;
+        document.getElementById("heldPanel").classList.remove("show");
+        this._updateOrderQuoteText();
+        this._showToast(`세트 ${pickedSoFar.length}/${needN} 확보! 《${film.ko}》`, `나머지 ${needN - pickedSoFar.length}편을 마저 찾아 건네주세요!`, "ok");
+        return;
+      }
+
       this.correct++;
       this.served++;
       this.streak++;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
-      const base = Math.round(req.reward * this.diff.mult);
-      const bonus = this.streak >= 2 ? Math.round((this.streak - 1) * 3000 * this.diff.mult) : 0;
+      const vipMult = this.customer.isVip ? 1.8 : 1.0;
+      const base = Math.round(req.reward * this.diff.mult * vipMult);
+      const bonus = this.streak >= 2 ? Math.round((this.streak - 1) * 3500 * this.diff.mult) : 0;
       const earned = base + bonus;
       this.money += earned;
-      this.rating = Math.min(5.0, +(this.rating + 0.1).toFixed(1));
+      this.rating = Math.min(5.0, +(this.rating + (this.customer.isVip ? 0.2 : 0.1)).toFixed(1));
       this.audio.success();
       this._updateStatsHUD();
 
-      const bonusTxt = bonus > 0 ? ` (연속 콤보 +₩${bonus.toLocaleString()})` : "";
-      this._showToast(`완벽한 추천! 《${film.ko}》 판매 +₩${earned.toLocaleString()}`, `${this.customer.persona.name} 손님이 매우 만족하며 돌아갑니다${bonusTxt}`, "ok");
+      const vipTxt = this.customer.isVip ? " · VIP 1.8×" : "";
+      const bonusTxt = bonus > 0 ? ` · 콤보 +₩${bonus.toLocaleString()}` : "";
+      const soldNames = pickedSoFar.map(x => `《${x.ko}》`).join(" + ");
+      this._showToast(`완벽한 추천! ${soldNames} +₩${earned.toLocaleString()}`, `${this.customer.persona.name} 손님이 매우 만족하며 돌아갑니다${vipTxt}${bonusTxt}`, "ok");
 
       this.heldCase = null;
       document.getElementById("heldPanel").classList.remove("show");
@@ -1368,7 +1560,8 @@ class BlurayShop3D {
     } else {
       this.streak = 0;
       this.customer.mistakes++;
-      this.rating = Math.max(1.0, +(this.rating - (this.diffKey === "cinephile" ? 0.5 : 0.3)).toFixed(1));
+      const ratDrop = this.diff.stage >= 5 ? 0.55 : (this.diff.stage >= 3 ? 0.4 : 0.3);
+      this.rating = Math.max(1.0, +(this.rating - ratDrop).toFixed(1));
       if (this.diff.wrongTimePenalty > 0) {
         this.customer.patience = Math.max(1, this.customer.patience - this.diff.wrongTimePenalty);
       }
@@ -1397,22 +1590,33 @@ class BlurayShop3D {
   // ═════════════════════════════════════════════════════════════════════════
   // 9. 난이도 · 전체화면 · 시점 워프 · UI 바인딩
   // ═════════════════════════════════════════════════════════════════════════
+  _paintStageCards() {
+    document.querySelectorAll(".diff-card").forEach(b => {
+      const k = b.dataset.diff;
+      const st = DIFFICULTIES[k];
+      if (!st) return;
+      const locked = st.stage > this.maxUnlockedStage;
+      b.disabled = locked;
+      b.classList.toggle("locked", locked);
+      b.setAttribute("aria-pressed", String(k === this.diffKey));
+    });
+  }
+
   _selectDifficulty(key) {
     if (!DIFFICULTIES[key]) return;
+    if (DIFFICULTIES[key].stage > this.maxUnlockedStage) return;
     this.diffKey = key;
     this.diff = DIFFICULTIES[key];
-    document.querySelectorAll(".diff-card").forEach(b => {
-      b.setAttribute("aria-pressed", String(b.dataset.diff === key));
-    });
+    this._paintStageCards();
     const noteEl = document.getElementById("diffNote");
     if (noteEl) noteEl.textContent = this.diff.note;
     const startBtn = document.getElementById("btnStartDaily");
-    if (startBtn) startBtn.textContent = `일일 영업 시작 (${this.diff.label} · 손님 ${this.diff.dailyTarget}명)`;
+    if (startBtn) startBtn.textContent = `${this.diff.label} 시작 (손님 ${this.diff.dailyTarget}명)`;
 
     const chip = document.getElementById("diffChip");
     if (chip) {
-      chip.className = "diff-chip " + key;
-      chip.textContent = `${this.diff.label} · ${this.diff.mult.toFixed(1)}×`;
+      chip.className = "diff-chip " + (this.diff.badgeCls || "normal");
+      chip.textContent = `${this.diff.shortLabel} · ${this.diff.mult.toFixed(1)}×`;
     }
     this._rebuildShelvesForDifficulty(key);
   }
@@ -1506,13 +1710,22 @@ class BlurayShop3D {
     el.classList.toggle("warn", rem <= 1);
   }
 
+  _updateOrderQuoteText() {
+    const c = this.customer;
+    if (!c) return;
+    const need = c.needCount || 1;
+    const got = (c.pickedFilms || []).length;
+    const prog = need > 1 ? ` [${got}/${need}편 확보]` : "";
+    document.getElementById("orderQuote").textContent = `“${c.req.quote}”${prog}`;
+  }
+
   _showCustomerOrder(c) {
     const ava = document.getElementById("custAva");
     ava.textContent = c.persona.name.slice(0, 1);
     ava.style.background = c.persona.badge;
-    document.getElementById("custName").textContent = c.persona.name + " 손님";
-    document.getElementById("custRole").textContent = c.persona.role;
-    document.getElementById("orderQuote").textContent = `“${c.req.quote}”`;
+    document.getElementById("custName").textContent = (c.isVip ? "⚡ VIP " : "") + c.persona.name + " 손님";
+    document.getElementById("custRole").textContent = c.isVip ? `${c.persona.role} · 성급함 (보상 1.8×)` : c.persona.role;
+    this._updateOrderQuoteText();
     const hintEl = document.getElementById("orderHint");
     hintEl.textContent = "💡 " + c.req.hint;
     hintEl.classList.remove("show");
@@ -1527,7 +1740,7 @@ class BlurayShop3D {
     const pf = document.getElementById("patFill");
     pf.style.width = "100%";
     pf.classList.remove("low");
-    const timed = (this.mode === "daily") || (this.diffKey !== "normal");
+    const timed = true;
     pf.parentElement.style.display = timed ? "block" : "none";
     this._setOrderVisible(true);
   }
@@ -1607,14 +1820,37 @@ class BlurayShop3D {
     this._exitFpsLook();
     this._setOrderVisible(false);
     const acc = this.attempts ? Math.round((this.correct / this.attempts) * 100) : 100;
-    document.getElementById("modalTitle").textContent = `오늘 영업 마감! (${this.diff.label})`;
-    document.getElementById("modalDesc").textContent = `손님 ${this.served}명의 블루레이 추천을 마쳤습니다. 가게 평점 ★ ${this.rating.toFixed(1)}을 기록했어요.`;
+    const reqRat = this.diff.minRating || 3.0;
+    const passed = this.rating >= reqRat;
+    const nextStageObj = STAGES[this.diff.stage] || null;
+
+    if (passed && nextStageObj && nextStageObj.stage > this.maxUnlockedStage) {
+      this.maxUnlockedStage = nextStageObj.stage;
+      try { localStorage.setItem(STAGE_UNLOCK_LS, String(this.maxUnlockedStage)); } catch (_) {}
+    }
+
+    if (passed && nextStageObj) {
+      document.getElementById("modalTitle").textContent = `${this.diff.shortLabel} 클리어!`;
+      document.getElementById("modalDesc").textContent = `평점 ★${this.rating.toFixed(1)} (기준 ★${reqRat.toFixed(1)}) 달성! ${nextStageObj.label}이(가) 해금되었습니다.`;
+      this._selectDifficulty(nextStageObj.key);
+      document.getElementById("btnStartDaily").textContent = `다음 단계 도전 (${nextStageObj.label} →)`;
+    } else if (passed && !nextStageObj) {
+      document.getElementById("modalTitle").textContent = `전 6단계 마스터 달성!`;
+      document.getElementById("modalDesc").textContent = `최종 6단계까지 평점 ★${this.rating.toFixed(1)}로 완주했습니다. 진정한 블루레이 큐레이터입니다!`;
+      this._paintStageCards();
+      document.getElementById("btnStartDaily").textContent = `6단계 다시 도전 (손님 ${this.diff.dailyTarget}명)`;
+    } else {
+      document.getElementById("modalTitle").textContent = `${this.diff.shortLabel} 승급 실패 (평점 미달)`;
+      document.getElementById("modalDesc").textContent = `가게 평점 ★${this.rating.toFixed(1)} — 다음 단계로 넘어가려면 평점 ★${reqRat.toFixed(1)} 이상을 유지해야 합니다.`;
+      this._paintStageCards();
+      document.getElementById("btnStartDaily").textContent = `${this.diff.shortLabel} 다시 도전`;
+    }
+
     document.getElementById("msMoney").textContent = "₩" + this.money.toLocaleString();
     document.getElementById("msAcc").textContent = acc + "%";
     document.getElementById("msStreak").textContent = this.bestStreak + "연속";
     document.getElementById("modalStats").style.display = "grid";
-    document.getElementById("btnStartDaily").textContent = `새 영업 시작 (${this.diff.label} · ${this.diff.dailyTarget}명)`;
-    document.getElementById("btnStartEndless").textContent = "무한 영업 모드로 계속";
+    document.getElementById("btnStartEndless").textContent = `무한 타임어택 (${this.diff.shortLabel} 카탈로그)`;
     document.getElementById("modalBg").classList.remove("hidden");
     document.body.classList.add("modal-open");
   }

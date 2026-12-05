@@ -235,12 +235,14 @@
   .diff-card:hover{border-color:var(--edge-hi);background:rgba(255,255,255,.06)}
   .diff-card b{display:block;font-size:14px;font-weight:800;margin-bottom:3px}
   .diff-card span{display:block;font-size:11px;color:var(--mut);line-height:1.35}
-  .diff-card[aria-pressed="true"][data-diff="normal"]{border-color:#60a5fa;background:rgba(58,130,246,.16)}
-  .diff-card[aria-pressed="true"][data-diff="normal"] b{color:#93c5fd}
-  .diff-card[aria-pressed="true"][data-diff="hard"]{border-color:#f0be62;background:rgba(240,190,98,.16)}
-  .diff-card[aria-pressed="true"][data-diff="hard"] b{color:#fcd37a}
-  .diff-card[aria-pressed="true"][data-diff="cinephile"]{border-color:#eb6f67;background:rgba(235,111,103,.18)}
-  .diff-card[aria-pressed="true"][data-diff="cinephile"] b{color:#ffb3ad}
+  .diff-card.locked{opacity:.42;cursor:not-allowed;filter:grayscale(.5)}
+  .diff-card.locked:hover{border-color:var(--edge);background:rgba(255,255,255,.035)}
+  .diff-card[aria-pressed="true"][data-tier="normal"]{border-color:#60a5fa;background:rgba(58,130,246,.16)}
+  .diff-card[aria-pressed="true"][data-tier="normal"] b{color:#93c5fd}
+  .diff-card[aria-pressed="true"][data-tier="hard"]{border-color:#f0be62;background:rgba(240,190,98,.16)}
+  .diff-card[aria-pressed="true"][data-tier="hard"] b{color:#fcd37a}
+  .diff-card[aria-pressed="true"][data-tier="cinephile"]{border-color:#eb6f67;background:rgba(235,111,103,.18)}
+  .diff-card[aria-pressed="true"][data-tier="cinephile"] b{color:#ffb3ad}
   .diff-note{font-size:12px;color:#c9cad6;background:rgba(255,255,255,.04);border:1px solid var(--edge);
     border-radius:10px;padding:8px 11px;margin-bottom:16px;line-height:1.5;text-align:left}
 
@@ -390,26 +392,38 @@
   <div class="modal" id="modalBox">
     <div class="modal-kicker">FILM ARCHIVE · 3D BLU-RAY BOUTIQUE</div>
     <h1 id="modalTitle">블루레이 가게 오픈</h1>
-    <p id="modalDesc">난이도마다 완전히 다른 60편(총 180편)의 블루레이가 진열됩니다. 손님 요청에 맞는 작품을 찾아 건네주세요.</p>
+    <p id="modalDesc">1단계부터 6단계까지 올라갈수록 시간은 짧아지고, 2편 세트·VIP 러시·장면 블라인드 추리가 등장합니다. 기준 평점을 넘겨 다음 단계를 해금하세요.</p>
     <div class="modal-grid" id="modalStats" style="display:none">
       <div class="mstat"><b id="msMoney">₩0</b><span>오늘 매출</span></div>
       <div class="mstat"><b id="msAcc">100%</b><span>추천 정확도</span></div>
       <div class="mstat"><b id="msStreak">0</b><span>최고 연속</span></div>
     </div>
 
-    <div class="diff-lbl">난이도 선택</div>
-    <div class="diff-grid" id="diffGrid" role="group" aria-label="난이도 선택">
-      <button type="button" class="diff-card" data-diff="normal" aria-pressed="true">
-        <b>보통</b>
-        <span>75초 · 무료 힌트<br>보상 1.0×</span>
+    <div class="diff-lbl">단계 선택 (클리어 시 다음 단계 해금)</div>
+    <div class="diff-grid" id="diffGrid" role="group" aria-label="단계 선택">
+      <button type="button" class="diff-card" data-diff="s1" data-tier="normal" aria-pressed="true">
+        <b>1단계 · 오픈</b>
+        <span>48초 · 5명<br>기회 3회</span>
       </button>
-      <button type="button" class="diff-card" data-diff="hard" aria-pressed="false">
-        <b>어려움</b>
-        <span>48초 · 힌트 유료<br>2회 오답 퇴장 · 1.4×</span>
+      <button type="button" class="diff-card" data-diff="s2" data-tier="normal" aria-pressed="false">
+        <b>2단계 · 단골</b>
+        <span>40초 · 6명<br>2편 세트 등장</span>
       </button>
-      <button type="button" class="diff-card" data-diff="cinephile" aria-pressed="false">
-        <b>시네필</b>
-        <span>34초 · 힌트 없음<br>1회 오답 퇴장 · 2.0×</span>
+      <button type="button" class="diff-card" data-diff="s3" data-tier="hard" aria-pressed="false">
+        <b>3단계 · 비평관</b>
+        <span>38초 · 7명<br>신규 60편</span>
+      </button>
+      <button type="button" class="diff-card" data-diff="s4" data-tier="hard" aria-pressed="false">
+        <b>4단계 · 러시</b>
+        <span>32초 · 8명<br>VIP · 블라인드</span>
+      </button>
+      <button type="button" class="diff-card" data-diff="s5" data-tier="cinephile" aria-pressed="false">
+        <b>5단계 · 시네필</b>
+        <span>30초 · 8명<br>거장 60편 · 단판</span>
+      </button>
+      <button type="button" class="diff-card" data-diff="s6" data-tier="cinephile" aria-pressed="false">
+        <b>6단계 · 마스터</b>
+        <span>26초 · 10명<br>전 메타 숨김</span>
       </button>
     </div>
     <div class="diff-note" id="diffNote"></div>
@@ -421,7 +435,7 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/shop3d.js?v=130"></script>
+<script type="module" src="/watchroom/shop3d.js?v=168"></script>
 <script>
 (function () {
   var bar = document.querySelector(".topbar");
