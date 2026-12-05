@@ -471,9 +471,13 @@ def _trigger_screening_start(room, now=None):
         _broadcast(room, "lounge_music", {"music": None, "by": "system", "t": now})
 
     # 2) 라운지 대기 인원 및 서 있는 관객을 상영관 명당 좌석부터 자동 착석
-    taken = {m.seat for m in room.members.values() if 0 <= m.seat < THEATER_SEAT_COUNT}
-    free = [s for s in range(THEATER_SEAT_COUNT) if s not in taken]
-    free.sort(key=lambda s: (abs((s // SEAT_COLS) - 7), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
+    is_vip = (room.theme == "chanel")
+    cap = 30 if is_vip else THEATER_SEAT_COUNT
+    cols = 6 if is_vip else SEAT_COLS
+    mid_r = 2 if is_vip else 7
+    taken = {m.seat for m in room.members.values() if 0 <= m.seat < cap}
+    free = [s for s in range(cap) if s not in taken]
+    free.sort(key=lambda s: (abs((s // cols) - mid_r), abs((s % cols) - (cols - 1) / 2.0)))
     for mem in room.members.values():
         if mem.zone == "lounge" or mem.seat < 0 or mem.seat >= THEATER_SEAT_COUNT:
             if free:
@@ -2461,9 +2465,13 @@ def _a_seatall(room, m, b):
     if bad:
         return bad
     taken = set(room.seat_map())
-    free = [s for s in range(THEATER_SEAT_COUNT) if s not in taken]
-    # IMAX 명당 구역(13열 중앙 부근)부터 먼저 채우도록 정렬
-    free.sort(key=lambda s: (abs((s // SEAT_COLS) - 7), abs((s % SEAT_COLS) - (SEAT_COLS - 1) / 2.0)))
+    is_vip = (room.theme == "chanel")
+    cap = 30 if is_vip else THEATER_SEAT_COUNT
+    cols = 6 if is_vip else SEAT_COLS
+    mid_r = 2 if is_vip else 7
+    free = [s for s in range(cap) if s not in taken]
+    # 명당 구역(중앙 열·중앙 좌석)부터 먼저 채우도록 정렬
+    free.sort(key=lambda s: (abs((s // cols) - mid_r), abs((s % cols) - (cols - 1) / 2.0)))
     for mem in room.members.values():
         if mem.seat < 0 and free:
             mem.seat = free.pop(0)

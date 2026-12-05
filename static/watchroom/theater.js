@@ -43,13 +43,13 @@ export const THEMES = {
     hemiSky: 0xc8d2f2, hemiGround: 0x321418,
   },
   chanel: {
-    name: "샤넬 시네마",
+    name: "샤넬 프라이빗 VIP",
     swatch: "#8f131b",
     chanel: true,
-    wall: 0x16171a, wallAlt: 0x101114, carpet: 0x761018, carpetAcc: 0x991822,
-    seat: 0xd8c2c5, hover: 0xd94854, accent: 0xe6c486, ceiling: 0x141518,
-    curtain: 0x5c0c14, stage: 0x7c121a, sconce: 0xffe0aa, light: 0xffcf8a,
-    hemiSky: 0xdfd8cf, hemiGround: 0x3b0c12,
+    wall: 0x12141c, wallAlt: 0x0c0e14, carpet: 0x6c0e14, carpetAcc: 0x8f141c,
+    seat: 0x8c7a6b, hover: 0xd9a86c, accent: 0xebd09a, ceiling: 0x060609,
+    curtain: 0x4a0b10, stage: 0x640d13, sconce: 0xffe1b0, light: 0xffd092,
+    hemiSky: 0xd8dce8, hemiGround: 0x360c10,
   },
   imax: {
     name: "IMAX GT관 (1.43:1)",
@@ -179,28 +179,29 @@ export const AVATAR_COLORS = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a5
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
 
-/* ── 스타벅스 스타일 카페 좌석 배치 (총 24석: 커뮤니티 원목 테이블 8석 + 라운지 테이블 4개 × 4석) ── */
-const COMMUNAL_TABLE = { x: 0.0, z: 37.2, w: 7.4, d: 1.55 };
-const COMMUNAL_XS = [-2.55, -0.85, 0.85, 2.55];
+/* ── 파리지앵 와인·재즈 라운지 좌석 배치 (총 24석: 우측 뱅켓 비스트로 6석 + 중앙 테이블 2석 + 원형 비스트로 16석) ── */
+const COMMUNAL_TABLE = { x: -1.6, z: 37.2, w: 6.2, d: 1.45 };
+const COMMUNAL_XS = [-2.2, -0.75, 0.75, 2.2];
+const BANQUETTE_ZS = [33.4, 36.2, 39.0, 41.8, 44.6, 47.4];
 const CAFE_TABLES = [
-  { x: 12.8, z: 36.6, style: "leather" },
-  { x: 12.8, z: 45.2, style: "leather" },
-  { x: -5.2, z: 45.8, style: "sage" },
-  { x:  4.6, z: 45.8, style: "sage" },
+  { x:  7.8, z: 36.4, style: "bistro" },
+  { x:  7.8, z: 44.6, style: "bistro" },
+  { x: -5.4, z: 45.4, style: "bistro" },
+  { x:  1.4, z: 45.4, style: "bistro" },
 ];
 const CAFE_CHAIR_ANGLES = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
-const CAFE_CHAIR_RADIUS = 1.42;
+const CAFE_CHAIR_RADIUS = 1.24;
 const CAFE_PILLARS = [
-  { x: -6.8, z: 34.4 },
-  { x:  6.8, z: 34.4 },
-  { x: -6.8, z: 41.6 },
-  { x:  6.8, z: 41.6 },
+  { x: -8.6, z: 34.4 },
+  { x:  4.2, z: 34.4 },
+  { x: -8.6, z: 42.2 },
+  { x:  4.2, z: 42.2 },
 ];
 
-/* ── 상영관별 고유 좌석 배치 스펙 (모두 16열×18석=288석 유지, 16열은 라운지 바닥 10.20m 와 수평 연결) ── */
+/* ── 상영관별 고유 좌석 배치 스펙 (샤넬은 프라이빗 VIP 5열×6석=30석, 일반관은 16열×18석=288석) ── */
 const SEAT_LAYOUTS = {
   classic:  { label: "4-10-4 대극장 2통로",     blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
-  chanel:   { label: "2-14-2 꾸뛰르 와이드",     blocks: [2, 14, 2],    pitch: 1.46, aisle: 3.10, rowPitch: 2.22, tier: 0.66, curve: 0.000, z15: 23.3 },
+  chanel:   { label: "2-2-2 VIP 프라이빗 30석",  blocks: [2, 2, 2],     pitch: 1.78, aisle: 4.10, rowPitch: 4.50, tier: 1.05, curve: 0.000, z15: 23.2, vip: true, rows: 5, cols: 6 },
   imax:     { label: "0-18-0 IMAX 급경사 무통로", blocks: [18],          pitch: 1.44, aisle: 0.00, rowPitch: 1.92, tier: 0.78, curve: 0.000, z15: 25.4 },
   sphere:   { label: "6-6-6 원형 돔 급경사 아레나", blocks: [6, 6, 6],   pitch: 1.40, aisle: 2.35, rowPitch: 1.62, tier: 0.84, curve: 0.022, z15: 25.4, sphere: true },
   noir:     { label: "9-0-9 중앙 대통로",        blocks: [9, 9],        pitch: 1.42, aisle: 3.00, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
@@ -238,22 +239,24 @@ function computeColumnXs(spec) {
 }
 
 function rowBaseY(spec, row) {
-  return LOUNGE_FLOOR_Y - (SEAT_ROWS - 1 - row) * spec.tier;
+  const rc = spec.rows || SEAT_ROWS;
+  return LOUNGE_FLOOR_Y - (rc - 1 - row) * spec.tier;
 }
 function rowBaseZ(spec, row) {
-  return spec.z15 - (SEAT_ROWS - 1 - row) * spec.rowPitch;
+  const rc = spec.rows || SEAT_ROWS;
+  return spec.z15 - (rc - 1 - row) * spec.rowPitch;
 }
 
 function buildSeatPoseForTheme(id, themeKey) {
   if (id >= THEATER_SEAT_COUNT) {
     const lid = id - THEATER_SEAT_COUNT;
+    if (lid < 6) {
+      const bz = BANQUETTE_ZS[lid];
+      return { x: 15.85, y: LOUNGE_FLOOR_Y, z: bz, row: 0, col: lid, yaw: -Math.PI / 2, zone: "lounge", chairKind: "bentwood" };
+    }
     if (lid < 8) {
-      const side = lid < 4 ? -1 : 1;
-      const col = lid % 4;
-      const cx = COMMUNAL_TABLE.x + COMMUNAL_XS[col];
-      const cz = COMMUNAL_TABLE.z + side * 1.22;
-      const yaw = side < 0 ? Math.PI : 0;
-      return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: 0, col: lid, yaw, zone: "lounge", chairKind: "wood" };
+      const side = lid === 6 ? -1 : 1;
+      return { x: COMMUNAL_TABLE.x + side * 1.45, y: LOUNGE_FLOOR_Y, z: COMMUNAL_TABLE.z + 1.18, row: 0, col: lid, yaw: 0, zone: "lounge", chairKind: "bentwood" };
     }
     const rid = lid - 8;
     const ti = Math.floor(rid / 4);
@@ -263,18 +266,23 @@ function buildSeatPoseForTheme(id, themeKey) {
     const cx = tb.x + Math.cos(ang) * CAFE_CHAIR_RADIUS;
     const cz = tb.z + Math.sin(ang) * CAFE_CHAIR_RADIUS;
     const yaw = Math.atan2(-(tb.x - cx), -(tb.z - cz));
-    return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: ti + 1, col: ci, yaw, zone: "lounge", chairKind: tb.style };
+    return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: ti + 1, col: ci, yaw, zone: "lounge", chairKind: "bentwood" };
   }
   const spec = SEAT_LAYOUTS[themeKey] || SEAT_LAYOUTS.classic;
   const colInfo = spec._colInfo || (spec._colInfo = computeColumnXs(spec));
-  const row = Math.floor(id / SEAT_COLS), col = id % SEAT_COLS;
+  const rc = spec.rows || SEAT_ROWS;
+  const cc = spec.cols || SEAT_COLS;
+  const activeCount = rc * cc;
+  if (id >= activeCount) {
+    return { x: 0, y: -999, z: 0, row: 0, col: 0, yaw: 0, zone: "theater", hidden: true };
+  }
+  const row = Math.floor(id / cc), col = id % cc;
   const x = colInfo.xs[col];
   const y = rowBaseY(spec, row);
-  // 곡선형 상영관(스피어·에메랄드·미드나잇)은 양 끝 좌석이 스크린 쪽으로 감싸듯 휘어지며 중앙을 향해 회전합니다.
   const zCurve = spec.curve ? -(x * x * spec.curve) : 0;
   const z = rowBaseZ(spec, row) + zCurve;
   const yaw = spec.curve ? clamp(-Math.atan(2 * spec.curve * x), -0.58, 0.58) : 0;
-  return { x, y, z, row, col, yaw, zone: "theater" };
+  return { x, y, z, row, col, yaw, zone: "theater", hidden: false };
 }
 
 const SEATS = Array.from({ length: SEAT_COUNT }, (_, i) => buildSeatPoseForTheme(i, "classic"));
@@ -295,11 +303,12 @@ export function seatPose(id) {
 export function groundY(z, x = 0) {
   if (z >= ROOM.zMax) return LOUNGE_FLOOR_Y;
   const spec = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
+  const rc = spec.rows || SEAT_ROWS;
   const z0 = rowBaseZ(spec, 0);
   const zAdj = spec.curve ? (z + x * x * spec.curve) : z;
   const rel = (zAdj - (z0 - spec.rowPitch / 2)) / spec.rowPitch;
   if (rel < 0) return rowBaseY(spec, 0);
-  const r = Math.min(SEAT_ROWS - 1, Math.floor(rel));
+  const r = Math.min(rc - 1, Math.floor(rel));
   return rowBaseY(spec, r);
 }
 
@@ -1937,7 +1946,9 @@ export class Theater {
     this.cssScene.add(this.cssObj);
   }
 
-  /* ── 실사풍 1024px PBR 재즈바 / 바이닐 라운지 (z = 29.3..54.0) ── */
+  /* ── 하이엔드 파리지앵 와인·재즈 비스트로 라운지 (z = 29.3..54.0) ──
+     · 4번 사진: 하이글로스 크림슨 래커 천장 · 크림 페인트 브릭 벽면 · 린넨 갓 브라스 벽등 · 가죽 뱅켓 · 벤우드 비스트로 체어 · 테라조 스톤 바닥
+     · 5번 사진: 매트 블랙 & 브러시드 골드 대각 다이아몬드 + 수직 와인 백바 · 네로 마르퀴나 대리석 바 카운터 · 행잉 와인글라스 ── */
   _buildCafeLounge() {
     const rootScene = this.scene;
     const scene = new THREE.Group();
@@ -1952,7 +1963,7 @@ export class Theater {
     const ceilY = fy + LOUNGE.h;
     const aniso = this.maxAniso;
     const L = "/watchroom/textures/lounge/";
-    const C = "/watchroom/textures/chanel/";
+    const bp = this._brushedPbr || {};
 
     const slab = (w, h, d, x, y, z, m) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -1961,45 +1972,93 @@ export class Theater {
       return b;
     };
 
-    // 1. 1024×1024 포토리얼 PBR 물리 재질 (헤리티지 벽돌 · 네로 마르퀴나 골드 대리석 · 훈제 월넛 · 퀄팅 가죽 + AO/Clearcoat/Sheen)
-    const bp = this._brushedPbr || {};
-    const brickMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(L + "brick_albedo.jpg", { repeat: [7, 2.6], color: true, aniso }),
-      normalMap: loadPbrTex(L + "brick_normal.jpg", { repeat: [7, 2.6], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.45, 1.45),
-      roughnessMap: loadPbrTex(L + "brick_rough.jpg", { repeat: [7, 2.6], color: false, aniso }),
-      aoMap: loadPbrTex(L + "brick_ao.jpg", { repeat: [7, 2.6], color: false, aniso }),
-      aoMapIntensity: 0.85,
-      roughness: 0.92, metalness: 0.02, envMapIntensity: 0.28,
+    // 1. 하이엔드 파리지앵 비스트로 & 와인바 PBR 재질
+    const crimsonLacquerCeilMat = new THREE.MeshPhysicalMaterial({
+      color: 0xa20f14,
+      roughness: 0.08, metalness: 0.06,
+      clearcoat: 1.0, clearcoatRoughness: 0.04,
+      envMapIntensity: 2.0,
+    });
+    const terrazzoTex = makeCanvasTex(512, (g, W, H) => {
+      g.fillStyle = "#8a786b";
+      g.fillRect(0, 0, W, H);
+      let s = 31337;
+      const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      g.strokeStyle = "rgba(42,32,26,0.28)";
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, W / 2 - 2, H / 2 - 2);
+      g.strokeRect(W / 2 + 1, 1, W / 2 - 2, H / 2 - 2);
+      g.strokeRect(1, H / 2 + 1, W / 2 - 2, H / 2 - 2);
+      g.strokeRect(W / 2 + 1, H / 2 + 1, W / 2 - 2, H / 2 - 2);
+      const chips = ["#b5a596", "#6b5a4e", "#cabdb0", "#4f3e34", "#9e8878", "#dfd5c9"];
+      for (let i = 0; i < 950; i++) {
+        g.fillStyle = chips[Math.floor(r() * chips.length)];
+        g.globalAlpha = 0.25 + r() * 0.45;
+        const cx = r() * W, cy = r() * H, rw = 2 + r() * 7, rh = 2 + r() * 6;
+        g.save(); g.translate(cx, cy); g.rotate(r() * Math.PI);
+        g.fillRect(-rw / 2, -rh / 2, rw, rh);
+        g.restore();
+      }
+      g.globalAlpha = 1;
+    }, { repeat: [12, 8], color: true, aniso });
+    const terrazzoMat = new THREE.MeshPhysicalMaterial({
+      map: terrazzoTex, roughness: 0.34, metalness: 0.04,
+      clearcoat: 0.32, clearcoatRoughness: 0.26, envMapIntensity: 0.85,
+    });
+
+    const creamBrickMat = new THREE.MeshStandardMaterial({
+      color: 0xd4c7b8,
+      map: loadPbrTex(L + "brick_albedo.jpg", { repeat: [8, 2.4], color: true, aniso }),
+      normalMap: loadPbrTex(L + "brick_normal.jpg", { repeat: [8, 2.4], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: loadPbrTex(L + "brick_rough.jpg", { repeat: [8, 2.4], color: false, aniso }),
+      aoMap: loadPbrTex(L + "brick_ao.jpg", { repeat: [8, 2.4], color: false, aniso }),
+      aoMapIntensity: 0.55,
+      roughness: 0.88, metalness: 0.02, envMapIntensity: 0.32,
+    });
+    const creamPlasterMat = new THREE.MeshStandardMaterial({
+      color: 0xc9bcab, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.30,
+    });
+    const matteObsidianMat = new THREE.MeshStandardMaterial({
+      color: 0x121316,
+      map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.22, 0.22),
+      roughnessMap: bp.roughnessMap || null,
+      roughness: 0.44, metalness: 0.18, envMapIntensity: 0.65,
     });
     const walnutMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [3, 2], color: true, aniso }),
-      normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [3, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.88, 0.88),
-      roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [3, 2], color: false, aniso }),
-      aoMap: loadPbrTex(L + "walnut_ao.jpg", { repeat: [3, 2], color: false, aniso }),
-      aoMapIntensity: 0.62,
-      roughness: 0.42, metalness: 0.06, envMapIntensity: 0.82,
+      color: 0xb68d6c,
+      map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [2, 2], color: true, aniso }),
+      normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [2, 2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [2, 2], color: false, aniso }),
+      roughness: 0.38, metalness: 0.05, envMapIntensity: 0.80,
     });
     const walnutDarkMat = new THREE.MeshStandardMaterial({
-      color: 0xbda898,
+      color: 0x6e4234,
       map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
       normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.8, 0.8),
-      roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      aoMap: loadPbrTex(L + "walnut_ao.jpg", { repeat: [1, 1], color: false, aniso }),
-      aoMapIntensity: 0.62,
-      roughness: 0.46, metalness: 0.06, envMapIntensity: 0.70,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughness: 0.34, metalness: 0.06, envMapIntensity: 0.78,
     });
-    const pillarWalnutMat = new THREE.MeshStandardMaterial({
-      color: 0xb69e8a,
-      map: loadPbrTex(L + "walnut_albedo.jpg", { repeat: [1, 3], color: true, aniso }),
-      normalMap: loadPbrTex(L + "walnut_normal.jpg", { repeat: [1, 3], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.82, 0.82),
-      roughnessMap: loadPbrTex(L + "walnut_rough.jpg", { repeat: [1, 3], color: false, aniso }),
-      aoMap: loadPbrTex(L + "walnut_ao.jpg", { repeat: [1, 3], color: false, aniso }),
-      aoMapIntensity: 0.62,
-      roughness: 0.44, metalness: 0.06, envMapIntensity: 0.72,
+    const mahoganyBentwoodMat = new THREE.MeshPhysicalMaterial({
+      color: 0x5c191f, roughness: 0.26, metalness: 0.04,
+      clearcoat: 0.65, clearcoatRoughness: 0.18, envMapIntensity: 0.95,
+    });
+    const saddleLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9c5a2b,
+      map: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_albedo.jpg", { repeat: [1.4, 1.4], color: true, aniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_normal.jpg", { repeat: [1.4, 1.4], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_rough.jpg", { repeat: [1.4, 1.4], color: false, aniso }),
+      roughness: 0.56, metalness: 0.03, clearcoat: 0.16, clearcoatRoughness: 0.38, envMapIntensity: 0.65,
+    });
+    const banquetteLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b1718,
+      map: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_albedo.jpg", { repeat: [6, 1.2], color: true, aniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_normal.jpg", { repeat: [6, 1.2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_rough.jpg", { repeat: [6, 1.2], color: false, aniso }),
+      roughness: 0.52, metalness: 0.04, clearcoat: 0.18, clearcoatRoughness: 0.34, envMapIntensity: 0.68,
     });
     const marbleMat = new THREE.MeshPhysicalMaterial({
       map: loadPbrTex(L + "marble_albedo.jpg", { repeat: [1.5, 4.5], color: true, aniso }),
@@ -2008,319 +2067,333 @@ export class Theater {
       roughnessMap: loadPbrTex(L + "marble_rough.jpg", { repeat: [1.5, 4.5], color: false, aniso }),
       aoMap: loadPbrTex(L + "marble_ao.jpg", { repeat: [1.5, 4.5], color: false, aniso }),
       aoMapIntensity: 0.45,
-      roughness: 0.20, metalness: 0.08, clearcoat: 0.90, clearcoatRoughness: 0.08, envMapIntensity: 1.35,
-    });
-    const blackLeatherMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(C + "quilted_black_albedo.jpg", { repeat: [8, 1.4], color: true, aniso }),
-      normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [8, 1.4], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.45, 1.45),
-      roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [8, 1.4], color: false, aniso }),
-      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [8, 1.4], color: false, aniso }),
-      aoMapIntensity: 0.82,
-      roughness: 0.44, metalness: 0.10, envMapIntensity: 0.95,
+      roughness: 0.16, metalness: 0.08, clearcoat: 0.95, clearcoatRoughness: 0.06, envMapIntensity: 1.45,
     });
     const blackIronMat = new THREE.MeshStandardMaterial({
-      color: 0x1c1e22, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: bp.roughnessMap || null, roughness: 0.40, metalness: 0.78, envMapIntensity: 0.92,
+      color: 0x18191d, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.3, 0.3),
+      roughnessMap: bp.roughnessMap || null, roughness: 0.38, metalness: 0.78, envMapIntensity: 0.88,
     });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce0e6, roughness: 0.14, metalness: 0.96, envMapIntensity: 1.45 });
     const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xc99c56, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: bp.roughnessMap || null, roughness: 0.24, metalness: 0.90, envMapIntensity: 1.35,
+      color: 0xd6ae68, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: bp.roughnessMap || null, roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
     });
-    const ceilDarkMat = new THREE.MeshStandardMaterial({
-      color: 0x181513,
-      map: loadPbrTex("/watchroom/textures/cinema/plaster_wall_albedo.jpg", { repeat: [8, 6], color: true, aniso }),
-      normalMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_normal.jpg", { repeat: [8, 6], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_rough.jpg", { repeat: [8, 6], color: false, aniso }),
-      aoMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_ao.jpg", { repeat: [8, 6], color: false, aniso }),
-      aoMapIntensity: 0.65,
-      roughness: 0.94, metalness: 0.03,
+    const linenShadeMat = new THREE.MeshStandardMaterial({
+      color: 0xfff0d4, emissive: new THREE.Color(0xffca7a), emissiveIntensity: 0.88,
+      roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide,
     });
-    const velvetStageMat = new THREE.MeshStandardMaterial({
-      color: 0x45151c,
-      map: loadPbrTex("/watchroom/textures/cinema/velvet_seat_albedo.jpg", { repeat: [4, 4], color: true, aniso }),
-      normalMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_normal.jpg", { repeat: [4, 4], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.0, 1.0),
-      roughnessMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_rough.jpg", { repeat: [4, 4], color: false, aniso }),
-      aoMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_ao.jpg", { repeat: [4, 4], color: false, aniso }),
-      aoMapIntensity: 0.72,
-      roughness: 0.88, metalness: 0.02, envMapIntensity: 0.30,
-    });
-    const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc070 });
-    const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd99e });
+    const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc878 });
+    const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4b2 });
     const warmHaloMat = new THREE.SpriteMaterial({
-      map: this.glowSpriteTex, color: 0xffb862, transparent: true, opacity: 0.36,
+      map: this.glowSpriteTex, color: 0xffbc68, transparent: true, opacity: 0.38,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const ceilReflMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: 0xff9a44, transparent: true, opacity: 0.26,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
 
-    // 2. 바닥 · 천장 · 벽체 (극장 카펫과 동일한 2.4m 월드 UV로 완벽히 이어짐)
-    const loungeFloor = new THREE.Mesh(makeWorldBoxGeo(lw, 0.35, ld, 2.4, 2.4), this.matCarpet);
+    // 2. 바닥(테라조 스톤) · 하이글로스 크림슨 래커 천장 · 소핏 & 벽체
+    const loungeFloor = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.35, ld), terrazzoMat);
     loungeFloor.position.set(0, fy - 0.175, midZ);
+    loungeFloor.receiveShadow = true;
     scene.add(loungeFloor);
-    slab(lw + 1.0, 0.4, ld + 1.2, 0, ceilY + 0.2, midZ, ceilDarkMat);
+    slab(lw, 0.015, 0.09, 0, fy + 0.008, zStart + 0.04, brassMat);
 
-    // 왼쪽 벽 · 뒤쪽 벽: 실사 다크 헤리티지 벽돌 + 하단 훈제 월넛 웨인스코팅 + 황동 몰딩
-    slab(0.5, LOUNGE.h, ld + 0.8, LOUNGE.xMin - 0.25, fy + LOUNGE.h / 2, midZ, brickMat);
-    slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, zEnd + 0.25, brickMat);
-    slab(0.14, 1.35, ld, LOUNGE.xMin + 0.07, fy + 0.675, midZ, walnutDarkMat);
-    slab(lw, 1.35, 0.14, 0, fy + 0.675, zEnd - 0.07, walnutDarkMat);
-    slab(0.18, 0.06, ld, LOUNGE.xMin + 0.09, fy + 1.36, midZ, brassMat);
-    slab(lw, 0.06, 0.18, 0, fy + 1.36, zEnd - 0.09, brassMat);
+    const redCeil = new THREE.Mesh(new THREE.PlaneGeometry(lw + 0.4, ld + 0.4), crimsonLacquerCeilMat);
+    redCeil.rotation.x = Math.PI / 2;
+    redCeil.position.set(0, ceilY - 0.02, midZ);
+    scene.add(redCeil);
+    slab(lw + 1.0, 0.35, ld + 1.2, 0, ceilY + 0.18, midZ, matteObsidianMat);
 
-    // 노출 천장 훈제 월넛 들보 & 블랙 철골 빔
-    for (const bz of [33.0, 37.8, 42.6, 47.4, 52.0]) {
-      slab(lw, 0.34, 0.28, 0, ceilY - 0.17, bz, walnutDarkMat);
-    }
-    for (const bx of [-12.5, -5.0, 5.0, 12.5]) {
-      slab(0.24, 0.24, ld, bx, ceilY - 0.24, midZ, blackIronMat);
-    }
+    slab(0.5, LOUNGE.h, ld + 0.8, LOUNGE.xMin - 0.25, fy + LOUNGE.h / 2, midZ, matteObsidianMat);
+    slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, zEnd + 0.25, creamPlasterMat);
+    slab(0.5, LOUNGE.h, ld + 0.8, LOUNGE.xMax + 0.25, fy + LOUNGE.h / 2, midZ, creamBrickMat);
 
-    // 3. 오른쪽 벽: 비 오는 밤 도시 스카이라인 통유리 창문
-    const nightCityTex = makeCanvasTex(1024, (g, W, H) => {
-      const sky = g.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, "#05070d");
-      sky.addColorStop(0.55, "#0b101d");
-      sky.addColorStop(1, "#12151f");
-      g.fillStyle = sky;
-      g.fillRect(0, 0, W, H);
-      let sd = 7741;
-      const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-      for (let i = 0; i < 22; i++) {
-        const bx = i * 50 - 10 + rnd() * 12;
-        const bw = 34 + rnd() * 32;
-        const bh = 110 + rnd() * 230;
-        const by = H - bh;
-        g.fillStyle = i % 2 ? "#090c14" : "#0d111b";
-        g.fillRect(bx, by, bw, bh);
-        for (let wy = by + 16; wy < H - 24; wy += 16) {
-          for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
-            if (rnd() > 0.78) {
-              g.fillStyle = rnd() > 0.25 ? "rgba(255,186,102,0.55)" : "rgba(145,186,230,0.42)";
-              g.fillRect(wx, wy, 5, 7);
-            }
-          }
-        }
-      }
-      for (let i = 0; i < 36; i++) {
-        const cx = rnd() * W, cy = H * (0.62 + rnd() * 0.34), rad = 6 + rnd() * 18;
-        const rg = g.createRadialGradient(cx, cy, 1, cx, cy, rad);
-        rg.addColorStop(0, rnd() > 0.3 ? "rgba(255,172,82,0.34)" : "rgba(130,175,235,0.22)");
-        rg.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = rg;
-        g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
-      }
-      g.strokeStyle = "rgba(180,200,230,0.06)";
-      g.lineWidth = 1;
-      for (let i = 0; i < 120; i++) {
-        const rx = rnd() * W, ry = rnd() * H;
-        g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 8, ry + 34); g.stroke();
-      }
-    }, { w: 1024, h: 512, repeat: [1, 1], color: true, aniso });
+    slab(1.15, 0.72, ld, LOUNGE.xMax - 0.58, ceilY - 0.36, midZ, creamPlasterMat);
+    slab(0.06, 0.05, ld, LOUNGE.xMax - 1.15, ceilY - 0.72, midZ, brassMat);
+    slab(1.10, 0.65, ld, LOUNGE.xMin + 0.55, ceilY - 0.32, midZ, matteObsidianMat);
+    slab(0.05, 0.05, ld, LOUNGE.xMin + 1.10, ceilY - 0.65, midZ, brassMat);
 
-    const nightView = new THREE.Mesh(
-      new THREE.PlaneGeometry(ld - 0.6, LOUNGE.h - 1.6),
-      new THREE.MeshBasicMaterial({ map: nightCityTex }),
-    );
-    nightView.position.set(LOUNGE.xMax - 0.04, fy + LOUNGE.h / 2 + 0.3, midZ);
-    nightView.rotation.y = -Math.PI / 2;
-    scene.add(nightView);
-    slab(0.22, 1.15, ld, LOUNGE.xMax - 0.12, fy + 0.575, midZ, walnutDarkMat);
-    const mCnt = 10;
-    for (let i = 0; i <= mCnt; i++) {
-      const mz = zStart + 0.3 + i * ((ld - 0.6) / mCnt);
-      slab(0.18, LOUNGE.h, 0.14, LOUNGE.xMax - 0.14, fy + LOUNGE.h / 2, mz, blackIronMat);
-    }
-    for (const my of [fy + 1.15, fy + 3.8, fy + 6.5, ceilY - 0.2]) {
-      slab(0.18, 0.12, ld, LOUNGE.xMax - 0.14, my, midZ, blackIronMat);
+    // 3. 우측 뱅켓 비스트로 월 (사진 4 완벽 구현)
+    const banqLen = 19.6, banqZ = 40.6;
+    slab(1.12, 0.34, banqLen, LOUNGE.xMax - 0.62, fy + 0.17, banqZ, walnutDarkMat);
+    slab(1.22, 0.14, banqLen, LOUNGE.xMax - 0.66, fy + 0.41, banqZ, banquetteLeatherMat);
+    slab(0.24, 0.68, banqLen, LOUNGE.xMax - 0.16, fy + 0.82, banqZ, banquetteLeatherMat);
+    slab(1.16, 0.04, banqLen, LOUNGE.xMax - 0.64, fy + 0.02, banqZ, brassMat);
+
+    const sconceShadeGeo = new THREE.CylinderGeometry(0.11, 0.18, 0.28, 16, 1, true);
+    const sconcePlateGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.03, 14);
+    sconcePlateGeo.rotateZ(Math.PI / 2);
+    for (let i = 0; i < 9; i++) {
+      const sz = 31.8 + i * 2.2;
+      const plate = new THREE.Mesh(sconcePlateGeo, brassMat);
+      plate.position.set(LOUNGE.xMax - 0.03, fy + 2.22, sz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.026, 0.026), brassMat);
+      arm.position.set(LOUNGE.xMax - 0.15, fy + 2.22, sz);
+      const shade = new THREE.Mesh(sconceShadeGeo, linenShadeMat);
+      shade.position.set(LOUNGE.xMax - 0.27, fy + 2.38, sz);
+      const halo = new THREE.Sprite(warmHaloMat);
+      halo.position.set(LOUNGE.xMax - 0.34, fy + 2.38, sz);
+      halo.scale.set(2.0, 2.0, 1);
+      const refl = new THREE.Sprite(ceilReflMat);
+      refl.position.set(LOUNGE.xMax - 1.6, ceilY - 0.18, sz);
+      refl.scale.set(3.2, 2.0, 1);
+      scene.add(plate, arm, shade, halo, refl);
     }
 
-    // 4. 훈제 월넛 기둥 4개 + 브라스 링 + 글로우 벽등
-    const sconceBarGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.62, 10);
+    const artSpecs = [
+      { z: 34.0, w: 1.5, h: 1.9, frame: 0x8a1419, bg1: "#2a1b16", bg2: "#5a2b20", acc: "#d8a868" },
+      { z: 38.4, w: 1.2, h: 1.5, frame: 0x1b1c20, bg1: "#1c1c20", bg2: "#3b3a42", acc: "#e2ddd4" },
+      { z: 42.8, w: 1.5, h: 1.9, frame: 0x8a1419, bg1: "#1a2229", bg2: "#3c2824", acc: "#e0be86" },
+      { z: 47.2, w: 1.2, h: 1.5, frame: 0x1b1c20, bg1: "#221e1b", bg2: "#4a3c32", acc: "#d4c2a8" },
+    ];
+    artSpecs.forEach((a) => {
+      const frMat = new THREE.MeshStandardMaterial({ color: a.frame, roughness: 0.32, metalness: 0.15 });
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(0.08, a.h + 0.16, a.w + 0.16), frMat);
+      fr.position.set(LOUNGE.xMax - 0.05, fy + 2.55, a.z);
+      const artTex = makeCanvasTex(256, (g, W, H) => {
+        const grd = g.createLinearGradient(0, 0, W, H);
+        grd.addColorStop(0, a.bg1); grd.addColorStop(1, a.bg2);
+        g.fillStyle = grd; g.fillRect(0, 0, W, H);
+        g.fillStyle = a.acc; g.globalAlpha = 0.28;
+        g.beginPath(); g.arc(W * 0.5, H * 0.44, W * 0.28, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 0.65; g.strokeStyle = a.acc; g.lineWidth = 3;
+        g.strokeRect(24, 24, W - 48, H - 48);
+      }, { color: true, aniso });
+      const cv = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.5 }));
+      cv.rotation.y = -Math.PI / 2;
+      cv.position.set(LOUNGE.xMax - 0.095, fy + 2.55, a.z);
+      scene.add(fr, cv);
+    });
+
+    const bistroTopGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.055, 24);
+    const bistroStemGeo = new THREE.CylinderGeometry(0.042, 0.052, 0.70, 12);
+    const bistroFootGeo = new THREE.CylinderGeometry(0.28, 0.32, 0.04, 18);
+    const candleGlassGeo = new THREE.CylinderGeometry(0.042, 0.036, 0.095, 12);
+    const addCandle = (cx, cz, topY) => {
+      const cup = new THREE.Mesh(candleGlassGeo, new THREE.MeshPhysicalMaterial({
+        color: 0xffd49a, emissive: new THREE.Color(0xff9d3b), emissiveIntensity: 0.95,
+        roughness: 0.15, transparent: true, opacity: 0.85,
+      }));
+      cup.position.set(cx, topY + 0.048, cz);
+      const hl = new THREE.Sprite(warmHaloMat);
+      hl.position.set(cx, topY + 0.11, cz);
+      hl.scale.set(0.72, 0.72, 1);
+      scene.add(cup, hl);
+    };
+    for (const bz of BANQUETTE_ZS) {
+      const tx = 17.35;
+      const top = new THREE.Mesh(bistroTopGeo, walnutMat); top.position.set(tx, fy + 0.72, bz);
+      const stem = new THREE.Mesh(bistroStemGeo, blackIronMat); stem.position.set(tx, fy + 0.36, bz);
+      const foot = new THREE.Mesh(bistroFootGeo, blackIronMat); foot.position.set(tx, fy + 0.02, bz);
+      scene.add(top, stem, foot);
+      addCandle(tx + 0.18, bz, fy + 0.748);
+    }
+
+    // 4. 슬림 옵시디언 & 브라스 라운지 기둥 4개
+    const sconceBarGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.56, 10);
     for (const pl of CAFE_PILLARS) {
-      slab(0.95, LOUNGE.h, 0.95, pl.x, fy + LOUNGE.h / 2, pl.z, pillarWalnutMat);
-      slab(1.04, 0.18, 1.04, pl.x, fy + 0.09, pl.z, blackIronMat);
-      slab(1.02, 0.06, 1.02, pl.x, fy + 1.4, pl.z, brassMat);
-      const sx = pl.x < 0 ? pl.x + 0.51 : pl.x - 0.51;
+      slab(0.76, LOUNGE.h, 0.76, pl.x, fy + LOUNGE.h / 2, pl.z, matteObsidianMat);
+      slab(0.84, 0.16, 0.84, pl.x, fy + 0.08, pl.z, brassMat);
+      slab(0.82, 0.05, 0.82, pl.x, fy + 1.38, pl.z, brassMat);
+      const sx = pl.x < 0 ? pl.x + 0.42 : pl.x - 0.42;
       const sb = new THREE.Mesh(sconceBarGeo, amberGlowMat);
       sb.position.set(sx, fy + 2.55, pl.z);
       const sh = new THREE.Sprite(warmHaloMat);
-      sh.position.set(sx + (pl.x < 0 ? 0.12 : -0.12), fy + 2.55, pl.z);
-      sh.scale.set(2.4, 3.0, 1);
+      sh.position.set(sx + (pl.x < 0 ? 0.10 : -0.10), fy + 2.55, pl.z);
+      sh.scale.set(2.0, 2.4, 1);
       scene.add(sb, sh);
     }
 
-    // 5. 왼쪽 재즈바 & 에스프레소 카운터 (블랙 퀄팅 가죽 전면 + 네로 마르퀴나 골드 대리석 상판 + 황동 발걸이)
-    slab(1.42, 1.04, 14.4, -14.8, fy + 0.52, 41.2, blackLeatherMat);
-    slab(1.78, 0.11, 14.7, -14.8, fy + 1.10, 41.2, marbleMat);
-    slab(1.48, 0.06, 14.5, -14.8, fy + 0.03, 41.2, brassMat);
-    slab(0.035, 0.035, 14.1, -14.04, fy + 1.02, 41.2, amberGlowMat);
-    const footRail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 14.2, 12), brassMat);
+    // 5. 왼쪽 건축적 와인 & 칵테일 바 (사진 5 완벽 재현!)
+    slab(1.38, 1.04, 15.2, -14.8, fy + 0.52, 41.2, matteObsidianMat);
+    slab(1.82, 0.10, 15.6, -14.8, fy + 1.09, 41.2, marbleMat);
+    slab(1.44, 0.06, 15.3, -14.8, fy + 0.03, 41.2, brassMat);
+    slab(0.03, 0.03, 14.9, -14.08, fy + 1.01, 41.2, amberGlowMat);
+    for (let i = 0; i < 36; i++) {
+      slab(0.03, 0.92, 0.06, -14.09, fy + 0.53, 33.9 + i * 0.415, blackIronMat);
+    }
+    const footRail = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 15.0, 12), brassMat);
     footRail.rotation.x = Math.PI / 2;
-    footRail.position.set(-13.85, fy + 0.22, 41.2);
+    footRail.position.set(-13.86, fy + 0.22, 41.2);
     scene.add(footRail);
 
-    // 백바 카운터 & 월넛 보틀 선반 3단 (선반 뒤 따뜻한 간접 백라이트)
-    slab(0.72, 1.04, 13.8, -18.75, fy + 0.52, 41.2, walnutDarkMat);
-    slab(0.78, 0.08, 14.0, -18.75, fy + 1.08, 41.2, marbleMat);
-    for (const sy of [2.10, 3.00, 3.90]) {
-      slab(0.46, 0.06, 12.6, -18.84, fy + sy, 41.2, walnutMat);
-      slab(0.03, 0.03, 12.3, -19.04, fy + sy + 0.055, 41.2, amberGlowMat);
-    }
+    slab(0.76, 1.04, 15.2, -18.75, fy + 0.52, 41.2, matteObsidianMat);
+    slab(0.84, 0.08, 15.4, -18.75, fy + 1.08, 41.2, marbleMat);
+    slab(0.10, 4.35, 14.8, -19.12, fy + 3.30, 41.2, matteObsidianMat);
 
-    // 실사풍 곡선 유리 위스키 · 와인 보틀 (LatheGeometry 로 몸체·어깨·목·마개 구현 + 종이 라벨)
     const winePts = [
-      new THREE.Vector2(0.001, 0.00), new THREE.Vector2(0.058, 0.00),
-      new THREE.Vector2(0.058, 0.22), new THREE.Vector2(0.052, 0.27),
-      new THREE.Vector2(0.022, 0.32), new THREE.Vector2(0.020, 0.41),
-      new THREE.Vector2(0.024, 0.42), new THREE.Vector2(0.020, 0.44),
+      new THREE.Vector2(0.001, 0.00), new THREE.Vector2(0.056, 0.00),
+      new THREE.Vector2(0.056, 0.22), new THREE.Vector2(0.050, 0.27),
+      new THREE.Vector2(0.021, 0.32), new THREE.Vector2(0.019, 0.41),
+      new THREE.Vector2(0.023, 0.42), new THREE.Vector2(0.019, 0.44),
       new THREE.Vector2(0.001, 0.44),
     ];
-    const whiskeyPts = [
-      new THREE.Vector2(0.001, 0.00), new THREE.Vector2(0.068, 0.00),
-      new THREE.Vector2(0.070, 0.19), new THREE.Vector2(0.060, 0.23),
-      new THREE.Vector2(0.024, 0.27), new THREE.Vector2(0.024, 0.34),
-      new THREE.Vector2(0.029, 0.36), new THREE.Vector2(0.001, 0.36),
-    ];
     const wineGeo = new THREE.LatheGeometry(winePts, 14);
-    const whiskeyGeo = new THREE.LatheGeometry(whiskeyPts, 14);
-    const labelGeo = new THREE.CylinderGeometry(0.060, 0.060, 0.11, 14, 1, true);
-    const labelMat = new THREE.MeshStandardMaterial({ color: 0xe6dbc4, roughness: 0.78, metalness: 0.02 });
-    const glassColors = [0x9e561c, 0x1b4d33, 0x5c1816, 0xc47e28, 0x263829, 0x7a3818, 0x3b1e14];
-    const glassMats = glassColors.map((hex) => new THREE.MeshStandardMaterial({
-      color: hex, roughness: 0.11, metalness: 0.14, envMapIntensity: 1.5,
+    const labelGeo = new THREE.CylinderGeometry(0.058, 0.058, 0.11, 14, 1, true);
+    const labelMat = new THREE.MeshStandardMaterial({ color: 0xeee6d6, roughness: 0.72, metalness: 0.02 });
+    const glassColors = [0x143322, 0x3b1014, 0x1c2920, 0x4a1814, 0x22281c, 0x5c2418];
+    const glassMats = glassColors.map((hex) => new THREE.MeshPhysicalMaterial({
+      color: hex, roughness: 0.10, metalness: 0.08, clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1.5,
     }));
+    const crystalGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xeaf0f8, roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.46,
+      clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.8,
+    });
 
-    let bSeed = 505;
-    const bRnd = () => { bSeed = (bSeed * 16807) % 2147483647; return (bSeed - 1) / 2147483646; };
-    for (let row = 0; row < 3; row++) {
-      const by = fy + [2.13, 3.03, 3.93][row];
-      for (let i = 0; i < 20; i++) {
-        if (bRnd() < 0.16) continue; // 자연스러운 빈 틈
-        const isWhiskey = (i + row) % 2 === 0;
-        const bz = 35.3 + i * 0.61 + (bRnd() - 0.5) * 0.14;
-        const bx = -18.78 + (bRnd() - 0.5) * 0.12;
-        const sc = 0.88 + bRnd() * 0.26;
-        const bm = new THREE.Mesh(isWhiskey ? whiskeyGeo : wineGeo, glassMats[(i * 3 + row) % glassMats.length]);
-        bm.position.set(bx, by, bz);
-        bm.scale.set(sc, sc, sc);
-        scene.add(bm);
-        // 병 앞면 종이 라벨
+    // 좌측 다이아몬드 45° 매트블랙 & 브러시드 골드 와인 진열벽
+    const diagGroup = new THREE.Group();
+    const diagLen = 4.6;
+    const diagBarGeo = new THREE.BoxGeometry(0.46, 0.065, diagLen);
+    const diagGoldGeo = new THREE.BoxGeometry(0.03, 0.068, diagLen * 0.45);
+    for (let i = 0; i < 7; i++) {
+      const zc = 34.8 + i * 0.98;
+      const b1 = new THREE.Mesh(diagBarGeo, matteObsidianMat);
+      b1.position.set(-18.84, fy + 3.25, zc); b1.rotation.x = Math.PI / 4;
+      const g1 = new THREE.Mesh(diagGoldGeo, brassMat);
+      g1.position.set(-18.60, fy + 3.25, zc); g1.rotation.x = Math.PI / 4;
+      const b2 = new THREE.Mesh(diagBarGeo, matteObsidianMat);
+      b2.position.set(-18.84, fy + 3.25, zc); b2.rotation.x = -Math.PI / 4;
+      const g2 = new THREE.Mesh(diagGoldGeo, brassMat);
+      g2.position.set(-18.60, fy + 3.25, zc); g2.rotation.x = -Math.PI / 4;
+      diagGroup.add(b1, g1, b2, g2);
+
+      for (const dy of [-1.05, 0.0, 1.05]) {
+        const bm = new THREE.Mesh(wineGeo, glassMats[(i + Math.abs(Math.round(dy * 2))) % glassMats.length]);
+        bm.position.set(-18.78, fy + 3.25 + dy - 0.14, zc + (dy === 0 ? -0.18 : 0.16));
+        bm.rotation.x = dy === 0 ? -Math.PI / 4 : Math.PI / 4;
+        bm.scale.setScalar(1.22);
         const lbl = new THREE.Mesh(labelGeo, labelMat);
-        lbl.position.set(bx, by + (isWhiskey ? 0.10 : 0.12) * sc, bz);
-        lbl.scale.set((isWhiskey ? 1.18 : 1.0) * sc, sc, (isWhiskey ? 1.18 : 1.0) * sc);
-        scene.add(lbl);
+        lbl.position.copy(bm.position); lbl.rotation.copy(bm.rotation);
+        lbl.translateY(0.14); lbl.scale.setScalar(1.22);
+        diagGroup.add(bm, lbl);
+      }
+    }
+    slab(0.50, 0.10, 7.6, -18.84, fy + 1.24, 37.7, matteObsidianMat);
+    slab(0.50, 0.10, 7.6, -18.84, fy + 5.26, 37.7, matteObsidianMat);
+    scene.add(diagGroup);
+
+    // 우측 수직 매트블랙 & 엇갈린 브러시드 골드 선반 와인 진열벽
+    const colCount = 9, colStep = 0.76;
+    for (let c = 0; c <= colCount; c++) {
+      slab(0.46, 4.10, 0.055, -18.84, fy + 3.25, 41.8 + c * colStep, matteObsidianMat);
+    }
+    for (let c = 0; c < colCount; c++) {
+      const cz = 41.8 + (c + 0.5) * colStep;
+      const offset = (c % 2) * 0.42;
+      for (let r = 0; r < 3; r++) {
+        const sy = fy + 1.65 + r * 1.18 + offset;
+        if (sy > fy + 4.95) continue;
+        slab(0.44, 0.045, colStep - 0.06, -18.84, sy, cz, matteObsidianMat);
+        slab(0.032, 0.048, colStep - 0.06, -18.61, sy, cz, brassMat);
+        const bm = new THREE.Mesh(wineGeo, glassMats[(c * 3 + r) % glassMats.length]);
+        bm.position.set(-18.78, sy + 0.025, cz); bm.scale.setScalar(1.18);
+        const lbl = new THREE.Mesh(labelGeo, labelMat);
+        lbl.position.set(-18.78, sy + 0.17, cz); lbl.scale.setScalar(1.18);
+        scene.add(bm, lbl);
+      }
+    }
+    slab(0.03, 0.03, 14.4, -19.04, fy + 5.20, 41.2, amberGlowMat);
+    slab(0.03, 0.03, 14.4, -19.04, fy + 1.28, 41.2, amberGlowMat);
+
+    // 대리석 바 위 크리스탈 와인글라스 & 행잉 스템웨어 랙
+    const stemBowlGeo = new THREE.CylinderGeometry(0.058, 0.036, 0.12, 14, 1, true);
+    const stemNeckGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.12, 8);
+    const stemBaseGeo = new THREE.CylinderGeometry(0.042, 0.044, 0.008, 14);
+    const addWineGlass = (gx, gy, gz, upsideDown = false) => {
+      const grp = new THREE.Group();
+      const bowl = new THREE.Mesh(stemBowlGeo, crystalGlassMat); bowl.position.y = 0.18;
+      const neck = new THREE.Mesh(stemNeckGeo, crystalGlassMat); neck.position.y = 0.07;
+      const base = new THREE.Mesh(stemBaseGeo, crystalGlassMat); base.position.y = 0.005;
+      grp.add(bowl, neck, base);
+      grp.position.set(gx, gy, gz);
+      if (upsideDown) grp.rotation.x = Math.PI;
+      scene.add(grp);
+    };
+    for (const gz of [36.8, 41.2, 45.6]) {
+      addWineGlass(-14.65, fy + 1.14, gz - 0.14, false);
+      addWineGlass(-14.65, fy + 1.14, gz + 0.14, false);
+      const rb = new THREE.Mesh(wineGeo, new THREE.MeshPhysicalMaterial({
+        color: 0xd99b84, roughness: 0.10, transparent: true, opacity: 0.78, clearcoat: 1.0,
+      }));
+      rb.position.set(-14.88, fy + 1.14, gz - 0.36);
+      scene.add(rb);
+    }
+    slab(0.62, 0.045, 7.6, -14.8, fy + 2.86, 41.2, matteObsidianMat);
+    slab(0.64, 0.025, 7.62, -14.8, fy + 2.84, 41.2, brassMat);
+    for (const rz of [37.8, 44.6]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, ceilY - (fy + 2.86), 8), brassMat);
+      rod.position.set(-14.8, (ceilY + fy + 2.86) / 2, rz);
+      scene.add(rod);
+    }
+    for (let i = 0; i < 10; i++) addWineGlass(-14.78, fy + 2.82, 38.0 + i * 0.70, true);
+
+    // 바 위 호박빛 유리 글로브 펜던트 조명 7기 + 빨간 천장 반사광
+    const globeGeo = new THREE.SphereGeometry(0.17, 18, 14);
+    const globeGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffc878, emissive: new THREE.Color(0xff9a38), emissiveIntensity: 1.15,
+      roughness: 0.14, transparent: true, opacity: 0.88,
+    });
+    for (let i = 0; i < 7; i++) {
+      const pz = 34.4 + i * 2.25;
+      const drop = 2.6 + (i % 3) * 0.45;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, drop, 6), blackIronMat);
+      cord.position.set(-14.55, ceilY - drop / 2, pz);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.09, 12), brassMat);
+      cap.position.set(-14.55, ceilY - drop - 0.03, pz);
+      const globe = new THREE.Mesh(globeGeo, globeGlassMat);
+      globe.position.set(-14.55, ceilY - drop - 0.20, pz);
+      const halo = new THREE.Sprite(warmHaloMat);
+      halo.position.set(-14.55, ceilY - drop - 0.20, pz); halo.scale.set(2.2, 2.2, 1);
+      const refl = new THREE.Sprite(ceilReflMat);
+      refl.position.set(-14.55, ceilY - 0.16, pz); refl.scale.set(3.4, 2.2, 1);
+      scene.add(cord, cap, globe, halo, refl);
+    }
+
+    // 슬림 마호가니 바 스툴 7개
+    const stoolTopGeo = new THREE.CylinderGeometry(0.21, 0.20, 0.075, 20);
+    const stoolLegGeo = new THREE.CylinderGeometry(0.018, 0.014, 0.76, 8);
+    const stoolRingGeo = new THREE.TorusGeometry(0.18, 0.012, 8, 20);
+    stoolRingGeo.rotateX(Math.PI / 2);
+    for (let i = 0; i < 7; i++) {
+      const sz = 34.6 + i * 2.20, sx = -13.28;
+      const top = new THREE.Mesh(stoolTopGeo, mahoganyBentwoodMat); top.position.set(sx, fy + 0.77, sz);
+      const ring = new THREE.Mesh(stoolRingGeo, brassMat); ring.position.set(sx, fy + 0.27, sz);
+      scene.add(top, ring);
+      for (const [lx, lz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) {
+        const lg = new THREE.Mesh(stoolLegGeo, mahoganyBentwoodMat);
+        lg.position.set(sx + lx, fy + 0.38, sz + lz);
+        lg.rotation.set(lz * 0.45, 0, -lx * 0.45);
+        scene.add(lg);
       }
     }
 
-    // 이탈리안 듀얼 그룹 크롬 & 브라스 에스프레소 머신 + 글래스 호퍼 그라인더
-    const emZ = 37.6;
-    slab(0.76, 0.10, 1.38, -14.85, fy + 1.20, emZ, blackIronMat);     // 드립 트레이 베이스
-    slab(0.68, 0.56, 1.32, -14.92, fy + 1.53, emZ, chromeMat);        // 스테인리스 본체
-    slab(0.14, 0.18, 1.24, -14.54, fy + 1.68, emZ, brassMat);         // 전면 브라스 그룹헤드 패널
-    slab(0.60, 0.04, 1.26, -14.92, fy + 1.88, emZ, brassMat);         // 상단 컵 워머 레일
-    for (const gz of [-0.34, 0.34]) {
-      const grp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 14), chromeMat);
-      grp.position.set(-14.50, fy + 1.52, emZ + gz);
-      const pf = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.24, 10), walnutMat);
-      pf.rotation.z = Math.PI / 2;
-      pf.position.set(-14.34, fy + 1.46, emZ + gz);
-      scene.add(grp, pf);
-    }
-    // 원두 그라인더 (크롬 바디 + 상단 원뿔 호퍼)
-    const grBody = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.38, 16), blackIronMat);
-    grBody.position.set(-14.82, fy + 1.34, 39.25);
-    const grCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 16), brassMat);
-    grCollar.position.set(-14.82, fy + 1.55, 39.25);
-    const grHopper = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.06, 0.28, 16),
-      new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.22, metalness: 0.08 }),
-    );
-    grHopper.position.set(-14.82, fy + 1.71, 39.25);
-    scene.add(grBody, grCollar, grHopper);
-
-    // 바 상단 빈티지 브라스 사인
-    const barSign = makeSignPlane("BLUE NOTE LOUNGE", "ESPRESSO · VINYL · COCKTAIL", {
-      w: 5.8, h: 1.15, bg: "#120d0a", fg: "#e8cfa2", accent: "#a87d43",
-    });
-    barSign.position.set(-19.02, fy + 5.25, 41.2);
-    barSign.rotation.y = Math.PI / 2;
-    scene.add(barSign);
-
-    // 바 위 브러시드 브라스 돔 펜던트 조명 5개 + 따뜻한 방사광 후광
-    const domeGeo = new THREE.SphereGeometry(0.28, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
-    const pendBulbGeo = new THREE.SphereGeometry(0.08, 12, 10);
-    for (let i = 0; i < 5; i++) {
-      const pz = 35.6 + i * 2.8;
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 4.55, 6), blackIronMat);
-      cord.position.set(-14.7, ceilY - 2.28, pz);
-      const shade = new THREE.Mesh(domeGeo, brassMat);
-      shade.position.set(-14.7, ceilY - 4.72, pz);
-      const bulb = new THREE.Mesh(pendBulbGeo, warmBulbMat);
-      bulb.position.set(-14.7, ceilY - 4.66, pz);
-      const halo = new THREE.Sprite(warmHaloMat);
-      halo.position.set(-14.7, ceilY - 4.74, pz);
-      halo.scale.set(2.6, 2.6, 1);
-      scene.add(cord, shade, bulb, halo);
-    }
-
-    // 다크 버건디 퀄팅 가죽 바 스툴 5개 (등받이 링 + 황동 발받침 링)
-    const stoolCushMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(C + "quilted_oxblood_albedo.jpg", { repeat: [1, 1], color: true, aniso }),
-      normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [1, 1], color: false, aniso }),
-      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [1, 1], color: false, aniso }),
-      aoMapIntensity: 0.80,
-      roughness: 0.45, metalness: 0.08, envMapIntensity: 0.88,
-    });
-    const stoolTopGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.11, 20);
-    const stoolLegGeo = new THREE.CylinderGeometry(0.032, 0.045, 0.74, 12);
-    const stoolRingGeo = new THREE.TorusGeometry(0.18, 0.016, 8, 20);
-    stoolRingGeo.rotateX(Math.PI / 2);
-    for (let i = 0; i < 5; i++) {
-      const sz = 35.6 + i * 2.8;
-      const top = new THREE.Mesh(stoolTopGeo, stoolCushMat);
-      top.position.set(-13.25, fy + 0.78, sz);
-      const leg = new THREE.Mesh(stoolLegGeo, brassMat);
-      leg.position.set(-13.25, fy + 0.37, sz);
-      const ring = new THREE.Mesh(stoolRingGeo, brassMat);
-      ring.position.set(-13.25, fy + 0.26, sz);
-      scene.add(top, leg, ring);
-    }
-
-    // 6. 뒤쪽 벽: 작은 재즈 스테이지 코너 (업라이트 피아노 · 스탠드 마이크 · 턴테이블 · 진공관 앰프)
-    const stageZ = 51.6;
-    slab(11.6, 0.24, 4.2, 0, fy + 0.12, stageZ, walnutMat);
-    slab(11.64, 0.03, 0.04, 0, fy + 0.24, stageZ - 2.1, amberGlowMat);
-    const jCurtGeo = new THREE.CylinderGeometry(0.32, 0.32, 6.2, 12, 1, false, 0, Math.PI);
-    for (let i = 0; i < 18; i++) {
-      const c = new THREE.Mesh(jCurtGeo, velvetStageMat);
-      c.position.set(-5.4 + i * 0.635, fy + 3.3, zEnd - 0.26);
-      c.rotation.y = Math.PI;
-      scene.add(c);
-    }
+    // 6. 뒤쪽 벽: 파리지앵 바이닐 & 재즈 리스닝 코너 (LP 바 상호작용 100% 유지)
+    const stageZ = 51.8;
+    slab(11.6, 0.22, 3.8, 0, fy + 0.11, stageZ, walnutDarkMat);
+    slab(11.64, 0.03, 0.04, 0, fy + 0.22, stageZ - 1.9, brassMat);
     const pianoMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0c0b0e, roughness: 0.10, metalness: 0.08,
-      clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.45,
+      color: 0x0c0b0e, roughness: 0.08, metalness: 0.08,
+      clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.5,
     });
-    slab(2.2, 1.38, 0.68, -2.8, fy + 0.24 + 0.69, 52.3, pianoMat);
-    slab(2.16, 0.12, 0.44, -2.8, fy + 0.24 + 0.74, 51.82, pianoMat);
-    slab(1.92, 0.04, 0.26, -2.8, fy + 0.24 + 0.81, 51.78, new THREE.MeshStandardMaterial({ color: 0xe2d8c5, roughness: 0.35 }));
-    slab(0.85, 0.48, 0.38, -2.8, fy + 0.24 + 0.24, 51.05, stoolCushMat);
+    slab(2.2, 1.38, 0.68, -2.8, fy + 0.22 + 0.69, 52.3, pianoMat);
+    slab(2.16, 0.12, 0.44, -2.8, fy + 0.22 + 0.74, 51.82, pianoMat);
+    slab(1.92, 0.04, 0.26, -2.8, fy + 0.22 + 0.81, 51.78, new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.35 }));
+    slab(0.85, 0.48, 0.38, -2.8, fy + 0.22 + 0.24, 51.05, banquetteLeatherMat);
 
-    const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.04, 16), blackIronMat);
-    micBase.position.set(0.2, fy + 0.26, 51.2);
-    const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.55, 8), brassMat);
-    micPole.position.set(0.2, fy + 1.03, 51.2);
-    const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 12), chromeMat);
-    micHead.position.set(0.2, fy + 1.82, 51.2);
+    const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.04, 16), blackIronMat);
+    micBase.position.set(0.2, fy + 0.24, 51.2);
+    const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.020, 1.55, 8), brassMat);
+    micPole.position.set(0.2, fy + 1.01, 51.2);
+    const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), chromeMat);
+    micHead.position.set(0.2, fy + 1.80, 51.2);
     scene.add(micBase, micPole, micHead);
 
-    const lpCabinet = slab(2.6, 0.88, 0.82, 3.2, fy + 0.24 + 0.44, 52.2, walnutDarkMat);
+    const lpCabinet = slab(2.6, 0.88, 0.82, 3.2, fy + 0.22 + 0.44, 52.2, matteObsidianMat);
+    slab(2.64, 0.06, 0.86, 3.2, fy + 0.22 + 0.89, 52.2, marbleMat);
     const lpDiscGroup = new THREE.Group();
-    lpDiscGroup.position.set(2.65, fy + 0.24 + 0.90, 52.2);
+    lpDiscGroup.position.set(2.65, fy + 0.22 + 0.93, 52.2);
     const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.028, 28), blackIronMat);
     const labelDot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.033, 18), new THREE.MeshBasicMaterial({ color: 0xc27b2b }));
     const labelMark = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.036, 0.014), new THREE.MeshBasicMaterial({ color: 0xf7e3b5 }));
@@ -2331,11 +2404,10 @@ export class Theater {
     this.lpDiscGroup = lpDiscGroup;
 
     const armPivot = new THREE.Group();
-    armPivot.position.set(2.36, fy + 0.24 + 0.94, 52.42);
+    armPivot.position.set(2.36, fy + 0.22 + 0.97, 52.42);
     const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.05, 12), brassMat);
     const armStick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.30, 8), chromeMat);
-    armStick.rotation.x = Math.PI / 2;
-    armStick.position.set(0, 0.02, -0.14);
+    armStick.rotation.x = Math.PI / 2; armStick.position.set(0, 0.02, -0.14);
     const cartridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.04), blackIronMat);
     cartridge.position.set(0, 0.012, -0.29);
     armPivot.add(armBase, armStick, cartridge);
@@ -2343,304 +2415,159 @@ export class Theater {
     scene.add(armPivot);
     this.lpArmPivot = armPivot;
 
-    const ampBox = slab(0.75, 0.24, 0.45, 3.8, fy + 0.24 + 1.0, 52.2, blackIronMat);
+    const ampBox = slab(0.75, 0.24, 0.45, 3.8, fy + 0.22 + 1.03, 52.2, blackIronMat);
     this.lpTubeMat = new THREE.MeshBasicMaterial({ color: 0x9c6e3a });
     const lpTubes = [];
     for (let t = 0; t < 4; t++) {
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 8), this.lpTubeMat);
-      tube.position.set(3.55 + t * 0.16, fy + 0.24 + 1.17, 52.2);
-      scene.add(tube);
-      lpTubes.push(tube);
+      tube.position.set(3.55 + t * 0.16, fy + 0.22 + 1.20, 52.2);
+      scene.add(tube); lpTubes.push(tube);
     }
     this.lpGlowLight = null;
     this.lpMeshes = [lpCabinet, platter, labelDot, ampBox, ...lpTubes];
 
-    // 6-2. 라운지 뒷벽 갤러리 영화 포스터 액자 (대부 · 다크 나이트 — TMDB 공식 포스터 + 상단 브라스 픽처 램프)
     this.loungePosterTexs = [];
     const posterLoader = new THREE.TextureLoader();
     const makeMoviePosterFrame = (tmdbId, title, sub) => {
-      // 로딩 중 또는 오프라인용 미니멀 에디토리얼 폴백 캔버스 (LP 그림 제거)
       const fallbackTex = makeCanvasTex(512, (g, W, H) => {
         const bg = g.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, "#141315");
-        bg.addColorStop(1, "#08080a");
-        g.fillStyle = bg;
-        g.fillRect(0, 0, W, H);
-        g.strokeStyle = "rgba(205,168,110,0.38)";
-        g.lineWidth = 2;
+        bg.addColorStop(0, "#141315"); bg.addColorStop(1, "#08080a");
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        g.strokeStyle = "rgba(205,168,110,0.38)"; g.lineWidth = 2;
         g.strokeRect(26, 26, W - 52, H - 52);
-        g.textAlign = "center";
-        g.fillStyle = "#f2ebe0";
+        g.textAlign = "center"; g.fillStyle = "#f2ebe0";
         g.font = "800 40px 'Archivo', 'Noto Sans KR', sans-serif";
         g.fillText(title, W / 2, H * 0.48);
-        g.fillStyle = "#b89662";
-        g.font = "600 18px 'Archivo', 'Noto Sans KR', sans-serif";
+        g.fillStyle = "#b89662"; g.font = "600 18px 'Archivo', 'Noto Sans KR', sans-serif";
         g.fillText(sub, W / 2, H * 0.55);
       }, { w: 512, h: 768, repeat: [1, 1], color: true, aniso });
 
       const grp = new THREE.Group();
-      // 3D 월넛 갤러리 프레임 + 내부 브라스 필렛 + 2:3 공식 포스터 프린트
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.46, 3.58, 0.10), walnutDarkMat);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.46, 3.58, 0.10), matteObsidianMat);
       frame.position.z = -0.05;
       const fillet = new THREE.Mesh(new THREE.BoxGeometry(2.30, 3.42, 0.04), brassMat);
       fillet.position.z = -0.016;
-
       const artMat = new THREE.MeshStandardMaterial({
-        map: fallbackTex,
-        roughness: 0.22,
-        metalness: 0.05,
-        envMapIntensity: 0.85,
-        emissive: new THREE.Color(0xffffff),
-        emissiveMap: fallbackTex,
-        emissiveIntensity: 0.28,
+        map: fallbackTex, roughness: 0.22, metalness: 0.05, envMapIntensity: 0.85,
+        emissive: new THREE.Color(0xffffff), emissiveMap: fallbackTex, emissiveIntensity: 0.28,
       });
       const art = new THREE.Mesh(new THREE.PlaneGeometry(2.22, 3.33), artMat);
       art.position.z = 0.009;
-
-      // 액자 상단 브라스 갤러리 픽처 램프 (포스터를 위에서 은은하게 비추는 디테일)
-      const lampBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.08, 12), brassMat);
-      lampBar.rotation.z = Math.PI / 2;
-      lampBar.position.set(0, 1.92, 0.26);
+      const lampBar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.08, 12), brassMat);
+      lampBar.rotation.z = Math.PI / 2; lampBar.position.set(0, 1.92, 0.26);
       const lampBulb = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.02, 0.03), warmBulbMat);
       lampBulb.position.set(0, 1.895, 0.25);
       for (const bx of [-0.36, 0.36]) {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.28), brassMat);
-        arm.position.set(bx, 1.92, 0.12);
-        const wallMount = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.03), brassMat);
-        wallMount.position.set(bx, 1.92, -0.02);
-        grp.add(arm, wallMount);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.28), brassMat);
+        arm.position.set(bx, 1.92, 0.12); grp.add(arm);
       }
-
       grp.add(frame, fillet, art, lampBar, lampBulb);
-
-      // 동일 출처 프록시(/api/watch/poster/<tmdbId>)에서 공식 극장 포스터 로드
-      posterLoader.load(
-        `/api/watch/poster/${tmdbId}`,
-        (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = aniso;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          tex.magFilter = THREE.LinearFilter;
-          tex.needsUpdate = true;
-          artMat.map = tex;
-          artMat.emissiveMap = tex;
-          artMat.emissiveIntensity = 0.32;
-          artMat.needsUpdate = true;
-          fallbackTex.dispose();
-          this.loungePosterTexs.push(tex);
-        },
-        undefined,
-        () => {
-          this.loungePosterTexs.push(fallbackTex);
-        },
-      );
-
+      posterLoader.load(`/api/watch/poster/${tmdbId}`, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
+        tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+        artMat.map = tex; artMat.emissiveMap = tex; artMat.emissiveIntensity = 0.32;
+        artMat.needsUpdate = true;
+        fallbackTex.dispose();
+        this.loungePosterTexs.push(tex);
+      }, undefined, () => { this.loungePosterTexs.push(fallbackTex); });
       return grp;
     };
-
     const pL = makeMoviePosterFrame(238, "THE GODFATHER", "1972 · FRANCIS FORD COPPOLA");
-    pL.position.set(-9.5, fy + 3.8, zEnd - 0.14);
-    pL.rotation.y = Math.PI;
+    pL.position.set(-9.5, fy + 3.8, zEnd - 0.14); pL.rotation.y = Math.PI;
     const pR = makeMoviePosterFrame(155, "THE DARK KNIGHT", "2008 · CHRISTOPHER NOLAN");
-    pR.position.set(9.5, fy + 3.8, zEnd - 0.14);
-    pR.rotation.y = Math.PI;
+    pR.position.set(9.5, fy + 3.8, zEnd - 0.14); pR.rotation.y = Math.PI;
     scene.add(pL, pR);
 
-    // 7. 중앙 훈제 월넛 롱 테이블 + 4개 대리석/월넛 비스트로 테이블 + 무드 램프(글로우 포함)
-    slab(COMMUNAL_TABLE.w, 0.09, COMMUNAL_TABLE.d, COMMUNAL_TABLE.x, fy + 0.76, COMMUNAL_TABLE.z, walnutMat);
-    for (const lx of [-3.15, 0, 3.15]) {
-      slab(0.10, 0.74, 1.25, COMMUNAL_TABLE.x + lx, fy + 0.37, COMMUNAL_TABLE.z, blackIronMat);
+    // 7. 중앙 네로 마르퀴나 대리석 테이블 + 4개 원형 비스트로 테이블 + 캔들
+    slab(COMMUNAL_TABLE.w, 0.08, COMMUNAL_TABLE.d, COMMUNAL_TABLE.x, fy + 0.75, COMMUNAL_TABLE.z, marbleMat);
+    slab(COMMUNAL_TABLE.w + 0.04, 0.025, COMMUNAL_TABLE.d + 0.04, COMMUNAL_TABLE.x, fy + 0.71, COMMUNAL_TABLE.z, brassMat);
+    for (const lx of [-2.4, 2.4]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.72, 16), blackIronMat);
+      leg.position.set(COMMUNAL_TABLE.x + lx, fy + 0.36, COMMUNAL_TABLE.z);
+      scene.add(leg);
     }
-    const lampBaseGeo = new THREE.CylinderGeometry(0.08, 0.10, 0.04, 16);
-    const lampStemGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.26, 10);
-    const lampDomeGeo = new THREE.SphereGeometry(0.13, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    const addTableLamp = (lx, lz, topY = fy + 0.805) => {
-      const lb = new THREE.Mesh(lampBaseGeo, brassMat); lb.position.set(lx, topY + 0.02, lz);
-      const ls = new THREE.Mesh(lampStemGeo, brassMat); ls.position.set(lx, topY + 0.145, lz);
-      const ld2 = new THREE.Mesh(lampDomeGeo, brassMat); ld2.position.set(lx, topY + 0.265, lz);
-      const hl = new THREE.Sprite(warmHaloMat); hl.position.set(lx, topY + 0.215, lz); hl.scale.set(1.2, 1.2, 1);
-      scene.add(lb, ls, ld2, hl);
-    };
-    addTableLamp(-1.9, COMMUNAL_TABLE.z, fy + 0.805);
-    addTableLamp(1.9, COMMUNAL_TABLE.z, fy + 0.805);
+    addCandle(COMMUNAL_TABLE.x - 1.5, COMMUNAL_TABLE.z, fy + 0.79);
+    addCandle(COMMUNAL_TABLE.x + 1.5, COMMUNAL_TABLE.z, fy + 0.79);
 
-    const rTableTopGeo = new THREE.CylinderGeometry(0.76, 0.76, 0.07, 28);
-    const rTableStemGeo = new THREE.CylinderGeometry(0.055, 0.075, 0.68, 14);
-    const rTableFootGeo = new THREE.CylinderGeometry(0.38, 0.42, 0.05, 22);
+    const rTableTopGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.06, 26);
+    const rTableEdgeGeo = new THREE.TorusGeometry(0.685, 0.012, 8, 28);
+    rTableEdgeGeo.rotateX(Math.PI / 2);
     for (const tb of CAFE_TABLES) {
-      const top = new THREE.Mesh(rTableTopGeo, marbleMat);
-      top.position.set(tb.x, fy + 0.71, tb.z);
-      const stem = new THREE.Mesh(rTableStemGeo, blackIronMat);
-      stem.position.set(tb.x, fy + 0.36, tb.z);
-      const foot = new THREE.Mesh(rTableFootGeo, brassMat);
-      foot.position.set(tb.x, fy + 0.025, tb.z);
-      scene.add(top, stem, foot);
-      addTableLamp(tb.x, tb.z, fy + 0.745);
+      const top = new THREE.Mesh(rTableTopGeo, walnutMat); top.position.set(tb.x, fy + 0.72, tb.z);
+      const edge = new THREE.Mesh(rTableEdgeGeo, brassMat); edge.position.set(tb.x, fy + 0.72, tb.z);
+      const stem = new THREE.Mesh(bistroStemGeo, blackIronMat); stem.position.set(tb.x, fy + 0.36, tb.z);
+      const foot = new THREE.Mesh(bistroFootGeo, brassMat); foot.position.set(tb.x, fy + 0.02, tb.z);
+      scene.add(top, edge, stem, foot);
+      addCandle(tb.x, tb.z, fy + 0.75);
     }
 
-    // 8. 24개 하이엔드 파리지앵 재즈 라운지 클럽 암체어
-    //    (감싸는 곡면 배럴 등받이 · 2단 퀼팅 가죽 쿠션 & 요추 필로우 · 월넛 하부 프레임 & 4각 테이퍼드 다리 · 샴페인 브라스 사보/파이핑 · 바닥 Contact AO)
-    const rr = (w, h, r) => {
-      const s = new THREE.Shape(), hw = w / 2, hh = h / 2;
-      s.moveTo(-hw + r, -hh); s.lineTo(hw - r, -hh); s.quadraticCurveTo(hw, -hh, hw, -hh + r);
-      s.lineTo(hw, hh - r); s.quadraticCurveTo(hw, hh, hw - r, hh);
-      s.lineTo(-hw + r, hh); s.quadraticCurveTo(-hw, hh, -hw, hh - r);
-      s.lineTo(-hw, -hh + r); s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
-      return s;
-    };
+    // 8. 사진 4 시그니처: 24개 파리지앵 토넷(Thonet No.14) 벤우드 비스트로 체어
+    const seatPadGeo = new THREE.CylinderGeometry(0.245, 0.255, 0.055, 24);
+    seatPadGeo.translate(0, 0.46, 0);
+    const seatRimGeo = new THREE.TorusGeometry(0.255, 0.018, 10, 24);
+    seatRimGeo.rotateX(Math.PI / 2);
+    seatRimGeo.translate(0, 0.445, 0);
 
-    // 8-1) 곡면 말굽형 배럴 등받이 + 일체형 암레스트 쉘 (뒷면이 높고 팔걸이 쪽으로 우아하게 내려오는 라운지 암체어 실루엣)
-    const buildClubBarrelGeo = () => {
-      const segs = 26, rOut = 0.42, rIn = 0.325, yBot = 0.34;
-      const maxAng = Math.PI * 0.56; // 뒤쪽(+Z) 중심에서 좌우 팔걸이 앞쪽까지 감싸는 202° 곡선
-      const pos = [], nrm = [], idx = [];
-      const hAt = (t) => {
-        // t: 0(중앙 등받이 최고점) -> 1(양쪽 팔걸이 끝)
-        const curve = Math.cos(t * Math.PI * 0.5);
-        return 0.64 + 0.28 * Math.pow(Math.max(0, curve), 1.35);
-      };
-      // 각 각도 단면의 4개 링 버텍스: [0] 하단외부, [1] 상단외부, [2] 상단내부, [3] 하단내부
-      // (둥근 상단 크레스트를 위해 6포인트 프로파일로 부드럽게 말아 올림)
-      const profCount = 6;
-      for (let i = 0; i <= segs; i++) {
-        const u = i / segs;
-        const ang = -maxAng + u * (maxAng * 2); // 0 => +Z(뒤), ±PI/2 => ±X
-        const sx = Math.sin(ang), cz = Math.cos(ang);
-        const t = Math.abs(ang) / maxAng;
-        const yTop = hAt(t);
-        const rMid = (rOut + rIn) * 0.5;
-        const halfT = (rOut - rIn) * 0.5;
-        // 뒤쪽으로 갈수록 미세하게 6도 젖혀진 착좌감
-        const lean = (yTop - yBot) * 0.14 * Math.max(0, cz);
-        const pts = [
-          [rOut * sx,                 yBot,                  rOut * cz],
-          [rOut * sx,                 yTop - halfT * 0.85,   rOut * cz + lean * 0.88],
-          [(rMid + halfT * 0.45) * sx, yTop,                 (rMid + halfT * 0.45) * cz + lean],
-          [(rMid - halfT * 0.45) * sx, yTop,                 (rMid - halfT * 0.45) * cz + lean],
-          [rIn * sx,                  yTop - halfT * 0.85,   rIn * cz + lean * 0.88],
-          [rIn * sx,                  yBot,                  rIn * cz],
-        ];
-        const ns = [
-          [sx, -0.08, cz],
-          [sx,  0.22, cz],
-          [sx * 0.35, 0.94, cz * 0.35],
-          [-sx * 0.35, 0.94, -cz * 0.35],
-          [-sx,  0.22, -cz],
-          [-sx, -0.08, -cz],
-        ];
-        for (let p = 0; p < profCount; p++) {
-          pos.push(pts[p][0], pts[p][1], pts[p][2]);
-          const nl = Math.hypot(ns[p][0], ns[p][1], ns[p][2]) || 1;
-          nrm.push(ns[p][0] / nl, ns[p][1] / nl, ns[p][2] / nl);
-        }
-      }
-      for (let i = 0; i < segs; i++) {
-        for (let p = 0; p < profCount; p++) {
-          const pn = (p + 1) % profCount;
-          const a = i * profCount + p;
-          const b = (i + 1) * profCount + p;
-          const c = (i + 1) * profCount + pn;
-          const d = i * profCount + pn;
-          idx.push(a, b, c, a, c, d);
-        }
-      }
-      // 좌·우 팔걸이 앞쪽 마감 캡
-      const capEnd = (ringIdx, flip) => {
-        const base = ringIdx * profCount;
-        const tris = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]];
-        for (const [a, b, c] of tris) {
-          if (flip) idx.push(base + a, base + c, base + b);
-          else idx.push(base + a, base + b, base + c);
-        }
-      };
-      capEnd(0, true);
-      capEnd(segs, false);
+    const outerHoopCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.20, 0.44, 0.16),
+      new THREE.Vector3(-0.21, 0.68, 0.21),
+      new THREE.Vector3(-0.14, 0.87, 0.245),
+      new THREE.Vector3( 0.00, 0.915, 0.255),
+      new THREE.Vector3( 0.14, 0.87, 0.245),
+      new THREE.Vector3( 0.21, 0.68, 0.21),
+      new THREE.Vector3( 0.20, 0.44, 0.16),
+    ]);
+    const innerHoopCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.11, 0.45, 0.18),
+      new THREE.Vector3(-0.11, 0.66, 0.215),
+      new THREE.Vector3(-0.07, 0.79, 0.235),
+      new THREE.Vector3( 0.00, 0.82, 0.242),
+      new THREE.Vector3( 0.07, 0.79, 0.235),
+      new THREE.Vector3( 0.11, 0.66, 0.215),
+      new THREE.Vector3( 0.11, 0.45, 0.18),
+    ]);
+    const outerHoopGeo = new THREE.TubeGeometry(outerHoopCurve, 26, 0.016, 8, false);
+    const innerHoopGeo = new THREE.TubeGeometry(innerHoopCurve, 22, 0.013, 8, false);
 
-      let geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
-      geo.setIndex(idx);
-      geo = applyBoxUV(geo, 0.48, 0.48, false);
-      geo.computeVertexNormals();
-      return geo;
-    };
+    const bLegGeo = new THREE.CylinderGeometry(0.016, 0.012, 0.45, 8);
+    bLegGeo.translate(0, 0.225, 0);
+    const bRingGeo = new THREE.TorusGeometry(0.19, 0.011, 8, 22);
+    bRingGeo.rotateX(Math.PI / 2);
+    bRingGeo.translate(0, 0.17, 0);
+    const bFootGeo = new THREE.CylinderGeometry(0.013, 0.012, 0.04, 8);
+    bFootGeo.translate(0, 0.02, 0);
 
-    const clubShellGeo = buildClubBarrelGeo();
-
-    // 8-2) 도톰한 라운드 시트 쿠션 + 허리를 받쳐주는 독립 퀼팅 요추 필로우
-    let clubCushGeo = new THREE.ExtrudeGeometry(rr(0.60, 0.13, 0.055), {
-      depth: 0.52, curveSegments: 8, bevelEnabled: true, bevelThickness: 0.042, bevelSize: 0.036, bevelSegments: 3,
-    });
-    clubCushGeo = applyBoxUV(clubCushGeo, 0.48, 0.48, true);
-    clubCushGeo.translate(0, 0.43, -0.26);
-
-    let clubPillowGeo = new THREE.ExtrudeGeometry(rr(0.46, 0.24, 0.075), {
-      depth: 0.09, curveSegments: 6, bevelEnabled: true, bevelThickness: 0.036, bevelSize: 0.032, bevelSegments: 3,
-    });
-    clubPillowGeo = applyBoxUV(clubPillowGeo, 0.44, 0.44, true);
-    clubPillowGeo.rotateX(-0.20);
-    clubPillowGeo.translate(0, 0.62, 0.21);
-
-    // 8-3) 월넛 원목 하부 에이프런 프레임 & 샴페인 브라스 테두리 파이핑 몰딩
-    const clubApronGeo = new THREE.CylinderGeometry(0.39, 0.37, 0.075, 24);
-    clubApronGeo.translate(0, 0.335, 0.0);
-    const clubBrassTrimGeo = new THREE.TorusGeometry(0.395, 0.011, 8, 28);
-    clubBrassTrimGeo.rotateX(Math.PI / 2);
-    clubBrassTrimGeo.translate(0, 0.305, 0.0);
-
-    // 8-4) 우아하게 바깥으로 뻗은 테이퍼드 월넛 다리 4개 + 샴페인 브라스 사보(발끝 금속 캡)
-    const legUpperGeo = new THREE.CylinderGeometry(0.023, 0.016, 0.27, 10);
-    legUpperGeo.translate(0, 0.195, 0);
-    const legFerruleGeo = new THREE.CylinderGeometry(0.0165, 0.014, 0.075, 10);
-    legFerruleGeo.translate(0, 0.0375, 0);
-
-    // 8-5) 라운지 체어 바닥 Contact AO 그림자
     const cAoCan = document.createElement("canvas");
     cAoCan.width = cAoCan.height = 128;
     const cAoCtx = cAoCan.getContext("2d");
-    const cAoGrd = cAoCtx.createRadialGradient(64, 64, 12, 64, 64, 60);
-    cAoGrd.addColorStop(0.0, "rgba(0,0,0,0.68)");
-    cAoGrd.addColorStop(0.55, "rgba(0,0,0,0.34)");
+    const cAoGrd = cAoCtx.createRadialGradient(64, 64, 10, 64, 64, 58);
+    cAoGrd.addColorStop(0.0, "rgba(0,0,0,0.52)");
+    cAoGrd.addColorStop(0.6, "rgba(0,0,0,0.22)");
     cAoGrd.addColorStop(1.0, "rgba(0,0,0,0.0)");
-    cAoCtx.fillStyle = cAoGrd;
-    cAoCtx.fillRect(0, 0, 128, 128);
-    const clubAoGeo = new THREE.PlaneGeometry(1.06, 1.06);
-    clubAoGeo.rotateX(-Math.PI / 2);
-    clubAoGeo.translate(0, 0.008, 0.02);
-    const clubAoMat = new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(cAoCan), transparent: true, opacity: 0.84, depthWrite: false, fog: true,
+    cAoCtx.fillStyle = cAoGrd; cAoCtx.fillRect(0, 0, 128, 128);
+    const bAoGeo = new THREE.PlaneGeometry(0.84, 0.84);
+    bAoGeo.rotateX(-Math.PI / 2); bAoGeo.translate(0, 0.008, 0.02);
+    const bAoMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(cAoCan), transparent: true, opacity: 0.82, depthWrite: false, fog: true,
     });
 
-    const clubLeatherMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      map: loadPbrTex(C + "quilted_oxblood_albedo.jpg", { repeat: [1.15, 1.15], color: true, aniso }),
-      normalMap: loadPbrTex(C + "quilted_leather_normal.jpg", { repeat: [1.15, 1.15], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.45, 1.45),
-      roughnessMap: loadPbrTex(C + "quilted_leather_rough.jpg", { repeat: [1.15, 1.15], color: false, aniso }),
-      aoMap: loadPbrTex(C + "quilted_leather_ao.jpg", { repeat: [1.15, 1.15], color: false, aniso }),
-      aoMapIntensity: 0.85,
-      roughness: 0.42, metalness: 0.06,
-      clearcoat: 0.34, clearcoatRoughness: 0.28,
-      sheen: 0.20, sheenRoughness: 0.58, sheenColor: new THREE.Color(0x9a5c3c),
-      envMapIntensity: 0.96,
-    });
-
-    this.cafeChairShell    = new THREE.InstancedMesh(clubShellGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
-    this.cafeChairCushion  = new THREE.InstancedMesh(clubCushGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
-    this.cafeChairPillow   = new THREE.InstancedMesh(clubPillowGeo, clubLeatherMat, LOUNGE_SEAT_COUNT);
-    const cafeChairApron   = new THREE.InstancedMesh(clubApronGeo, walnutDarkMat, LOUNGE_SEAT_COUNT);
-    const cafeChairTrim    = new THREE.InstancedMesh(clubBrassTrimGeo, brassMat, LOUNGE_SEAT_COUNT);
-    const cafeChairLegs    = new THREE.InstancedMesh(legUpperGeo, walnutDarkMat, LOUNGE_SEAT_COUNT * 4);
-    const cafeChairSabots  = new THREE.InstancedMesh(legFerruleGeo, brassMat, LOUNGE_SEAT_COUNT * 4);
-    const cafeChairAO      = new THREE.InstancedMesh(clubAoGeo, clubAoMat, LOUNGE_SEAT_COUNT);
+    this.cafeChairCushion = new THREE.InstancedMesh(seatPadGeo, saddleLeatherMat, LOUNGE_SEAT_COUNT);
+    this.cafeChairShell   = new THREE.InstancedMesh(outerHoopGeo, mahoganyBentwoodMat, LOUNGE_SEAT_COUNT);
+    const cafeInnerHoop   = new THREE.InstancedMesh(innerHoopGeo, mahoganyBentwoodMat, LOUNGE_SEAT_COUNT);
+    const cafeSeatRim     = new THREE.InstancedMesh(seatRimGeo, mahoganyBentwoodMat, LOUNGE_SEAT_COUNT);
+    const cafeStretcher   = new THREE.InstancedMesh(bRingGeo, mahoganyBentwoodMat, LOUNGE_SEAT_COUNT);
+    const cafeLegs        = new THREE.InstancedMesh(bLegGeo, mahoganyBentwoodMat, LOUNGE_SEAT_COUNT * 4);
+    const cafeFerrules    = new THREE.InstancedMesh(bFootGeo, brassMat, LOUNGE_SEAT_COUNT * 4);
+    const cafeChairAO     = new THREE.InstancedMesh(bAoGeo, bAoMat, LOUNGE_SEAT_COUNT);
 
     const dummy = new THREE.Object3D();
-    const legDummy = new THREE.Object3D();
-    const legCorners = [
-      [-0.27, -0.25,  0.11, -0.11],
-      [ 0.27, -0.25,  0.11,  0.11],
-      [-0.27,  0.25, -0.11, -0.11],
-      [ 0.27,  0.25, -0.11,  0.11],
+    const legDum = new THREE.Object3D();
+    const legOffsets = [
+      [-0.175, -0.175,  0.09, -0.09],
+      [ 0.175, -0.175,  0.09,  0.09],
+      [-0.175,  0.175, -0.09, -0.09],
+      [ 0.175,  0.175, -0.09,  0.09],
     ];
     for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
       const s = SEATS[THEATER_SEAT_COUNT + i];
@@ -2648,66 +2575,58 @@ export class Theater {
       dummy.rotation.set(0, s.yaw, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      this.cafeChairShell.setMatrixAt(i, dummy.matrix);
       this.cafeChairCushion.setMatrixAt(i, dummy.matrix);
-      this.cafeChairPillow.setMatrixAt(i, dummy.matrix);
-      cafeChairApron.setMatrixAt(i, dummy.matrix);
-      cafeChairTrim.setMatrixAt(i, dummy.matrix);
+      this.cafeChairShell.setMatrixAt(i, dummy.matrix);
+      cafeInnerHoop.setMatrixAt(i, dummy.matrix);
+      cafeSeatRim.setMatrixAt(i, dummy.matrix);
+      cafeStretcher.setMatrixAt(i, dummy.matrix);
       cafeChairAO.setMatrixAt(i, dummy.matrix);
 
       for (let li = 0; li < 4; li++) {
-        const [lx, lz, rx, rz] = legCorners[li];
-        legDummy.position.set(lx, 0, lz);
-        legDummy.rotation.set(rx, 0, rz);
-        legDummy.scale.set(1, 1, 1);
-        legDummy.updateMatrix();
-        legDummy.matrix.premultiply(dummy.matrix);
-        cafeChairLegs.setMatrixAt(i * 4 + li, legDummy.matrix);
-        cafeChairSabots.setMatrixAt(i * 4 + li, legDummy.matrix);
+        const [lx, lz, rx, rz] = legOffsets[li];
+        legDum.position.set(lx, 0, lz);
+        legDum.rotation.set(rx, 0, rz);
+        legDum.scale.set(1, 1, 1);
+        legDum.updateMatrix();
+        legDum.matrix.premultiply(dummy.matrix);
+        cafeLegs.setMatrixAt(i * 4 + li, legDum.matrix);
+        cafeFerrules.setMatrixAt(i * 4 + li, legDum.matrix);
       }
     }
-    this.cafeChairShell.computeBoundingSphere();
     this.cafeChairCushion.computeBoundingSphere();
-    this.cafeChairPillow.computeBoundingSphere();
+    this.cafeChairShell.computeBoundingSphere();
     scene.add(
-      this.cafeChairShell, this.cafeChairCushion, this.cafeChairPillow,
-      cafeChairApron, cafeChairTrim, cafeChairLegs, cafeChairSabots, cafeChairAO
+      this.cafeChairCushion, this.cafeChairShell, cafeInnerHoop, cafeSeatRim,
+      cafeStretcher, cafeLegs, cafeFerrules, cafeChairAO
     );
     this._paintCafeChairs();
 
-    // 9. 최적화된 재즈바 2-포인트 앰버 조명 (6개 → 2개 통합, rootScene 배치로 라운지 컬링 시 셰이더 재컴파일 방지)
-    const jazzBarLight = new THREE.PointLight(0xffa44a, 66, 32, 1.48);
-    jazzBarLight.position.set(-8.8, fy + 3.8, 40.4);
-    const jazzStageLight = new THREE.PointLight(0xff9f42, 60, 32, 1.48);
-    jazzStageLight.position.set(4.5, fy + 4.2, 46.8);
-    rootScene.add(jazzBarLight, jazzStageLight);
+    // 9. 따뜻한 파리지앵 와인바 조명
+    const jazzBarLight = new THREE.PointLight(0xffac52, 74, 34, 1.42);
+    jazzBarLight.position.set(-10.5, fy + 4.4, 41.2);
+    const bistroLight = new THREE.PointLight(0xffb86a, 66, 34, 1.42);
+    bistroLight.position.set(10.5, fy + 4.4, 41.2);
+    rootScene.add(jazzBarLight, bistroLight);
     this.loungeLights = [
-      { l: jazzBarLight, base: 66 },
-      { l: jazzStageLight, base: 60 },
+      { l: jazzBarLight, base: 74 },
+      { l: bistroLight, base: 66 },
     ];
   }
 
   _paintCafeChairs() {
     if (!this.cafeChairShell || !this.cafeChairCushion) return;
-    const sc = new THREE.Color(), cc = new THREE.Color(), pc = new THREE.Color();
+    const sc = new THREE.Color(), cc = new THREE.Color();
     for (let i = 0; i < LOUNGE_SEAT_COUNT; i++) {
       const id = THEATER_SEAT_COUNT + i;
-      const s = SEATS[id];
       const taken = this.occupied.has(id);
-      // 파리지앵 재즈 라운지: 코냑 새들 레더(롱테이블) · 딥 보르도 옥스블러드(우측 라운지) · 에스프레소 타바코(무대 앞)
-      const baseHex = s.chairKind === "wood" ? 0xd4a47c : (s.chairKind === "leather" ? 0xebcdd2 : 0xb38b6d);
-      const pillHex = s.chairKind === "wood" ? 0xe5be99 : (s.chairKind === "leather" ? 0xf6dce0 : 0xc9a385);
-      const mul = id === this.mySeat ? 1.18 : (taken ? 0.62 : 1.0);
-      sc.setHex(baseHex).multiplyScalar(mul);
-      cc.setHex(baseHex).multiplyScalar(mul * 0.94);
-      pc.setHex(pillHex).multiplyScalar(mul * 1.04);
+      const mul = id === this.mySeat ? 1.15 : (taken ? 0.68 : 1.0);
+      sc.setHex(0xffffff).multiplyScalar(mul);
+      cc.setHex(0xffffff).multiplyScalar(mul);
       this.cafeChairShell.setColorAt(i, sc);
       this.cafeChairCushion.setColorAt(i, cc);
-      if (this.cafeChairPillow) this.cafeChairPillow.setColorAt(i, pc);
     }
     this.cafeChairShell.instanceColor.needsUpdate = true;
     this.cafeChairCushion.instanceColor.needsUpdate = true;
-    if (this.cafeChairPillow) this.cafeChairPillow.instanceColor.needsUpdate = true;
   }
 
   /* ── 16:9 ↔ IMAX GT 1.43:1 스크린 레이아웃 동적 반영 ── */
@@ -2788,7 +2707,7 @@ export class Theater {
     if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isSphere;
     if (this.chanelGroup) this.chanelGroup.visible = !darkHide && isChanel;
-    if (this.chanelSeatGroup) this.chanelSeatGroup.visible = !darkHide && isChanel;
+    this._syncVipSeatVisibility();
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isSphere;
     if (this.sphereGroup) this.sphereGroup.visible = isSphere;
     if (this.sphereScreen && !isSphere) this.sphereScreen.visible = false;
@@ -2823,230 +2742,159 @@ export class Theater {
     this.wallPanels.instanceColor.needsUpdate = true;
   }
 
-  /** 샤넬 시네마 전용 3D 건축 (아치형 볼트 천장 · 비대칭 크림슨 삼각 어쿠스틱 캐노피 · 블랙 퀄팅 가죽 웨인스코팅 · 좌측 스포트라이트 리그 · 우측 타공 패널/비상구/소화기) */
+  /** 샤넬 프라이빗 VIP 시네마 전용 3D 건축 (사진 2·3 레퍼런스: 별빛 광섬유 천장 · 네이비 벨벳 수직 음향 패널 & 히든 LED 슬릿 · 웜 우드 기둥 벽등 · 명작 포스터 갤러리) */
   _buildChanelArchitecture() {
     const g = new THREE.Group();
-    const B = "/watchroom/textures/chanel/";
     const aniso = this.maxAniso;
-
     const bp = this._brushedPbr || {};
-    const vaultAlb = loadPbrTex(B + "vault_concrete_albedo.jpg", { repeat: [6, 8], color: true, aniso });
-    const vaultNrm = loadPbrTex(B + "vault_concrete_normal.jpg", { repeat: [6, 8], color: false, aniso });
-    const vaultRgh = loadPbrTex(B + "vault_concrete_rough.jpg",  { repeat: [6, 8], color: false, aniso });
-    const vaultAo  = loadPbrTex(B + "vault_concrete_ao.jpg",     { repeat: [6, 8], color: false, aniso });
-    const vaultMat = new THREE.MeshStandardMaterial({
-      map: vaultAlb, normalMap: vaultNrm, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: vaultRgh, aoMap: vaultAo, aoMapIntensity: 0.75,
-      roughness: 0.95, metalness: 0.02, side: THREE.BackSide, envMapIntensity: 0.20,
-    });
 
-    // 1. 아치형 배럴 볼트 천장 (rotateX(-PI/2) 로 위쪽 천장(y=18.0..26.7)으로만 아치형 곡면 형성, 좌석 침범 0%)
-    const vaultR = 19.8;
-    const vaultLen = ROOM.zMax - ROOM.zMin;
-    const vaultGeo = new THREE.CylinderGeometry(vaultR, vaultR, vaultLen, 40, 1, true, -Math.PI / 2, Math.PI);
-    vaultGeo.rotateX(-Math.PI / 2);
-    const vaultMesh = new THREE.Mesh(vaultGeo, vaultMat);
-    vaultMesh.scale.set(1.0, 0.44, 1.0);
-    vaultMesh.position.set(0, 18.0, (ROOM.zMin + ROOM.zMax) / 2);
-    g.add(vaultMesh);
+    // 1. 사진 2·3 시그니처: 매트 옵시디언 천장 + 680개 별빛 광섬유(Starlight Fiber-Optic) 천장!
+    const ceilY = 23.2;
+    const ceilW = ROOM.xMax - ROOM.xMin;
+    const ceilD = ROOM.zMax - ROOM.zMin;
+    const midZ = (ROOM.zMin + ROOM.zMax) / 2;
+    const obsidianCeilMat = new THREE.MeshStandardMaterial({ color: 0x050609, roughness: 0.94, metalness: 0.02 });
+    const ceilPlane = new THREE.Mesh(new THREE.PlaneGeometry(ceilW + 0.6, ceilD + 0.6), obsidianCeilMat);
+    ceilPlane.rotation.x = Math.PI / 2;
+    ceilPlane.position.set(0, ceilY, midZ);
+    g.add(ceilPlane);
 
-    // 2. 스크린 위 상징적인 비대칭 크림슨 삼각 어쿠스틱 캐노피 (사진 중앙 상단!)
-    const canAlb = loadPbrTex(B + "crimson_canopy_albedo.jpg", { repeat: [0.16, 0.16], color: true, aniso });
-    const canNrm = loadPbrTex(B + "crimson_canopy_normal.jpg", { repeat: [0.16, 0.16], color: false, aniso });
-    const canRgh = loadPbrTex(B + "crimson_canopy_rough.jpg",  { repeat: [0.16, 0.16], color: false, aniso });
-    const canAo  = loadPbrTex(B + "crimson_canopy_ao.jpg",     { repeat: [0.16, 0.16], color: false, aniso });
-    const canopyMat = new THREE.MeshStandardMaterial({
-      map: canAlb, normalMap: canNrm, normalScale: new THREE.Vector2(1.45, 1.45),
-      roughnessMap: canRgh, aoMap: canAo, aoMapIntensity: 0.75,
-      roughness: 0.86, metalness: 0.02, envMapIntensity: 0.38,
+    const starCount = 680;
+    const starPos = new Float32Array(starCount * 3);
+    const starCol = new Float32Array(starCount * 3);
+    let sd = 9187;
+    const sr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3 + 0] = ROOM.xMin + 0.8 + sr() * (ceilW - 1.6);
+      starPos[i * 3 + 1] = ceilY - 0.06;
+      starPos[i * 3 + 2] = ROOM.zMin + 1.2 + sr() * (ceilD - 2.4);
+      const warm = sr() > 0.42;
+      const br = 0.55 + sr() * 0.45;
+      starCol[i * 3 + 0] = (warm ? 1.0 : 0.85) * br;
+      starCol[i * 3 + 1] = (warm ? 0.92 : 0.91) * br;
+      starCol[i * 3 + 2] = (warm ? 0.78 : 1.0) * br;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+    const starMat = new THREE.PointsMaterial({
+      size: 0.14, vertexColors: true, transparent: true, opacity: 0.95,
+      sizeAttenuation: true, depthWrite: false,
     });
-    const triShape = new THREE.Shape();
-    triShape.moveTo(-16.2, 0);
-    triShape.lineTo(16.2, 0);
-    triShape.lineTo(4.2, 8.8); // 사진처럼 오른쪽으로 치우친 비대칭 꼭짓점!
-    triShape.closePath();
-    const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 });
-    const triMesh = new THREE.Mesh(triGeo, canopyMat);
-    triMesh.position.set(0, SCREEN_169.y + SCREEN_169.h / 2 + 0.35, SCREEN_169.z - 0.1);
-    g.add(triMesh);
+    this.dimFixedMats.push({ m: starMat, base: new THREE.Color(0xffffff) });
+    g.add(new THREE.Points(starGeo, starMat));
 
-    // 3. 양옆 벽면 하단 샤넬 블랙 마틀라쎄 퀄팅 가죽 웨인스코팅 + 크림슨 하부 몰딩
-    const qBlkAlb = loadPbrTex(B + "quilted_black_albedo.jpg",   { repeat: [12, 2.2], color: true, aniso });
-    const qNrm    = loadPbrTex(B + "quilted_leather_normal.jpg", { repeat: [12, 2.2], color: false, aniso });
-    const qRgh    = loadPbrTex(B + "quilted_leather_rough.jpg",  { repeat: [12, 2.2], color: false, aniso });
-    const qAo     = loadPbrTex(B + "quilted_leather_ao.jpg",     { repeat: [12, 2.2], color: false, aniso });
-    const qBlkMat = new THREE.MeshStandardMaterial({
-      map: qBlkAlb, normalMap: qNrm, normalScale: new THREE.Vector2(1.65, 1.65),
-      roughnessMap: qRgh, aoMap: qAo, aoMapIntensity: 0.85,
-      roughness: 0.44, metalness: 0.10, envMapIntensity: 0.95,
-    });
-    const redDadoMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: loadPbrTex(B + "crimson_carpet_albedo.jpg", { repeat: [14, 1], color: true, aniso }),
-      normalMap: loadPbrTex(B + "crimson_carpet_normal.jpg", { repeat: [14, 1], color: false, aniso }),
+    // 2. 사진 2 시그니처: 매트 딥 네이비-차콜 벨벳 수직 음향 패널 + 어긋난 웜 LED 수직 간접광 슬릿!
+    const velvetPanelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x161926,
+      map: loadPbrTex("/watchroom/textures/cinema/velvet_seat_albedo.jpg", { repeat: [1.5, 4.0], color: true, aniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_normal.jpg", { repeat: [1.5, 4.0], color: false, aniso }),
       normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: loadPbrTex(B + "crimson_carpet_rough.jpg", { repeat: [14, 1], color: false, aniso }),
-      aoMap: loadPbrTex(B + "crimson_carpet_ao.jpg", { repeat: [14, 1], color: false, aniso }),
-      aoMapIntensity: 0.72,
-      roughness: 0.90, metalness: 0.02, envMapIntensity: 0.28,
+      roughnessMap: loadPbrTex("/watchroom/textures/cinema/velvet_seat_rough.jpg", { repeat: [1.5, 4.0], color: false, aniso }),
+      roughness: 0.92, metalness: 0.02,
+      sheen: 0.52, sheenRoughness: 0.72, sheenColor: new THREE.Color(0x2c3450),
+      envMapIntensity: 0.28,
     });
-    const darkMetal = new THREE.MeshStandardMaterial({
-      color: 0x1e2024, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: bp.roughnessMap || null, roughness: 0.36, metalness: 0.78, envMapIntensity: 0.95,
+    const warmWoodColMat = new THREE.MeshStandardMaterial({
+      color: 0xb67a44,
+      map: loadPbrTex("/watchroom/textures/lounge/walnut_albedo.jpg", { repeat: [1, 4], color: true, aniso }),
+      normalMap: loadPbrTex("/watchroom/textures/lounge/walnut_normal.jpg", { repeat: [1, 4], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: loadPbrTex("/watchroom/textures/lounge/walnut_rough.jpg", { repeat: [1, 4], color: false, aniso }),
+      roughness: 0.58, metalness: 0.04, envMapIntensity: 0.55,
     });
+    const brassTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xd8b474, map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.25, 0.25),
+      roughnessMap: bp.roughnessMap || null, roughness: 0.24, metalness: 0.90, envMapIntensity: 1.35,
+    });
+    const slitGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd79b });
+    this.dimFixedMats.push({ m: slitGlowMat, base: new THREE.Color(0xffd79b) });
 
-    // 벽면 퀄팅·하부 몰딩을 구조벽(xMax - 0.028)에 밀착하고 비상구(z=-19.6..-17.6)·우측 타공 패널(z=-16.8..-3.2)과 영역 완전 분리
+    const panelH = 18.6, panelY = 12.8, panelStep = 4.4;
     for (const sx of [-1, 1]) {
-      const dadoLen = sx > 0 ? 41.8 : 46.0;
-      const dadoZ   = sx > 0 ? 4.1  : 2.0; // 우측은 비상구 뒤(z=-16.8..25.0)부터 시작해 비상구 관통 0%
-      const dado = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, dadoLen), redDadoMat);
-      dado.position.set(sx * (ROOM.xMax - 0.028), 4.2, dadoZ);
-      g.add(dado);
+      const soffit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, ceilD - 1.2), obsidianCeilMat);
+      soffit.position.set(sx * (ROOM.xMax - 0.22), ceilY - 0.18, midZ);
+      const cove = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, ceilD - 2.0), slitGlowMat);
+      cove.position.set(sx * (ROOM.xMax - 0.08), ceilY - 0.42, midZ);
+      g.add(soffit, cove);
 
-      const qLen = sx > 0 ? 28.0 : 38.0;
-      const qZ   = sx > 0 ? 11.0 : 6.0; // 우측은 타공 패널 끝(z=-3.0..25.0)부터 이어져 패널 겹침 0%
-      const qWall = new THREE.Mesh(new THREE.BoxGeometry(0.05, 4.4, qLen), qBlkMat);
-      qWall.position.set(sx * (ROOM.xMax - 0.028), 8.2, qZ);
-      g.add(qWall);
-    }
+      for (let i = 0; i < 11; i++) {
+        const pz = -19.2 + i * panelStep;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.22, panelH, panelStep - 0.24), velvetPanelMat);
+        panel.position.set(sx * (ROOM.xMax - 0.12), panelY, pz);
+        g.add(panel);
 
-    // 4. 오른쪽 벽: 따뜻한 조명이 비치는 타공 어쿠스틱 패널 + 블랙 스틸 비상구 문 + 빨간 소화기 (구조벽 밀착 + 무대 비충돌 z=-18.60)
-    const perfAlb = loadPbrTex(B + "perf_panel_albedo.jpg", { repeat: [5, 4], color: true, aniso });
-    const perfNrm = loadPbrTex(B + "perf_panel_normal.jpg", { repeat: [5, 4], color: false, aniso });
-    const perfRgh = loadPbrTex(B + "perf_panel_rough.jpg",  { repeat: [5, 4], color: false, aniso });
-    const perfAo  = loadPbrTex(B + "perf_panel_ao.jpg",     { repeat: [5, 4], color: false, aniso });
-    const perfMat = new THREE.MeshStandardMaterial({
-      map: perfAlb, normalMap: perfNrm, normalScale: new THREE.Vector2(1.35, 1.35),
-      roughnessMap: perfRgh, aoMap: perfAo, aoMapIntensity: 0.85,
-      roughness: 0.58, metalness: 0.45, envMapIntensity: 0.85,
-    });
-    const perfPanel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 7.6, 13.6), perfMat);
-    perfPanel.position.set(ROOM.xMax - 0.026, 10.6, -10.0);
-    g.add(perfPanel);
+        const slitH = 3.2 + (i % 3) * 1.4;
+        const slitY = 10.6 + ((i * 2) % 3) * 2.2;
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.04, slitH, 0.06), slitGlowMat);
+        slit.position.set(sx * (ROOM.xMax - 0.04), slitY, pz + panelStep / 2);
+        g.add(slit);
+      }
 
-    // 우측 앞쪽 블랙 스틸 비상구 문 (무대 z=-20.40 에서 +0.70m 이격된 z=-18.60) + 붉은 비상구 표시등 + 빨간 소화기
-    const zChExit = -18.60;
-    const exitDoor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.4, 2.0), darkMetal);
-    exitDoor.position.set(ROOM.xMax - 0.08, 2.20, zChExit);
-    g.add(exitDoor);
-    const chExitCase = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.34, 0.86), darkMetal);
-    chExitCase.position.set(ROOM.xMax - 0.12, 4.78, zChExit);
-    const chExitFaceMat = new THREE.MeshBasicMaterial({ map: makeExitSignTexture({ red: true, aniso: this.maxAniso }), color: 0xffffff });
-    this.dimFixedMats.push({ m: chExitFaceMat, base: new THREE.Color(0xffffff) });
-    const chExitFace = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.30), chExitFaceMat);
-    chExitFace.position.set(ROOM.xMax - 0.175, 4.78, zChExit);
-    chExitFace.rotation.y = -Math.PI / 2;
-    g.add(chExitCase, chExitFace);
-
-    const extMat = new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.32, metalness: 0.35 });
-    const extBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 14), extMat);
-    extBody.position.set(ROOM.xMax - 0.36, 0.85, -17.15);
-    const extTop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.16, 10), darkMetal);
-    extTop.position.set(ROOM.xMax - 0.36, 1.28, -17.15);
-    g.add(extBody, extTop);
-
-    // 5. 좌측 벽 앞쪽: 무대용 블랙 스포트라이트 리그 4기 (사진 좌측 디테일!)
-    const rigPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 7.5, 10), darkMetal);
-    rigPipe.position.set(ROOM.xMin + 0.55, 11.2, -20.2);
-    g.add(rigPipe);
-    const lensMat = new THREE.MeshBasicMaterial({ color: 0xffe4b3 });
-    this.dimFixedMats.push({ m: lensMat, base: new THREE.Color(0xffe4b3) });
-    for (let i = 0; i < 4; i++) {
-      const sy = 8.4 + i * 1.65;
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.68, 14), darkMetal);
-      can.position.set(ROOM.xMin + 0.95, sy, -20.0);
-      can.rotation.set(0.15, 0, -1.15);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.20, 14), lensMat);
-      lens.position.set(ROOM.xMin + 1.24, sy - 0.14, -19.95);
-      lens.rotation.y = Math.PI / 2;
-      g.add(can, lens);
-    }
-
-    // 5-B. 샤넬 오뜨 꾸뛰르 아키텍처 디테일: 샴페인 골드 아치 볼트 리브 · 벽면 브라스 몰딩 · 플루티드 필라스터 · 웜 코브 업라이트
-    const chanelGoldMat = new THREE.MeshStandardMaterial({
-      color: 0xdcb97a,
-      map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.28, 0.28),
-      roughnessMap: bp.roughnessMap || null,
-      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
-    });
-    const chanelLacquerMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0e0f12, roughness: 0.16, metalness: 0.18,
-      clearcoat: 0.95, clearcoatRoughness: 0.10, envMapIntensity: 1.25,
-    });
-    const coveGlowMat = new THREE.MeshBasicMaterial({ color: 0xffdfa8 });
-    this.dimFixedMats.push({ m: coveGlowMat, base: new THREE.Color(0xffdfa8) });
-
-    // 8개의 배럴 볼트 천장 구조 리브 아치 (블랙 래커 리브 + 내측 샴페인 골드 엣지)
-    const ribArcGeo = new THREE.TorusGeometry(vaultR - 0.16, 0.20, 8, 40, Math.PI);
-    const ribGoldGeo = new THREE.TorusGeometry(vaultR - 0.34, 0.055, 8, 40, Math.PI);
-    for (const rz of [-18.5, -12.0, -5.5, 1.0, 7.5, 14.0, 20.5, 26.2]) {
-      const rib = new THREE.Mesh(ribArcGeo, chanelLacquerMat);
-      rib.scale.set(1.0, 0.44, 1.0);
-      rib.position.set(0, 18.0, rz);
-      const ribG = new THREE.Mesh(ribGoldGeo, chanelGoldMat);
-      ribG.scale.set(1.0, 0.44, 1.0);
-      ribG.position.set(0, 18.0, rz);
-      g.add(rib, ribG);
-    }
-
-    // 양옆 벽면 아치 스프링라인(y=17.9) 샴페인 골드 코니스 + 은은한 웜 코브 간접 조명 띠
-    for (const sx of [-1, 1]) {
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, vaultLen - 0.8), chanelLacquerMat);
-      cornice.position.set(sx * (ROOM.xMax - 0.18), 17.88, (ROOM.zMin + ROOM.zMax) / 2);
-      const corniceGold = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, vaultLen - 0.8), chanelGoldMat);
-      corniceGold.position.set(sx * (ROOM.xMax - 0.34), 17.78, (ROOM.zMin + ROOM.zMax) / 2);
-      const coveStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, vaultLen - 2.0), coveGlowMat);
-      coveStrip.position.set(sx * (ROOM.xMax - 0.22), 18.06, (ROOM.zMin + ROOM.zMax) / 2);
-      g.add(cornice, corniceGold, coveStrip);
-
-      // 하부 크림슨 카펫 몰딩 ↔ 블랙 마틀라쎄 퀄팅 ↔ 상부 콘크리트 경계 샴페인 골드 체어레일
-      const railLen = sx > 0 ? 28.0 : 38.0;
-      const railZ   = sx > 0 ? 11.0 : 6.0;
-      const lowRail = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.085, sx > 0 ? 41.8 : 46.0), chanelGoldMat);
-      lowRail.position.set(sx * (ROOM.xMax - 0.045), 5.34, sx > 0 ? 4.1 : 2.0);
-      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.095, railLen), chanelGoldMat);
-      midRail.position.set(sx * (ROOM.xMax - 0.048), 10.44, railZ);
-      g.add(lowRail, midRail);
-
-      // 리듬감 있는 블랙 래커 & 샴페인 골드 수직 필라스터 + 아르데코 벽등 (우측 타공 패널/비상구와 비충돌)
-      const pilZs = sx > 0 ? [-1.5, 4.5, 10.5, 16.5, 22.5] : [-13.5, -7.5, -1.5, 4.5, 10.5, 16.5, 22.5];
-      for (const pz of pilZs) {
-        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.16, 12.2, 0.42), chanelLacquerMat);
-        pil.position.set(sx * (ROOM.xMax - 0.08), 11.6, pz);
-        const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 12.2, 0.038), chanelGoldMat);
-        trimL.position.set(sx * (ROOM.xMax - 0.085), 11.6, pz - 0.19);
-        const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 12.2, 0.038), chanelGoldMat);
-        trimR.position.set(sx * (ROOM.xMax - 0.085), 11.6, pz + 0.19);
-        const lampBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.35, 0.055), coveGlowMat);
-        lampBar.position.set(sx * (ROOM.xMax - 0.175), 12.2, pz);
-        const lampCapT = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.13), chanelGoldMat);
-        lampCapT.position.set(sx * (ROOM.xMax - 0.16), 12.90, pz);
-        const lampCapB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.13), chanelGoldMat);
-        lampCapB.position.set(sx * (ROOM.xMax - 0.16), 11.50, pz);
-        g.add(pil, trimL, trimR, lampBar, lampCapT, lampCapB);
+      // 3. 사진 3 시그니처: 웜 오크/월넛 우드 수직 기둥 3개 + 부드러운 벽등 글로우
+      for (const wz of [-10.0, 4.5, 19.0]) {
+        const wCol = new THREE.Mesh(new THREE.BoxGeometry(0.28, panelH, 1.35), warmWoodColMat);
+        wCol.position.set(sx * (ROOM.xMax - 0.16), panelY, wz);
+        const wLamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.22), slitGlowMat);
+        wLamp.position.set(sx * (ROOM.xMax - 0.33), 13.4, wz);
+        const wHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: this.glowSpriteTex, color: 0xffc878, transparent: true, opacity: 0.42,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        wHalo.position.set(sx * (ROOM.xMax - 0.48), 13.4, wz);
+        wHalo.scale.set(3.2, 4.8, 1);
+        g.add(wCol, wLamp, wHalo);
       }
     }
 
-    // 비대칭 크림슨 삼각 어쿠스틱 캐노피 하단 샴페인 골드 스컬프처 몰딩 & 프로시니엄 골드 프레임
-    const canopyGoldBar = new THREE.Mesh(new THREE.BoxGeometry(32.6, 0.14, 1.02), chanelGoldMat);
-    canopyGoldBar.position.set(0, SCREEN_169.y + SCREEN_169.h / 2 + 0.28, SCREEN_169.z + 0.36);
-    const stageGoldLip = new THREE.Mesh(new THREE.BoxGeometry(ROOM.xMax * 2 - 0.6, 0.08, 0.12), chanelGoldMat);
-    stageGoldLip.position.set(0, 1.42, -20.36);
-    g.add(canopyGoldBar, stageGoldLip);
+    // 4. 사진 3 시그니처: 양옆 벽면 대형 명작 영화 포스터 우드 갤러리 액자 4점 (레옹 · 화양연화 · 2001 · 대부)
+    const vipPosters = [
+      { sx:  1, z: -2.8, y: 12.6, tmdbId: 101 },
+      { sx:  1, z: 11.8, y: 13.6, tmdbId: 843 },
+      { sx: -1, z: -2.8, y: 12.6, tmdbId: 62  },
+      { sx: -1, z: 11.8, y: 13.6, tmdbId: 238 },
+    ];
+    const pLoader = new THREE.TextureLoader();
+    vipPosters.forEach((vp) => {
+      const grp = new THREE.Group();
+      const fw = 3.2, fh = 4.7;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.28, fh + 0.28, 0.14), warmWoodColMat);
+      frame.position.z = -0.07;
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.08, fh + 0.08, 0.05), brassTrimMat);
+      inner.position.z = -0.02;
+      const artMat = new THREE.MeshStandardMaterial({
+        color: 0x16171c, roughness: 0.22, metalness: 0.05,
+        emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.24,
+      });
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), artMat);
+      art.position.z = 0.015;
+      grp.add(frame, inner, art);
+      grp.position.set(vp.sx * (ROOM.xMax - 0.28), vp.y, vp.z);
+      grp.rotation.y = vp.sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.add(grp);
 
-    // 6. 샤넬 시네마 전용 스크린 하단 웜 샴페인 골드 무대 조명 + 아치 천장 워시 조명
-    const stageWarm = new THREE.PointLight(0xffd28e, 86, 38, 1.35);
-    stageWarm.position.set(0, 4.4, -19.8);
-    const vaultWarm = new THREE.PointLight(0xffe0b0, 46, 46, 1.45);
-    vaultWarm.position.set(0, 16.4, 6.0);
-    g.add(stageWarm, vaultWarm);
-    this.chanelLights.push({ l: stageWarm, base: 86 }, { l: vaultWarm, base: 46 });
+      pLoader.load(`/api/watch/poster/${vp.tmdbId}`, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso; tex.needsUpdate = true;
+        artMat.color.setHex(0xffffff); artMat.map = tex; artMat.emissiveMap = tex;
+        artMat.emissiveIntensity = 0.28; artMat.needsUpdate = true;
+      }, undefined, () => {});
+    });
+
+    const stageLip = new THREE.Mesh(new THREE.BoxGeometry(ceilW - 0.8, 0.07, 0.10), brassTrimMat);
+    stageLip.position.set(0, rowBaseY(SEAT_LAYOUTS.chanel, 0) + 0.035, -19.8);
+    g.add(stageLip);
+
+    const vipWarmF = new THREE.PointLight(0xffd496, 72, 42, 1.38);
+    vipWarmF.position.set(0, 11.2, -4.0);
+    const vipWarmB = new THREE.PointLight(0xffe0b2, 58, 42, 1.42);
+    vipWarmB.position.set(0, 15.2, 16.0);
+    g.add(vipWarmF, vipWarmB);
+    this.chanelLights.push({ l: vipWarmF, base: 72 }, { l: vipWarmB, base: 58 });
 
     g.visible = !!this.pal.chanel;
     this.scene.add(g);
     this.chanelGroup = g;
   }
-
 
   /** 현재 상영관 테마의 좌석 배치(SEAT_LAYOUTS)에 맞춰 16단 계단 · 유도등 · 스피어 유리 난간을 동적으로 재구성합니다. */
   _rebuildSteps() {
@@ -3112,17 +2960,18 @@ export class Theater {
     }
 
     // 계단 코(Nosing) 알루미늄 몰딩 + 하부 매립 초슬림 LED 스트립 + 라이저 하향 간접 워시
-    const nosingTrim = new THREE.InstancedMesh(new THREE.BoxGeometry(floorW - 0.6, 0.026, 0.046), this.stepHousingMat, SEAT_ROWS - 1);
-    const stepStrips = new THREE.InstancedMesh(new THREE.BoxGeometry(floorW - 0.8, 0.011, 0.014), this.stepStripMat, SEAT_ROWS - 1);
+    const rc = spec.rows || SEAT_ROWS;
+    const nosingTrim = new THREE.InstancedMesh(new THREE.BoxGeometry(floorW - 0.6, 0.026, 0.046), this.stepHousingMat, Math.max(1, rc - 1));
+    const stepStrips = new THREE.InstancedMesh(new THREE.BoxGeometry(floorW - 0.8, 0.011, 0.014), this.stepStripMat, Math.max(1, rc - 1));
     const underGlowGeo = new THREE.PlaneGeometry(floorW - 0.8, 0.34);
-    const stepUnderGlows = new THREE.InstancedMesh(underGlowGeo, this.stepUnderGlowMat, SEAT_ROWS - 1);
+    const stepUnderGlows = new THREE.InstancedMesh(underGlowGeo, this.stepUnderGlowMat, Math.max(1, rc - 1));
 
-    // 2) 16단 계단식 라이저 (곡선 상영관은 세그먼트 아크로 깎아 좌석 곡률과 정확히 일치!)
-    for (let r = 1; r < SEAT_ROWS; r++) {
+    // 2) 계단식 라이저 (VIP 5단 와이드 단차 / 일반 16단 단차 동적 대응)
+    for (let r = 1; r < rc; r++) {
       const topY = rowBaseY(spec, r);
       const stepH = Math.max(0.2, topY - baseFloorY);
       const zFrontCenter = rowBaseZ(spec, r) - spec.rowPitch / 2;
-      const zBackCenter = (r === SEAT_ROWS - 1) ? ROOM.zMax : (zFrontCenter + spec.rowPitch);
+      const zBackCenter = (r === rc - 1) ? ROOM.zMax : (zFrontCenter + spec.rowPitch);
 
       if (spec.curve > 0.004) {
         // 7분할 곡면 계단 (양끝 좌석 곡률에 정확히 맞춤)
@@ -3132,7 +2981,7 @@ export class Theater {
           const sx = ROOM.xMin + (si + 0.5) * segW;
           const zShift = -(sx * sx * spec.curve);
           const z0 = zFrontCenter + zShift;
-          const z1 = (r === SEAT_ROWS - 1) ? ROOM.zMax : (zBackCenter + zShift + 0.35);
+          const z1 = (r === rc - 1) ? ROOM.zMax : (zBackCenter + zShift + 0.35);
           const dSeg = Math.max(0.5, z1 - z0);
           const box = new THREE.Mesh(makeWorldBoxGeo(segW + 0.06, stepH, dSeg, 2.4, 2.4), this.matCarpet);
           box.position.set(sx, baseFloorY + stepH / 2, (z0 + z1) / 2);
@@ -3188,7 +3037,7 @@ export class Theater {
     spillGeo.rotateX(-Math.PI / 2);
 
     const guideItems = [];
-    for (let r = 0; r < SEAT_ROWS; r++) {
+    for (let r = 0; r < rc; r++) {
       const ry = rowBaseY(spec, r);
       const rzBase = rowBaseZ(spec, r) - spec.rowPitch * 0.44;
       for (const ax of aisleXs) {
@@ -3873,69 +3722,227 @@ export class Theater {
       im.receiveShadow = true;
     });
 
-    // 8) 샤넬 시네마 전용 오뜨 꾸뛰르 샴페인 골드 좌석 트림 (헤드레스트 골드 크레스트 · 팔걸이 골드 인레이 · 브라스 컵홀더 링)
-    const chGoldMat = new THREE.MeshStandardMaterial({
-      color: 0xe0bd7d,
-      map: bpSeat.map || null, normalMap: bpSeat.normalMap || null, normalScale: new THREE.Vector2(0.24, 0.24),
-      roughnessMap: bpSeat.roughnessMap || null,
-      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
+    // 8) 샤넬 프라이빗 VIP 전용 30석 럭셔리 리클라이너 체어 (사진 2·3 완벽 재현!)
+    const VIP_COUNT = 30;
+    const vipLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0x8f7d6e,
+      map: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_albedo.jpg", { repeat: [1.0, 1.0], color: true, aniso: this.maxAniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_normal.jpg", { repeat: [1.0, 1.0], color: false, aniso: this.maxAniso }),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_rough.jpg", { repeat: [1.0, 1.0], color: false, aniso: this.maxAniso }),
+      aoMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_ao.jpg", { repeat: [1.0, 1.0], color: false, aniso: this.maxAniso }),
+      aoMapIntensity: 0.72,
+      roughness: 0.72, metalness: 0.02,
+      clearcoat: 0.06, clearcoatRoughness: 0.55,
+      sheen: 0.42, sheenRoughness: 0.68, sheenColor: new THREE.Color(0xb8a696),
+      envMapIntensity: 0.42,
     });
-    const crestGeo = new THREE.BoxGeometry(0.68, 0.026, 0.042);
-    crestGeo.translate(0, 1.445, 0.34);
-    const armTrimGeo = new THREE.BoxGeometry(0.022, 0.018, 0.68);
-    armTrimGeo.translate(0, 0.728, -0.02);
-    const cupGoldGeo = new THREE.TorusGeometry(0.054, 0.0085, 8, 16);
-    cupGoldGeo.rotateX(Math.PI / 2);
-    cupGoldGeo.translate(0, 0.752, -0.22);
+    const vipIvoryMat = new THREE.MeshPhysicalMaterial({
+      color: 0xded7cd,
+      map: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_albedo.jpg", { repeat: [0.8, 0.8], color: true, aniso: this.maxAniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/seat_fullgrain_normal.jpg", { repeat: [0.8, 0.8], color: false, aniso: this.maxAniso }),
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.68, metalness: 0.02,
+      clearcoat: 0.08, clearcoatRoughness: 0.50,
+      sheen: 0.25, sheenRoughness: 0.72, sheenColor: new THREE.Color(0xf5efe6),
+      envMapIntensity: 0.45,
+    });
+    const vipBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xdab779, map: bpSeat.map || null, normalMap: bpSeat.normalMap || null, normalScale: new THREE.Vector2(0.22, 0.22),
+      roughnessMap: bpSeat.roughnessMap || null, roughness: 0.24, metalness: 0.90, envMapIntensity: 1.35,
+    });
+    const vipPipingMat = new THREE.MeshStandardMaterial({ color: 0xe8e1d7, roughness: 0.55, metalness: 0.05 });
+    const vipWalnutMat = new THREE.MeshStandardMaterial({
+      color: 0x8f6242,
+      map: loadPbrTex("/watchroom/textures/lounge/walnut_albedo.jpg", { repeat: [1, 1], color: true, aniso: this.maxAniso }),
+      roughness: 0.36, metalness: 0.05, envMapIntensity: 0.75,
+    });
 
-    this.chanelSeatCrest = new THREE.InstancedMesh(crestGeo, chGoldMat, THEATER_SEAT_COUNT);
-    this.chanelSeatArmTrim = new THREE.InstancedMesh(armTrimGeo, chGoldMat, THEATER_SEAT_COUNT * 2);
-    this.chanelSeatCupGold = new THREE.InstancedMesh(cupGoldGeo, chGoldMat, THEATER_SEAT_COUNT * 2);
-    this.chanelSeatGroup = new THREE.Group();
-    this.chanelSeatGroup.add(this.chanelSeatCrest, this.chanelSeatArmTrim, this.chanelSeatCupGold);
-    this.chanelSeatGroup.visible = !!(this.pal && this.pal.chanel);
+    let vipSeatGeo = new THREE.ExtrudeGeometry(roundRect(0.96, 0.22, 0.085), {
+      depth: 0.72, curveSegments: 7, bevelEnabled: true, bevelThickness: 0.065, bevelSize: 0.055, bevelSegments: 3,
+    });
+    vipSeatGeo = applyBoxUV(vipSeatGeo, 0.60, 0.60, true);
+    vipSeatGeo.rotateX(0.06);
+    vipSeatGeo.translate(0, 0.44, -0.34);
 
-    // 샤넬 팔걸이 전용 블랙 마틀라쎄 퀄팅 가죽 맵 준비
-    this._stdArmMaps = {
-      map: this.seatArmMat.map,
-      normalMap: this.seatArmMat.normalMap,
-      roughnessMap: this.seatArmMat.roughnessMap,
-      aoMap: this.seatArmMat.aoMap,
-    };
-    const CH_B = "/watchroom/textures/chanel/";
-    this._chanelArmMaps = {
-      map: loadPbrTex(CH_B + "quilted_black_albedo.jpg", { repeat: [0.85, 0.85], color: true, aniso: this.maxAniso }),
-      normalMap: loadPbrTex(CH_B + "quilted_leather_normal.jpg", { repeat: [0.85, 0.85], color: false, aniso: this.maxAniso }),
-      roughnessMap: loadPbrTex(CH_B + "quilted_leather_rough.jpg", { repeat: [0.85, 0.85], color: false, aniso: this.maxAniso }),
-      aoMap: loadPbrTex(CH_B + "quilted_leather_ao.jpg", { repeat: [0.85, 0.85], color: false, aniso: this.maxAniso }),
-    };
-    this._syncSeatArmStyle(!!(this.pal && this.pal.chanel));
+    let vipFootGeo = new THREE.ExtrudeGeometry(roundRect(0.94, 0.16, 0.065), {
+      depth: 0.66, curveSegments: 7, bevelEnabled: true, bevelThickness: 0.055, bevelSize: 0.048, bevelSegments: 3,
+    });
+    vipFootGeo = applyBoxUV(vipFootGeo, 0.60, 0.60, true);
+    vipFootGeo.rotateX(-0.56);
+    vipFootGeo.translate(0, 0.25, -0.96);
+
+    let vipLumbarGeo = new THREE.ExtrudeGeometry(roundRect(0.96, 0.42, 0.11), {
+      depth: 0.20, curveSegments: 7, bevelEnabled: true, bevelThickness: 0.075, bevelSize: 0.065, bevelSegments: 3,
+    });
+    vipLumbarGeo = applyBoxUV(vipLumbarGeo, 0.58, 0.58, true);
+    vipLumbarGeo.rotateX(-0.28);
+    vipLumbarGeo.translate(0, 0.72, 0.34);
+
+    let vipUpperGeo = new THREE.ExtrudeGeometry(roundRect(0.94, 0.44, 0.13), {
+      depth: 0.22, curveSegments: 7, bevelEnabled: true, bevelThickness: 0.080, bevelSize: 0.068, bevelSegments: 3,
+    });
+    vipUpperGeo = applyBoxUV(vipUpperGeo, 0.58, 0.58, true);
+    vipUpperGeo.rotateX(-0.22);
+    vipUpperGeo.translate(0, 1.16, 0.46);
+
+    let vipConsoleGeo = new THREE.ExtrudeGeometry(roundRect(0.28, 0.72, 0.065), {
+      depth: 1.06, curveSegments: 6, bevelEnabled: true, bevelThickness: 0.032, bevelSize: 0.026, bevelSegments: 3,
+    });
+    vipConsoleGeo = applyBoxUV(vipConsoleGeo, 0.55, 0.55, true);
+    vipConsoleGeo.translate(0, 0.38, -0.46);
+
+    let vipArmPadGeo = new THREE.ExtrudeGeometry(roundRect(0.24, 0.045, 0.02), {
+      depth: 0.62, curveSegments: 5, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 2,
+    });
+    vipArmPadGeo = applyBoxUV(vipArmPadGeo, 0.45, 0.45, true);
+    vipArmPadGeo.translate(0, 0.768, -0.02);
+
+    const vipCupRingGeo = new THREE.TorusGeometry(0.056, 0.009, 8, 18);
+    vipCupRingGeo.rotateX(Math.PI / 2);
+    vipCupRingGeo.translate(0, 0.768, -0.32);
+
+    const vipCupWellGeo = new THREE.CylinderGeometry(0.050, 0.046, 0.04, 14);
+    vipCupWellGeo.translate(0, 0.752, -0.32);
+
+    const vipPipeGeo = new THREE.BoxGeometry(0.016, 0.68, 0.018);
+    vipPipeGeo.translate(0, 0.36, -0.48);
+
+    const vipPlinthGeo = new THREE.BoxGeometry(0.96, 0.24, 0.88);
+    vipPlinthGeo.translate(0, 0.12, 0.08);
+
+    const vipFootPipeGeo = new THREE.BoxGeometry(0.018, 0.020, 0.68);
+    vipFootPipeGeo.rotateX(-0.56);
+    vipFootPipeGeo.translate(0, 0.27, -0.96);
+
+    const vipAoGeo = new THREE.PlaneGeometry(1.92, 2.05);
+    vipAoGeo.rotateX(-Math.PI / 2);
+    vipAoGeo.translate(0, 0.009, -0.18);
+
+    const vipTblTopGeo = new THREE.CylinderGeometry(0.30, 0.28, 0.045, 22);
+    vipTblTopGeo.translate(0, 0.64, -0.45);
+    const vipTblStemGeo = new THREE.CylinderGeometry(0.055, 0.14, 0.62, 16);
+    vipTblStemGeo.translate(0, 0.31, -0.45);
+    const vipTblRingGeo = new THREE.TorusGeometry(0.295, 0.009, 8, 22);
+    vipTblRingGeo.rotateX(Math.PI / 2);
+    vipTblRingGeo.translate(0, 0.64, -0.45);
+
+    this.vipSeatCush    = new THREE.InstancedMesh(vipSeatGeo, vipLeatherMat, VIP_COUNT);
+    this.vipSeatFoot    = new THREE.InstancedMesh(vipFootGeo, vipLeatherMat, VIP_COUNT);
+    this.vipSeatLumbar  = new THREE.InstancedMesh(vipLumbarGeo, vipLeatherMat, VIP_COUNT);
+    this.vipSeatUpper   = new THREE.InstancedMesh(vipUpperGeo, vipLeatherMat, VIP_COUNT);
+    this.vipSeatPlinth  = new THREE.InstancedMesh(vipPlinthGeo, baseMat, VIP_COUNT);
+    this.vipSeatConsole = new THREE.InstancedMesh(vipConsoleGeo, vipIvoryMat, VIP_COUNT * 2);
+    this.vipSeatArmPad  = new THREE.InstancedMesh(vipArmPadGeo, vipLeatherMat, VIP_COUNT * 2);
+    this.vipSeatCupRing = new THREE.InstancedMesh(vipCupRingGeo, vipBrassMat, VIP_COUNT * 2);
+    this.vipSeatCupWell = new THREE.InstancedMesh(vipCupWellGeo, cupMat, VIP_COUNT * 2);
+    this.vipSeatPipe    = new THREE.InstancedMesh(vipPipeGeo, vipBrassMat, VIP_COUNT * 2);
+    this.vipFootPipe    = new THREE.InstancedMesh(vipFootPipeGeo, vipPipingMat, VIP_COUNT * 2);
+    this.vipSeatAO      = new THREE.InstancedMesh(vipAoGeo, floorAoMat, VIP_COUNT);
+    this.vipSideTblTop  = new THREE.InstancedMesh(vipTblTopGeo, vipWalnutMat, 15);
+    this.vipSideTblStem = new THREE.InstancedMesh(vipTblStemGeo, baseMat, 15);
+    this.vipSideTblRing = new THREE.InstancedMesh(vipTblRingGeo, vipBrassMat, 15);
+
+    this.vipSeatsGroup = new THREE.Group();
+    this.vipSeatsGroup.add(
+      this.vipSeatCush, this.vipSeatFoot, this.vipSeatLumbar, this.vipSeatUpper, this.vipSeatPlinth,
+      this.vipSeatConsole, this.vipSeatArmPad, this.vipSeatCupRing, this.vipSeatCupWell,
+      this.vipSeatPipe, this.vipFootPipe, this.vipSeatAO,
+      this.vipSideTblTop, this.vipSideTblStem, this.vipSideTblRing
+    );
+    this.vipSeatsGroup.visible = !!(this.pal && this.pal.chanel);
 
     this._applySeatMatrices();
     scene.add(
       this.seatCushion, this.seatBack, this.seatHead, this.seatBase,
-      this.seatArms, this.seatCups, this.seatFloorAO, this.chanelSeatGroup
+      this.seatArms, this.seatCups, this.seatFloorAO, this.vipSeatsGroup
     );
+    this._syncVipSeatVisibility();
     this._paintSeats();
   }
 
-  _syncSeatArmStyle(isChanel) {
-    if (!this.seatArmMat || !this._stdArmMaps || !this._chanelArmMaps) return;
-    const m = isChanel ? this._chanelArmMaps : this._stdArmMaps;
-    this.seatArmMat.map = m.map;
-    this.seatArmMat.normalMap = m.normalMap;
-    this.seatArmMat.roughnessMap = m.roughnessMap;
-    this.seatArmMat.aoMap = m.aoMap;
-    this.seatArmMat.roughness = isChanel ? 0.36 : 0.56;
-    this.seatArmMat.metalness = isChanel ? 0.08 : 0.05;
-    this.seatArmMat.envMapIntensity = isChanel ? 0.92 : 0.55;
-    this.seatArmMat.needsUpdate = true;
+  _syncVipSeatVisibility() {
+    const isCh = !!(this.pal && this.pal.chanel);
+    const hide = !!this._darkCulled;
+    const showStd = !hide && !isCh;
+    const showVip = !hide && isCh;
+    if (this.seatCushion) this.seatCushion.visible = showStd;
+    if (this.seatBack) this.seatBack.visible = showStd;
+    if (this.seatHead) this.seatHead.visible = showStd;
+    if (this.seatBase) this.seatBase.visible = showStd;
+    if (this.seatArms) this.seatArms.visible = showStd;
+    if (this.seatCups) this.seatCups.visible = showStd;
+    if (this.seatFloorAO) this.seatFloorAO.visible = showStd;
+    if (this.vipSeatsGroup) this.vipSeatsGroup.visible = showVip;
   }
 
   /** 현재 상영관의 SEATS 좌표·회전(yaw)을 모든 좌석 인스턴스에 즉시 반영합니다. */
   _applySeatMatrices() {
     if (!this.seatCushion) return;
     const dum = new THREE.Object3D();
+    const isVip = !!(ACTIVE_LAYOUT && ACTIVE_LAYOUT.vip);
+
+    if (isVip && this.vipSeatCush) {
+      let tblIdx = 0;
+      for (let i = 0; i < 30; i++) {
+        const s = SEATS[i];
+        const yaw = s.yaw || 0;
+        const cos = Math.cos(yaw), sin = Math.sin(yaw);
+        dum.position.set(s.x, s.y, s.z);
+        dum.rotation.set(0, yaw, 0);
+        dum.scale.set(1, 1, 1);
+        dum.updateMatrix();
+        this.vipSeatCush.setMatrixAt(i, dum.matrix);
+        this.vipSeatFoot.setMatrixAt(i, dum.matrix);
+        this.vipSeatLumbar.setMatrixAt(i, dum.matrix);
+        this.vipSeatUpper.setMatrixAt(i, dum.matrix);
+        this.vipSeatPlinth.setMatrixAt(i, dum.matrix);
+        this.vipSeatAO.setMatrixAt(i, dum.matrix);
+
+        for (let side = 0; side < 2; side++) {
+          const sx = side === 0 ? -0.64 : 0.64;
+          dum.position.set(s.x + sx * cos, s.y, s.z - sx * sin);
+          dum.rotation.set(0, yaw, 0);
+          dum.scale.set(1, 1, 1);
+          dum.updateMatrix();
+          this.vipSeatConsole.setMatrixAt(i * 2 + side, dum.matrix);
+          this.vipSeatArmPad.setMatrixAt(i * 2 + side, dum.matrix);
+          this.vipSeatCupRing.setMatrixAt(i * 2 + side, dum.matrix);
+          this.vipSeatCupWell.setMatrixAt(i * 2 + side, dum.matrix);
+
+          const px = side === 0 ? -0.785 : 0.785;
+          dum.position.set(s.x + px * cos, s.y, s.z - px * sin);
+          dum.updateMatrix();
+          this.vipSeatPipe.setMatrixAt(i * 2 + side, dum.matrix);
+
+          const fx = side === 0 ? -0.475 : 0.475;
+          dum.position.set(s.x + fx * cos, s.y, s.z - fx * sin);
+          dum.updateMatrix();
+          this.vipFootPipe.setMatrixAt(i * 2 + side, dum.matrix);
+        }
+
+        if (s.col % 2 === 0 && tblIdx < 15) {
+          dum.position.set(s.x - 1.15, s.y, s.z);
+          dum.rotation.set(0, 0, 0);
+          dum.scale.set(1, 1, 1);
+          dum.updateMatrix();
+          this.vipSideTblTop.setMatrixAt(tblIdx, dum.matrix);
+          this.vipSideTblStem.setMatrixAt(tblIdx, dum.matrix);
+          this.vipSideTblRing.setMatrixAt(tblIdx, dum.matrix);
+          tblIdx++;
+        }
+      }
+      [
+        this.vipSeatCush, this.vipSeatFoot, this.vipSeatLumbar, this.vipSeatUpper, this.vipSeatPlinth,
+        this.vipSeatConsole, this.vipSeatArmPad, this.vipSeatCupRing, this.vipSeatCupWell,
+        this.vipSeatPipe, this.vipFootPipe, this.vipSeatAO,
+        this.vipSideTblTop, this.vipSideTblStem, this.vipSideTblRing,
+      ].forEach((m) => { if (m) m.instanceMatrix.needsUpdate = true; });
+      this.vipSeatCush.computeBoundingSphere();
+      this.vipSeatUpper.computeBoundingSphere();
+      return;
+    }
+
     for (let i = 0; i < THEATER_SEAT_COUNT; i++) {
       const s = SEATS[i];
       const yaw = s.yaw || 0;
@@ -3949,22 +3956,16 @@ export class Theater {
       this.seatHead.setMatrixAt(i, dum.matrix);
       if (this.seatBase) this.seatBase.setMatrixAt(i, dum.matrix);
       if (this.seatFloorAO) this.seatFloorAO.setMatrixAt(i, dum.matrix);
-      if (this.chanelSeatCrest) this.chanelSeatCrest.setMatrixAt(i, dum.matrix);
 
-      // 좌·우 팔걸이 & 컵홀더 & 샤넬 골드 트림도 좌석 회전각에 맞춰 정확히 회전 배치
       dum.position.set(s.x - 0.52 * cos, s.y, s.z + 0.52 * sin);
       dum.updateMatrix();
       this.seatArms.setMatrixAt(i * 2, dum.matrix);
       if (this.seatCups) this.seatCups.setMatrixAt(i * 2, dum.matrix);
-      if (this.chanelSeatArmTrim) this.chanelSeatArmTrim.setMatrixAt(i * 2, dum.matrix);
-      if (this.chanelSeatCupGold) this.chanelSeatCupGold.setMatrixAt(i * 2, dum.matrix);
 
       dum.position.set(s.x + 0.52 * cos, s.y, s.z - 0.52 * sin);
       dum.updateMatrix();
       this.seatArms.setMatrixAt(i * 2 + 1, dum.matrix);
       if (this.seatCups) this.seatCups.setMatrixAt(i * 2 + 1, dum.matrix);
-      if (this.chanelSeatArmTrim) this.chanelSeatArmTrim.setMatrixAt(i * 2 + 1, dum.matrix);
-      if (this.chanelSeatCupGold) this.chanelSeatCupGold.setMatrixAt(i * 2 + 1, dum.matrix);
     }
     this.seatCushion.instanceMatrix.needsUpdate = true;
     this.seatBack.instanceMatrix.needsUpdate = true;
@@ -3973,9 +3974,6 @@ export class Theater {
     if (this.seatFloorAO) this.seatFloorAO.instanceMatrix.needsUpdate = true;
     this.seatArms.instanceMatrix.needsUpdate = true;
     if (this.seatCups) this.seatCups.instanceMatrix.needsUpdate = true;
-    if (this.chanelSeatCrest) this.chanelSeatCrest.instanceMatrix.needsUpdate = true;
-    if (this.chanelSeatArmTrim) this.chanelSeatArmTrim.instanceMatrix.needsUpdate = true;
-    if (this.chanelSeatCupGold) this.chanelSeatCupGold.instanceMatrix.needsUpdate = true;
     this.seatCushion.computeBoundingSphere();
     this.seatBack.computeBoundingSphere();
     this.seatHead.computeBoundingSphere();
@@ -3997,6 +3995,22 @@ export class Theater {
     this.seatCushion.instanceColor.needsUpdate = true;
     this.seatBack.instanceColor.needsUpdate = true;
     if (this.seatHead) this.seatHead.instanceColor.needsUpdate = true;
+    if (this.vipSeatCush) {
+      const vc = new THREE.Color();
+      for (let i = 0; i < 30; i++) {
+        const taken = this.occupied.has(i);
+        const mul = i === this.mySeat ? 1.12 : (taken ? 0.65 : 1.0);
+        vc.setHex(0xffffff).multiplyScalar(mul);
+        this.vipSeatCush.setColorAt(i, vc);
+        this.vipSeatFoot.setColorAt(i, vc);
+        this.vipSeatLumbar.setColorAt(i, vc);
+        this.vipSeatUpper.setColorAt(i, vc);
+      }
+      this.vipSeatCush.instanceColor.needsUpdate = true;
+      this.vipSeatFoot.instanceColor.needsUpdate = true;
+      this.vipSeatLumbar.instanceColor.needsUpdate = true;
+      this.vipSeatUpper.instanceColor.needsUpdate = true;
+    }
     this._paintCafeChairs();
   }
 
@@ -4077,7 +4091,7 @@ export class Theater {
     if (this.seatFabricMat.sheenColor) this.seatFabricMat.sheenColor.setHex(sp.sheenColor);
     this.seatFabricMat.envMapIntensity = sp.envMapIntensity;
     this.seatFabricMat.needsUpdate = true;
-    this._syncSeatArmStyle(isCh);
+    this._syncVipSeatVisibility();
 
     const lp = LIGHTING_PROFILES[key] || LIGHTING_PROFILES.classic;
     this.lightProf = lp;
@@ -4823,7 +4837,7 @@ export class Theater {
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isSphere;
     if (this.stdArchGroup) this.stdArchGroup.visible = !hide && !isChanel && !isSphere;
     if (this.chanelGroup) this.chanelGroup.visible = !hide && isChanel;
-    if (this.chanelSeatGroup) this.chanelSeatGroup.visible = !hide && isChanel;
+    this._syncVipSeatVisibility();
     if (this.stepGroup) this.stepGroup.visible = !hide;
     if (this.seatCushion) this.seatCushion.visible = !hide;
     if (this.seatBack) this.seatBack.visible = !hide;
@@ -5179,6 +5193,7 @@ export class Theater {
     for (let i = start; i < end; i++) {
       if (this.occupied.has(i)) continue;
       const s = SEATS[i];
+      if (!s || s.hidden) continue;
       const d = Math.hypot(s.x - this.me.x, s.z - this.me.z);
       if (d < bd) { bd = d; best = i; }
     }
@@ -5253,15 +5268,18 @@ export class Theater {
         if (nz < ROOM.zMax) {
           // 상영관 좌석 충돌 (현재 상영관의 동적 좌석 피치 기준 인근 3줄 검사)
           const sp = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
+          const rc = sp.rows || SEAT_ROWS, cc = sp.cols || SEAT_COLS;
           const approxRow = Math.round((nz - rowBaseZ(sp, 0)) / sp.rowPitch);
-          const rMin = Math.max(0, approxRow - 1), rMax = Math.min(SEAT_ROWS - 1, approxRow + 1);
+          const rMin = Math.max(0, approxRow - 1), rMax = Math.min(rc - 1, approxRow + 1);
+          const rad = sp.vip ? 0.96 : 0.56;
           for (let r = rMin; r <= rMax; r++) {
-            const rowOff = r * SEAT_COLS;
-            for (let c = 0; c < SEAT_COLS; c++) {
+            const rowOff = r * cc;
+            for (let c = 0; c < cc; c++) {
               const s = SEATS[rowOff + c];
-              if (Math.abs(s.x - nx) > 0.95 || Math.abs(s.z - nz) > 0.95) continue;
-              const dx = nx - s.x, dz = nz - (s.z + 0.06), d = Math.hypot(dx, dz), R = 0.56;
-              if (d < R) { const u = d > 1e-4 ? R / d : 1; nx = s.x + dx * u; nz = s.z + 0.04 + (d > 1e-4 ? dz * u : R); }
+              if (!s || s.hidden) continue;
+              if (Math.abs(s.x - nx) > rad + 0.4 || Math.abs(s.z - nz) > rad + 0.4) continue;
+              const dx = nx - s.x, dz = nz - (s.z + 0.06), d = Math.hypot(dx, dz);
+              if (d < rad) { const u = d > 1e-4 ? rad / d : 1; nx = s.x + dx * u; nz = s.z + 0.04 + (d > 1e-4 ? dz * u : rad); }
             }
           }
         } else {
