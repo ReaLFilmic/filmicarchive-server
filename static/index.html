@@ -210,7 +210,7 @@
   /* ══ 닉네임 정하기 ══
      로그인은 됐지만 닉네임이 없으면 이 창이 뜹니다.
      닫기 버튼을 두지 않습니다 — 커뮤니티에서 쓸 이름이라 반드시 받아야 합니다. */
-  .nickwrap{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
+  .nickwrap{position:fixed;inset:0;z-index:1350;display:grid;place-items:center;
     background:rgba(20,20,15,.55);padding:20px}
   /* display:grid 가 브라우저 기본값인 [hidden]{display:none} 을 이깁니다.
      이 한 줄이 없으면 hidden 을 켜도 창이 사라지지 않습니다. */
@@ -938,7 +938,9 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     position:fixed;inset:0;z-index:1100;background:#0b0b0c;color:#f3f3f5;
     overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:84px;
   }
+  #moodModal.mover{z-index:1120}
   #mdetail.mover{z-index:1160}
+  #talkModal.mover{z-index:1180}
   .mover[hidden]{display:none !important}
   html[data-mode="light"] .mover{background:#ffffff;color:#141416}
 
@@ -1084,7 +1086,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
 
   /* ══ 시네마 스틸컷 라이트박스 뷰어 (#stillViewer) ══ */
   .still-viewer{
-    position:fixed;inset:0;z-index:1260;display:flex;flex-direction:column;
+    position:fixed;inset:0;z-index:1300;display:flex;flex-direction:column;
     background:rgba(6,6,9,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
     color:#f4f4f7;font-family:var(--sans);user-select:none;-webkit-user-select:none;
     overscroll-behavior:contain;
@@ -28583,10 +28585,13 @@ function film(id) { return FILM_BY_ID[id]; }
     if (!d) return;
     var willOpen = !d.open;
     if (willOpen) {
-      var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail"), _cm = document.getElementById("cinemaModal");
-      if (_sv) _sv.hidden = true;
-      if (_dv) _dv.hidden = true;
-      if (_cm) _cm.hidden = true;
+      if (typeof window.__resetMobileOverlays === "function") window.__resetMobileOverlays();
+      else {
+        var _sv = document.getElementById("msectview"), _dv = document.getElementById("mdetail"), _cm = document.getElementById("cinemaModal");
+        if (_sv) _sv.hidden = true;
+        if (_dv) _dv.hidden = true;
+        if (_cm) _cm.hidden = true;
+      }
       /* 다른 열린 서랍이 있으면 닫고, .panels 를 먼저 보이게 합니다. */
       Array.prototype.forEach.call(document.querySelectorAll(".panels details[open]"), function (other) {
         if (other !== d) other.open = false;
@@ -31530,6 +31535,18 @@ function film(id) { return FILM_BY_ID[id]; }
       location.href = "/logout";
     });
 
+    var modalZTop = 1185;
+    function bringModalToFront(el) {
+      if (!el) return;
+      var anyOpen = ["msectview", "moodModal", "cinemaModal", "mdetail", "talkModal"].some(function (id) {
+        var n = document.getElementById(id);
+        return n && n !== el && !n.hidden;
+      });
+      if (!anyOpen || modalZTop >= 1280) modalZTop = 1185;
+      else modalZTop++;
+      el.style.zIndex = String(modalZTop);
+    }
+
     function closeMobileOverlays() {
       var sv = document.getElementById("msectview");
       var dv = document.getElementById("mdetail");
@@ -31543,6 +31560,11 @@ function film(id) { return FILM_BY_ID[id]; }
       var stv = document.getElementById("stillViewer"); if (stv) { stv.hidden = true; stv.classList.remove("anim-in"); stv.innerHTML = ""; }
       if (sw) sw.hidden = true;
       mActiveSect = null;
+      ["msectview", "moodModal", "cinemaModal", "mdetail", "talkModal"].forEach(function (id) {
+        var n = document.getElementById(id);
+        if (n) n.style.zIndex = "";
+      });
+      modalZTop = 1185;
       mDetailSeq++;
     }
     window.__resetMobileOverlays = closeMobileOverlays;
@@ -31694,6 +31716,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!sv) return;
       var wasOpen = !sv.hidden;
       sv.hidden = false;
+      bringModalToFront(sv);
       sv.scrollTop = 0;
       renderMobileSectionView();
       if (!wasOpen) triggerOverlayAnim(sv);
@@ -31717,6 +31740,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var curData = null;
       var translating = false;
       dv.hidden = false;
+      bringModalToFront(dv);
       dv.scrollTop = 0;
 
       function renderFilmo(data, loading) {
@@ -31864,6 +31888,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var wasOpen = !dv.hidden;
       var seq = ++mDetailSeq;
       dv.hidden = false;
+      bringModalToFront(dv);
       dv.scrollTop = 0;
 
       var libFilm = item.id
@@ -32632,6 +32657,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var wasOpen = !cmEl.hidden;
       var seq = ++cmModalSeq;
       cmEl.hidden = false;
+      bringModalToFront(cmEl);
       cmEl.scrollTop = 0;
 
       var title = payload.title;
@@ -33655,6 +33681,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!mm) return;
       var wasOpen = !mm.hidden;
       mm.hidden = false;
+      bringModalToFront(mm);
       mm.scrollTop = 0;
       if (!wasOpen) triggerOverlayAnim(mm);
       if (initialText && String(initialText).trim().length >= 2) {
@@ -34132,6 +34159,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!tm) return;
       var wasOpen = !tm.hidden;
       tm.hidden = false;
+      bringModalToFront(tm);
       tm.scrollTop = 0;
       if (!wasOpen) triggerOverlayAnim(tm);
 
@@ -34216,6 +34244,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!tm) return;
       var wasOpen = !tm.hidden;
       tm.hidden = false;
+      bringModalToFront(tm);
       tm.scrollTop = 0;
       if (!wasOpen) triggerOverlayAnim(tm);
       talkState.view = "hub";
@@ -34255,16 +34284,19 @@ function film(id) { return FILM_BY_ID[id]; }
         return;
       }
       if (e.key === "Escape") {
-        var dv = document.getElementById("mdetail");
-        if (dv && !dv.hidden) { dv.hidden = true; renderMobileHome(); return; }
-        var cm = document.getElementById("cinemaModal");
-        if (cm && !cm.hidden) { cm.hidden = true; return; }
-        var mm = document.getElementById("moodModal");
-        if (mm && !mm.hidden) { mm.hidden = true; mm.classList.remove("anim-in"); return; }
-        var tm = document.getElementById("talkModal");
-        if (tm && !tm.hidden) { closeTalkModal(); return; }
-        var sv = document.getElementById("msectview");
-        if (sv && !sv.hidden) { sv.hidden = true; mActiveSect = null; }
+        var openModals = ["talkModal", "mdetail", "cinemaModal", "moodModal", "msectview"].map(function (id) {
+          var el = document.getElementById(id);
+          if (!el || el.hidden) return null;
+          var z = parseInt(el.style.zIndex || (window.getComputedStyle ? getComputedStyle(el).zIndex : "0"), 10) || 0;
+          return { id: id, el: el, z: z };
+        }).filter(Boolean).sort(function (a, b) { return b.z - a.z; });
+        if (!openModals.length) return;
+        var topM = openModals[0];
+        if (topM.id === "talkModal") { closeTalkModal(); return; }
+        if (topM.id === "mdetail") { topM.el.hidden = true; topM.el.classList.remove("anim-in"); renderMobileHome(); return; }
+        if (topM.id === "msectview") { topM.el.hidden = true; topM.el.classList.remove("anim-in"); mActiveSect = null; return; }
+        topM.el.hidden = true;
+        topM.el.classList.remove("anim-in");
       }
     });
 
