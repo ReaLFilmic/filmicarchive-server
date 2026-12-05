@@ -20891,17 +20891,30 @@ window.addEventListener("message", function (e) {
     return fetchCandidateList(baseSeed).then(function (ok) {
       if (!ok || !ok.length) throw new Error("문제를 가져오지 못했습니다");
       var startIdx = (baseSeed >> 5) % ok.length;
-      var order = [];
-      for (var i = 0; i < Math.min(ok.length, 8); i++) {
-        order.push(ok[(startIdx + i) % ok.length]);
+      var batch = [];
+      for (var i = 0; i < Math.min(ok.length, 6); i++) {
+        batch.push(ok[(startIdx + i) % ok.length]);
       }
 
+      if (typeof APP.pickQuizStills === "function") {
+        return APP.pickQuizStills(batch, MAX).then(function (hit) {
+          if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
+            return APP.preview(hit.tmdbId).then(function (detail) {
+              return { film: detail, stills: hit.stills.slice(0, MAX) };
+            });
+          }
+          if (triesLeft < 2) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
+          throw new Error("실제 영화 스틸컷 5장을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        });
+      }
+
+      // 단독 실행 폴백
       function tryOne(idx) {
-        if (idx >= order.length) {
-          if (triesLeft < 4) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
-          throw new Error("중복 없는 스틸컷 5장을 갖춘 작품을 찾지 못했습니다");
+        if (idx >= batch.length) {
+          if (triesLeft < 2) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
+          throw new Error("실제 영화 스틸컷 5장을 갖춘 작품을 찾지 못했습니다");
         }
-        var cand = order[idx];
+        var cand = batch[idx];
         return APP.stills(cand.id, MAX, { quiz: true, excludeBackdrop: cand.backdrop_path || "" })
           .then(function (list) {
             if (!list || list.length < MAX) return tryOne(idx + 1);
@@ -21112,7 +21125,10 @@ window.addEventListener("message", function (e) {
       if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
       render();
     }).catch(function (e) {
-      $("stage").innerHTML = '<p class="load">' + (e && e.message || "불러오지 못했습니다") + '</p>';
+      $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
+        '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
+      var rb = $("quizRetryBtn");
+      if (rb) rb.addEventListener("click", function () { startRandomQuiz(); });
     });
   }
 
@@ -21136,7 +21152,10 @@ window.addEventListener("message", function (e) {
       }
       render();
     }).catch(function (e) {
-      $("stage").innerHTML = '<p class="load">' + e.message + "</p>";
+      $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
+        '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
+      var rb = $("quizRetryBtn");
+      if (rb) rb.addEventListener("click", function () { startRandomQuiz(); });
     });
   })();
 })();
@@ -25681,19 +25700,18 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   };
 
-  /* 퀴즈용 — IMDb still_frame · Film-Grab 실제 영화 장면 스틸컷만 받아 시각적 중복·타이틀카드를 제거합니다. */
-  function analyzeStillUrl(imgUrl) {
+  /* 퀴즈용 — 서버 병렬 스틸 파이프라인(IMDb still_frame · Film-Grab 우선) + 클라이언트 시각 중복/키아트 차단 */
+  function analyzeStillUrl(imgUrl, strictArt) {
     return new Promise(function (resolve) {
       var done = false;
       function finish(res) { if (!done) { done = true; resolve(res); } }
-      var timer = setTimeout(function () { finish(null); }, 4200);
+      var timer = setTimeout(function () { finish(null); }, 2800);
       var img = new Image();
       img.decoding = "async";
       img.onload = function () {
         clearTimeout(timer);
         try {
           var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
-          // 세로형·정사각형(포스터/프로필) 즉시 차단
           if (nw > 0 && nh > 0 && (nw / nh) < 1.38) {
             finish({ reject: true });
             return;
@@ -25705,7 +25723,6 @@ function film(id) { return FILM_BY_ID[id]; }
           ctx.drawImage(img, 0, 0, W, H);
           var px = ctx.getImageData(0, 0, W, H).data;
 
-          // 1) 9x8 그레이스케일 dHash (정방향 & 좌우반전)
           var cw = 9, ch = 8;
           var cv2 = document.createElement("canvas");
           cv2.width = cw; cv2.height = ch;
@@ -25726,7 +25743,6 @@ function film(id) { return FILM_BY_ID[id]; }
             }
           }
 
-          // 2) 8x5 RGB 컬러 분포 벡터 + 암전/타이틀카드/필러박스 차단
           var rgb = [];
           for (var ry = 0; ry < 5; ry++) {
             for (var rx = 0; rx < 8; rx++) {
@@ -25737,14 +25753,22 @@ function film(id) { return FILM_BY_ID[id]; }
             }
           }
 
-          var tot = W * H, darkCnt = 0, brightCnt = 0;
+          var tot = W * H, darkCnt = 0, brightCnt = 0, neonCnt = 0, vividCnt = 0;
           var lArr = [], rArr = [], cArr = [];
           for (var py = 0; py < H; py++) {
             for (var pxI = 0; pxI < W; pxI++) {
               var idxP = (py * W + pxI) * 4;
-              var yv = 0.299 * px[idxP] + 0.587 * px[idxP + 1] + 0.114 * px[idxP + 2];
+              var r = px[idxP], g = px[idxP + 1], b = px[idxP + 2];
+              var yv = 0.299 * r + 0.587 * g + 0.114 * b;
               if (yv < 12) darkCnt++;
               if (yv > 244) brightCnt++;
+              if (strictArt) {
+                var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                var sat = mx > 0 ? (mx - mn) / mx : 0;
+                var val = mx / 255;
+                if (sat > 0.68 && val > 0.26) neonCnt++;
+                if (sat > 0.54 && val > 0.30) vividCnt++;
+              }
               if (pxI <= 4) lArr.push(yv);
               else if (pxI >= W - 5) rArr.push(yv);
               else if (pxI >= 9 && pxI <= 22) cArr.push(yv);
@@ -25762,12 +25786,17 @@ function film(id) { return FILM_BY_ID[id]; }
           var lStd = stdOf(lArr), rStd = stdOf(rArr), cStd = stdOf(cArr);
           var isPillarbox = (lStd < 8 && rStd < 8 && cStd > 26);
           var isTitleCard = (darkCnt / tot > 0.84) || (brightCnt / tot > 0.78) || (cStd < 8);
+          var artScore = strictArt
+            ? ((neonCnt / tot > 0.24 ? 4 : 0) + (vividCnt / tot > 0.44 ? 2 : 0))
+            : 0;
+          var rejectArt = strictArt && (neonCnt / tot > 0.28 || vividCnt / tot > 0.52);
 
           finish({
             hash: hash,
             hashFlip: hashFlip,
             rgb: rgb,
-            reject: isPillarbox || isTitleCard
+            artScore: artScore,
+            reject: isPillarbox || isTitleCard || rejectArt
           });
         } catch (e) { finish(null); }
       };
@@ -25790,50 +25819,92 @@ function film(id) { return FILM_BY_ID[id]; }
     return s / a.length;
   }
 
+  function filterDistinctStills(rawUrls, source, need) {
+    if (!rawUrls || rawUrls.length < need) return Promise.resolve([]);
+    var isVerifiedStill = (source === "imdb" || source === "filmgrab");
+    var sample = rawUrls.slice(0, isVerifiedStill ? 8 : 10);
+    return Promise.all(sample.map(function (u) {
+      return analyzeStillUrl(u, !isVerifiedStill).then(function (info) { return { u: u, info: info }; });
+    })).then(function (items) {
+      var valid = items.filter(function (it) { return it.info && !it.info.reject; });
+      if (!isVerifiedStill) {
+        valid.sort(function (a, b) { return a.info.artScore - b.info.artScore; });
+      }
+      function pickDistinct(list, minHam, minFlip, minRgb) {
+        var chosen = [];
+        for (var j = 0; j < list.length && chosen.length < need; j++) {
+          var cur = list[j];
+          var dup = false;
+          for (var k = 0; k < chosen.length; k++) {
+            var prev = chosen[k];
+            if (hammingBits(cur.info.hash, prev.info.hash) < minHam ||
+                hammingBits(cur.info.hash, prev.info.hashFlip) < minFlip ||
+                meanRgbDiff(cur.info.rgb, prev.info.rgb) < minRgb) {
+              dup = true;
+              break;
+            }
+          }
+          if (!dup) chosen.push(cur);
+        }
+        return chosen;
+      }
+
+      var picked = pickDistinct(valid, 12, 10, 0.08);
+      if (picked.length < need) picked = pickDistinct(valid, 8, 7, 0.05);
+      // 이미 IMDb/Film-Grab 으로 검증된 실제 스틸컷은 1~2장 분석 지연 시에도 그대로 채워 무한 재시도를 방지합니다.
+      if (picked.length < need && isVerifiedStill) {
+        var out = picked.map(function (it) { return it.u; });
+        for (var m = 0; m < sample.length && out.length < need; m++) {
+          if (out.indexOf(sample[m]) === -1) out.push(sample[m]);
+        }
+        return out.slice(0, need);
+      }
+      if (picked.length < need) return [];
+      return picked.slice(0, need).map(function (it) { return it.u; });
+    });
+  }
+
+  /* 후보 영화 배치(최대 6편)를 서버에서 병렬 조회해 2~4초 안에 실제 스틸컷 5장 확보 */
+  APP.pickQuizStills = function (candidates, n) {
+    var need = n || 5;
+    var list = (candidates || []).slice(0, 6).map(function (c) {
+      return { id: c.id, backdrop: c.backdrop_path || "" };
+    });
+    if (!list.length) return Promise.resolve(null);
+    var ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 9000) : null;
+    return fetch("/api/watch/quiz-pick", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ candidates: list }),
+      signal: ac ? ac.signal : undefined
+    }).then(function (r) {
+      if (to) clearTimeout(to);
+      return r.ok ? r.json() : null;
+    }).then(function (d) {
+      var p = d && d.picked;
+      if (!p || !p.tmdb_id || !Array.isArray(p.stills) || p.stills.length < need) return null;
+      return filterDistinctStills(p.stills, p.source || "", need).then(function (st) {
+        if (!st || st.length < need) return null;
+        return { tmdbId: p.tmdb_id, source: p.source || "", stills: st };
+      });
+    }).catch(function () {
+      if (to) clearTimeout(to);
+      return null;
+    });
+  };
+
   APP.stills = function (tmdbId, n, opts) {
     var need = n || 5;
     var isQuiz = !!(opts && opts.quiz);
-
-    /* 영화 퀴즈 모드: 포스터가 섞이는 TMDB backdrops 를 일절 쓰지 않고,
-       서버의 IMDb still_frame · Film-Grab 실제 영화 장면 전용 파이프라인만 사용합니다! */
     if (isQuiz) {
       if (!tmdbId) return Promise.resolve([]);
-      return fetch("/api/watch/quiz-stills/" + encodeURIComponent(tmdbId))
+      var excl = (opts && opts.excludeBackdrop) || "";
+      return fetch("/api/watch/quiz-stills/" + encodeURIComponent(tmdbId) + (excl ? "?exclude=" + encodeURIComponent(excl) : ""))
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          var rawUrls = (d && Array.isArray(d.stills)) ? d.stills : [];
-          if (rawUrls.length < need) return [];
-          var sample = rawUrls.slice(0, 14);
-          return Promise.all(sample.map(function (u) {
-            return analyzeStillUrl(u).then(function (info) { return { u: u, info: info }; });
-          })).then(function (items) {
-            var valid = items.filter(function (it) { return it.info && !it.info.reject; });
-            if (valid.length < need) return [];
-
-            function pickDistinct(list, minHam, minFlip, minRgb) {
-              var chosen = [];
-              for (var j = 0; j < list.length && chosen.length < need; j++) {
-                var cur = list[j];
-                var dup = false;
-                for (var k = 0; k < chosen.length; k++) {
-                  var prev = chosen[k];
-                  if (hammingBits(cur.info.hash, prev.info.hash) < minHam ||
-                      hammingBits(cur.info.hash, prev.info.hashFlip) < minFlip ||
-                      meanRgbDiff(cur.info.rgb, prev.info.rgb) < minRgb) {
-                    dup = true;
-                    break;
-                  }
-                }
-                if (!dup) chosen.push(cur);
-              }
-              return chosen;
-            }
-
-            var picked = pickDistinct(valid, 13, 11, 0.085);
-            if (picked.length < need) picked = pickDistinct(valid, 9, 8, 0.055);
-            if (picked.length < need) return [];
-            return picked.slice(0, need).map(function (it) { return it.u; });
-          });
+          if (!d || !Array.isArray(d.stills) || d.stills.length < need) return [];
+          return filterDistinctStills(d.stills, d.source || "", need);
         })
         .catch(function () { return []; });
     }
