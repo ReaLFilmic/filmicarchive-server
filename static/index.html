@@ -10791,21 +10791,63 @@ window.addEventListener("message", function (e) {
     return (r * 0.299 + g * 0.587 + b * 0.114) > 155;
   }
 
-  function posterUrlOf(f) {
-    if (!f) return "";
+  var IMGC_PENDING = {};
+
+  /* about:srcdoc iframe 안에서는 location.protocol 이 "about:" 이므로 부모 창의 origin 을 읽어 절대 경로를 만듭니다! */
+  function parentOrigin() {
     try {
-      var md = APP.media && APP.media[f.id];
-      if (md && md.poster) return md.poster;
+      var loc = (window.top && window.top.location) || (window.parent && window.parent.location) || location;
+      if (loc && (loc.protocol === "http:" || loc.protocol === "https:") && loc.origin && loc.origin !== "null") {
+        return loc.origin;
+      }
     } catch (e) {}
-    return f.poster || "";
+    return "";
   }
 
-  /* 캔버스 PNG 내보내기 오염(taint) 방지: image.tmdb.org URL은 동일 출처 프록시(/api/watch/tmdb-img/) 사용 */
+  function tmdbIdOfFilm(f) {
+    if (!f) return 0;
+    if (Number(f.tmdbId) > 0) return Number(f.tmdbId);
+    try {
+      if (typeof APP.tmdbIdOf === "function") {
+        var t = APP.tmdbIdOf(f.id);
+        if (t) return Number(t);
+      }
+    } catch (e) {}
+    try {
+      var md = APP.media && APP.media[f.id];
+      if (md && md.tmdbId) return Number(md.tmdbId);
+    } catch (e) {}
+    if (typeof f.id === "string" && /^[tc](\d+)$/.test(f.id)) return parseInt(f.id.slice(1), 10);
+    return 0;
+  }
+
+  function posterUrlOf(f) {
+    if (!f) return "";
+    var tid = tmdbIdOfFilm(f);
+    try {
+      var md = APP.media && (APP.media[f.id] || (tid ? APP.media["t" + tid] : null));
+      if (md && md.poster) return md.poster;
+    } catch (e) {}
+    if (f.poster) return f.poster;
+    try {
+      if (typeof APP.posterOf === "function") {
+        var fromParent = APP.posterOf(f);
+        if (fromParent) return fromParent;
+      }
+    } catch (e) {}
+    // 서재에 포스터 주소가 아직 캐시되지 않았어도 TMDB ID만 있으면 서버 프록시로 즉시 공식 포스터 조회!
+    var org = parentOrigin();
+    if (tid && org) return org + "/api/watch/poster/" + tid + "?sz=w500";
+    return "";
+  }
+
+  /* 캔버스 PNG 내보내기 오염(taint) 및 about:srcdoc 상대경로 오류 완전 방지 */
   function safeCanvasUrl(u) {
     if (!u) return "";
-    if ((location.protocol === "http:" || location.protocol === "https:") &&
-        u.indexOf("https://image.tmdb.org/t/p/") === 0) {
-      return "/api/watch/tmdb-img/" + u.slice("https://image.tmdb.org/t/p/".length);
+    var org = parentOrigin();
+    if (u.indexOf("/") === 0) return org ? (org + u) : u;
+    if (org && u.indexOf("https://image.tmdb.org/t/p/") === 0) {
+      return org + "/api/watch/tmdb-img/" + u.slice("https://image.tmdb.org/t/p/".length);
     }
     return u;
   }
@@ -10813,35 +10855,75 @@ window.addEventListener("message", function (e) {
   function loadPosterImg(url) {
     if (!url) return Promise.resolve(null);
     if (IMGC[url]) return Promise.resolve(IMGC[url]);
-    var src = safeCanvasUrl(url);
-    return new Promise(function (resolve) {
-      var im = new Image();
-      if (src.indexOf("/") !== 0) im.crossOrigin = "anonymous";
-      im.onload = function () { IMGC[url] = im; resolve(im); };
-      im.onerror = function () {
-        if (src !== url) {
-          var im2 = new Image();
-          im2.crossOrigin = "anonymous";
-          im2.onload = function () { IMGC[url] = im2; resolve(im2); };
-          im2.onerror = function () { resolve(null); };
-          im2.src = url + (url.indexOf("?") < 0 ? "?" : "&") + "cors=1";
-        } else {
-          resolve(null);
-        }
-      };
-      im.src = src;
+    if (IMGC_PENDING[url]) return IMGC_PENDING[url];
+
+    var org = parentOrigin();
+    var proxied = safeCanvasUrl(url);
+    var candidates = [];
+    if (proxied) candidates.push({ src: proxied, cors: true });
+    if (url.indexOf("http") === 0) {
+      var sep = url.indexOf("?") < 0 ? "?" : "&";
+      candidates.push({ src: url + sep + "cors=1", cors: true });
+      candidates.push({ src: url, cors: false });
+    } else if (org && url.indexOf("/") === 0 && proxied !== org + url) {
+      candidates.push({ src: org + url, cors: true });
+    }
+
+    var p = new Promise(function (resolve) {
+      var idxTry = 0;
+      function tryNext() {
+        if (idxTry >= candidates.length) { resolve(null); return; }
+        var c = candidates[idxTry++];
+        var im = new Image();
+        im.decoding = "async";
+        if (c.cors) im.crossOrigin = "anonymous";
+        var timer = setTimeout(function () {
+          im.onload = im.onerror = null;
+          tryNext();
+        }, 7000);
+        im.onload = function () {
+          clearTimeout(timer);
+          if (im.naturalWidth > 0 && im.naturalHeight > 0) {
+            IMGC[url] = im;
+            resolve(im);
+          } else {
+            tryNext();
+          }
+        };
+        im.onerror = function () {
+          clearTimeout(timer);
+          tryNext();
+        };
+        im.src = c.src;
+      }
+      tryNext();
+    }).then(function (img) {
+      delete IMGC_PENDING[url];
+      return img;
     });
+
+    IMGC_PENDING[url] = p;
+    return p;
   }
 
   function preloadActiveSlots() {
     var cap = capacity();
     var urls = [];
+    var seen = {};
     for (var i = 0; i < cap; i++) {
       var u = posterUrlOf(state.slots[i]);
-      if (u && !IMGC[u]) urls.push(u);
+      if (u && !IMGC[u] && !seen[u]) {
+        seen[u] = 1;
+        urls.push(u);
+      }
     }
     if (!urls.length) return Promise.resolve();
-    return Promise.all(urls.map(loadPosterImg)).then(function () { render(); });
+    return Promise.all(urls.map(function (u) {
+      return loadPosterImg(u).then(function (im) {
+        if (im) render();
+        return im;
+      });
+    }));
   }
 
   function rrect(c, x, y, w, h, r) {
@@ -10941,16 +11023,21 @@ window.addEventListener("message", function (e) {
       if (f && im) {
         drawCoverImg(ctx, im, x, yy, w, h, state.ratio === 1, state.bg);
       } else if (f) {
-        // 포스터 없는 작품 타이포그래피 카드
+        // 로딩 중 또는 포스터 없는 작품 카드
         ctx.save();
         rrect(ctx, x, yy, w, h, 8);
         ctx.fillStyle = light ? "#22232a" : "#1c1d24";
         ctx.fill();
         ctx.fillStyle = "#F3F3F6";
-        ctx.font = '700 ' + Math.max(14, Math.round(w * 0.085)) + 'px "Pretendard Variable",sans-serif';
+        ctx.font = '700 ' + Math.max(14, Math.round(w * 0.082)) + 'px "Pretendard Variable",sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(f.ko || "").slice(0, 14), x + w / 2, yy + h / 2);
+        ctx.fillText(String(f.ko || "").slice(0, 14), x + w / 2, yy + h * 0.48);
+        if (!forExport && u && IMGC_PENDING[u]) {
+          ctx.fillStyle = "rgba(245,197,24,0.78)";
+          ctx.font = '600 ' + Math.max(11, Math.round(w * 0.052)) + 'px "Pretendard Variable",sans-serif';
+          ctx.fillText("불러오는 중…", x + w / 2, yy + h * 0.58);
+        }
         ctx.restore();
       } else {
         // 빈 슬롯: export 시에는 은은한 빈 액자, 편집 시에는 번호 + "+ 영화 추가"
@@ -11248,7 +11335,7 @@ window.addEventListener("message", function (e) {
     var u = posterUrlOf(f);
     box.innerHTML =
       '<div class="slot-cur">' +
-        (u ? '<img src="' + esc(u) + '" alt="">' : '') +
+        (u ? '<img src="' + esc(safeCanvasUrl(u)) + '" alt="">' : '') +
         '<div class="slot-cur-info"><b>' + esc(f.ko) + '</b><span>' + esc([f.year, f.dir].filter(Boolean).join(" · ") || "선택된 영화") + '</span></div>' +
         '<div class="slot-cur-acts">' +
           '<button type="button" class="sact" id="saPoster">포스터 버전 변경</button>' +
@@ -11274,29 +11361,47 @@ window.addEventListener("message", function (e) {
 
   function showPosterPickerFor(f) {
     var grid = $("slotGrid");
+    var tid = tmdbIdOfFilm(f);
     grid.innerHTML = '<div class="mempty">TMDB에서 다른 포스터 버전을 불러오는 중…</div>';
-    var lookupId = f.id;
-    APP.posters(lookupId).then(function (list) {
+    APP.posters(f.id, tid).then(function (list) {
       if (!list || !list.length) {
         grid.innerHTML = '<div class="mempty">변경할 수 있는 다른 포스터가 없습니다.</div>';
         return;
       }
-      grid.innerHTML = list.slice(0, 15).map(function (p, i) {
+      grid.innerHTML = list.slice(0, 20).map(function (p, i) {
         return '<button type="button" class="mitem" data-pfull="' + esc(p.full) + '">' +
-          '<div class="mitem-cov"><img src="' + esc(p.thumb) + '" alt="" loading="lazy"></div>' +
-          '<b>포스터 #' + (i + 1) + '</b><span>선택</span>' +
+          '<div class="mitem-cov"><img src="' + esc(safeCanvasUrl(p.thumb)) + '" alt="" loading="lazy"></div>' +
+          '<b>포스터 #' + (i + 1) + '</b><span>' + esc(p.lang === "ko" ? "한국어" : (p.lang === "en" ? "영문" : "무자막")) + '</span>' +
         '</button>';
       }).join("");
       Array.prototype.forEach.call(grid.querySelectorAll("[data-pfull]"), function (b) {
         b.onclick = function () {
           var fullU = b.getAttribute("data-pfull");
-          try { APP.setPoster(f.id, fullU); } catch (e) {}
+          var slotIdxNow = activeSlot;
+          b.disabled = true;
+          var sp = b.querySelector("span");
+          if (sp) sp.textContent = "적용 중…";
+
           f.poster = fullU;
-          try { if (APP.media && APP.media[f.id]) APP.media[f.id].poster = fullU; } catch (e) {}
-          loadPosterImg(fullU).then(function () {
+          try {
+            if (!APP.media) APP.media = {};
+            if (!APP.media[f.id]) APP.media[f.id] = { id: f.id, tmdbId: tid };
+            APP.media[f.id].poster = fullU;
+            if (tid && APP.media["t" + tid]) APP.media["t" + tid].poster = fullU;
+          } catch (e) {}
+          try {
+            var inLib = (APP.library || []).some(function (x) { return x.id === f.id; });
+            if (inLib && APP.me && APP.me.logged_in && typeof APP.setPoster === "function") {
+              APP.setPoster(f.id, fullU);
+            }
+          } catch (e) {}
+
+          delete IMGC[fullU];
+          loadPosterImg(fullU).then(function (im) {
+            if (slotIdxNow >= 0 && state.slots[slotIdxNow]) state.slots[slotIdxNow].poster = fullU;
             closeSlotModal();
             render();
-            say(f.ko + " 포스터를 바꿨습니다.");
+            say(im ? (f.ko + " 포스터를 바꿨습니다.") : (f.ko + " 포스터를 불러오지 못했습니다. 다른 포스터를 골라보세요."));
           });
         };
       });
@@ -11360,7 +11465,7 @@ window.addEventListener("message", function (e) {
         var usedAt = slotIndexOfFilm(f);
         return '<button type="button" class="mitem" data-lidx="' + i + '">' +
           '<div class="mitem-cov">' +
-            (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '') +
+            (u ? '<img src="' + esc(safeCanvasUrl(u)) + '" alt="" loading="lazy">' : '') +
             (usedAt >= 0 ? '<span class="mitem-used">#' + (usedAt + 1) + '</span>' : '') +
             (sc > 0 ? '<span class="mitem-sc">★ ' + sc.toFixed(1) + '</span>' : '') +
           '</div>' +
@@ -11386,7 +11491,7 @@ window.addEventListener("message", function (e) {
     grid.innerHTML = tmdbHits.slice(0, 15).map(function (h, i) {
       var u = h.poster_path ? ("https://image.tmdb.org/t/p/w185" + h.poster_path) : "";
       return '<button type="button" class="mitem" data-tidx="' + i + '">' +
-        '<div class="mitem-cov">' + (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '') + '</div>' +
+        '<div class="mitem-cov">' + (u ? '<img src="' + esc(safeCanvasUrl(u)) + '" alt="" loading="lazy">' : '') + '</div>' +
         '<b>' + esc(h.title || h.original_title) + '</b>' +
         '<span>' + esc(String(h.release_date || "").slice(0, 4)) + '</span>' +
       '</button>';
@@ -11496,10 +11601,12 @@ window.addEventListener("message", function (e) {
       out.innerHTML = '<p class="dl-note bad">먼저 빈 칸을 눌러 영화를 채우거나 <b>자동 채우기</b>를 눌러보세요.</p>';
       return;
     }
-    drawCollage(true);
-    new Promise(function (res, rej) {
-      try { cv.toBlob(function (b) { b ? res(b) : rej(new Error("PNG 생성 실패")); }, "image/png"); }
-      catch (e) { rej(e); }
+    preloadActiveSlots().then(function () {
+      drawCollage(true);
+      return new Promise(function (res, rej) {
+        try { cv.toBlob(function (b) { b ? res(b) : rej(new Error("PNG 생성 실패")); }, "image/png"); }
+        catch (e) { rej(e); }
+      });
     }).then(function (blob) {
       drawCollage(false);
       var fname = "film-archive-" + (state.preset || "collage") + ".png";
@@ -25456,18 +25563,21 @@ function film(id) { return FILM_BY_ID[id]; }
   };
 
   /* 한 작품의 포스터 후보를 모두 가져옵니다. TMDB 는 나라별·판본별로 여러 장을 갖고 있습니다. */
-  APP.posters = function (filmId) {
+  APP.posters = function (filmId, explicitTmdbId) {
     var f = APP.library.filter(function (x) { return x.id === filmId; })[0];
-    var tid = (f && f.tmdbId) || (APP.media[filmId] && APP.media[filmId].tmdbId) ||
+    var tid = Number(explicitTmdbId) || (f && f.tmdbId) || (APP.media[filmId] && APP.media[filmId].tmdbId) ||
       (APP.tmdbIdOf && APP.tmdbIdOf(filmId)) ||
-      (typeof filmId === "string" && /^t\d+$/.test(filmId) ? parseInt(filmId.slice(1), 10) : 0);
+      (typeof filmId === "number" ? filmId : 0) ||
+      (typeof filmId === "string" && /^[tc](\d+)$/.test(filmId) ? parseInt(filmId.slice(1), 10) : 0) ||
+      (typeof filmId === "string" && /^\d+$/.test(filmId) ? parseInt(filmId, 10) : 0);
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (!tid || key.length < 20) return Promise.reject(new Error("TMDB 연결이 필요합니다"));
     return retry(function () {
       return tmdb("/movie/" + tid + "/images", auth(key), "&include_image_language=ko,en,null");
     }, 2).then(function (d) {
-      return (d.posters || []).slice(0, 12).map(function (p) {
-        return { thumb: IMG + "w154" + p.file_path, full: IMG + "w500" + p.file_path,
+      var list = (d.posters || []).filter(function (p) { return p && p.file_path; });
+      return list.slice(0, 24).map(function (p) {
+        return { thumb: IMG + "w185" + p.file_path, full: IMG + "w500" + p.file_path,
                  lang: p.iso_639_1 || "—" };
       });
     });
@@ -29191,6 +29301,8 @@ function film(id) { return FILM_BY_ID[id]; }
     }
     return "";
   }
+
+  APP.posterOf = mPosterOf;
 
   window.__mImgErr = function (el) {
     if (!el) return;
