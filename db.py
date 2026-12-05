@@ -122,6 +122,15 @@ CREATE TABLE IF NOT EXISTS talk_messages (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_talk_tmdb_id ON talk_messages (tmdb_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS user_follows (
+  follower_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  following_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (follower_id, following_id),
+  CHECK (follower_id <> following_id)
+);
+CREATE INDEX IF NOT EXISTS idx_follows_following ON user_follows (following_id);
 """
 
 

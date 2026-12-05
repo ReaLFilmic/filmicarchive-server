@@ -2181,6 +2181,187 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   html[data-mode="light"] .talk-guest-bar{color:#52525e}
 
+  /* ── 시네필 팔로우 · 취향 궁합 진입 버튼 & 닉네임 링크 ── */
+  .mhome-soc-btn{
+    display:inline-flex;align-items:center;gap:5px;
+    height:32px;padding:0 12px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+    color:var(--m-ink,#F5F5F7);font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:-.01em;
+    transition:background .15s,border-color .15s;
+  }
+  .mhome-soc-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26)}
+  html[data-mode="light"] .mhome-soc-btn{border-color:#dcdce2;background:#f4f4f7;color:#141418}
+  html[data-mode="light"] .mhome-soc-btn:hover{background:#e9e9ef;border-color:#c6c6d0}
+
+  .md-ucmt-who,.talk-who-btn{
+    display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;
+    color:#f2f2f6;font-family:inherit;font-size:inherit;font-weight:700;cursor:pointer;
+    text-decoration:none;transition:color .14s;
+  }
+  .md-ucmt-who:hover,.talk-who-btn:hover{color:#93c5fd;text-decoration:underline;text-underline-offset:3px}
+  html[data-mode="light"] .md-ucmt-who,html[data-mode="light"] .talk-who-btn{color:#141418}
+  html[data-mode="light"] .md-ucmt-who:hover,html[data-mode="light"] .talk-who-btn:hover{color:#2563eb}
+
+  /* ══ 시네필 팔로우 & 취향 궁합 분석 모달 (#socialModal) ══ */
+  #socialModal.mover{z-index:1185}
+  .soc-shell{
+    width:min(820px,100%);min-height:100%;margin:0 auto;display:flex;flex-direction:column;
+    background:#111116;border-left:1px solid rgba(255,255,255,.07);border-right:1px solid rgba(255,255,255,.07);
+  }
+  html[data-mode="light"] .soc-shell{background:#ffffff;border-color:#e6e6ee}
+  @media (min-width:761px){
+    #socialModal.mover{
+      background:rgba(6,6,8,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+      padding:32px 20px 44px;
+    }
+    html[data-mode="light"] #socialModal.mover{background:rgba(15,15,20,.46)}
+    #socialModal .soc-shell{
+      max-width:820px;min-height:0;border-radius:16px;
+      border:1px solid rgba(255,255,255,.12);overflow:hidden;
+      box-shadow:0 28px 90px rgba(0,0,0,.72);
+    }
+    html[data-mode="light"] #socialModal .soc-shell{border-color:#e2e2e8}
+    #socialModal .mover-hd{position:static;border-radius:16px 16px 0 0;padding:15px 20px}
+  }
+
+  .soc-body{padding:14px 18px 34px;display:flex;flex-direction:column;gap:14px}
+  .soc-tabs{display:flex;gap:7px;flex-wrap:wrap}
+  .soc-tab{
+    height:34px;padding:0 14px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.04);
+    color:#a4a4b2;font-family:var(--sans);font-size:12.5px;font-weight:700;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .soc-tab:hover{color:#f4f4f7;background:rgba(255,255,255,.09)}
+  .soc-tab[aria-pressed="true"]{background:#f4f4f6;border-color:#f4f4f6;color:#111114}
+  html[data-mode="light"] .soc-tab{border-color:#dcdce6;background:#f4f4f8;color:#555562}
+  html[data-mode="light"] .soc-tab[aria-pressed="true"]{background:#141418;border-color:#141418;color:#ffffff}
+
+  .soc-list{display:flex;flex-direction:column;gap:8px}
+  .soc-urow{
+    display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:12px;
+    border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);
+    transition:background .15s,border-color .15s;
+  }
+  .soc-urow:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}
+  html[data-mode="light"] .soc-urow{background:#f7f7fa;border-color:#e4e4ec}
+  html[data-mode="light"] .soc-urow:hover{background:#efeff5;border-color:#cfcfe0}
+
+  .soc-uclick{
+    flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:0;border:0;background:none;
+    color:inherit;text-align:left;cursor:pointer;
+  }
+  .soc-ava{
+    width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;
+    font-size:15px;font-weight:800;color:#ffffff;
+    background:linear-gradient(135deg,#2b2d3a,#1b1c24);border:1px solid rgba(255,255,255,.14);
+  }
+  html[data-mode="light"] .soc-ava{background:linear-gradient(135deg,#242630,#14151c);color:#ffffff}
+  .soc-uinfo{min-width:0;flex:1}
+  .soc-utop{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .soc-utop b{font-size:14px;font-weight:700;color:var(--m-ink,#f4f4f7)}
+  .soc-pct-pill{
+    padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;
+    background:rgba(96,165,250,.16);color:#93c5fd;border:1px solid rgba(96,165,250,.32);
+    font-variant-numeric:tabular-nums;
+  }
+  .soc-pct-pill.hi{background:rgba(74,222,128,.16);color:#86efac;border-color:rgba(74,222,128,.34)}
+  .soc-pct-pill.lo{background:rgba(251,191,36,.14);color:#fde68a;border-color:rgba(251,191,36,.30)}
+  html[data-mode="light"] .soc-pct-pill{background:rgba(37,99,235,.10);color:#1d4ed8;border-color:rgba(37,99,235,.26)}
+  html[data-mode="light"] .soc-pct-pill.hi{background:rgba(22,163,74,.11);color:#15803d;border-color:rgba(22,163,74,.28)}
+  html[data-mode="light"] .soc-pct-pill.lo{background:rgba(180,126,0,.11);color:#92400e;border-color:rgba(180,126,0,.28)}
+  .soc-mut-pill{
+    padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;
+    background:rgba(255,255,255,.08);color:#c8c8d4;
+  }
+  html[data-mode="light"] .soc-mut-pill{background:#e8e8f0;color:#4a4a56}
+  .soc-usub{font-size:11.5px;color:#8e8e9c;margin-top:3px;font-variant-numeric:tabular-nums}
+
+  .soc-fbtn{
+    flex:none;height:32px;padding:0 13px;border-radius:999px;cursor:pointer;
+    font-family:var(--sans);font-size:12px;font-weight:700;
+    border:1px solid #f4f4f6;background:#f4f4f6;color:#111114;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .soc-fbtn[aria-pressed="true"]{
+    background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#e4e4ec;
+  }
+  .soc-fbtn[aria-pressed="true"]:hover{border-color:rgba(248,113,113,.48);color:#fca5a5}
+  html[data-mode="light"] .soc-fbtn{background:#141418;border-color:#141418;color:#ffffff}
+  html[data-mode="light"] .soc-fbtn[aria-pressed="true"]{background:#ffffff;border-color:#d0d0dc;color:#33333c}
+
+  /* 유저 프로필 헤더 & 취향 궁합 분석 카드 */
+  .soc-phead{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:14px 16px;border-radius:14px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);
+  }
+  html[data-mode="light"] .soc-phead{background:#f7f7fa;border-color:#e4e4ec}
+  .soc-phead-l{display:flex;align-items:center;gap:13px;min-width:0}
+  .soc-phead-l .soc-ava{width:54px;height:54px;font-size:20px}
+  .soc-pname{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .soc-pstats{font-size:12px;color:#9898a6;margin-top:4px;font-variant-numeric:tabular-nums}
+  .soc-pstats b{color:var(--m-ink,#f4f4f7);font-weight:700}
+
+  .soc-compat-card{
+    padding:16px;border-radius:14px;
+    background:linear-gradient(135deg,rgba(96,165,250,.10),rgba(255,255,255,.03));
+    border:1px solid rgba(96,165,250,.24);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  html[data-mode="light"] .soc-compat-card{
+    background:linear-gradient(135deg,rgba(37,99,235,.07),#f8f9fc);
+    border-color:rgba(37,99,235,.20);
+  }
+  .soc-compat-top{display:flex;align-items:center;gap:16px}
+  .soc-ring{
+    flex:none;width:74px;height:74px;border-radius:50%;position:relative;display:grid;place-items:center;
+    background:conic-gradient(var(--ring-col,#60a5fa) calc(var(--pct,0) * 1%), rgba(255,255,255,.10) 0);
+  }
+  .soc-ring::before{
+    content:"";position:absolute;inset:6px;border-radius:50%;background:#13141c;
+  }
+  html[data-mode="light"] .soc-ring::before{background:#ffffff}
+  .soc-ring b{position:relative;z-index:1;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+  .soc-compat-txt{flex:1;min-width:0}
+  .soc-compat-txt h3{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.02em}
+  .soc-compat-txt p{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:#c2c2d0}
+  html[data-mode="light"] .soc-compat-txt p{color:#4a4a58}
+  .soc-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .soc-metric{
+    padding:9px 10px;border-radius:10px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.07);
+    text-align:center;
+  }
+  html[data-mode="light"] .soc-metric{background:#ffffff;border-color:#e4e4ec}
+  .soc-metric span{display:block;font-size:11px;color:#8e8e9c}
+  .soc-metric b{display:block;font-size:14px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+  .soc-tend{margin:0;font-size:12px;color:#b8b8c6;padding-top:2px}
+  html[data-mode="light"] .soc-tend{color:#525260}
+
+  .soc-mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px}
+  @media (max-width:680px){
+    .soc-body{padding:12px 13px 32px}
+    .soc-mgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+    .soc-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  }
+  .soc-mcard{
+    display:flex;flex-direction:column;text-align:left;padding:0;border:0;background:none;
+    color:inherit;cursor:pointer;min-width:0;
+  }
+  .soc-mpost{
+    width:100%;aspect-ratio:2/3;border-radius:7px;overflow:hidden;margin-bottom:6px;
+    background:#1a1a22;border:1px solid rgba(255,255,255,.08);position:relative;
+  }
+  .soc-mpost img{width:100%;height:100%;object-fit:cover;display:block}
+  html[data-mode="light"] .soc-mpost{background:#ececf2;border-color:#e0e0e8}
+  .soc-mt{font-size:12.5px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-mr{font-size:11px;color:#a8a8b6;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-mr b{color:#f5c518;font-weight:700}
+  .soc-mr em{font-style:normal;color:#93c5fd;font-weight:700}
+  html[data-mode="light"] .soc-mr{color:#555562}
+  html[data-mode="light"] .soc-mr b{color:#9a6c00}
+  html[data-mode="light"] .soc-mr em{color:#1d4ed8}
+
   .msect-title-wrap{display:flex;align-items:center;min-width:0;flex:1}
   .msect-title-wrap h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -2306,6 +2487,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     <button type="button" id="mActAcct" class="accent">로그인</button>
     <button type="button" id="mActImp">기록 가져오기</button>
     <button type="button" id="mActHook">TMDB 연결</button>
+    <button type="button" id="mActSocial">팔로우 · 궁합</button>
     <button type="button" id="mActBoard">자유게시판</button>
     <button type="button" id="mActOut" hidden>로그아웃</button>
   </div>
@@ -2332,6 +2514,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
                 aria-expanded="false"></button>
         <span class="acctmenu" id="acctmenu" hidden role="menu">
           <span class="who" id="acctwho"></span>
+          <button role="menuitem" id="mSocial">팔로우 · 취향 궁합</button>
           <button role="menuitem" id="mNick">닉네임 바꾸기</button>
           <button role="menuitem" id="mOut">로그아웃</button>
         </span>
@@ -2549,6 +2732,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <section class="mover" id="cinemaModal" aria-label="상영 시간표 · 좌석 · 평가" hidden></section>
   <section class="mover" id="moodModal" aria-label="기분 맞춤 영화 추천" hidden></section>
   <section class="mover" id="talkModal" aria-label="이슈 영화 실시간 톡" hidden></section>
+  <section class="mover" id="socialModal" aria-label="시네필 팔로우 및 취향 궁합" hidden></section>
   <div class="still-viewer" id="stillViewer" role="dialog" aria-modal="true" aria-label="스틸컷 크게 보기" hidden></div>
 
   <div class="frame" id="frame"></div>
@@ -31210,6 +31394,9 @@ function film(id) { return FILM_BY_ID[id]; }
             '<span class="live-dot" aria-hidden="true"></span>' +
             '<span>실시간 톡</span>' +
           '</button>' +
+          '<button type="button" class="mhome-soc-btn" data-mact="openSocialHub" title="시네필 팔로우 및 취향 궁합 분석">' +
+            '<span>팔로우 · 궁합</span>' +
+          '</button>' +
           '<button type="button" class="mhome-shuffle' + (mHomeShuffling ? ' spinning' : '') + '" data-mact="shuffleHome" title="다른 영화제 · 테마 큐레이션으로 새로 구성">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
               '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>' +
@@ -31276,6 +31463,10 @@ function film(id) { return FILM_BY_ID[id]; }
     out += '<div class="mpromo-list">' +
       '<button type="button" class="mpromo" data-mact="openTalkHub">' +
         '<div><b>이슈 영화 실시간 톡</b><span>최근 화제작과 개봉작을 두고 다른 관객들과 실시간으로 감상을 나눠 보세요.</span></div>' +
+        '<i>›</i>' +
+      '</button>' +
+      '<button type="button" class="mpromo" data-mact="openSocialHub">' +
+        '<div><b>시네필 팔로우 · 취향 궁합 분석</b><span>다른 회원과 나란히 별점을 비교하고, 나와 취향이 잘 맞는 시네필을 팔로우해 보세요.</span></div>' +
         '<i>›</i>' +
       '</button>' +
       '<button type="button" class="mpromo" data-mgo="cinema">' +
@@ -31538,7 +31729,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var modalZTop = 1185;
     function bringModalToFront(el) {
       if (!el) return;
-      var anyOpen = ["msectview", "moodModal", "cinemaModal", "mdetail", "talkModal"].some(function (id) {
+      var anyOpen = ["msectview", "moodModal", "cinemaModal", "mdetail", "talkModal", "socialModal"].some(function (id) {
         var n = document.getElementById(id);
         return n && n !== el && !n.hidden;
       });
@@ -31557,10 +31748,11 @@ function film(id) { return FILM_BY_ID[id]; }
       if (cm) { cm.hidden = true; cm.classList.remove("anim-in"); }
       var mm = document.getElementById("moodModal"); if (mm) { mm.hidden = true; mm.classList.remove("anim-in"); }
       try { closeTalkModal(); } catch (e) { var tm = document.getElementById("talkModal"); if (tm) { tm.hidden = true; tm.classList.remove("anim-in"); } }
+      var sm = document.getElementById("socialModal"); if (sm) { sm.hidden = true; sm.classList.remove("anim-in"); }
       var stv = document.getElementById("stillViewer"); if (stv) { stv.hidden = true; stv.classList.remove("anim-in"); stv.innerHTML = ""; }
       if (sw) sw.hidden = true;
       mActiveSect = null;
-      ["msectview", "moodModal", "cinemaModal", "mdetail", "talkModal"].forEach(function (id) {
+      ["msectview", "moodModal", "cinemaModal", "mdetail", "talkModal", "socialModal"].forEach(function (id) {
         var n = document.getElementById(id);
         if (n) n.style.zIndex = "";
       });
@@ -32176,7 +32368,7 @@ function film(id) { return FILM_BY_ID[id]; }
               }
               return '<div class="md-ucmt' + (c.mine ? ' mine' : '') + '">' +
                 '<div class="md-ucmt-hd">' +
-                  '<b>' + mEsc(c.who || "익명") + '</b>' +
+                  (c.user_id && !c.mine ? '<button type="button" class="md-ucmt-who" data-uid="' + c.user_id + '" title="프로필 및 취향 궁합 보기">' + mEsc(c.who || "익명") + '</button>' : '<b>' + mEsc(c.who || "익명") + '</b>') +
                   (c.mine ? '<span class="md-ucmt-tag">내 코멘트</span>' : '') +
                   (isSpoil ? '<span class="md-ucmt-tag sp">스포일러</span>' : '') +
                   (c.score != null ? '<span class="md-ucmt-sc">★ ' + Number(c.score).toFixed(1) + '</span>' : '') +
@@ -32447,6 +32639,12 @@ function film(id) { return FILM_BY_ID[id]; }
         if (cIn) cIn.addEventListener("input", function () { cmtDraft = cIn.value; });
         if (cSp) cSp.addEventListener("change", function () { cmtSpoilerDraft = !!cSp.checked; });
 
+        Array.prototype.forEach.call(dv.querySelectorAll(".md-ucmt-who[data-uid]"), function (b) {
+          b.onclick = function () {
+            var targetUid = parseInt(b.getAttribute("data-uid"), 10);
+            if (targetUid && typeof window.__openUserProfile === "function") window.__openUserProfile(targetUid);
+          };
+        });
         Array.prototype.forEach.call(dv.querySelectorAll("[data-spopen]"), function (b) {
           b.onclick = function () {
             revealedSpoilers[parseInt(b.getAttribute("data-spopen"), 10)] = true;
@@ -33813,7 +34011,7 @@ function film(id) { return FILM_BY_ID[id]; }
           : '<div class="talk-bubble">' + mEsc(m.body) + '</div>';
         return '<div class="talk-msg' + (isMine ? ' mine' : '') + '">' +
           '<div class="talk-msg-hd">' +
-            '<b>' + mEsc(m.nickname || "시네필") + '</b>' +
+            (m.user_id && !isMine ? '<button type="button" class="talk-who-btn" data-tuid="' + m.user_id + '" title="프로필 및 취향 궁합 보기">' + mEsc(m.nickname || "시네필") + '</button>' : '<b>' + mEsc(m.nickname || "시네필") + '</b>') +
             (m.score > 0 ? '<span class="talk-score-pill">★ ' + Number(m.score).toFixed(1) + '</span>' : '') +
             '<span>' + mEsc(talkRelTime(m.created_at)) + '</span>' +
             (isMine ? '<button type="button" class="talk-del" data-tdel="' + m.id + '" title="삭제">삭제</button>' : '') +
@@ -33822,6 +34020,12 @@ function film(id) { return FILM_BY_ID[id]; }
         '</div>';
       }).join("");
 
+      Array.prototype.forEach.call(feed.querySelectorAll("[data-tuid]"), function (b) {
+        b.onclick = function () {
+          var tuid = parseInt(b.getAttribute("data-tuid"), 10);
+          if (tuid && typeof window.__openUserProfile === "function") window.__openUserProfile(tuid);
+        };
+      });
       Array.prototype.forEach.call(feed.querySelectorAll("[data-reveal]"), function (b) {
         b.onclick = function () {
           talkState.revealed[b.getAttribute("data-reveal")] = 1;
@@ -34270,6 +34474,492 @@ function film(id) { return FILM_BY_ID[id]; }
       if (e.target === talkModalEl) closeTalkModal();
     });
 
+    /* ══ 시네필 팔로우 & 취향 궁합 분석 모달 (#socialModal) ══ */
+    var socMovieMeta = {};  // tmdbId -> { id, title, original_title, year, poster_path, vote_average }
+    var socState = {
+      view: "hub",          // "hub" | "profile"
+      tab: "all",           // "all" | "following" | "followers"
+      q: "",
+      hubLoading: false,
+      users: [],
+      meFollowingCnt: 0,
+      meFollowerCnt: 0,
+      profileUid: 0,
+      profileLoading: false,
+      profileError: "",
+      profileData: null,
+      seq: 0
+    };
+
+    function socAvatarColor(name) {
+      var cols = ["#2c3e50", "#3b3054", "#1f4e5f", "#5b3256", "#3d4c3e", "#4e342e", "#2d3a5e", "#4a3b5c"];
+      var s = String(name || "A"), h = 0;
+      for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0x7fffffff;
+      return cols[h % cols.length];
+    }
+
+    function socGetMovieMeta(tid) {
+      var n = Number(tid) || 0;
+      if (!n) return null;
+      if (socMovieMeta[n]) return socMovieMeta[n];
+      var lf = APP.findByTmdb ? APP.findByTmdb(n) : null;
+      if (lf) {
+        var lp = mPosterOf(lf) || "";
+        var pPath = lp.replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+        if (pPath && pPath.charAt(0) === "/") {
+          socMovieMeta[n] = {
+            id: n, title: lf.ko || lf.en || ("영화 #" + n), original_title: lf.en || "",
+            year: String(lf.year || ""), poster_path: pPath, vote_average: lf.imdb || 0
+          };
+          return socMovieMeta[n];
+        }
+      }
+      var keys = Object.keys(mHomeCurStore || {});
+      for (var i = 0; i < keys.length; i++) {
+        var c = mHomeCurStore[keys[i]];
+        if (c && Number(c.id) === n && c.poster_path) {
+          socMovieMeta[n] = {
+            id: n, title: c.title || c.original_title || ("영화 #" + n),
+            original_title: c.original_title || "", year: String(c.release_date || "").slice(0, 4),
+            poster_path: c.poster_path, vote_average: c.vote_average || 0
+          };
+          return socMovieMeta[n];
+        }
+      }
+      return null;
+    }
+
+    function socHydrateMovies(tids, seqSnap) {
+      var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+      if (key.length < 20) return;
+      var a = auth(key);
+      var todo = [];
+      var seen = {};
+      (tids || []).forEach(function (t) {
+        var n = Number(t) || 0;
+        if (!n || seen[n] || socGetMovieMeta(n)) return;
+        seen[n] = 1;
+        todo.push(n);
+      });
+      if (!todo.length) return;
+      var cursor = 0, changed = false;
+      function worker() {
+        if (cursor >= todo.length) return Promise.resolve();
+        var tid = todo[cursor++];
+        return retry(function () { return tmdb("/movie/" + tid, a, ""); }, 1).then(function (d) {
+          if (d && d.id) {
+            socMovieMeta[tid] = {
+              id: d.id,
+              title: d.title || d.original_title || ("영화 #" + tid),
+              original_title: d.original_title || "",
+              year: String(d.release_date || "").slice(0, 4),
+              poster_path: d.poster_path || "",
+              vote_average: d.vote_average || 0
+            };
+            changed = true;
+          }
+        }).catch(function () {}).then(worker);
+      }
+      var pool = [];
+      for (var w = 0; w < Math.min(6, todo.length); w++) pool.push(worker());
+      Promise.all(pool).then(function () {
+        if (changed && seqSnap === socState.seq && socState.view === "profile") {
+          renderSocialModal();
+        }
+      });
+    }
+
+    function socToggleFollow(targetUid, wantFollow, btnEl) {
+      if (!(APP.me && APP.me.logged_in)) {
+        if (typeof APP.requireLogin === "function") APP.requireLogin("시네필 팔로우");
+        else location.href = "/login";
+        return;
+      }
+      if (btnEl) btnEl.disabled = true;
+      fetch("/api/social/follow/" + targetUid, {
+        method: wantFollow ? "POST" : "DELETE",
+        credentials: "same-origin"
+      }).then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+      }).then(function (res) {
+        if (!res.ok || !res.d || !res.d.ok) {
+          if (res.d && res.d.error) alert(res.d.error);
+          return;
+        }
+        socState.meFollowingCnt = Number(res.d.me_following_count) || 0;
+        socState.users.forEach(function (u) {
+          if (Number(u.user_id) === Number(targetUid)) {
+            u.is_following = !!res.d.is_following;
+            u.follower_count = Number(res.d.target_follower_count) || 0;
+          }
+        });
+        if (socState.profileData && socState.profileData.user && Number(socState.profileData.user.user_id) === Number(targetUid)) {
+          socState.profileData.user.is_following = !!res.d.is_following;
+          socState.profileData.user.follower_count = Number(res.d.target_follower_count) || 0;
+        }
+        renderSocialModal();
+      }).catch(function () {}).then(function () {
+        if (btnEl) btnEl.disabled = false;
+      });
+    }
+
+    function socMovieCardHtml(tid, rateHtml) {
+      var m = socGetMovieMeta(tid);
+      var title = m ? m.title : ("영화 #" + tid);
+      var pUrl = (m && m.poster_path) ? (IMG + "w185" + m.poster_path) : "";
+      return '<button type="button" class="soc-mcard" data-smtid="' + tid + '">' +
+        '<div class="soc-mpost">' +
+          (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="' + mEsc(title) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') +
+        '</div>' +
+        '<span class="soc-mt">' + mEsc(title) + '</span>' +
+        '<span class="soc-mr">' + rateHtml + '</span>' +
+      '</button>';
+    }
+
+    function renderSocialModal() {
+      var sm = document.getElementById("socialModal");
+      if (!sm || sm.hidden) return;
+      var sh = ensureShell(sm, "soc-shell");
+
+      if (socState.view === "hub") {
+        var loggedIn = !!(APP.me && APP.me.logged_in);
+        var listHtml = "";
+        if (socState.hubLoading && !socState.users.length) {
+          listHtml = '<p class="md-ov" style="text-align:center;padding:34px 12px;color:#8e8e9c">시네필 목록과 취향 궁합을 계산하는 중…</p>';
+        } else if (!socState.users.length) {
+          var emptyMsg = socState.tab === "following"
+            ? "아직 팔로우한 시네필이 없습니다. 「취향 궁합 추천」 탭에서 결이 맞는 회원을 찾아 팔로우해 보세요."
+            : socState.tab === "followers"
+              ? "아직 팔로워가 없습니다. 작품 코멘트나 실시간 톡에서 감상을 나누면 팔로워가 생깁니다."
+              : "조건에 맞는 회원이 없습니다.";
+          listHtml = '<p class="md-ov" style="text-align:center;padding:34px 12px;color:#8e8e9c">' + emptyMsg + '</p>';
+        } else {
+          listHtml = '<div class="soc-list">' + socState.users.map(function (u) {
+            var pctPill = "";
+            if (u.match_pct !== null && u.match_pct !== undefined) {
+              var pCls = u.match_pct >= 78 ? " hi" : (u.match_pct < 55 ? " lo" : "");
+              pctPill = '<span class="soc-pct-pill' + pCls + '">궁합 ' + u.match_pct + '%</span>';
+            }
+            var mutPill = (u.is_following && u.is_followed_by) ? '<span class="soc-mut-pill">맞팔</span>' : '';
+            var subBits = [
+              "평가 " + (u.rated_count || 0) + "편",
+              u.avg_score > 0 ? ("평균 ★" + Number(u.avg_score).toFixed(1)) : "",
+              u.common_count > 0 ? ("공통 " + u.common_count + "편") : "",
+              "팔로워 " + (u.follower_count || 0)
+            ].filter(Boolean).join(" · ");
+            return '<div class="soc-urow">' +
+              '<button type="button" class="soc-uclick" data-suid="' + u.user_id + '">' +
+                '<span class="soc-ava" style="background:' + socAvatarColor(u.nickname) + '">' + mEsc((u.nickname || "C").slice(0, 1)) + '</span>' +
+                '<div class="soc-uinfo">' +
+                  '<div class="soc-utop"><b>' + mEsc(u.nickname) + '</b>' + pctPill + mutPill + '</div>' +
+                  '<div class="soc-usub">' + mEsc(subBits) + '</div>' +
+                '</div>' +
+              '</button>' +
+              '<button type="button" class="soc-fbtn" data-sfuid="' + u.user_id + '" aria-pressed="' + (!!u.is_following) + '">' +
+                (u.is_following ? '팔로잉' : '팔로우') +
+              '</button>' +
+            '</div>';
+          }).join("") + '</div>';
+        }
+
+        sh.innerHTML =
+          '<div class="mover-hd">' +
+            '<button type="button" class="mover-back" id="socHubClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
+            '<h2>시네필 팔로우 · 취향 궁합</h2>' +
+            (loggedIn ? '<span class="mover-cnt">팔로잉 ' + socState.meFollowingCnt + ' · 팔로워 ' + socState.meFollowerCnt + '</span>' : '') +
+          '</div>' +
+          '<div class="soc-body">' +
+            '<form class="mood-row" id="socSearchForm">' +
+              '<input type="text" class="mood-in" id="socSearchIn" maxlength="40" autocomplete="off" value="' + mEsc(socState.q) + '" placeholder="닉네임으로 시네필 찾기">' +
+              '<button type="submit" class="mood-go">검색</button>' +
+            '</form>' +
+            '<div class="soc-tabs">' +
+              '<button type="button" class="soc-tab" data-stab="all" aria-pressed="' + (socState.tab === "all") + '">취향 궁합 추천</button>' +
+              '<button type="button" class="soc-tab" data-stab="following" aria-pressed="' + (socState.tab === "following") + '">팔로잉' + (loggedIn ? ' ' + socState.meFollowingCnt : '') + '</button>' +
+              '<button type="button" class="soc-tab" data-stab="followers" aria-pressed="' + (socState.tab === "followers") + '">팔로워' + (loggedIn ? ' ' + socState.meFollowerCnt : '') + '</button>' +
+            '</div>' +
+            (!loggedIn ? '<p class="md-ov" style="font-size:12.5px;color:#9a9aa6;margin:0">로그인하면 회원별 취향 궁합(%) 계산과 팔로우 기능을 바로 쓸 수 있습니다.</p>' : '') +
+            listHtml +
+          '</div>';
+
+        var cb = document.getElementById("socHubClose");
+        if (cb) cb.onclick = function () { sm.hidden = true; sm.classList.remove("anim-in"); };
+
+        var sf = document.getElementById("socSearchForm");
+        if (sf) sf.onsubmit = function (ev) {
+          ev.preventDefault();
+          var inp = document.getElementById("socSearchIn");
+          socState.q = inp ? inp.value.trim() : "";
+          loadSocialHub();
+        };
+
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-stab]"), function (b) {
+          b.onclick = function () {
+            var tb = b.getAttribute("data-stab");
+            if (tb === socState.tab) return;
+            socState.tab = tb;
+            loadSocialHub();
+          };
+        });
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-suid]"), function (b) {
+          b.onclick = function () {
+            var uid = parseInt(b.getAttribute("data-suid"), 10);
+            if (uid) openUserProfile(uid);
+          };
+        });
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-sfuid]"), function (b) {
+          b.onclick = function (ev) {
+            ev.stopPropagation();
+            var uid = parseInt(b.getAttribute("data-sfuid"), 10);
+            var cur = b.getAttribute("aria-pressed") === "true";
+            if (uid) socToggleFollow(uid, !cur, b);
+          };
+        });
+        return;
+      }
+
+      // ── 뷰 2: 개별 회원 프로필 & 취향 궁합 분석 ──
+      var bodyHtml = "";
+      var headTitle = "시네필 프로필";
+      if (socState.profileLoading && !socState.profileData) {
+        bodyHtml = '<p class="md-ov" style="text-align:center;padding:42px 12px;color:#8e8e9c">프로필과 취향 궁합을 분석하는 중…</p>';
+      } else if (socState.profileError) {
+        bodyHtml = '<p class="md-ov" style="text-align:center;padding:42px 12px;color:#9a9aa6">' + mEsc(socState.profileError) + '</p>';
+      } else if (socState.profileData && socState.profileData.user) {
+        var u = socState.profileData.user;
+        var cp = socState.profileData.compatibility;
+        var recents = socState.profileData.recent_ratings || [];
+        headTitle = u.nickname;
+
+        var fBtnHtml = !u.is_me
+          ? '<button type="button" class="soc-fbtn" id="socProfFollowBtn" aria-pressed="' + (!!u.is_following) + '">' +
+              (u.is_following ? '팔로잉' : '팔로우') +
+            '</button>'
+          : '<span class="soc-mut-pill">내 프로필</span>';
+
+        var compatHtml = "";
+        if (!u.is_me) {
+          if (!socState.profileData.logged_in) {
+            compatHtml =
+              '<div class="soc-compat-card">' +
+                '<div class="soc-compat-txt"><h3>나와의 취향 궁합 분석</h3>' +
+                '<p>로그인하면 ' + mEsc(u.nickname) + '님과 공통으로 본 영화의 별점을 비교해 취향 일치도(%)와 인생작·추천작을 분석해 드립니다.</p></div>' +
+              '</div>';
+          } else if (cp) {
+            var pctVal = cp.match_pct != null ? cp.match_pct : 0;
+            var ringCol = cp.match_pct == null ? "#52525c" : (pctVal >= 78 ? "#4ade80" : (pctVal >= 58 ? "#60a5fa" : "#fbbf24"));
+            compatHtml =
+              '<div class="soc-compat-card">' +
+                '<div class="soc-compat-top">' +
+                  '<div class="soc-ring" style="--pct:' + pctVal + ';--ring-col:' + ringCol + '"><b>' + (cp.match_pct != null ? (pctVal + '%') : '—') + '</b></div>' +
+                  '<div class="soc-compat-txt">' +
+                    '<h3>' + mEsc(cp.tier) + '</h3>' +
+                    '<p>' + mEsc(cp.tier_desc) + '</p>' +
+                  '</div>' +
+                '</div>' +
+                (cp.common_count > 0
+                  ? '<div class="soc-metrics">' +
+                      '<div class="soc-metric"><span>함께 평가한 영화</span><b>' + cp.common_count + '편</b></div>' +
+                      '<div class="soc-metric"><span>평균 별점 차이</span><b>' + Number(cp.avg_diff).toFixed(2) + '점</b></div>' +
+                      '<div class="soc-metric"><span>공통작 평균</span><b>나 ' + Number(cp.my_avg_common).toFixed(1) + ' · 상대 ' + Number(cp.their_avg_common).toFixed(1) + '</b></div>' +
+                    '</div>' +
+                    (cp.tendency ? '<p class="soc-tend">' + mEsc(cp.tendency) + '</p>' : '')
+                  : '') +
+              '</div>';
+          }
+        }
+
+        var sectionsHtml = "";
+        if (cp && cp.shared_favorites && cp.shared_favorites.length) {
+          sectionsHtml +=
+            '<div class="md-card"><div class="md-card-hd"><h3>함께 사랑한 인생작</h3><span class="md-card-sub">둘 다 ★4.0 이상 · ' + cp.shared_favorites.length + '편</span></div>' +
+              '<div class="soc-mgrid">' +
+                cp.shared_favorites.map(function (x) {
+                  return socMovieCardHtml(x.tmdb_id, '나 <b>★' + Number(x.my_score).toFixed(1) + '</b> · 상대 <em>★' + Number(x.their_score).toFixed(1) + '</em>');
+                }).join("") +
+              '</div>' +
+            '</div>';
+        }
+        if (cp && cp.clashes && cp.clashes.length) {
+          sectionsHtml +=
+            '<div class="md-card"><div class="md-card-hd"><h3>의견이 갈린 작품</h3><span class="md-card-sub">별점 차 1.5 이상 · ' + cp.clashes.length + '편</span></div>' +
+              '<div class="soc-mgrid">' +
+                cp.clashes.map(function (x) {
+                  return socMovieCardHtml(x.tmdb_id, '나 <b>★' + Number(x.my_score).toFixed(1) + '</b> vs <em>★' + Number(x.their_score).toFixed(1) + '</em>');
+                }).join("") +
+              '</div>' +
+            '</div>';
+        }
+        if (cp && cp.their_picks_for_me && cp.their_picks_for_me.length) {
+          sectionsHtml +=
+            '<div class="md-card"><div class="md-card-hd"><h3>' + mEsc(u.nickname) + '님의 강력 추천 (미관람)</h3><span class="md-card-sub">상대 ★4.0+ · ' + cp.their_picks_for_me.length + '편</span></div>' +
+              '<div class="soc-mgrid">' +
+                cp.their_picks_for_me.map(function (x) {
+                  return socMovieCardHtml(x.tmdb_id, '상대 <em>★' + Number(x.their_score).toFixed(1) + '</em>');
+                }).join("") +
+              '</div>' +
+            '</div>';
+        }
+        if (recents.length) {
+          sectionsHtml +=
+            '<div class="md-card"><div class="md-card-hd"><h3>최근 평가한 영화</h3><span class="md-card-sub">최근 ' + recents.length + '편</span></div>' +
+              '<div class="soc-mgrid">' +
+                recents.slice(0, 12).map(function (x) {
+                  return socMovieCardHtml(x.tmdb_id, '<em>★' + Number(x.score).toFixed(1) + '</em>' + (x.watched_at ? ' · ' + mEsc(x.watched_at.slice(2)) : ''));
+                }).join("") +
+              '</div>' +
+            '</div>';
+        }
+
+        bodyHtml =
+          '<div class="soc-phead">' +
+            '<div class="soc-phead-l">' +
+              '<span class="soc-ava" style="background:' + socAvatarColor(u.nickname) + '">' + mEsc((u.nickname || "C").slice(0, 1)) + '</span>' +
+              '<div>' +
+                '<h3 class="soc-pname">' + mEsc(u.nickname) + ((u.is_following && u.is_followed_by) ? '<span class="soc-mut-pill">맞팔로우</span>' : '') + '</h3>' +
+                '<div class="soc-pstats">평가 <b>' + u.rated_count + '편</b>' +
+                  (u.avg_score > 0 ? ' · 평균 <b>★' + Number(u.avg_score).toFixed(1) + '</b>' : '') +
+                  ' · 팔로워 <b>' + u.follower_count + '</b> · 팔로잉 <b>' + u.following_count + '</b></div>' +
+              '</div>' +
+            '</div>' +
+            fBtnHtml +
+          '</div>' +
+          compatHtml +
+          sectionsHtml;
+      }
+
+      sh.innerHTML =
+        '<div class="mover-hd">' +
+          '<button type="button" class="mover-back" id="socProfBack" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
+          '<h2>' + mEsc(headTitle) + '</h2>' +
+          '<button type="button" class="mover-back" id="socProfClose" aria-label="닫기" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
+        '</div>' +
+        '<div class="soc-body">' + bodyHtml + '</div>';
+
+      var pb = document.getElementById("socProfBack");
+      if (pb) pb.onclick = function () {
+        socState.view = "hub";
+        socState.profileData = null;
+        renderSocialModal();
+        loadSocialHub();
+      };
+      var pc = document.getElementById("socProfClose");
+      if (pc) pc.onclick = function () { sm.hidden = true; sm.classList.remove("anim-in"); };
+
+      var fbtn = document.getElementById("socProfFollowBtn");
+      if (fbtn && socState.profileData && socState.profileData.user) {
+        fbtn.onclick = function () {
+          var uObj = socState.profileData.user;
+          socToggleFollow(uObj.user_id, !uObj.is_following, fbtn);
+        };
+      }
+
+      Array.prototype.forEach.call(sh.querySelectorAll("[data-smtid]"), function (b) {
+        b.onclick = function () {
+          var tid = parseInt(b.getAttribute("data-smtid"), 10);
+          if (!tid) return;
+          var m = socGetMovieMeta(tid);
+          openMobileDetail({
+            kind: "tmdb", id: null, tmdbId: tid,
+            title: m ? m.title : "", year: m ? m.year : "",
+            poster: (m && m.poster_path) ? (IMG + "w342" + m.poster_path) : ""
+          });
+        };
+      });
+    }
+
+    function loadSocialHub() {
+      var seq = ++socState.seq;
+      socState.hubLoading = true;
+      renderSocialModal();
+      var qs = "?tab=" + encodeURIComponent(socState.tab) + (socState.q ? ("&q=" + encodeURIComponent(socState.q)) : "");
+      fetch("/api/social/discover" + qs, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (seq !== socState.seq) return;
+          socState.hubLoading = false;
+          if (d && d.ok) {
+            socState.users = Array.isArray(d.users) ? d.users : [];
+            socState.meFollowingCnt = Number(d.me_following_count) || 0;
+            socState.meFollowerCnt = Number(d.me_follower_count) || 0;
+          }
+          renderSocialModal();
+        })
+        .catch(function () {
+          if (seq !== socState.seq) return;
+          socState.hubLoading = false;
+          renderSocialModal();
+        });
+    }
+
+    function openUserProfile(targetUid) {
+      var sm = document.getElementById("socialModal");
+      if (!sm || !targetUid) return;
+      var wasOpen = !sm.hidden;
+      sm.hidden = false;
+      bringModalToFront(sm);
+      sm.scrollTop = 0;
+      if (!wasOpen) triggerOverlayAnim(sm);
+
+      var seq = ++socState.seq;
+      socState.view = "profile";
+      socState.profileUid = Number(targetUid);
+      socState.profileLoading = true;
+      socState.profileError = "";
+      socState.profileData = null;
+      renderSocialModal();
+
+      fetch("/api/social/user/" + targetUid, { credentials: "same-origin" })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (seq !== socState.seq) return;
+          socState.profileLoading = false;
+          if (!res.ok || !res.d || !res.d.ok) {
+            socState.profileError = (res.d && res.d.error) || "프로필을 불러오지 못했습니다.";
+            renderSocialModal();
+            return;
+          }
+          socState.profileData = res.d;
+          renderSocialModal();
+
+          var allTids = [];
+          var cp = res.d.compatibility;
+          if (cp) {
+            (cp.shared_favorites || []).forEach(function (x) { allTids.push(x.tmdb_id); });
+            (cp.clashes || []).forEach(function (x) { allTids.push(x.tmdb_id); });
+            (cp.their_picks_for_me || []).forEach(function (x) { allTids.push(x.tmdb_id); });
+          }
+          (res.d.recent_ratings || []).slice(0, 12).forEach(function (x) { allTids.push(x.tmdb_id); });
+          socHydrateMovies(allTids, seq);
+        })
+        .catch(function () {
+          if (seq !== socState.seq) return;
+          socState.profileLoading = false;
+          socState.profileError = "서버와 연결하지 못했습니다.";
+          renderSocialModal();
+        });
+    }
+
+    window.__openSocialHub = function (initialTab) {
+      var sm = document.getElementById("socialModal");
+      if (!sm) return;
+      var wasOpen = !sm.hidden;
+      sm.hidden = false;
+      bringModalToFront(sm);
+      sm.scrollTop = 0;
+      if (!wasOpen) triggerOverlayAnim(sm);
+      socState.view = "hub";
+      if (initialTab) socState.tab = initialTab;
+      socState.profileData = null;
+      loadSocialHub();
+    };
+    window.__openUserProfile = openUserProfile;
+
+    var socialModalEl = document.getElementById("socialModal");
+    if (socialModalEl) socialModalEl.addEventListener("click", function (e) {
+      if (e.target === socialModalEl) { socialModalEl.hidden = true; socialModalEl.classList.remove("anim-in"); }
+    });
+
     var moodModalEl = document.getElementById("moodModal");
     if (moodModalEl) moodModalEl.addEventListener("click", function (e) {
       if (e.target === moodModalEl) { moodModalEl.hidden = true; moodModalEl.classList.remove("anim-in"); }
@@ -34284,7 +34974,7 @@ function film(id) { return FILM_BY_ID[id]; }
         return;
       }
       if (e.key === "Escape") {
-        var openModals = ["talkModal", "mdetail", "cinemaModal", "moodModal", "msectview"].map(function (id) {
+        var openModals = ["socialModal", "talkModal", "mdetail", "cinemaModal", "moodModal", "msectview"].map(function (id) {
           var el = document.getElementById(id);
           if (!el || el.hidden) return null;
           var z = parseInt(el.style.zIndex || (window.getComputedStyle ? getComputedStyle(el).zIndex : "0"), 10) || 0;
@@ -34339,6 +35029,10 @@ function film(id) { return FILM_BY_ID[id]; }
         if (typeof window.__openTalkHub === "function") window.__openTalkHub();
         return;
       }
+      if (act && act.getAttribute("data-mact") === "openSocialHub") {
+        if (typeof window.__openSocialHub === "function") window.__openSocialHub();
+        return;
+      }
       if (act && act.getAttribute("data-mact") === "shuffleHome") {
         mHomeShuffling = true;
         pickHomeRotation();
@@ -34385,6 +35079,10 @@ function film(id) { return FILM_BY_ID[id]; }
     var mActHook = document.getElementById("mActHook");
     if (mActHook) mActHook.addEventListener("click", function () {
       toggleDrawer("hook", "openHook");
+    });
+    var mActSocial = document.getElementById("mActSocial");
+    if (mActSocial) mActSocial.addEventListener("click", function () {
+      if (typeof window.__openSocialHub === "function") window.__openSocialHub();
     });
     var mActBoard = document.getElementById("mActBoard");
     if (mActBoard) mActBoard.addEventListener("click", function () { show("board"); window.scrollTo(0, 0); });
@@ -34578,6 +35276,11 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   (function bindAcctMenu() {
+    var socBtn = document.getElementById("mSocial");
+    if (socBtn) socBtn.onclick = function () {
+      toggleAcct(false);
+      if (typeof window.__openSocialHub === "function") window.__openSocialHub();
+    };
     var nick = document.getElementById("mNick");
     var out = document.getElementById("mOut");
     if (nick) nick.onclick = function () {

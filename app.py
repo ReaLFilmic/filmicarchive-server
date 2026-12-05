@@ -14,6 +14,7 @@ from watch import bp as watch_bp
 from critics import bp as critics_bp
 from mood import bp as mood_bp
 from talk import bp as talk_bp
+from social import bp as social_bp
 
 load_dotenv()
 
@@ -31,6 +32,7 @@ app.register_blueprint(watch_bp)          # 온라인 시네마(같이 보기) �
 app.register_blueprint(critics_bp)        # IMDb · 메타크리틱 · 로튼토마토 — critics.py
 app.register_blueprint(mood_bp)           # 기분 문장 맞춤 영화 추천 — mood.py
 app.register_blueprint(talk_bp)           # 이슈 영화 실시간 톡 — talk.py
+app.register_blueprint(social_bp)         # 유저 팔로우 · 취향 궁합 분석 — social.py
 
 import gzip as _gzip
 import hashlib as _hashlib
@@ -492,7 +494,7 @@ def public_comments():
             # 커뮤니티에 이름 없는 글이 섞이면 누가 썼는지 알 수 없습니다.
             cur.execute(
                 "SELECT u.nickname, r.score, r.comment, r.spoiler, r.watched_at, "
-                "       (r.user_id = %s) AS mine "
+                "       (r.user_id = %s) AS mine, r.user_id "
                 "FROM records r JOIN users u ON u.id = r.user_id "
                 "WHERE r.tmdb_id = %s "
                 "  AND r.comment IS NOT NULL AND btrim(r.comment) <> '' "
@@ -510,6 +512,7 @@ def public_comments():
             "spoiler": bool(r[3]),
             "at": r[4].isoformat() if r[4] else None,
             "mine": bool(r[5]),
+            "user_id": int(r[6]) if r[6] is not None else 0,
         }
         for r in rows
     ])
