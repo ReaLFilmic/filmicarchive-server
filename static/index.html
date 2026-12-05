@@ -25,6 +25,9 @@
 <meta name="twitter:image" content="https://filmicarchive-server.onrender.com/og-v2.png">
 <meta name="description" content="영화를 기록하고 함께 보는 곳">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://image.tmdb.org" crossorigin>
+<link rel="dns-prefetch" href="https://image.tmdb.org">
+<link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>
@@ -2277,7 +2280,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     <span>기록</span>
   </button>
   <button type="button" data-mtab="rate" aria-current="false">
-    <svg viewBox="0 0 24 24"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></svg>
+    <svg viewBox="0 0 24 24"><path d="M12 3.4l2.55 5.18 5.72.83-4.14 4.03.98 5.7L12 16.45 6.89 19.14l.98-5.7-4.14-4.03 5.72-.83L12 3.4z"/></svg>
     <span>평가</span>
   </button>
   <button type="button" data-mtab="cinema" aria-current="false">
@@ -3127,20 +3130,38 @@ window.addEventListener("message", function (e) {
   .sub{color:var(--mut);font-size:13px;margin:0 0 16px}
 
   button{font-family:var(--sans);cursor:pointer}
-  .chipbtn{font-size:12.5px;color:#B8B8B8;background:#161616;border:1px solid var(--edge);
-    border-radius:4px;padding:6px 13px;min-height:34px;font-weight:500}
-  .chipbtn:hover{background:#2A2A2A;color:var(--paper)}
-  .chipbtn[aria-pressed="true"]{background:var(--lamp);border-color:var(--lamp);
-    color:#111111;font-weight:700}
+  .chipbtn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    font-size:13px;color:#9E9EA8;background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.10);border-radius:999px;
+    padding:0 15px;height:34px;font-weight:600;letter-spacing:-.015em;
+    transition:background .16s ease,border-color .16s ease,color .16s ease,transform .12s ease;
+  }
+  .chipbtn:hover{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.20);color:#F5F5F7}
+  .chipbtn:active{transform:scale(.97)}
+  .chipbtn[aria-pressed="true"]{
+    background:#F4F4F6;border-color:#F4F4F6;color:#111113;font-weight:700;
+    box-shadow:0 4px 14px rgba(0,0,0,.32);
+  }
+  html[data-mode="light"] .chipbtn{
+    background:#F2F2F5;border-color:#E0E0E6;color:#55555E;
+  }
+  html[data-mode="light"] .chipbtn:hover{
+    background:#E6E6EC;border-color:#CACAD4;color:#141416;
+  }
+  html[data-mode="light"] .chipbtn[aria-pressed="true"]{
+    background:#141416;border-color:#141416;color:#FFFFFF;
+    box-shadow:0 4px 12px rgba(0,0,0,.14);
+  }
 
-  .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
-  .done{margin-left:auto;font-size:12px;color:var(--dim)}
-  .done b{color:var(--lamp);font-weight:700}
+  .bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+  .done{margin-left:auto;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .done b{color:var(--paper);font-weight:700}
 
   .list{list-style:none;padding:0;margin:0}
   .it{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #232323}
   .it:last-child{border-bottom:0}
-  .it .cov{width:78px;flex:none;aspect-ratio:27/40;border-radius:3px;overflow:hidden;
+  .it .cov{width:78px;flex:none;aspect-ratio:27/40;border-radius:7px;overflow:hidden;border:1px solid rgba(255,255,255,.07);
     background:#1C1C1C;cursor:pointer;border:0;padding:0;display:block}
   .it .cov img{width:100%;height:100%;object-fit:cover;display:block}
   .it .m{flex:1;min-width:0}
@@ -3165,8 +3186,8 @@ window.addEventListener("message", function (e) {
   .clr:hover{color:var(--lamp)}
   .mine{margin-left:6px;font-size:12.5px;color:var(--lamp);font-weight:700;min-width:26px}
 
-  .more{display:block;width:100%;margin:18px 0 0;padding:13px;border-radius:8px;
-    border:1px solid var(--edge);background:#1A1A1A;color:#CCCCCC;font-size:13px}
+  .more{display:block;width:100%;margin:18px 0 0;padding:12px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#DCDCE4;font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
   .more:hover{background:#1E1E1E;color:var(--paper)}
   .more[disabled]{opacity:.5;cursor:default}
 
@@ -3209,8 +3230,8 @@ window.addEventListener("message", function (e) {
   html[data-mode="light"] textarea{background:#FFFFFF;color:#161616;border-color:#DADADA}
   html[data-mode="light"] input::placeholder,
   html[data-mode="light"] textarea::placeholder{color:#969696}
-  html[data-mode="light"] button{background:#EFEFEF;border-color:#DADADA;color:#373737}
-  html[data-mode="light"] button:hover{background:#E5E5E5;color:#161616}
+  html[data-mode="light"] button:not(.st):not(.cov):not(.clr):not(.chipbtn){background:#EFEFEF;border-color:#DADADA;color:#373737}
+  html[data-mode="light"] button:not(.st):not(.cov):not(.clr):not(.chipbtn):hover{background:#E5E5E5;color:#161616}
   html[data-mode="light"] button[aria-pressed="true"],
   html[data-mode="light"] .primary,
   html[data-mode="light"] .go{background:#161616;border-color:#161616;color:#F5F5F5}
@@ -27160,7 +27181,7 @@ function film(id) { return FILM_BY_ID[id]; }
         img = o.photo ? IMG + "w92" + o.photo : null;
       }
       html += '<button type="button" class="sg" role="option" aria-selected="false" data-i="' + i + '">' +
-        (img ? '<img class="sgf" alt="" loading="lazy" src="' + qesc(img) + '">' : '<span class="sgf"></span>') +
+        (img ? '<img class="sgf" alt="" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" src="' + qesc(img) + '">' : '<span class="sgf"></span>') +
         '<span class="sgm"><b>' + qesc(o.name) + "</b><span>" + qesc(sub) + "</span></span></button>";
     });
     box.innerHTML = html;
@@ -27208,10 +27229,15 @@ function film(id) { return FILM_BY_ID[id]; }
         searchTitles(q, a).then(function (r) { return r.list || []; }).catch(function () { return []; })
       ]).then(function (x) {
         sg.cache[ck] = { p: x[0], m: x[1] };
+        // 상위 인물·영화 썸네일 즉시 백그라운드 선로딩 (클릭·엔터 시 0ms 표시)
+        try {
+          (x[0] || []).slice(0, 5).forEach(function (p) { if (p && p.profile_path) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = IMG + "w185" + p.profile_path; } });
+          (x[1] || []).slice(0, 6).forEach(function (m) { if (m && m.poster_path) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = IMG + "w154" + m.poster_path; } });
+        } catch (e) {}
         if (mine !== sg.seq) return;                                      // 그새 더 입력했으면 버립니다
         paintSugg(buildItems(nq, x[0], x[1]));
       });
-    }, 220);
+    }, 120);
   }
 
   $("q").addEventListener("input", onTyping);
@@ -27360,7 +27386,7 @@ function film(id) { return FILM_BY_ID[id]; }
     return !titles.some(function (h) { return (h.vote_count || 0) >= 200; });
   }
 
-  function filmRow(h) {
+  function filmRow(h, rIdx) {
     var have = !!APP.findByTmdb(h.id);
     var isPersonView = !!(S && S.who >= 0);
     var lang = APP.filmoLang || "ko";
@@ -27373,8 +27399,9 @@ function film(id) { return FILM_BY_ID[id]; }
       var chTxt = isPersonView ? APP.formatFilmoRole(h.character, lang) : h.character;
       bits.push(chTxt && chTxt.indexOf("본인") === 0 ? chTxt : (chTxt + (lang === "ko" ? " 역" : "")));
     }
+    var isTop = (typeof rIdx === "number" && rIdx < 10);
     return '<div class="qr">' +
-      '<img class="open" data-open="' + h.id + '" loading="lazy" alt=""' +
+      '<img class="open" data-open="' + h.id + '" loading="' + (isTop ? 'eager" fetchpriority="high' : 'lazy') + '" decoding="async" referrerpolicy="no-referrer" alt=""' +
         (h.poster_path ? ' src="' + IMG + "w154" + h.poster_path + '"' : "") + ">" +
       '<span class="m"><b class="open" role="link" tabindex="0" data-open="' + h.id + '">' +
         qesc(name) + "</b><span>" + qesc(bits.filter(Boolean).join(" · ")) + "</span></span>" +
@@ -27415,7 +27442,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function faceHTML(p) {
     return p.profile_path
-      ? '<img class="pface" loading="lazy" alt="' + qesc(p.name) + '" src="' + IMG + "w185" + p.profile_path + '">'
+      ? '<img class="pface" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" alt="' + qesc(p.name) + '" src="' + IMG + "w185" + p.profile_path + '">'
       : '<span class="pface" role="img" aria-label="사진 없음"></span>';
   }
 
@@ -27525,7 +27552,17 @@ function film(id) { return FILM_BY_ID[id]; }
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (key.length < 20) { qlog("먼저 오른쪽 위 <b>TMDB 연결</b>에서 API 키를 넣어주세요. 검색도 같은 키를 씁니다."); return; }
     var a = auth(key);
-    qlog("<b>" + qesc(q) + "</b> 검색 중…");
+    var cachedSg = sg.cache[q.toLowerCase()];
+    if (cachedSg && ((cachedSg.p && cachedSg.p.length) || (cachedSg.m && cachedSg.m.length))) {
+      var preTitles = { query: q, list: (cachedSg.m || []).slice(), page: 1, pages: 1 };
+      var prePeople = (cachedSg.p || []).slice(0, 6);
+      S = { a: a, titles: preTitles, people: prePeople, who: -1, groups: null, info: null, pcache: {},
+            personFirst: looksLikePerson(q, preTitles.list, prePeople[0]) };
+      qlog("<b>" + qesc(q) + "</b> 검색 결과입니다. 전체 목록을 동기화하는 중…");
+      paintSearch();
+    } else {
+      qlog("<b>" + qesc(q) + "</b> 검색 중…");
+    }
 
     var people = Promise.all([q].concat(altNames(q)).map(function (n) {
       return searchPeopleList(n, a).catch(function () { return []; });

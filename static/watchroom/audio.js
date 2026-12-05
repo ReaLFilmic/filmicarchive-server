@@ -160,7 +160,7 @@ export const AUDIO_PRESETS = {
 export const DEFAULT_AUDIO = {
   enabled: true,
   preset: "theater",
-  master: 1.0,
+  master: 2.0,
   movie: 1.25,
   muted: false,
   mode: "virtual", // virtual | stereo | discrete

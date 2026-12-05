@@ -192,7 +192,7 @@
         <span class="p-sep p-sep-vol" aria-hidden="true"></span>
         <div class="p-vol-wrap">
           <button id="pVolBtn" class="chip p-ico-chip" aria-label="소리" title="소리"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>100%</span></button>
-          <input id="pVol" type="range" min="0" max="300" step="5" value="100" aria-label="볼륨 (최대 300% 증폭)" title="음량 (최대 300% 증폭)">
+          <input id="pVol" type="range" min="0" max="300" step="5" value="200" aria-label="볼륨 (최대 300% 증폭)" title="음량 (최대 300% 증폭)">
         </div>
         <select id="pRate" aria-label="배속" title="재생 배속"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
       </div>
@@ -465,10 +465,10 @@
 
     <div class="au-row">
       <div class="au-lbl">
-        <b id="aMasterLbl">마스터 음량 (100%)</b>
+        <b id="aMasterLbl">마스터 음량 (200%)</b>
         <span>100% 이상 올리면 시네마 리미터로 왜곡 없이 최대 300%까지 증폭합니다.</span>
       </div>
-      <input type="range" id="aMaster" class="au-range" min="0" max="3" step="0.05" value="1">
+      <input type="range" id="aMaster" class="au-range" min="0" max="3" step="0.05" value="2">
     </div>
     <div class="au-row">
       <div class="au-lbl">
@@ -656,6 +656,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/room.js?v=152"></script>
+<script type="module" src="/watchroom/room.js?v=160"></script>
 </body>
 </html>

@@ -253,10 +253,29 @@
 
   @media (max-width:760px){
     .brand-chip{display:none}
-    .topbar{top:max(8px,env(safe-area-inset-top));left:8px;right:8px}
-    .order-wrap{top:max(50px,calc(env(safe-area-inset-top) + 44px))}
-    .order-card{padding:10px 12px}
-    .order-quote{font-size:13.5px}
+    .topbar{
+      top:max(8px,env(safe-area-inset-top));left:8px;right:8px;
+      display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;
+      gap:6px;align-items:center;
+    }
+    .top-left{grid-column:1;grid-row:1;flex-wrap:nowrap;gap:5px;min-width:0}
+    .top-right{display:contents}
+    .top-right .stats{
+      grid-column:1 / -1;grid-row:2;width:100%;height:30px;
+      justify-content:space-between;padding:0 10px;font-size:11.5px;border-radius:10px;
+    }
+    .top-right .mob-acts{
+      grid-column:2;grid-row:1;display:flex;align-items:center;gap:5px;justify-self:end;pointer-events:auto;
+    }
+    .pill-btn,.diff-chip{height:32px;padding:0 9px;font-size:11.5px;border-radius:9px}
+    .pill-btn.sq{width:32px;height:32px;padding:0}
+    #btnAudio{padding:0 9px;font-size:11.5px}
+    .order-wrap{
+      top:var(--hud-top, max(82px, calc(env(safe-area-inset-top) + 78px)));
+      width:calc(100vw - 16px);
+    }
+    .order-card{padding:10px 12px;border-radius:14px}
+    .order-quote{font-size:13px;line-height:1.45}
     .nav-dock{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom))}
     .ctrl-tip{display:none}
     .held-panel{right:8px;left:130px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 48px));width:auto;padding:10px 11px}
@@ -302,11 +321,13 @@
       <span class="stat-sep"></span>
       <span class="stat gold">★ <b id="stRating">5.0</b></span>
     </div>
-    <button type="button" class="pill-btn" id="btnFpsLook" title="더블클릭으로도 켜기/끄기 가능">🎯 마우스 시점</button>
-    <button type="button" class="pill-btn sq" id="btnFull" title="전체 화면 (F)" aria-label="전체 화면" aria-pressed="false">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-    </button>
-    <button type="button" class="pill-btn" id="btnAudio" title="매장 사운드 켜기/끄기">🔊 사운드</button>
+    <div class="mob-acts" style="display:flex;align-items:center;gap:6px">
+      <button type="button" class="pill-btn" id="btnFpsLook" title="더블클릭으로도 켜기/끄기 가능">🎯 마우스 시점</button>
+      <button type="button" class="pill-btn sq" id="btnFull" title="전체 화면 (F)" aria-label="전체 화면" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+      <button type="button" class="pill-btn" id="btnAudio" title="매장 사운드 켜기/끄기">🔊 사운드</button>
+    </div>
   </div>
 </header>
 
@@ -401,5 +422,23 @@
 </div>
 
 <script type="module" src="/watchroom/shop3d.js?v=130"></script>
+<script>
+(function () {
+  var bar = document.querySelector(".topbar");
+  if (!bar) return;
+  function syncHudTop() {
+    var r = bar.getBoundingClientRect();
+    if (r.height > 0) {
+      document.documentElement.style.setProperty("--hud-top", Math.ceil(r.bottom + 8) + "px");
+    }
+  }
+  syncHudTop();
+  window.addEventListener("resize", syncHudTop, { passive: true });
+  window.addEventListener("orientationchange", function () { setTimeout(syncHudTop, 120); }, { passive: true });
+  if (typeof ResizeObserver === "function") {
+    try { new ResizeObserver(syncHudTop).observe(bar); } catch (e) {}
+  }
+})();
+</script>
 </body>
 </html>

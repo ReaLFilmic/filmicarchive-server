@@ -1,9 +1,9 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=149";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=160";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=160";
 import { Net } from "/watchroom/net.js";
 import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=115";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
@@ -1587,11 +1587,11 @@ function setLightLevel(pct) {
 }
 function autoDimForCinemaMedia() {
   // 예약 상영회 대기(라운지) 중이거나 이미 정시 암전(0%)으로 개막된 상태는 유지하고,
-  // 일반 영화(로컬/URL/개인 4K)·유튜브 재생 시 자동으로 5% 조명으로 전환
+  // 일반 영화(로컬/URL/개인 4K)·유튜브 재생 시 자동으로 25% 조명으로 전환
   const schedWait = !!(S.schedule && !S.schedule.started && theater && theater.zone === "lounge");
   const schedBlackout = !!(S.schedule && S.schedule.started && S.lightLevel === 0);
   if (schedWait || schedBlackout) return;
-  if (S.lightLevel !== 5) setLightLevel(5);
+  if (S.lightLevel !== 25) setLightLevel(25);
 }
 $("pLights").onclick = (e) => {
   e.stopPropagation();
@@ -1617,22 +1617,29 @@ paintLights();
 $("pOpen").onclick = () => openDialog("yt");
 $("pFocus").onclick = () => theater && theater.focusScreen();
 
-let vol = +store.get("wr_vol", "100");
-let lastNonZeroVol = vol > 0 ? vol : 100;
+// 소리 기본값 200%: 입장할 때마다 이전 조절값(예: 150%)과 무관하게 항상 200%로 초기화
+try { localStorage.removeItem("wr_vol"); } catch (_) {}
+let vol = 200;
+let lastNonZeroVol = 200;
 let audioCfg = (() => {
   try {
     const saved = JSON.parse(store.get("wr_audio_cfg", "null"));
     if (saved && typeof saved === "object") {
-      return { ...DEFAULT_AUDIO, ...saved, eq: { ...DEFAULT_AUDIO.eq, ...(saved.eq || {}) } };
+      return {
+        ...DEFAULT_AUDIO,
+        ...saved,
+        master: 2.0,
+        muted: false,
+        eq: { ...DEFAULT_AUDIO.eq, ...(saved.eq || {}) },
+      };
     }
   } catch (_) {}
-  return { ...DEFAULT_AUDIO, master: vol / 100, eq: { ...DEFAULT_AUDIO.eq } };
+  return { ...DEFAULT_AUDIO, master: 2.0, muted: false, eq: { ...DEFAULT_AUDIO.eq } };
 })();
-vol = Math.max(0, Math.min(300, Math.round((audioCfg.master ?? 1.0) * 100)));
-if (vol > 0) lastNonZeroVol = vol;
 
 function saveAudioCfg() {
-  store.set("wr_audio_cfg", JSON.stringify(audioCfg));
+  const { master: _skipMaster, muted: _skipMuted, ...rest } = audioCfg;
+  store.set("wr_audio_cfg", JSON.stringify(rest));
 }
 function applyVolume() {
   const inLounge = !!(theater && theater.zone === "lounge");
@@ -1677,8 +1684,8 @@ function applyVolume() {
   if ($("aMaster")) $("aMaster").value = String(audioCfg.master);
   if ($("aMasterLbl")) $("aMasterLbl").textContent = `마스터 음량 (${vol}%)`;
 }
-$("pVol").oninput = (e) => { vol = +e.target.value; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
-$("pVolBtn").onclick = () => { vol = vol === 0 ? lastNonZeroVol : 0; store.set("wr_vol", vol); saveAudioCfg(); applyVolume(); };
+$("pVol").oninput = (e) => { vol = +e.target.value; applyVolume(); };
+$("pVolBtn").onclick = () => { vol = vol === 0 ? lastNonZeroVol : 0; applyVolume(); };
 applyVolume();
 
 /* ── 대화상자 ── */
@@ -2410,7 +2417,6 @@ function paintAudioUi() {
 function patchAudio(p) {
   audioCfg = { ...audioCfg, ...p, eq: { ...(audioCfg.eq || DEFAULT_AUDIO.eq), ...(p.eq || {}) } };
   vol = Math.max(0, Math.min(300, Math.round((audioCfg.master ?? 1.0) * 100)));
-  store.set("wr_vol", vol);
   saveAudioCfg();
   ytDual.syncMode();
   applyVolume();
@@ -2990,7 +2996,13 @@ setInterval(() => {
   extAudio.pushListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
   if ($("audioDlg") && $("audioDlg").open && !spTestRunning) renderSpeakerSvg();
 }, 220);
-$("setQ").onchange = (e) => { store.set("wr_q", e.target.value); theater && theater.setQuality(e.target.value); };
+$("setQ").onchange = (e) => {
+  const isMob = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+    window.innerWidth <= 820;
+  store.set(isMob ? "wr_q_mob" : "wr_q", e.target.value);
+  theater && theater.setQuality(e.target.value);
+};
 $("setTags").onchange = (e) => { store.set("wr_tags", e.target.value); if (theater) theater.showTags(e.target.value === "1"); };
 $("btnInvite").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); toast("초대 링크를 복사했어요"); }
@@ -3643,8 +3655,14 @@ async function boot() {
     $("entryErr").textContent = (e && e.message) || "WebGL 그래픽 초기화 오류입니다. 새로고침해 주세요.";
     return;
   }
-  const q = store.get("wr_q", null);
+  const isMobRoom = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+    window.innerWidth <= 820;
+  const qKey = isMobRoom ? "wr_q_mob" : "wr_q";
+  const q = store.get(qKey, null);
   if (q) theater.setQuality(q);
+  else if (isMobRoom) theater.setQuality("low");
+  if ($("setQ")) $("setQ").value = theater.quality;
   S.theme = info.theme || "classic";
   idle("상영 대기 중", "영상을 선택하면 상영이 시작됩니다");
   theater.setMe(0, 26.6, 0);
