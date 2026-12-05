@@ -26591,6 +26591,10 @@ function film(id) { return FILM_BY_ID[id]; }
     else if (movie.vote_average > 0) pub = Number(movie.vote_average) / 2.0;
     else if (movie.tmdbVote > 0) pub = Number(movie.tmdbVote) / 2.0;
     else if (movie.imdb > 0) pub = Number(movie.imdb) > 5 ? Number(movie.imdb) / 2.0 : Number(movie.imdb);
+    if (!pub && tid) {
+      var crHit = (APP.crit && (APP.crit["t" + tid] || (libHit && APP.crit[libHit.id]))) || null;
+      if (crHit && crHit.imdb > 0) pub = Number(crHit.imdb) / 2.0;
+    }
 
     /* 아직 평가한 작품이 0편이면 개인 예상 별점을 만들 수 없으므로 대중 평균으로 표시합니다. */
     if (!P || !P.n) {
@@ -29802,7 +29806,17 @@ function film(id) { return FILM_BY_ID[id]; }
     /* 1단계: localStorage · 내 서재에서 동기 즉시 복원 (네트워크 0ms 대기!) */
     var results = new Array(sliceList.length);
     var pending = [];
+    var needVoteFill = [];
     var needColMap = false;
+
+    function quickVoteOf(tid) {
+      if (!tid) return 0;
+      var mc = mHomeMcStore && mHomeMcStore[String(tid)];
+      if (mc && mc.imdb > 0) return Number(mc.imdb);
+      var cr = APP.crit && APP.crit["t" + tid];
+      if (cr && cr.imdb > 0) return Number(cr.imdb);
+      return 0;
+    }
 
     sliceList.forEach(function (entry, idx) {
       var yr = entry[0], ko = entry[1], en = entry[2] || "", fixedTid = entry[3] || 0;
@@ -29812,12 +29826,16 @@ function film(id) { return FILM_BY_ID[id]; }
 
       var cached = mHomeCurStore[ck];
       if (cached && cached.id && cached.poster_path && (now - (cached._ts || 0) < TTL)) {
+        var cVote = (cached.vote_average > 0) ? cached.vote_average : quickVoteOf(cached.id);
         results[idx] = {
           id: cached.id, title: cached.title || ko, original_title: cached.original_title || en,
           release_date: cached.release_date || (yr + "-01-01"),
-          poster_path: cached.poster_path, vote_average: cached.vote_average || 0,
+          poster_path: cached.poster_path, vote_average: cVote,
           genre_ids: cached.genre_ids || [], overview: cached.overview || ""
         };
+        if (!(cVote > 0)) {
+          needVoteFill.push({ idx: idx, yr: yr, ko: ko, en: en, fixedTid: cached.id, wantLang: wantLang, isDoc: isDoc, ck: ck });
+        }
         return;
       }
       var libHit = fixedTid ? APP.findByTmdb(fixedTid) : null;
@@ -29833,12 +29851,16 @@ function film(id) { return FILM_BY_ID[id]; }
         if (lTid && lPost) {
           var pPath = String(lPost).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
           if (pPath.charAt(0) === "/") {
+            var lVote = (libHit.imdb > 0) ? libHit.imdb : quickVoteOf(lTid);
             results[idx] = {
               id: lTid, title: libHit.ko || ko, original_title: libHit.en || en,
               release_date: (libHit.year || yr) + "-01-01",
-              poster_path: pPath, vote_average: (libHit.imdb || 0),
+              poster_path: pPath, vote_average: lVote,
               genre_ids: [], overview: ""
             };
+            if (!(lVote > 0)) {
+              needVoteFill.push({ idx: idx, yr: yr, ko: ko, en: en, fixedTid: lTid, wantLang: wantLang, isDoc: isDoc, ck: ck });
+            }
             return;
           }
         }
@@ -29848,7 +29870,7 @@ function film(id) { return FILM_BY_ID[id]; }
     });
 
     var readyNow = results.filter(Boolean);
-    if (!pending.length || !a) {
+    if ((!pending.length && !needVoteFill.length) || !a) {
       mHomeCuratedCache[deck.id] = readyNow;
       mHomeCuratedLoading[deck.id] = false;
       return;
@@ -29860,18 +29882,23 @@ function film(id) { return FILM_BY_ID[id]; }
 
     var colWait = needColMap ? loadColPostersOnce(550) : Promise.resolve({});
     colWait.then(function (colMap) {
-      var todo = [];
+      var todo = needVoteFill.slice();
       var colHits = 0;
       pending.forEach(function (item) {
         var srvKey = item.ko + "|" + item.yr;
         var srv = !item.wantLang && colMap && (colMap[srvKey] || colMap[item.ko + "|" + (item.yr + 1)] || colMap[item.ko + "|" + (item.yr - 1)]);
         if (srv && srv[0] && srv[1]) {
+          var sVote = quickVoteOf(srv[0]);
           results[item.idx] = {
             id: srv[0], title: item.ko, original_title: item.en,
             release_date: (srv[2] || item.yr) + "-01-01",
-            poster_path: srv[1], vote_average: 0, genre_ids: [], overview: ""
+            poster_path: srv[1], vote_average: sVote, genre_ids: [], overview: ""
           };
           colHits++;
+          // 포스터는 즉시 보여주되, 평점(vote_average)·장르가 비어 있으면 TMDB 단건 조회로 백그라운드 보강!
+          if (!(sVote > 0)) {
+            todo.push({ idx: item.idx, yr: srv[2] || item.yr, ko: item.ko, en: item.en, fixedTid: srv[0], wantLang: item.wantLang, isDoc: item.isDoc, ck: item.ck, keepPoster: srv[1] });
+          }
           return;
         }
         todo.push(item);
@@ -29909,7 +29936,7 @@ function film(id) { return FILM_BY_ID[id]; }
       function lookupOne(item) {
         if (item.fixedTid) {
           return retry(function () { return tmdb("/movie/" + item.fixedTid, a, ""); }, 1)
-            .then(function (d) { return d && d.id && d.poster_path ? d : null; })
+            .then(function (d) { return d && d.id && (d.poster_path || item.keepPoster) ? d : null; })
             .catch(function () { return null; });
         }
         var wantKo = normC(item.ko);
@@ -29985,13 +30012,13 @@ function film(id) { return FILM_BY_ID[id]; }
         if (cursor >= todo.length) return Promise.resolve();
         var item = todo[cursor++];
         return lookupOne(item).then(function (m) {
-          if (m && m.id && m.poster_path) {
+          if (m && m.id && (m.poster_path || item.keepPoster)) {
             var norm = {
               id: m.id,
               title: (APP.hasHangul && APP.hasHangul(m.title)) ? m.title : (item.ko || m.title || m.original_title),
               original_title: m.original_title || item.en || "",
               release_date: m.release_date || (item.yr + "-01-01"),
-              poster_path: m.poster_path,
+              poster_path: m.poster_path || item.keepPoster,
               vote_average: m.vote_average || 0,
               genre_ids: Array.isArray(m.genre_ids) ? m.genre_ids : (Array.isArray(m.genres) ? m.genres.map(function (g) { return g.id; }) : []),
               overview: m.overview || ""
@@ -30380,12 +30407,23 @@ function film(id) { return FILM_BY_ID[id]; }
 
     function fromLib(f, prefix) {
       var sc = APP.score(f.id);
+      var lbl = f.year ? f.year + "년" : "기록하기";
+      var isDim = !sc;
+      if (sc) {
+        lbl = (prefix || "★ ") + sc.toFixed(1);
+      } else {
+        var prL = APP.predictScore(f, profile);
+        if (prL && prL.score > 0) {
+          lbl = (prL.personalized ? "예상 ★ " : "평균 ★ ") + prL.score.toFixed(1);
+          isDim = !prL.personalized;
+        }
+      }
       return {
         kind: "lib", id: f.id, tmdbId: APP.tmdbIdOf(f.id),
         title: f.ko || f.en || "", year: f.year || "", dir: f.dir || "",
         poster: mPosterOf(f), score: sc,
-        rateText: sc ? (prefix || "★ ") + sc.toFixed(1) : (f.year ? f.year + "년" : "기록하기"),
-        dimRate: !sc
+        rateText: lbl,
+        dimRate: isDim
       };
     }
 
