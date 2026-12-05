@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#0b0a09">
 <title>3D 블루레이 가게 · FILM ARCHIVE</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=114">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js" } }
 </script>
@@ -42,7 +44,7 @@
     font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;
     white-space:nowrap;transition:border-color .15s,background .15s,transform .12s}
   .pill-btn:hover{border-color:var(--edge-hi);background:var(--glass-hi)}
-  .pill-btn:active{transform:scale(.96)}
+  .pill-btn:active{transform:scale(.985);opacity:.86}
   .pill-btn.on{background:#f3f3f6;border-color:#f3f3f6;color:#0b0b0d;font-weight:700}
   .pill-btn.sq{width:36px;padding:0;justify-content:center}
 
@@ -252,6 +254,7 @@
   <div class="top-left">
     <button type="button" class="pill-btn" id="btnBack">← 영화 게임</button>
     <div class="brand-chip"><span class="brand-dot"></span>3D BLU-RAY · 60 TITLES</div>
+    <div class="brand-chip" id="posterProg" style="display:none;border-color:rgba(240,190,98,.35);color:#f6d591">포스터 0/60</div>
     <button type="button" class="diff-chip" id="diffChip" title="클릭해 난이도 변경">보통 · 1.0×</button>
   </div>
   <div class="top-right">
@@ -362,6 +365,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/shop3d.js?v=123"></script>
+<script type="module" src="/watchroom/shop3d.js?v=126"></script>
 </body>
 </html>

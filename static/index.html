@@ -1438,29 +1438,30 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       border-color .16s ease,
       color .16s ease;
   }
-  button:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):active,
-  button.is-pressed:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo){
-    transform:scale(.945) !important;
-    opacity:.84;
+  button:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):not(.fr-dd-btn):not(.fr-dd-opt):active,
+  button.is-pressed:not(:disabled):not(.md-st):not(.mcard):not(.md-rec-card):not(.mpromo):not(.fr-dd-btn):not(.fr-dd-opt){
+    transform:scale(.982) !important;
+    opacity:.86;
   }
+  /* 얇은 상단/하단 내비게이션 탭은 히트박스 축소로 클릭이 씹히지 않도록 축소 없이 투명도 피드백만 적용 */
   .mnav button:active,.mnav button.is-pressed,
   .mtop-tabs button:active,.mtop-tabs button.is-pressed,
   .msub button:active,.msub button.is-pressed,
   .menu button:active,.menu button.is-pressed,
   .secnav button:active,.secnav button.is-pressed{
-    transform:scale(.92) !important;
-    opacity:.76;
+    transform:none !important;
+    opacity:.72;
   }
   .mcard:active,.mcard.is-pressed,
   .md-rec-card:active,.md-rec-card.is-pressed{
-    transform:scale(.955) !important;
+    transform:scale(.982) !important;
   }
   .mcard:active .mpost,.mcard.is-pressed .mpost,
   .md-rec-card:active .md-rec-post,.md-rec-card.is-pressed .md-rec-post{
-    filter:brightness(.86);
+    filter:brightness(.88);
   }
   .mpromo:active,.mpromo.is-pressed{
-    transform:scale(.975) !important;
+    transform:scale(.988) !important;
     opacity:.88;
   }
 
@@ -1605,7 +1606,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   .topbar .topright .pill:active,
   .topbar .topright .pill.is-pressed{
-    transform:scale(.92) !important;
+    transform:scale(.98) !important;
     opacity:.76;
   }
   html[data-mode="dark"] .topbar .topright .pill,
@@ -2193,6 +2194,7 @@ window.addEventListener("message", function (e) {
   document.getElementById("btnDaily").addEventListener("click", function(){ launch("daily"); });
   document.getElementById("btnEndless").addEventListener("click", function(){ launch("endless"); });
   pick("normal");
+  try { fetch("/api/watch/shop-prewarm").catch(function(){}); } catch (e) {}
 })();
 <\/script>
 </body>
@@ -27534,15 +27536,32 @@ function film(id) { return FILM_BY_ID[id]; }
     "html,body,button,a,[role=button]{-webkit-tap-highlight-color:transparent !important;}" +
     "button,a,[role=button]{touch-action:manipulation;}" +
     "button:focus:not(:focus-visible){outline:none;}" +
-    "button:not(.case):not(.spine):not(.st):not(.tape){transition:transform .2s cubic-bezier(.22,1,.36,1),opacity .15s ease,background-color .15s ease,border-color .15s ease,color .15s ease !important;}" +
-    "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape){transform:scale(.945) !important;opacity:.84;}" +
+    "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
+    "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
     "</style>" +
-    "<script>(function(){var p=null,sx=0,sy=0,t=null;" +
-    "function clr(){if(!p)return;var e=p;p=null;clearTimeout(t);t=setTimeout(function(){e.classList.remove('is-pressed');},90);}" +
-    "document.addEventListener('pointerdown',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('button,[role=button]');if(!b||b.disabled)return;clearTimeout(t);if(p)p.classList.remove('is-pressed');p=b;sx=ev.clientX;sy=ev.clientY;b.classList.add('is-pressed');},{passive:true});" +
-    "document.addEventListener('pointermove',function(ev){if(!p)return;if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>10){p.classList.remove('is-pressed');p=null;}},{passive:true});" +
-    "document.addEventListener('pointerup',clr,{passive:true});" +
-    "function drop(){clearTimeout(t);if(p){p.classList.remove('is-pressed');p=null;}Array.prototype.forEach.call(document.querySelectorAll('.is-pressed'),function(x){x.classList.remove('is-pressed');});}" +
+    "<script>(function(){var p=null,sx=0,sy=0,st=0,pid=null,didClick=false;" +
+    "document.addEventListener('click',function(){didClick=true;},true);" +
+    "document.addEventListener('pointerdown',function(ev){" +
+      "if(ev.pointerType==='mouse'&&ev.button!==0)return;" +
+      "var b=ev.target&&ev.target.closest&&ev.target.closest('button,[role=button]');" +
+      "if(!b||b.disabled||b.classList.contains('half')||b.classList.contains('full'))return;" +
+      "if(p)p.classList.remove('is-pressed');" +
+      "p=b;pid=ev.pointerId;sx=ev.clientX;sy=ev.clientY;st=Date.now();didClick=false;" +
+      "b.classList.add('is-pressed');" +
+    "},{passive:true});" +
+    "document.addEventListener('pointermove',function(ev){" +
+      "if(!p||ev.pointerId!==pid)return;" +
+      "if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>14){p.classList.remove('is-pressed');p=null;pid=null;}" +
+    "},{passive:true});" +
+    "document.addEventListener('pointerup',function(ev){" +
+      "if(!p||ev.pointerId!==pid)return;" +
+      "var el=p,moved=Math.hypot(ev.clientX-sx,ev.clientY-sy),dur=Date.now()-st;" +
+      "p=null;pid=null;el.classList.remove('is-pressed');" +
+      "if(moved<=14&&dur<600&&el.isConnected&&!el.disabled){" +
+        "setTimeout(function(){if(!didClick&&el.isConnected&&!el.disabled){didClick=true;el.click();}},0);" +
+      "}" +
+    "},{passive:true});" +
+    "function drop(){if(p){p.classList.remove('is-pressed');p=null;pid=null;}Array.prototype.forEach.call(document.querySelectorAll('.is-pressed'),function(x){x.classList.remove('is-pressed');});}" +
     "document.addEventListener('pointercancel',drop,{passive:true});" +
     "window.addEventListener('blur',drop,{passive:true});" +
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
@@ -30986,34 +31005,38 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   (function bindApplePress() {
-    var pressedEl = null, sx = 0, sy = 0, releaseT = null;
-    function clearPress() {
-      if (!pressedEl) return;
-      var el = pressedEl;
-      pressedEl = null;
-      clearTimeout(releaseT);
-      releaseT = setTimeout(function () { el.classList.remove("is-pressed"); }, 90);
-    }
+    var pressedEl = null, pid = null, sx = 0, sy = 0, st = 0, didClick = false;
+    document.addEventListener("click", function () { didClick = true; }, true);
     document.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       var target = e.target && e.target.closest && e.target.closest("button, .mcard, .md-rec-card, .mpromo, [role='button']");
       if (!target || target.disabled || target.classList.contains("md-st")) return;
-      clearTimeout(releaseT);
       if (pressedEl) pressedEl.classList.remove("is-pressed");
       pressedEl = target;
-      sx = e.clientX; sy = e.clientY;
+      pid = e.pointerId;
+      sx = e.clientX; sy = e.clientY; st = Date.now(); didClick = false;
       target.classList.add("is-pressed");
     }, { passive: true });
     document.addEventListener("pointermove", function (e) {
-      if (!pressedEl) return;
-      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) {
+      if (!pressedEl || e.pointerId !== pid) return;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 14) {
         pressedEl.classList.remove("is-pressed");
-        pressedEl = null;
+        pressedEl = null; pid = null;
       }
     }, { passive: true });
-    document.addEventListener("pointerup", clearPress, { passive: true });
+    document.addEventListener("pointerup", function (e) {
+      if (!pressedEl || e.pointerId !== pid) return;
+      var el = pressedEl, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
+      pressedEl = null; pid = null;
+      el.classList.remove("is-pressed");
+      if (moved <= 14 && dur < 600 && el.isConnected && !el.disabled) {
+        setTimeout(function () {
+          if (!didClick && el.isConnected && !el.disabled) { didClick = true; el.click(); }
+        }, 0);
+      }
+    }, { passive: true });
     function dropPress() {
-      clearTimeout(releaseT);
-      if (pressedEl) { pressedEl.classList.remove("is-pressed"); pressedEl = null; }
+      if (pressedEl) { pressedEl.classList.remove("is-pressed"); pressedEl = null; pid = null; }
       clearPressedUi();
     }
     document.addEventListener("pointercancel", dropPress, { passive: true });

@@ -2623,7 +2623,9 @@ $("chatForm").onsubmit = (e) => {
   $("chatIn").blur();
 };
 $("chatIn").addEventListener("focus", () => chatEl.classList.add("open"));
-$("chatIn").addEventListener("blur", () => chatEl.classList.remove("open"));
+const chatSubmitBtn = $("chatForm") && $("chatForm").querySelector("button[type=submit]");
+if (chatSubmitBtn) chatSubmitBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); });
+$("chatIn").addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== $("chatIn") && !document.body.classList.contains("mob-chat-open")) chatEl.classList.remove("open"); }, 120); });
 $("chatIn").addEventListener("keydown", (e) => { if (e.key === "Escape") $("chatIn").blur(); });
 const EMOJIS = ["👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿"];
 EMOJIS.forEach((em) => {
@@ -3238,27 +3240,30 @@ window.__S = S;
 window.__dbg = { vp, yp, lp, live, engine, net };
 /* Apple(iOS) 스타일 짧은 터치 눌림 피드백 */
 (function bindRoomPress() {
-  let el = null, sx = 0, sy = 0, t = null;
-  const clear = () => {
-    if (!el) return;
-    const cur = el; el = null;
-    clearTimeout(t);
-    t = setTimeout(() => cur.classList.remove("is-pressed"), 90);
-  };
+  let el = null, pid = null, sx = 0, sy = 0, st = 0, didClick = false;
+  document.addEventListener("click", () => { didClick = true; }, true);
   document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     const b = e.target && e.target.closest && e.target.closest("button");
     if (!b || b.disabled) return;
-    clearTimeout(t);
     if (el) el.classList.remove("is-pressed");
-    el = b; sx = e.clientX; sy = e.clientY;
+    el = b; pid = e.pointerId; sx = e.clientX; sy = e.clientY; st = Date.now(); didClick = false;
     b.classList.add("is-pressed");
   }, { passive: true });
   document.addEventListener("pointermove", (e) => {
-    if (!el) return;
-    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { el.classList.remove("is-pressed"); el = null; }
+    if (!el || e.pointerId !== pid) return;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 14) { el.classList.remove("is-pressed"); el = null; pid = null; }
   }, { passive: true });
-  document.addEventListener("pointerup", clear, { passive: true });
-  const drop = () => { clearTimeout(t); if (el) { el.classList.remove("is-pressed"); el = null; } document.querySelectorAll(".is-pressed").forEach((x) => x.classList.remove("is-pressed")); };
+  document.addEventListener("pointerup", (e) => {
+    if (!el || e.pointerId !== pid) return;
+    const cur = el, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
+    el = null; pid = null;
+    cur.classList.remove("is-pressed");
+    if (moved <= 14 && dur < 600 && cur.isConnected && !cur.disabled) {
+      setTimeout(() => { if (!didClick && cur.isConnected && !cur.disabled) { didClick = true; cur.click(); } }, 0);
+    }
+  }, { passive: true });
+  const drop = () => { if (el) { el.classList.remove("is-pressed"); el = null; pid = null; } document.querySelectorAll(".is-pressed").forEach((x) => x.classList.remove("is-pressed")); };
   document.addEventListener("pointercancel", drop, { passive: true });
   window.addEventListener("blur", drop, { passive: true });
   document.addEventListener("visibilitychange", drop, { passive: true });

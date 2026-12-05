@@ -28,6 +28,62 @@ app.register_blueprint(biff_bp)
 app.register_blueprint(watch_bp)          # 온라인 시네마(같이 보기) — watch.py
 app.register_blueprint(critics_bp)        # IMDb · 메타크리틱 · 로튼토마토 — critics.py
 
+import gzip as _gzip
+import hashlib as _hashlib
+
+_GZIP_CACHE = {}  # (path, raw_len, etag_or_sha) -> gz_bytes
+_GZIP_MIMES = (
+    "text/html", "text/css", "application/javascript", "text/javascript",
+    "application/json", "image/svg+xml",
+)
+
+@app.after_request
+def _optimize_response(resp):
+    path = request.path or ""
+    # 불변/정적 에셋(Three.js, PBR 텍스처, 블루레이 쉘)에 장기 브라우저 캐시 부여
+    if not resp.headers.get("Cache-Control"):
+        if (path.startswith("/watchroom/vendor/")
+                or path.startswith("/watchroom/textures/")
+                or path.endswith((".webp", ".woff2"))):
+            resp.headers["Cache-Control"] = "public, max-age=604800"
+
+    # SSE, 범위 요청, 이미 인코딩된 응답, 소용량 응답은 압축 제외
+    if (resp.status_code != 200
+            or resp.headers.get("Content-Encoding")
+            or "gzip" not in (request.headers.get("Accept-Encoding") or "").lower()):
+        return resp
+    mt = (resp.mimetype or "").lower()
+    if mt == "text/event-stream" or mt not in _GZIP_MIMES:
+        return resp
+    try:
+        cl = resp.calculate_content_length()
+        if cl is not None and (cl < 1024 or cl > 3_500_000):
+            return resp
+        resp.direct_passthrough = False
+        raw = resp.get_data()
+        if len(raw) < 1024 or len(raw) > 3_500_000:
+            return resp
+        # 정적 대형 파일(three.module.js, index.html, shop3d.js 등)은 압축 결과를 메모리 캐시
+        ckey = None
+        if path.endswith((".js", ".css", ".html", ".svg")) or path in ("/", "/shop3d"):
+            ckey = (path, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
+            gz = _GZIP_CACHE.get(ckey)
+        else:
+            gz = None
+        if gz is None:
+            gz = _gzip.compress(raw, compresslevel=5)
+            if ckey is not None:
+                if len(_GZIP_CACHE) >= 32:
+                    _GZIP_CACHE.clear()
+                _GZIP_CACHE[ckey] = gz
+        resp.set_data(gz)
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(gz))
+        resp.headers.add("Vary", "Accept-Encoding")
+    except Exception:
+        pass
+    return resp
+
 oauth = OAuth(app)
 google = oauth.register(
     name="google",

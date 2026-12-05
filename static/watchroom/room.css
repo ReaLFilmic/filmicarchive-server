@@ -644,11 +644,11 @@ button, .ib, .chip, .fm-btn, .style-btn, .au-preset-btn, #reacts button, .yt-ite
 .yt-item:active, .yt-item.is-pressed,
 .tab:active, .tab.is-pressed,
 .au-pill-red:active, .au-pill-dim:active, .au-unfold-btn:active {
-  transform: scale(.93) !important;
-  opacity: .84;
+  transform: scale(.98) !important;
+  opacity: .86;
 }
 #reacts button:active, #reacts button.is-pressed {
-  transform: scale(.86) !important;
+  transform: scale(.94) !important;
 }
 @keyframes wrDlgPop {
   from { opacity: 0; transform: translateY(14px) scale(.95); }

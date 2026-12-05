@@ -603,7 +603,7 @@ class BlurayShop3D {
     this.lastPtr = { x: 0, y: 0 };
     this.raycaster = new THREE.Raycaster();
     this.ptrNdc = new THREE.Vector2();
-    this.posterSz = this.isMobile ? "w185" : "w342";
+    this.posterSz = "w185";
 
     this._initScene();
     this._buildBoutique();
@@ -641,6 +641,7 @@ class BlurayShop3D {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = !this.isMobile;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
 
     this.scene = new THREE.Scene();
@@ -699,31 +700,23 @@ class BlurayShop3D {
 
   _buildBoutique() {
     const W = 12.8, H = 4.6, D = 14.0; // X: -6.4..+6.4, Z: -7.0..+7.0
-    const L = "/watchroom/textures/lounge/";
-    const C = "/watchroom/textures/cinema/";
+    const S = "/watchroom/textures/shop/";
 
+    // 1단계(즉시): 초경량 512px WebP 알베도 5장만 먼저 로드 (총 ~75KB, 첫 프레임 즉각 렌더)
     const matWoodFloor = new THREE.MeshStandardMaterial({
-      map: this._loadPbr(L + "walnut_albedo.jpg", [5, 5], true),
-      normalMap: this._loadPbr(L + "walnut_normal.jpg", [5, 5], false),
-      roughnessMap: this._loadPbr(L + "walnut_rough.jpg", [5, 5], false),
-      roughness: 0.62, metalness: 0.05,
+      map: this._loadPbr(S + "walnut_albedo.webp", [5, 5], true),
+      color: 0xd8c6b4, roughness: 0.62, metalness: 0.05,
     });
     const matBrick = new THREE.MeshStandardMaterial({
-      map: this._loadPbr(L + "brick_albedo.jpg", [5, 2], true),
-      normalMap: this._loadPbr(L + "brick_normal.jpg", [5, 2], false),
-      roughnessMap: this._loadPbr(L + "brick_rough.jpg", [5, 2], false),
+      map: this._loadPbr(S + "brick_albedo.webp", [5, 2], true),
       color: 0xb8a397, roughness: 0.85,
     });
     const matDarkWood = new THREE.MeshStandardMaterial({
-      map: this._loadPbr(C + "dark_wood_albedo.jpg", [2, 2], true),
-      normalMap: this._loadPbr(C + "dark_wood_normal.jpg", [2, 2], false),
-      roughnessMap: this._loadPbr(C + "dark_wood_rough.jpg", [2, 2], false),
+      map: this._loadPbr(S + "dark_wood_albedo.webp", [2, 2], true),
       color: 0x9c7b60, roughness: 0.55,
     });
     const matMarble = new THREE.MeshStandardMaterial({
-      map: this._loadPbr(L + "marble_albedo.jpg", [2, 1], true),
-      normalMap: this._loadPbr(L + "marble_normal.jpg", [2, 1], false),
-      roughnessMap: this._loadPbr(L + "marble_rough.jpg", [2, 1], false),
+      map: this._loadPbr(S + "marble_albedo.webp", [2, 1], true),
       roughness: 0.28, metalness: 0.08,
     });
     const matBrass = new THREE.MeshStandardMaterial({
@@ -731,9 +724,22 @@ class BlurayShop3D {
     });
     const matCeil = new THREE.MeshStandardMaterial({ color: 0x131317, roughness: 0.92 });
     const matCarpet = new THREE.MeshStandardMaterial({
-      map: this._loadPbr(C + "cinema_carpet_albedo.jpg", [4, 4], true),
+      map: this._loadPbr(S + "carpet_albedo.webp", [4, 4], true),
       color: 0x263044, roughness: 0.9,
     });
+
+    // 2단계(지연): 첫 화면이 뜬 뒤 256px WebP 노멀·러프니스 맵을 비동기로 덧붙여 질감 완성
+    setTimeout(() => {
+      const attachNR = (mat, base, rep) => {
+        mat.normalMap = this._loadPbr(S + base + "_normal.webp", rep, false);
+        mat.roughnessMap = this._loadPbr(S + base + "_rough.webp", rep, false);
+        mat.needsUpdate = true;
+      };
+      attachNR(matWoodFloor, "walnut", [5, 5]);
+      attachNR(matBrick, "brick", [5, 2]);
+      attachNR(matDarkWood, "dark_wood", [2, 2]);
+      attachNR(matMarble, "marble", [2, 1]);
+    }, 350);
 
     this.matDarkWood = matDarkWood;
     this.matBrass = matBrass;
@@ -904,7 +910,17 @@ class BlurayShop3D {
       { key: "drama",  title: "DRAMA · ROMANCE · ANIME",  sub: "드라마 · 로맨스 · 애니",     pos: [ 5.98, 0,  2.30], rotY: -Math.PI / 2 },
     ];
 
-    const bdFrameTex = this.texLoader.load(this.isMobile ? "/shelf-bd-frame-m.webp" : "/shelf-bd-frame.webp");
+    const bdFrameTex = this.texLoader.load("/shelf-bd-frame-m.webp");
+    // 60개 개별 캔버스 생성 대신 단일 경량 플레이스홀더 공유 (초기 부팅 프리징 0ms!)
+    const phCv = document.createElement("canvas");
+    phCv.width = 64; phCv.height = 96;
+    const phCtx = phCv.getContext("2d");
+    const phG = phCtx.createLinearGradient(0, 0, 0, 96);
+    phG.addColorStop(0, "#1c2638"); phG.addColorStop(1, "#0d0f15");
+    phCtx.fillStyle = phG; phCtx.fillRect(0, 0, 64, 96);
+    phCtx.fillStyle = "#1650b5"; phCtx.fillRect(0, 0, 64, 11);
+    const sharedPlaceholderTex = new THREE.CanvasTexture(phCv);
+    sharedPlaceholderTex.colorSpace = THREE.SRGBColorSpace;
     bdFrameTex.colorSpace = THREE.SRGBColorSpace;
     const matBdFrame = new THREE.MeshStandardMaterial({
       map: bdFrameTex, transparent: true, alphaTest: 0.04, roughness: 0.25, metalness: 0.08,
@@ -974,9 +990,8 @@ class BlurayShop3D {
         body.castShadow = !this.isMobile;
         grp.add(body);
 
-        const fallbackTex = makeFallbackPosterTex(film);
         const artMat = new THREE.MeshStandardMaterial({
-          map: fallbackTex, emissive: 0xffffff, emissiveMap: fallbackTex, emissiveIntensity: 0.14,
+          map: sharedPlaceholderTex, emissive: 0xffffff, emissiveMap: sharedPlaceholderTex, emissiveIntensity: 0.12,
           roughness: 0.48, metalness: 0.02,
         });
         const art = new THREE.Mesh(geoArt, artMat);
@@ -1012,6 +1027,9 @@ class BlurayShop3D {
 
       this.scene.add(rack);
     });
+    if (this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
   }
 
   _applyPosterUri(rec, uri) {
@@ -1035,40 +1053,91 @@ class BlurayShop3D {
     img.src = uri;
   }
 
-  _loadAllShopPostersFast() {
-    // 5개 구역 번들을 동시에 병렬 요청 → 먼저 도착하는 구역부터 즉시 진열대에 채워짐!
+  async _loadAllShopPostersFast() {
     const aisles = ["sf", "horror", "kr", "auteur", "drama"];
-    aisles.forEach((aisle) => {
-      fetch(`/api/watch/shop-posters?sz=${this.posterSz}&aisle=${aisle}`)
-        .then(r => (r.ok ? r.json() : null))
-        .then(bundle => {
-          const map = (bundle && bundle.posters) || {};
-          const films = CATALOG.filter(f => f.aisle === aisle);
-          const missing = [];
-          for (const f of films) {
-            const rec = this.caseByTmdb.get(String(f.tmdbId));
-            const uri = map[String(f.tmdbId)];
-            if (rec && uri) this._applyPosterUri(rec, uri);
-            else if (rec) missing.push(rec);
+    const progEl = document.getElementById("posterProg");
+    let loaded = 0;
+    const bump = () => {
+      loaded++;
+      if (!progEl) return;
+      if (loaded >= CATALOG.length) {
+        progEl.style.display = "none";
+      } else {
+        progEl.style.display = "inline-flex";
+        progEl.textContent = `포스터 ${loaded}/${CATALOG.length}`;
+      }
+    };
+    if (progEl) {
+      progEl.style.display = "inline-flex";
+      progEl.textContent = `포스터 0/${CATALOG.length}`;
+    }
+
+    let cache = null;
+    try { if ("caches" in window) cache = await caches.open("fa-shop3d-posters-v2"); } catch (_) {}
+
+    const applyBundle = (aisle, bundle) => {
+      const map = (bundle && bundle.posters) || {};
+      const films = CATALOG.filter(f => f.aisle === aisle);
+      const missing = [];
+      for (const f of films) {
+        const rec = this.caseByTmdb.get(String(f.tmdbId));
+        const uri = map[String(f.tmdbId)];
+        if (rec && uri) {
+          this._applyPosterUri(rec, uri);
+          bump();
+        } else if (rec) {
+          missing.push(rec);
+        }
+      }
+      if (missing.length) {
+        missing.forEach((rec) => {
+          this.texLoader.load(
+            rec.posterUrl,
+            (tex) => {
+              tex.colorSpace = THREE.SRGBColorSpace;
+              tex.anisotropy = this.maxAniso;
+              rec.artMat.map = tex;
+              rec.artMat.emissiveMap = tex;
+              rec.artMat.needsUpdate = true;
+              bump();
+            },
+            undefined,
+            () => {
+              const fb = makeFallbackPosterTex(rec.film);
+              rec.artMat.map = fb;
+              rec.artMat.emissiveMap = fb;
+              rec.artMat.needsUpdate = true;
+              bump();
+            }
+          );
+        });
+      }
+    };
+
+    aisles.forEach(async (aisle) => {
+      const url = `/api/watch/shop-posters?sz=${this.posterSz}&aisle=${aisle}`;
+      try {
+        if (cache) {
+          const hit = await cache.match(url);
+          if (hit) {
+            const cachedBundle = await hit.json();
+            if (cachedBundle && cachedBundle.posters && Object.keys(cachedBundle.posters).length >= 8) {
+              applyBundle(aisle, cachedBundle);
+              return;
+            }
           }
-          if (missing.length) {
-            missing.forEach((rec) => {
-              this.texLoader.load(
-                rec.posterUrl,
-                (tex) => {
-                  tex.colorSpace = THREE.SRGBColorSpace;
-                  tex.anisotropy = this.maxAniso;
-                  rec.artMat.map = tex;
-                  rec.artMat.emissiveMap = tex;
-                  rec.artMat.needsUpdate = true;
-                },
-                undefined,
-                () => {}
-              );
-            });
-          }
-        })
-        .catch(() => {});
+        }
+        const res = await fetch(url);
+        if (!res.ok) { applyBundle(aisle, null); return; }
+        const clone = res.clone();
+        const bundle = await res.json();
+        if (cache && bundle && bundle.posters && Object.keys(bundle.posters).length >= 8) {
+          cache.put(url, clone).catch(() => {});
+        }
+        applyBundle(aisle, bundle);
+      } catch (_) {
+        applyBundle(aisle, null);
+      }
     });
   }
 
@@ -2021,5 +2090,30 @@ class BlurayShop3D {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+// ── 3D 블루레이 가게 버튼 클릭 씹힘 방지 (Click Rescue) ──
+(function bindShopClickRescue() {
+  let el = null, pid = null, sx = 0, sy = 0, st = 0, didClick = false;
+  document.addEventListener("click", () => { didClick = true; }, true);
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const b = e.target && e.target.closest && e.target.closest("button");
+    if (!b || b.disabled) return;
+    el = b; pid = e.pointerId; sx = e.clientX; sy = e.clientY; st = Date.now(); didClick = false;
+  }, { passive: true });
+  document.addEventListener("pointermove", (e) => {
+    if (!el || e.pointerId !== pid) return;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 14) { el = null; pid = null; }
+  }, { passive: true });
+  document.addEventListener("pointerup", (e) => {
+    if (!el || e.pointerId !== pid) return;
+    const cur = el, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
+    el = null; pid = null;
+    if (moved <= 14 && dur < 600 && cur.isConnected && !cur.disabled) {
+      setTimeout(() => { if (!didClick && cur.isConnected && !cur.disabled) { didClick = true; cur.click(); } }, 0);
+    }
+  }, { passive: true });
+  document.addEventListener("pointercancel", () => { el = null; pid = null; }, { passive: true });
+})();
 
 new BlurayShop3D();

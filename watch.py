@@ -1699,7 +1699,7 @@ def _build_shop_poster_bundle(want_sz="w342", aisle="all"):
                 return str(tid), f"data:{mime};base64,{b64}"
             return str(tid), ""
 
-        workers = 12 if aisle in _SHOP_AISLE_IDS else 16
+        workers = 8 if aisle in _SHOP_AISLE_IDS else 10
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             for tid_s, uri in pool.map(_one, ids):
                 if uri:
@@ -1712,21 +1712,59 @@ def _build_shop_poster_bundle(want_sz="w342", aisle="all"):
         return payload
 
 
-def _prewarm_shop_bundle_async(want_sz="w342"):
-    for aisle in _SHOP_AISLE_IDS:
-        bkey = (aisle, want_sz)
-        hit = _SHOP_BUNDLE_CACHE.get(bkey)
-        if hit and _now() - hit[0] < _POSTER_TTL:
-            continue
-        threading.Thread(target=_build_shop_poster_bundle, args=(want_sz, aisle), daemon=True).start()
+_SHOP_PREWARM_RUNNING = set()
+
+
+def _prewarm_shop_bundle_async(want_sz="w185"):
+    """단일 백그라운드 스레드에서 5개 구역을 순차적으로 워밍업해 TMDB 레이트 제한/풀 고갈을 방지합니다."""
+    if want_sz not in ("w185", "w342"):
+        want_sz = "w185"
+    if want_sz in _SHOP_PREWARM_RUNNING:
+        return
+    need_any = any(
+        not (_SHOP_BUNDLE_CACHE.get((a, want_sz)) and _now() - _SHOP_BUNDLE_CACHE[(a, want_sz)][0] < _POSTER_TTL)
+        for a in _SHOP_AISLE_IDS
+    )
+    if not need_any:
+        return
+    _SHOP_PREWARM_RUNNING.add(want_sz)
+
+    def _job():
+        try:
+            for aisle in _SHOP_AISLE_IDS:
+                _build_shop_poster_bundle(want_sz, aisle)
+        finally:
+            _SHOP_PREWARM_RUNNING.discard(want_sz)
+
+    threading.Thread(target=_job, daemon=True).start()
+
+
+# 서버 기동 직후 백그라운드에서 3D 블루레이 가게 w185 포스터 캐시를 미리 준비합니다.
+def _boot_prewarm_shop():
+    time.sleep(2.5)
+    _prewarm_shop_bundle_async("w185")
+
+
+threading.Thread(target=_boot_prewarm_shop, daemon=True).start()
+
+
+@bp.route("/api/watch/shop-prewarm", methods=["GET"])
+def watch_shop_prewarm():
+    """영화 게임 탭 진입 시 3D 블루레이 가게 포스터 캐시를 미리 예열합니다."""
+    _prewarm_shop_bundle_async("w185")
+    ready = sum(
+        1 for a in _SHOP_AISLE_IDS
+        if _SHOP_BUNDLE_CACHE.get((a, "w185")) and _now() - _SHOP_BUNDLE_CACHE[(a, "w185")][0] < _POSTER_TTL
+    )
+    return jsonify({"ok": True, "ready": ready, "total": len(_SHOP_AISLE_IDS)})
 
 
 @bp.route("/api/watch/shop-posters", methods=["GET"])
 def watch_shop_posters():
     """3D 블루레이 가게 구역별(12편) / 전체(60편) 포스터 고속 번들."""
-    sz = request.args.get("sz", "w342").strip()
+    sz = request.args.get("sz", "w185").strip()
     if sz not in ("w185", "w342"):
-        sz = "w342"
+        sz = "w185"
     aisle = request.args.get("aisle", "all").strip()
     if aisle not in _SHOP_AISLE_IDS:
         aisle = "all"
@@ -2630,9 +2668,7 @@ def room_page(code):
 
 @bp.route("/shop3d")
 def shop3d_page():
-    ua = (request.headers.get("User-Agent") or "").lower()
-    want_sz = "w185" if any(m in ua for m in ("mobi", "android", "iphone", "ipad")) else "w342"
-    _prewarm_shop_bundle_async(want_sz)
+    _prewarm_shop_bundle_async("w185")
     resp = current_app.send_static_file("watchroom/shop3d.html")
     resp.headers["Cache-Control"] = "no-cache"
     return resp
