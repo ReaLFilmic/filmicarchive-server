@@ -1951,6 +1951,197 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   html[data-mode="light"] .mood-why{color:#5e5e6a}
 
+  /* ── 홈 상단 바 다중 버튼 & 작품 상세 액션 행 ── */
+  .mhome-bar-acts{display:flex;align-items:center;gap:7px;flex:none}
+  .mhome-talk-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    height:32px;padding:0 13px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(74,222,128,.28);background:rgba(34,197,94,.11);
+    color:#dcfce7;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:-.01em;
+    transition:background .15s,border-color .15s;
+  }
+  .mhome-talk-btn:hover{background:rgba(34,197,94,.20);border-color:rgba(74,222,128,.48)}
+  html[data-mode="light"] .mhome-talk-btn{
+    border-color:rgba(22,163,74,.32);background:rgba(22,163,74,.10);color:#14532d;
+  }
+  html[data-mode="light"] .mhome-talk-btn:hover{background:rgba(22,163,74,.18)}
+  .live-dot{
+    width:7px;height:7px;border-radius:50%;background:#4ade80;flex:none;
+    box-shadow:0 0 0 0 rgba(74,222,128,.65);animation:talkPulse 2s ease-out infinite;
+  }
+  @keyframes talkPulse{
+    0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)}
+    70%{box-shadow:0 0 0 6px rgba(74,222,128,0)}
+    100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}
+  }
+
+  .md-hero-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+  .md-hero-acts .md-shelf-btn{margin-top:0}
+  .md-talk-btn{
+    display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;
+    border-radius:8px;border:1px solid rgba(74,222,128,.30);background:rgba(34,197,94,.11);
+    color:#dcfce7;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;
+  }
+  .md-talk-btn:hover{background:rgba(34,197,94,.20);border-color:rgba(74,222,128,.48)}
+  html[data-mode="light"] .md-talk-btn{
+    border-color:rgba(22,163,74,.32);background:rgba(22,163,74,.09);color:#14532d;
+  }
+
+  /* ══ 이슈 영화 실시간 톡 모달 (#talkModal) ══ */
+  .talk-shell{
+    width:min(760px,100%);min-height:100%;margin:0 auto;display:flex;flex-direction:column;
+    background:#111116;border-left:1px solid rgba(255,255,255,.07);border-right:1px solid rgba(255,255,255,.07);
+  }
+  html[data-mode="light"] .talk-shell{background:#ffffff;border-color:#e6e6ee}
+  .talk-hub-body{padding:14px 18px 36px;display:flex;flex-direction:column;gap:18px}
+  .talk-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .talk-sec-hd h3{margin:0;font-size:14.5px;font-weight:800;letter-spacing:-.02em}
+  .talk-sec-hd span{font-size:12px;color:#8e8e9a;font-variant-numeric:tabular-nums}
+
+  .talk-active-list{display:flex;flex-direction:column;gap:8px}
+  .talk-room-row{
+    display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:12px;
+    border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);
+    color:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s;
+  }
+  .talk-room-row:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.20)}
+  html[data-mode="light"] .talk-room-row{background:#f7f7fa;border-color:#e4e4ec}
+  html[data-mode="light"] .talk-room-row:hover{background:#efeff5;border-color:#cfcfe0}
+  .talk-room-post{width:42px;height:62px;border-radius:6px;object-fit:cover;flex:none;background:#1d1d24}
+  .talk-room-info{flex:1;min-width:0}
+  .talk-room-top{display:flex;align-items:center;gap:7px;margin-bottom:3px}
+  .talk-room-top b{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .talk-live-pill{
+    flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;
+    font-size:10.5px;font-weight:700;background:rgba(34,197,94,.16);color:#86efac;
+    border:1px solid rgba(74,222,128,.30);font-variant-numeric:tabular-nums;
+  }
+  html[data-mode="light"] .talk-live-pill{background:rgba(22,163,74,.12);color:#15803d;border-color:rgba(22,163,74,.28)}
+  .talk-room-prev{
+    font-size:12.5px;color:#b2b2be;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  html[data-mode="light"] .talk-room-prev{color:#555562}
+  .talk-room-sub{font-size:11px;color:#7e7e8c;margin-top:3px;font-variant-numeric:tabular-nums}
+
+  .talk-issue-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+  @media (max-width:760px){
+    .talk-hub-body{padding:12px 13px 32px}
+    .talk-issue-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  }
+  .talk-issue-card{
+    display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:11px;
+    border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);
+    color:inherit;text-align:left;cursor:pointer;min-width:0;
+    transition:background .15s,border-color .15s;
+  }
+  .talk-issue-card:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+  html[data-mode="light"] .talk-issue-card{background:#f7f7fa;border-color:#e4e4ec}
+  html[data-mode="light"] .talk-issue-card:hover{background:#efeff5;border-color:#cbcbe0}
+  .talk-issue-card img{width:40px;height:58px;border-radius:5px;object-fit:cover;flex:none;background:#1c1c24}
+  .talk-issue-meta{flex:1;min-width:0}
+  .talk-issue-meta b{display:block;font-size:12.5px;font-weight:700;line-height:1.3;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .talk-issue-meta span{display:block;font-size:11px;color:#8a8a98;margin-top:3px;font-variant-numeric:tabular-nums}
+
+  /* 실시간 톡방 (채팅 레이아웃) */
+  .talk-room-wrap{display:flex;flex-direction:column;height:100vh;height:100dvh;max-height:100dvh}
+  .talk-rhd{
+    flex:none;display:flex;align-items:center;gap:10px;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+    border-bottom:1px solid rgba(255,255,255,.08);background:rgba(17,17,22,.94);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  }
+  html[data-mode="light"] .talk-rhd{background:rgba(255,255,255,.94);border-bottom-color:#e4e4ec}
+  .talk-rhd-movie{
+    flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:0;border:0;background:none;
+    color:inherit;text-align:left;cursor:pointer;
+  }
+  .talk-rhd-movie img{width:30px;height:44px;border-radius:5px;object-fit:cover;flex:none;background:#1d1d24}
+  .talk-rhd-txt{min-width:0}
+  .talk-rhd-txt b{display:block;font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .talk-rhd-txt span{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#86efac;margin-top:1px}
+  html[data-mode="light"] .talk-rhd-txt span{color:#15803d}
+
+  .talk-feed-wrap{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
+  .talk-feed{
+    flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:14px 16px 18px;display:flex;flex-direction:column;gap:11px;
+  }
+  .talk-empty{
+    margin:auto;text-align:center;padding:34px 16px;color:#8e8e9c;font-size:13px;line-height:1.65;
+  }
+  .talk-empty b{display:block;font-size:14.5px;color:#e6e6ee;margin-bottom:4px}
+  html[data-mode="light"] .talk-empty b{color:#18181e}
+
+  .talk-msg{display:flex;flex-direction:column;align-items:flex-start;max-width:86%}
+  .talk-msg.mine{align-self:flex-end;align-items:flex-end}
+  .talk-msg-hd{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:11.5px;color:#9898a6}
+  .talk-msg-hd b{color:#e2e2ec;font-weight:700}
+  html[data-mode="light"] .talk-msg-hd b{color:#18181e}
+  .talk-score-pill{
+    padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;
+    background:rgba(245,197,24,.14);color:#f5c518;border:1px solid rgba(245,197,24,.28);
+  }
+  html[data-mode="light"] .talk-score-pill{background:rgba(180,126,0,.12);color:#9a6c00;border-color:rgba(180,126,0,.28)}
+  .talk-del{
+    border:0;background:none;color:#7e7e8c;font-size:11px;padding:0 2px;cursor:pointer;
+  }
+  .talk-del:hover{color:#f87171}
+
+  .talk-bubble{
+    padding:9px 13px;border-radius:14px;border-top-left-radius:4px;
+    background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.08);
+    font-size:13.5px;line-height:1.52;color:#f2f2f6;word-break:break-word;white-space:pre-wrap;
+  }
+  .talk-msg.mine .talk-bubble{
+    border-top-left-radius:14px;border-top-right-radius:4px;
+    background:#f4f4f6;border-color:#f4f4f6;color:#111114;
+  }
+  html[data-mode="light"] .talk-bubble{background:#f2f2f7;border-color:#e4e4ec;color:#141418}
+  html[data-mode="light"] .talk-msg.mine .talk-bubble{background:#141418;border-color:#141418;color:#ffffff}
+
+  .talk-spoil-btn{
+    display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:11px;
+    border:1px dashed rgba(245,197,24,.38);background:rgba(245,197,24,.08);
+    color:#fde68a;font-size:12px;font-weight:600;cursor:pointer;
+  }
+  html[data-mode="light"] .talk-spoil-btn{color:#92400e;border-color:rgba(180,126,0,.45);background:rgba(245,197,24,.12)}
+
+  .talk-jump{
+    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;
+    height:30px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(18,18,24,.92);color:#f4f4f7;font-size:12px;font-weight:700;cursor:pointer;
+    box-shadow:0 8px 24px rgba(0,0,0,.5);
+  }
+  .talk-jump[hidden]{display:none !important}
+
+  .talk-comp{
+    flex:none;padding:10px 14px calc(12px + env(safe-area-inset-bottom));
+    border-top:1px solid rgba(255,255,255,.08);background:rgba(17,17,22,.96);
+    display:flex;flex-direction:column;gap:8px;
+  }
+  html[data-mode="light"] .talk-comp{background:#ffffff;border-top-color:#e4e4ec}
+  .talk-comp-row{display:flex;align-items:center;gap:8px}
+  .talk-comp-in{
+    flex:1;min-width:0;height:40px;padding:0 13px;border-radius:10px;
+    border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.38);
+    color:inherit;font-family:var(--sans);font-size:13.5px;outline:none;
+  }
+  .talk-comp-in:focus{border-color:rgba(255,255,255,.32)}
+  html[data-mode="light"] .talk-comp-in{background:#f7f7fa;border-color:#dcdce6;color:#141418}
+  .talk-send{
+    flex:none;height:40px;padding:0 16px;border-radius:10px;border:0;
+    background:#f4f4f6;color:#111114;font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;
+  }
+  .talk-send:disabled{opacity:.45;cursor:default}
+  html[data-mode="light"] .talk-send{background:#141418;color:#ffffff}
+  .talk-comp-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#8e8e9c}
+  .talk-guest-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:4px 2px;font-size:12.5px;color:#b4b4c0;
+  }
+  html[data-mode="light"] .talk-guest-bar{color:#52525e}
+
   .msect-title-wrap{display:flex;align-items:center;min-width:0;flex:1}
   .msect-title-wrap h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -2318,6 +2509,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <section class="mover" id="mdetail" aria-label="작품 상세 정보" hidden></section>
   <section class="mover" id="cinemaModal" aria-label="상영 시간표 · 좌석 · 평가" hidden></section>
   <section class="mover" id="moodModal" aria-label="기분 맞춤 영화 추천" hidden></section>
+  <section class="mover" id="talkModal" aria-label="이슈 영화 실시간 톡" hidden></section>
   <div class="still-viewer" id="stillViewer" role="dialog" aria-modal="true" aria-label="스틸컷 크게 보기" hidden></div>
 
   <div class="frame" id="frame"></div>
@@ -30971,13 +31163,19 @@ function film(id) { return FILM_BY_ID[id]; }
     var barHtml =
       '<div class="mhome-bar">' +
         '<span class="mhome-bar-lbl">시네마 큐레이션 · 62개 컬렉션</span>' +
-        '<button type="button" class="mhome-shuffle' + (mHomeShuffling ? ' spinning' : '') + '" data-mact="shuffleHome" title="다른 영화제 · 테마 큐레이션으로 새로 구성">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>' +
-            '<path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' +
-          '</svg>' +
-          '<span>다른 큐레이션</span>' +
-        '</button>' +
+        '<div class="mhome-bar-acts">' +
+          '<button type="button" class="mhome-talk-btn" data-mact="openTalkHub" title="이슈 영화 실시간 톡 열기">' +
+            '<span class="live-dot" aria-hidden="true"></span>' +
+            '<span>실시간 톡</span>' +
+          '</button>' +
+          '<button type="button" class="mhome-shuffle' + (mHomeShuffling ? ' spinning' : '') + '" data-mact="shuffleHome" title="다른 영화제 · 테마 큐레이션으로 새로 구성">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>' +
+              '<path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' +
+            '</svg>' +
+            '<span>다른 큐레이션</span>' +
+          '</button>' +
+        '</div>' +
       '</div>';
 
     var moodBarHtml =
@@ -31034,6 +31232,10 @@ function film(id) { return FILM_BY_ID[id]; }
     }
 
     out += '<div class="mpromo-list">' +
+      '<button type="button" class="mpromo" data-mact="openTalkHub">' +
+        '<div><b>이슈 영화 실시간 톡</b><span>최근 화제작과 개봉작을 두고 다른 관객들과 실시간으로 감상을 나눠 보세요.</span></div>' +
+        '<i>›</i>' +
+      '</button>' +
       '<button type="button" class="mpromo" data-mgo="cinema">' +
         '<div><b>내 주변 극장 시간표 · 좌석 시야</b><span>위치 허용으로 가까운 극장 시간표와 IMAX 명당을 바로 확인해 보세요.</span></div>' +
         '<i>›</i>' +
@@ -31300,6 +31502,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (dv) { dv.hidden = true; dv.classList.remove("anim-in"); }
       if (cm) { cm.hidden = true; cm.classList.remove("anim-in"); }
       var mm = document.getElementById("moodModal"); if (mm) { mm.hidden = true; mm.classList.remove("anim-in"); }
+      try { closeTalkModal(); } catch (e) { var tm = document.getElementById("talkModal"); if (tm) { tm.hidden = true; tm.classList.remove("anim-in"); } }
       var stv = document.getElementById("stillViewer"); if (stv) { stv.hidden = true; stv.classList.remove("anim-in"); stv.innerHTML = ""; }
       if (sw) sw.hidden = true;
       mActiveSect = null;
@@ -31836,9 +32039,12 @@ function film(id) { return FILM_BY_ID[id]; }
 
         var inShelf = !!libFilm;
         var shelfBtnHtml = (tid || libFilm)
-          ? '<button type="button" class="md-shelf-btn" id="mdShelfBtn" aria-pressed="' + inShelf + '">' +
-              (inShelf ? '✓ 진열장에 담김 (빼기)' : '+ 진열장에 담기') +
-            '</button>'
+          ? '<div class="md-hero-acts">' +
+              '<button type="button" class="md-shelf-btn" id="mdShelfBtn" aria-pressed="' + inShelf + '">' +
+                (inShelf ? '✓ 진열장에 담김 (빼기)' : '+ 진열장에 담기') +
+              '</button>' +
+              (tid ? '<button type="button" class="md-talk-btn" id="mdTalkBtn"><span class="live-dot" aria-hidden="true"></span>실시간 톡</button>' : '') +
+            '</div>'
           : '';
 
         // 지금 볼 수 있는 OTT (한국 기준 · TMDB/JustWatch)
@@ -31981,6 +32187,14 @@ function film(id) { return FILM_BY_ID[id]; }
           dv.hidden = true;
           if (current === "mhome") renderMobileHome();
           if (mActiveSect) renderMobileSectionView();
+        };
+
+        var tb = document.getElementById("mdTalkBtn");
+        if (tb && tid) tb.onclick = function () {
+          var pPath = poster ? String(poster).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "") : "";
+          if (typeof window.__openTalkRoom === "function") {
+            window.__openTalkRoom({ tmdbId: tid, title: title, poster_path: pPath, year: year });
+          }
         };
 
         var sb = document.getElementById("mdShelfBtn");
@@ -33414,6 +33628,582 @@ function film(id) { return FILM_BY_ID[id]; }
       }
     };
 
+    /* ══ 최근 이슈 영화 실시간 톡 (#talkModal: 허브 + SSE 실시간 방) ══ */
+    var talkState = {
+      view: "hub",            // "hub" | "room"
+      hubRooms: [],
+      onlineTotal: 0,
+      hubFilter: "",
+      hubSearchHits: null,
+      hubSearching: false,
+      room: null,             // { tmdbId, title, poster_path, year }
+      messages: [],
+      online: 0,
+      msgCount: 0,
+      loading: false,
+      sending: false,
+      spoiler: false,
+      revealed: {},           // msgId -> true
+      unreadNew: 0,
+      es: null,
+      esSeq: 0
+    };
+
+    function closeTalkStream() {
+      talkState.esSeq++;
+      if (talkState.es) {
+        try { talkState.es.close(); } catch (e) {}
+        talkState.es = null;
+      }
+    }
+
+    function closeTalkModal() {
+      closeTalkStream();
+      var tm = document.getElementById("talkModal");
+      if (tm) {
+        tm.hidden = true;
+        tm.classList.remove("anim-in");
+      }
+    }
+
+    function talkRelTime(iso) {
+      if (!iso) return "";
+      var t = Date.parse(iso);
+      if (isNaN(t)) return "";
+      var diff = Math.max(0, Math.floor((Date.now() - t) / 1000));
+      if (diff < 45) return "방금";
+      if (diff < 3600) return Math.floor(diff / 60) + "분 전";
+      if (diff < 86400) return Math.floor(diff / 3600) + "시간 전";
+      var d = new Date(t);
+      return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    function talkPosterUrl(p) {
+      if (!p) return "";
+      var s = String(p);
+      if (s.indexOf("http") === 0) return s;
+      if (s.charAt(0) === "/") return IMG + "w185" + s;
+      return "";
+    }
+
+    function getIssueMovieList() {
+      var seen = {}, out = [];
+      function addArr(arr) {
+        (arr || []).forEach(function (m) {
+          if (!m || !m.id || !m.poster_path || seen[m.id]) return;
+          seen[m.id] = 1;
+          out.push({
+            tmdbId: m.id,
+            title: m.title || m.original_title || "",
+            poster_path: m.poster_path,
+            year: String(m.release_date || "").slice(0, 4)
+          });
+        });
+      }
+      addArr(mNowPlayingCache);
+      addArr(mTrendingCache);
+      if (out.length < 12) addArr(mMostRatedCache);
+      return out.slice(0, 24);
+    }
+
+    function fetchTalkHubRooms() {
+      return fetch("/api/talk/rooms", { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.ok) {
+            talkState.hubRooms = Array.isArray(d.rooms) ? d.rooms : [];
+            talkState.onlineTotal = Number(d.online_total) || 0;
+            if (talkState.view === "hub") renderTalkModal();
+          }
+        })
+        .catch(function () {});
+    }
+
+    function renderTalkMessagesOnly(forceBottom) {
+      var feed = document.getElementById("talkFeed");
+      var cntEl = document.getElementById("talkRoomStatus");
+      if (cntEl) {
+        cntEl.innerHTML = '<span class="live-dot" aria-hidden="true"></span>실시간 · ' + Math.max(1, talkState.online || 1) + '명 참여 중';
+      }
+      if (!feed) return;
+      var wasNearBottom = forceBottom || (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90);
+
+      if (talkState.loading && !talkState.messages.length) {
+        feed.innerHTML = '<div class="talk-empty">실시간 톡을 불러오는 중…</div>';
+        return;
+      }
+      if (!talkState.messages.length) {
+        feed.innerHTML =
+          '<div class="talk-empty">' +
+            '<b>아직 대화가 없습니다</b>' +
+            '《' + mEsc((talkState.room && talkState.room.title) || "이 영화") + '》에 대한 첫 감상을 남겨 보세요.' +
+          '</div>';
+        return;
+      }
+
+      feed.innerHTML = talkState.messages.map(function (m) {
+        var isMine = !!m.mine || (APP.me && APP.me.id && Number(m.user_id) === Number(APP.me.id));
+        var isSpoil = !!m.spoiler && !talkState.revealed[m.id];
+        var bodyHtml = isSpoil
+          ? '<button type="button" class="talk-spoil-btn" data-reveal="' + m.id + '">스포일러가 포함된 메시지 · 눌러서 보기</button>'
+          : '<div class="talk-bubble">' + mEsc(m.body) + '</div>';
+        return '<div class="talk-msg' + (isMine ? ' mine' : '') + '">' +
+          '<div class="talk-msg-hd">' +
+            '<b>' + mEsc(m.nickname || "시네필") + '</b>' +
+            (m.score > 0 ? '<span class="talk-score-pill">★ ' + Number(m.score).toFixed(1) + '</span>' : '') +
+            '<span>' + mEsc(talkRelTime(m.created_at)) + '</span>' +
+            (isMine ? '<button type="button" class="talk-del" data-tdel="' + m.id + '" title="삭제">삭제</button>' : '') +
+          '</div>' +
+          bodyHtml +
+        '</div>';
+      }).join("");
+
+      Array.prototype.forEach.call(feed.querySelectorAll("[data-reveal]"), function (b) {
+        b.onclick = function () {
+          talkState.revealed[b.getAttribute("data-reveal")] = 1;
+          renderTalkMessagesOnly(false);
+        };
+      });
+      Array.prototype.forEach.call(feed.querySelectorAll("[data-tdel]"), function (b) {
+        b.onclick = function () {
+          var mid = parseInt(b.getAttribute("data-tdel"), 10);
+          if (!mid || !talkState.room) return;
+          b.disabled = true;
+          fetch("/api/talk/" + talkState.room.tmdbId + "/messages/" + mid, {
+            method: "DELETE",
+            credentials: "same-origin"
+          }).then(function (r) {
+            if (r.ok) {
+              talkState.messages = talkState.messages.filter(function (x) { return x.id !== mid; });
+              renderTalkMessagesOnly(false);
+            }
+          }).catch(function () {});
+        };
+      });
+
+      var jmp = document.getElementById("talkJumpBtn");
+      if (wasNearBottom) {
+        feed.scrollTop = feed.scrollHeight;
+        talkState.unreadNew = 0;
+        if (jmp) jmp.hidden = true;
+      } else if (jmp && talkState.unreadNew > 0) {
+        jmp.textContent = "새 메시지 " + talkState.unreadNew + " ↓";
+        jmp.hidden = false;
+      }
+    }
+
+    function renderTalkModal() {
+      var tm = document.getElementById("talkModal");
+      if (!tm || tm.hidden) return;
+      var sh = ensureShell(tm, "talk-shell");
+
+      if (talkState.view === "hub") {
+        var q = (talkState.hubFilter || "").trim().toLowerCase();
+        var roomByTid = {};
+        talkState.hubRooms.forEach(function (r) { roomByTid[r.tmdb_id] = r; });
+
+        var activeFiltered = talkState.hubRooms.filter(function (r) {
+          return !q || String(r.title || "").toLowerCase().indexOf(q) >= 0 || String(r.last_body || "").toLowerCase().indexOf(q) >= 0;
+        });
+
+        var issueList = getIssueMovieList().filter(function (m) {
+          return !q || String(m.title || "").toLowerCase().indexOf(q) >= 0;
+        });
+
+        var activeHtml = "";
+        if (activeFiltered.length) {
+          activeHtml =
+            '<div>' +
+              '<div class="talk-sec-hd"><h3>지금 대화가 오가는 톡방</h3><span>' + activeFiltered.length + '개 방</span></div>' +
+              '<div class="talk-active-list">' +
+                activeFiltered.slice(0, 12).map(function (r, idx) {
+                  var pUrl = talkPosterUrl(r.poster_path);
+                  return '<button type="button" class="talk-room-row" data-tactive="' + idx + '">' +
+                    (pUrl ? '<img class="talk-room-post" src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '<span class="talk-room-post"></span>') +
+                    '<div class="talk-room-info">' +
+                      '<div class="talk-room-top">' +
+                        '<b>' + mEsc(r.title || ("영화 #" + r.tmdb_id)) + '</b>' +
+                        (r.online > 0 ? '<span class="talk-live-pill"><span class="live-dot" style="width:5px;height:5px"></span>' + r.online + '명</span>' : '') +
+                      '</div>' +
+                      (r.last_body
+                        ? '<div class="talk-room-prev">' + mEsc((r.last_nick ? r.last_nick + ": " : "") + r.last_body) + '</div>'
+                        : '<div class="talk-room-prev">지금 입장해 첫 대화를 시작해 보세요</div>') +
+                      '<div class="talk-room-sub">메시지 ' + (r.msg_count || 0) + '개' + (r.last_at ? ' · ' + talkRelTime(r.last_at) : '') + '</div>' +
+                    '</div>' +
+                  '</button>';
+                }).join("") +
+              '</div>' +
+            '</div>';
+        }
+
+        var searchHitsHtml = "";
+        if (talkState.hubSearching) {
+          searchHitsHtml = '<p class="md-ov" style="color:#8e8e9c;font-size:12.5px">TMDB에서 영화를 찾는 중…</p>';
+        } else if (Array.isArray(talkState.hubSearchHits) && talkState.hubSearchHits.length) {
+          searchHitsHtml =
+            '<div>' +
+              '<div class="talk-sec-hd"><h3>검색된 영화 톡방 바로 열기</h3><span>' + talkState.hubSearchHits.length + '편</span></div>' +
+              '<div class="talk-issue-grid">' +
+                talkState.hubSearchHits.slice(0, 9).map(function (m, idx) {
+                  var pUrl = talkPosterUrl(m.poster_path);
+                  var meta = roomByTid[m.id];
+                  return '<button type="button" class="talk-issue-card" data-tsearch="' + idx + '">' +
+                    (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '<img src="" alt="" style="visibility:hidden">') +
+                    '<div class="talk-issue-meta">' +
+                      '<b>' + mEsc(m.title || m.original_title || "") + '</b>' +
+                      '<span>' + (meta && meta.msg_count ? ("톡 " + meta.msg_count + "개") : (String(m.release_date || "").slice(0, 4) || "톡방 열기")) + '</span>' +
+                    '</div>' +
+                  '</button>';
+                }).join("") +
+              '</div>' +
+            '</div>';
+        }
+
+        var issueHtml =
+          '<div>' +
+            '<div class="talk-sec-hd"><h3>최근 이슈 · 극장 화제작</h3><span>눌러서 실시간 톡 입장</span></div>' +
+            (issueList.length
+              ? '<div class="talk-issue-grid">' +
+                  issueList.map(function (m, idx) {
+                    var pUrl = talkPosterUrl(m.poster_path);
+                    var meta = roomByTid[m.tmdbId];
+                    var subTxt = meta && meta.online > 0
+                      ? ("실시간 " + meta.online + "명 · 톡 " + (meta.msg_count || 0))
+                      : (meta && meta.msg_count > 0 ? ("톡 " + meta.msg_count + "개") : (m.year ? m.year + "년 · 톡 열기" : "톡 열기"));
+                    return '<button type="button" class="talk-issue-card" data-tissue="' + idx + '">' +
+                      (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '') +
+                      '<div class="talk-issue-meta">' +
+                        '<b>' + mEsc(m.title) + '</b>' +
+                        '<span>' + mEsc(subTxt) + '</span>' +
+                      '</div>' +
+                    '</button>';
+                  }).join("") +
+                '</div>'
+              : '<p class="md-ov" style="color:#8e8e9c;font-size:13px">일치하는 화제작이 없습니다. 위 검색창에서 찾기 버튼을 눌러 원하는 영화 톡방을 바로 열어 보세요.</p>') +
+          '</div>';
+
+        sh.innerHTML =
+          '<div class="mover-hd">' +
+            '<button type="button" class="mover-back" id="talkHubBack" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
+            '<h2>이슈 영화 실시간 톡</h2>' +
+            '<span class="mover-cnt">' + (talkState.onlineTotal > 0 ? (talkState.onlineTotal + '명 참여 중') : 'LIVE') + '</span>' +
+          '</div>' +
+          '<div class="talk-hub-body">' +
+            '<form class="mood-row" id="talkHubForm">' +
+              '<input type="text" class="mood-in" id="talkHubIn" maxlength="80" autocomplete="off" value="' + mEsc(talkState.hubFilter) + '" placeholder="얘기하고 싶은 영화 제목 검색 (화제작 · 원하는 영화 바로 열기)">' +
+              '<button type="submit" class="mood-go">찾기</button>' +
+            '</form>' +
+            searchHitsHtml +
+            activeHtml +
+            issueHtml +
+          '</div>';
+
+        var bk = document.getElementById("talkHubBack");
+        if (bk) bk.onclick = closeTalkModal;
+
+        var tin = document.getElementById("talkHubIn");
+        if (tin) tin.oninput = function () {
+          talkState.hubFilter = tin.value;
+          if (!tin.value.trim()) talkState.hubSearchHits = null;
+          renderTalkModal();
+          var el = document.getElementById("talkHubIn");
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        };
+
+        var tf = document.getElementById("talkHubForm");
+        if (tf) tf.onsubmit = function (ev) {
+          ev.preventDefault();
+          var v = (talkState.hubFilter || "").trim();
+          if (v.length < 1 || typeof APP.searchMovies !== "function") return;
+          talkState.hubSearching = true;
+          renderTalkModal();
+          APP.searchMovies(v).then(function (hits) {
+            talkState.hubSearching = false;
+            talkState.hubSearchHits = (hits || []).filter(function (h) { return h && h.id; });
+            renderTalkModal();
+          }).catch(function () {
+            talkState.hubSearching = false;
+            talkState.hubSearchHits = [];
+            renderTalkModal();
+          });
+        };
+
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-tactive]"), function (b) {
+          b.onclick = function () {
+            var r = activeFiltered[parseInt(b.getAttribute("data-tactive"), 10)];
+            if (r) openTalkRoom({ tmdbId: r.tmdb_id, title: r.title, poster_path: r.poster_path, year: "" });
+          };
+        });
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-tissue]"), function (b) {
+          b.onclick = function () {
+            var m = issueList[parseInt(b.getAttribute("data-tissue"), 10)];
+            if (m) openTalkRoom(m);
+          };
+        });
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-tsearch]"), function (b) {
+          b.onclick = function () {
+            var h = (talkState.hubSearchHits || [])[parseInt(b.getAttribute("data-tsearch"), 10)];
+            if (h) openTalkRoom({ tmdbId: h.id, title: h.title || h.original_title || "", poster_path: h.poster_path || "", year: String(h.release_date || "").slice(0, 4) });
+          };
+        });
+        return;
+      }
+
+      // ── 뷰 2: 개별 영화 실시간 톡방 ──
+      var rm = talkState.room || {};
+      var pUrl = talkPosterUrl(rm.poster_path);
+      var loggedIn = !!(APP.me && APP.me.logged_in);
+      var hasNick = !!(APP.me && APP.me.nickname);
+
+      var compHtml = "";
+      if (!loggedIn) {
+        compHtml =
+          '<div class="talk-comp"><div class="talk-guest-bar">' +
+            '<span>로그인하면 실시간 톡에 참여할 수 있어요.</span>' +
+            '<button type="button" class="talk-send" id="talkLoginBtn">로그인</button>' +
+          '</div></div>';
+      } else if (!hasNick) {
+        compHtml =
+          '<div class="talk-comp"><div class="talk-guest-bar">' +
+            '<span>실시간 톡에 참여하려면 먼저 닉네임을 설정해 주세요.</span>' +
+            '<button type="button" class="talk-send" id="talkNickBtn">닉네임 설정</button>' +
+          '</div></div>';
+      } else {
+        compHtml =
+          '<form class="talk-comp" id="talkSendForm">' +
+            '<div class="talk-comp-row">' +
+              '<input type="text" class="talk-comp-in" id="talkMsgIn" maxlength="500" autocomplete="off" placeholder="이 영화에 대한 생각을 실시간으로 나눠 보세요…">' +
+              '<button type="submit" class="talk-send" id="talkSendBtn">전송</button>' +
+            '</div>' +
+            '<div class="talk-comp-sub">' +
+              '<label class="mood-chk"><input type="checkbox" id="talkSpoilChk"' + (talkState.spoiler ? ' checked' : '') + '> 스포일러 가림</label>' +
+              '<span>' + mEsc(APP.me.nickname) + ' 님으로 참여 중</span>' +
+            '</div>' +
+          '</form>';
+      }
+
+      sh.innerHTML =
+        '<div class="talk-room-wrap">' +
+          '<div class="talk-rhd">' +
+            '<button type="button" class="mover-back" id="talkRoomBack" aria-label="톡 목록"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
+            '<button type="button" class="talk-rhd-movie" id="talkOpenDetail" title="작품 상세 정보 보기">' +
+              (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="">' : '') +
+              '<div class="talk-rhd-txt">' +
+                '<b>' + mEsc(rm.title || ("영화 #" + rm.tmdbId)) + '</b>' +
+                '<span id="talkRoomStatus"><span class="live-dot" aria-hidden="true"></span>실시간 · ' + Math.max(1, talkState.online || 1) + '명 참여 중</span>' +
+              '</div>' +
+            '</button>' +
+            '<button type="button" class="mover-back" id="talkRoomClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
+          '</div>' +
+          '<div class="talk-feed-wrap">' +
+            '<div class="talk-feed" id="talkFeed"></div>' +
+            '<button type="button" class="talk-jump" id="talkJumpBtn" hidden>새 메시지 ↓</button>' +
+          '</div>' +
+          compHtml +
+        '</div>';
+
+      var rbk = document.getElementById("talkRoomBack");
+      if (rbk) rbk.onclick = function () {
+        closeTalkStream();
+        talkState.view = "hub";
+        talkState.room = null;
+        renderTalkModal();
+        fetchTalkHubRooms();
+      };
+      var rcl = document.getElementById("talkRoomClose");
+      if (rcl) rcl.onclick = closeTalkModal;
+
+      var rdt = document.getElementById("talkOpenDetail");
+      if (rdt && rm.tmdbId) rdt.onclick = function () {
+        openMobileDetail({
+          kind: "tmdb", id: null, tmdbId: rm.tmdbId,
+          title: rm.title || "", year: rm.year || "",
+          poster: rm.poster_path ? (rm.poster_path.indexOf("http") === 0 ? rm.poster_path : IMG + "w342" + rm.poster_path) : ""
+        });
+      };
+
+      var jmp = document.getElementById("talkJumpBtn");
+      if (jmp) jmp.onclick = function () {
+        var f = document.getElementById("talkFeed");
+        if (f) f.scrollTop = f.scrollHeight;
+        talkState.unreadNew = 0;
+        jmp.hidden = true;
+      };
+
+      var lb = document.getElementById("talkLoginBtn");
+      if (lb) lb.onclick = function () { location.href = "/login"; };
+      var nb = document.getElementById("talkNickBtn");
+      if (nb) nb.onclick = function () { if (typeof askNick === "function") askNick(""); };
+
+      var sp = document.getElementById("talkSpoilChk");
+      if (sp) sp.onchange = function () { talkState.spoiler = !!sp.checked; };
+
+      var sf = document.getElementById("talkSendForm");
+      if (sf) sf.onsubmit = function (ev) {
+        ev.preventDefault();
+        if (talkState.sending || !talkState.room) return;
+        var inp = document.getElementById("talkMsgIn");
+        var btn = document.getElementById("talkSendBtn");
+        var text = inp ? inp.value.trim() : "";
+        if (!text) return;
+        talkState.sending = true;
+        if (btn) btn.disabled = true;
+        fetch("/api/talk/" + talkState.room.tmdbId + "/messages", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            body: text,
+            spoiler: !!talkState.spoiler,
+            title: talkState.room.title || "",
+            poster_path: talkState.room.poster_path || ""
+          })
+        }).then(function (r) {
+          return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+        }).then(function (res) {
+          if (res.ok && res.d && res.d.message) {
+            if (inp) inp.value = "";
+            if (talkState.spoiler) {
+              talkState.spoiler = false;
+              var sc = document.getElementById("talkSpoilChk");
+              if (sc) sc.checked = false;
+            }
+            var m = res.d.message;
+            if (!talkState.messages.some(function (x) { return x.id === m.id; })) {
+              talkState.messages.push(m);
+            }
+            renderTalkMessagesOnly(true);
+          } else if (res.d && res.d.need_nick && typeof askNick === "function") {
+            askNick("");
+          } else if (res.d && res.d.error) {
+            alert(res.d.error);
+          }
+        }).catch(function () {}).then(function () {
+          talkState.sending = false;
+          if (btn) btn.disabled = false;
+          if (inp) inp.focus();
+        });
+      };
+
+      renderTalkMessagesOnly(true);
+    }
+
+    function openTalkRoom(movie) {
+      if (!movie || !movie.tmdbId) return;
+      closeTalkStream();
+      var tm = document.getElementById("talkModal");
+      if (!tm) return;
+      var wasOpen = !tm.hidden;
+      tm.hidden = false;
+      tm.scrollTop = 0;
+      if (!wasOpen) triggerOverlayAnim(tm);
+
+      talkState.view = "room";
+      talkState.room = {
+        tmdbId: Number(movie.tmdbId),
+        title: movie.title || "",
+        poster_path: movie.poster_path || "",
+        year: movie.year || ""
+      };
+      talkState.messages = [];
+      talkState.online = 1;
+      talkState.loading = true;
+      talkState.unreadNew = 0;
+      talkState.spoiler = false;
+      renderTalkModal();
+
+      var seq = ++talkState.esSeq;
+      var qs = "?title=" + encodeURIComponent(talkState.room.title) + "&poster=" + encodeURIComponent(talkState.room.poster_path);
+
+      fetch("/api/talk/" + talkState.room.tmdbId + "/messages" + qs, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (seq !== talkState.esSeq) return;
+          talkState.loading = false;
+          if (d && d.ok) {
+            talkState.messages = Array.isArray(d.messages) ? d.messages : [];
+            talkState.online = Math.max(talkState.online, Number(d.online) || 1);
+            talkState.msgCount = Number(d.msg_count) || talkState.messages.length;
+          }
+          renderTalkMessagesOnly(true);
+        })
+        .catch(function () {
+          if (seq !== talkState.esSeq) return;
+          talkState.loading = false;
+          renderTalkMessagesOnly(true);
+        });
+
+      if (typeof EventSource === "function") {
+        try {
+          var es = new EventSource("/api/talk/" + talkState.room.tmdbId + "/stream" + qs);
+          talkState.es = es;
+          es.addEventListener("presence", function (ev) {
+            if (seq !== talkState.esSeq) return;
+            try {
+              var p = JSON.parse(ev.data || "{}");
+              talkState.online = Math.max(1, Number(p.online) || 1);
+              var cntEl = document.getElementById("talkRoomStatus");
+              if (cntEl) cntEl.innerHTML = '<span class="live-dot" aria-hidden="true"></span>실시간 · ' + talkState.online + '명 참여 중';
+            } catch (e) {}
+          });
+          es.addEventListener("msg", function (ev) {
+            if (seq !== talkState.esSeq) return;
+            try {
+              var m = JSON.parse(ev.data || "{}");
+              if (!m || !m.id) return;
+              if (talkState.messages.some(function (x) { return x.id === m.id; })) return;
+              talkState.messages.push(m);
+              if (talkState.messages.length > 140) talkState.messages.shift();
+              var f = document.getElementById("talkFeed");
+              var nearBtm = !f || (f.scrollHeight - f.scrollTop - f.clientHeight < 90);
+              if (!nearBtm) talkState.unreadNew++;
+              renderTalkMessagesOnly(false);
+            } catch (e) {}
+          });
+          es.addEventListener("delete", function (ev) {
+            if (seq !== talkState.esSeq) return;
+            try {
+              var d = JSON.parse(ev.data || "{}");
+              if (!d || !d.id) return;
+              talkState.messages = talkState.messages.filter(function (x) { return x.id !== d.id; });
+              renderTalkMessagesOnly(false);
+            } catch (e) {}
+          });
+        } catch (e) {}
+      }
+    }
+
+    window.__openTalkHub = function () {
+      closeTalkStream();
+      var tm = document.getElementById("talkModal");
+      if (!tm) return;
+      var wasOpen = !tm.hidden;
+      tm.hidden = false;
+      tm.scrollTop = 0;
+      if (!wasOpen) triggerOverlayAnim(tm);
+      talkState.view = "hub";
+      talkState.room = null;
+      talkState.hubFilter = "";
+      talkState.hubSearchHits = null;
+      renderTalkModal();
+      fetchTalkHubRooms();
+      // 현재 상영작 캐시가 아직 비었으면 병렬로 채워 이슈 영화 목록 표시
+      if ((!mNowPlayingCache || !mNowPlayingCache.length) && typeof APP.nowPlaying === "function") {
+        APP.nowPlaying().then(function (arr) {
+          if (arr && arr.length) {
+            mNowPlayingCache = arr.filter(function (m) { return m && m.id && m.poster_path; });
+            if (talkState.view === "hub") renderTalkModal();
+          }
+        }).catch(function () {});
+      }
+    };
+    window.__openTalkRoom = openTalkRoom;
+
+    var talkModalEl = document.getElementById("talkModal");
+    if (talkModalEl) talkModalEl.addEventListener("click", function (e) {
+      if (e.target === talkModalEl) closeTalkModal();
+    });
+
     var moodModalEl = document.getElementById("moodModal");
     if (moodModalEl) moodModalEl.addEventListener("click", function (e) {
       if (e.target === moodModalEl) { moodModalEl.hidden = true; moodModalEl.classList.remove("anim-in"); }
@@ -33434,6 +34224,8 @@ function film(id) { return FILM_BY_ID[id]; }
         if (cm && !cm.hidden) { cm.hidden = true; return; }
         var mm = document.getElementById("moodModal");
         if (mm && !mm.hidden) { mm.hidden = true; mm.classList.remove("anim-in"); return; }
+        var tm = document.getElementById("talkModal");
+        if (tm && !tm.hidden) { closeTalkModal(); return; }
         var sv = document.getElementById("msectview");
         if (sv && !sv.hidden) { sv.hidden = true; mActiveSect = null; }
       }
@@ -33474,6 +34266,10 @@ function film(id) { return FILM_BY_ID[id]; }
         return;
       }
       var act = e.target.closest && e.target.closest("[data-mact]");
+      if (act && act.getAttribute("data-mact") === "openTalkHub") {
+        if (typeof window.__openTalkHub === "function") window.__openTalkHub();
+        return;
+      }
       if (act && act.getAttribute("data-mact") === "shuffleHome") {
         mHomeShuffling = true;
         pickHomeRotation();

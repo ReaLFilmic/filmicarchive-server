@@ -110,6 +110,18 @@ CREATE TABLE IF NOT EXISTS quiz_stills_cache (
   stills        JSONB NOT NULL,
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS talk_messages (
+  id          SERIAL PRIMARY KEY,
+  tmdb_id     INTEGER NOT NULL,
+  movie_title TEXT NOT NULL DEFAULT '',
+  poster_path TEXT NOT NULL DEFAULT '',
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body        TEXT NOT NULL,
+  spoiler     BOOLEAN NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_talk_tmdb_id ON talk_messages (tmdb_id, id DESC);
 """
 
 
