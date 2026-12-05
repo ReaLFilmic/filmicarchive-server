@@ -40,6 +40,19 @@ _RT_HEADERS = {
     "Referer": "https://www.rottentomatoes.com/",
 }
 
+_IMDB_HEADERS = {
+    "User-Agent": _UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+_MC_HEADERS = {
+    "User-Agent": _UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.metacritic.com/",
+}
+
 _CACHE = {}           # cache_key -> (expires_at, data_dict)
 _CACHE_LOCK = threading.Lock()
 _CACHE_MAX = 2400
@@ -221,6 +234,15 @@ def _slugify(title):
     return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
 
 
+def _mc_slugify(title):
+    if not title:
+        return ""
+    s = unicodedata.normalize("NFKD", str(title))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower().replace("&", " and ").replace("'", "").replace("’", "")
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
 def _safe_int(val, lo=0, hi=100):
     if val is None:
         return None
@@ -273,10 +295,13 @@ def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=2.8):
     if not omdb_key:
         return {}
     params = {"apikey": omdb_key, "tomatoes": "true"}
+    by_title = False
     if imdb_id and re.match(r"^tt\d+$", imdb_id):
         params["i"] = imdb_id
     elif en_title:
+        by_title = True
         params["t"] = en_title
+        params["type"] = "movie"
         if year and re.match(r"^\d{4}$", str(year)):
             params["y"] = str(year)
     else:
@@ -287,6 +312,8 @@ def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=2.8):
             return {}
         d = r.json()
         if not d or d.get("Response") == "False":
+            return {}
+        if by_title and str(d.get("Type") or "").lower() not in ("", "movie"):
             return {}
         ratings = d.get("Ratings") or []
         rt_row = next((x for x in ratings if x and x.get("Source") == "Rotten Tomatoes"), None)
@@ -565,6 +592,247 @@ def _fetch_rt_direct(en_title, year="", known_url=""):
     return {}
 
 
+def _parse_imdb_meta_html(page_html):
+    """IMDb 작품 페이지 HTML(__NEXT_DATA__ / JSON-LD)에서 Metascore 와 IMDb 평점을 추출합니다."""
+    if not page_html:
+        return {}
+    meta = None
+    imdb = None
+
+    m_nd = re.search(
+        r'<script[^>]+id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>',
+        page_html,
+        re.S | re.I,
+    )
+    if m_nd:
+        raw_nd = m_nd.group(1)
+        m_ms = re.search(r'"metacritic"\s*:\s*\{[^{}]{0,220}?"score"\s*:\s*(\d{1,3})', raw_nd)
+        if m_ms:
+            meta = _safe_int(m_ms.group(1))
+        if meta is None:
+            m_ms2 = re.search(r'"metascore"\s*:\s*\{\s*"score"\s*:\s*(\d{1,3})', raw_nd)
+            if m_ms2:
+                meta = _safe_int(m_ms2.group(1))
+        m_im = re.search(r'"ratingsSummary"\s*:\s*\{\s*"aggregateRating"\s*:\s*(\d+(?:\.\d+)?)', raw_nd)
+        if m_im:
+            imdb = _safe_float(m_im.group(1))
+
+    if meta is None:
+        m_fallback = re.search(r'metacritic-score-box[^>]*>\s*(\d{1,3})\s*<', page_html, re.I)
+        if m_fallback:
+            meta = _safe_int(m_fallback.group(1))
+
+    if imdb is None:
+        m_ld = re.search(
+            r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+            page_html,
+            re.S | re.I,
+        )
+        if m_ld:
+            try:
+                ld = json.loads(m_ld.group(1).strip())
+                if isinstance(ld, dict):
+                    ar = ld.get("aggregateRating") or {}
+                    imdb = _safe_float(ar.get("ratingValue"))
+            except Exception:
+                pass
+
+    out = {}
+    if meta is not None:
+        out["meta"] = meta
+    if imdb is not None:
+        out["imdb"] = imdb
+    return out
+
+
+def _probe_imdb_meta(imdb_id, timeout=2.8):
+    """IMDb ID(tt...)로 IMDb 페이지를 직접 조회해 OMDb 누락 Metascore를 확보합니다 (제목 불일치 0%)."""
+    if not imdb_id or not re.match(r"^tt\d+$", str(imdb_id)):
+        return {}
+    try:
+        r = _SESSION.get(
+            f"https://www.imdb.com/title/{imdb_id}/",
+            headers=_IMDB_HEADERS,
+            timeout=timeout,
+        )
+        if not r.ok:
+            return {}
+        return _parse_imdb_meta_html(r.text)
+    except Exception:
+        return {}
+
+
+def _parse_mc_movie_html(page_html, target_year=None):
+    """Metacritic.com 작품 페이지 HTML(JSON-LD / Nuxt SSR)에서 Metascore를 추출하고 연도를 검증합니다."""
+    if not page_html:
+        return None
+
+    page_years = set()
+    for m in re.finditer(r'"(?:datePublished|releaseDate|premiereYear)"\s*:\s*"?(19\d\d|20\d\d)', page_html):
+        page_years.add(int(m.group(1)))
+    if not page_years:
+        m_t = re.search(r"<title[^>]*>([^<]+)</title>", page_html, re.I)
+        if m_t:
+            for ym in re.findall(r"\b(19\d\d|20\d\d)\b", m_t.group(1)):
+                page_years.add(int(ym))
+
+    if target_year and page_years:
+        try:
+            ty = int(str(target_year)[:4])
+            if not any(abs(py - ty) <= 2 for py in page_years):
+                return None
+        except ValueError:
+            pass
+
+    meta = None
+    for m_ld in re.finditer(
+        r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+        page_html,
+        re.S | re.I,
+    ):
+        try:
+            ld = json.loads(m_ld.group(1).strip())
+            objs = ld if isinstance(ld, list) else [ld]
+            for obj in objs:
+                if not isinstance(obj, dict):
+                    continue
+                if obj.get("@type") and str(obj.get("@type")).lower() not in ("movie", "film", "creativework"):
+                    continue
+                ar = obj.get("aggregateRating")
+                if isinstance(ar, dict) and ar.get("ratingValue") is not None:
+                    val = _safe_int(ar.get("ratingValue"))
+                    if val is not None and val > 0:
+                        meta = val
+                        break
+            if meta is not None:
+                break
+        except Exception:
+            continue
+
+    if meta is None:
+        for pat in (
+            r'"criticScoreSummary"\s*:\s*\{[^{}]{0,220}?"score"\s*:\s*(\d{1,3})',
+            r'"metascore"\s*:\s*(\d{1,3})',
+            r'c-siteReviewScore_background-critic[^>]*>\s*<span[^>]*>\s*(\d{1,3})\s*<',
+        ):
+            m = re.search(pat, page_html, re.I | re.S)
+            if m:
+                val = _safe_int(m.group(1))
+                if val is not None and val > 0:
+                    meta = val
+                    break
+
+    return {"meta": meta} if meta is not None else None
+
+
+def _probe_mc_url(url, year="", timeout=3.0):
+    try:
+        r = _SESSION.get(url, headers=_MC_HEADERS, timeout=timeout)
+        if not r.ok:
+            return None
+        return _parse_mc_movie_html(r.text, target_year=year)
+    except Exception:
+        return None
+
+
+def _probe_mc_search(en_title, year="", timeout=3.0):
+    if not en_title:
+        return None
+    try:
+        surl = "https://www.metacritic.com/search/" + quote_plus(en_title) + "/?category=2"
+        r = _SESSION.get(surl, headers=_MC_HEADERS, timeout=timeout)
+        if not r.ok:
+            return None
+        target_norm = _norm_title(en_title)
+        ty = int(str(year)[:4]) if (year and re.match(r"^\d{4}", str(year))) else None
+
+        # 검색 페이지에서 /movie/<slug>/ 링크 후보를 추출해 제목·연도 일치도가 높은 슬러그 프로브
+        seen = set()
+        cands = []
+        for m in re.finditer(r'href=["\'](/movie/[a-z0-9\-]+/?)["\']', r.text, re.I):
+            path = m.group(1).rstrip("/")
+            if path in seen:
+                continue
+            seen.add(path)
+            slug = path.split("/")[-1]
+            sn = _norm_title(slug.replace("-", " "))
+            rank = 0
+            if target_norm and sn:
+                if sn == target_norm:
+                    rank += 120
+                elif target_norm in sn or sn in target_norm:
+                    rank += 60
+                else:
+                    rank -= 20
+            if ty and str(ty) in slug:
+                rank += 45
+            cands.append((rank, "https://www.metacritic.com" + path + "/"))
+        cands.sort(key=lambda x: -x[0])
+        for _, url in cands[:2]:
+            hit = _probe_mc_url(url, year=year, timeout=2.6)
+            if hit and hit.get("meta") is not None:
+                return hit
+    except Exception:
+        pass
+    return None
+
+
+def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title=""):
+    """OMDb에 Metascore가 누락된 경우 IMDb(tt ID) + Metacritic.com 을 병렬로 직접 조회합니다."""
+    titles = []
+    for t in (en_title, orig_title):
+        t = str(t or "").strip()
+        if t and re.search(r"[A-Za-z]", t) and t not in titles:
+            titles.append(t)
+
+    mc_urls = []
+    for t in titles[:2]:
+        sl = _mc_slugify(t)
+        if sl:
+            if year and re.match(r"^\d{4}$", str(year)):
+                u_yr = f"https://www.metacritic.com/movie/{sl}-{year}/"
+                if u_yr not in mc_urls:
+                    mc_urls.append(u_yr)
+            u_base = f"https://www.metacritic.com/movie/{sl}/"
+            if u_base not in mc_urls:
+                mc_urls.append(u_base)
+        # 콜론(:) 부제 제거 슬러그 보조 후보 (예: "Resident Evil: Welcome to Raccoon City" 등)
+        if ":" in t:
+            head_sl = _mc_slugify(t.split(":", 1)[0])
+            if head_sl and year and re.match(r"^\d{4}$", str(year)):
+                u_hd = f"https://www.metacritic.com/movie/{head_sl}-{year}/"
+                if u_hd not in mc_urls:
+                    mc_urls.append(u_hd)
+
+    tasks = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
+            tasks.append(ex.submit(_probe_imdb_meta, imdb_id, 2.8))
+        for u in mc_urls[:2]:
+            tasks.append(ex.submit(_probe_mc_url, u, year, 2.8))
+        if titles:
+            tasks.append(ex.submit(_probe_mc_search, titles[0], year, 2.8))
+
+        if not tasks:
+            return {}
+        done, _ = concurrent.futures.wait(tasks, timeout=3.4)
+        merged = {}
+        for fut in done:
+            try:
+                res = fut.result()
+            except Exception:
+                res = None
+            if not isinstance(res, dict):
+                continue
+            if res.get("meta") is not None and merged.get("meta") is None:
+                merged["meta"] = res["meta"]
+            if res.get("imdb") is not None and merged.get("imdb") is None:
+                merged["imdb"] = res["imdb"]
+            if merged.get("meta") is not None and (merged.get("imdb") is not None or not imdb_id):
+                break
+        return merged
+
+
 def _resolve_fast_omdb(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key):
     """TMDB 와 OMDb 를 최대한 병렬로 호출해 ~0.4~1.0초 안에 IMDb · 메타크리틱 · 1차 RT를 확보합니다."""
     has_ascii_en = bool(en_title and re.search(r"[A-Za-z]", en_title))
@@ -588,9 +856,15 @@ def _resolve_fast_omdb(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key):
                 tm = f_tm.result(timeout=3.0) or {}
             except Exception:
                 tm = {}
-        # 제목 기반 OMDb가 실패했거나 다른 작품이면 TMDB IMDb ID 로 1회 보정
-        if not om and tm.get("imdb_id"):
-            om = _fetch_omdb(tm["imdb_id"], tm.get("en_title") or en_title, tm.get("year") or year, omdb_key, timeout=2.6)
+        # 제목 기반 OMDb가 실패했거나, 다른 작품(게임/구작/동명이작)으로 매칭됐으면 TMDB IMDb ID 로 강제 보정!
+        tm_iid = (tm.get("imdb_id") or "").strip()
+        om_iid = (om.get("imdb_id") or "").strip()
+        if tm_iid and (not om or om_iid != tm_iid):
+            om2 = _fetch_omdb(tm_iid, tm.get("en_title") or en_title, tm.get("year") or year, omdb_key, timeout=2.6)
+            if om2:
+                om = om2
+        elif not om and tm.get("en_title") and tm.get("en_title") != en_title:
+            om = _fetch_omdb("", tm["en_title"], tm.get("year") or year, omdb_key, timeout=2.6)
     elif tmdb_id and tmdb_key:
         tm = _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=2.6)
         iid = tm.get("imdb_id") or ""
@@ -601,9 +875,14 @@ def _resolve_fast_omdb(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key):
     elif en_title:
         om = _fetch_omdb("", en_title, year, omdb_key, timeout=2.8)
 
+    # imdb_id 로 직접 조회했는데 OMDb 에 영문 제목이 비어 있거나 en_title 이 한글인 경우 TMDB 영문 제목 보강
+    if not tm and tmdb_id and tmdb_key and (not om.get("en_title") or om.get("meta") is None or om.get("rt") is None):
+        tm = _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=2.2)
+
     final_iid = om.get("imdb_id") or tm.get("imdb_id") or imdb_id or ""
-    final_en = om.get("en_title") or tm.get("en_title") or tm.get("orig_title") or en_title or ""
-    final_yr = om.get("year") or tm.get("year") or year or ""
+    final_en = tm.get("en_title") or om.get("en_title") or tm.get("orig_title") or en_title or ""
+    final_orig = tm.get("orig_title") or om.get("en_title") or ""
+    final_yr = tm.get("year") or om.get("year") or year or ""
 
     out = {
         "imdbId": final_iid or None,
@@ -614,33 +893,59 @@ def _resolve_fast_omdb(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key):
         "rtCertified": False,
         "rtUrl": om.get("rt_url") or None,
         "_en": final_en,
+        "_orig": final_orig,
         "_year": final_yr,
         "_rtDone": om.get("rt") is not None,
+        "_metaDone": om.get("meta") is not None,
     }
     return out
 
 
 def _enrich_rt_and_store(ckey, base_out):
-    """OMDb에 RT가 비어 있는 경우 RT를 직접 보강해 RAM + DB 영구 캐시에 저장합니다."""
+    """OMDb에 RT 또는 Metascore가 비어 있는 경우 IMDb · Metacritic · RT를 병렬 직접 보강해 RAM + DB 영구 캐시에 저장합니다."""
     out = dict(base_out)
     en_title = out.get("_en") or ""
+    orig_title = out.get("_orig") or ""
     year = out.get("_year") or ""
+    imdb_id = out.get("imdbId") or ""
     known_url = out.get("rtUrl") or ""
-    if out.get("rt") is None and (en_title or known_url):
-        rt_hit = _fetch_rt_direct(en_title, year=year, known_url=known_url)
-        if rt_hit.get("rt") is not None:
-            out["rt"] = rt_hit["rt"]
-        if rt_hit.get("rt_audience") is not None and out.get("rtAudience") is None:
-            out["rtAudience"] = rt_hit["rt_audience"]
-        if rt_hit.get("rt_certified"):
-            out["rtCertified"] = True
-        if rt_hit.get("rt_url"):
-            out["rtUrl"] = rt_hit["rt_url"]
-    out["_rtDone"] = True
 
-    if out.get("rt") is not None:
+    want_rt = out.get("rt") is None and bool(en_title or known_url)
+    want_meta = out.get("meta") is None and bool(imdb_id or en_title or orig_title)
+
+    if want_rt or want_meta:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+            f_rt = ex.submit(_fetch_rt_direct, en_title, year, known_url) if want_rt else None
+            f_mc = ex.submit(_fetch_meta_direct, imdb_id, en_title, year, orig_title) if want_meta else None
+            if f_rt is not None:
+                try:
+                    rt_hit = f_rt.result(timeout=4.0) or {}
+                except Exception:
+                    rt_hit = {}
+                if rt_hit.get("rt") is not None:
+                    out["rt"] = rt_hit["rt"]
+                if rt_hit.get("rt_audience") is not None and out.get("rtAudience") is None:
+                    out["rtAudience"] = rt_hit["rt_audience"]
+                if rt_hit.get("rt_certified"):
+                    out["rtCertified"] = True
+                if rt_hit.get("rt_url"):
+                    out["rtUrl"] = rt_hit["rt_url"]
+            if f_mc is not None:
+                try:
+                    mc_hit = f_mc.result(timeout=4.0) or {}
+                except Exception:
+                    mc_hit = {}
+                if mc_hit.get("meta") is not None and out.get("meta") is None:
+                    out["meta"] = mc_hit["meta"]
+                if mc_hit.get("imdb") is not None and out.get("imdb") is None:
+                    out["imdb"] = mc_hit["imdb"]
+
+    out["_rtDone"] = True
+    out["_metaDone"] = True
+
+    if out.get("rt") is not None or out.get("meta") is not None:
         _cache_set(ckey, out, ram_ttl=86400, db_ttl=86400 * 14)
-    elif out.get("imdb") is not None or out.get("meta") is not None or out.get("rtAudience") is not None:
+    elif out.get("imdb") is not None or out.get("rtAudience") is not None:
         _cache_set(ckey, out, ram_ttl=3600, db_ttl=86400 * 3)
     else:
         _cache_set(ckey, out, ram_ttl=300, db_ttl=0)
@@ -699,11 +1004,14 @@ def get_critics():
     cached = _cache_get(ckey)
     if cached is not None:
         rt_done = bool(cached.get("_rtDone") or cached.get("rt") is not None)
-        if rt_done or fast_mode:
-            need_rt = (not rt_done) and bool(cached.get("_en") or cached.get("rtUrl"))
-            if need_rt and fast_mode:
+        meta_done = bool(cached.get("_metaDone") or cached.get("meta") is not None)
+        need_rt = (not rt_done) and bool(cached.get("_en") or cached.get("rtUrl"))
+        need_meta = (not meta_done) and bool(cached.get("imdbId") or cached.get("_en"))
+        need_enrich = need_rt or need_meta
+        if (not need_enrich) or fast_mode:
+            if need_enrich and fast_mode:
                 _spawn_rt_bg(ckey, cached)
-            return jsonify(_public_payload(cached, rt_pending=need_rt))
+            return jsonify(_public_payload(cached, rt_pending=need_enrich))
 
     # 동일 작품 동시 요청 병합 (In-flight Deduplication)
     inflight_key = f"{ckey}:{'f' if fast_mode else 'r'}"
@@ -729,16 +1037,19 @@ def get_critics():
         )
 
         if fast_mode:
-            if base.get("rt") is not None:
+            need_rt = (base.get("rt") is None) and bool(base.get("_en") or base.get("rtUrl"))
+            need_meta = (base.get("meta") is None) and bool(base.get("imdbId") or base.get("_en"))
+            need_enrich = need_rt or need_meta
+            if not need_enrich:
+                base["_rtDone"] = True
+                base["_metaDone"] = True
                 _cache_set(ckey, base, ram_ttl=86400, db_ttl=86400 * 14)
                 return jsonify(_public_payload(base, rt_pending=False))
-            # RT가 비어 있으면 IMDb·메타크리틱을 즉시 캐시/반환하고, 서버 백그라운드에서 RT를 바로 예열!
-            if base.get("imdb") is not None or base.get("meta") is not None:
+            # 1단계: OMDb 결과 즉시 반환, 누락된 RT 또는 Metascore는 서버 백그라운드에서 바로 병렬 보강!
+            if base.get("imdb") is not None or base.get("meta") is not None or base.get("rt") is not None:
                 _ram_set(ckey, base, 600)
-            has_rt_target = bool(base.get("_en") or base.get("rtUrl"))
-            if has_rt_target:
-                _spawn_rt_bg(ckey, base)
-            return jsonify(_public_payload(base, rt_pending=has_rt_target))
+            _spawn_rt_bg(ckey, base)
+            return jsonify(_public_payload(base, rt_pending=True))
 
         full = _enrich_rt_and_store(ckey, base)
         return jsonify(_public_payload(full, rt_pending=False))
@@ -762,6 +1073,13 @@ def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
             return mc_hit
 
     base = _resolve_fast_omdb(tid, "", str(en_title or "").strip(), str(year or "").strip()[:4], omdb_key, tmdb_key)
+    if base.get("meta") is None and base.get("imdbId"):
+        im_hit = _probe_imdb_meta(base["imdbId"], timeout=2.4)
+        if im_hit.get("meta") is not None:
+            base["meta"] = im_hit["meta"]
+            base["_metaDone"] = True
+        if im_hit.get("imdb") is not None and base.get("imdb") is None:
+            base["imdb"] = im_hit["imdb"]
     res = {
         "meta": base.get("meta"),
         "imdb": base.get("imdb"),

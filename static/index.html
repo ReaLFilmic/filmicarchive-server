@@ -26177,7 +26177,7 @@ function film(id) { return FILM_BY_ID[id]; }
   /* 메타스코어 · 로튼토마토는 TMDB 에 없습니다. OMDb 에 IMDb 번호로 물어봅니다.
      한 번 받은 값은 저장해 두고 다시 요청하지 않습니다. */
   APP.crit = {};
-  var CRIT_VER = 2;
+  var CRIT_VER = 3;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
     return (c && c._v === CRIT_VER) ? c : null;
@@ -29334,8 +29334,8 @@ function film(id) { return FILM_BY_ID[id]; }
   function isMobileUI() { return window.innerWidth <= 760; }
 
   var HOME_BASE_SS_KEY = "wr_home_base_v1";
-  var HOME_EXP_LS_KEY = "wr_home_exp_v2";
-  try { localStorage.removeItem("wr_home_exp_v1"); } catch (e) {}
+  var HOME_EXP_LS_KEY = "wr_home_exp_v3";
+  try { localStorage.removeItem("wr_home_exp_v1"); localStorage.removeItem("wr_home_exp_v2"); } catch (e) {}
   var _hbInit = (function () {
     try {
       var o = JSON.parse(sessionStorage.getItem(HOME_BASE_SS_KEY) || "null");
@@ -30321,7 +30321,7 @@ function film(id) { return FILM_BY_ID[id]; }
     { id: "exp_7080", title: "1970~80년대 시대의 걸작들", minMeta: 68, opts: { from: "1970-01-01", to: "1989-12-31", sort: "vote_average.desc", minVotes: 1000, minAvg: 7.6, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_90s", title: "1990년대 세계 영화 황금기", minMeta: 65, opts: { from: "1990-01-01", to: "1999-12-31", sort: "vote_average.desc", minVotes: 1400, minAvg: 7.6, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_ko2010", title: "2010년대 한국영화 수작선", minMeta: 60, opts: { lang: "ko", from: "2010-01-01", to: "2019-12-31", sort: "vote_average.desc", minVotes: 200, minAvg: 7.2, withoutGenres: "10770" }, maxPage: 3 },
-    { id: "exp_2020s", title: "2020년대 평단 극찬 화제작", minMeta: 68, opts: { from: "2020-01-01", to: "2026-12-31", sort: "vote_average.desc", minVotes: 600, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 3 },
+    { id: "exp_2020s", title: "2020년대 평단 극찬 화제작", minMeta: 68, strictMeta: true, opts: { from: "2020-01-01", to: "2026-12-31", sort: "vote_average.desc", minVotes: 600, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 3 },
     { id: "exp_uk", title: "영국 시네마 · 클래식과 모던", minMeta: 65, opts: { lang: "en", sort: "vote_average.desc", minVotes: 1000, minAvg: 7.5, genre: "18,36", withoutGenres: "10770,16" }, maxPage: 3 },
     { id: "exp_spanish", title: "스페인 · 라틴 아메리카 시네마 명작", minMeta: 65, opts: { lang: "es", sort: "vote_average.desc", minVotes: 450, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_german", title: "독일 · 오스트리아 시네마 명작선", minMeta: 65, opts: { lang: "de", sort: "vote_average.desc", minVotes: 250, minAvg: 7.3, withoutGenres: "10770" }, maxPage: 2 },
@@ -30507,7 +30507,7 @@ function film(id) { return FILM_BY_ID[id]; }
     {"id": "x_drama_thril", "title": "묵직한 심리전 · 드라마 스릴러", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "18,53", "minRuntime": 85, "minVotes": 1000, "minAvg": 7.5, "withoutGenres": "10770,99,16"}},
     {"id": "x_hist_thril", "title": "실화 기반 첩보 · 역사 스릴러", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "36,53", "minRuntime": 85, "minVotes": 450, "minAvg": 7.2, "withoutGenres": "10770,99,16"}},
     {"id": "x_drama_com", "title": "웃음 끝에 여운 · 드라마 코미디", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "18,35", "minRuntime": 85, "minVotes": 1000, "minAvg": 7.5, "withoutGenres": "10770,99,16"}},
-    {"id": "x_mid_gem", "title": "입소문으로 살아남은 저평가 수작", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "18|53", "minRuntime": 85, "minVotes": 350, "maxVotes": 2200, "minAvg": 7.4, "withoutGenres": "10770,99,16,10402"}}
+    {"id": "x_mid_gem", "title": "입소문으로 살아남은 저평가 수작", "minMeta": 65, "strictMeta": true, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "18|53", "minRuntime": 85, "minVotes": 350, "maxVotes": 2200, "minAvg": 7.4, "withoutGenres": "10770,99,16,10402"}}
   ];
 
   var HOME_TREND_DECKS = [
@@ -30515,12 +30515,12 @@ function film(id) { return FILM_BY_ID[id]; }
     { id: "tr_trending",   title: "지금 인기 있는 영화",                tag: "트렌드",    opts: { sort: "popularity.desc", minVotes: 150, minRuntime: 70, withoutGenres: "10770,99" }, maxPage: 3 },
     { id: "tr_most",       title: "가장 평가가 많이 된 영화",            tag: "인기 명작", opts: { sort: "vote_count.desc", minVotes: 300, minRuntime: 70, withoutGenres: "10770,99" }, maxPage: 3 },
     { id: "tr_ko",         title: "한국영화 추천",                      tag: "한국영화",  opts: { lang: "ko", sort: "vote_count.desc", minVotes: 80, minRuntime: 70, withoutGenres: "10770,99" }, maxPage: 3 },
-    { id: "tr_hidden",     title: "숨은 보석 같은 고평점 명작",          tag: "숨은 명작", opts: { sort: "vote_average.desc", minVotes: 400, maxVotes: 3200, minAvg: 7.5, minRuntime: 80, withoutGenres: "10770,16,99,10402" }, maxPage: 4 },
-    { id: "tr_classic",    title: "시간이 흘러도 빛나는 클래식 걸작",    tag: "클래식",    opts: { to: "1979-12-31", sort: "vote_average.desc", minVotes: 600, minAvg: 7.6, minRuntime: 75, withoutGenres: "10770,99,10402" }, maxPage: 3 },
-    { id: "tr_recent_gem", title: "최근 5년, 놓치기 아까운 수작",        tag: "최근 수작", opts: { from: "2021-01-01", sort: "vote_average.desc", minVotes: 350, maxVotes: 3500, minAvg: 7.4, minRuntime: 80, withoutGenres: "10770,16,99,10402" }, maxPage: 3 },
-    { id: "tr_90min",      title: "100분 이내, 부담 없는 고평점 영화",   tag: "짧은 명작", opts: { sort: "vote_average.desc", minVotes: 700, minAvg: 7.4, minRuntime: 75, maxRuntime: 100, withoutGenres: "10770,99,16,10402" }, maxPage: 3 },
-    { id: "tr_epic",       title: "150분 이상, 압도적 스케일의 대작",    tag: "대서사시",  opts: { sort: "vote_average.desc", minVotes: 900, minAvg: 7.6, minRuntime: 150, withoutGenres: "10770,99,16,10402" }, maxPage: 2 },
-    { id: "tr_world",      title: "할리우드 너머, 세계 영화 고평점 추천",tag: "세계 영화", opts: { sort: "vote_average.desc", minVotes: 400, minAvg: 7.6, minRuntime: 80, withoutGenres: "10770,99,16,10402" }, maxPage: 4 }
+    { id: "tr_hidden",     title: "숨은 보석 같은 고평점 명작",          tag: "숨은 명작", minMeta: 65, strictMeta: true, opts: { sort: "vote_average.desc", minVotes: 400, maxVotes: 3200, minAvg: 7.5, minRuntime: 80, withoutGenres: "10770,16,99,10402" }, maxPage: 4 },
+    { id: "tr_classic",    title: "시간이 흘러도 빛나는 클래식 걸작",    tag: "클래식",    minMeta: 65, opts: { to: "1979-12-31", sort: "vote_average.desc", minVotes: 600, minAvg: 7.6, minRuntime: 75, withoutGenres: "10770,99,10402" }, maxPage: 3 },
+    { id: "tr_recent_gem", title: "최근 5년, 놓치기 아까운 수작",        tag: "최근 수작", minMeta: 65, strictMeta: true, opts: { from: "2021-01-01", sort: "vote_average.desc", minVotes: 350, maxVotes: 3500, minAvg: 7.4, minRuntime: 80, withoutGenres: "10770,16,99,10402" }, maxPage: 3 },
+    { id: "tr_90min",      title: "100분 이내, 부담 없는 고평점 영화",   tag: "짧은 명작", minMeta: 62, opts: { sort: "vote_average.desc", minVotes: 700, minAvg: 7.4, minRuntime: 75, maxRuntime: 100, withoutGenres: "10770,99,16,10402" }, maxPage: 3 },
+    { id: "tr_epic",       title: "150분 이상, 압도적 스케일의 대작",    tag: "대서사시",  minMeta: 65, opts: { sort: "vote_average.desc", minVotes: 900, minAvg: 7.6, minRuntime: 150, withoutGenres: "10770,99,16,10402" }, maxPage: 2 },
+    { id: "tr_world",      title: "할리우드 너머, 세계 영화 고평점 추천",tag: "세계 영화", minMeta: 65, opts: { sort: "vote_average.desc", minVotes: 400, minAvg: 7.6, minRuntime: 80, withoutGenres: "10770,99,16,10402" }, maxPage: 4 }
   ];
 
   var HOME_CUR_LS_KEY = "wr_home_cur_cache_v2";
@@ -30901,7 +30901,8 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
-  var HOME_MC_LS_KEY = "wr_mc_cache_v1";
+  var HOME_MC_LS_KEY = "wr_mc_cache_v2";
+  try { localStorage.removeItem("wr_mc_cache_v1"); } catch (e) {}
   var mHomeMcStore = (function () {
     try {
       var raw = JSON.parse(localStorage.getItem(HOME_MC_LS_KEY) || "{}");
@@ -30920,8 +30921,8 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   /* 메타크리틱 60점(또는 minMeta) 미만·저평가 작품 자동 제외 품질 게이트 */
-  function filterByMetacritic(list, minMeta) {
-    var cutoff = Number(minMeta) || 60;
+  function filterByMetacritic(list, minMeta, strictMeta) {
+    var cutoff = Math.max(60, Number(minMeta) || 60);
     var clean = (list || []).filter(function (m) { return m && m.id && m.poster_path; });
     if (!clean.length) return Promise.resolve([]);
     var now = Date.now(), TTL = 14 * 86400 * 1000;
@@ -30938,21 +30939,31 @@ function film(id) { return FILM_BY_ID[id]; }
     });
 
     function applyFilter() {
-      var passed = clean.filter(function (m) {
+      var verifiedMeta = [];
+      var fallbackHigh = [];
+      clean.forEach(function (m) {
         var st = mHomeMcStore[String(m.id)];
-        if (st) {
-          if (st.meta != null && st.meta < cutoff) return false;
-          if (st.meta == null && st.imdb != null && st.imdb < 6.6) return false;
-          if (st.meta == null && st.imdb == null && (m.vote_average || 0) < 7.2) return false;
+        if (st && st.meta != null) {
+          if (st.meta >= cutoff) verifiedMeta.push(m);
+          return;
         }
-        return true;
+        if (st && st.imdb != null) {
+          if (st.imdb >= (strictMeta ? 7.2 : 6.9)) fallbackHigh.push(m);
+          return;
+        }
+        if (!strictMeta && (m.vote_average || 0) >= 7.4) {
+          fallbackHigh.push(m);
+        }
       });
-      return passed;
+      if (strictMeta) {
+        return verifiedMeta.length >= 8 ? verifiedMeta : verifiedMeta.concat(fallbackHigh).slice(0, 18);
+      }
+      return verifiedMeta.concat(fallbackHigh);
     }
 
     if (!todo.length) return Promise.resolve(applyFilter());
     var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-    var abt = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 3800) : null;
+    var abt = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 7000) : null;
     var fOpts = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -30983,14 +30994,17 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
-  function applyCachedMcQuick(list, minMeta) {
-    var cutoff = Number(minMeta) || 60;
+  function applyCachedMcQuick(list, minMeta, strictMeta) {
+    var cutoff = Math.max(60, Number(minMeta) || 60);
     return (list || []).filter(function (m) {
       if (!m || !m.id || !m.poster_path) return false;
       var st = mHomeMcStore[String(m.id)];
       if (st) {
-        if (st.meta != null && st.meta < cutoff) return false;
-        if (st.meta == null && st.imdb != null && st.imdb < 6.6) return false;
+        if (st.meta != null) return st.meta >= cutoff;
+        if (strictMeta) return st.imdb != null && st.imdb >= 7.2;
+        if (st.imdb != null && st.imdb < 6.9) return false;
+      } else if (strictMeta) {
+        return false;
       }
       return true;
     });
@@ -31003,29 +31017,31 @@ function film(id) { return FILM_BY_ID[id]; }
     var ck = deck.id + ":" + (page || 1);
     if (mHomeSlotCache[ck] || mHomeSlotLoading[ck]) return;
 
+    var minMeta = Math.max(60, Number(deck.minMeta) || 60);
+    var strictMeta = !!deck.strictMeta || /수작|보석|극찬/.test(String(deck.title || ""));
+
     // 1) localStorage 12시간 캐시 즉시 복원 (0ms!)
     var saved = mHomeExpStore[ck];
     if (saved && Array.isArray(saved.items) && saved.items.length && (Date.now() - (saved._ts || 0) < 12 * 3600 * 1000)) {
-      mHomeSlotCache[ck] = applyCachedMcQuick(saved.items, deck.minMeta || 60);
-      return;
+      mHomeSlotCache[ck] = applyCachedMcQuick(saved.items, minMeta, strictMeta);
+      if (mHomeSlotCache[ck].length >= 6) return;
     }
 
     mHomeSlotLoading[ck] = true;
-    var minMeta = deck.minMeta || 60;
     APP.popular(page || 1, deck.opts).then(function (list) {
-      var quick = applyCachedMcQuick(list, minMeta);
-      // 2) TMDB 응답 즉시 화면 표시 (OMDb/메타크리틱 배치 응답을 기다리며 멈추지 않음)
-      if (quick.length) {
+      var quick = applyCachedMcQuick(list, minMeta, strictMeta);
+      // 2) 수작(strictMeta) 덱은 미검증 저평점작 깜빡임 방지를 위해 6편 이상 검증 완료된 경우에만 선표시
+      if (quick.length >= (strictMeta ? 6 : 1)) {
         mHomeSlotCache[ck] = quick;
         mHomeSlotLoading[ck] = false;
         renderMobileHome();
       }
-      // 3) 백그라운드에서 메타크리틱 60+ 검증 후 저평가작만 조용히 정리 + 12시간 캐시 저장
-      return filterByMetacritic(list, minMeta).then(function (passed) {
+      // 3) 메타크리틱 60+ 검증 후 저평가작 제거 + 부족하면 다음 페이지 보충 + 12시간 캐시 저장
+      return filterByMetacritic(list, minMeta, strictMeta).then(function (passed) {
         if (passed.length >= 10) return passed;
         var altPage = (page || 1) > 1 ? 1 : 2;
         return APP.popular(altPage, deck.opts).then(function (list2) {
-          return filterByMetacritic(list2, minMeta).then(function (passed2) {
+          return filterByMetacritic(list2, minMeta, strictMeta).then(function (passed2) {
             var seen = {}, merged = [];
             passed.concat(passed2).forEach(function (m) {
               if (m && m.id && !seen[m.id]) { seen[m.id] = 1; merged.push(m); }
@@ -31042,7 +31058,7 @@ function film(id) { return FILM_BY_ID[id]; }
           mHomeExpStore[ck] = { _ts: Date.now(), items: finalList };
           saveHomeExpStore();
         }
-        if (prevIds !== nextIds || !quick.length) renderMobileHome();
+        if (prevIds !== nextIds || quick.length < (strictMeta ? 6 : 1)) renderMobileHome();
       });
     }).catch(function () {
       mHomeSlotCache[ck] = [];
