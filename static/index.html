@@ -21089,7 +21089,7 @@ window.addEventListener("message", function (e) {
   function escQ(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
   var MAX = 5;
-  var film = null, stills = [], step = 0, viewIdx = 0, tries = [], over = false;
+  var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, step = 0, viewIdx = 0, tries = [], over = false;
   var playedIds = {};
 
   /* 한국 날짜 — 자정이 지나면 문제가 바뀝니다. */
@@ -21159,8 +21159,9 @@ window.addEventListener("message", function (e) {
       if (typeof APP.pickQuizStills === "function") {
         return APP.pickQuizStills(batch, MAX).then(function (hit) {
           if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
+            hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
             return APP.preview(hit.tmdbId).then(function (detail) {
-              return { film: detail, stills: hit.stills.slice(0, MAX) };
+              return { film: detail, stills: hit.stills.slice(0, MAX), backups: hit.backups || [] };
             });
           }
           if (triesLeft < 2) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
@@ -21202,7 +21203,7 @@ window.addEventListener("message", function (e) {
       '<div class="head"><span class="day">' + (quizRound === 0 ? (todayKST() + " 오늘의 문제") : ("랜덤 문제 #" + quizRound)) + "</span>" +
         '<span class="tries">남은 기회 <b>' + (MAX - used) + "</b> / " + MAX + "</span></div>" +
       '<div class="frame">' +
-        (img ? '<img src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
+        (img ? '<img id="quizFrameImg" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
              : '<div class="no">스틸컷을 불러오는 중입니다.</div>') +
         '<span class="num">장면 ' + (viewIdx + 1) + " / " + MAX + "</span>" +
       "</div>" +
@@ -21224,6 +21225,7 @@ window.addEventListener("message", function (e) {
       "</div>" +
       renderLog();
 
+    bindQuizImgRescue(viewIdx);
     Array.prototype.forEach.call($("stage").querySelectorAll("[data-dot]"), function (b) {
       b.addEventListener("click", function () {
         var idx = parseInt(b.getAttribute("data-dot"), 10);
@@ -21317,7 +21319,7 @@ window.addEventListener("message", function (e) {
 
     $("stage").innerHTML =
       '<div class="frame">' +
-        (showImg ? '<img src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
+        (showImg ? '<img id="quizFrameImg" src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
         '<span class="num">장면 ' + (viewIdx + 1) + ' / ' + (stills.length || 1) + '</span>' +
       "</div>" +
       '<div class="dots" role="tablist" aria-label="전체 스틸컷 보기">' +
@@ -21349,6 +21351,7 @@ window.addEventListener("message", function (e) {
         renderLog() +
       "</div>";
 
+    bindQuizImgRescue(viewIdx);
     Array.prototype.forEach.call($("stage").querySelectorAll("[data-rdot]"), function (b) {
       b.addEventListener("click", function () {
         var idx = parseInt(b.getAttribute("data-rdot"), 10);
@@ -21373,17 +21376,53 @@ window.addEventListener("message", function (e) {
     if (nb) nb.addEventListener("click", function () { startRandomQuiz(); });
   }
 
+  function bindQuizImgRescue(slotIdx) {
+    var im = $("quizFrameImg");
+    if (!im) return;
+    var retried = 0;
+    im.onerror = function () {
+      if (retried === 0 && backupStills.length) {
+        retried = 1;
+        var alt = backupStills.shift();
+        stills[slotIdx] = alt;
+        im.src = alt;
+      } else if (retried < 2) {
+        retried++;
+        var curU = stills[slotIdx] || im.src;
+        im.src = curU + (curU.indexOf("?") >= 0 ? "&" : "?") + "_r=" + Date.now();
+      }
+    };
+  }
+
+  function warmNextRandomQuiz() {
+    if (nextQuizPrefetch || typeof APP.pickQuizStills !== "function") return;
+    var nextSeed = Math.floor(Math.random() * 1e7) + (quizRound + 1) * 193;
+    nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0).catch(function () {
+      nextQuizPrefetch = null;
+      return null;
+    });
+  }
+
   function startRandomQuiz() {
     quizRound++;
     step = 0; viewIdx = 0; tries = []; over = false;
-    $("stage").innerHTML = '<p class="load">중복 없는 실제 영화 스틸컷 5장을 고르는 중…</p>';
+    var pre = nextQuizPrefetch;
+    nextQuizPrefetch = null;
+    if (!pre) {
+      $("stage").innerHTML = '<p class="load">실제 영화 스틸컷 5장을 준비하는 중…</p>';
+    }
     var rndSeed = Math.floor(Math.random() * 1e7) + quizRound * 97;
-    pickQuizWithCleanStills(rndSeed, 0).then(function (res) {
+    var p = pre
+      ? pre.then(function (r) { return r || pickQuizWithCleanStills(rndSeed, 0); })
+      : pickQuizWithCleanStills(rndSeed, 0);
+    p.then(function (res) {
       film = res.film;
       stills = res.stills;
+      backupStills = (res.backups || []).slice();
       stills.forEach(function (u) { var im = new Image(); im.src = u; });
       if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
       render();
+      setTimeout(warmNextRandomQuiz, 1800);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
@@ -21403,6 +21442,7 @@ window.addEventListener("message", function (e) {
     pickQuizWithCleanStills(null, 0).then(function (res) {
       film = res.film;
       stills = res.stills;
+      backupStills = (res.backups || []).slice();
       stills.forEach(function (u) { var im = new Image(); im.src = u; });
       if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
       var saved = load();
@@ -21411,6 +21451,7 @@ window.addEventListener("message", function (e) {
         viewIdx = Math.min(step, stills.length - 1);
       }
       render();
+      setTimeout(warmNextRandomQuiz, 1800);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
@@ -26219,11 +26260,11 @@ function film(id) { return FILM_BY_ID[id]; }
 
       var picked = pickDistinct(valid, 12, 10, 0.08);
       if (picked.length < need) picked = pickDistinct(valid, 8, 7, 0.05);
-      // 이미 IMDb/Film-Grab 으로 검증된 실제 스틸컷은 1~2장 분석 지연 시에도 그대로 채워 무한 재시도를 방지합니다.
-      if (picked.length < need && isVerifiedStill) {
+      // 깨진 URL(info === null)은 절대 재투입하지 않고, 실제 로드 성공한 valid 중에서만 보충합니다!
+      if (picked.length < need && valid.length >= need) {
         var out = picked.map(function (it) { return it.u; });
-        for (var m = 0; m < sample.length && out.length < need; m++) {
-          if (out.indexOf(sample[m]) === -1) out.push(sample[m]);
+        for (var m = 0; m < valid.length && out.length < need; m++) {
+          if (out.indexOf(valid[m].u) === -1) out.push(valid[m].u);
         }
         return out.slice(0, need);
       }
@@ -26232,7 +26273,7 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
-  /* 후보 영화 배치(최대 6편)를 서버에서 병렬 조회해 2~4초 안에 실제 스틸컷 5장 확보 */
+  /* 후보 영화 배치를 서버에서 병렬 조회 + 서버 선검증·RAM 캐시 완료 스틸을 즉시 반환 */
   APP.pickQuizStills = function (candidates, n) {
     var need = n || 5;
     var list = (candidates || []).slice(0, 6).map(function (c) {
@@ -26240,7 +26281,7 @@ function film(id) { return FILM_BY_ID[id]; }
     });
     if (!list.length) return Promise.resolve(null);
     var ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    var to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 9000) : null;
+    var to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 8000) : null;
     return fetch("/api/watch/quiz-pick", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -26252,9 +26293,17 @@ function film(id) { return FILM_BY_ID[id]; }
     }).then(function (d) {
       var p = d && d.picked;
       if (!p || !p.tmdb_id || !Array.isArray(p.stills) || p.stills.length < need) return null;
+      if (p.verified && (p.source === "imdb" || p.source === "filmgrab")) {
+        return {
+          tmdbId: p.tmdb_id,
+          source: p.source,
+          stills: p.stills.slice(0, need),
+          backups: p.stills.slice(need)
+        };
+      }
       return filterDistinctStills(p.stills, p.source || "", need).then(function (st) {
         if (!st || st.length < need) return null;
-        return { tmdbId: p.tmdb_id, source: p.source || "", stills: st };
+        return { tmdbId: p.tmdb_id, source: p.source || "", stills: st, backups: [] };
       });
     }).catch(function () {
       if (to) clearTimeout(to);
@@ -31442,18 +31491,21 @@ function film(id) { return FILM_BY_ID[id]; }
         var starsHtml = [1, 2, 3, 4, 5].map(function (n) {
           var fill = sc >= n ? 100 : (sc >= n - 0.5 ? 50 : 0);
           var gid = "cmsg" + seq + "_" + n;
-          return '<button type="button" class="cm-st" data-cmv="' + n + '" aria-label="' + n + '점">' +
+          return '<button type="button" class="md-st" data-v="' + n + '" aria-label="' + n + '점">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true">' +
               '<defs><linearGradient id="' + gid + '">' +
                 '<stop offset="' + fill + '%" stop-color="var(--md-st-fill)"/>' +
                 '<stop offset="' + fill + '%" stop-color="var(--md-st-empty)"/>' +
               '</linearGradient></defs>' +
-              '<path fill="url(#' + gid + ')" d="M12 2.4l2.92 6.03 6.64.92-4.82 4.66 1.16 6.61L12 17.46l-5.9 3.16 1.16-6.61-4.82-4.66 6.64-.92z"/>' +
-            '</svg></button>';
+              '<path fill="url(#' + gid + ')" d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.4 6.2 20.4l1.1-6.4L2.6 9.4l6.5-.9z"/>' +
+            '</svg>' +
+            '<span class="half" data-v="' + (n - 0.5) + '"></span>' +
+          '</button>';
         }).join("");
 
-        var statusBtns = ["보고싶어요", "보는중", "봤어요"].map(function (st) {
-          return '<button type="button" class="cm-stbtn" data-cmst="' + st + '" aria-pressed="' + (rec.status === st) + '">' + st + '</button>';
+        var statusPairs = [["wish", "보고싶어요"], ["watching", "보는 중"], ["done", "봤어요"]];
+        var statusBtns = statusPairs.map(function (pair) {
+          return '<button type="button" class="cm-stbtn" data-cmst="' + pair[0] + '" aria-pressed="' + (rec.status === pair[0]) + '">' + pair[1] + '</button>';
         }).join("");
 
         var dayShows = allShows.filter(function (s) { return !activeDay || s.date === activeDay; });
@@ -31591,7 +31643,7 @@ function film(id) { return FILM_BY_ID[id]; }
         cmEl.innerHTML =
           '<div class="cm-shell">' +
             '<div class="mover-hd">' +
-              '<button type="button" class="mover-back" id="cmCloseBtn">← 닫기</button>' +
+              '<button type="button" class="mover-back" id="cmCloseBtn" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
               '<span class="cm-hd-title">' + mEsc(dispTitle) + '</span>' +
               (tid ? '<button type="button" class="cm-hd-full" id="cmOpenFullDetail">전체 상세</button>' : '<span style="width:64px"></span>') +
             '</div>' +
@@ -31611,7 +31663,7 @@ function film(id) { return FILM_BY_ID[id]; }
                 '<div class="cm-sec-hd"><h3>내 평가 · 기록</h3><span class="cm-sum">' + (sc ? ("★ " + sc.toFixed(1) + " 기록됨") : "별점을 눌러 바로 기록하세요") + '</span></div>' +
                 '<div class="cm-rate-row">' +
                   '<div class="cm-rate-left">' +
-                    '<div class="cm-stars" id="cmStars" role="group" aria-label="별점 선택">' + starsHtml + '</div>' +
+                    '<div class="md-stars" id="cmStars" role="group" aria-label="별점 선택">' + starsHtml + '</div>' +
                     '<span class="cm-sc-num" id="cmScNum">' + (sc ? ("★ " + sc.toFixed(1)) : "미평가") + '</span>' +
                     (sc ? '<button type="button" class="cm-clr" id="cmClearSc">지우기</button>' : '') +
                   '</div>' +
@@ -31671,19 +31723,107 @@ function film(id) { return FILM_BY_ID[id]; }
         };
 
         var cmStars = document.getElementById("cmStars");
-        if (cmStars) cmStars.addEventListener("click", function (e) {
-          var hit = e.target.closest && e.target.closest("[data-cmv]");
-          if (!hit) return;
-          if (!APP.requireLogin("별점 평가")) return;
-          var rect = hit.getBoundingClientRect();
-          var base = parseInt(hit.getAttribute("data-cmv"), 10);
-          var v = (e.clientX - rect.left < rect.width * 0.5) ? (base - 0.5) : base;
-          var nextSc = (v === sc) ? 0 : v;
-          ensureLibFilm().then(function (f) {
-            APP.setScore(f.id, nextSc);
-            paint();
-          }).catch(function () {});
-        });
+        if (cmStars) (function bindCmStars(box, savedScore) {
+          var scoreTxt = document.getElementById("cmScNum");
+          var touchVal = null, touchBlockUntil = 0;
+
+          function paintVal(val, hoverMode) {
+            var sts = box.querySelectorAll(".md-st");
+            var activeIdx = hoverMode && val > 0 ? Math.min(4, Math.max(0, Math.ceil(val) - 1)) : -1;
+            for (var i = 0; i < sts.length; i++) {
+              var fill = val >= i + 1 ? 100 : (val >= i + 0.5 ? 50 : 0);
+              var stops = sts[i].querySelectorAll("stop");
+              if (stops.length >= 2) {
+                stops[0].setAttribute("offset", fill + "%");
+                stops[1].setAttribute("offset", fill + "%");
+              }
+              if (i === activeIdx) sts[i].setAttribute("data-cur", "1");
+              else sts[i].removeAttribute("data-cur");
+            }
+            if (scoreTxt) {
+              scoreTxt.textContent = val > 0 ? ("★ " + val.toFixed(1)) : "미평가";
+            }
+          }
+
+          function valFromClientX(clientX) {
+            var r = box.getBoundingClientRect();
+            if (!r.width) return savedScore;
+            var rel = (clientX - r.left) / r.width;
+            if (rel <= 0.02) return 0;
+            var raw = Math.ceil(Math.min(1, Math.max(0.05, rel)) * 10) / 2;
+            return Math.max(0.5, Math.min(5, raw));
+          }
+
+          function commitScore(picked) {
+            if (!APP.requireLogin("별점 평가")) {
+              delete box.dataset.hover;
+              paintVal(savedScore, false);
+              return;
+            }
+            var nextSc = (savedScore === picked) ? 0 : picked;
+            delete box.dataset.hover;
+            paintVal(nextSc, false);
+            ensureLibFilm().then(function (f) {
+              APP.setScore(f.id, nextSc);
+              paint();
+            }).catch(function () {
+              paintVal(savedScore, false);
+            });
+          }
+
+          box.addEventListener("mousemove", function (e) {
+            if (Date.now() < touchBlockUntil) return;
+            var hit = e.target.closest && e.target.closest("[data-v]");
+            if (!hit) return;
+            box.dataset.hover = "1";
+            paintVal(parseFloat(hit.getAttribute("data-v")), true);
+          });
+
+          box.addEventListener("mouseout", function (e) {
+            if (e.relatedTarget && box.contains(e.relatedTarget)) return;
+            delete box.dataset.hover;
+            paintVal(savedScore, false);
+          });
+
+          box.addEventListener("touchstart", function (e) {
+            if (!e.touches || !e.touches.length) return;
+            touchBlockUntil = Date.now() + 700;
+            box.dataset.hover = "1";
+            touchVal = valFromClientX(e.touches[0].clientX);
+            paintVal(touchVal, true);
+          }, { passive: true });
+
+          box.addEventListener("touchmove", function (e) {
+            if (!e.touches || !e.touches.length) return;
+            e.preventDefault();
+            touchBlockUntil = Date.now() + 700;
+            box.dataset.hover = "1";
+            touchVal = valFromClientX(e.touches[0].clientX);
+            paintVal(touchVal, true);
+          }, { passive: false });
+
+          box.addEventListener("touchend", function () {
+            touchBlockUntil = Date.now() + 700;
+            if (touchVal === null) return;
+            var v = touchVal;
+            touchVal = null;
+            commitScore(v);
+          });
+
+          box.addEventListener("touchcancel", function () {
+            touchVal = null;
+            delete box.dataset.hover;
+            paintVal(savedScore, false);
+          });
+
+          box.addEventListener("click", function (e) {
+            if (Date.now() < touchBlockUntil) return;
+            var hit = e.target.closest && e.target.closest("[data-v]");
+            if (!hit) return;
+            e.preventDefault();
+            commitScore(parseFloat(hit.getAttribute("data-v")));
+          });
+        })(cmStars, sc);
 
         var clrSc = document.getElementById("cmClearSc");
         if (clrSc) clrSc.onclick = function () {

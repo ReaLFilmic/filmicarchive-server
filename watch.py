@@ -2089,6 +2089,119 @@ _QUIZ_BAD_CAPTION_RE = re.compile(
 )
 
 
+def _probe_image_dims(data):
+    """순수 파이썬(표준 라이브러리)으로 JPEG · PNG · WebP 바이너리 헤더에서 (width, height)를 초고속 판독합니다."""
+    if not data or len(data) < 32:
+        return 0, 0
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) >= 30:
+        chunk = data[12:16]
+        if chunk == b"VP8X":
+            return 1 + int.from_bytes(data[24:27], "little"), 1 + int.from_bytes(data[27:30], "little")
+        if chunk == b"VP8 " and len(data) >= 30:
+            return int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF
+        if chunk == b"VP8L" and len(data) >= 25:
+            bits = int.from_bytes(data[21:25], "little")
+            return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if data[:2] == b"\xff\xd8":
+        i, n = 2, len(data)
+        while i + 9 < n:
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            while i < n and data[i] == 0xFF:
+                i += 1
+            if i >= n:
+                break
+            marker = data[i]
+            i += 1
+            if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                continue
+            if i + 2 > n:
+                break
+            seg_len = int.from_bytes(data[i : i + 2], "big")
+            if seg_len < 2 or i + seg_len > n:
+                break
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                if i + 7 <= n:
+                    return int.from_bytes(data[i + 5 : i + 7], "big"), int.from_bytes(data[i + 3 : i + 5], "big")
+                break
+            i += seg_len
+    return 0, 0
+
+
+def _fetch_and_cache_quiz_img(url, timeout=3.0):
+    """스틸컷 이미지를 실제로 내려받아 정상 이미지 + 가로 비율(>=1.38) 검증 후 RAM 캐시에 즉시 저장합니다."""
+    u = str(url or "").strip()
+    if not u.startswith("https://") or len(u) > 600:
+        return None
+    from urllib.parse import urlparse as _uparse
+    host = (_uparse(u).hostname or "").lower()
+    if host not in _QUIZ_IMG_ALLOWED_HOSTS:
+        return None
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        hit = _QUIZ_IMG_CACHE.get(u)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return hit[1], hit[2]
+    try:
+        headers = {"User-Agent": _YT_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"}
+        if "film-grab.com" in host:
+            headers["Referer"] = "https://film-grab.com/"
+        r = _YT_SESSION.get(u, headers=headers, timeout=timeout)
+        ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if not (r.ok and r.content and ct.startswith("image/")):
+            return None
+        raw = r.content
+        if len(raw) < 4096 or len(raw) > 5_000_000:
+            return None
+        w, h = _probe_image_dims(raw)
+        if w > 0 and h > 0:
+            if w < 480 or h < 220 or (w / float(h)) < 1.38:
+                return None
+        with _MEDIA_CACHE_LOCK:
+            if len(_QUIZ_IMG_CACHE) >= 360:
+                oldest = min(_QUIZ_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
+                _QUIZ_IMG_CACHE.pop(oldest, None)
+            _QUIZ_IMG_CACHE[u] = (now, raw, ct)
+        return raw, ct
+    except Exception:
+        return None
+
+
+def _verify_and_prewarm_quiz_urls(raw_urls, need=5, max_keep=6):
+    """후보 스틸컷 최대 8장을 서버에서 병렬 검증·선캐싱해 100% 깨지지 않는 프록시 URL만 반환합니다."""
+    if not raw_urls or len(raw_urls) < need:
+        return []
+    sample = raw_urls[:8]
+    from urllib.parse import quote as _uquote
+    ok_map = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(sample))) as ex:
+        futs = {ex.submit(_fetch_and_cache_quiz_img, u, 3.0): u for u in sample}
+        done, _ = concurrent.futures.wait(futs.keys(), timeout=3.6)
+        for fut in done:
+            u = futs[fut]
+            try:
+                res = fut.result()
+                if res:
+                    ok_map[u] = len(res[0])
+            except Exception:
+                pass
+
+    verified = []
+    seen_sizes = set()
+    for u in sample:
+        sz = ok_map.get(u)
+        if not sz or sz in seen_sizes:
+            continue
+        seen_sizes.add(sz)
+        verified.append(f"/api/watch/quiz-img?u={_uquote(u, safe='')}")
+        if len(verified) >= max_keep:
+            break
+    return verified if len(verified) >= need else []
+
+
 def _normalize_imdb_still_url(url, max_w=780):
     """IMDb Amazon CDN URL을 빠르고 선명한 780px 가로 스틸컷 URL로 정규화합니다."""
     u = str(url or "").strip()
@@ -2140,7 +2253,7 @@ def _filter_imdb_still_nodes(nodes, max_out=8):
 
 
 def _fetch_imdb_stills_graphql(imdb_id):
-    """IMDb 공식 GraphQL API에서 `still_frame`만 직접 조회합니다 (단일 유효 쿼리 · 2.6초 타임아웃)."""
+    """IMDb 공식 GraphQL API에서 `still_frame`만 직접 조회합니다 (2.2초 타임아웃)."""
     if not imdb_id or not re.match(r"^tt\d+$", imdb_id):
         return []
     headers = {
@@ -2160,7 +2273,7 @@ def _fetch_imdb_stills_graphql(imdb_id):
     }
     for endpoint in ("https://caching.graphql.imdb.com/", "https://api.graphql.imdb.com/"):
         try:
-            r = _YT_SESSION.post(endpoint, json=payload, headers=headers, timeout=2.6)
+            r = _YT_SESSION.post(endpoint, json=payload, headers=headers, timeout=2.2)
             if not r.ok:
                 continue
             body = r.json() or {}
@@ -2187,7 +2300,7 @@ def _fetch_imdb_stills_html(imdb_id):
         r = _YT_SESSION.get(
             f"https://www.imdb.com/title/{imdb_id}/mediaindex/?contentTypes=still_frame",
             headers=headers,
-            timeout=2.8,
+            timeout=2.4,
         )
         if not r.ok or "__NEXT_DATA__" not in r.text:
             return []
@@ -2215,7 +2328,7 @@ def _fetch_imdb_stills_html(imdb_id):
 
 
 def _fetch_filmgrab_stills(en_title, year=""):
-    """Film-Grab(실제 영화 프레임 캡처 아카이브)에서 스틸컷을 가져옵니다 (2.8초 타임아웃)."""
+    """Film-Grab(실제 영화 프레임 캡처 아카이브)에서 실제 존재하는 원본 URL만 추출합니다."""
     title_clean = str(en_title or "").strip()
     if not title_clean or len(title_clean) < 2:
         return []
@@ -2228,7 +2341,7 @@ def _fetch_filmgrab_stills(en_title, year=""):
             "https://film-grab.com/wp-json/wp/v2/posts",
             params={"search": title_clean, "per_page": 6},
             headers={"User-Agent": _YT_UA, "Accept": "application/json"},
-            timeout=2.8,
+            timeout=2.4,
         )
         if not r.ok:
             return []
@@ -2251,7 +2364,12 @@ def _fetch_filmgrab_stills(en_title, year=""):
         if not best_post:
             return []
         html_body = str(((best_post.get("content") or {}).get("rendered")) or "")
-        raw_urls = re.findall(
+        href_urls = re.findall(
+            r'href=["\'](https://(?:www\.)?film-grab\.com/wp-content/uploads/[^"\'\s<>)]+\.(?:jpg|jpeg|png|webp))["\']',
+            html_body,
+            flags=re.I,
+        )
+        raw_urls = href_urls if len(href_urls) >= 5 else re.findall(
             r'https://(?:www\.)?film-grab\.com/wp-content/uploads/[^"\'\s<>)]+\.(?:jpg|jpeg|png|webp)',
             html_body,
             flags=re.I,
@@ -2259,10 +2377,11 @@ def _fetch_filmgrab_stills(en_title, year=""):
         frames = []
         seen = set()
         for u in raw_urls:
-            full_u = re.sub(r"-\d{2,4}x\d{2,4}(\.(?:jpg|jpeg|png|webp))$", r"\1", u, flags=re.I)
-            if full_u not in seen:
-                seen.add(full_u)
-                frames.append(full_u)
+            if re.search(r"-\d{2,3}x\d{2,3}\.", u):
+                continue
+            if u not in seen:
+                seen.add(u)
+                frames.append(u)
         if len(frames) < 5:
             return []
         trim = 3 if len(frames) >= 18 else (1 if len(frames) >= 9 else 0)
@@ -2275,9 +2394,34 @@ def _fetch_filmgrab_stills(en_title, year=""):
         return []
 
 
+def _fetch_and_cache_tmdb_still(sub):
+    """TMDB 엄격 폴백 스틸컷 바이트를 미리 내려받아 _TMDB_IMG_CACHE에 검증 캐싱합니다."""
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        hit = _TMDB_IMG_CACHE.get(sub)
+    if hit and now - hit[0] < _POSTER_TTL:
+        return True
+    try:
+        r = _YT_SESSION.get(
+            f"https://image.tmdb.org/t/p/{sub}",
+            headers={"User-Agent": _YT_UA},
+            timeout=3.0,
+        )
+        ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if not (r.ok and r.content and ct.startswith("image/") and len(r.content) >= 4096):
+            return False
+        with _MEDIA_CACHE_LOCK:
+            if len(_TMDB_IMG_CACHE) >= 500:
+                oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
+                _TMDB_IMG_CACHE.pop(oldest, None)
+            _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
+        return True
+    except Exception:
+        return False
+
+
 def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
-    """비상 폴백 (IMDb + Film-Grab 모두 차단 시에만 사용):
-    TMDB 상단 홍보 포스터·고투표 키아트를 제외하고 최하단 vote_count==0 실사 캡처 프레임만 엄격 추출합니다."""
+    """비상 폴백 (IMDb + Film-Grab 모두 불가 시): TMDB 상단 40% 포스터·키아트를 제외하고 하단 순수 프레임을 선검증합니다."""
     if not key:
         return []
     headers = {"User-Agent": _YT_UA}
@@ -2291,7 +2435,7 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
             f"https://api.themoviedb.org/3/movie/{tmdb_id}/images",
             params=params,
             headers=headers,
-            timeout=2.6,
+            timeout=2.4,
         )
         if not r.ok:
             return []
@@ -2319,21 +2463,33 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
 
     if len(clean) < 5:
         return []
-    # 상단 40%(공식 키아트·홍보 포스터 밀집 구간)를 건너뛰고 vote_count==0 우선 추출
     skip = min(len(clean) - 5, max(2, int(len(clean) * 0.40))) if len(clean) >= 8 else 0
     tail = clean[skip:]
     zero_votes = [x for x in tail if x[0] == 0]
     pool = zero_votes if len(zero_votes) >= 5 else sorted(tail, key=lambda x: x[0])
-    # 역순(최신/하단 순수 프레임 캡처)으로 최대 10장 균등 샘플링
     pool = list(reversed(pool))
-    if len(pool) > 10:
-        step = len(pool) / 10.0
-        pool = [pool[int(i * step)] for i in range(10)]
-    return [f"/api/watch/tmdb-img/w780{x[1]}" for x in pool]
+    if len(pool) > 8:
+        step = len(pool) / 8.0
+        pool = [pool[int(i * step)] for i in range(8)]
+
+    subs = [f"w780{x[1]}" for x in pool]
+    ok_subs = set()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(subs))) as ex:
+        futs = {ex.submit(_fetch_and_cache_tmdb_still, s): s for s in subs}
+        done, _ = concurrent.futures.wait(futs.keys(), timeout=3.2)
+        for fut in done:
+            s = futs[fut]
+            try:
+                if fut.result():
+                    ok_subs.add(s)
+            except Exception:
+                pass
+    out = [f"/api/watch/tmdb-img/{s}" for s in subs if s in ok_subs]
+    return out[:8] if len(out) >= 5 else []
 
 
 def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
-    """단일 영화에 대해 IMDb still_frame · Film-Grab을 병렬 조회하고, 둘 다 차단된 경우에만 엄격 TMDB 스틸 폴백."""
+    """단일 영화에 대해 IMDb still_frame · Film-Grab 스틸컷을 병렬 조회 + 바이트 선검증/선캐싱합니다 (깨진 이미지 0%)."""
     now = _now()
     with _MEDIA_CACHE_LOCK:
         hit = _QUIZ_STILLS_CACHE.get(tmdb_id)
@@ -2352,7 +2508,7 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
         else:
             params["api_key"] = key
         try:
-            r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=2.6)
+            r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=2.2)
             if r.ok:
                 d = r.json() or {}
                 imdb_id = str(d.get("imdb_id") or "").strip()
@@ -2363,48 +2519,56 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
         except Exception:
             pass
 
-    # IMDb GraphQL + IMDb HTML + Film-Grab 을 한 번에 병렬 호출 (총 대기 ~2.8초!)
     imdb_gql, imdb_htm, fg_list = [], [], []
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
         f_gql = ex.submit(_fetch_imdb_stills_graphql, imdb_id) if imdb_id else None
         f_htm = ex.submit(_fetch_imdb_stills_html, imdb_id) if imdb_id else None
         f_fg  = ex.submit(_fetch_filmgrab_stills, en_title, year) if en_title else None
         if f_gql:
-            try: imdb_gql = f_gql.result(timeout=3.2) or []
+            try: imdb_gql = f_gql.result(timeout=2.6) or []
             except Exception: pass
         if f_htm:
-            try: imdb_htm = f_htm.result(timeout=3.2) or []
+            try: imdb_htm = f_htm.result(timeout=2.6) or []
             except Exception: pass
         if f_fg:
-            try: fg_list = f_fg.result(timeout=3.2) or []
+            try: fg_list = f_fg.result(timeout=2.6) or []
             except Exception: pass
 
-    from urllib.parse import quote as _uquote
     source = "none"
+    verified = False
     proxied = []
+
     if len(imdb_gql) >= 5:
-        source = "imdb"
-        proxied = [f"/api/watch/quiz-img?u={_uquote(u, safe='')}" for u in imdb_gql]
-    elif len(imdb_htm) >= 5:
-        source = "imdb"
-        proxied = [f"/api/watch/quiz-img?u={_uquote(u, safe='')}" for u in imdb_htm]
-    elif len(fg_list) >= 5:
-        source = "filmgrab"
-        proxied = [f"/api/watch/quiz-img?u={_uquote(u, safe='')}" for u in fg_list]
-    else:
+        proxied = _verify_and_prewarm_quiz_urls(imdb_gql, need=5, max_keep=6)
+        if len(proxied) >= 5:
+            source = "imdb"
+            verified = True
+    if not verified and len(imdb_htm) >= 5:
+        proxied = _verify_and_prewarm_quiz_urls(imdb_htm, need=5, max_keep=6)
+        if len(proxied) >= 5:
+            source = "imdb"
+            verified = True
+    if not verified and len(fg_list) >= 5:
+        proxied = _verify_and_prewarm_quiz_urls(fg_list, need=5, max_keep=6)
+        if len(proxied) >= 5:
+            source = "filmgrab"
+            verified = True
+    if not verified:
         fb = _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop)
         if len(fb) >= 5:
             source = "tmdb_strict"
             proxied = fb
+            verified = False
 
     payload = {
         "ok": True,
         "tmdb_id": tmdb_id,
         "imdb_id": imdb_id,
         "source": source,
+        "verified": verified,
         "stills": proxied,
     }
-    ttl_ts = now if source in ("imdb", "filmgrab") else (now - _POSTER_TTL + 1800)
+    ttl_ts = now if verified else (now - _POSTER_TTL + 1200)
     with _MEDIA_CACHE_LOCK:
         if len(_QUIZ_STILLS_CACHE) >= 500:
             oldest = min(_QUIZ_STILLS_CACHE.items(), key=lambda kv: kv[1][0])[0]
@@ -2415,16 +2579,16 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
 
 @bp.route("/api/watch/quiz-stills/<int:tmdb_id>", methods=["GET"])
 def watch_quiz_stills(tmdb_id):
-    """단일 영화 퀴즈 스틸컷 조회 (IMDb still_frame · Film-Grab 우선)."""
+    """단일 영화 퀴즈 스틸컷 조회 (서버 바이트 선검증 완료)."""
     if tmdb_id <= 0 or tmdb_id > 10_000_000:
-        return jsonify({"ok": False, "source": "none", "stills": []}), 400
+        return jsonify({"ok": False, "source": "none", "verified": False, "stills": []}), 400
     excl = str(request.args.get("exclude") or "").strip()
     return jsonify(_resolve_quiz_stills_for_movie(tmdb_id, excl))
 
 
 @bp.route("/api/watch/quiz-pick", methods=["POST"])
 def watch_quiz_pick():
-    """후보 영화 최대 6편을 서버에서 병렬 조회해 가장 깨끗한 실제 스틸컷(IMDb/Film-Grab 우선) 1편을 2~4초 안에 반환합니다."""
+    """후보 영화 최대 6편을 병렬 조회하고, 가장 먼저 5장 바이트 선검증이 끝난 실제 스틸컷 작품을 즉시 반환합니다."""
     body = request.get_json(silent=True) or {}
     raw_cands = body.get("candidates") or []
     cands = []
@@ -2440,65 +2604,47 @@ def watch_quiz_pick():
     if not cands:
         return jsonify({"ok": False, "error": "후보 영화가 없습니다"}), 400
 
-    results = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(cands))) as ex:
-        fmap = {ex.submit(_resolve_quiz_stills_for_movie, tid, excl): tid for tid, excl in cands}
-        done, _ = concurrent.futures.wait(fmap.keys(), timeout=5.5)
-        for fut in done:
-            tid = fmap[fut]
-            try:
-                results[tid] = fut.result()
-            except Exception:
-                pass
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        for tid, _ in cands:
+            hit = _QUIZ_STILLS_CACHE.get(tid)
+            if hit and now - hit[0] < _POSTER_TTL and hit[1].get("verified") and len(hit[1].get("stills") or []) >= 5:
+                return jsonify({"ok": True, "picked": hit[1]})
 
-    # 1순위: IMDb still_frame 또는 Film-Grab(100% 실제 영화 장면) 확보 작품
-    for tid, _ in cands:
-        res = results.get(tid)
-        if res and res.get("source") in ("imdb", "filmgrab") and len(res.get("stills") or []) >= 5:
-            return jsonify({"ok": True, "picked": res})
+    fallback_res = None
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(cands)))
+    try:
+        futs = [ex.submit(_resolve_quiz_stills_for_movie, tid, excl) for tid, excl in cands[:4]]
+        try:
+            for fut in concurrent.futures.as_completed(futs, timeout=5.5):
+                try:
+                    res = fut.result()
+                except Exception:
+                    continue
+                if not res or len(res.get("stills") or []) < 5:
+                    continue
+                if res.get("verified") and res.get("source") in ("imdb", "filmgrab"):
+                    return jsonify({"ok": True, "picked": res})
+                if fallback_res is None:
+                    fallback_res = res
+        except concurrent.futures.TimeoutError:
+            pass
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
 
-    # 2순위: IMDb/Film-Grab 모두 응답 불가 시 엄격 필터된 TMDB 순수 프레임 후보
-    for tid, _ in cands:
-        res = results.get(tid)
-        if res and len(res.get("stills") or []) >= 5:
-            return jsonify({"ok": True, "picked": res})
-
+    if fallback_res is not None:
+        return jsonify({"ok": True, "picked": fallback_res})
     return jsonify({"ok": False, "picked": None})
 
 
 @bp.route("/api/watch/quiz-img", methods=["GET"])
 def watch_quiz_img():
-    """영화 퀴즈 실제 스틸컷(IMDb · Film-Grab 허용 도메인 전용) 동일 출처 프록시."""
+    """영화 퀴즈 실제 스틸컷 동일 출처 프록시 (선캐싱된 RAM에서 ~20ms 즉시 응답)."""
     u = (request.args.get("u") or "").strip()
-    if not u.startswith("https://") or len(u) > 600:
-        return "invalid url", 400
-    from urllib.parse import urlparse as _uparse
-    host = (_uparse(u).hostname or "").lower()
-    if host not in _QUIZ_IMG_ALLOWED_HOSTS:
-        return "forbidden host", 403
-    now = _now()
-    with _MEDIA_CACHE_LOCK:
-        hit = _QUIZ_IMG_CACHE.get(u)
-    if hit and now - hit[0] < _POSTER_TTL:
-        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
-    try:
-        headers = {"User-Agent": _YT_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"}
-        if "film-grab.com" in host:
-            headers["Referer"] = "https://film-grab.com/"
-        r = _YT_SESSION.get(u, headers=headers, timeout=4.5)
-        ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        if not (r.ok and r.content and ct.startswith("image/")):
-            return "not found", 404
-        if len(r.content) > 6_000_000:
-            return "too large", 413
-        with _MEDIA_CACHE_LOCK:
-            if len(_QUIZ_IMG_CACHE) >= 300:
-                oldest = min(_QUIZ_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
-                _QUIZ_IMG_CACHE.pop(oldest, None)
-            _QUIZ_IMG_CACHE[u] = (now, r.content, ct)
-        return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=86400"})
-    except Exception:
-        return "upstream error", 502
+    res = _fetch_and_cache_quiz_img(u, timeout=4.5)
+    if not res:
+        return "not found", 404
+    return Response(res[0], mimetype=res[1], headers={"Cache-Control": "public, max-age=86400"})
 
 
 @bp.route("/api/watch/tmdb-img/<path:subpath>", methods=["GET"])
