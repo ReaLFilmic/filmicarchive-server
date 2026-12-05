@@ -130,67 +130,67 @@ const SEAT_MATERIAL_PROFILES = {
 /* ── 상영관별 시네마 포토그래픽 빛 설계 프로파일 ── */
 const LIGHTING_PROFILES = {
   classic: {
-    ambOn: 0.11, ambOff: 0.022, hemiOn: 0.24, hemiOff: 0.032, keyOn: 0.78, keyOff: 0.08,
-    keyColor: 0xffdfba, sconceOn: 46, washOn: 0.56,
+    ambOn: 0.32, ambOff: 0.022, hemiOn: 0.56, hemiOff: 0.032, keyOn: 1.28, keyOff: 0.08,
+    keyColor: 0xffe5c6, sconceOn: 68, houseOn: 86, washOn: 0.62,
     glowOn: 145, glowOff: 165, sideOn: 62, sideOff: 78, ceilOn: 68, ceilOff: 84,
     screenC: 0xffe4c2, screenL: 0xd4e4ff, screenR: 0xffd7ad,
-    fogColor: 0x0b0507, fogDensity: 0.0068, expOn: 1.06, expOff: 0.92,
+    fogColor: 0x0b0507, fogDensity: 0.0054, expOn: 1.18, expOff: 0.92,
   },
   chanel: {
-    ambOn: 0.13, ambOff: 0.024, hemiOn: 0.26, hemiOff: 0.032, keyOn: 0.88, keyOff: 0.09,
-    keyColor: 0xffe4c4, sconceOn: 42, washOn: 0.50,
+    ambOn: 0.34, ambOff: 0.024, hemiOn: 0.58, hemiOff: 0.032, keyOn: 1.32, keyOff: 0.09,
+    keyColor: 0xffe8cc, sconceOn: 62, houseOn: 78, washOn: 0.56,
     glowOn: 148, glowOff: 165, sideOn: 64, sideOff: 80, ceilOn: 74, ceilOff: 90,
     screenC: 0xfff0dc, screenL: 0xffe2c8, screenR: 0xffdfc4,
-    fogColor: 0x090709, fogDensity: 0.0062, expOn: 1.08, expOff: 0.93,
+    fogColor: 0x090709, fogDensity: 0.0050, expOn: 1.18, expOff: 0.93,
   },
   opera: {
-    ambOn: 0.14, ambOff: 0.020, hemiOn: 0.28, hemiOff: 0.030, keyOn: 0.76, keyOff: 0.07,
-    keyColor: 0xffe0ad, sconceOn: 28, washOn: 0.35,
+    ambOn: 0.34, ambOff: 0.020, hemiOn: 0.58, hemiOff: 0.030, keyOn: 1.24, keyOff: 0.07,
+    keyColor: 0xffe4b8, sconceOn: 48, houseOn: 74, washOn: 0.44,
     glowOn: 138, glowOff: 162, sideOn: 58, sideOff: 76, ceilOn: 68, ceilOff: 86,
     screenC: 0xffebd0, screenL: 0xffd7a6, screenR: 0xffe0b8,
-    fogColor: 0x140d07, fogDensity: 0.0078, expOn: 1.08, expOff: 0.92,
+    fogColor: 0x140d07, fogDensity: 0.0060, expOn: 1.18, expOff: 0.92,
   },
   imax: {
-    ambOn: 0.06, ambOff: 0.015, hemiOn: 0.16, hemiOff: 0.022, keyOn: 0.64, keyOff: 0.06,
-    keyColor: 0xd6e8ff, sconceOn: 36, washOn: 0.44,
+    ambOn: 0.26, ambOff: 0.015, hemiOn: 0.48, hemiOff: 0.022, keyOn: 1.18, keyOff: 0.06,
+    keyColor: 0xe2efff, sconceOn: 58, houseOn: 88, washOn: 0.52,
     glowOn: 170, glowOff: 195, sideOn: 76, sideOff: 92, ceilOn: 90, ceilOff: 112,
     screenC: 0xdceeff, screenL: 0xb8dcff, screenR: 0xd2e8ff,
-    fogColor: 0x04060b, fogDensity: 0.0065, expOn: 1.05, expOff: 0.94,
+    fogColor: 0x04060b, fogDensity: 0.0052, expOn: 1.16, expOff: 0.94,
   },
   sphere: {
-    ambOn: 0.07, ambOff: 0.016, hemiOn: 0.18, hemiOff: 0.024, keyOn: 0.56, keyOff: 0.05,
-    keyColor: 0xdbe8ff, sconceOn: 24, washOn: 0.34,
+    ambOn: 0.28, ambOff: 0.016, hemiOn: 0.50, hemiOff: 0.024, keyOn: 1.12, keyOff: 0.05,
+    keyColor: 0xe4efff, sconceOn: 42, houseOn: 84, washOn: 0.42,
     glowOn: 165, glowOff: 205, sideOn: 74, sideOff: 96, ceilOn: 88, ceilOff: 116,
     screenC: 0xd6e8ff, screenL: 0xb6d8ff, screenR: 0xdcebff,
-    fogColor: 0x040509, fogDensity: 0.0052, expOn: 1.04, expOff: 0.94,
+    fogColor: 0x040509, fogDensity: 0.0044, expOn: 1.16, expOff: 0.94,
   },
   noir: {
-    ambOn: 0.08, ambOff: 0.016, hemiOn: 0.20, hemiOff: 0.025, keyOn: 0.84, keyOff: 0.07,
-    keyColor: 0xeef2fa, sconceOn: 40, washOn: 0.52,
+    ambOn: 0.28, ambOff: 0.016, hemiOn: 0.50, hemiOff: 0.025, keyOn: 1.28, keyOff: 0.07,
+    keyColor: 0xf2f5fc, sconceOn: 62, houseOn: 84, washOn: 0.58,
     glowOn: 155, glowOff: 178, sideOn: 66, sideOff: 84, ceilOn: 76, ceilOff: 96,
     screenC: 0xe8edf5, screenL: 0xd4dceb, screenR: 0xe2e7f0,
-    fogColor: 0x060608, fogDensity: 0.0074, expOn: 1.04, expOff: 0.91,
+    fogColor: 0x060608, fogDensity: 0.0056, expOn: 1.16, expOff: 0.91,
   },
   midnight: {
-    ambOn: 0.09, ambOff: 0.018, hemiOn: 0.22, hemiOff: 0.028, keyOn: 0.72, keyOff: 0.07,
-    keyColor: 0xcce0ff, sconceOn: 42, washOn: 0.52,
+    ambOn: 0.28, ambOff: 0.018, hemiOn: 0.52, hemiOff: 0.028, keyOn: 1.22, keyOff: 0.07,
+    keyColor: 0xdcebff, sconceOn: 64, houseOn: 86, washOn: 0.58,
     glowOn: 152, glowOff: 176, sideOn: 68, sideOff: 86, ceilOn: 76, ceilOff: 96,
     screenC: 0xcfe4ff, screenL: 0x9ecaff, screenR: 0xc8e0ff,
-    fogColor: 0x040812, fogDensity: 0.0070, expOn: 1.06, expOff: 0.92,
+    fogColor: 0x040812, fogDensity: 0.0054, expOn: 1.16, expOff: 0.92,
   },
   emerald: {
-    ambOn: 0.10, ambOff: 0.020, hemiOn: 0.22, hemiOff: 0.028, keyOn: 0.76, keyOff: 0.07,
-    keyColor: 0xffe4bd, sconceOn: 46, washOn: 0.56,
+    ambOn: 0.30, ambOff: 0.020, hemiOn: 0.54, hemiOff: 0.028, keyOn: 1.24, keyOff: 0.07,
+    keyColor: 0xffe8c6, sconceOn: 66, houseOn: 84, washOn: 0.62,
     glowOn: 146, glowOff: 168, sideOn: 62, sideOff: 78, ceilOn: 68, ceilOff: 86,
     screenC: 0xffe9ca, screenL: 0xc8ebd8, screenR: 0xffdeb4,
-    fogColor: 0x040b08, fogDensity: 0.0068, expOn: 1.06, expOff: 0.92,
+    fogColor: 0x040b08, fogDensity: 0.0054, expOn: 1.18, expOff: 0.92,
   },
   ivory: {
-    ambOn: 0.15, ambOff: 0.025, hemiOn: 0.28, hemiOff: 0.034, keyOn: 0.86, keyOff: 0.08,
-    keyColor: 0xffe7c6, sconceOn: 48, washOn: 0.58,
+    ambOn: 0.36, ambOff: 0.025, hemiOn: 0.60, hemiOff: 0.034, keyOn: 1.34, keyOff: 0.08,
+    keyColor: 0xffebd0, sconceOn: 70, houseOn: 88, washOn: 0.64,
     glowOn: 142, glowOff: 162, sideOn: 60, sideOff: 76, ceilOn: 66, ceilOff: 82,
     screenC: 0xffebd0, screenL: 0xf4dec0, screenR: 0xffe3be,
-    fogColor: 0x0f0b08, fogDensity: 0.0060, expOn: 1.08, expOff: 0.92,
+    fogColor: 0x0f0b08, fogDensity: 0.0048, expOn: 1.20, expOff: 0.92,
   },
 };
 
@@ -1495,15 +1495,24 @@ export class Theater {
     this.ceilBounce = null;
     scene.add(this.glow, this.glowL, this.glowR);
 
-    // 벽등 포인트 라이트 최적화 (8개 → 4개 + 18개 IES 워시 평면 조합으로 GPU 셰이더 부하 대폭 절감)
+    // 벽등 포인트 라이트 (좌우 벽면 + 통로 좌석까지 부드럽게 비추도록 도달 거리 확장)
     this.sconceLights = [];
     for (const sx of [-1, 1]) {
       for (const z of [-7, 13]) {
-        const pl = new THREE.PointLight(pal.light, lp.sconceOn * 1.18, 30, 1.68);
+        const pl = new THREE.PointLight(pal.light, lp.sconceOn * 1.18, 38, 1.42);
         pl.position.set(sx * (ROOM.xMax - 1.35), groundY(z) + 5.0, z);
         scene.add(pl);
         this.sconceLights.push(pl);
       }
+    }
+
+    // 객석 중앙 상단 하우스 라이트 3기 (앞열·중앙열·뒷열 좌석과 통로가 선명히 보이도록 천장 다운워시 보강)
+    this.houseLights = [];
+    for (const hz of [-4.0, 7.5, 19.0]) {
+      const hl = new THREE.PointLight(lp.keyColor, lp.houseOn || 82, 46, 1.24);
+      hl.position.set(0, ROOM.h - 2.4, hz);
+      scene.add(hl);
+      this.houseLights.push(hl);
     }
 
     const floorW = ROOM.xMax - ROOM.xMin;
@@ -4696,6 +4705,7 @@ export class Theater {
     this.hemi.groundColor.setHex(pal.hemiGround);
     this.dirLight.color.setHex(lp.keyColor);
     this.sconceLights.forEach((l) => l.color.setHex(pal.light));
+    if (this.houseLights) this.houseLights.forEach((l) => l.color.setHex(lp.keyColor));
     const themeOn = this.dim >= 0.996 ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.5);
     if (this.sconceWashMat) this.sconceWashMat.opacity = lp.washOn * 0.78 * themeOn;
     if (this.stepSpillMat) this.stepSpillMat.opacity = 0.42 * themeOn;
@@ -5353,6 +5363,10 @@ export class Theater {
     }
     const isSphere = !!(this.pal && this.pal.sphere);
     this.sconceLights.forEach((l) => { l.intensity = (isSphere ? 0 : lp.sconceOn) * darkOn; });
+    if (this.houseLights) {
+      const hBase = lp.houseOn || 82;
+      this.houseLights.forEach((l) => { l.intensity = hBase * darkOn; });
+    }
     if (this.chanelLights) {
       this.chanelLights.forEach((cl) => { cl.l.intensity = cl.base * darkOn; });
     }

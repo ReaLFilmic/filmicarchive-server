@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=135";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=149";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
@@ -56,12 +56,9 @@ const S = {
   ccOn: true,
   ytCC: store.get("wr_ytcc", "1") !== "0",          // 유튜브 자체 자막
   lightLevel: (() => {
-    const saved = store.get("wr_light_level", null);
-    if (saved !== null && saved !== "" && Number.isFinite(+saved)) {
-      return Math.max(0, Math.min(100, Math.round(+saved)));
-    }
-    return store.get("wr_lights", "0") === "1" ? 0 : 100;
-  })(),                                              // 극장 조명 밝기 (0~100%)
+    try { localStorage.removeItem("wr_light_level"); localStorage.removeItem("wr_lights"); } catch (_) {}
+    return 100;
+  })(),                                              // 극장 조명 밝기 (매 입장 100% 밝게 시작, 저장 안 함)
   uiLocked: false,                                   // 화면 모든 버튼 완전 잠금
   fileOpenMode: store.get("wr_file_mode", "broadcast") === "local" ? "local" : "broadcast",
   localSolo: null,                                   // 개인 4K 파일 재생 { file, name, size, width, height, is4k, rate }
@@ -244,10 +241,201 @@ function needGesture() {
   if (gestureShown) return;
   gestureShown = true;
   notice("함께 재생하려면 눌러 주세요", "브라우저가 소리 있는 자동 재생을 막았어요. 버튼을 누르면 바로 같이 재생돼요.",
-    [{ label: "▶ 재생 참여", gold: true, fn: () => { gestureShown = false; if (player) player.play(); engine.tick(); } }]);
+    [{ label: "▶ 재생 참여", gold: true, fn: () => { gestureShown = false; cinemaAudio.ensure(); cinemaAudio.resume(); if (player) player.play(); if (ytDual.active && ytAudEl) ytAudEl.play().catch(() => {}); engine.tick(); } }]);
 }
 
 /* ── 영상 적용 ── */
+/* ── 유튜브 듀얼 싱크 시네마 음향 엔진 (방법 A: 유튜브 4K 무음 영상 + 서버 오디오 프록시 → cinemaAudio DSP) ── */
+const ytAudEl = $("ytAud");
+const ytDual = {
+  active: false,
+  loading: false,
+  failed: false,
+  vid: "",
+  reason: "",
+  via: "",
+  token: 0,
+  timer: null,
+  lastHardSeek: 0,
+  stallSince: 0,
+
+  wantsDsp() {
+    return !!(S.media && S.media.kind === "youtube" && !S.localSolo && audioCfg.enabled !== false && audioCfg.preset !== "original");
+  },
+
+  stop(keepReason = false) {
+    this.token++;
+    this.active = false;
+    this.loading = false;
+    this.stallSince = 0;
+    if (!keepReason) { this.failed = false; this.reason = ""; this.vid = ""; this.via = ""; }
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (ytAudEl) {
+      try { ytAudEl.pause(); } catch (_) {}
+      ytAudEl.oncanplay = ytAudEl.onerror = ytAudEl.onwaiting = ytAudEl.onplaying = null;
+      try { ytAudEl.removeAttribute("src"); ytAudEl.load(); } catch (_) {}
+    }
+    try { applyVolume(); } catch (_) {}
+    try { paintAudioEmbedNotice(); } catch (_) {}
+  },
+
+  fallback(reason) {
+    const vidKeep = this.vid;
+    this.stop(true);
+    this.vid = vidKeep;
+    this.failed = true;
+    this.reason = reason || "유튜브 서버 제한으로 원본 사운드로 재생 중이에요";
+    try { applyVolume(); } catch (_) {}
+    try { paintAudioEmbedNotice(); } catch (_) {}
+  },
+
+  async attach(vid) {
+    if (!vid || !ytAudEl) return;
+    if (!this.wantsDsp()) { this.stop(false); return; }
+    if ((this.active || this.loading) && this.vid === vid) return;
+
+    this.stop(false);
+    const tok = ++this.token;
+    this.vid = vid;
+    this.loading = true;
+    this.failed = false;
+    this.reason = "";
+    paintAudioEmbedNotice();
+
+    try {
+      const res = await fetch("/api/watch/yt-audio-check/" + encodeURIComponent(vid));
+      const d = await res.json().catch(() => null);
+      if (tok !== this.token) return;
+      if (!res.ok || !d || !d.ok || !d.url) {
+        this.fallback((d && d.error) || "이 영상은 유튜브 서버 제한으로 원본 사운드로 재생돼요");
+        return;
+      }
+      this.via = d.via || "";
+
+      cinemaAudio.ensure();
+      cinemaAudio.resume();
+      cinemaAudio.attachVideo(ytAudEl);
+      ytAudEl.volume = 1.0;
+      ytAudEl.muted = false;
+      ytAudEl.playbackRate = (engine.target && engine.target.rate) || 1;
+
+      const readyOk = await new Promise((resolve) => {
+        let settled = false;
+        const done = (ok) => { if (!settled) { settled = true; clearTimeout(to); resolve(ok); } };
+        const to = setTimeout(() => done(false), 9500);
+        ytAudEl.oncanplay = () => done(true);
+        ytAudEl.onerror = () => done(false);
+        ytAudEl.src = d.url;
+        try { ytAudEl.load(); } catch (_) {}
+      });
+
+      if (tok !== this.token) return;
+      if (!readyOk) {
+        this.fallback("오디오 스트림 응답이 지연되어 유튜브 원본 사운드로 재생해요");
+        return;
+      }
+
+      ytAudEl.onerror = () => {
+        if (tok === this.token && this.active) {
+          this.fallback("오디오 스트림 연결이 끊어져 유튜브 원본 사운드로 전환했어요");
+        }
+      };
+      ytAudEl.onwaiting = () => { if (tok === this.token && !this.stallSince) this.stallSince = performance.now(); };
+      ytAudEl.onplaying = () => { if (tok === this.token) this.stallSince = 0; };
+
+      this.loading = false;
+      this.active = true;
+      this.lastHardSeek = 0;
+      const startT = Math.max(0, yp.time() || (engine.target ? engine.expected() : 0) || 0);
+      try { if (Number.isFinite(startT)) ytAudEl.currentTime = startT; } catch (_) {}
+
+      applyVolume();
+      paintAudioEmbedNotice();
+      this._syncTick();
+      this.timer = setInterval(() => this._syncTick(), 180);
+      toast("유튜브에 시네마 음향 프로세싱을 연결했어요", 2200);
+    } catch (_) {
+      if (tok === this.token) this.fallback("유튜브 오디오 연결에 실패해 원본 사운드로 재생해요");
+    }
+  },
+
+  syncMode() {
+    if (!S.media || S.media.kind !== "youtube" || S.localSolo) {
+      if (this.active || this.loading || this.failed) this.stop(false);
+      return;
+    }
+    if (this.wantsDsp()) {
+      if (!this.active && !this.loading && (!this.failed || this.vid !== S.media.id)) {
+        this.attach(S.media.id);
+      }
+    } else if (this.active || this.loading) {
+      this.stop(false);
+    }
+  },
+
+  _syncTick() {
+    if (!this.active || !ytAudEl || !S.media || S.media.kind !== "youtube") return;
+    if (!this.wantsDsp()) { this.stop(false); return; }
+
+    const nowMs = performance.now();
+    const ytPlaying = yp.playing();
+    const ytBuf = yp.buffering();
+    const ytT = yp.time();
+    const baseRate = (engine.target && engine.target.rate) || 1;
+    const inLounge = !!(theater && theater.zone === "lounge");
+
+    yp.setMuted(true);
+
+    if (ytPlaying && !ytBuf) {
+      if (ytAudEl.paused) {
+        if (Math.abs((ytAudEl.currentTime || 0) - ytT) > 0.22) {
+          try { ytAudEl.currentTime = Math.max(0, ytT + 0.04); } catch (_) {}
+          this.lastHardSeek = nowMs;
+        }
+        ytAudEl.playbackRate = baseRate;
+        cinemaAudio.resume();
+        const pr = ytAudEl.play();
+        if (pr && pr.catch) pr.catch(() => {});
+      }
+
+      if (this.stallSince && nowMs - this.stallSince > 6500) {
+        this.fallback("오디오 버퍼링이 길어져 유튜브 원본 사운드로 전환했어요");
+        return;
+      }
+
+      const drift = (ytAudEl.currentTime || 0) - ytT;
+      if (Math.abs(drift) > 0.38 && nowMs - this.lastHardSeek > 1200) {
+        try { ytAudEl.currentTime = Math.max(0, ytT + 0.04); } catch (_) {}
+        ytAudEl.playbackRate = baseRate;
+        this.lastHardSeek = nowMs;
+      } else if (Math.abs(drift) > 0.06) {
+        const adj = Math.max(-0.08, Math.min(0.08, -drift * 0.45));
+        ytAudEl.playbackRate = baseRate * (1 + adj);
+      } else if (ytAudEl.playbackRate !== baseRate) {
+        ytAudEl.playbackRate = baseRate;
+      }
+      ytAudEl.muted = inLounge;
+    } else {
+      this.stallSince = 0;
+      if (!ytAudEl.paused) {
+        try { ytAudEl.pause(); } catch (_) {}
+      }
+      if (!ytBuf && Math.abs((ytAudEl.currentTime || 0) - ytT) > 0.35) {
+        try { ytAudEl.currentTime = Math.max(0, ytT); } catch (_) {}
+      }
+    }
+  },
+};
+
+["pointerdown", "keydown"].forEach((ev) => {
+  window.addEventListener(ev, () => {
+    if (ytDual.active && ytAudEl && yp.playing() && ytAudEl.paused) {
+      cinemaAudio.resume();
+      ytAudEl.play().catch(() => {});
+    }
+  }, { passive: true });
+});
+
 async function applyMedia(media, play) {
   S.roomMediaCache = { media, play: play || S.play };
   if (S.localSolo) {
@@ -261,7 +449,7 @@ async function applyMedia(media, play) {
   engine.setTarget(null);
   hideNotice();
   gestureShown = false;
-  vp.unload(); yp.unload(); lp.unload();
+  ytDual.stop(false); vp.unload(); yp.unload(); lp.unload();
   theater && theater.setSubtitles([]);
   slides.unload(); stopAutoSlide();
   if ($("presNotes")) $("presNotes").hidden = true;
@@ -274,6 +462,7 @@ async function applyMedia(media, play) {
   if (!media) {
     S.localFile = null;
     setScreenMode("none");
+    if (S.lightLevel < 100 && !(S.schedule && !S.schedule.started)) setLightLevel(100);
     idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
     updatePlayerUi();
     syncMkvProbe();
@@ -285,6 +474,7 @@ async function applyMedia(media, play) {
     idle("유튜브를 불러오는 중…", "");
     player = yp; engine.attach(yp);
     yp.load(media.id, media.start || 0);
+    if (ytDual.wantsDsp()) ytDual.attach(media.id);
   } else if (media.kind === "url") {
     setScreenMode("video");
     idle("영상을 불러오는 중…", media.title || "");
@@ -528,7 +718,7 @@ async function openPersonalLocalFile(file) {
   engine.setTarget(null);
   hideNotice();
   gestureShown = false;
-  vp.unload(); yp.unload(); lp.unload();
+  ytDual.stop(false); vp.unload(); yp.unload(); lp.unload();
   theater && theater.setSubtitles([]);
   slides.unload(); stopAutoSlide();
   if ($("presNotes")) $("presNotes").hidden = true;
@@ -1288,8 +1478,6 @@ function paintLights() {
 function setLightLevel(pct) {
   const lv = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
   S.lightLevel = lv;
-  store.set("wr_light_level", String(lv));
-  store.set("wr_lights", lv === 0 ? "1" : "0");
   if (theater) theater.setLightLevel(lv);
   paintLights();
 }
@@ -1353,8 +1541,17 @@ function applyVolume() {
   } else {
     vp.setVolume(eff);
   }
-  yp.setVolume(eff);
-  yp.setMuted(inLounge || vol === 0);
+  if (ytDual.active) {
+    yp.setVolume(0);
+    yp.setMuted(true);
+    if (ytAudEl) {
+      ytAudEl.volume = cinemaAudio.isRouted(ytAudEl) ? 1.0 : eff;
+      ytAudEl.muted = inLounge || vol === 0;
+    }
+  } else {
+    yp.setVolume(eff);
+    yp.setMuted(inLounge || vol === 0);
+  }
   if (cinemaAudio.streamSource) {
     lp.setMuted(true);
   } else {
@@ -1876,7 +2073,31 @@ $("btnSettings").onclick = openSettings;
 let spTestRunning = false, spTestCancel = false, spTestingId = null;
 let unfoldRunning = false;
 
-function paintAudioEmbedNotice() {}
+function paintAudioEmbedNotice() {
+  const el = $("aYtNote");
+  if (!el) return;
+  const isYt = !!(S.media && S.media.kind === "youtube" && !S.localSolo);
+  el.classList.remove("is-ok", "is-warn");
+  if (!isYt) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  if (ytDual.active) {
+    el.classList.add("is-ok");
+    el.textContent = "유튜브 듀얼 싱크 활성화 — 시네마 음향 프로세싱(HRTF 7.1 · EQ · 잔향)이 적용 중이에요.";
+  } else if (ytDual.loading) {
+    el.classList.add("is-warn");
+    el.textContent = "유튜브 오디오 스트림을 시네마 음향 엔진에 연결하는 중이에요…";
+  } else if (!ytDual.wantsDsp()) {
+    el.textContent = "현재 원본 스테레오(오리지널) 모드예요. 위에서 시어터 · 애트모스 등 프리셋을 고르면 유튜브에도 시네마 음향이 적용돼요.";
+  } else if (ytDual.failed) {
+    el.classList.add("is-warn");
+    el.textContent = ytDual.reason || "이 영상은 유튜브 서버 제한으로 원본 사운드로 재생 중이에요.";
+  } else {
+    el.hidden = true;
+  }
+}
 
 function triggerCrowdCheer() {
   cinemaAudio.ensure();
@@ -2025,6 +2246,7 @@ function patchAudio(p) {
   vol = Math.max(0, Math.min(300, Math.round((audioCfg.master ?? 1.0) * 100)));
   store.set("wr_vol", vol);
   saveAudioCfg();
+  ytDual.syncMode();
   applyVolume();
   paintAudioUi();
 }
@@ -3189,7 +3411,7 @@ net.on("rejoined", (snap) => {
 function gone(title, body) {
   net.closed = true;
   if (net.es) net.es.close();
-  engine.stop(); vp.unload(); yp.unload(); lp.unload();
+  engine.stop(); ytDual.stop(false); vp.unload(); yp.unload(); lp.unload();
   live.stopWatch(); live.stopSource();
   stopStreaming(); stream.stopServe();
   notice(title, body, [{ label: "방 목록으로", gold: true, fn: () => { location.href = "/#together"; }, keep: true }]);

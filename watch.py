@@ -1473,6 +1473,336 @@ def _yt_search_tmdb(q, limit=10):
     return out
 
 
+_YT_AUDIO_CACHE = {}        # vid -> (ts, dict_or_None)
+_YT_AUDIO_LOCK = threading.Lock()
+_YT_VID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_YT_AUDIO_POS_TTL = 1200    # 20분 캐시 (GoogleVideo 서명 URL 유효 기간 내)
+_YT_AUDIO_NEG_TTL = 60      # 실패 시 60초 쿨다운
+
+
+def _extract_yt_audio_ytdlp(vid):
+    """전략 1: yt-dlp Python API (android/ios/tv_embedded 클라이언트 우선)."""
+    try:
+        import yt_dlp
+    except Exception:
+        return None
+
+    url = f"https://www.youtube.com/watch?v={vid}"
+    base_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "skip_download": True,
+        "format": "bestaudio[ext=m4a][protocol^=http]/bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
+        "socket_timeout": 6,
+        "extractor_retries": 1,
+        "nocheckcertificate": True,
+    }
+    client_sets = [
+        ["android", "ios"],
+        ["tv_embedded", "web"],
+    ]
+    for clients in client_sets:
+        opts = dict(base_opts)
+        opts["extractor_args"] = {"youtube": {"player_client": clients}}
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+            if not isinstance(info, dict):
+                continue
+            if info.get("is_live"):
+                return {"error": "라이브 방송은 듀얼 싱크를 지원하지 않아요"}
+            stream_url = info.get("url") or ""
+            ext = str(info.get("ext") or "").lower()
+            hdrs = dict(info.get("http_headers") or {})
+            if not stream_url or ".m3u8" in stream_url:
+                fmts = info.get("formats") or []
+                audio_only = [
+                    f for f in fmts
+                    if f and f.get("url") and f.get("vcodec") == "none"
+                    and f.get("acodec") not in (None, "none")
+                    and ".m3u8" not in str(f.get("url") or "")
+                ]
+                audio_only.sort(
+                    key=lambda f: (
+                        1 if str(f.get("ext") or "").lower() == "m4a" else 0,
+                        float(f.get("abr") or f.get("tbr") or 0),
+                    ),
+                    reverse=True,
+                )
+                if audio_only:
+                    best = audio_only[0]
+                    stream_url = best.get("url") or ""
+                    ext = str(best.get("ext") or "").lower()
+                    if isinstance(best.get("http_headers"), dict):
+                        hdrs = dict(best["http_headers"])
+            if stream_url and ".m3u8" not in stream_url:
+                if ext in ("m4a", "mp4"):
+                    mime = "audio/mp4"
+                elif ext in ("webm", "opus"):
+                    mime = "audio/webm"
+                else:
+                    mime = "audio/mp4"
+                return {
+                    "url": stream_url,
+                    "mime": mime,
+                    "duration": float(info.get("duration") or 0),
+                    "headers": hdrs,
+                    "via": "yt-dlp",
+                }
+        except Exception:
+            continue
+    return None
+
+
+def _extract_yt_audio_innertube(vid):
+    """전략 2: 순수 파이썬 YouTube InnerTube /youtubei/v1/player (ANDROID_VR · IOS 클라이언트)."""
+    clients = [
+        {
+            "clientName": "ANDROID_VR",
+            "clientVersion": "1.60.19",
+            "androidSdkVersion": 32,
+            "osName": "Android",
+            "osVersion": "12L",
+            "deviceMake": "Oculus",
+            "deviceModel": "Quest 3",
+            "hl": "ko",
+            "gl": "KR",
+            "_ua": "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            "_id": "28",
+        },
+        {
+            "clientName": "IOS",
+            "clientVersion": "20.10.4",
+            "deviceMake": "Apple",
+            "deviceModel": "iPhone16,2",
+            "osName": "iPhone",
+            "osVersion": "18.3.2.22D82",
+            "hl": "ko",
+            "gl": "KR",
+            "_ua": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            "_id": "5",
+        },
+    ]
+    for cl in clients:
+        ua = cl["_ua"]
+        cid = cl["_id"]
+        ctx_client = {k: v for k, v in cl.items() if not k.startswith("_")}
+        payload = {
+            "videoId": vid,
+            "context": {"client": ctx_client},
+            "contentCheckOk": True,
+            "racyCheckOk": True,
+        }
+        headers = {
+            "User-Agent": ua,
+            "Content-Type": "application/json",
+            "X-YouTube-Client-Name": cid,
+            "X-YouTube-Client-Version": ctx_client["clientVersion"],
+            "Origin": "https://www.youtube.com",
+        }
+        try:
+            r = _YT_SESSION.post(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                json=payload,
+                headers=headers,
+                timeout=4.5,
+            )
+            if not r.ok:
+                continue
+            data = r.json() or {}
+            ps = data.get("playabilityStatus") or {}
+            if ps.get("status") != "OK":
+                continue
+            vd = data.get("videoDetails") or {}
+            if vd.get("isLiveContent"):
+                return {"error": "라이브 방송은 듀얼 싱크를 지원하지 않아요"}
+            af = (data.get("streamingData") or {}).get("adaptiveFormats") or []
+            cands = []
+            for f in af:
+                u = f.get("url") or ""
+                mt = str(f.get("mimeType") or "")
+                if not u or not mt.startswith("audio/"):
+                    continue
+                base_mime = mt.split(";")[0].strip().lower()
+                br = int(f.get("bitrate") or f.get("averageBitrate") or 0)
+                pref = 1 if base_mime == "audio/mp4" else 0
+                cands.append((pref, br, u, base_mime))
+            if not cands:
+                continue
+            cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            _, _, best_u, best_mime = cands[0]
+            return {
+                "url": best_u,
+                "mime": best_mime,
+                "duration": float(vd.get("lengthSeconds") or 0),
+                "headers": {"User-Agent": ua},
+                "via": "innertube",
+            }
+        except Exception:
+            continue
+    return None
+
+
+def _extract_yt_audio_piped(vid):
+    """전략 3: 퍼블릭 Piped API 오디오 스트림 비상 폴백."""
+    hosts = (
+        "https://pipedapi.kavin.rocks",
+        "https://api.piped.private.coffee",
+        "https://pipedapi.adminforge.de",
+    )
+    for host in hosts:
+        try:
+            r = _YT_SESSION.get(
+                f"{host}/streams/{vid}",
+                headers={"User-Agent": _YT_UA, "Accept": "application/json"},
+                timeout=2.6,
+            )
+            if not r.ok:
+                continue
+            d = r.json() or {}
+            if d.get("livestream"):
+                return {"error": "라이브 방송은 듀얼 싱크를 지원하지 않아요"}
+            streams = d.get("audioStreams") or []
+            cands = []
+            for s in streams:
+                u = str(s.get("url") or "").strip()
+                mt = str(s.get("mimeType") or "").split(";")[0].strip().lower()
+                if not u.startswith("https://") or not mt.startswith("audio/"):
+                    continue
+                br = int(s.get("bitrate") or 0)
+                pref = 1 if mt == "audio/mp4" else 0
+                cands.append((pref, br, u, mt))
+            if not cands:
+                continue
+            cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            _, _, best_u, best_mime = cands[0]
+            return {
+                "url": best_u,
+                "mime": best_mime,
+                "duration": float(d.get("duration") or 0),
+                "headers": {"User-Agent": _YT_UA},
+                "via": "piped",
+            }
+        except Exception:
+            continue
+    return None
+
+
+def _resolve_yt_audio_stream(vid, force_refresh=False):
+    if not _YT_VID_RE.match(str(vid or "")):
+        return None
+    now = _now()
+    if not force_refresh:
+        with _YT_AUDIO_LOCK:
+            hit = _YT_AUDIO_CACHE.get(vid)
+        if hit:
+            ts, info = hit
+            ttl = _YT_AUDIO_POS_TTL if (info and info.get("url")) else _YT_AUDIO_NEG_TTL
+            if now - ts < ttl:
+                return info
+
+    info = None
+    for fn in (_extract_yt_audio_ytdlp, _extract_yt_audio_innertube, _extract_yt_audio_piped):
+        res = fn(vid)
+        if res and (res.get("url") or res.get("error")):
+            info = res
+            break
+
+    with _YT_AUDIO_LOCK:
+        if len(_YT_AUDIO_CACHE) >= 200:
+            oldest = min(_YT_AUDIO_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _YT_AUDIO_CACHE.pop(oldest, None)
+        _YT_AUDIO_CACHE[vid] = (now, info)
+    return info
+
+
+@bp.route("/api/watch/yt-audio-check/<vid>", methods=["GET"])
+def watch_yt_audio_check(vid):
+    """유튜브 듀얼 싱크 시네마 음향용 오디오 스트림 가용 여부를 사전 확인합니다."""
+    if not _YT_VID_RE.match(str(vid or "")):
+        return jsonify({"ok": False, "error": "올바른 유튜브 영상 ID가 아닙니다"}), 400
+    info = _resolve_yt_audio_stream(vid, force_refresh=(request.args.get("refresh") == "1"))
+    if not info or not info.get("url"):
+        err = (info.get("error") if isinstance(info, dict) else None) or "유튜브 서버 제한으로 오디오 스트림을 분리하지 못했어요"
+        return jsonify({"ok": False, "error": err})
+    return jsonify({
+        "ok": True,
+        "url": f"/api/watch/yt-audio/{vid}",
+        "mime": info.get("mime") or "audio/mp4",
+        "duration": info.get("duration") or 0,
+        "via": info.get("via") or "",
+    })
+
+
+@bp.route("/api/watch/yt-audio/<vid>", methods=["GET"])
+def watch_yt_audio_proxy(vid):
+    """유튜브 오디오 스트림 동일 출처 Range 프록시 (CORS 차단 없이 Web Audio 시네마 DSP 연결)."""
+    if not _YT_VID_RE.match(str(vid or "")):
+        return "invalid video id", 400
+    info = _resolve_yt_audio_stream(vid)
+    if not info or not info.get("url"):
+        return "audio unavailable", 404
+
+    rng = request.headers.get("Range")
+
+    def _open_upstream(inf):
+        hdrs = {"User-Agent": _YT_UA}
+        if isinstance(inf.get("headers"), dict):
+            for k, v in inf["headers"].items():
+                if k.lower() in ("user-agent", "accept-language", "referer", "origin"):
+                    hdrs[k] = v
+        if rng:
+            hdrs["Range"] = rng
+        return _YT_SESSION.get(inf["url"], headers=hdrs, stream=True, timeout=(6.0, 20.0))
+
+    try:
+        up = _open_upstream(info)
+        if up.status_code in (403, 410):
+            try:
+                up.close()
+            except Exception:
+                pass
+            info = _resolve_yt_audio_stream(vid, force_refresh=True)
+            if not info or not info.get("url"):
+                return "audio expired", 404
+            up = _open_upstream(info)
+    except Exception:
+        return "upstream error", 502
+
+    if up.status_code not in (200, 206):
+        code = up.status_code
+        try:
+            up.close()
+        except Exception:
+            pass
+        return "upstream status error", 502 if code >= 500 else 404
+
+    resp_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, max-age=300",
+    }
+    for h in ("Content-Range", "Content-Length"):
+        val = up.headers.get(h)
+        if val:
+            resp_headers[h] = val
+    ct = (up.headers.get("Content-Type") or info.get("mime") or "audio/mp4").split(";")[0].strip()
+
+    @stream_with_context
+    def _gen():
+        try:
+            for chunk in up.iter_content(chunk_size=65536):
+                if chunk:
+                    yield chunk
+        finally:
+            try:
+                up.close()
+            except Exception:
+                pass
+
+    return Response(_gen(), status=up.status_code, content_type=ct, headers=resp_headers)
+
+
 @bp.route("/api/watch/ytsearch", methods=["GET"])
 def yt_search():
     q = _clean(request.args.get("q", ""), 80)

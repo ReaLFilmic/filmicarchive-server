@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/watchroom/room.css?v=139">
+<link rel="stylesheet" href="/watchroom/room.css?v=149">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
@@ -27,6 +27,7 @@
 <div id="screen">
   <div id="yt"></div>
   <video id="vid" playsinline preload="auto"></video>
+  <audio id="ytAud" preload="auto" playsinline style="display:none"></audio>
   <video id="live" playsinline autoplay></video>
   <div id="pres"></div>
   <div id="idle">
@@ -393,7 +394,7 @@
   </form>
 
   <div class="au-wrap">
-    <p id="aYtNote" class="au-notice">유튜브는 가상 서라운드를 지원하지 않아요.</p>
+    <p id="aYtNote" class="au-notice" hidden></p>
 
     <div class="au-master-card">
       <div>
@@ -636,6 +637,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/room.js?v=135"></script>
+<script type="module" src="/watchroom/room.js?v=149"></script>
 </body>
 </html>
