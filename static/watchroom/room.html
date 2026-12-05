@@ -10,7 +10,7 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/watchroom/room.css?v=133">
+<link rel="stylesheet" href="/watchroom/room.css?v=134">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
@@ -360,6 +360,19 @@
   <div id="lpResults" class="yt-results" hidden></div>
 </dialog>
 
+<!-- 포스터 액자 영화 교체 (샤넬 시네마 4개 · 라운지 2개 실시간 동기화) -->
+<dialog id="posterDlg">
+  <form method="dialog" class="dhead"><h2 id="posterDlgTitle">포스터 액자 교체</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
+  <p class="sub" id="posterDlgSub" style="margin:0 0 10px">원하는 영화 제목을 검색해 액자 포스터를 교체할 수 있어요. 방의 모든 사람에게 동시에 바뀝니다.</p>
+  <div class="row">
+    <input id="posterSearchIn" placeholder="영화 제목 검색 (예: 기생충, 화양연화, 인터스텔라)…" autocomplete="off" spellcheck="false">
+    <button type="button" id="posterSearchGo" class="chip gold">검색</button>
+    <button type="button" id="posterResetBtn" class="chip">기본 복원</button>
+  </div>
+  <p class="err" id="posterErr"></p>
+  <div id="posterGrid" class="poster-pick-grid"></div>
+</dialog>
+
 <!-- 사람 -->
 <dialog id="peopleDlg">
   <form method="dialog" class="dhead"><h2>이 방 사람들</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
@@ -622,6 +635,6 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/room.js?v=133"></script>
+<script type="module" src="/watchroom/room.js?v=134"></script>
 </body>
 </html>

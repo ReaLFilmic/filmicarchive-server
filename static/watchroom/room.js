@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=133";
+import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=134";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js";
 import { Net } from "/watchroom/net.js";
@@ -2487,6 +2487,71 @@ async function runLpSearch() {
 }
 
 if ($("btnLpBar")) $("btnLpBar").onclick = openLpDialog;
+
+/* ── 3D 벽면 포스터 액자 교체 모달 ── */
+let activePosterSlot = null;
+function openPosterDialog(pf) {
+  if (!pf || !$("posterDlg")) return;
+  if (!canControl()) { toast("방장만 포스터 액자를 바꿀 수 있어요"); return; }
+  theater && theater.exitFpsLook();
+  activePosterSlot = pf.slot;
+  $("posterDlgTitle").textContent = pf.label || "포스터 액자 교체";
+  $("posterDlgSub").textContent = `현재 포스터: ${pf.title || "기본 포스터"} — 원하는 영화를 검색해 교체하세요.`;
+  $("posterErr").textContent = "";
+  $("posterGrid").innerHTML = "";
+  $("posterSearchIn").value = "";
+  $("posterDlg").showModal();
+  setTimeout(() => { $("posterSearchIn") && $("posterSearchIn").focus(); }, 60);
+}
+async function searchPosterMovies() {
+  const q = ($("posterSearchIn").value || "").trim();
+  if (!q) { $("posterErr").textContent = "영화 제목을 입력해 주세요"; return; }
+  $("posterErr").textContent = "";
+  $("posterGrid").innerHTML = '<p class="sub" style="grid-column:1/-1;margin:8px 0">TMDB에서 영화를 찾는 중…</p>';
+  try {
+    const res = await fetch("/api/watch/tmdb-search?q=" + encodeURIComponent(q));
+    const d = await res.json();
+    const items = (d && d.items) || [];
+    if (!items.length) {
+      $("posterGrid").innerHTML = '<p class="sub" style="grid-column:1/-1;margin:8px 0">검색 결과가 없어요. 다른 제목으로 검색해 보세요.</p>';
+      return;
+    }
+    $("posterGrid").innerHTML = "";
+    items.forEach((it) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pp-card";
+      btn.innerHTML = `<img src="${esc(it.thumb)}" alt="" loading="lazy"><b>${esc(it.title)}</b><span>${esc(it.year || "")}</span>`;
+      btn.onclick = async () => {
+        if (!activePosterSlot) return;
+        const r = await net.act("poster", { slot: activePosterSlot, tmdb_id: it.id, title: it.title, sub: it.year || "" }, true);
+        if (r && r.ok) {
+          theater && theater.setPoster(activePosterSlot, it.id, it.title, it.year || "");
+          $("posterDlg").close();
+          toast(`포스터를 《${it.title}》로 교체했어요`);
+        } else {
+          $("posterErr").textContent = (r && r.error) || "포스터를 바꾸지 못했어요";
+        }
+      };
+      $("posterGrid").appendChild(btn);
+    });
+  } catch (e) {
+    $("posterErr").textContent = "영화 검색 중 오류가 발생했어요";
+    $("posterGrid").innerHTML = "";
+  }
+}
+if ($("posterSearchGo")) $("posterSearchGo").onclick = searchPosterMovies;
+if ($("posterSearchIn")) $("posterSearchIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchPosterMovies(); } });
+if ($("posterResetBtn")) $("posterResetBtn").onclick = async () => {
+  if (!activePosterSlot) return;
+  const r = await net.act("poster", { slot: activePosterSlot, tmdb_id: 0 }, true);
+  if (r && r.ok) {
+    const rec = theater && theater.posterFrames && theater.posterFrames.get(activePosterSlot);
+    if (rec) theater.setPoster(activePosterSlot, rec.defaultTmdbId, rec.defaultTitle, rec.defaultSub);
+    $("posterDlg").close();
+    toast("기본 포스터로 복원했어요");
+  }
+};
 if ($("lpSearchGo")) $("lpSearchGo").onclick = runLpSearch;
 if ($("lpSearchIn")) $("lpSearchIn").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); runLpSearch(); }
@@ -2693,6 +2758,10 @@ function paintHint(hoverSeat = -1) {
     $("hint").textContent = "클릭해서 라운지 LP 바 유튜브 음악 틀기 · 배경 음량 조절";
     return;
   }
+  if (hoverSeat === -3) {
+    $("hint").textContent = "클릭해서 벽면 영화 포스터 액자 교체하기";
+    return;
+  }
   if (hoverSeat >= 0) {
     const p = seatPose(hoverSeat);
     $("hint").textContent = p.zone === "lounge"
@@ -2840,6 +2909,7 @@ function loadSnapshot(snap) {
   S.members.clear();
   if (theater) [...theater.avatars.keys()].forEach((u) => theater.removeAvatar(u));
   snap.members.forEach((m) => addMember(m));
+  if (theater && snap.posters) theater.applyPostersMap(snap.posters);
   const seatMap = {};
   snap.members.forEach((m) => { if (m.seat >= 0) seatMap[m.seat] = m.uid; });
   theater && theater.setOccupancy(seatMap);
@@ -2904,6 +2974,15 @@ net.on("chat", (d) => {
 net.on("react", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.react(d.emoji); });
 let mediaEvents = 0;     // 서버가 보낸 영상 변경 횟수 — 입장 때 찍어 둔 낡은 스냅샷이 새 영상을 덮지 않게 비교합니다
 net.on("media", (d) => { mediaEvents++; applyMedia(d.media, d.play); S.shared = null; paintSubUi(); });
+net.on("poster", (d) => {
+  if (!theater || !d || !d.slot) return;
+  const p = d.poster;
+  if (p && p.tmdb_id) theater.setPoster(d.slot, p.tmdb_id, p.title || "", p.sub || "");
+  else {
+    const rec = theater.posterFrames && theater.posterFrames.get(d.slot);
+    if (rec) theater.setPoster(d.slot, rec.defaultTmdbId, rec.defaultTitle, rec.defaultSub);
+  }
+});
 net.on("lounge_music", (d) => {
   S.loungeMusic = (d && d.music) || null;
   syncLoungeMusic(true);
@@ -3220,6 +3299,7 @@ function theaterWire() {
     clearInterval(wait);
     theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge") paintHint(); });
     theater.on("lpclick", () => { if (S.joined && !S.uiLocked) openLpDialog(); });
+    theater.on("posterclick", (pf) => { if (S.joined && !S.uiLocked && pf) openPosterDialog(pf); });
     theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });
     // 좌석 클릭 착석 비활성화 (실수 클릭 방지 — E 키 또는 모바일 앉기 버튼으로 착석)
     theater.on("tapblank", () => {

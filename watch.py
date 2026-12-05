@@ -121,6 +121,7 @@ class Room:
         self.swarm = set()
         self.lounge_music = None
         self.lounge_music_v = 0
+        self.posters = {}                       # slot -> {"tmdb_id": int, "title": str, "sub": str}
         self.schedule = None                    # 상영회 예약 정보 {start_at, started, post_id, has_lp}
         self.play = {"playing": False, "pos": 0.0, "ref": time.time(), "rate": 1.0}
         self.sub = None                         # {"name","v","by","offset","cues"}
@@ -247,6 +248,7 @@ def _snapshot(room):
         "media": room.media,
         "swarm": sorted(room.swarm),
         "lounge_music": dict(room.lounge_music) if room.lounge_music else None,
+        "posters": {k: dict(v) for k, v in (room.posters or {}).items()},
         "schedule": dict(room.schedule) if room.schedule else None,
         "play": {"playing": room.play["playing"], "pos": room.play["pos"],
                  "ref": room.play["ref"], "rate": room.play["rate"]},
@@ -1897,6 +1899,43 @@ def watch_shop_poster_one(film_id):
     return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})
 
 
+@bp.route("/api/watch/tmdb-search", methods=["GET"])
+def watch_tmdb_search():
+    """상영관·라운지 3D 포스터 액자 교체용 TMDB 영화 검색 프록시."""
+    q = (request.args.get("q") or "").strip()[:80]
+    if not q:
+        return jsonify({"ok": True, "items": []})
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    if not key:
+        return jsonify({"ok": False, "error": "TMDB 키가 없습니다", "items": []}), 500
+    headers = {"User-Agent": _YT_UA}
+    params = {"query": q, "language": "ko-KR", "include_adult": "false", "page": 1}
+    if len(key) > 80 or key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        params["api_key"] = key
+    items = []
+    try:
+        r = _YT_SESSION.get("https://api.themoviedb.org/3/search/movie", params=params, headers=headers, timeout=4.5)
+        if r.ok:
+            for d in ((r.json() or {}).get("results") or [])[:12]:
+                tid = int(d.get("id") or 0)
+                pp = str(d.get("poster_path") or "").strip()
+                if not tid or not pp:
+                    continue
+                rd = str(d.get("release_date") or "")
+                items.append({
+                    "id": tid,
+                    "title": str(d.get("title") or d.get("original_title") or "")[:80],
+                    "en": str(d.get("original_title") or "")[:80],
+                    "year": rd[:4] if len(rd) >= 4 else "",
+                    "thumb": f"/api/watch/tmdb-img/w185{pp}",
+                })
+    except Exception:
+        return jsonify({"ok": False, "error": "영화 검색에 실패했어요", "items": []}), 502
+    return jsonify({"ok": True, "items": items})
+
+
 @bp.route("/api/watch/poster/<int:tmdb_id>", methods=["GET"])
 def watch_poster(tmdb_id):
     """라운지·3D 블루레이 가게용 TMDB 공식 포스터 동일 출처 프록시 (연결 풀 + 24시간 메모리 캐시)."""
@@ -2768,6 +2807,29 @@ def _a_swarm(room, m, b):
     return jsonify({"ok": True, "peers": peers})
 
 
+_POSTER_SLOTS = ("ch_l1", "ch_l2", "ch_r1", "ch_r2", "lg_l", "lg_r")
+
+
+def _a_poster(room, m, b):
+    bad = _need_control(room, m)
+    if bad:
+        return bad
+    slot = str(b.get("slot") or "").strip()
+    if slot not in _POSTER_SLOTS:
+        return _err("올바른 포스터 액자가 아니에요")
+    tid = int(_num(b.get("tmdb_id"), 0, 10_000_000, 0))
+    if tid <= 0:
+        room.posters.pop(slot, None)
+        _broadcast(room, "poster", {"slot": slot, "poster": None, "by": m.uid})
+        return jsonify({"ok": True, "slot": slot, "poster": None})
+    title = _clean(b.get("title"), 80) or "MOVIE"
+    sub = _clean(b.get("sub"), 80)
+    entry = {"tmdb_id": tid, "title": title, "sub": sub}
+    room.posters[slot] = entry
+    _broadcast(room, "poster", {"slot": slot, "poster": dict(entry), "by": m.uid})
+    return jsonify({"ok": True, "slot": slot, "poster": dict(entry)})
+
+
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -2783,6 +2845,7 @@ ACTIONS = {
     "slide": _a_slide, "slide_meta": _a_slide_meta,
     "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
     "start_screening": _a_start_screening,
+    "poster": _a_poster,
 }
 
 
