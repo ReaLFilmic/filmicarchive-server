@@ -20645,7 +20645,45 @@ window.addEventListener("message", function (e) {
     });
   }
 
+  function hydrateFilmPreviewBg(targetFilm) {
+    if (!targetFilm || !targetFilm.tmdbId || targetFilm._hydrated || typeof APP.preview !== "function") return;
+    targetFilm._hydrated = true;
+    APP.preview(targetFilm.tmdbId).then(function (detail) {
+      if (!detail || !film || film.tmdbId !== targetFilm.tmdbId) return;
+      film = detail;
+      film._hydrated = true;
+      if (over) renderDone();
+    }).catch(function () {});
+  }
+
   function pickQuizWithCleanStills(roundSeed, attempt) {
+    var isToday = (roundSeed == null);
+    if ((attempt || 0) === 0 && typeof APP.fetchQuizReady === "function") {
+      return APP.fetchQuizReady(isToday ? "today" : "random", todayKST(), playedIds).then(function (hit) {
+        if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
+          hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
+          var stub = {
+            tmdbId: hit.tmdbId,
+            ko: hit.ko || "",
+            en: hit.en || "",
+            year: hit.year || "",
+            runtime: 0,
+            genres: "",
+            crew: [],
+            cast: [],
+            overview: "",
+            poster: "",
+            trailer: ""
+          };
+          return { film: stub, stills: hit.stills.slice(0, MAX), backups: hit.backups || [], needHydrate: true };
+        }
+        return pickQuizFallback(roundSeed, 0);
+      });
+    }
+    return pickQuizFallback(roundSeed, attempt || 0);
+  }
+
+  function pickQuizFallback(roundSeed, attempt) {
     var triesLeft = attempt || 0;
     var baseSeed = (roundSeed != null ? roundSeed : seed(todayKST())) + triesLeft * 131;
     return fetchCandidateList(baseSeed).then(function (ok) {
@@ -20660,11 +20698,17 @@ window.addEventListener("message", function (e) {
         return APP.pickQuizStills(batch, MAX, playedIds).then(function (hit) {
           if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
             hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
-            return APP.preview(hit.tmdbId).then(function (detail) {
-              return { film: detail, stills: hit.stills.slice(0, MAX), backups: hit.backups || [] };
-            });
+            var candMeta = batch.filter(function (c) { return c.id === hit.tmdbId; })[0] || {};
+            var stub = {
+              tmdbId: hit.tmdbId,
+              ko: candMeta.title || "",
+              en: candMeta.original_title || "",
+              year: String(candMeta.release_date || "").slice(0, 4),
+              runtime: 0, genres: "", crew: [], cast: [], overview: "", poster: "", trailer: ""
+            };
+            return { film: stub, stills: hit.stills.slice(0, MAX), backups: hit.backups || [], needHydrate: true };
           }
-          if (triesLeft < 2) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
+          if (triesLeft < 1) return pickQuizFallback(roundSeed, triesLeft + 1);
           throw new Error("실제 영화 스틸컷 5장을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.");
         });
       }
@@ -20829,7 +20873,7 @@ window.addEventListener("message", function (e) {
       '</div>' +
       '<div class="done ' + (won ? "win" : "lose") + '">' +
         "<h2>" + (won ? n + "번째에 맞혔습니다" : "다음에 다시") + "</h2>" +
-        '<p class="meta">정답 · <b>' + escQ(film.ko) + "</b>" +
+        '<p class="meta">정답 · <b>' + escQ(film.ko || film.en || '정보 불러오는 중…') + "</b>" +
           (film.en && film.en !== film.ko ? " (" + escQ(film.en) + ")" : "") + "</p>" +
         '<div class="row">' +
           (film.poster ? '<img class="p" src="' + film.poster + '" alt="">' : "") +
@@ -20922,7 +20966,8 @@ window.addEventListener("message", function (e) {
       stills.forEach(function (u) { var im = new Image(); im.src = u; });
       if (film && film.tmdbId) playedIds[film.tmdbId] = 1;
       render();
-      setTimeout(warmNextRandomQuiz, 1800);
+      if (res.needHydrate) hydrateFilmPreviewBg(film);
+      setTimeout(warmNextRandomQuiz, 1200);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
@@ -20951,7 +20996,8 @@ window.addEventListener("message", function (e) {
         viewIdx = Math.min(step, stills.length - 1);
       }
       render();
-      setTimeout(warmNextRandomQuiz, 1800);
+      if (res.needHydrate) hydrateFilmPreviewBg(film);
+      setTimeout(warmNextRandomQuiz, 1200);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
@@ -25772,6 +25818,54 @@ function film(id) { return FILM_BY_ID[id]; }
       return picked.slice(0, need).map(function (it) { return it.u; });
     });
   }
+
+  /* 영화 퀴즈 원샷 초고속 조회 (/api/watch/quiz-ready) — 컬렉션 탭 진입 시 선예열 캐시 연동 */
+  var _quizTodayMemo = { day: "", p: null };
+  APP.fetchQuizReady = function (mode, dayStr, playedMap) {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) {
+      return Promise.resolve(null);
+    }
+    var m = mode === "random" ? "random" : "today";
+    if (m === "today" && _quizTodayMemo.day === dayStr && _quizTodayMemo.p) {
+      return _quizTodayMemo.p;
+    }
+    var qs = ["mode=" + m];
+    if (m === "today" && dayStr) qs.push("day=" + encodeURIComponent(dayStr));
+    if (m === "random" && playedMap) {
+      var ex = Object.keys(playedMap).filter(Boolean).slice(0, 40).join(",");
+      if (ex) qs.push("exclude=" + encodeURIComponent(ex));
+    }
+    var ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 6500) : null;
+    var p = fetch("/api/watch/quiz-ready?" + qs.join("&"), { signal: ac ? ac.signal : undefined })
+      .then(function (r) { if (to) clearTimeout(to); return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var pk = d && d.picked;
+        if (!pk || !pk.tmdb_id || !Array.isArray(pk.stills) || pk.stills.length < 5) {
+          if (m === "today" && _quizTodayMemo.day === dayStr) _quizTodayMemo.p = null;
+          return null;
+        }
+        return {
+          tmdbId: pk.tmdb_id,
+          ko: pk.ko || "",
+          en: pk.en || "",
+          year: pk.year || "",
+          source: pk.source || "",
+          stills: pk.stills.slice(0, 5),
+          backups: pk.stills.slice(5)
+        };
+      })
+      .catch(function () {
+        if (to) clearTimeout(to);
+        if (m === "today" && _quizTodayMemo.day === dayStr) _quizTodayMemo.p = null;
+        return null;
+      });
+    if (m === "today" && dayStr) {
+      _quizTodayMemo.day = dayStr;
+      _quizTodayMemo.p = p;
+    }
+    return p;
+  };
 
   /* 후보 영화 배치를 서버에서 병렬 조회 + 서버 선검증·RAM 캐시 완료 스틸을 즉시 반환 */
   APP.pickQuizStills = function (candidates, n, playedMap) {
@@ -31608,6 +31702,15 @@ function film(id) { return FILM_BY_ID[id]; }
     frame.hidden = isMHome || finding || needLogin;
     document.getElementById("searchview").hidden = !finding;
     if (isMHome) renderMobileHome();
+    if (k === "collection" && typeof APP.fetchQuizReady === "function") {
+      try {
+        var _kd = new Date(Date.now() + 9 * 3600000);
+        var _ks = _kd.getUTCFullYear() + "-" + String(_kd.getUTCMonth() + 1).padStart(2, "0") + "-" + String(_kd.getUTCDate()).padStart(2, "0");
+        APP.fetchQuizReady("today", _ks).then(function (res) {
+          if (res && res.stills && res.stills[0]) { var im = new Image(); im.src = res.stills[0]; }
+        });
+      } catch (e) {}
+    }
     if (finding) syncSearch();
     renderSubBar(k);
     closeDrawers();

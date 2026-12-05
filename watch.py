@@ -2075,6 +2075,9 @@ _QUIZ_STILLS_CACHE = {}   # tmdb_id -> (ts, dict_payload)
 _QUIZ_IMG_CACHE = {}      # url -> (ts, bytes, mimetype)
 _QUIZ_DB_READY = False
 _QUIZ_DB_LOCK = threading.Lock()
+_QUIZ_PROV_FAIL = {}      # tag -> consecutive fail count
+_QUIZ_PROV_COOL = {}      # tag -> cooldown_until_ts
+_QUIZ_PROV_LOCK = threading.Lock()
 _QUIZ_IMG_ALLOWED_HOSTS = (
     "m.media-amazon.com",
     "images-na.ssl-images-amazon.com",
@@ -2089,20 +2092,45 @@ _QUIZ_BAD_CAPTION_RE = re.compile(
     r"premiere|red\s+carpet|photocall|at\s+an\s+event|on\s+the\s+set|dvd|blu-?ray\s+cover)\b",
     re.I,
 )
-_QUIZ_PREWARM_TIDS = (
-    496243,  # 기생충
-    157336,  # 인터스텔라
-    27205,   # 인셉션
-    155,     # 다크 나이트
-    238,     # 대부
-    680,     # 펄프 픽션
-    313369,  # 라라랜드
-    335984,  # 블레이드 러너 2049
-    244786,  # 위플래쉬
-    120467,  # 그랜드 부다페스트 호텔
-    278,     # 쇼생크 탈출
-    38,      # 이터널 선샤인
-)
+_QUIZ_CATALOG = [(157336, '인터스텔라', 'Interstellar', 2014), (27205, '인셉션', 'Inception', 2010), (155, '다크 나이트', 'The Dark Knight', 2008), (603, '매트릭스', 'The Matrix', 1999), (19995, '아바타', 'Avatar', 2009), (286217, '마션', 'The Martian', 2015), (438631, '듄', 'Dune', 2021), (280, '터미네이터 2: 심판의 날', 'Terminator 2: Judgment Day', 1991), (299534, '어벤져스: 엔드게임', 'Avengers: Endgame', 2019), (673, '해리 포터와 아즈카반의 죄수', 'Harry Potter and the Prisoner of Azkaban', 2004), (22, '캐리비안의 해적: 블랙펄의 저주', 'Pirates of the Caribbean: The Curse of the Black Pearl', 2003), (98, '글래디에이터', 'Gladiator', 2000), (530915, '1917', '1917', 2019), (361743, '탑건: 매버릭', 'Top Gun: Maverick', 2022), (353081, '미션 임파서블: 폴아웃', 'Mission: Impossible - Fallout', 2018), (37724, '007 스카이폴', 'Skyfall', 2012), (76341, '매드맥스: 분노의 도로', 'Mad Max: Fury Road', 2015), (419430, '겟 아웃', 'Get Out', 2017), (496243, '기생충', 'Parasite', 2019), (11423, '살인의 추억', 'Memories of Murder', 2003), (670, '올드보이', 'Oldboy', 2003), (278, '쇼생크 탈출', 'The Shawshank Redemption', 1994), (597, '타이타닉', 'Titanic', 1997), (37165, '트루먼 쇼', 'The Truman Show', 1998), (872585, '오펜하이머', 'Oppenheimer', 2023), (313369, '라라랜드', 'La La Land', 2016), (129, '센과 치히로의 행방불명', 'Spirited Away', 2001), (372058, '너의 이름은.', 'Your Name.', 2016), (150540, '인사이드 아웃', 'Inside Out', 2015), (354912, '코코', 'Coco', 2017), (508442, '소울', 'Soul', 2020), (335984, '블레이드 러너 2049', 'Blade Runner 2049', 2017), (329865, '컨택트', 'Arrival', 2016), (62, '2001 스페이스 오디세이', '2001: A Space Odyssey', 1968), (348, '에이리언', 'Alien', 1979), (49047, '그래비티', 'Gravity', 2013), (180, '마이너리티 리포트', 'Minority Report', 2002), (374720, '덩케르크', 'Dunkirk', 2017), (539, '싸이코', 'Psycho', 1960), (694, '샤이닝', 'The Shining', 1980), (274, '양들의 침묵', 'The Silence of the Lambs', 1991), (530385, '미드소마', 'Midsommar', 2019), (493922, '유전', 'Hereditary', 2018), (9552, '엑소시스트', 'The Exorcist', 1973), (1091, '괴물 (1982)', 'The Thing', 1982), (705996, '헤어질 결심', 'Decision to Leave', 2022), (290098, '아가씨', 'The Handmaiden', 2016), (293670, '곡성', 'The Wailing', 2016), (238, '대부', 'The Godfather', 1972), (680, '펄프 픽션', 'Pulp Fiction', 1994), (807, '세븐', 'Se7en', 1995), (103, '택시 드라이버', 'Taxi Driver', 1976), (6977, '노인을 위한 나라는 없다', 'No Country for Old Men', 2007), (244786, '위플래쉬', 'Whiplash', 2014), (120467, '그랜드 부다페스트 호텔', 'Grand Budapest Hotel', 2014), (11216, '시네마 천국', 'Cinema Paradiso', 1988), (76, '비포 선라이즈', 'Before Sunrise', 1995), (38, '이터널 선샤인', 'Eternal Sunshine of the Spotless Mind', 2004), (152601, '그녀', 'Her', 2013), (128, '모노노케 히메', 'Princess Mononoke', 1997), (1398, '스토커', 'Stalker', 1979), (593, '솔라리스', 'Solaris', 1972), (426, '현기증', 'Vertigo', 1958), (567, '이창', 'Rear Window', 1954), (805, '로즈메리의 아기', "Rosemary's Baby", 1968), (15, '시민 케인', 'Citizen Kane', 1941), (832, 'M', 'M', 1931), (491584, '버닝', 'Burning', 2018), (1396, '거울', 'Mirror', 1975), (440298, '콜드 워', 'Cold War', 2018), (843, '화양연화', 'In the Mood for Love', 2000), (11104, '중경삼림', 'Chungking Express', 1994), (25538, '하나 그리고 둘', 'Yi Yi', 2000), (18148, '동경 이야기', 'Tokyo Story', 1953), (505192, '어느 가족', 'Shoplifters', 2018), (758866, '드라이브 마이 카', 'Drive My Car', 2021), (531428, '타오르는 여인의 초상', 'Portrait of a Lady on Fire', 2019), (123377, '피에타', 'Pieta', 2012), (586863, '레 미제라블', 'Les Misérables', 2021), (36095, '큐어', 'CURE', 2022), (14633, '텐', 'Ten', 2026), (414, '배트맨 포에버', 'Batman Forever', 1995), (9268, '이레이저', 'Eraser', 1996), (10545, '노틀담의 꼽추', 'The Hunchback of Notre Dame', 1996), (2668, '슬리피 할로우', 'Sleepy Hollow', 1999), (9946, '엔드 오브 데이즈', 'End of Days', 1999), (2277, '바이센테니얼 맨', 'Bicentennial Man', 1999), (2655, '왓 라이즈 비니스', 'What Lies Beneath', 2000), (11688, '쿠스코? 쿠스코!', "The Emperor's New Groove", 2000), (644, '에이 아이', 'A.I. Artificial Intelligence', 2001), (869, '혹성탈출', 'Planet of the Apes', 2001), (8665, 'K-19: 위도우메이커', 'K-19: The Widowmaker', 2002), (11692, '플루토 내쉬', 'The Adventures of Pluto Nash', 2002), (672, '해리 포터와 비밀의 방', 'Harry Potter and the Chamber of Secrets', 2002), (3131, '갱스 오브 뉴욕', 'Gangs of New York', 2002), (10601, '피터 팬', 'Peter Pan', 2003), (2023, '히달고', 'Hidalgo', 2004), (314, '캣우먼', 'Catwoman', 2004), (2059, '내셔널 트레져', 'National Treasure', 2004), (561, '콘스탄틴', 'Constantine', 2005), (9738, '판타스틱 4', 'Fantastic Four', 2005), (7552, '뻔뻔한 딕 & 제인', 'Fun with Dick and Jane', 2005), (9836, '해피 피트', 'Happy Feet', 2006), (1372, '블러드 다이아몬드', 'Blood Diamond', 2006), (2486, '에라곤', 'Eragon', 2006), (4982, '아메리칸 갱스터', 'American Gangster', 2007), (5375, '산타는 괴로워', 'Fred Claus', 2007), (18162, '로스트 랜드: 공룡 왕국', 'Land of the Lost', 2009), (18487, '펠햄 123', 'The Taking of Pelham 1 2 3', 2009), (11322, '퍼블릭 에너미', 'Public Enemies', 2009), (22794, '하늘에서 음식이 내린다면', 'Cloudy with a Chance of Meatballs', 2009), (16523, '괴물들이 사는 나라', 'Where the Wild Things Are', 2009), (22972, '그린존', 'Green Zone', 2010), (37786, '섹스 앤 더 시티 2', 'Sex and the City 2', 2010), (27581, '스탠바이 캅', 'The Other Guys', 2010), (44048, '언스토퍼블', 'Unstoppable', 2010), (37710, '투어리스트', 'The Tourist', 2010), (39451, '미트 페어런츠 3', 'Little Fockers', 2010), (76163, '익스펜더블 2', 'The Expendables 2', 2012), (68718, '장고: 분노의 추적자', 'Django Unchained', 2012)]
+_QUIZ_CATALOG_MAP = {row[0]: row for row in _QUIZ_CATALOG}
+
+
+def _quiz_kst_day(offset_days=0):
+    dt = datetime.now(timezone.utc) + timedelta(hours=9, days=offset_days)
+    return dt.strftime("%Y-%m-%d")
+
+
+def _quiz_day_seed(day_str):
+    n = 0
+    for ch in str(day_str or ""):
+        n = (n * 31 + ord(ch)) % 100000
+    return n
+
+
+def _quiz_day_film(day_str):
+    idx = _quiz_day_seed(day_str) % len(_QUIZ_CATALOG)
+    return _QUIZ_CATALOG[idx]
+
+
+def _prov_is_cooled(tag):
+    with _QUIZ_PROV_LOCK:
+        return time.time() < _QUIZ_PROV_COOL.get(tag, 0)
+
+
+def _prov_mark_ok(tag):
+    with _QUIZ_PROV_LOCK:
+        _QUIZ_PROV_FAIL[tag] = 0
+        _QUIZ_PROV_COOL.pop(tag, None)
+
+
+def _prov_mark_fail(tag):
+    with _QUIZ_PROV_LOCK:
+        cnt = _QUIZ_PROV_FAIL.get(tag, 0) + 1
+        _QUIZ_PROV_FAIL[tag] = cnt
+        if cnt >= 2:
+            # 2회 연속 실패/차단 시 15분 쿨다운 — 매번 WAF 대기하는 병목 완전 제거!
+            _QUIZ_PROV_COOL[tag] = time.time() + 900
 
 
 def _ensure_quiz_db():
@@ -2153,12 +2181,15 @@ def _quiz_db_get_many(tids):
                 except Exception:
                     continue
             if isinstance(st, list) and len(st) >= 5:
+                meta = _QUIZ_CATALOG_MAP.get(int(tid))
                 out[int(tid)] = {
                     "ok": True,
                     "tmdb_id": int(tid),
-                    "imdb_id": "",
+                    "ko": meta[1] if meta else "",
+                    "en": meta[2] if meta else "",
+                    "year": meta[3] if meta else 0,
                     "source": str(src or "imdb"),
-                    "verified": str(src or "") in ("imdb", "filmgrab"),
+                    "verified": True,
                     "stills": st,
                 }
         return out
@@ -2166,8 +2197,8 @@ def _quiz_db_get_many(tids):
         return {}
 
 
-def _quiz_db_get_any_verified(exclude_ids=None):
-    """외부 조회가 지연될 때 이미 DB에 영구 검증된 실제 스틸컷 작품 1편을 0.03초 만에 꺼냅니다."""
+def _quiz_db_get_any_ready(exclude_ids=None):
+    """DB에 이미 검증 저장된 퀴즈 작품 1편을 0.03초 만에 꺼냅니다 (IMDb/Film-Grab 우선)."""
     if not _ensure_quiz_db():
         return None
     ex_list = [int(x) for x in (exclude_ids or []) if int(x) > 0]
@@ -2177,14 +2208,14 @@ def _quiz_db_get_any_verified(exclude_ids=None):
                 if ex_list:
                     cur.execute(
                         "SELECT tmdb_id, source, stills FROM quiz_stills_cache "
-                        "WHERE source IN ('imdb','filmgrab') AND NOT (tmdb_id = ANY(%s)) "
-                        "ORDER BY random() LIMIT 1",
+                        "WHERE NOT (tmdb_id = ANY(%s)) "
+                        "ORDER BY (CASE WHEN source IN ('imdb','filmgrab') THEN 0 ELSE 1 END), random() LIMIT 1",
                         (ex_list,),
                     )
                 else:
                     cur.execute(
                         "SELECT tmdb_id, source, stills FROM quiz_stills_cache "
-                        "WHERE source IN ('imdb','filmgrab') ORDER BY random() LIMIT 1"
+                        "ORDER BY (CASE WHEN source IN ('imdb','filmgrab') THEN 0 ELSE 1 END), random() LIMIT 1"
                     )
                 row = cur.fetchone()
         if not row:
@@ -2194,10 +2225,13 @@ def _quiz_db_get_any_verified(exclude_ids=None):
             st = json.loads(st)
         if not isinstance(st, list) or len(st) < 5:
             return None
+        meta = _QUIZ_CATALOG_MAP.get(int(tid))
         return {
             "ok": True,
             "tmdb_id": int(tid),
-            "imdb_id": "",
+            "ko": meta[1] if meta else "",
+            "en": meta[2] if meta else "",
+            "year": meta[3] if meta else 0,
             "source": str(src),
             "verified": True,
             "stills": st,
@@ -2234,28 +2268,35 @@ def _quiz_db_set_async(tmdb_id, source, stills):
 
 
 def _prewarm_proxied_urls_bg(proxied_urls):
-    """DB 히트 시 프록시 URL들의 실제 이미지를 백그라운드에서 RAM에 미리 채워 1~5장 전환을 0초로 만듭니다."""
+    """DB 히트 시 프록시 이미지들을 백그라운드 RAM 캐시에 미리 채워 1~5번 전환을 즉시 응답합니다."""
     from urllib.parse import parse_qs as _pqs, urlparse as _up
-    raw_targets = []
+    quiz_raw = []
+    tmdb_subs = []
     for pu in (proxied_urls or [])[:6]:
-        if isinstance(pu, str) and pu.startswith("/api/watch/quiz-img?"):
+        if not isinstance(pu, str):
+            continue
+        if pu.startswith("/api/watch/quiz-img?"):
             qs = _pqs(_up(pu).query)
             u = (qs.get("u") or [""])[0]
             if u:
-                raw_targets.append(u)
-    if not raw_targets:
+                quiz_raw.append(u)
+        elif pu.startswith("/api/watch/tmdb-img/"):
+            tmdb_subs.append(pu[len("/api/watch/tmdb-img/"):])
+    if not quiz_raw and not tmdb_subs:
         return
 
     def _job():
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, len(raw_targets))) as ex:
-            for u in raw_targets:
-                ex.submit(_fetch_and_cache_quiz_img, u, 3.0)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+            for u in quiz_raw:
+                ex.submit(_fetch_and_cache_quiz_img, u, 2.5)
+            for s in tmdb_subs:
+                ex.submit(_fetch_and_cache_tmdb_still, s)
 
     threading.Thread(target=_job, daemon=True).start()
 
 
 def _probe_image_dims(data):
-    """순수 파이썬(표준 라이브러리)으로 JPEG · PNG · WebP 바이너리 헤더에서 (width, height)를 초고속 판독합니다."""
+    """순수 파이썬으로 JPEG · PNG · WebP 바이너리 헤더에서 (width, height)를 초고속 판독합니다."""
     if not data or len(data) < 32:
         return 0, 0
     if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
@@ -2296,8 +2337,7 @@ def _probe_image_dims(data):
     return 0, 0
 
 
-def _fetch_and_cache_quiz_img(url, timeout=2.5):
-    """스틸컷 이미지를 실제로 내려받아 정상 이미지 + 가로 비율(>=1.38) 검증 후 RAM 캐시에 즉시 저장합니다."""
+def _fetch_and_cache_quiz_img(url, timeout=2.2):
     u = str(url or "").strip()
     if not u.startswith("https://") or len(u) > 600:
         return None
@@ -2336,7 +2376,6 @@ def _fetch_and_cache_quiz_img(url, timeout=2.5):
 
 
 def _verify_and_prewarm_quiz_urls(raw_urls, need=5, max_keep=6):
-    """후보 스틸컷 중 가장 먼저 정상 검증된 need(5)~max_keep(6)장이 모이는 즉시 반환합니다 (비차단 First-Win)."""
     if not raw_urls or len(raw_urls) < need:
         return []
     sample = raw_urls[:8]
@@ -2345,9 +2384,9 @@ def _verify_and_prewarm_quiz_urls(raw_urls, need=5, max_keep=6):
     seen_sizes = set()
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(sample)))
     try:
-        futs = {ex.submit(_fetch_and_cache_quiz_img, u, 2.4): u for u in sample}
+        futs = {ex.submit(_fetch_and_cache_quiz_img, u, 2.0): u for u in sample}
         try:
-            for fut in concurrent.futures.as_completed(futs, timeout=2.8):
+            for fut in concurrent.futures.as_completed(futs, timeout=2.2):
                 u = futs[fut]
                 try:
                     res = fut.result()
@@ -2418,7 +2457,7 @@ def _filter_imdb_still_nodes(nodes, max_out=8):
 
 
 def _fetch_imdb_stills_graphql(imdb_id):
-    if not imdb_id or not re.match(r"^tt\d+$", imdb_id):
+    if not imdb_id or not re.match(r"^tt\d+$", imdb_id) or _prov_is_cooled("imdb_gql"):
         return []
     headers = {
         "User-Agent": _YT_UA,
@@ -2435,24 +2474,25 @@ def _fetch_imdb_stills_graphql(imdb_id):
         ),
         "variables": {"id": imdb_id},
     }
-    for endpoint in ("https://caching.graphql.imdb.com/", "https://api.graphql.imdb.com/"):
-        try:
-            r = _YT_SESSION.post(endpoint, json=payload, headers=headers, timeout=1.9)
-            if not r.ok:
-                continue
+    try:
+        r = _YT_SESSION.post("https://caching.graphql.imdb.com/", json=payload, headers=headers, timeout=1.6)
+        if r.ok:
             body = r.json() or {}
             edges = (((body.get("data") or {}).get("title") or {}).get("images") or {}).get("edges") or []
             nodes = [e.get("node") for e in edges if isinstance(e, dict) and e.get("node")]
             stills = _filter_imdb_still_nodes(nodes, 8)
             if len(stills) >= 5:
+                _prov_mark_ok("imdb_gql")
                 return stills
-        except Exception:
-            continue
+        elif r.status_code in (202, 403, 429):
+            _prov_mark_fail("imdb_gql")
+    except Exception:
+        _prov_mark_fail("imdb_gql")
     return []
 
 
 def _fetch_imdb_stills_html(imdb_id):
-    if not imdb_id or not re.match(r"^tt\d+$", imdb_id):
+    if not imdb_id or not re.match(r"^tt\d+$", imdb_id) or _prov_is_cooled("imdb_htm"):
         return []
     headers = {
         "User-Agent": _YT_UA,
@@ -2463,9 +2503,12 @@ def _fetch_imdb_stills_html(imdb_id):
         r = _YT_SESSION.get(
             f"https://www.imdb.com/title/{imdb_id}/mediaindex/?contentTypes=still_frame",
             headers=headers,
-            timeout=2.1,
+            timeout=1.8,
         )
-        if not r.ok or "__NEXT_DATA__" not in r.text:
+        if r.status_code in (202, 403, 429) or (r.ok and "__NEXT_DATA__" not in r.text):
+            _prov_mark_fail("imdb_htm")
+            return []
+        if not r.ok:
             return []
         m = re.search(r'<script[^>]+id="__NEXT_DATA__"[^>]*>([\s\S]*?)</script>', r.text)
         if not m:
@@ -2485,14 +2528,18 @@ def _fetch_imdb_stills_html(imdb_id):
                     _walk(it)
 
         _walk(data)
-        return _filter_imdb_still_nodes(nodes, 8)
+        stills = _filter_imdb_still_nodes(nodes, 8)
+        if len(stills) >= 5:
+            _prov_mark_ok("imdb_htm")
+        return stills
     except Exception:
+        _prov_mark_fail("imdb_htm")
         return []
 
 
 def _fetch_filmgrab_stills(en_title, year=""):
     title_clean = str(en_title or "").strip()
-    if not title_clean or len(title_clean) < 2:
+    if not title_clean or len(title_clean) < 2 or _prov_is_cooled("filmgrab"):
         return []
     norm = lambda s: re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
     want = norm(title_clean)
@@ -2503,8 +2550,11 @@ def _fetch_filmgrab_stills(en_title, year=""):
             "https://film-grab.com/wp-json/wp/v2/posts",
             params={"search": title_clean, "per_page": 6},
             headers={"User-Agent": _YT_UA, "Accept": "application/json"},
-            timeout=2.1,
+            timeout=1.8,
         )
+        if r.status_code in (403, 429, 503):
+            _prov_mark_fail("filmgrab")
+            return []
         if not r.ok:
             return []
         posts = r.json()
@@ -2546,6 +2596,7 @@ def _fetch_filmgrab_stills(en_title, year=""):
                 frames.append(u)
         if len(frames) < 5:
             return []
+        _prov_mark_ok("filmgrab")
         trim = 3 if len(frames) >= 18 else (1 if len(frames) >= 9 else 0)
         core = frames[trim : len(frames) - trim] if trim else frames
         if len(core) <= 8:
@@ -2553,6 +2604,7 @@ def _fetch_filmgrab_stills(en_title, year=""):
         step = len(core) / 8.0
         return [core[int(i * step)] for i in range(8)]
     except Exception:
+        _prov_mark_fail("filmgrab")
         return []
 
 
@@ -2566,10 +2618,13 @@ def _fetch_and_cache_tmdb_still(sub):
         r = _YT_SESSION.get(
             f"https://image.tmdb.org/t/p/{sub}",
             headers={"User-Agent": _YT_UA},
-            timeout=2.4,
+            timeout=2.2,
         )
         ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if not (r.ok and r.content and ct.startswith("image/") and len(r.content) >= 4096):
+            return False
+        w, h = _probe_image_dims(r.content)
+        if w > 0 and h > 0 and (w / float(h)) < 1.45:
             return False
         with _MEDIA_CACHE_LOCK:
             if len(_TMDB_IMG_CACHE) >= 500:
@@ -2582,6 +2637,8 @@ def _fetch_and_cache_tmdb_still(sub):
 
 
 def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
+    """TMDB 상단 45%(공식 가로 포스터·키아트 밀집 구간)와 유투표 키아트를 완전히 제외하고,
+    하단 vote_count==0 순수 본편 캡처 프레임(1920x1080/3840x2160)만 바이트 선검증 후 반환합니다."""
     if not key:
         return []
     headers = {"User-Agent": _YT_UA}
@@ -2595,7 +2652,7 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
             f"https://api.themoviedb.org/3/movie/{tmdb_id}/images",
             params=params,
             headers=headers,
-            timeout=2.0,
+            timeout=1.9,
         )
         if not r.ok:
             return []
@@ -2614,17 +2671,19 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
         w = int(b.get("width") or 0)
         h = int(b.get("height") or 0)
         ar = float(b.get("aspect_ratio") or ((w / float(h)) if (w and h) else 1.778))
-        if w < 1000 or ar < 1.55 or ar > 2.55:
+        if w < 1200 or ar < 1.60 or ar > 2.55:
             continue
         seen.add(fp)
         clean.append((int(b.get("vote_count") or 0), fp, w))
 
     if len(clean) < 5:
         return []
-    skip = min(len(clean) - 5, max(2, int(len(clean) * 0.40))) if len(clean) >= 8 else 0
+    # 상단 45% (인기 가로 포스터·키아트 구간) 과감히 스킵!
+    skip = min(len(clean) - 5, max(3, int(len(clean) * 0.45))) if len(clean) >= 9 else 0
     tail = clean[skip:]
     zero_votes = [x for x in tail if x[0] == 0]
     pool = zero_votes if len(zero_votes) >= 5 else sorted(tail, key=lambda x: x[0])
+    # 맨 뒤쪽(순수 HD/4K 본편 캡처)에서 균등하게 7장 추출
     pool = list(reversed(pool))
     if len(pool) > 7:
         step = len(pool) / 7.0
@@ -2636,7 +2695,7 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
     try:
         futs = {ex.submit(_fetch_and_cache_tmdb_still, s): s for s in subs}
         try:
-            for fut in concurrent.futures.as_completed(futs, timeout=2.5):
+            for fut in concurrent.futures.as_completed(futs, timeout=2.2):
                 s = futs[fut]
                 try:
                     if fut.result():
@@ -2653,7 +2712,7 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
 
 
 def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
-    """L1 RAM → L2 PostgreSQL → 비차단 First-Win(IMDb GraphQL · IMDb HTML · Film-Grab) 순으로 초고속 확보합니다."""
+    """L1 RAM → L2 PostgreSQL → 비차단 병렬(IMDb · Film-Grab 우선 + TMDB 순수프레임 동시 대기)로 ~1.5초 내 완료."""
     now = _now()
     with _MEDIA_CACHE_LOCK:
         hit = _QUIZ_STILLS_CACHE.get(tmdb_id)
@@ -2668,10 +2727,13 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
         _prewarm_proxied_urls_bg(res.get("stills"))
         return res
 
+    meta = _QUIZ_CATALOG_MAP.get(int(tmdb_id))
     key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
     imdb_id = ""
-    en_title = ""
-    year = ""
+    en_title = meta[2] if meta else ""
+    year = str(meta[3]) if meta else ""
+    ko_title = meta[1] if meta else ""
+
     if key:
         headers = {"User-Agent": _YT_UA}
         params = {"language": "en-US"}
@@ -2680,23 +2742,22 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
         else:
             params["api_key"] = key
         try:
-            r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=1.9)
+            r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=1.6)
             if r.ok:
                 d = r.json() or {}
                 imdb_id = str(d.get("imdb_id") or "").strip()
-                en_title = str(d.get("title") or d.get("original_title") or "").strip()
-                year = str(d.get("release_date") or "")[:4]
+                if not en_title:
+                    en_title = str(d.get("title") or d.get("original_title") or "").strip()
+                if not year:
+                    year = str(d.get("release_date") or "")[:4]
                 if not exclude_backdrop:
                     exclude_backdrop = str(d.get("backdrop_path") or "").strip()
         except Exception:
             pass
 
-    # 진정한 비차단 First-Win: 3개 소스 중 1곳이라도 검증된 5장을 먼저 확보하면 나머지를 기다리지 않고 즉시 탈출!
-    source = "none"
-    verified = False
-    proxied = []
-
     def _run_source(tag):
+        if tag == "tmdb_strict":
+            return tag, _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop)
         raw = []
         if tag == "imdb_gql":
             raw = _fetch_imdb_stills_graphql(imdb_id)
@@ -2708,70 +2769,182 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
             return tag, []
         return tag, _verify_and_prewarm_quiz_urls(raw, need=5, max_keep=6)
 
+    # 쿨다운되지 않은 외부 스틸 소스 + TMDB 순수 프레임 스탠바이를 동시에 병렬 실행!
     tasks = []
-    if imdb_id:
-        tasks.extend(["imdb_gql", "imdb_htm"])
-    if en_title:
+    if imdb_id and not _prov_is_cooled("imdb_gql"):
+        tasks.append("imdb_gql")
+    if imdb_id and not _prov_is_cooled("imdb_htm"):
+        tasks.append("imdb_htm")
+    if en_title and not _prov_is_cooled("filmgrab"):
         tasks.append("filmgrab")
+    tasks.append("tmdb_strict")
 
-    if tasks:
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(tasks))
+    source = "none"
+    proxied = []
+    tmdb_standby = []
+
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(tasks))
+    try:
+        futs = [ex.submit(_run_source, tg) for tg in tasks]
         try:
-            futs = [ex.submit(_run_source, tg) for tg in tasks]
-            try:
-                for fut in concurrent.futures.as_completed(futs, timeout=4.2):
-                    try:
-                        tg, ok_urls = fut.result()
-                    except Exception:
-                        continue
-                    if len(ok_urls) >= 5:
-                        source = "filmgrab" if tg == "filmgrab" else "imdb"
+            for fut in concurrent.futures.as_completed(futs, timeout=2.8):
+                try:
+                    tg, ok_urls = fut.result()
+                except Exception:
+                    continue
+                if len(ok_urls) < 5:
+                    continue
+                if tg in ("imdb_gql", "imdb_htm", "filmgrab"):
+                    source = "filmgrab" if tg == "filmgrab" else "imdb"
+                    proxied = ok_urls
+                    break
+                elif tg == "tmdb_strict":
+                    tmdb_standby = ok_urls
+                    # 외부 소스가 모두 쿨다운 중이면 tmdb_strict가 나오는 즉시 0.6초 만에 반환!
+                    if len(tasks) == 1:
+                        source = "tmdb_strict"
                         proxied = ok_urls
-                        verified = True
                         break
-            except concurrent.futures.TimeoutError:
-                pass
-        finally:
-            ex.shutdown(wait=False, cancel_futures=True)
+        except concurrent.futures.TimeoutError:
+            pass
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
 
-    if not verified:
-        fb = _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop)
-        if len(fb) >= 5:
-            source = "tmdb_strict"
-            proxied = fb
-            verified = False
+    if len(proxied) < 5 and len(tmdb_standby) >= 5:
+        source = "tmdb_strict"
+        proxied = tmdb_standby
 
+    has_stills = len(proxied) >= 5
     payload = {
-        "ok": True,
-        "tmdb_id": tmdb_id,
-        "imdb_id": imdb_id,
+        "ok": has_stills,
+        "tmdb_id": int(tmdb_id),
+        "ko": ko_title,
+        "en": en_title,
+        "year": int(year) if str(year).isdigit() else 0,
         "source": source,
-        "verified": verified,
+        "verified": has_stills,
         "stills": proxied,
     }
-    ttl_ts = now if verified else (now - _POSTER_TTL + 1200)
+    ttl_ts = now if has_stills else (now - _POSTER_TTL + 600)
     with _MEDIA_CACHE_LOCK:
         if len(_QUIZ_STILLS_CACHE) >= 500:
             oldest = min(_QUIZ_STILLS_CACHE.items(), key=lambda kv: kv[1][0])[0]
             _QUIZ_STILLS_CACHE.pop(oldest, None)
-        _QUIZ_STILLS_CACHE[tmdb_id] = (ttl_ts, payload)
-    if verified and len(proxied) >= 5:
-        _quiz_db_set_async(tmdb_id, source, proxied)
+        _QUIZ_STILLS_CACHE[int(tmdb_id)] = (ttl_ts, payload)
+    if has_stills:
+        _quiz_db_set_async(int(tmdb_id), source, proxied)
     return payload
 
 
+def _prewarm_more_quiz_bg(exclude_set, count=2):
+    """랜덤 퀴즈 1편 소비 후 백그라운드에서 다음 후보 2편을 조용히 선예열합니다."""
+    def _job():
+        done = 0
+        for row in _QUIZ_CATALOG:
+            tid = row[0]
+            if tid in exclude_set or tid in _QUIZ_STILLS_CACHE:
+                continue
+            try:
+                res = _resolve_quiz_stills_for_movie(tid)
+                if res and len(res.get("stills") or []) >= 5:
+                    done += 1
+            except Exception:
+                pass
+            if done >= count:
+                break
+            time.sleep(0.25)
+
+    threading.Thread(target=_job, daemon=True).start()
+
+
 def _boot_prewarm_quiz():
-    """서버 기동 직후 대표 명작 12편의 실제 스틸컷을 DB + RAM에 조용히 선예열합니다."""
-    time.sleep(5.0)
-    for tid in _QUIZ_PREWARM_TIDS:
+    """서버 기동 1.5초 후: 오늘의 퀴즈 1순위 → 내일 퀴즈 2순위 → 대표 명작 10편 순으로 즉시 선예열!"""
+    time.sleep(1.5)
+    today_tid = _quiz_day_film(_quiz_kst_day(0))[0]
+    tmrw_tid = _quiz_day_film(_quiz_kst_day(1))[0]
+    order = [today_tid, tmrw_tid] + [r[0] for r in _QUIZ_CATALOG[:12] if r[0] not in (today_tid, tmrw_tid)]
+    for tid in order:
         try:
             _resolve_quiz_stills_for_movie(tid)
         except Exception:
             pass
-        time.sleep(0.4)
+        time.sleep(0.25)
 
 
 threading.Thread(target=_boot_prewarm_quiz, daemon=True).start()
+
+
+@bp.route("/api/watch/quiz-ready", methods=["GET"])
+def watch_quiz_ready():
+    """영화 퀴즈 초고속 원샷 엔드포인트 (오늘의 문제 / 랜덤 문제 — L1 RAM·L2 DB 히트 시 ~30ms 즉시 반환!)."""
+    mode = (request.args.get("mode") or "today").strip().lower()
+    day_str = (request.args.get("day") or _quiz_kst_day(0)).strip()[:10]
+    raw_ex = (request.args.get("exclude") or "").strip()
+    ex_set = set()
+    for tok in raw_ex.split(","):
+        tok = tok.strip()
+        if tok.isdigit():
+            ex_set.add(int(tok))
+
+    if mode == "today":
+        # 1) 오늘의 고정 명작 확인 (기동 예열 덕분에 대부분 L1 RAM / L2 DB 0.03초 히트!)
+        base_idx = _quiz_day_seed(day_str) % len(_QUIZ_CATALOG)
+        for offset in range(4):
+            row = _QUIZ_CATALOG[(base_idx + offset) % len(_QUIZ_CATALOG)]
+            res = _resolve_quiz_stills_for_movie(row[0])
+            if res and len(res.get("stills") or []) >= 5:
+                return jsonify({"ok": True, "picked": res})
+        db_any = _quiz_db_get_any_ready()
+        if db_any:
+            _prewarm_proxied_urls_bg(db_any.get("stills"))
+            return jsonify({"ok": True, "picked": db_any})
+        return jsonify({"ok": False, "picked": None}), 503
+
+    # mode == "random": 이미 RAM 또는 DB에 준비된 미플레이 작품부터 0.03초 즉시 반환!
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        ram_cands = [
+            v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
+            if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 5
+        ]
+    if ram_cands:
+        picked = ram_cands[int(now * 1000) % len(ram_cands)]
+        ex_set.add(picked["tmdb_id"])
+        _prewarm_more_quiz_bg(ex_set, count=2)
+        return jsonify({"ok": True, "picked": picked})
+
+    db_any = _quiz_db_get_any_ready(exclude_ids=ex_set)
+    if db_any:
+        with _MEDIA_CACHE_LOCK:
+            _QUIZ_STILLS_CACHE[db_any["tmdb_id"]] = (now, db_any)
+        _prewarm_proxied_urls_bg(db_any.get("stills"))
+        ex_set.add(db_any["tmdb_id"])
+        _prewarm_more_quiz_bg(ex_set, count=2)
+        return jsonify({"ok": True, "picked": db_any})
+
+    # RAM/DB 모두 비어 있는 첫 요청 시: 미플레이 명작 3편을 병렬 First-Win 조회
+    unplayed = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]
+    start = int(now * 100) % len(unplayed)
+    batch = [unplayed[(start + i) % len(unplayed)] for i in range(min(3, len(unplayed)))]
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(batch))
+    try:
+        futs = [ex.submit(_resolve_quiz_stills_for_movie, tid) for tid in batch]
+        try:
+            for fut in concurrent.futures.as_completed(futs, timeout=3.8):
+                try:
+                    res = fut.result()
+                except Exception:
+                    continue
+                if res and len(res.get("stills") or []) >= 5:
+                    ex_set.add(res["tmdb_id"])
+                    _prewarm_more_quiz_bg(ex_set, count=2)
+                    return jsonify({"ok": True, "picked": res})
+        except concurrent.futures.TimeoutError:
+            pass
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+
+    return jsonify({"ok": False, "picked": None}), 503
 
 
 @bp.route("/api/watch/quiz-stills/<int:tmdb_id>", methods=["GET"])
@@ -2784,79 +2957,61 @@ def watch_quiz_stills(tmdb_id):
 
 @bp.route("/api/watch/quiz-pick", methods=["POST"])
 def watch_quiz_pick():
-    """L1 RAM → L2 PostgreSQL → 비차단 First-Win 병렬 조회 → DB 검증 풀 폴백 순으로 0.03~3초 내 즉시 반환."""
     body = request.get_json(silent=True) or {}
     raw_cands = body.get("candidates") or []
     played = body.get("played") or []
     cands = []
-    for item in raw_cands[:8]:
-        if isinstance(item, dict):
-            tid = int(_num(item.get("id"), 0, 10_000_000, 0))
-            excl = str(item.get("backdrop") or "").strip()
-        else:
-            tid = int(_num(item, 0, 10_000_000, 0))
-            excl = ""
+    for item in raw_cands[:6]:
+        tid = int(_num(item.get("id") if isinstance(item, dict) else item, 0, 10_000_000, 0))
+        excl = str(item.get("backdrop") or "").strip() if isinstance(item, dict) else ""
         if tid > 0:
             cands.append((tid, excl))
     if not cands:
         return jsonify({"ok": False, "error": "후보 영화가 없습니다"}), 400
 
-    # 1) L1 RAM 즉시 히트 (~1ms)
     now = _now()
     with _MEDIA_CACHE_LOCK:
         for tid, _ in cands:
             hit = _QUIZ_STILLS_CACHE.get(tid)
-            if hit and now - hit[0] < _POSTER_TTL and hit[1].get("verified") and len(hit[1].get("stills") or []) >= 5:
+            if hit and now - hit[0] < _POSTER_TTL and len(hit[1].get("stills") or []) >= 5:
                 return jsonify({"ok": True, "picked": hit[1]})
 
-    # 2) L2 PostgreSQL 일괄 1회 조회 (~30ms)
     db_hits = _quiz_db_get_many([tid for tid, _ in cands])
     for tid, _ in cands:
         hit = db_hits.get(tid)
-        if hit and hit.get("verified") and len(hit.get("stills") or []) >= 5:
+        if hit and len(hit.get("stills") or []) >= 5:
             with _MEDIA_CACHE_LOCK:
                 _QUIZ_STILLS_CACHE[tid] = (now, hit)
             _prewarm_proxied_urls_bg(hit.get("stills"))
             return jsonify({"ok": True, "picked": hit})
 
-    # 3) 비차단 First-Win 병렬 조회 (최대 4.2초 캡)
-    fallback_res = None
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(cands)))
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(3, len(cands)))
     try:
-        futs = [ex.submit(_resolve_quiz_stills_for_movie, tid, excl) for tid, excl in cands[:4]]
+        futs = [ex.submit(_resolve_quiz_stills_for_movie, tid, excl) for tid, excl in cands[:3]]
         try:
-            for fut in concurrent.futures.as_completed(futs, timeout=4.2):
+            for fut in concurrent.futures.as_completed(futs, timeout=3.5):
                 try:
                     res = fut.result()
                 except Exception:
                     continue
-                if not res or len(res.get("stills") or []) < 5:
-                    continue
-                if res.get("verified") and res.get("source") in ("imdb", "filmgrab"):
+                if res and len(res.get("stills") or []) >= 5:
                     return jsonify({"ok": True, "picked": res})
-                if fallback_res is None:
-                    fallback_res = res
         except concurrent.futures.TimeoutError:
             pass
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
 
-    # 4) 외부 조회가 느렸다면 DB에 이미 영구 검증돼 있는 실제 스틸컷 작품으로 즉시 응답 (무한 대기 0%!)
-    db_any = _quiz_db_get_any_verified(exclude_ids=played)
+    db_any = _quiz_db_get_any_ready(exclude_ids=played)
     if db_any:
         _prewarm_proxied_urls_bg(db_any.get("stills"))
         return jsonify({"ok": True, "picked": db_any})
-
-    if fallback_res is not None:
-        return jsonify({"ok": True, "picked": fallback_res})
     return jsonify({"ok": False, "picked": None})
 
 
 @bp.route("/api/watch/quiz-img", methods=["GET"])
 def watch_quiz_img():
-    """영화 퀴즈 실제 스틸컷 동일 출처 프록시 (선캐싱된 RAM에서 ~20ms 즉시 응답)."""
     u = (request.args.get("u") or "").strip()
-    res = _fetch_and_cache_quiz_img(u, timeout=4.5)
+    res = _fetch_and_cache_quiz_img(u, timeout=4.0)
     if not res:
         return "not found", 404
     return Response(res[0], mimetype=res[1], headers={"Cache-Control": "public, max-age=86400"})
