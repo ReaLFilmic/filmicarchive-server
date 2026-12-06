@@ -1404,9 +1404,15 @@ def _optimize_response(resp):
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     if path.startswith("/api/") or (resp.mimetype or "").lower() == "text/html":
         resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
-    # 불변/정적 에셋(Three.js, PBR 텍스처, 블루레이 쉘)에 장기 브라우저 캐시 부여
+    # 불변/정적 에셋(Three.js, PBR 텍스처, 버전 쿼리 JS/CSS, 블루레이 쉘)에 장기 브라우저 캐시 부여
     if not resp.headers.get("Cache-Control"):
-        if (path.startswith("/watchroom/vendor/")
+        has_ver = bool(request.args.get("v"))
+        if has_ver and (
+                path.startswith("/watchroom/")
+                or path.startswith("/tabs/")
+                or path.endswith((".js", ".css", ".webp", ".png", ".jpg", ".woff2", ".svg"))):
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif (path.startswith("/watchroom/vendor/")
                 or path.startswith("/watchroom/textures/")
                 or path.startswith("/tabs/")
                 or path.endswith((".webp", ".woff2"))):

@@ -1370,7 +1370,7 @@ class PhotorealShelf3D {
   _loadTex(path, isColor, repeat) {
     const key = path + "|" + (isColor ? "c" : "d") + "|" + (repeat ? repeat.join(",") : "");
     if (this.pbrCache.has(key)) return this.pbrCache.get(key);
-    const t = this.texLoader.load(TEX_BASE + path, () => this._wake());
+    const t = this.texLoader.load(TEX_BASE + path + "?v=pbr229", () => this._wake());
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (repeat) t.repeat.set(repeat[0], repeat[1]);
     t.anisotropy = this.maxAniso;
@@ -1383,7 +1383,7 @@ class PhotorealShelf3D {
     if (this.isMobile) {
       return new THREE.MeshStandardMaterial({
         color: o.color,
-        map: this._loadTex(prefix + "_albedo.jpg", true, o.repeat),
+        map: this._loadTex(prefix + "_albedo.webp", true, o.repeat),
         roughness: o.roughness,
         metalness: o.metalness,
         envMapIntensity: 0.34,
@@ -1391,11 +1391,11 @@ class PhotorealShelf3D {
     }
     return new THREE.MeshStandardMaterial({
       color: o.color,
-      map: this._loadTex(prefix + "_albedo.jpg", true, o.repeat),
-      normalMap: this._loadTex(prefix + "_normal.jpg", false, o.repeat),
+      map: this._loadTex(prefix + "_albedo.webp", true, o.repeat),
+      normalMap: this._loadTex(prefix + "_normal.webp", false, o.repeat),
       normalScale: new THREE.Vector2(o.normal, o.normal),
-      roughnessMap: this._loadTex(prefix + "_rough.jpg", false, o.repeat),
-      aoMap: this._loadTex(prefix + "_ao.jpg", false, o.repeat),
+      roughnessMap: this._loadTex(prefix + "_rough.webp", false, o.repeat),
+      aoMap: this._loadTex(prefix + "_ao.webp", false, o.repeat),
       aoMapIntensity: 0.72,
       roughness: o.roughness,
       metalness: o.metalness,
