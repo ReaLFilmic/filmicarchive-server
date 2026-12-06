@@ -109,12 +109,12 @@ export const THEMES = {
   },
   y2k: {
     name: "Y2K (2000s 하이틴 · 스티커 룸)",
-    swatch: "linear-gradient(135deg,#d94c9c,#6b3d6e)",
+    swatch: "linear-gradient(135deg,#e89bc0,#d94c9c)",
     y2k: true,
-    wall: 0xffffff, wallAlt: 0x3e2a42, carpet: 0xffffff, carpetAcc: 0xd968a6,
-    seat: 0x9e567e, hover: 0xff7ad0, accent: 0xf472b6, ceiling: 0x261b2e,
-    curtain: 0x583254, stage: 0x462a42, sconce: 0xffc2e6, light: 0xff9ad6,
-    hemiSky: 0xebd0e8, hemiGround: 0x2a182c,
+    wall: 0xffffff, wallAlt: 0xd8b8c8, carpet: 0xffffff, carpetAcc: 0xe684b8,
+    seat: 0xb67294, hover: 0xff85d0, accent: 0xf472b6, ceiling: 0xefe6ec,
+    curtain: 0x7c4866, stage: 0x4c2f44, sconce: 0xffd6ec, light: 0xffb4df,
+    hemiSky: 0xfae8f2, hemiGround: 0x3d2436,
   },
   noir: {
     name: "누아르 (모노크롬)",
@@ -217,11 +217,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x2c3448, fogDensity: 0.0066, expOn: 1.02, expOff: 0.92,
   },
   y2k: {
-    ambOn: 0.17, ambOff: 0.014, hemiOn: 0.32, hemiOff: 0.022, keyOn: 0.56, keyOff: 0.06,
-    keyColor: 0xffebf6, sconceOn: 0, houseOn: 22, washOn: 0.0,
-    glowOn: 86, glowOff: 172, sideOn: 38, sideOff: 84, ceilOn: 48, ceilOff: 92,
-    screenC: 0xf4dff0, screenL: 0xf278be, screenR: 0x8ac4ff,
-    fogColor: 0x160f1d, fogDensity: 0.0056, expOn: 0.98, expOff: 0.92,
+    ambOn: 0.18, ambOff: 0.014, hemiOn: 0.34, hemiOff: 0.022, keyOn: 0.58, keyOff: 0.06,
+    keyColor: 0xfff0f6, sconceOn: 0, houseOn: 24, washOn: 0.0,
+    glowOn: 80, glowOff: 172, sideOn: 34, sideOff: 84, ceilOn: 44, ceilOff: 92,
+    screenC: 0xf6e4f2, screenL: 0xf288c4, screenR: 0x98ccff,
+    fogColor: 0x2a1c28, fogDensity: 0.0038, expOn: 0.94, expOff: 0.92,
   },
   noir: {
     ambOn: 0.28, ambOff: 0.016, hemiOn: 0.50, hemiOff: 0.025, keyOn: 1.28, keyOff: 0.07,
@@ -649,7 +649,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr209";
+const PBR_TEX_VER = "pbr210";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -3231,17 +3231,17 @@ export class Theater {
       this.matCarpet.aoMapIntensity = 0.78;
 
       this.matWall.color.setHex(0xffffff);
-      this.matWall.roughness = 0.76;
-      this.matWall.metalness = 0.02;
+      this.matWall.roughness = 0.78;
+      this.matWall.metalness = 0.0;
       this.matWall.clearcoat = 0.0;
-      this.matWall.sheen = 0.28;
-      this.matWall.sheenRoughness = 0.65;
-      this.matWall.envMapIntensity = 0.34;
-      this.matWall.normalScale.set(0.45, 0.45);
+      this.matWall.sheen = 0.10;
+      this.matWall.sheenRoughness = 0.75;
+      this.matWall.envMapIntensity = 0.24;
+      this.matWall.normalScale.set(0.32, 0.32);
       this.matWall.aoMapIntensity = 0.0;
 
-      this.matCeil.color.setHex(0x281c30);
-      this.matCeil.roughness = 0.90;
+      this.matCeil.color.setHex(0xdfd2da);
+      this.matCeil.roughness = 0.88;
       this.matCeil.metalness = 0.02;
       this.matCeil.envMapIntensity = 0.24;
       this.matCeil.normalScale.set(0.85, 0.85);
@@ -4137,6 +4137,91 @@ export class Theater {
       { m: acrylicSkyMat,  base: 0.66, kind: "y2k" },
     );
 
+    // 0. 2000s 하이틴 침실 시그니처 3D 화이트 새틴 건축 몰딩 (크라운 몰딩 · 체어레일 · 벽면 액자형 웨인스코팅 패널링!)
+    const whiteTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xf4eef2, roughness: 0.36, metalness: 0.02, envMapIntensity: 0.55,
+    });
+    const wainscotLowerMat = new THREE.MeshStandardMaterial({
+      color: 0xece3e9, roughness: 0.44, metalness: 0.02, envMapIntensity: 0.45,
+    });
+    const midZ = (ROOM.zMax + ROOM.zMin) / 2;
+    const roomD = ROOM.zMax - ROOM.zMin;
+
+    // 0-A) 4면 천장 2단 화이트 크라운 몰딩 (천장-벽 경계를 2000s 하이틴 하우스처럼 깔끔하게 마감!)
+    for (const sx of [-1, 1]) {
+      const cr1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, roomD), whiteTrimMat);
+      cr1.position.set(sx * (ROOM.xMax - 0.18), ceilY - 0.13, midZ);
+      const cr2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, roomD), whiteTrimMat);
+      cr2.position.set(sx * (ROOM.xMax - 0.09), ceilY - 0.36, midZ);
+      g.add(cr1, cr2);
+    }
+    for (const fz of [ROOM.zMin + 0.18, ROOM.zMax - 0.18]) {
+      const crF = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.28, 0.36), whiteTrimMat);
+      crF.position.set(0, ceilY - 0.14, fz);
+      g.add(crF);
+    }
+
+    // 0-B) 좌·우 벽면 수평 화이트 체어레일 + 상단 프렌치 액자형 몰딩 프레임 (사물함 위·벽면 빈 공간의 고급스러운 입체감!)
+    const addMoldingRectSide = (sx, cy, cz, wZ, hY, thick = 0.09, depth = 0.07) => {
+      const x = sx * (ROOM.xMax - depth / 2);
+      const topB = new THREE.Mesh(new THREE.BoxGeometry(depth, thick, wZ), whiteTrimMat);
+      topB.position.set(x, cy + hY / 2, cz);
+      const botB = new THREE.Mesh(new THREE.BoxGeometry(depth, thick, wZ), whiteTrimMat);
+      botB.position.set(x, cy - hY / 2, cz);
+      const lB = new THREE.Mesh(new THREE.BoxGeometry(depth, hY, thick), whiteTrimMat);
+      lB.position.set(x, cy, cz - wZ / 2 + thick / 2);
+      const rB = new THREE.Mesh(new THREE.BoxGeometry(depth, hY, thick), whiteTrimMat);
+      rB.position.set(x, cy, cz + wZ / 2 - thick / 2);
+      g.add(topB, botB, lB, rB);
+    };
+    for (const sx of [-1, 1]) {
+      // 사물함 상단 라인을 잇는 3D 화이트 픽처 레일 (계단 경사에 맞춰 베이별 설치)
+      for (let i = 0; i < 4; i++) {
+        const bz = -11.5 + i * 10.6;
+        const by = groundY(bz, sx * (ROOM.xMax - 1.2));
+        // 대형 액자 몰딩 테두리 (핀보드 + 포스터 구간을 하나의 갤러리 베이로 품어줌)
+        addMoldingRectSide(sx, by + 6.85, bz + 0.1, 9.6, 6.2, 0.11, 0.08);
+        // 최상단 프리즈 몰딩 박스 (폴라로이드 가랜드 위 깔끔한 수평 띠)
+        const frieze = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 10.4), whiteTrimMat);
+        frieze.position.set(sx * (ROOM.xMax - 0.05), by + 11.15, bz + 0.1);
+        g.add(frieze);
+      }
+    }
+
+    // 0-C) 후면 벽 (출입구 주변) 화이트 웨인스코팅 하단 패널 + 체어레일 + 액자형 몰딩!
+    const backWallZ = ROOM.zMax - 0.05;
+    const addMoldingRectBack = (cx, cy, wX, hY, thick = 0.09, depth = 0.07) => {
+      const z = ROOM.zMax - depth / 2;
+      const topB = new THREE.Mesh(new THREE.BoxGeometry(wX, thick, depth), whiteTrimMat);
+      topB.position.set(cx, cy + hY / 2, z);
+      const botB = new THREE.Mesh(new THREE.BoxGeometry(wX, thick, depth), whiteTrimMat);
+      botB.position.set(cx, cy - hY / 2, z);
+      const lB = new THREE.Mesh(new THREE.BoxGeometry(thick, hY, depth), whiteTrimMat);
+      lB.position.set(cx - wX / 2 + thick / 2, cy, z);
+      const rB = new THREE.Mesh(new THREE.BoxGeometry(thick, hY, depth), whiteTrimMat);
+      rB.position.set(cx + wX / 2 - thick / 2, cy, z);
+      g.add(topB, botB, lB, rB);
+    };
+    // 출입구 사이 중앙 구간(x=-6.6..6.6) & 양측 외곽 구간(x=-19.4..-10.4, 10.4..19.4) 하단 화이트 웨인스코팅
+    for (const [cx, segW] of [[0, 13.0], [-14.9, 8.8], [14.9, 8.8]]) {
+      const wPanel = new THREE.Mesh(new THREE.BoxGeometry(segW, 1.35, 0.06), wainscotLowerMat);
+      wPanel.position.set(cx, LOUNGE_FLOOR_Y + 0.68, backWallZ);
+      const chairRail = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.06, 0.11, 0.12), whiteTrimMat);
+      chairRail.position.set(cx, LOUNGE_FLOOR_Y + 1.38, backWallZ - 0.03);
+      const baseBoard = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.04, 0.18, 0.10), whiteTrimMat);
+      baseBoard.position.set(cx, LOUNGE_FLOOR_Y + 0.09, backWallZ - 0.02);
+      g.add(wPanel, chairRail, baseBoard);
+      // 하단 웨인스코팅 안쪽 2~3개 사각 몰딩 프레임
+      const cols = segW > 10 ? 3 : 2;
+      const cw = (segW - 0.8) / cols;
+      for (let c = 0; c < cols; c++) {
+        const px = cx - segW / 2 + 0.4 + cw * (c + 0.5);
+        addMoldingRectBack(px, LOUNGE_FLOOR_Y + 0.72, cw - 0.36, 0.84, 0.06, 0.09);
+      }
+      // 상단 블러시 벽면 위에도 큼직한 액자형 몰딩 프레임!
+      addMoldingRectBack(cx, LOUNGE_FLOOR_Y + 3.45, segW - 0.8, 3.2, 0.09, 0.08);
+    }
+
     // 1. 좌·우 하단 3D 2000s 하이틴 핑크 메탈릭 사물함 뱅크 (2000·2001·2002·2003 엠블럼 + 3D 선반 상판 + 바닥 접촉 AO!)
     const lockerMats = [lockerSideMat, lockerSideMat, satinChromeMat, kickBaseMat, lockerSideMat, lockerSideMat];
     for (const sx of [-1, 1]) {
@@ -4443,21 +4528,21 @@ export class Theater {
     g.add(y2kSign.mesh);
     this.wonderFadeMats.push({ m: y2kSign.mat, base: 1.0, baseEmissive: 1.35, kind: "y2k" });
 
-    // 8. 2000s 하이틴 룸 감성 저출력 무드 조명 (과노출·라운지 번짐 0%!)
-    const ylPink = new THREE.PointLight(0xff74c4, 52, 38, 1.55);
-    ylPink.position.set(-12.0, 12.5, 1.0);
-    const ylBlue = new THREE.PointLight(0x7cc4ff, 48, 38, 1.55);
-    ylBlue.position.set(12.0, 12.5, 6.0);
-    const ylFairy = new THREE.PointLight(0xffe0f0, 44, 46, 1.48);
+    // 8. 2000s 하이틴 룸 감성 저출력 무드 조명 (블러시 벽면 입체 음영 보존 · 과노출 0%!)
+    const ylPink = new THREE.PointLight(0xff84c8, 36, 36, 1.55);
+    ylPink.position.set(-11.5, 12.5, 1.0);
+    const ylBlue = new THREE.PointLight(0x88ccff, 34, 36, 1.55);
+    ylBlue.position.set(11.5, 12.5, 6.0);
+    const ylFairy = new THREE.PointLight(0xffeaf4, 36, 46, 1.48);
     ylFairy.position.set(0, 21.8, 8.0);
-    const ylNeon = new THREE.PointLight(0xff52b8, 34, 18, 1.75);
+    const ylNeon = new THREE.PointLight(0xff62be, 26, 16, 1.75);
     ylNeon.position.set(0, LOUNGE_FLOOR_Y + 4.4, ROOM.zMax - 1.6);
     g.add(ylPink, ylBlue, ylFairy, ylNeon);
     this.wonderLights.push(
-      { l: ylPink,  base: 52, kind: "y2k" },
-      { l: ylBlue,  base: 48, kind: "y2k" },
-      { l: ylFairy, base: 44, kind: "y2k" },
-      { l: ylNeon,  base: 34, kind: "y2k" },
+      { l: ylPink,  base: 36, kind: "y2k" },
+      { l: ylBlue,  base: 34, kind: "y2k" },
+      { l: ylFairy, base: 36, kind: "y2k" },
+      { l: ylNeon,  base: 26, kind: "y2k" },
     );
 
     g.visible = !!(this.pal && this.pal.y2k);
