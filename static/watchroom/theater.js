@@ -651,7 +651,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr229";
+const PBR_TEX_VER = "pbr230";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -3505,14 +3505,17 @@ export class Theater {
       this.matCarpet.normalScale.set(0.85, 0.85);
       this.matCarpet.aoMapIntensity = 0.62;
 
+      // 2000s 파스텔 베이비핑크 실크-린넨 엠보 벽지 (선명한 패브릭 직조 노멀 + 새틴 실크 광택 + 미세 음영 AO!)
       this.matWall.color.setHex(0xffffff);
-      this.matWall.roughness = 0.82;
+      this.matWall.roughness = 0.74;
       this.matWall.metalness = 0.0;
       this.matWall.clearcoat = 0.0;
-      this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 0.28;
-      this.matWall.normalScale.set(0.20, 0.20);
-      this.matWall.aoMapIntensity = 0.0;
+      this.matWall.sheen = 0.48;
+      this.matWall.sheenRoughness = 0.52;
+      if (this.matWall.sheenColor) this.matWall.sheenColor.setHex(0xffeaf6);
+      this.matWall.envMapIntensity = 0.48;
+      this.matWall.normalScale.set(1.28, 1.28);
+      this.matWall.aoMapIntensity = 0.62;
 
       this.matCeil.color.setHex(0xf2dfe8);
       this.matCeil.roughness = 0.88;
@@ -5411,12 +5414,13 @@ export class Theater {
     );
 
     // 1. 좌·우 벽 전체(53.6m × 26.2m)를 단 1장의 비반복 초대형 유광 아크릴 파노라마 벽화로 빈틈없이 마감 (타일 반복·세로 겹침 0%!)
-    const panoNrm = loadPbrTex(W + "wg_pano_normal.webp", { repeat: [1, 1], color: false, aniso });
-    const panoRgh = loadPbrTex(W + "wg_pano_rough.webp",  { repeat: [1, 1], color: false, aniso });
-    const panoAo  = loadPbrTex(W + "wg_pano_ao.webp",     { repeat: [1, 1], color: false, aniso });
+    const panoAniso = Math.min(8, this._gpuMaxAniso || Math.max(4, aniso));
+    const panoNrm = loadPbrTex(W + "wg_pano_normal.webp", { repeat: [1, 1], color: false, aniso: panoAniso });
+    const panoRgh = loadPbrTex(W + "wg_pano_rough.webp",  { repeat: [1, 1], color: false, aniso: panoAniso });
+    const panoAo  = loadPbrTex(W + "wg_pano_ao.webp",     { repeat: [1, 1], color: false, aniso: panoAniso });
 
     const makePanoWallMat = (texFile) => {
-      const tx = loadPbrTex(W + texFile, { repeat: [1, 1], color: true, aniso });
+      const tx = loadPbrTex(W + texFile, { repeat: [1, 1], color: true, aniso: panoAniso });
       tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
       const m = new THREE.MeshPhysicalMaterial({
         map: tx, color: 0x5c524c, emissive: 0xfff8f2, emissiveMap: tx, emissiveIntensity: 0.62,
@@ -5450,7 +5454,7 @@ export class Theater {
     }
 
     // 3. 후면 벽 상단(출입구 위 y=14.6..25.6): 3인 롯데리아 벽지녀 와이드 파노라마 단 1장 (잘림·반복 0%!)
-    const trioTex = loadPbrTex(W + "wg_mural_trio_wide.webp", { repeat: [1, 1], color: true, aniso });
+    const trioTex = loadPbrTex(W + "wg_mural_trio_wide.webp", { repeat: [1, 1], color: true, aniso: panoAniso });
     trioTex.wrapS = trioTex.wrapT = THREE.ClampToEdgeWrapping;
     const trioMat = new THREE.MeshPhysicalMaterial({
       map: trioTex, color: 0x5c524c, emissive: 0xfff8f2, emissiveMap: trioTex, emissiveIntensity: 0.64,
