@@ -650,7 +650,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr233";
+const PBR_TEX_VER = "pbr235";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -1743,6 +1743,7 @@ function batchStaticGroup(rootGroup, excludeList = []) {
     if (uvArr)  merged.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
     merged.computeBoundingSphere();
 
+    merged.computeBoundingSphere();
     const batchMesh = new THREE.Mesh(merged, b.mat);
     batchMesh.castShadow = b.cast;
     batchMesh.receiveShadow = b.recv;
@@ -2440,6 +2441,7 @@ export class Theater {
     this.openAirHideGroup.add(boothGlass);
 
     this._buildSeats();
+    this.scene.traverse((o) => { if (o.isInstancedMesh) o.frustumCulled = false; });
 
     // 영사기 볼류메트릭 빛줄기(광속 콘) 비활성화 — 화면 시야 방해 제거
     this.beam = null;
@@ -5942,16 +5944,16 @@ export class Theater {
       addTileDado(sx, zLast, ROOM.zMax - 0.1, LOUNGE_FLOOR_Y, LOUNGE_FLOOR_Y - 0.14);
     }
 
-    // 3. 좌·우 녹색 틴트 심야 구룡(九龍) 네온 유리창 베이 3연창 + 빈티지 스트라이프 커튼 + 마호가니 기둥
+    // 3. 좌·우 비 오는 심야 구룡(九龍) 모루 유리창 3연창 (단일 불투명 유광 유리 → 계단 이동 시 사라짐 0%, 3베이 비반복 UV!)
     const neonWinTex = loadPbrTex(W + "hk_neon_window.webp", { repeat: [1, 1], color: true, aniso: Math.min(8, this._gpuMaxAniso || 4) });
     neonWinTex.wrapS = neonWinTex.wrapT = THREE.ClampToEdgeWrapping;
-    const neonBackMat = new THREE.MeshBasicMaterial({ map: neonWinTex, color: 0xe6f2ec, transparent: true, opacity: 0.94 });
-    this.wonderFadeMats.push({ m: neonBackMat, base: 0.94, kind: "hk94" });
-
-    const greenGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3a886c, roughness: 0.08, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.06,
-      transparent: true, opacity: 0.24, envMapIntensity: 1.48,
+    const neonBackMat = new THREE.MeshPhysicalMaterial({
+      map: neonWinTex, color: 0x3b4a44,
+      emissive: 0xdff5ea, emissiveMap: neonWinTex, emissiveIntensity: 0.78,
+      roughness: 0.12, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.07, envMapIntensity: 1.45,
+      transparent: false, depthWrite: true,
     });
+    this.wonderFadeMats.push({ m: neonBackMat, base: 1.0, baseEmissive: 0.78, kind: "hk94" });
 
     const bayCenters = [-10.5, 3.0, 16.5];
     const bayW = 9.2;
@@ -5964,14 +5966,18 @@ export class Theater {
         const yMid = (yBot + yTop) / 2;
         const wx = sx * (ROOM.xMax - 0.14);
 
-        // 심야 네온 야경 백드롭 + 전면 에메랄드 반사 유리 레이어
-        const backPl = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.5, bH - 0.4), neonBackMat);
-        backPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-        backPl.position.set(wx - sx * 0.02, yMid, bz);
-        const glassPl = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.4, bH - 0.3), greenGlassMat);
-        glassPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-        glassPl.position.set(wx - sx * 0.12, yMid, bz);
-        g.add(backPl, glassPl);
+        const pGeo = new THREE.PlaneGeometry(bayW - 0.4, bH - 0.3);
+        const uv = pGeo.attributes.uv;
+        const sliceIdx = sx < 0 ? bi : (2 - bi);
+        const u0 = sliceIdx / 3.0, u1 = (sliceIdx + 1) / 3.0;
+        for (let vi = 0; vi < uv.count; vi++) {
+          uv.setX(vi, u0 + uv.getX(vi) * (u1 - u0));
+        }
+        uv.needsUpdate = true;
+        const winPl = new THREE.Mesh(pGeo, neonBackMat);
+        winPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+        winPl.position.set(wx - sx * 0.08, yMid, bz);
+        g.add(winPl);
 
         // 마호가니 외곽 창틀 + 3×2 세로·가로 흑철 창살(멀리언)
         const fTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, bayW + 0.2), mahoganyMat);
@@ -6245,6 +6251,7 @@ export class Theater {
         stepUnderGlows.setMatrixAt(r - 1, m4);
       }
     }
+    nosingTrim.frustumCulled = stepStrips.frustumCulled = stepUnderGlows.frustumCulled = false;
     this.stepGroup.add(nosingTrim, stepStrips, stepUnderGlows);
 
     // 3) 프리미엄 건축용 매립형 루버 통로 유도등 (다크 알루미늄 차광 후드 + 매립 슬림 LED 슬롯 + 카펫 바닥 소프트 스필)
@@ -6311,7 +6318,8 @@ export class Theater {
         dum.updateMatrix();
         spills.setMatrixAt(idx, dum.matrix);
       });
-      this.stepGroup.add(bezels, hoods, lenses, spills);
+      bezels.frustumCulled = hoods.frustumCulled = lenses.frustumCulled = spills.frustumCulled = false;
+    this.stepGroup.add(bezels, hoods, lenses, spills);
     }
 
     // 4) 스피어 시네마 전용: 급경사 통로 강화유리 안전 난간 + 알루미늄 핸드레일
@@ -6948,6 +6956,7 @@ export class Theater {
       map: floorAoTex, transparent: true, opacity: 0.88, depthWrite: false, fog: true,
     });
     this.seatFloorAO = new THREE.InstancedMesh(floorAoGeo, floorAoMat, THEATER_SEAT_COUNT);
+    [this.seatCushion, this.seatBack, this.seatHead, this.seatBase, this.seatArms, this.seatCups, this.seatFloorAO].forEach((im) => { if (im) im.frustumCulled = false; });
     [this.seatCushion, this.seatBack, this.seatHead].forEach((im) => {
       im.castShadow = true;
       im.receiveShadow = true;
