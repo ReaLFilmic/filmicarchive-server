@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=189";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=190";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=160";
 import { Net } from "/watchroom/net.js";
@@ -2176,8 +2176,38 @@ async function refreshMicList() {
   });
   sel.value = cur;
 }
+function syncGfxUi() {
+  if (!theater) return;
+  const g = theater.getGraphicsOptions();
+  if ($("setQ")) $("setQ").value = g.preset || theater.quality || "high";
+  if ($("gfxRes")) $("gfxRes").value = String(g.resScale || "auto");
+  if ($("gfxShadow")) $("gfxShadow").value = String(g.shadows || "medium");
+  if ($("gfxAniso")) $("gfxAniso").value = String(g.aniso || 4);
+  if ($("gfxLight")) $("gfxLight").value = String(g.lighting || "full");
+  if ($("gfxBounce")) $("gfxBounce").value = g.dynBounce ? "1" : "0";
+  if ($("gfxIbl")) $("gfxIbl").value = String(g.ibl || "high");
+  if ($("gfxFx")) $("gfxFx").value = String(g.fx || "high");
+  if ($("gfxFpsCap")) $("gfxFpsCap").value = String(g.fpsCap || 0);
+  if ($("gfxShowFps")) $("gfxShowFps").checked = !!g.showFps;
+  if ($("fpsBadge")) $("fpsBadge").hidden = !g.showFps;
+  if ($("gfxSummary")) {
+    const rLbl = g.resScale === "auto" ? "자동 해상도" : (g.resScale + "×");
+    const sLbl = { off: "그림자 끄기", low: "그림자 낮음", medium: "그림자 보통", high: "그림자 높음" }[g.shadows] || "그림자 보통";
+    const fLbl = g.fpsCap ? (g.fpsCap + " FPS") : "무제한 FPS";
+    $("gfxSummary").textContent = `${rLbl} · ${sLbl} · ${fLbl}`;
+  }
+}
+function saveGfxStore() {
+  if (!theater) return;
+  const isMob = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+    window.innerWidth <= 820;
+  const g = theater.getGraphicsOptions();
+  store.set(isMob ? "wr_q_mob" : "wr_q", g.preset || theater.quality);
+  try { localStorage.setItem(isMob ? "wr_gfx_mob_v2" : "wr_gfx_v2", JSON.stringify(g)); } catch (e) {}
+}
 function openSettings() {
-  $("setQ").value = theater ? theater.quality : "high";
+  syncGfxUi();
   paintStyleGrid();
   refreshMicList();
   $("setDlg").showModal();
@@ -2997,11 +3027,46 @@ setInterval(() => {
   if ($("audioDlg") && $("audioDlg").open && !spTestRunning) renderSpeakerSvg();
 }, 220);
 $("setQ").onchange = (e) => {
+  const v = e.target.value;
+  if (!theater) return;
+  if (GFX_PRESETS[v]) {
+    theater.setQuality(v);
+    syncGfxUi();
+    saveGfxStore();
+  } else {
+    if ($("gfxAdv")) $("gfxAdv").open = true;
+  }
+};
+function applyGfxFromControls() {
+  if (!theater) return;
+  theater.setGraphicsOptions({
+    resScale:  $("gfxRes") ? $("gfxRes").value : "auto",
+    shadows:   $("gfxShadow") ? $("gfxShadow").value : "medium",
+    aniso:     $("gfxAniso") ? Number($("gfxAniso").value) : 4,
+    lighting:  $("gfxLight") ? $("gfxLight").value : "full",
+    dynBounce: $("gfxBounce") ? $("gfxBounce").value === "1" : true,
+    ibl:       $("gfxIbl") ? $("gfxIbl").value : "high",
+    fx:        $("gfxFx") ? $("gfxFx").value : "high",
+    fpsCap:    $("gfxFpsCap") ? Number($("gfxFpsCap").value) : 0,
+    showFps:   $("gfxShowFps") ? !!$("gfxShowFps").checked : false,
+  });
+  syncGfxUi();
+  saveGfxStore();
+}
+["gfxRes", "gfxShadow", "gfxAniso", "gfxLight", "gfxBounce", "gfxIbl", "gfxFx", "gfxFpsCap", "gfxShowFps"].forEach((id) => {
+  const el = $(id);
+  if (el) el.onchange = applyGfxFromControls;
+});
+if ($("gfxResetBtn")) $("gfxResetBtn").onclick = () => {
+  if (!theater) return;
   const isMob = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
     window.innerWidth <= 820;
-  store.set(isMob ? "wr_q_mob" : "wr_q", e.target.value);
-  theater && theater.setQuality(e.target.value);
+  theater.setQuality(isMob ? "low" : "high");
+  theater.setGraphicsOptions({ showFps: false }, isMob ? "low" : "high");
+  syncGfxUi();
+  saveGfxStore();
+  toast("그래픽을 기기 권장값으로 복원했어요");
 };
 $("setTags").onchange = (e) => { store.set("wr_tags", e.target.value); if (theater) theater.showTags(e.target.value === "1"); };
 $("btnInvite").onclick = async () => {
@@ -3659,10 +3724,22 @@ async function boot() {
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
     window.innerWidth <= 820;
   const qKey = isMobRoom ? "wr_q_mob" : "wr_q";
-  const q = store.get(qKey, null);
-  if (q) theater.setQuality(q);
-  else if (isMobRoom) theater.setQuality("low");
-  if ($("setQ")) $("setQ").value = theater.quality;
+  const gfxKey = isMobRoom ? "wr_gfx_mob_v2" : "wr_gfx_v2";
+  let savedGfx = null;
+  try { savedGfx = JSON.parse(localStorage.getItem(gfxKey) || "null"); } catch (e) {}
+  if (savedGfx && typeof savedGfx === "object") {
+    theater.setGraphicsOptions(savedGfx, savedGfx.preset && GFX_PRESETS[savedGfx.preset] ? savedGfx.preset : null);
+  } else {
+    const q = store.get(qKey, null);
+    if (q && GFX_PRESETS[q]) theater.setQuality(q);
+    else if (isMobRoom) theater.setQuality("low");
+  }
+  theater.on("fps", (st) => {
+    const b = $("fpsBadge");
+    if (!b || b.hidden) return;
+    b.textContent = `${st.fps} FPS · ${st.ms}ms · ${st.calls} draws`;
+  });
+  syncGfxUi();
   S.theme = info.theme || "classic";
   idle("상영 대기 중", "영상을 선택하면 상영이 시작됩니다");
   theater.setMe(0, 26.6, 0);

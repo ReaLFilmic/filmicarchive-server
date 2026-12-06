@@ -819,6 +819,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .mhome{display:block;padding:18px 0 12px;background:var(--m-bg);min-height:86dvh;overflow-x:clip}
     .mhome[hidden]{display:none !important}
     .msect{margin:0 0 28px}
+    .msect:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:1px 280px}
     .msect-hd{
       display:flex;align-items:center;justify-content:space-between;
       padding:0 16px 12px;gap:8px;
@@ -1446,6 +1447,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .mhome[hidden]{display:none !important}
 
     .msect{margin:0 0 38px}
+    .msect:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:1px 365px}
     .msect-hd{
       display:flex;align-items:center;justify-content:space-between;
       padding:0 0 14px;gap:12px;
@@ -30059,13 +30061,13 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
-  var HOME_BASE_SS_KEY = "wr_home_base_v2";
+  var HOME_BASE_LS_KEY = "wr_home_base_ls_v3";
   var HOME_EXP_LS_KEY = "wr_home_exp_v4";
-  try { sessionStorage.removeItem("wr_home_base_v1"); localStorage.removeItem("wr_home_exp_v1"); localStorage.removeItem("wr_home_exp_v2"); localStorage.removeItem("wr_home_exp_v3"); } catch (e) {}
+  try { sessionStorage.removeItem("wr_home_base_v1"); sessionStorage.removeItem("wr_home_base_v2"); localStorage.removeItem("wr_home_exp_v1"); localStorage.removeItem("wr_home_exp_v2"); localStorage.removeItem("wr_home_exp_v3"); } catch (e) {}
   var _hbInit = (function () {
     try {
-      var o = JSON.parse(sessionStorage.getItem(HOME_BASE_SS_KEY) || "null");
-      if (o && o._ts && (Date.now() - o._ts < 30 * 60 * 1000)) return o;
+      var o = JSON.parse(localStorage.getItem(HOME_BASE_LS_KEY) || "null");
+      if (o && o._ts && (Date.now() - o._ts < 6 * 3600 * 1000)) return o;
     } catch (e) {}
     return {};
   })();
@@ -30074,7 +30076,7 @@ function film(id) { return FILM_BY_ID[id]; }
       mPredCache = null, mNowPlayingCache = _hbInit.now || null;
   function saveHomeBaseCache() {
     try {
-      sessionStorage.setItem(HOME_BASE_SS_KEY, JSON.stringify({
+      localStorage.setItem(HOME_BASE_LS_KEY, JSON.stringify({
         _ts: Date.now(),
         most: mMostRatedCache && mMostRatedCache.length ? mMostRatedCache : null,
         trending: mTrendingCache && mTrendingCache.length ? mTrendingCache : null,
@@ -31995,8 +31997,9 @@ function film(id) { return FILM_BY_ID[id]; }
     }
   };
 
-  function mCardHtml(item, idx, rowId) {
-    var lazyAttr = rowId === "__sect__" ? ' loading="lazy"' : '';
+  function mCardHtml(item, idx, rowId, rowRank) {
+    var isHeroCard = (rowId !== "__sect__" && typeof rowRank === "number" && rowRank < 2 && idx < 6);
+    var lazyAttr = isHeroCard ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
     var img = item.poster
       ? '<img src="' + mEsc(item.poster) + '" alt="' + mEsc(item.title) + '"' + lazyAttr + ' decoding="async" referrerpolicy="no-referrer" onerror="window.__mImgErr(this)">'
       : '<div class="mpost-ph"><b>' + mEsc(item.title) + '</b>' +
@@ -32121,12 +32124,26 @@ function film(id) { return FILM_BY_ID[id]; }
                       !(mTopRatedCache && mTopRatedCache.length);
     if (needPopular && !mHomeLoading && typeof APP.popular === "function") {
       mHomeLoading = true;
-      Promise.all([
-        (mMostRatedCache && mMostRatedCache.length) ? Promise.resolve(mMostRatedCache) : APP.popular(1, { sort: "vote_count.desc", minVotes: 500, minAvg: 7.3, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
-        (mTrendingCache && mTrendingCache.length) ? Promise.resolve(mTrendingCache) : APP.popular(1, { sort: "popularity.desc", minVotes: 250, minAvg: 6.9, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
-        (mKoCache && mKoCache.length) ? Promise.resolve(mKoCache) : APP.popular(1, { lang: "ko", minVotes: 150, minAvg: 7.0, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
-        (mTopRatedCache && mTopRatedCache.length) ? Promise.resolve(mTopRatedCache) : APP.popular(1, { sort: "vote_average.desc", minVotes: 1500, minAvg: 7.5, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; })
-      ]).then(function (res) {
+      var baseProm = (location.protocol === "http:" || location.protocol === "https:")
+        ? fetch("/api/home/base-bundle", { credentials: "same-origin" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (b) {
+              if (b && b.ok && ((b.most && b.most.length) || (b.trending && b.trending.length))) {
+                return [b.most || null, b.trending || null, b.ko || null, b.top || null];
+              }
+              return null;
+            })
+            .catch(function () { return null; })
+        : Promise.resolve(null);
+      baseProm.then(function (bundled) {
+        if (bundled) return bundled;
+        return Promise.all([
+          (mMostRatedCache && mMostRatedCache.length) ? Promise.resolve(mMostRatedCache) : APP.popular(1, { sort: "vote_count.desc", minVotes: 500, minAvg: 7.3, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
+          (mTrendingCache && mTrendingCache.length) ? Promise.resolve(mTrendingCache) : APP.popular(1, { sort: "popularity.desc", minVotes: 250, minAvg: 6.9, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
+          (mKoCache && mKoCache.length) ? Promise.resolve(mKoCache) : APP.popular(1, { lang: "ko", minVotes: 150, minAvg: 7.0, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
+          (mTopRatedCache && mTopRatedCache.length) ? Promise.resolve(mTopRatedCache) : APP.popular(1, { sort: "vote_average.desc", minVotes: 1500, minAvg: 7.5, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; })
+        ]);
+      }).then(function (res) {
         if (res[0] && res[0].length) mMostRatedCache = res[0];
         if (res[1] && res[1].length) mTrendingCache = res[1];
         if (res[2] && res[2].length) mKoCache = res[2];
@@ -32610,7 +32627,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (shufBtn) shufBtn.classList.toggle("spinning", !!mHomeShuffling);
     }
 
-    function buildSecInner(sec) {
+    function buildSecInner(sec, rowRank) {
       if (sec.loading && !sec.items.length) {
         var skels = '';
         for (var si = 0; si < 7; si++) {
@@ -32634,7 +32651,7 @@ function film(id) { return FILM_BY_ID[id]; }
         '</div>' + wxSubHtml +
         '<div class="mrail-wrap">' +
           '<button type="button" class="mrail-nav prev is-edge" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.25 6.25L8.5 12l5.75 5.75"/></svg></button>' +
-          '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id); }).join("") + '</div>' +
+          '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id, rowRank); }).join("") + '</div>' +
           '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.75 6.25L15.5 12l-5.75 5.75"/></svg></button>' +
         '</div>';
     }
@@ -32675,11 +32692,11 @@ function film(id) { return FILM_BY_ID[id]; }
           node = document.createElement("div");
           node.className = "msect";
           node.setAttribute("data-sec-id", sec.id);
-          node.innerHTML = buildSecInner(sec);
+          node.innerHTML = buildSecInner(sec, idxPos);
         } else if (_mhomeSecSigs[sec.id] !== sig) {
           var prevRail = node.querySelector(".mrail");
           var prevScroll = prevRail ? prevRail.scrollLeft : 0;
-          node.innerHTML = buildSecInner(sec);
+          node.innerHTML = buildSecInner(sec, idxPos);
           if (prevScroll > 0) {
             var newRail = node.querySelector(".mrail");
             if (newRail) newRail.scrollLeft = prevScroll;

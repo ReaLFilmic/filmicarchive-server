@@ -726,6 +726,93 @@ def home_weather_rec():
             _WEATHER_CACHE[city_key] = (now + (900.0 if live_ok else 180.0), payload)
     return jsonify(payload)
 
+# ── 홈 큐레이션 1-요청 베이스 번들 (4개 기본 레일 병렬 통합 + 20분 서버 RAM 캐시 + 부팅 프리워밍) ──
+_HOME_BASE_CACHE = (0.0, None)   # (expires_at, payload_dict)
+_HOME_BASE_LOCK = _threading.Lock()
+
+
+def _slim_tmdb_list(raw_results):
+    out = []
+    for m in (raw_results or []):
+        if not isinstance(m, dict) or not m.get("id") or not m.get("poster_path"):
+            continue
+        out.append({
+            "id": int(m["id"]),
+            "title": str(m.get("title") or m.get("original_title") or ""),
+            "original_title": str(m.get("original_title") or ""),
+            "release_date": str(m.get("release_date") or ""),
+            "poster_path": str(m["poster_path"]),
+            "vote_average": float(m.get("vote_average") or 0),
+            "vote_count": int(m.get("vote_count") or 0),
+            "genre_ids": (m.get("genre_ids") or [])[:6],
+            "overview": str(m.get("overview") or "")[:320],
+        })
+    return out
+
+
+def _build_home_base_bundle(force=False):
+    global _HOME_BASE_CACHE
+    now = _time.monotonic()
+    if not force:
+        with _HOME_BASE_LOCK:
+            exp, cached = _HOME_BASE_CACHE
+            if cached is not None and exp > now:
+                return cached
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return {"ok": False, "most": [], "trending": [], "ko": [], "top": []}
+
+    specs = {
+        "most":     {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_count.desc", "vote_count.gte": "500", "vote_average.gte": "7.3", "with_runtime.gte": "75", "without_genres": "10770,99"},
+        "trending": {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "popularity.desc", "vote_count.gte": "250", "vote_average.gte": "6.9", "with_runtime.gte": "75", "without_genres": "10770,99"},
+        "ko":       {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_count.desc", "with_original_language": "ko", "vote_count.gte": "150", "vote_average.gte": "7.0", "with_runtime.gte": "75", "without_genres": "10770,99"},
+        "top":      {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_average.desc", "vote_count.gte": "1500", "vote_average.gte": "7.5", "with_runtime.gte": "75", "without_genres": "10770,99"},
+    }
+    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", p, key, 3.6) for k, p in specs.items()}
+    res = {"ok": True}
+    got_any = False
+    for k, fut in futs.items():
+        try:
+            d = fut.result(timeout=4.2)
+            lst = _slim_tmdb_list(d.get("results") if isinstance(d, dict) else [])
+        except Exception:
+            lst = []
+        res[k] = lst
+        if lst:
+            got_any = True
+    if got_any:
+        with _HOME_BASE_LOCK:
+            _HOME_BASE_CACHE = (_time.monotonic() + 1200.0, res)
+    return res
+
+
+@app.route("/api/home/base-bundle", methods=["GET"])
+def home_base_bundle():
+    data = _build_home_base_bundle(force=False)
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+def _boot_prewarm_home_worker():
+    """서버 기동 직후 홈 베이스 4개 레일 + 서울 날씨 추천을 백그라운드 예열해 첫 방문자 0ms RAM 히트 보장."""
+    _time.sleep(1.5)
+    try:
+        _build_home_base_bundle(force=False)
+    except Exception:
+        pass
+    try:
+        with app.test_request_context("/api/home/weather-rec?city=seoul"):
+            home_weather_rec()
+    except Exception:
+        pass
+
+
+if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
+    _threading.Thread(target=_boot_prewarm_home_worker, daemon=True, name="home-prewarm").start()
+
+
 
 
 

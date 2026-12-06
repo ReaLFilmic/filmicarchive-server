@@ -1348,6 +1348,14 @@ class Avatar {
 }
 
 /* ──────────────────────────── 1,200석 극장 + IMAX GT + 카페 라운지 ──────────────────────────── */
+export const GFX_PRESETS = {
+  ultra:  { label: "최고화질",       resScale: "auto", shadows: "high",   aniso: 8, lighting: "full", dynBounce: true,  ibl: "high",   fx: "high", fpsCap: 0  },
+  high:   { label: "고화질",         resScale: "auto", shadows: "medium", aniso: 4, lighting: "full", dynBounce: true,  ibl: "high",   fx: "high", fpsCap: 0  },
+  medium: { label: "균형 (추천)",    resScale: "1.25", shadows: "low",    aniso: 4, lighting: "std",  dynBounce: true,  ibl: "medium", fx: "low",  fpsCap: 60 },
+  low:    { label: "가볍게 (모바일)", resScale: "1.0",  shadows: "off",    aniso: 2, lighting: "min",  dynBounce: false, ibl: "off",    fx: "low",  fpsCap: 60 },
+  potato: { label: "초경량 (절전)",  resScale: "0.75", shadows: "off",    aniso: 1, lighting: "min",  dynBounce: false, ibl: "off",    fx: "off",  fpsCap: 30 },
+};
+
 export class Theater {
   constructor(o) {
     this.o = o;
@@ -1378,6 +1386,11 @@ export class Theater {
     this.dim = 0;
     this.dimTarget = 0;
     this.quality = "high";
+    this.gfx = { ...GFX_PRESETS.high, showFps: false };
+    this._fpsFrames = 0;
+    this._fpsLastAt = 0;
+    this._fpsRenderMsAcc = 0;
+    this._lastFrameTs = 0;
     this.tagsOn = store0("wr_tags") !== "0";
 
     const mobile = matchMedia("(pointer: coarse)").matches;
@@ -1390,7 +1403,8 @@ export class Theater {
     r.shadowMap.autoUpdate = false; // 정적 극장 그림자 1회 베이크(매 프레임 섀도우 패스 0ms!)
     r.shadowMap.needsUpdate = true;
     this.renderer = r;
-    this.maxAniso = Math.min(4, r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4);
+    this._gpuMaxAniso = r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4;
+    this.maxAniso = Math.min(4, this._gpuMaxAniso);
 
     this.cssRenderer = new CSS3DRenderer({ element: o.cssHost });
     this.scene = new THREE.Scene();
@@ -1410,7 +1424,7 @@ export class Theater {
     this.ndc = new THREE.Vector2();
 
     this.envRT = buildCinemaEnvMap(r, this.pal);
-    if (this.envRT) this.scene.environment = this.envRT.texture;
+    if (this.envRT) this.scene.environment = (this.gfx && this.gfx.ibl === "off") ? null : this.envRT.texture;
     this.glowSpriteTex = makeGlowSpriteTex();
     this.sconceWashTex = makeSconceWashTex();
     this.beamTex = makeBeamTex();
@@ -1849,9 +1863,11 @@ export class Theater {
     }
     this._buildSpeakers3D();
     this._updateSideWallFixtures();
-    this._buildChanelArchitecture();
-    this._buildOperaPalace();
-    this._buildSphereArchitecture();
+    this.chanelGroup = null;
+    this.operaGroup = null;
+    this.sphereGroup = null;
+    this.sphereScreen = null;
+    this._ensureThemeArch(pal);
 
     // 스크린 어셈블리 (16:9 ↔ 1.43:1 IMAX GT 실시간 전환 가능하도록 단위 기하 + 스케일 구성)
     this.hole = new THREE.Mesh(
@@ -2915,6 +2931,21 @@ export class Theater {
   }
 
   /** 샤넬 프라이빗 VIP 시네마 전용 3D 건축 (겹침 0% 정렬 · 별빛 천장 26.2m · 네이비 벨벳 패널 · 웜 우드 기둥 · 교체 가능 포스터 4점) */
+  _ensureThemeArch(pal) {
+    if (!pal) return;
+    if (pal.chanel && !this.chanelGroup) {
+      this._buildChanelArchitecture();
+    } else if (pal.opera && !this.operaGroup) {
+      this._buildOperaPalace();
+    } else if (pal.sphere && !this.sphereGroup) {
+      this._buildSphereArchitecture();
+      if (this.sphereScreen && this.vtex) {
+        this.sphereScreen.material.map = this.vtex;
+        this.sphereScreen.material.needsUpdate = true;
+      }
+    }
+  }
+
   _buildChanelArchitecture() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
@@ -4618,6 +4649,7 @@ export class Theater {
     this.themeKey = key;
     this.pal = THEMES[key];
     const pal = this.pal;
+    this._ensureThemeArch(pal);
 
     const oldTex = this.tex;
     const tex = buildThemeTextures(pal, this.maxAniso, key);
@@ -4706,7 +4738,7 @@ export class Theater {
     }
     const oldEnv = this.envRT;
     this.envRT = buildCinemaEnvMap(this.renderer, pal);
-    if (this.envRT) this.scene.environment = this.envRT.texture;
+    if (this.envRT) this.scene.environment = (this.gfx && this.gfx.ibl === "off") ? null : this.envRT.texture;
     if (oldEnv) oldEnv.dispose();
 
     this.matAccentMetal.color.setHex(pal.accent);
@@ -5041,23 +5073,134 @@ export class Theater {
   }
 
   setQuality(q) {
-    const mode = (q === "low" || q === "medium" || q === "high") ? q : "high";
+    const mode = GFX_PRESETS[q] ? q : "high";
     this.quality = mode;
+    const preset = GFX_PRESETS[mode];
+    this.setGraphicsOptions({
+      ...preset,
+      showFps: !!(this.gfx && this.gfx.showFps),
+    }, mode);
+  }
+
+  getGraphicsOptions() {
+    return { ...(this.gfx || GFX_PRESETS.high), preset: this.quality };
+  }
+
+  _applySceneAnisotropy(val) {
+    const target = Math.max(1, Math.min(this._gpuMaxAniso || 4, Number(val) || 4));
+    this.maxAniso = target;
+    const seen = new Set();
+    const bump = (t) => {
+      if (!t || seen.has(t)) return;
+      seen.add(t);
+      if (t.anisotropy !== target) {
+        t.anisotropy = target;
+        t.needsUpdate = true;
+      }
+    };
+    this.scene.traverse((obj) => {
+      const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+      for (const m of mats) {
+        if (!m) continue;
+        bump(m.map); bump(m.normalMap); bump(m.roughnessMap); bump(m.aoMap); bump(m.emissiveMap);
+      }
+    });
+  }
+
+  setGraphicsOptions(opts = {}, explicitPreset = null) {
+    const prev = this.gfx || { ...GFX_PRESETS.high, showFps: false };
+    const next = {
+      resScale: opts.resScale != null ? String(opts.resScale) : prev.resScale,
+      shadows:  opts.shadows  != null ? String(opts.shadows)  : prev.shadows,
+      aniso:    opts.aniso    != null ? Number(opts.aniso)    : prev.aniso,
+      lighting: opts.lighting != null ? String(opts.lighting) : prev.lighting,
+      dynBounce: opts.dynBounce != null ? !!opts.dynBounce : prev.dynBounce,
+      ibl:      opts.ibl      != null ? String(opts.ibl)      : prev.ibl,
+      fx:       opts.fx       != null ? String(opts.fx)       : prev.fx,
+      fpsCap:   opts.fpsCap   != null ? Number(opts.fpsCap)   : prev.fpsCap,
+      showFps:  opts.showFps  != null ? !!opts.showFps        : prev.showFps,
+    };
+    this.gfx = next;
+
+    // 프리셋 일치 여부 자동 판별 (사용자 지정 감지)
+    if (explicitPreset && GFX_PRESETS[explicitPreset]) {
+      this.quality = explicitPreset;
+    } else {
+      let matched = "custom";
+      for (const [pk, pv] of Object.entries(GFX_PRESETS)) {
+        if (pv.resScale === next.resScale && pv.shadows === next.shadows &&
+            pv.aniso === next.aniso && pv.lighting === next.lighting &&
+            pv.dynBounce === next.dynBounce && pv.ibl === next.ibl &&
+            pv.fx === next.fx && pv.fpsCap === next.fpsCap) {
+          matched = pk;
+          break;
+        }
+      }
+      this.quality = matched;
+    }
+
+    // 1) 해상도 스케일 (DPR)
     const dpr = window.devicePixelRatio || 1;
     let targetDpr;
-    if (mode === "high") {
-      targetDpr = Math.min(dpr, this._is4kMode ? 2.0 : 1.5);
-    } else if (mode === "medium") {
-      targetDpr = Math.min(dpr, this._is4kMode ? 1.5 : 1.25);
+    if (next.resScale === "auto") {
+      if (this.quality === "ultra") targetDpr = Math.min(dpr, 2.0);
+      else if (this.quality === "high") targetDpr = Math.min(dpr, this._is4kMode ? 2.0 : 1.5);
+      else if (this.quality === "medium") targetDpr = Math.min(dpr, this._is4kMode ? 1.5 : 1.25);
+      else targetDpr = this._is4kMode ? Math.min(dpr, 1.25) : 1.0;
     } else {
-      targetDpr = this._is4kMode ? Math.min(dpr, 1.25) : 1.0;
+      const num = parseFloat(next.resScale);
+      targetDpr = Math.max(0.5, Math.min(2.0, isFinite(num) ? num : 1.0));
     }
     this.renderer.setPixelRatio(targetDpr);
-    const shadowsOn = mode !== "low";
+
+    // 2) 그림자 품질 (off / low=512 / medium=1024 / high=2048)
+    const shMapSz = next.shadows === "high" ? 2048 : (next.shadows === "medium" ? 1024 : (next.shadows === "low" ? 512 : 0));
+    const shadowsOn = shMapSz > 0;
     this.renderer.shadowMap.enabled = shadowsOn;
-    if (this.dirLight) this.dirLight.castShadow = shadowsOn;
-    const sconceLightsOn = mode === "high";
+    if (this.dirLight) {
+      this.dirLight.castShadow = shadowsOn;
+      if (shadowsOn && (this.dirLight.shadow.mapSize.width !== shMapSz || this.dirLight.shadow.mapSize.height !== shMapSz)) {
+        if (this.dirLight.shadow.map) {
+          this.dirLight.shadow.map.dispose();
+          this.dirLight.shadow.map = null;
+        }
+        this.dirLight.shadow.mapSize.set(shMapSz, shMapSz);
+      }
+    }
+
+    // 3) 텍스처 이방성 필터 (Anisotropy)
+    if (next.aniso !== prev.aniso || explicitPreset) {
+      this._applySceneAnisotropy(next.aniso);
+    }
+
+    // 4) 조명 품질 (min / std / full)
+    const sconceLightsOn = next.lighting === "full";
+    const bounceSideOn = next.lighting !== "min";
+    const houseOn = next.lighting !== "min";
     this.sconceLights.forEach((l) => { l.visible = sconceLightsOn; });
+    if (this.glowL) this.glowL.visible = bounceSideOn;
+    if (this.glowR) this.glowR.visible = bounceSideOn;
+    if (this.houseLights) this.houseLights.forEach((l) => { l.visible = houseOn; });
+
+    // 5) 환경 반사 (IBL)
+    if (next.ibl === "off") {
+      this.scene.environment = null;
+    } else if (this.envRT) {
+      this.scene.environment = this.envRT.texture;
+    }
+
+    // 6) 대기 · 광원 효과 (안개 · 워시 · 헤일로)
+    if (this.scene.fog) {
+      const lp = this.lightProf || LIGHTING_PROFILES.classic;
+      this.scene.fog.density = next.fx === "off" ? 0 : (next.fx === "low" ? lp.fogDensity * 0.55 : lp.fogDensity);
+    }
+    if (this.sconceHalos) {
+      const showHalos = next.fx === "high";
+      this.sconceHalos.forEach((h) => { h.visible = showHalos; });
+    }
+
+    this._forceDimSync = true;
+    this._applyDim(0.016);
     this._bakeShadows();
     this.resize();
   }
@@ -5269,7 +5412,8 @@ export class Theater {
     }
     const now = performance.now();
     const v = this.vel;
-    const canSample = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && !v.paused && this._sampCtx);
+    const dynOn = !(this.gfx && this.gfx.dynBounce === false);
+    const canSample = !!(dynOn && v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && !v.paused && this._sampCtx);
 
     const sampInterval = (v && v.videoWidth >= 2560) ? 240 : 70;
     if (this.dim < 0.985 && now - this._sampLast > sampInterval) {
@@ -5390,7 +5534,8 @@ export class Theater {
     this.hemi.intensity = lp.hemiOn * theaterOn;
     this.dirLight.intensity = lp.keyOn * darkOn;
     if (typeof this.scene.environmentIntensity === "number") {
-      this.scene.environmentIntensity = theaterOn;
+      const iblMult = (this.gfx && this.gfx.ibl === "off") ? 0 : ((this.gfx && this.gfx.ibl === "medium") ? 0.52 : 1.0);
+      this.scene.environmentIntensity = theaterOn * iblMult;
     }
     if (this.scene.fog) {
       this.scene.fog.color.setHex(lp.fogColor).multiplyScalar(theaterOn);
@@ -5416,25 +5561,27 @@ export class Theater {
     if (this.loungeLights) {
       this.loungeLights.forEach((ll) => { ll.l.intensity = inLounge ? ll.base : ll.base * darkOn; });
     }
+    const fxMode = (this.gfx && this.gfx.fx) || "high";
+    const fxMult = fxMode === "off" ? 0 : (fxMode === "low" ? 0.48 : 1.0);
     if (this.sconceWashMat) {
-      this.sconceWashMat.opacity = lp.washOn * 0.78 * darkOn;
-      this.sconceWashMat.visible = darkOn > 0.005;
+      this.sconceWashMat.opacity = lp.washOn * 0.78 * darkOn * fxMult;
+      this.sconceWashMat.visible = fxMult > 0 && darkOn > 0.005;
     }
     if (this.stepSpillMat) {
-      this.stepSpillMat.opacity = 0.42 * darkOn;
-      this.stepSpillMat.visible = darkOn > 0.005;
+      this.stepSpillMat.opacity = 0.42 * darkOn * fxMult;
+      this.stepSpillMat.visible = fxMult > 0 && darkOn > 0.005;
     }
     if (this.stepUnderGlowMat) {
-      this.stepUnderGlowMat.opacity = 0.28 * darkOn;
-      this.stepUnderGlowMat.visible = darkOn > 0.005;
+      this.stepUnderGlowMat.opacity = 0.28 * darkOn * fxMult;
+      this.stepUnderGlowMat.visible = fxMult > 0 && darkOn > 0.005;
     }
     if (this.sconceHaloMat) {
-      this.sconceHaloMat.opacity = 0.24 * darkOn;
-      this.sconceHaloMat.visible = darkOn > 0.005;
+      this.sconceHaloMat.opacity = 0.24 * darkOn * (fxMode === "high" ? 1 : 0);
+      this.sconceHaloMat.visible = fxMode === "high" && darkOn > 0.005;
     }
     if (this.dotMat) {
-      this.dotMat.opacity = 0.85 * darkOn;
-      this.dotMat.visible = darkOn > 0.005;
+      this.dotMat.opacity = 0.85 * darkOn * (fxMode === "off" ? 0 : 1);
+      this.dotMat.visible = fxMode !== "off" && darkOn > 0.005;
     }
     if (this.boothGlassMat) {
       this.boothGlassMat.opacity = 0.22 * darkOn;
@@ -5852,12 +5999,21 @@ export class Theater {
     if (this.running) return;
     this.running = true;
     let last = performance.now();
+    this._fpsLastAt = last;
+    this._fpsFrames = 0;
+    this._fpsRenderMsAcc = 0;
     const loop = (now) => {
       if (!this.running) return;
       requestAnimationFrame(loop);
       if (document.hidden) { last = now; return; }
+      const cap = (this.gfx && this.gfx.fpsCap) ? Number(this.gfx.fpsCap) : 0;
+      if (cap > 0) {
+        const minGap = (1000 / cap) - 1.2;
+        if (now - last < minGap) return;
+      }
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      const t0 = (this.gfx && this.gfx.showFps) ? performance.now() : 0;
       this.update(dt);
       this._fitVideoScreen();
       if (this.loungeGroup && !this._darkCulled) {
@@ -5867,6 +6023,20 @@ export class Theater {
       this.renderer.render(this.scene, this.camera);
       if (this.cssObj && this.cssObj.visible) {
         this.cssRenderer.render(this.cssScene, this.camera);
+      }
+      if (this.gfx && this.gfx.showFps) {
+        this._fpsFrames++;
+        this._fpsRenderMsAcc += (performance.now() - t0);
+        const span = now - this._fpsLastAt;
+        if (span >= 500) {
+          const fps = Math.round((this._fpsFrames * 1000) / span);
+          const avgMs = +(this._fpsRenderMsAcc / Math.max(1, this._fpsFrames)).toFixed(1);
+          const info = this.renderer.info && this.renderer.info.render;
+          this.emit("fps", { fps, ms: avgMs, calls: info ? info.calls : 0, dpr: +this.renderer.getPixelRatio().toFixed(2) });
+          this._fpsFrames = 0;
+          this._fpsRenderMsAcc = 0;
+          this._fpsLastAt = now;
+        }
       }
     };
     requestAnimationFrame(loop);
