@@ -7,7 +7,6 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <meta name="theme-color" content="#000000">
-<script>(function(){try{var L={light:1,ghibli:1,wesanderson:1};var C={dark:"#000000",light:"#f5f5f7",starwars:"#05070d",harrypotter:"#0f0b0a",disney:"#081124",marvel:"#0d0b0f",ghibli:"#f4efe4",wesanderson:"#f9ece6",a24:"#0a0a09"};var t=localStorage.getItem("fa-theme")||"";if(!C[t]){var m=localStorage.getItem("mode");t=(m==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",L[t]?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
 
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
@@ -2501,304 +2500,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .topbar .topright .pill.solid{font-size:13.5px !important;padding:4px 0 6px !important}
   }
 
-
-  /* ══════════════════════════════════════════════════════════════════════════
-     시네마 테마 선택기 (Apple Vibrancy Popover · PC & Mobile)
-     ══════════════════════════════════════════════════════════════════════════ */
-  .theme-wrap{position:relative;display:inline-flex;align-items:center}
-  .theme-btn{display:inline-flex !important;align-items:center;gap:6px}
-  .theme-dot{
-    width:9px;height:9px;border-radius:50%;flex:none;
-    background:var(--th-dot, #FFFFFF);
-    box-shadow:0 0 0 1px rgba(128,128,140,.35);
-    transition:background .2s ease,box-shadow .2s ease;
-  }
-  .mtop-theme{
-    flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--m-line);
-    background:var(--m-surf);color:var(--m-ink);
-    display:grid;place-items:center;cursor:pointer;padding:0;
-  }
-  .mtop-theme .theme-dot{width:13px;height:13px;box-shadow:0 0 0 1.5px var(--m-line), inset 0 0 0 1px rgba(255,255,255,.22)}
-
-  .theme-pop{
-    position:fixed;z-index:1350;width:316px;padding:12px;border-radius:18px;
-    background:rgba(20,20,24,.84);color:#F5F5F7;
-    -webkit-backdrop-filter:blur(26px) saturate(185%);backdrop-filter:blur(26px) saturate(185%);
-    border:1px solid rgba(255,255,255,.14);
-    box-shadow:0 22px 60px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.10);
-    animation:thPopIn .16s cubic-bezier(.22,1,.36,1);
-  }
-  .theme-pop[hidden]{display:none !important}
-  html[data-mode="light"] .theme-pop{
-    background:rgba(255,255,255,.88);color:#141416;
-    border-color:rgba(0,0,0,.10);
-    box-shadow:0 22px 54px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.8);
-  }
-  @keyframes thPopIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
-  .theme-pop-hd{
-    display:flex;align-items:center;justify-content:space-between;
-    padding:2px 4px 10px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.09);
-  }
-  html[data-mode="light"] .theme-pop-hd{border-bottom-color:rgba(0,0,0,.08)}
-  .theme-pop-hd b{font-size:13px;font-weight:700;letter-spacing:-.02em}
-  .theme-pop-hd span{font-size:11px;opacity:.62}
-  .theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .th-opt{
-    display:flex;flex-direction:column;align-items:flex-start;gap:5px;
-    padding:9px 8px 8px;border-radius:12px;cursor:pointer;text-align:left;
-    border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.04);
-    color:inherit;font-family:var(--sans);
-    transition:transform .14s ease,border-color .15s ease,background .15s ease;
-  }
-  html[data-mode="light"] .th-opt{border-color:rgba(0,0,0,.08);background:rgba(0,0,0,.025)}
-  .th-opt:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.26);background:rgba(255,255,255,.09)}
-  html[data-mode="light"] .th-opt:hover{border-color:rgba(0,0,0,.22);background:rgba(0,0,0,.05)}
-  .th-opt[aria-checked="true"]{
-    border-color:var(--th-accent, #FFFFFF);
-    box-shadow:0 0 0 1px var(--th-accent, #FFFFFF) inset;
-    background:rgba(255,255,255,.10);
-  }
-  html[data-mode="light"] .th-opt[aria-checked="true"]{background:rgba(0,0,0,.06)}
-  .th-sw{
-    width:100%;height:26px;border-radius:7px;position:relative;overflow:hidden;
-    border:1px solid rgba(128,128,140,.22);display:flex;align-items:flex-end;justify-content:flex-end;padding:4px;
-  }
-  .th-sw i{width:9px;height:9px;border-radius:50%;display:block;box-shadow:0 0 8px rgba(0,0,0,.4)}
-  .th-opt strong{font-size:11.5px;font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
-  .th-opt small{font-size:9.8px;opacity:.62;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-
-  @media (max-width:760px){
-    .theme-pop{
-      left:12px !important;right:12px !important;top:auto !important;bottom:calc(16px + env(safe-area-inset-bottom)) !important;
-      width:auto;max-width:440px;margin:0 auto;border-radius:20px;padding:14px;
-    }
-  }
-
-  /* ══════════════════════════════════════════════════════════════════════════
-     9대 시네마 테마 팔레트 & 무드 레이어 (포스터 가독성 100% 유지)
-     ══════════════════════════════════════════════════════════════════════════ */
-  html[data-theme="dark"]{ --th-dot:#F5F5F7; --th-accent:#FFFFFF; }
-  html[data-theme="light"]{ --th-dot:#141416; --th-accent:#141416; }
-
-  /* 1) 스타워즈 — 딥 스페이스 블랙 + 은은한 별빛 성운 + 임페리얼 골드 & 홀로 시안 */
-  html[data-theme="starwars"]{
-    --th-dot:#F5D442; --th-accent:#F5D442;
-    --page:#05070D; --line:rgba(120,168,255,.16); --mut:#8899B8; --dim:#647594;
-    --m-bg:#05070D; --m-surf:#0C111E; --m-line:rgba(120,168,255,.16);
-    --m-ink:#EEF3FF; --m-sub:#98A8C6; --m-mut:#697A9A; --m-rose:#F5D442;
-  }
-  html[data-theme="starwars"] body{
-    color:#EEF3FF;
-    background:
-      radial-gradient(1.2px 1.2px at 14% 18%, rgba(255,255,255,.45), transparent),
-      radial-gradient(1px 1px at 42% 8%, rgba(160,210,255,.42), transparent),
-      radial-gradient(1.3px 1.3px at 78% 14%, rgba(255,232,120,.38), transparent),
-      radial-gradient(1px 1px at 88% 36%, rgba(255,255,255,.32), transparent),
-      radial-gradient(1.2px 1.2px at 26% 44%, rgba(150,200,255,.30), transparent),
-      radial-gradient(900px 440px at 50% -80px, rgba(56,130,246,.14), transparent 72%),
-      #05070D !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="starwars"] .mhome{
-    --h-ink:#F2F6FF; --h-sub:#94A5C6; --h-mut:#647594;
-    --h-surf:#0C111E; --h-line:rgba(120,168,255,.18); --h-rose:#F5D442;
-  }
-  html[data-theme="starwars"] .mark .arch,
-  html[data-theme="starwars"] .menu button[aria-current="true"]::after,
-  html[data-theme="starwars"] .topbar .topright .pill[aria-current="true"]::after{background:#F5D442}
-  html[data-theme="starwars"] .mark .wm{color:#F5D442;letter-spacing:.03em}
-  html[data-theme="starwars"] .mcard:hover .mpost{border-color:rgba(245,212,66,.55);box-shadow:0 14px 32px -12px rgba(56,189,248,.38)}
-  html[data-theme="starwars"] .mover,
-  html[data-theme="starwars"] #cinemaModal .cm-shell{background:#070A13;color:#EEF3FF}
-  html[data-theme="starwars"] .mover-hd{background:rgba(7,10,19,.92);border-bottom-color:rgba(120,168,255,.16)}
-  html[data-theme="starwars"] .acctmenu{background:#0C111E;border-color:rgba(120,168,255,.22)}
-
-  /* 2) 해리포터 — 호그와트 에스프레소·버건디 + 따뜻한 촛불 비네팅 + 앤티크 브라스 + 세리프 헤딩 */
-  html[data-theme="harrypotter"]{
-    --th-dot:#D4AF6A; --th-accent:#D4AF6A;
-    --page:#100B0A; --line:rgba(212,175,106,.18); --mut:#B39F88; --dim:#83715E;
-    --m-bg:#100B0A; --m-surf:#1A1210; --m-line:rgba(212,175,106,.18);
-    --m-ink:#F5ECDC; --m-sub:#BFA98E; --m-mut:#887560; --m-rose:#D4AF6A;
-  }
-  html[data-theme="harrypotter"] body{
-    color:#F5ECDC;
-    background:
-      radial-gradient(860px 420px at 50% -60px, rgba(168,94,38,.17), transparent 72%),
-      radial-gradient(640px 400px at 85% 90%, rgba(116,28,36,.14), transparent 70%),
-      #100B0A !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="harrypotter"] .mhome{
-    --h-ink:#F6EEDF; --h-sub:#BDA78C; --h-mut:#8A7762;
-    --h-surf:#1B1311; --h-line:rgba(212,175,106,.20); --h-rose:#D4AF6A;
-  }
-  html[data-theme="harrypotter"] .msect-hd h3,
-  html[data-theme="harrypotter"] .head h2,
-  html[data-theme="harrypotter"] .mark .wm{
-    font-family:Georgia,"Times New Roman","Noto Serif KR",serif;
-    letter-spacing:-.015em;
-  }
-  html[data-theme="harrypotter"] .mark .wm{color:#E4C788}
-  html[data-theme="harrypotter"] .mark .arch,
-  html[data-theme="harrypotter"] .menu button[aria-current="true"]::after,
-  html[data-theme="harrypotter"] .topbar .topright .pill[aria-current="true"]::after{background:#D4AF6A}
-  html[data-theme="harrypotter"] .mcard:hover .mpost{border-color:rgba(212,175,106,.56);box-shadow:0 16px 32px -12px rgba(212,175,106,.28)}
-  html[data-theme="harrypotter"] .mover,
-  html[data-theme="harrypotter"] #cinemaModal .cm-shell{background:#120D0B;color:#F5ECDC}
-  html[data-theme="harrypotter"] .mover-hd{background:rgba(18,13,11,.93);border-bottom-color:rgba(212,175,106,.18)}
-  html[data-theme="harrypotter"] .acctmenu{background:#1B1311;border-color:rgba(212,175,106,.24)}
-
-  /* 3) 디즈니 — 로열 미드나잇 블루 + 캐슬 오로라 별빛 + 샴페인 골드 */
-  html[data-theme="disney"]{
-    --th-dot:#8CC8FF; --th-accent:#E8C97A;
-    --page:#081124; --line:rgba(148,194,255,.17); --mut:#8CA6CC; --dim:#657FA8;
-    --m-bg:#081124; --m-surf:#0F1B36; --m-line:rgba(148,194,255,.17);
-    --m-ink:#F2F6FF; --m-sub:#9BB3D8; --m-mut:#6B84AC; --m-rose:#E8C97A;
-  }
-  html[data-theme="disney"] body{
-    color:#F2F6FF;
-    background:
-      radial-gradient(960px 440px at 50% -70px, rgba(94,162,255,.20), transparent 72%),
-      radial-gradient(560px 340px at 18% 24%, rgba(232,201,122,.09), transparent 70%),
-      linear-gradient(180deg, #0A1630 0%, #070F21 100%) !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="disney"] .mhome{
-    --h-ink:#F4F8FF; --h-sub:#9AB2D8; --h-mut:#6B84AC;
-    --h-surf:#101D3B; --h-line:rgba(148,194,255,.19); --h-rose:#E8C97A;
-  }
-  html[data-theme="disney"] .mpost{border-radius:11px}
-  html[data-theme="disney"] .mark .arch,
-  html[data-theme="disney"] .menu button[aria-current="true"]::after,
-  html[data-theme="disney"] .topbar .topright .pill[aria-current="true"]::after{background:#E8C97A}
-  html[data-theme="disney"] .mark .wm{color:#F2E4BC}
-  html[data-theme="disney"] .mcard:hover .mpost{border-color:rgba(160,210,255,.55);box-shadow:0 16px 34px -10px rgba(96,165,250,.36)}
-  html[data-theme="disney"] .mover,
-  html[data-theme="disney"] #cinemaModal .cm-shell{background:#091329;color:#F2F6FF}
-  html[data-theme="disney"] .mover-hd{background:rgba(9,19,41,.92);border-bottom-color:rgba(148,194,255,.18)}
-  html[data-theme="disney"] .acctmenu{background:#0F1C38;border-color:rgba(148,194,255,.24)}
-
-  /* 4) 마블 — 매트 스튜디오 옵시디언 + 크림슨 탑워시 + 시네마틱 마블 레드 */
-  html[data-theme="marvel"]{
-    --th-dot:#E62429; --th-accent:#E62429;
-    --page:#0C0B0E; --line:rgba(255,255,255,.11); --mut:#9C9AA6; --dim:#6E6C78;
-    --m-bg:#0C0B0E; --m-surf:#16141A; --m-line:rgba(255,255,255,.11);
-    --m-ink:#F7F7FA; --m-sub:#A8A6B2; --m-mut:#73717E; --m-rose:#FF3B40;
-  }
-  html[data-theme="marvel"] body{
-    color:#F7F7FA;
-    background:
-      radial-gradient(880px 380px at 50% -90px, rgba(230,36,41,.18), transparent 72%),
-      #0C0B0E !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="marvel"] .mhome{
-    --h-ink:#FFFFFF; --h-sub:#A5A3B0; --h-mut:#72707D;
-    --h-surf:#16141A; --h-line:rgba(255,255,255,.12); --h-rose:#FF3B40;
-  }
-  html[data-theme="marvel"] .mark .arch,
-  html[data-theme="marvel"] .menu button[aria-current="true"]::after,
-  html[data-theme="marvel"] .topbar .topright .pill[aria-current="true"]::after{background:#E62429}
-  html[data-theme="marvel"] .mark .wm{color:#FFFFFF}
-  html[data-theme="marvel"] .mcard:hover .mpost{border-color:rgba(230,36,41,.68);box-shadow:0 16px 34px -12px rgba(230,36,41,.42)}
-  html[data-theme="marvel"] .mover,
-  html[data-theme="marvel"] #cinemaModal .cm-shell{background:#0E0D11;color:#F7F7FA}
-  html[data-theme="marvel"] .mover-hd{background:rgba(14,13,17,.92);border-bottom-color:rgba(230,36,41,.22)}
-  html[data-theme="marvel"] .acctmenu{background:#17151C;border-color:rgba(230,36,41,.28)}
-
-  /* 5) 지브리 (라이트) — 미야자키 햇살 크림 리넨 + 포레스트 세이지 + 따뜻한 테라코타 */
-  html[data-theme="ghibli"]{
-    --th-dot:#3B6E52; --th-accent:#3B6E52;
-    --page:#F4EFE4; --card:#EFE9DB; --ink:#1E2921; --mut:#5E6C60; --dim:#7E8A7F; --line:#DDD4C3;
-    --m-bg:#F4EFE4; --m-surf:#EBE4D5; --m-line:#DCD3C1;
-    --m-ink:#1E2921; --m-sub:#59685C; --m-mut:#7F8B80; --m-rose:#C45838;
-  }
-  html[data-theme="ghibli"] body{
-    color:#1E2921;
-    background:
-      radial-gradient(920px 420px at 50% -60px, rgba(134,186,150,.18), transparent 72%),
-      radial-gradient(640px 360px at 90% 90%, rgba(224,188,128,.16), transparent 72%),
-      #F4EFE4 !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="ghibli"] .mhome{
-    --h-ink:#1E2921; --h-sub:#59685C; --h-mut:#7F8B80;
-    --h-surf:#ECE5D6; --h-line:#DCD3C1; --h-rose:#C45838;
-  }
-  html[data-theme="ghibli"] .mark .arch,
-  html[data-theme="ghibli"] .menu button[aria-current="true"]::after,
-  html[data-theme="ghibli"] .topbar .topright .pill[aria-current="true"]::after{background:#3B6E52}
-  html[data-theme="ghibli"] .mark .wm{color:#264735}
-  html[data-theme="ghibli"] .mcard:hover .mpost{border-color:#3B6E52;box-shadow:0 14px 28px -12px rgba(59,110,82,.28)}
-  html[data-theme="ghibli"] .mover,
-  html[data-theme="ghibli"] #cinemaModal .cm-shell{background:#F5F0E6;color:#1E2921}
-  html[data-theme="ghibli"] .mover-hd{background:rgba(245,240,230,.94);border-bottom-color:#DDD4C3}
-  html[data-theme="ghibli"] .acctmenu{background:#FBF8F1;border-color:#D8CEBC}
-
-  /* 6) 웨스 앤더슨 (라이트) — 그랜드 부다페스트 파스텔 로즈 크림 + 더스티 코랄 + 빈티지 틸 */
-  html[data-theme="wesanderson"]{
-    --th-dot:#C9566B; --th-accent:#C9566B;
-    --page:#F9ECE6; --card:#F4E2DA; --ink:#2A1E24; --mut:#755B64; --dim:#987E87; --line:#E5CFC6;
-    --m-bg:#F9ECE6; --m-surf:#F2DFD7; --m-line:#E3CCC3;
-    --m-ink:#2A1E24; --m-sub:#725861; --m-mut:#967D86; --m-rose:#C9566B;
-  }
-  html[data-theme="wesanderson"] body{
-    color:#2A1E24;
-    background:
-      radial-gradient(900px 400px at 50% -60px, rgba(226,144,160,.20), transparent 72%),
-      radial-gradient(640px 360px at 14% 85%, rgba(92,164,169,.14), transparent 70%),
-      #F9ECE6 !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="wesanderson"] .mhome{
-    --h-ink:#2A1E24; --h-sub:#725861; --h-mut:#967D86;
-    --h-surf:#F3E1D9; --h-line:#E4CDC4; --h-rose:#C9566B;
-  }
-  html[data-theme="wesanderson"] .msect-hd h3,
-  html[data-theme="wesanderson"] .head h2,
-  html[data-theme="wesanderson"] .mark .wm{
-    font-family:Georgia,"Times New Roman","Noto Serif KR",serif;
-    letter-spacing:-.01em;
-  }
-  html[data-theme="wesanderson"] .mark .arch,
-  html[data-theme="wesanderson"] .menu button[aria-current="true"]::after,
-  html[data-theme="wesanderson"] .topbar .topright .pill[aria-current="true"]::after{background:#3E7C82}
-  html[data-theme="wesanderson"] .mark .wm{color:#8E3B4E}
-  html[data-theme="wesanderson"] .mcard:hover .mpost{border-color:#C9566B;box-shadow:0 14px 28px -12px rgba(201,86,107,.28)}
-  html[data-theme="wesanderson"] .mover,
-  html[data-theme="wesanderson"] #cinemaModal .cm-shell{background:#FAF0EB;color:#2A1E24}
-  html[data-theme="wesanderson"] .mover-hd{background:rgba(250,240,235,.94);border-bottom-color:#E5CFC6}
-  html[data-theme="wesanderson"] .acctmenu{background:#FDF7F4;border-color:#E2CBC2}
-
-  /* 7) A24 — 미니멀 아트하우스 워밍 블랙 + 35mm 필름 본 아이보리 + 앰버 오커 */
-  html[data-theme="a24"]{
-    --th-dot:#C8A86B; --th-accent:#ECE8DF;
-    --page:#0A0A09; --line:rgba(236,232,223,.12); --mut:#9E9B92; --dim:#706D65;
-    --m-bg:#0A0A09; --m-surf:#141412; --m-line:rgba(236,232,223,.12);
-    --m-ink:#ECE8DF; --m-sub:#A8A49A; --m-mut:#737068; --m-rose:#C8A86B;
-  }
-  html[data-theme="a24"] body{
-    color:#ECE8DF;
-    background:
-      radial-gradient(840px 380px at 50% -90px, rgba(200,168,107,.10), transparent 72%),
-      #0A0A09 !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="a24"] .mhome{
-    --h-ink:#F0EDE4; --h-sub:#A4A096; --h-mut:#706D65;
-    --h-surf:#141412; --h-line:rgba(236,232,223,.12); --h-rose:#C8A86B;
-  }
-  html[data-theme="a24"] .mpost{border-radius:4px}
-  html[data-theme="a24"] .mark .wm{color:#F0EDE4;letter-spacing:.06em;font-weight:700}
-  html[data-theme="a24"] .mark .arch,
-  html[data-theme="a24"] .menu button[aria-current="true"]::after,
-  html[data-theme="a24"] .topbar .topright .pill[aria-current="true"]::after{background:#C8A86B}
-  html[data-theme="a24"] .mcard:hover .mpost{border-color:rgba(236,232,223,.48);box-shadow:0 16px 32px -12px rgba(0,0,0,.78)}
-  html[data-theme="a24"] .mover,
-  html[data-theme="a24"] #cinemaModal .cm-shell{background:#0C0C0B;color:#ECE8DF}
-  html[data-theme="a24"] .mover-hd{background:rgba(12,12,11,.94);border-bottom-color:rgba(236,232,223,.12)}
-  html[data-theme="a24"] .acctmenu{background:#151513;border-color:rgba(236,232,223,.18)}
-
 </style>
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
@@ -2809,9 +2510,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <nav class="mtop" id="mtop" aria-label="모바일 주 메뉴">
     <div class="mtop-tabs" id="mtopTabs"><button type="button" data-mmenu="home" aria-current="true">홈</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="log" aria-current="false">기록</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="show" aria-current="false">상영</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="coll" aria-current="false">컬렉션</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="board" aria-current="false">게시판</button></div>
     <div class="mtop-acts">
-      <button type="button" class="mtop-theme" id="mThemeBtn" aria-label="테마 선택" aria-haspopup="true" aria-expanded="false">
-        <span class="theme-dot" aria-hidden="true"></span>
-      </button>
       <button type="button" class="mtop-search" id="mSearchBtn" aria-label="검색" aria-pressed="false">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
@@ -2843,9 +2541,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     </div>
 
     <div class="topright">
-      <button class="pill theme-btn" id="themeBtn" aria-haspopup="true" aria-expanded="false" title="테마 변경">
-        <span class="theme-dot" aria-hidden="true"></span><span id="themeBtnLbl">테마</span>
-      </button>
       <button class="pill" id="openImp">가져오기</button>
       <button class="pill ring" id="openMy">마이페이지</button>
       <span class="acctwrap">
@@ -2861,13 +2556,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       <button class="pill solid" id="openHook">TMDB 연결</button>
     </div>
   </header>
-  <div class="theme-pop" id="themePop" hidden role="dialog" aria-label="시네마 테마 선택">
-    <div class="theme-pop-hd">
-      <b>테마</b>
-      <span id="themeCurName">다크</span>
-    </div>
-    <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="테마 목록"></div>
-  </div>
 
   <div class="head">
     <h2 id="secTitle"></h2>
@@ -5035,7 +4723,7 @@ window.addEventListener("message", function (e) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=185">
+<link rel="modulepreload" href="/shelf3d.js?v=177">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -7558,7 +7246,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=185" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
+<script type="module" src="/shelf3d.js?v=177" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
 </head>
 <body>
 <div class="room">
@@ -8106,7 +7794,6 @@ window.addEventListener("message", function (e) {
         removeMode: window.pickMode === "remove",
         items: payload,
         isLight: document.documentElement.getAttribute("data-mode") === "light",
-        theme: document.documentElement.getAttribute("data-theme") || (document.documentElement.getAttribute("data-mode") === "light" ? "light" : "dark"),
       });
       if (pg) pg.hidden = (pages <= 1);
       renderPager(all.length, pages, PER);
@@ -8235,8 +7922,7 @@ window.addEventListener("message", function (e) {
   };
   window.addEventListener("message", function (e) {
     if (e.data && e.data.tag === "proto-mode" && shelf3d) {
-      if (e.data.theme && typeof shelf3d.setTheme === "function") shelf3d.setTheme(e.data.theme);
-      else shelf3d.setLightMode(e.data.mode === "light");
+      shelf3d.setLightMode(e.data.mode === "light");
     }
   });
 
@@ -29500,129 +29186,45 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   })();
 
-  /* ── 시네마 테마 시스템 (기본 다크/라이트 + 스타워즈·해리포터·디즈니·마블·지브리·웨스 앤더슨·A24) ── */
-  var THEMES = [
-    { id: "dark",        name: "다크",        sub: "기본 · 블랙",     mode: "dark",  bg: "#0B0B0D", dot: "#F5F5F7", bar: "#000000" },
-    { id: "light",       name: "라이트",      sub: "기본 · 갤러리",   mode: "light", bg: "#F2F2F5", dot: "#141416", bar: "#f5f5f7" },
-    { id: "starwars",    name: "스타워즈",    sub: "스페이스 · 골드", mode: "dark",  bg: "linear-gradient(135deg,#050812,#122244)", dot: "#F5D442", bar: "#05070d" },
-    { id: "harrypotter", name: "해리포터",    sub: "촛불 · 브라스",   mode: "dark",  bg: "linear-gradient(135deg,#180E0C,#3A1B1C)", dot: "#D4AF6A", bar: "#0f0b0a" },
-    { id: "disney",      name: "디즈니",      sub: "미드나잇 블루",   mode: "dark",  bg: "linear-gradient(135deg,#09142B,#1E3B70)", dot: "#E8C97A", bar: "#081124" },
-    { id: "marvel",      name: "마블",        sub: "스튜디오 레드",   mode: "dark",  bg: "linear-gradient(135deg,#120D10,#3B1014)", dot: "#E62429", bar: "#0d0b0f" },
-    { id: "ghibli",      name: "지브리",      sub: "리넨 · 세이지",   mode: "light", bg: "linear-gradient(135deg,#F4EFE4,#DCE8D6)", dot: "#3B6E52", bar: "#f4efe4" },
-    { id: "wesanderson", name: "웨스 앤더슨", sub: "부다페스트 핑크", mode: "light", bg: "linear-gradient(135deg,#F9ECE6,#E8C5CE)", dot: "#C9566B", bar: "#f9ece6" },
-    { id: "a24",         name: "A24",         sub: "아트하우스 · 35mm", mode: "dark", bg: "linear-gradient(135deg,#0C0C0A,#25231D)", dot: "#C8A86B", bar: "#0a0a09" }
-  ];
-  var THEME_MAP = {};
-  THEMES.forEach(function (t) { THEME_MAP[t.id] = t; });
-
-  var THEME = document.documentElement.getAttribute("data-theme") || "dark";
-  if (!THEME_MAP[THEME]) THEME = "dark";
-  var MODE = THEME_MAP[THEME].mode;
+  /* ── 다크 / 라이트 ──
+     화면들이 iframe 안에 있어서, 바뀔 때마다 각 화면에도 알려줘야 합니다. */
+  var MODE = "dark";
 
   function tellMode(f) {
-    try { f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE, theme: THEME }, "*"); } catch (e) {}
-  }
-
-  function applyTheme(tid, quiet) {
-    var spec = THEME_MAP[tid] || THEME_MAP.dark;
-    THEME = spec.id;
-    MODE = spec.mode;
-    document.documentElement.setAttribute("data-theme", THEME);
-    document.documentElement.setAttribute("data-mode", MODE);
-    try {
-      var mt = document.querySelector('meta[name="theme-color"]');
-      if (mt) mt.setAttribute("content", spec.bar);
-    } catch (e) {}
-
-    var lbl = document.getElementById("themeBtnLbl");
-    if (lbl) lbl.textContent = (THEME === "dark" || THEME === "light") ? "테마" : spec.name;
-    var curNm = document.getElementById("themeCurName");
-    if (curNm) curNm.textContent = spec.name;
-    var grid = document.getElementById("themeGrid");
-    if (grid) {
-      Array.prototype.forEach.call(grid.querySelectorAll(".th-opt"), function (el) {
-        el.setAttribute("aria-checked", el.getAttribute("data-th") === THEME ? "true" : "false");
-      });
-    }
-    KEYS.forEach(function (k) { if (made[k]) tellMode(made[k]); });
-    if (!quiet) {
-      try { localStorage.setItem("fa-theme", THEME); } catch (e) {}
-      Store.set("fa-theme", THEME);
-      Store.set("mode", MODE);
-    }
+    try { f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE }, "*"); } catch (e) {}
   }
 
   function applyMode(m, quiet) {
-    applyTheme(m === "light" ? "light" : "dark", quiet);
+    MODE = (m === "light") ? "light" : "dark";
+    document.documentElement.setAttribute("data-mode", MODE);
+    var b = document.getElementById("modeToggle");
+    if (b) {
+      /* 세로 막대에 있는 작은 단추라 글자 대신 기호를 씁니다.
+         설명은 title 속성으로 남겨 마우스를 올리면 보입니다. */
+      b.textContent = (MODE === "light") ? "\u25d1" : "\u25d0";
+      b.title = (MODE === "light") ? "다크 모드로" : "라이트 모드로";
+      b.dataset.open = (MODE === "light") ? "1" : "0";
+    }
+    KEYS.forEach(function (k) { if (made[k]) tellMode(made[k]); });
+    if (!quiet) Store.set("mode", MODE);
   }
 
   (function () {
-    var pop = document.getElementById("themePop");
-    var grid = document.getElementById("themeGrid");
-    var btnPc = document.getElementById("themeBtn");
-    var btnMob = document.getElementById("mThemeBtn");
-
-    if (grid) {
-      grid.innerHTML = THEMES.map(function (t) {
-        return '<button type="button" class="th-opt" role="radio" data-th="' + t.id + '" aria-checked="' + (t.id === THEME ? 'true' : 'false') + '">' +
-          '<span class="th-sw" style="background:' + t.bg + '"><i style="background:' + t.dot + '"></i></span>' +
-          '<strong>' + t.name + '</strong>' +
-          '<small>' + t.sub + '</small>' +
-        '</button>';
-      }).join("");
-      grid.addEventListener("click", function (ev) {
-        var b = ev.target.closest && ev.target.closest("[data-th]");
-        if (!b) return;
-        applyTheme(b.getAttribute("data-th"), false);
-        closeThemePop();
-      });
-    }
-
-    function setExpanded(on) {
-      if (btnPc) btnPc.setAttribute("aria-expanded", on ? "true" : "false");
-      if (btnMob) btnMob.setAttribute("aria-expanded", on ? "true" : "false");
-    }
-    function closeThemePop() {
-      if (pop) pop.hidden = true;
-      setExpanded(false);
-    }
-    function toggleThemePop(anchor) {
-      if (!pop) return;
-      var willOpen = pop.hidden;
-      if (!willOpen) { closeThemePop(); return; }
-      if (window.innerWidth > 760 && anchor) {
-        var r = anchor.getBoundingClientRect();
-        var left = Math.min(window.innerWidth - 332, Math.max(12, r.right - 316));
-        pop.style.top = Math.round(r.bottom + 10) + "px";
-        pop.style.left = Math.round(left) + "px";
-        pop.style.right = "auto";
-        pop.style.bottom = "auto";
-      } else {
-        pop.style.top = "";
-        pop.style.left = "";
-        pop.style.right = "";
-        pop.style.bottom = "";
+    var b = document.getElementById("modeToggle");
+    if (b) b.addEventListener("click", function () {
+      applyMode(MODE === "light" ? "dark" : "light");
+    });
+    /* 저장된 값이 없으면 다크입니다. html 태그에 미리 박아 두어
+       저장소를 읽는 동안 밝은 화면이 스쳐 보이지 않습니다. */
+    try {
+      var _oldTh = localStorage.getItem("fa-theme");
+      if (_oldTh) {
+        localStorage.removeItem("fa-theme");
+        if (_oldTh !== "light" && _oldTh !== "dark") localStorage.setItem("mode", "dark");
       }
-      pop.hidden = false;
-      setExpanded(true);
-    }
-
-    if (btnPc) btnPc.addEventListener("click", function (ev) { ev.stopPropagation(); toggleThemePop(btnPc); });
-    if (btnMob) btnMob.addEventListener("click", function (ev) { ev.stopPropagation(); toggleThemePop(btnMob); });
-    document.addEventListener("click", function (ev) {
-      if (!pop || pop.hidden) return;
-      if (pop.contains(ev.target) || (btnPc && btnPc.contains(ev.target)) || (btnMob && btnMob.contains(ev.target))) return;
-      closeThemePop();
-    });
-    document.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape" && pop && !pop.hidden) closeThemePop();
-    });
-
-    // 저장된 테마 복원 (fa-theme 우선, 없으면 기존 mode)
-    Store.get("fa-theme").then(function (t) {
-      if (t && THEME_MAP[t]) { applyTheme(t, true); return; }
-      return Store.get("mode").then(function (m) { applyTheme(m === "light" ? "light" : "dark", true); });
-    }).catch(function () { applyTheme(THEME, true); });
+    } catch (e) {}
+    Store.get("mode").then(function (m) { applyMode(m === "light" ? "light" : "dark", true); })
+      .catch(function () { applyMode("dark", true); });
   })();
 
   /* 어느 판을 보고 있는지 알 수 있게 빌드 시각을 남깁니다. */
@@ -29660,15 +29262,6 @@ function film(id) { return FILM_BY_ID[id]; }
     "button:focus:not(:focus-visible){outline:none;}" +
     "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
     "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
-    "html[data-theme=\"starwars\"]{--panel:#0C111E !important;--panel2:#131B2F !important;--panel3:#18233C !important;--edge:rgba(120,168,255,.18) !important;--edge-hi:rgba(245,212,66,.46) !important;--lamp:#F5D442 !important;--lamp-deep:#B89B22 !important;--paper:#EEF3FF !important;--mut:#92A4C6 !important;--dim:#647594 !important;--gold:#F5D442 !important;--rose:#38BDF8 !important;--dd-bg:#0C111E !important;--dd-menu:#0C111E !important;--dd-border:rgba(120,168,255,.22) !important;}" +
-    "html[data-theme=\"harrypotter\"]{--panel:#1A1210 !important;--panel2:#241916 !important;--panel3:#2E201C !important;--edge:rgba(212,175,106,.20) !important;--edge-hi:rgba(212,175,106,.48) !important;--lamp:#D4AF6A !important;--lamp-deep:#9B7A40 !important;--paper:#F5ECDC !important;--mut:#BDA78C !important;--dim:#887560 !important;--gold:#D4AF6A !important;--rose:#C95252 !important;--dd-bg:#1A1210 !important;--dd-menu:#1A1210 !important;--dd-border:rgba(212,175,106,.26) !important;}" +
-    "html[data-theme=\"harrypotter\"] h1,html[data-theme=\"harrypotter\"] h2{font-family:Georgia,\"Noto Serif KR\",serif !important;}" +
-    "html[data-theme=\"disney\"]{--panel:#0F1B36 !important;--panel2:#16264B !important;--panel3:#1D305E !important;--edge:rgba(148,194,255,.19) !important;--edge-hi:rgba(232,201,122,.46) !important;--lamp:#E8C97A !important;--lamp-deep:#B59445 !important;--paper:#F2F6FF !important;--mut:#9BB3D8 !important;--dim:#6B84AC !important;--gold:#E8C97A !important;--rose:#8CC8FF !important;--dd-bg:#0F1B36 !important;--dd-menu:#0F1B36 !important;--dd-border:rgba(148,194,255,.24) !important;}" +
-    "html[data-theme=\"marvel\"]{--panel:#16141A !important;--panel2:#201D26 !important;--panel3:#292530 !important;--edge:rgba(255,255,255,.12) !important;--edge-hi:rgba(230,36,41,.55) !important;--lamp:#E62429 !important;--lamp-deep:#A8171B !important;--paper:#F7F7FA !important;--mut:#A8A6B2 !important;--dim:#73717E !important;--gold:#F2C94C !important;--rose:#FF3B40 !important;--dd-bg:#16141A !important;--dd-menu:#16141A !important;--dd-border:rgba(230,36,41,.28) !important;}" +
-    "html[data-theme=\"ghibli\"]{--panel:#FBF8F1 !important;--panel2:#EFE9DB !important;--panel3:#E4DCCB !important;--edge:#DDD4C3 !important;--edge-hi:#3B6E52 !important;--lamp:#3B6E52 !important;--lamp-deep:#2A503B !important;--paper:#1E2921 !important;--ink:#1E2921 !important;--mut:#59685C !important;--dim:#7F8B80 !important;--gold:#C45838 !important;--rose:#C45838 !important;--dd-bg:#FBF8F1 !important;--dd-menu:#FBF8F1 !important;--dd-border:#D6CCBA !important;}" +
-    "html[data-theme=\"wesanderson\"]{--panel:#FDF7F4 !important;--panel2:#F4E2DA !important;--panel3:#EAD3C9 !important;--edge:#E4CDC4 !important;--edge-hi:#C9566B !important;--lamp:#C9566B !important;--lamp-deep:#9B3D4F !important;--paper:#2A1E24 !important;--ink:#2A1E24 !important;--mut:#725861 !important;--dim:#967D86 !important;--gold:#3E7C82 !important;--rose:#C9566B !important;--dd-bg:#FDF7F4 !important;--dd-menu:#FDF7F4 !important;--dd-border:#E0C6BC !important;}" +
-    "html[data-theme=\"wesanderson\"] h1,html[data-theme=\"wesanderson\"] h2{font-family:Georgia,\"Noto Serif KR\",serif !important;}" +
-    "html[data-theme=\"a24\"]{--panel:#141412 !important;--panel2:#1C1C19 !important;--panel3:#252420 !important;--edge:rgba(236,232,223,.13) !important;--edge-hi:rgba(200,168,107,.46) !important;--lamp:#ECE8DF !important;--lamp-deep:#9E9B92 !important;--paper:#ECE8DF !important;--mut:#A6A298 !important;--dim:#726F67 !important;--gold:#C8A86B !important;--rose:#C8A86B !important;--dd-bg:#141412 !important;--dd-menu:#141412 !important;--dd-border:rgba(236,232,223,.18) !important;}" +
     "</style>" +
     "<script>(function(){var p=null,sx=0,sy=0,st=0,pid=null,didClick=false;" +
     "document.addEventListener('click',function(){didClick=true;},true);" +
@@ -29702,14 +29295,13 @@ function film(id) { return FILM_BY_ID[id]; }
     "document.addEventListener('dragstart',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!(t.closest&&t.closest('[draggable=true]'))){e.preventDefault();}},true);" +
     "document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==='f12'||(c&&s&&(k==='i'||k==='j'||k==='c'||k==='k'))||(c&&a&&(k==='i'||k==='j'||k==='u'||k==='c'))||(c&&!s&&(k==='u'||k==='s'))){e.preventDefault();e.stopPropagation();return false;}},true);" +
     "window.addEventListener('blur',drop,{passive:true});" +
-    "window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.tag==='proto-mode'){if(d.mode)document.documentElement.setAttribute('data-mode',d.mode);if(d.theme)document.documentElement.setAttribute('data-theme',d.theme);}});" +
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
   function build(k) {
     var doc = document.getElementById("src-" + k).textContent
                 .replace(/<\\\/script>/g, "<\/script>");
-    doc = doc.replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '" data-theme="' + THEME + '"');
+    doc = doc.replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '"');
     if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", IFRAME_IOS_INJECT + "</head>");
     var f = document.createElement("iframe");
     f.title = k;

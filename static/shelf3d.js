@@ -969,7 +969,6 @@ class PhotorealShelf3D {
     this.selectedId = null;
     this.removeMode = false;
     this.isLight = false;
-    this.themeName = "dark";
     this.disposed = false;
     this.inViewport = true;
     this.docVisible = !document.hidden;
@@ -1538,44 +1537,7 @@ class PhotorealShelf3D {
     this.hemiLight.intensity = next ? 0.56 : 0.48;
     this.keyLight.intensity = next ? 1.15 : 1.05;
     this.renderer.toneMappingExposure = next ? 1.06 : 1.05;
-    this._applyThemeAtmosphere();
     this._wake(true);
-  }
-
-  setTheme(theme) {
-    const t = String(theme || (this.isLight ? "light" : "dark"));
-    if (this.themeName === t) return;
-    this.themeName = t;
-    const isLightTheme = (t === "light" || t === "ghibli" || t === "wesanderson");
-    if (this.isLight !== isLightTheme) {
-      this.setLightMode(isLightTheme);
-      return;
-    }
-    this._applyThemeAtmosphere();
-    this._wake(true);
-  }
-
-  _applyThemeAtmosphere() {
-    const presets = {
-      dark:        { bg: 0x050506, key: 0xffffff, fill: 0xf6f7fa, hemiSky: 0xffffff, hemiGnd: 0x2a2623, led: 0xf4f4f6 },
-      light:       { bg: 0xf2f2f4, key: 0xffffff, fill: 0xf6f7fa, hemiSky: 0xffffff, hemiGnd: 0x504c48, led: 0xf4f4f6 },
-      starwars:    { bg: 0x05070e, key: 0xf2f6ff, fill: 0x9bd2ff, hemiSky: 0xdbeafe, hemiGnd: 0x111827, led: 0xffe869 },
-      harrypotter: { bg: 0x0f0b09, key: 0xffe9c8, fill: 0xd8a86a, hemiSky: 0xfff0d6, hemiGnd: 0x2b1812, led: 0xffd280 },
-      disney:      { bg: 0x071024, key: 0xf0f4ff, fill: 0xa6c8ff, hemiSky: 0xe6efff, hemiGnd: 0x152242, led: 0xf4d88a },
-      marvel:      { bg: 0x0c0b0e, key: 0xffffff, fill: 0xffb8bc, hemiSky: 0xf8f8fa, hemiGnd: 0x2a1216, led: 0xff464c },
-      ghibli:      { bg: 0xf2ece0, key: 0xfff8eb, fill: 0xdbe8d8, hemiSky: 0xfffdf6, hemiGnd: 0x5c6b58, led: 0xfff6dc },
-      wesanderson: { bg: 0xf7e9e3, key: 0xfff5f0, fill: 0xd8ecea, hemiSky: 0xfff8f4, hemiGnd: 0x7a5c5e, led: 0xffe9b0 },
-      a24:         { bg: 0x0a0a08, key: 0xf7f3e8, fill: 0xd6cdb8, hemiSky: 0xf4f1e6, hemiGnd: 0x24221e, led: 0xe2c78c },
-    };
-    const p = presets[this.themeName] || (this.isLight ? presets.light : presets.dark);
-    if (this.scene && this.scene.background) this.scene.background.setHex(p.bg);
-    if (this.keyLight) this.keyLight.color.setHex(p.key);
-    if (this.fillLight) this.fillLight.color.setHex(p.fill);
-    if (this.hemiLight) {
-      this.hemiLight.color.setHex(p.hemiSky);
-      this.hemiLight.groundColor.setHex(p.hemiGnd);
-    }
-    if (this.matLed) this.matLed.color.setHex(p.led);
   }
 
   _isSharedMat(m) {
@@ -2307,8 +2269,7 @@ class PhotorealShelf3D {
     const sig = `${nextView}|${nextStyle}|${isMob ? 1 : 0}|${Math.round(hostW / 24)}|` +
       nextItems.map((it) => `${it.film && it.film.id}:${it.poster || ""}`).join(",");
 
-    if (opts.theme) this.setTheme(opts.theme);
-    else this.setLightMode(!!opts.isLight);
+    this.setLightMode(!!opts.isLight);
 
     if (this._layoutSig === sig && this.cases.length === nextItems.length) {
       this.selectedId = nextSel;
