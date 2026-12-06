@@ -651,7 +651,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr226";
+const PBR_TEX_VER = "pbr227";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -5116,10 +5116,10 @@ export class Theater {
     const treeTex = loadPbrTex(W + "a16_spring_tree.png", { repeat: [1, 1], color: true, aniso });
     treeTex.wrapS = treeTex.wrapT = THREE.ClampToEdgeWrapping;
     const treeMat = new THREE.MeshStandardMaterial({
-      map: treeTex, color: 0xe6e2d4, emissive: 0xf0ede0, emissiveMap: treeTex, emissiveIntensity: 0.20,
-      alphaTest: 0.16, transparent: true, opacity: 0.98, roughness: 0.88, side: THREE.DoubleSide,
+      map: treeTex, color: 0xf0ece0, emissive: 0xf4f0e4, emissiveMap: treeTex, emissiveIntensity: 0.16,
+      alphaTest: 0.28, transparent: true, opacity: 1.0, depthWrite: true, roughness: 0.86, side: THREE.DoubleSide,
     });
-    this.wonderFadeMats.push({ m: treeMat, base: 0.98, baseEmissive: 0.20, kind: "again2016" });
+    this.wonderFadeMats.push({ m: treeMat, base: 1.0, baseEmissive: 0.16, kind: "again2016" });
 
     const grateGeo = new THREE.BoxGeometry(1.75, 0.06, 1.75);
     const makeBotanicalStreetTree = (hMeters = 15.0, yaw = 0, withGrate = true) => {
