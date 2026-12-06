@@ -810,7 +810,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr250";
+const PBR_TEX_VER = "pbr251";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -8794,15 +8794,18 @@ export class Theater {
     // 4. 사각 트래버틴 석재 기둥 8본 + 1989 굵은 고딕 층별 안내 사인 + 스테인리스 로비 휴지통 4기
     const sign5Tex = loadPbrTex(W + "kd89_sign_5f.webp", { repeat: [1, 1], color: true, aniso });
     const sign4Tex = loadPbrTex(W + "kd89_sign_4f.webp", { repeat: [1, 1], color: true, aniso });
+    // 1980s 흥업백화점 스타일: 스모크 유리 트랜섬 위 골드 채널 입체 간판 (반사·메탈릭 질감!)
     const sign5Mat = new THREE.MeshStandardMaterial({
-      map: sign5Tex, color: 0x6a766e, emissive: 0xdde8de, emissiveMap: sign5Tex, emissiveIntensity: 0.78, roughness: 0.28,
+      map: sign5Tex, color: 0xd8d2c6, emissive: 0xdfd4bc, emissiveMap: sign5Tex, emissiveIntensity: 0.44,
+      roughness: 0.24, metalness: 0.36, envMapIntensity: 1.15,
     });
     const sign4Mat = new THREE.MeshStandardMaterial({
-      map: sign4Tex, color: 0x72685a, emissive: 0xe8dec8, emissiveMap: sign4Tex, emissiveIntensity: 0.78, roughness: 0.28,
+      map: sign4Tex, color: 0xd8d2c6, emissive: 0xdfd4bc, emissiveMap: sign4Tex, emissiveIntensity: 0.44,
+      roughness: 0.24, metalness: 0.36, envMapIntensity: 1.15,
     });
     this.wonderFadeMats.push(
-      { m: sign5Mat, base: 1.0, baseEmissive: 0.78, kind: "kdept89" },
-      { m: sign4Mat, base: 1.0, baseEmissive: 0.78, kind: "kdept89" },
+      { m: sign5Mat, base: 1.0, baseEmissive: 0.44, kind: "kdept89" },
+      { m: sign4Mat, base: 1.0, baseEmissive: 0.44, kind: "kdept89" },
     );
 
     const colZs = [-16.0, -4.0, 8.0, 20.0];
@@ -9204,15 +9207,18 @@ export class Theater {
     // 5. 천장 매달림 90년대 굵은 고딕 통로 안내판 (노란 식품 / 파란 가전)
     const signYTex = loadPbrTex(W + "km90_sign_yellow.webp", { repeat: [1, 1], color: true, aniso });
     const signBTex = loadPbrTex(W + "km90_sign_blue.webp",   { repeat: [1, 1], color: true, aniso });
+    // 1990s 한국 마트 코발트블루 PVC 행잉 간판 (전화기 · 뚜띠 균일가전 스타일!)
     const signYMat = new THREE.MeshStandardMaterial({
-      map: signYTex, color: 0xd8d2b8, emissive: 0xffe8a4, emissiveMap: signYTex, emissiveIntensity: 0.62, roughness: 0.36, side: THREE.DoubleSide,
+      map: signYTex, color: 0xdce0ee, emissive: 0x9eb0e6, emissiveMap: signYTex, emissiveIntensity: 0.42,
+      roughness: 0.46, metalness: 0.04, envMapIntensity: 0.55, side: THREE.DoubleSide,
     });
     const signBMat = new THREE.MeshStandardMaterial({
-      map: signBTex, color: 0xc2d0dc, emissive: 0x98bce8, emissiveMap: signBTex, emissiveIntensity: 0.58, roughness: 0.36, side: THREE.DoubleSide,
+      map: signBTex, color: 0xdce0ee, emissive: 0x9eb0e6, emissiveMap: signBTex, emissiveIntensity: 0.42,
+      roughness: 0.46, metalness: 0.04, envMapIntensity: 0.55, side: THREE.DoubleSide,
     });
     this.wonderFadeMats.push(
-      { m: signYMat, base: 1.0, baseEmissive: 0.62, kind: "kmart90" },
-      { m: signBMat, base: 1.0, baseEmissive: 0.58, kind: "kmart90" },
+      { m: signYMat, base: 1.0, baseEmissive: 0.42, kind: "kmart90" },
+      { m: signBMat, base: 1.0, baseEmissive: 0.42, kind: "kmart90" },
     );
     [[-9.2, -10.0, signYMat], [9.2, -10.0, signBMat], [-9.2, 10.0, signYMat], [9.2, 10.0, signBMat]].forEach(([hx, hz, smat]) => {
       const sY = yF + 5.6;
