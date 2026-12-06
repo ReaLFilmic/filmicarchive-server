@@ -1622,7 +1622,9 @@ class BlurayShop3D {
     const alreadyPicked = pickedSoFar.some(p => p.id === film.id);
     if (alreadyPicked) {
       this.audio.wrong();
-      this._showToast(`《${film.ko}》는 이미 세트에 담았어요!`, "서로 다른 2편을 골라주세요.", "bad");
+      this.heldCase = null;
+      document.getElementById("heldPanel").classList.remove("show");
+      this._showToast(`《${film.ko}》는 이미 세트에 담았어요!`, "자동으로 제자리에 돌려놓았습니다. 다른 작품을 골라주세요.", "bad");
       return;
     }
 
@@ -1684,9 +1686,12 @@ class BlurayShop3D {
         this._sendCustomerOut(false);
         this._warpTo("counter");
       } else {
+        // 틀리면 손에 들고 있던 블루레이를 자동으로 진열대에 돌려놓습니다!
+        this.heldCase = null;
+        document.getElementById("heldPanel").classList.remove("show");
         const rem = this.diff.maxMistakes - this.customer.mistakes;
         const extra = this.diff.maxMistakes < 50 ? ` · 남은 기회 ${rem}회` : "";
-        this._showToast(`《${film.ko}》는 요청과 조금 달라요!`, `${film.dir} · ${film.year} (${film.genres.join(", ")})${extra}`, "bad");
+        this._showToast(`《${film.ko}》는 요청과 달라요! (자동 내려놓기)`, `${film.dir} · ${film.year} (${film.genres.join(", ")})${extra}`, "bad");
       }
     }
   }
@@ -2308,19 +2313,24 @@ class BlurayShop3D {
       tip.style.top  = (this.fpsLook ? window.innerHeight / 2 : cy) + "px";
       tip.classList.add("show");
     } else {
-      if (!this.fpsLook) this.canvas.style.cursor = this.dragging ? "grabbing" : "grab";
+      if (!this.fpsLook) this.canvas.style.cursor = this.dragging ? "grabbing" : (this.heldCase ? "pointer" : "grab");
       tip.classList.remove("show");
     }
   }
 
   _handleClick(cx, cy) {
     const hits = this._raycast(cx, cy);
-    if (!hits.length) return;
+    if (!hits.length) {
+      if (this.heldCase) this._putBackCase();
+      return;
+    }
     const ud = hits[0].object.userData;
     if (ud.caseRec) {
       this._pickCase(ud.caseRec);
     } else if (ud.isCustomer && this.heldCase) {
       this._giveHeldToCustomer();
+    } else if (this.heldCase) {
+      this._putBackCase();
     }
   }
 

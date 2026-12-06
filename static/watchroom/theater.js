@@ -951,10 +951,10 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const carpetRough  = reg(loadPbrTex(C + "cinema_carpet_rough.jpg",  { repeat: [1, 1], color: false, aniso }));
   const carpetAo     = reg(loadPbrTex(C + "cinema_carpet_ao.jpg",     { repeat: [1, 1], color: false, aniso }));
 
-  const wallMap      = reg(loadPbrTex(C + "plaster_wall_albedo.jpg",  { repeat: [1, 1], color: true,  aniso }));
-  const wallNormal   = reg(loadPbrTex(C + "plaster_wall_normal.jpg",  { repeat: [1, 1], color: false, aniso }));
-  const wallRough    = reg(loadPbrTex(C + "plaster_wall_rough.jpg",   { repeat: [1, 1], color: false, aniso }));
-  const wallAo       = reg(loadPbrTex(C + "plaster_wall_ao.jpg",      { repeat: [1, 1], color: false, aniso }));
+  const wallMap      = reg(loadPbrTex(C + "plaster_wall_albedo.jpg?v=189",  { repeat: [1, 1], color: true,  aniso }));
+  const wallNormal   = reg(loadPbrTex(C + "plaster_wall_normal.jpg?v=189",  { repeat: [1, 1], color: false, aniso }));
+  const wallRough    = reg(loadPbrTex(C + "plaster_wall_rough.jpg?v=189",   { repeat: [1, 1], color: false, aniso }));
+  const wallAo       = reg(loadPbrTex(C + "plaster_wall_ao.jpg?v=189",      { repeat: [1, 1], color: false, aniso }));
 
   // 관별 시그니처 좌석 재질 (벨벳 / 퍼포레이티드 나파 / 풀그레인 가죽 / 헤링본 울)
   const seatMap      = reg(loadPbrTex(sBase + sPre + "_albedo.jpg",    { repeat: sRep, color: true,  aniso }));
@@ -1526,11 +1526,12 @@ export class Theater {
       roughnessMap: tex.carpetRough, aoMap: tex.carpetAo, aoMapIntensity: 0.72,
       roughness: 0.94, metalness: 0.01, envMapIntensity: 0.24,
     });
-    this.matWall = new THREE.MeshStandardMaterial({
+    this.matWall = new THREE.MeshPhysicalMaterial({
       color: isCh ? 0xffffff : pal.wall,
-      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.92, 0.92),
-      roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.82,
-      roughness: 0.94, metalness: 0.01, envMapIntensity: 0.18,
+      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(1.38, 1.38),
+      roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.90,
+      roughness: 0.88, metalness: 0.02, envMapIntensity: 0.36,
+      sheen: 0.42, sheenRoughness: 0.72, sheenColor: new THREE.Color(pal.wall).lerp(new THREE.Color(0xffffff), 0.28),
     });
     this.matCeil = new THREE.MeshStandardMaterial({
       color: isCh ? 0xffffff : 0x7a7e88,
@@ -1577,7 +1578,7 @@ export class Theater {
     scene.add(this.boxShellGroup);
 
     const slab = (w, h, d, x, y, z, m, parent = scene) => {
-      const geo = (m === this.matWall) ? makeWorldBoxGeo(w, h, d, 4.4, 4.4)
+      const geo = (m === this.matWall) ? makeWorldBoxGeo(w, h, d, 2.2, 2.2)
                 : (m === this.matCarpet) ? makeWorldBoxGeo(w, h, d, 2.4, 2.4)
                 : new THREE.BoxGeometry(w, h, d);
       const b = new THREE.Mesh(geo, m);
@@ -1723,11 +1724,12 @@ export class Theater {
       [-6.5, 16.4, 5.4],  [1.2, 15.8, 6.0],  [8.4, 17.2, 5.0],  [-15.2, 15.2, 4.4],
     ];
     const stripGeo = new THREE.BoxGeometry(0.14, 0.24, 1.0);
-    this.wallPanelMat = new THREE.MeshStandardMaterial({
+    this.wallPanelMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.72,
-      roughness: 0.90, metalness: 0.04, envMapIntensity: 0.24,
+      map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(1.20, 1.20),
+      roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.82,
+      roughness: 0.86, metalness: 0.03, envMapIntensity: 0.34,
+      sheen: 0.35, sheenRoughness: 0.75, sheenColor: new THREE.Color(0x9ca3af),
     });
     this.wallPanels = new THREE.InstancedMesh(stripGeo, this.wallPanelMat, 2 * this._stripSpecs.length);
     this.boxShellGroup.add(this.wallPanels);
@@ -3114,8 +3116,8 @@ export class Theater {
     });
     const operaWallMat = new THREE.MeshStandardMaterial({
       color: 0x2d2016,
-      map: loadPbrTex("/watchroom/textures/cinema/plaster_wall_albedo.jpg", { repeat: [6, 4], color: true, aniso }),
-      normalMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_normal.jpg", { repeat: [6, 4], color: false, aniso }),
+      map: loadPbrTex("/watchroom/textures/cinema/plaster_wall_albedo.jpg?v=189", { repeat: [6, 4], color: true, aniso }),
+      normalMap: loadPbrTex("/watchroom/textures/cinema/plaster_wall_normal.jpg?v=189", { repeat: [6, 4], color: false, aniso }),
       normalScale: new THREE.Vector2(0.85, 0.85),
       roughness: 0.82, metalness: 0.08, envMapIntensity: 0.35,
     });
@@ -4631,6 +4633,7 @@ export class Theater {
     this.matCarpet.needsUpdate = true;
 
     this.matWall.color.setHex(isCh ? 0xffffff : pal.wall);
+    if (this.matWall.sheenColor) this.matWall.sheenColor.setHex(isCh ? 0x6b7280 : pal.wall).lerp(new THREE.Color(0xffffff), 0.28);
     this.matWall.map = tex.wallMap;
     this.matWall.normalMap = tex.wallNormal;
     this.matWall.roughnessMap = tex.wallRough;
