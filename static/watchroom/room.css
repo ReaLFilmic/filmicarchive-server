@@ -28,13 +28,13 @@ input,select{user-select:text;-webkit-user-select:text}
 }
 /* 신 맵 3종 전용 실사 카메라 광학 보정 (재생 암전 시 dark-theater 로 즉시 0% 소거) */
 body[data-wr-theme="nostalgia"]:not(.dark-theater) #gl{
-  filter:contrast(1.10) saturate(0.86) sepia(0.11) hue-rotate(-3deg);
+  filter:contrast(1.07) saturate(0.88) sepia(0.09) hue-rotate(-2deg);
 }
 body[data-wr-theme="nostalgia"] #cinemaLens{
   background:
-    radial-gradient(ellipse 74% 70% at 50% 48%, rgba(12,11,6,0) 36%, rgba(6,6,4,.44) 76%, rgba(2,2,2,.82) 100%);
+    radial-gradient(ellipse 80% 76% at 50% 48%, rgba(12,11,6,0) 46%, rgba(6,6,4,.26) 80%, rgba(2,2,2,.56) 100%);
 }
-body[data-wr-theme="nostalgia"] #cinemaLens::after{opacity:.138}
+body[data-wr-theme="nostalgia"] #cinemaLens::after{opacity:.108}
 body[data-wr-theme="dreamcore"] #cinemaLens{
   background:
     radial-gradient(ellipse 86% 82% at 50% 48%, rgba(212,204,230,0) 52%, rgba(196,188,218,.14) 84%, rgba(128,120,156,.28) 100%);
@@ -47,9 +47,9 @@ body[data-wr-theme="frutiger"] #cinemaLens{
 body[data-wr-theme="frutiger"] #cinemaLens::after{opacity:0}
 body[data-wr-theme="y2k"] #cinemaLens{
   background:
-    radial-gradient(ellipse 82% 78% at 50% 48%, rgba(255,215,240,0) 48%, rgba(42,16,44,.22) 82%, rgba(12,6,18,.54) 100%);
+    radial-gradient(ellipse 86% 82% at 50% 48%, rgba(235,242,255,0) 56%, rgba(28,34,52,.14) 86%, rgba(10,12,20,.34) 100%);
 }
-body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.062}
+body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.038}
 body[data-wr-theme="again2016"]:not(.dark-theater) #gl{
   filter:contrast(1.03) saturate(0.90) sepia(0.14);
 }
