@@ -108,13 +108,13 @@ export const THEMES = {
     hemiSky: 0xdad4ee, hemiGround: 0x5c6858,
   },
   y2k: {
-    name: "Y2K (실버 메탈 · 2000s 스티커 룸)",
-    swatch: "linear-gradient(135deg,#cbd5e1,#f472b6)",
+    name: "Y2K (2000s 소프트걸 · 핑크 룸)",
+    swatch: "linear-gradient(135deg,#f9b8d4,#fde8f2)",
     y2k: true,
-    wall: 0xeaf0f8, wallAlt: 0xbcc6d6, carpet: 0xffffff, carpetAcc: 0xf472b6,
-    seat: 0xd0d6e4, hover: 0xff7ad0, accent: 0xf472b6, ceiling: 0x222632,
-    curtain: 0x8a92a6, stage: 0xe6ecf4, sconce: 0xffe4f4, light: 0xdce8ff,
-    hemiSky: 0xedf2fc, hemiGround: 0x444a5c,
+    wall: 0xffffff, wallAlt: 0xf2c8dc, carpet: 0xffffff, carpetAcc: 0xf28ec0,
+    seat: 0xebb4cc, hover: 0xff85c8, accent: 0xf086bc, ceiling: 0xf6e8ef,
+    curtain: 0xf4d4e4, stage: 0xf2e2ea, sconce: 0xffeef6, light: 0xffd6ea,
+    hemiSky: 0xfff0f6, hemiGround: 0x9e788a,
   },
   again2016: {
     name: "AGAIN 2016 (매직아워 루프탑 · 벚꽃 노을)",
@@ -153,7 +153,7 @@ const SEAT_MATERIAL_PROFILES = {
   frutiger:  { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.00, 1.00], roughness: 0.44, metalness: 0.01, clearcoat: 0.16, clearcoatRoughness: 0.34, sheen: 0.14, sheenRoughness: 0.55, sheenColor: 0xeaf8fb, normalScale: 0.16, aoIntensity: 0.35, envMapIntensity: 0.62 },
   nostalgia: { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.92, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.60, sheen: 0.55, sheenRoughness: 0.80, sheenColor: 0x6b5888, normalScale: 0.85, aoIntensity: 0.86, envMapIntensity: 0.20 },
   dreamcore: { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.05, 1.05], roughness: 0.92, metalness: 0.00, clearcoat: 0.00, clearcoatRoughness: 0.65, sheen: 0.38, sheenRoughness: 0.78, sheenColor: 0xded8ec, normalScale: 0.75, aoIntensity: 0.55, envMapIntensity: 0.32 },
-  y2k:       { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.00, 1.00], roughness: 0.38, metalness: 0.06, clearcoat: 0.32, clearcoatRoughness: 0.24, sheen: 0.28, sheenRoughness: 0.48, sheenColor: 0xffd6f0, normalScale: 0.22, aoIntensity: 0.42, envMapIntensity: 0.88 },
+  y2k:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.88, metalness: 0.00, clearcoat: 0.00, clearcoatRoughness: 0.55, sheen: 0.85, sheenRoughness: 0.64, sheenColor: 0xffd8ec, normalScale: 0.82, aoIntensity: 0.62, envMapIntensity: 0.34 },
   again2016: { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.10, 1.10], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.55, sheen: 0.52, sheenRoughness: 0.74, sheenColor: 0xe6cfa8, normalScale: 1.15, aoIntensity: 0.74, envMapIntensity: 0.36 },
   noir:     { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.48, metalness: 0.04, clearcoat: 0.30, clearcoatRoughness: 0.36, sheen: 0.00, sheenRoughness: 0.75, sheenColor: 0x484b54, normalScale: 1.30, aoIntensity: 0.72, envMapIntensity: 0.68 },
   ivory:    { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.1, 1.1], roughness: 0.94, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.45, sheen: 0.30, sheenRoughness: 0.82, sheenColor: 0x6c7582, normalScale: 1.40, aoIntensity: 0.78, envMapIntensity: 0.30 },
@@ -218,11 +218,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0xc8c2d8, fogDensity: 0.0112, expOn: 0.96, expOff: 0.92,
   },
   y2k: {
-    ambOn: 0.24, ambOff: 0.014, hemiOn: 0.46, hemiOff: 0.022, keyOn: 0.74, keyOff: 0.06,
-    keyColor: 0xf6f8ff, sconceOn: 0, houseOn: 18, washOn: 0.0,
-    glowOn: 56, glowOff: 172, sideOn: 26, sideOff: 84, ceilOn: 32, ceilOff: 92,
-    screenC: 0xeef2ff, screenL: 0xf48ec8, screenR: 0x8cc8ff,
-    fogColor: 0x1e222e, fogDensity: 0.0030, expOn: 0.96, expOff: 0.92,
+    ambOn: 0.32, ambOff: 0.014, hemiOn: 0.54, hemiOff: 0.022, keyOn: 0.64, keyOff: 0.06,
+    keyColor: 0xfff4f8, sconceOn: 0, houseOn: 14, washOn: 0.0,
+    glowOn: 36, glowOff: 172, sideOn: 16, sideOff: 84, ceilOn: 18, ceilOff: 92,
+    screenC: 0xffeef6, screenL: 0xffc0e0, screenR: 0xd4e8ff,
+    fogColor: 0x6b5262, fogDensity: 0.0022, expOn: 0.92, expOff: 0.92,
   },
   again2016: {
     ambOn: 0.26, ambOff: 0.014, hemiOn: 0.64, hemiOff: 0.022, keyOn: 1.08, keyOff: 0.05,
@@ -650,7 +650,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr216";
+const PBR_TEX_VER = "pbr217";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -659,40 +659,42 @@ function buildCinemaEnvMap(renderer, pal) {
   const envScene = new THREE.Scene();
 
   // 실사 건축 환경맵 (프루티거 에어로 · 노스탤지어코어 · 드림코어 전용 광학 HDRI)
-  // Y2K 플래그십 브러시드 알루미늄 갤러리 전용 에디토리얼 HDRI (클린 화이트 소프트박스 + 은은한 아이스블루/로즈 리니어 반사)
+  // Y2K 소프트걸 · 코케트 핑크 드림룸 전용 파스텔 펄 HDRI (뽀얀 밀키 크림 천장 + 베이비핑크/파스텔 스카이 소프트 채광)
   if (pal && pal.y2k) {
-    envScene.background = new THREE.Color(0x282e3d);
-    const topMat = new THREE.MeshBasicMaterial({ color: 0xf4f7ff, side: THREE.DoubleSide });
-    topMat.color.multiplyScalar(1.45);
+    envScene.background = new THREE.Color(0x9a788a);
+    const topMat = new THREE.MeshBasicMaterial({ color: 0xfff4f8, side: THREE.DoubleSide });
+    topMat.color.multiplyScalar(1.32);
     const topPl = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), topMat);
     topPl.position.set(0, 10.0, 0); topPl.rotation.x = Math.PI / 2;
     envScene.add(topPl);
 
-    const sideL = new THREE.MeshBasicMaterial({ color: 0xf6a8d8, side: THREE.DoubleSide });
-    sideL.color.multiplyScalar(1.25);
-    const sideR = new THREE.MeshBasicMaterial({ color: 0xa6dcff, side: THREE.DoubleSide });
-    sideR.color.multiplyScalar(1.25);
-    const pL = new THREE.Mesh(new THREE.PlaneGeometry(20, 5.5), sideL);
+    const sideL = new THREE.MeshBasicMaterial({ color: 0xffcde4, side: THREE.DoubleSide });
+    sideL.color.multiplyScalar(1.22);
+    const sideR = new THREE.MeshBasicMaterial({ color: 0xdceeff, side: THREE.DoubleSide });
+    sideR.color.multiplyScalar(1.16);
+    const pL = new THREE.Mesh(new THREE.PlaneGeometry(20, 7.0), sideL);
     pL.position.set(-10.5, 2.8, 0); pL.rotation.y = Math.PI / 2;
-    const pR = new THREE.Mesh(new THREE.PlaneGeometry(20, 5.5), sideR);
+    const pR = new THREE.Mesh(new THREE.PlaneGeometry(20, 7.0), sideR);
     pR.position.set(10.5, 2.8, 0); pR.rotation.y = -Math.PI / 2;
     envScene.add(pL, pR);
 
-    // 브러시드 메탈 패널 위를 가로지르는 깔끔한 스튜디오 리니어 튜브 하이라이트
-    const tubeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-    tubeMat.color.multiplyScalar(2.6);
-    for (const tz of [-6, 0, 6]) {
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.75), tubeMat);
-      strip.position.set(0, 9.4, tz); strip.rotation.x = Math.PI / 2;
-      envScene.add(strip);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfff8f0, side: THREE.DoubleSide });
+    dotMat.color.multiplyScalar(2.0);
+    const dGeo = new THREE.CircleGeometry(0.45, 10);
+    for (const dx of [-5, 0, 5]) {
+      for (const dz of [-6, 0, 6]) {
+        const d = new THREE.Mesh(dGeo, dotMat);
+        d.position.set(dx, 9.2, dz); d.rotation.x = Math.PI / 2;
+        envScene.add(d);
+      }
     }
 
-    const flMat = new THREE.MeshBasicMaterial({ color: 0x626a7c, side: THREE.DoubleSide });
+    const flMat = new THREE.MeshBasicMaterial({ color: 0xc2a2b2, side: THREE.DoubleSide });
     const flPl = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), flMat);
     flPl.position.set(0, -6.0, 0); flPl.rotation.x = -Math.PI / 2;
     envScene.add(flPl);
 
-    const rt = pmrem.fromScene(envScene, 0.028);
+    const rt = pmrem.fromScene(envScene, 0.036);
     pmrem.dispose();
     return rt;
   }
@@ -1177,9 +1179,9 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
 
   const CH = "/watchroom/textures/chanel/";
   const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.jpg") : isA ? (W + "a16_rooftop_concrete.jpg") : isY ? (W + "y2k_carpet_albedo.jpg") : isN ? (W + "nc_checker_albedo.jpg") : isD ? (W + "dc_meadow_grass.jpg") : (C + "cinema_carpet_albedo.jpg"), { repeat: [1, 1], color: true,  aniso }));
-  const carpetNormal = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_normal.jpg") : isA ? (CH + "vault_concrete_normal.jpg") : isN ? (W + "nc_checker_normal.jpg") : isD ? (W + "dc_meadow_grass_nrm.jpg") : (C + "cinema_carpet_normal.jpg"), { repeat: [1, 1], color: false, aniso }));
-  const carpetRough  = isD ? null : reg(loadPbrTex((isF || isY) ? (W + "fa_resin_rough.jpg") : isA ? (CH + "vault_concrete_rough.jpg") : isN ? (W + "nc_checker_rough.jpg") : (C + "cinema_carpet_rough.jpg"), { repeat: [1, 1], color: false, aniso }));
-  const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.jpg", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(CH + "vault_concrete_ao.jpg", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isY) ? null : reg(loadPbrTex(C + "cinema_carpet_ao.jpg", { repeat: [1, 1], color: false, aniso })));
+  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isA ? (CH + "vault_concrete_normal.jpg") : isN ? (W + "nc_checker_normal.jpg") : isD ? (W + "dc_meadow_grass_nrm.jpg") : (C + "cinema_carpet_normal.jpg"), { repeat: [1, 1], color: false, aniso }));
+  const carpetRough  = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg") : isA ? (CH + "vault_concrete_rough.jpg") : isN ? (W + "nc_checker_rough.jpg") : (C + "cinema_carpet_rough.jpg"), { repeat: [1, 1], color: false, aniso }));
+  const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.jpg", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(CH + "vault_concrete_ao.jpg", { repeat: [1, 1], color: false, aniso })) : ((isD || isN) ? null : reg(loadPbrTex(C + "cinema_carpet_ao.jpg", { repeat: [1, 1], color: false, aniso })));
 
   const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_room_wall_albedo.jpg") : isA ? (L + "brick_albedo.jpg") : isF ? (W + "fa_wall_albedo.jpg") : isD ? (W + "dc_plaster_albedo.jpg") : (C + "plaster_wall_albedo.jpg?v=189"),  { repeat: [1, 1], color: true,  aniso }));
   const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_wall_normal.jpg") : isA ? (L + "brick_normal.jpg") : isY ? (W + "y2k_room_wall_normal.jpg") : isN ? (W + "nc_drywall_normal.jpg") : isD ? (W + "dc_plaster_normal.jpg") : (C + "plaster_wall_normal.jpg?v=189"), { repeat: [1, 1], color: false, aniso }));
@@ -3322,34 +3324,34 @@ export class Theater {
       this.matStage.metalness = 0.0;
       this.matStage.envMapIntensity = 0.30;
     } else if (pal.y2k) {
-      // 세련된 성수 플래그십 Y2K 아키텍처: 브러시드 아노다이징 실버-티타늄 클래딩 패널 벽 + 새틴 펄-슬레이트 마이크로 콘크리트 바닥!
-      this.matCarpet.color.setHex(0xe8eef6);
-      this.matCarpet.roughness = 0.26;
-      this.matCarpet.metalness = 0.04;
-      this.matCarpet.envMapIntensity = 1.02;
-      this.matCarpet.normalScale.set(0.24, 0.24);
-      this.matCarpet.aoMapIntensity = 0.0;
+      // 2000s 소녀소녀 소프트걸 · 코케트 룸: 파스텔 베이비핑크 깅엄 체크 패브릭 벽지 + 밀키 블러시 플러시 카펫 + 크림-핑크 천장!
+      this.matCarpet.color.setHex(0xf7eaf0);
+      this.matCarpet.roughness = 0.92;
+      this.matCarpet.metalness = 0.0;
+      this.matCarpet.envMapIntensity = 0.24;
+      this.matCarpet.normalScale.set(0.85, 0.85);
+      this.matCarpet.aoMapIntensity = 0.62;
 
-      this.matWall.color.setHex(0xf0f4fa);
-      this.matWall.roughness = 0.32;
-      this.matWall.metalness = 0.64;
-      this.matWall.clearcoat = 0.28;
-      this.matWall.clearcoatRoughness = 0.22;
-      this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 1.15;
-      this.matWall.normalScale.set(0.88, 0.88);
-      this.matWall.aoMapIntensity = 0.78;
+      this.matWall.color.setHex(0xffffff);
+      this.matWall.roughness = 0.82;
+      this.matWall.metalness = 0.0;
+      this.matWall.clearcoat = 0.0;
+      this.matWall.sheen = 0.36;
+      this.matWall.sheenRoughness = 0.68;
+      this.matWall.envMapIntensity = 0.32;
+      this.matWall.normalScale.set(0.48, 0.48);
+      this.matWall.aoMapIntensity = 0.35;
 
-      this.matCeil.color.setHex(0x222632);
-      this.matCeil.roughness = 0.86;
-      this.matCeil.metalness = 0.12;
-      this.matCeil.envMapIntensity = 0.35;
-      this.matCeil.normalScale.set(0.70, 0.70);
+      this.matCeil.color.setHex(0xf2dfe8);
+      this.matCeil.roughness = 0.88;
+      this.matCeil.metalness = 0.0;
+      this.matCeil.envMapIntensity = 0.32;
+      this.matCeil.normalScale.set(0.32, 0.32);
 
-      this.matStage.color.setHex(0xe4eaf4);
-      this.matStage.roughness = 0.26;
-      this.matStage.metalness = 0.04;
-      this.matStage.envMapIntensity = 1.05;
+      this.matStage.color.setHex(0xf4e4ec);
+      this.matStage.roughness = 0.90;
+      this.matStage.metalness = 0.0;
+      this.matStage.envMapIntensity = 0.26;
     } else if (pal.again2016) {
       // AGAIN 2016 야외 매직아워 루프탑: 낡은 옥상 시멘트·벚꽃잎 바닥 + 서울 적벽돌 파사드!
       this.matCarpet.color.setHex(0xdcd4d0);
@@ -4426,72 +4428,142 @@ export class Theater {
       roughness: 0.42, metalness: 0.36, envMapIntensity: 0.85,
     });
     const lockerSideMat = new THREE.MeshStandardMaterial({
-      color: 0x8c4e6c, roughness: 0.46, metalness: 0.32, envMapIntensity: 0.65,
+      color: 0xe6afc8, roughness: 0.40, metalness: 0.16, envMapIntensity: 0.65,
     });
-    const kickBaseMat = new THREE.MeshStandardMaterial({ color: 0x241624, roughness: 0.72, metalness: 0.18 });
+    const kickBaseMat = new THREE.MeshStandardMaterial({ color: 0xf4e8ee, roughness: 0.45, metalness: 0.04 });
+    const pearlCreamMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfbf4f7, roughness: 0.24, metalness: 0.04, clearcoat: 0.65, clearcoatRoughness: 0.18, envMapIntensity: 0.95,
+    });
+    const ribbonPinkMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf69ec6, roughness: 0.34, metalness: 0.04, sheen: 0.85, sheenRoughness: 0.38, sheenColor: 0xffe4f2, envMapIntensity: 0.62,
+    });
     const tapeMat = new THREE.MeshStandardMaterial({
-      color: 0xf6e6f0, roughness: 0.55, metalness: 0.0, transparent: true, opacity: 0.52, depthWrite: false,
+      color: 0xfff0f6, roughness: 0.55, metalness: 0.0, transparent: true, opacity: 0.54, depthWrite: false,
     });
     const acrylicPinkMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf468b4, roughness: 0.14, metalness: 0.05, clearcoat: 0.90, clearcoatRoughness: 0.10,
-      envMapIntensity: 1.15, transparent: true, opacity: 0.68,
+      color: 0xf88cc4, roughness: 0.14, metalness: 0.04, clearcoat: 0.90, clearcoatRoughness: 0.10,
+      envMapIntensity: 1.05, transparent: true, opacity: 0.72,
     });
     const acrylicSkyMat = new THREE.MeshPhysicalMaterial({
-      color: 0x76c4f8, roughness: 0.14, metalness: 0.05, clearcoat: 0.90, clearcoatRoughness: 0.10,
-      envMapIntensity: 1.15, transparent: true, opacity: 0.66,
+      color: 0x98d6fc, roughness: 0.14, metalness: 0.04, clearcoat: 0.90, clearcoatRoughness: 0.10,
+      envMapIntensity: 1.05, transparent: true, opacity: 0.70,
     });
     this.wonderFadeMats.push(
-      { m: acrylicPinkMat, base: 0.68, kind: "y2k" },
-      { m: acrylicSkyMat,  base: 0.66, kind: "y2k" },
+      { m: acrylicPinkMat, base: 0.72, kind: "y2k" },
+      { m: acrylicSkyMat,  base: 0.70, kind: "y2k" },
     );
 
-    // 0. 성수 플래그십 Y2K 건축 디테일: 슬림 알루미늄 천장 트림 + 수직 리세스 프로스트 폴리카보네이트 간접광 슬릿 10기!
+    // 0. 2000s 소녀소녀 코케트·프린세스 침실 건축 디테일:
+    //    크림 펄 2단 크라운 몰딩 + 실사 1024px 베이비핑크 마틀라쎄 퀼팅 벨벳 패널 + 3D 진주알 & 새틴 리본 보우 + 4코너 시어 블러시 커튼!
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
     const roomD = ROOM.zMax - ROOM.zMin;
-    const darkAnodMat = new THREE.MeshStandardMaterial({ color: 0x262b36, roughness: 0.36, metalness: 0.82, envMapIntensity: 1.0 });
+    const CH = "/watchroom/textures/chanel/";
     for (const sx of [-1, 1]) {
-      const cr = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, roomD), satinChromeMat);
-      cr.position.set(sx * (ROOM.xMax - 0.09), ceilY - 0.09, midZ);
-      g.add(cr);
+      const cr1 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, roomD), pearlCreamMat);
+      cr1.position.set(sx * (ROOM.xMax - 0.16), ceilY - 0.12, midZ);
+      const cr2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, roomD), ribbonPinkMat);
+      cr2.position.set(sx * (ROOM.xMax - 0.08), ceilY - 0.30, midZ);
+      g.add(cr1, cr2);
     }
-    for (const fz of [ROOM.zMin + 0.09, ROOM.zMax - 0.09]) {
-      const crF = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.18, 0.18), satinChromeMat);
-      crF.position.set(0, ceilY - 0.09, fz);
+    for (const fz of [ROOM.zMin + 0.16, ROOM.zMax - 0.16]) {
+      const crF = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.24, 0.32), pearlCreamMat);
+      crF.position.set(0, ceilY - 0.12, fz);
       g.add(crF);
     }
 
-    // 좌·우 브러시드 알루미늄 벽면의 베이 사이마다 수직 프로스트 폴리카보네이트 간접광 필라(아이스블루↔블러시 펄) 설치!
-    const polyTex = loadPbrTex(W + "y2k_poly_slit.jpg", { repeat: [1, 1], color: true, aniso });
-    const polyMat = new THREE.MeshStandardMaterial({
-      map: polyTex, color: 0x2a2e38, emissive: 0xffffff, emissiveMap: polyTex, emissiveIntensity: 0.82,
-      roughness: 0.18, metalness: 0.08, transparent: true, opacity: 0.96,
+    // 실사 1024px 포토그래메트리 다이아몬드 퀼팅 베이비핑크 벨벳 패널 (좌·우 5기씩 + 후면 2기 = 12기!)
+    const quiltPinkMat = new THREE.MeshPhysicalMaterial({
+      map: loadPbrTex(W + "y2k_quilt_pink.jpg", { repeat: [1, 3], color: true, aniso }),
+      normalMap: loadPbrTex(CH + "quilted_leather_normal.jpg", { repeat: [1, 3], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: loadPbrTex(CH + "quilted_leather_rough.jpg", { repeat: [1, 3], color: false, aniso }),
+      aoMap: loadPbrTex(CH + "quilted_leather_ao.jpg", { repeat: [1, 3], color: false, aniso }),
+      aoMapIntensity: 0.72,
+      roughness: 0.56, metalness: 0.02, sheen: 0.72, sheenRoughness: 0.48, sheenColor: 0xffeef6, envMapIntensity: 0.65,
     });
-    this.wonderFadeMats.push({ m: polyMat, base: 0.96, baseEmissive: 0.82, kind: "y2k" });
+    const pearlBeadGeo = new THREE.SphereGeometry(0.068, 12, 10);
+    const makeRibbonBow = () => {
+      const bg = new THREE.Group();
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), ribbonPinkMat);
+      const loopGeo = new THREE.TorusGeometry(0.22, 0.058, 8, 20);
+      const lL = new THREE.Mesh(loopGeo, ribbonPinkMat);
+      lL.position.set(-0.22, 0.04, 0); lL.scale.set(1.15, 0.75, 0.65); lL.rotation.z = 0.22;
+      const lR = new THREE.Mesh(loopGeo, ribbonPinkMat);
+      lR.position.set(0.22, 0.04, 0); lR.scale.set(1.15, 0.75, 0.65); lR.rotation.z = -0.22;
+      const tailGeo = new THREE.BoxGeometry(0.11, 0.52, 0.03);
+      const tL = new THREE.Mesh(tailGeo, ribbonPinkMat);
+      tL.position.set(-0.14, -0.28, 0.01); tL.rotation.z = -0.24;
+      const tR = new THREE.Mesh(tailGeo, ribbonPinkMat);
+      tR.position.set(0.14, -0.28, 0.01); tR.rotation.z = 0.24;
+      bg.add(knot, lL, lR, tL, tR);
+      return bg;
+    };
 
     for (const sx of [-1, 1]) {
       for (const sz of [-16.6, -6.2, 4.4, 15.0, 24.4]) {
-        const by = groundY(sz, sx * (ROOM.xMax - 1.0)) + 3.45;
-        const sh = Math.max(4.0, ceilY - by - 0.45);
+        const by = groundY(sz, sx * (ROOM.xMax - 1.0)) + 3.48;
+        const sh = Math.min(8.2, Math.max(4.4, ceilY - by - 1.4));
         const cy = by + sh / 2;
-        const housing = new THREE.Mesh(new THREE.BoxGeometry(0.14, sh, 0.44), darkAnodMat);
-        housing.position.set(sx * (ROOM.xMax - 0.07), cy, sz);
-        const diffuser = new THREE.Mesh(new THREE.PlaneGeometry(0.28, sh - 0.16), polyMat);
-        diffuser.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        diffuser.position.set(sx * (ROOM.xMax - 0.15), cy, sz);
-        g.add(housing, diffuser);
+        const pw = 1.48;
+        // 크림 펄 외곽 라운드 프레임 + 베이비핑크 퀼팅 패드
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.14, sh + 0.22, pw + 0.22), pearlCreamMat);
+        frame.position.set(sx * (ROOM.xMax - 0.07), cy, sz);
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, sh, pw), quiltPinkMat);
+        pad.position.set(sx * (ROOM.xMax - 0.10), cy, sz);
+        g.add(frame, pad);
+        // 패널 상단 중앙 파스텔 새틴 리본 보우 + 수직 진주알 장식
+        const bow = makeRibbonBow();
+        bow.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+        bow.position.set(sx * (ROOM.xMax - 0.22), cy + sh / 2 + 0.06, sz);
+        g.add(bow);
+        for (const dz of [-pw * 0.42, pw * 0.42]) {
+          for (let py = by + 0.8; py < by + sh - 0.4; py += 1.35) {
+            const pBead = new THREE.Mesh(pearlBeadGeo, pearlCreamMat);
+            pBead.position.set(sx * (ROOM.xMax - 0.19), py, sz + dz);
+            g.add(pBead);
+          }
+        }
       }
     }
-    // 후면 벽 양끝에도 수직 폴리카보네이트 라이트 채널 2기 대칭 배치
-    for (const bx of [-12.2, 12.2]) {
-      const sh = ceilY - LOUNGE_FLOOR_Y - 0.6;
-      const cy = LOUNGE_FLOOR_Y + sh / 2;
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.44, sh, 0.14), darkAnodMat);
-      housing.position.set(bx, cy, ROOM.zMax - 0.07);
-      const diffuser = new THREE.Mesh(new THREE.PlaneGeometry(0.28, sh - 0.16), polyMat);
-      diffuser.rotation.y = Math.PI;
-      diffuser.position.set(bx, cy, ROOM.zMax - 0.15);
-      g.add(housing, diffuser);
+    // 후면 벽 양끝 대칭 베이비핑크 퀼팅 패널 + 리본 보우 2기
+    for (const bx of [-13.4, 13.4]) {
+      const sh = 6.2;
+      const cy = LOUNGE_FLOOR_Y + 0.35 + sh / 2;
+      const pw = 2.6;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.22, sh + 0.22, 0.14), pearlCreamMat);
+      frame.position.set(bx, cy, ROOM.zMax - 0.07);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(pw, sh, 0.16), quiltPinkMat);
+      pad.position.set(bx, cy, ROOM.zMax - 0.10);
+      const bow = makeRibbonBow();
+      bow.rotation.y = Math.PI;
+      bow.scale.setScalar(1.25);
+      bow.position.set(bx, cy + sh / 2 + 0.06, ROOM.zMax - 0.22);
+      g.add(frame, pad, bow);
     }
+
+    // 0-B) 4개 코너에 부드럽게 드리운 시어 블러시 보일 커튼 드레이프 + 새틴 핑크 타이백 리본 (소녀 침실의 포근한 실루엣!)
+    const sheerDrapeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffeef6, roughness: 0.82, metalness: 0.0, sheen: 0.90, sheenRoughness: 0.52, sheenColor: 0xffd0e6,
+      transparent: true, opacity: 0.72, side: THREE.DoubleSide,
+    });
+    this.wonderFadeMats.push({ m: sheerDrapeMat, base: 0.72, kind: "y2k" });
+    [[-1, -18.8], [1, -18.8], [-1, 27.6], [1, 27.6]].forEach(([sx, cz]) => {
+      const by = groundY(cz, sx * (ROOM.xMax - 1.0));
+      const dH = ceilY - by - 0.4;
+      const dg = new THREE.Group();
+      for (let f = 0; f < 4; f++) {
+        const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, dH, 10, 1, true), sheerDrapeMat);
+        fold.position.set(0, by + dH / 2, (f - 1.5) * 0.38);
+        dg.add(fold);
+      }
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 8, 20), ribbonPinkMat);
+      tie.rotation.x = Math.PI / 2;
+      tie.scale.set(0.55, 1.15, 1.0);
+      tie.position.set(0, by + dH * 0.36, 0);
+      dg.add(tie);
+      dg.position.set(sx * (ROOM.xMax - 0.45), 0, cz);
+      g.add(dg);
+    });
 
     // 1. 좌·우 하단 3D 2000s 하이틴 핑크 메탈릭 사물함 뱅크 (2000·2001·2002·2003 엠블럼 + 3D 선반 상판 + 바닥 접촉 AO!)
     const lockerMats = [lockerSideMat, lockerSideMat, satinChromeMat, kickBaseMat, lockerSideMat, lockerSideMat];
@@ -4506,7 +4578,7 @@ export class Theater {
         locker.position.set(sx * (ROOM.xMax - lkD / 2 - 0.02), by + lkH / 2 + 0.16, lz);
         const kick = new THREE.Mesh(new THREE.BoxGeometry(lkD - 0.08, 0.16, lkW), kickBaseMat);
         kick.position.set(sx * (ROOM.xMax - lkD / 2 - 0.02), by + 0.08, lz);
-        const shelfTop = new THREE.Mesh(new THREE.BoxGeometry(lkD + 0.14, 0.08, lkW + 0.16), satinChromeMat);
+        const shelfTop = new THREE.Mesh(new THREE.BoxGeometry(lkD + 0.14, 0.08, lkW + 0.16), pearlCreamMat);
         shelfTop.position.set(sx * (ROOM.xMax - lkD / 2 - 0.04), by + lkH + 0.20, lz);
         const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(0.95, lkW + 0.3), aoMat);
         aoFl.rotation.x = -Math.PI / 2;
@@ -4605,7 +4677,7 @@ export class Theater {
         const by = groundY(bz, sx * (ROOM.xMax - 1.2));
         const wallY = by + 6.8;
 
-        const pbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.10, 3.46, 4.56), satinChromeMat);
+        const pbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.10, 3.46, 4.56), pearlCreamMat);
         pbFrame.position.set(sx * (ROOM.xMax - 0.14), wallY + 0.1, bz - 2.3);
         const pbFace = new THREE.Mesh(new THREE.PlaneGeometry(4.36, 3.26), ((i + (sx > 0 ? 1 : 0)) % 2 === 0) ? pb1Mat : pb2Mat);
         pbFace.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -4753,7 +4825,7 @@ export class Theater {
     }
 
     // 6. 천장 페어리라이트 스트링 가랜드 6줄 + 중앙 회전 실버 미러볼!
-    const wireMat = new THREE.MeshStandardMaterial({ color: 0x261e2e, roughness: 0.6, metalness: 0.4 });
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0xe6d6e0, roughness: 0.45, metalness: 0.35 });
     const bulbWarmMat = new THREE.MeshBasicMaterial({ color: 0xffeef6, transparent: true, opacity: 0.96 });
     const bulbPinkMat = new THREE.MeshBasicMaterial({ color: 0xffa8dc, transparent: true, opacity: 0.96 });
     this.wonderFadeMats.push(
@@ -4799,21 +4871,21 @@ export class Theater {
     g.add(y2kSign.mesh);
     this.wonderFadeMats.push({ m: y2kSign.mat, base: 1.0, baseEmissive: 1.35, kind: "y2k" });
 
-    // 8. 2000s 하이틴 룸 감성 저출력 무드 조명 (블러시 벽면 입체 음영 보존 · 과노출 0%!)
-    const ylPink = new THREE.PointLight(0xff84c8, 36, 36, 1.55);
-    ylPink.position.set(-11.5, 12.5, 1.0);
-    const ylBlue = new THREE.PointLight(0x88ccff, 34, 36, 1.55);
-    ylBlue.position.set(11.5, 12.5, 6.0);
-    const ylFairy = new THREE.PointLight(0xffeaf4, 36, 46, 1.48);
+    // 8. 2000s 소녀소녀 소프트걸 파스텔 룸 균형 무드 조명 (뽀얗고 포근한 크림-블러시 빛 · 과노출 0%!)
+    const ylPink = new THREE.PointLight(0xffcce4, 42, 42, 1.45);
+    ylPink.position.set(-11.5, 13.0, 1.0);
+    const ylCream = new THREE.PointLight(0xfff2e8, 40, 42, 1.45);
+    ylCream.position.set(11.5, 13.0, 6.0);
+    const ylFairy = new THREE.PointLight(0xfff0f6, 38, 48, 1.45);
     ylFairy.position.set(0, 21.8, 8.0);
-    const ylNeon = new THREE.PointLight(0xff62be, 26, 16, 1.75);
+    const ylNeon = new THREE.PointLight(0xff96d0, 24, 18, 1.68);
     ylNeon.position.set(0, LOUNGE_FLOOR_Y + 4.4, ROOM.zMax - 1.6);
-    g.add(ylPink, ylBlue, ylFairy, ylNeon);
+    g.add(ylPink, ylCream, ylFairy, ylNeon);
     this.wonderLights.push(
-      { l: ylPink,  base: 36, kind: "y2k" },
-      { l: ylBlue,  base: 34, kind: "y2k" },
-      { l: ylFairy, base: 36, kind: "y2k" },
-      { l: ylNeon,  base: 26, kind: "y2k" },
+      { l: ylPink,  base: 42, kind: "y2k" },
+      { l: ylCream, base: 40, kind: "y2k" },
+      { l: ylFairy, base: 38, kind: "y2k" },
+      { l: ylNeon,  base: 24, kind: "y2k" },
     );
 
     g.visible = !!(this.pal && this.pal.y2k);

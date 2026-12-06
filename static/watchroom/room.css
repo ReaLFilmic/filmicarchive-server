@@ -47,9 +47,9 @@ body[data-wr-theme="frutiger"] #cinemaLens{
 body[data-wr-theme="frutiger"] #cinemaLens::after{opacity:0}
 body[data-wr-theme="y2k"] #cinemaLens{
   background:
-    radial-gradient(ellipse 86% 82% at 50% 48%, rgba(235,242,255,0) 56%, rgba(28,34,52,.14) 86%, rgba(10,12,20,.34) 100%);
+    radial-gradient(ellipse 88% 84% at 50% 48%, rgba(255,240,248,0) 58%, rgba(210,162,188,.08) 88%, rgba(92,58,78,.18) 100%);
 }
-body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.038}
+body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.030}
 body[data-wr-theme="again2016"]:not(.dark-theater) #gl{
   filter:contrast(1.04) saturate(0.93) sepia(0.08);
 }
