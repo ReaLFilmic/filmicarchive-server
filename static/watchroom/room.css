@@ -26,6 +26,22 @@ input,select{user-select:text;-webkit-user-select:text}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size:140px 140px;
 }
+/* 신 맵 3종 전용 실사 카메라 광학 보정 (재생 암전 시 dark-theater 로 즉시 0% 소거) */
+body[data-wr-theme="nostalgia"] #cinemaLens{
+  background:
+    radial-gradient(ellipse 78% 74% at 50% 48%, rgba(10,6,18,0) 42%, rgba(8,5,14,.36) 78%, rgba(4,3,8,.74) 100%);
+}
+body[data-wr-theme="nostalgia"] #cinemaLens::after{opacity:.098}
+body[data-wr-theme="dreamcore"] #cinemaLens{
+  background:
+    radial-gradient(ellipse 84% 80% at 50% 48%, rgba(220,235,255,0) 48%, rgba(160,185,220,.10) 78%, rgba(28,32,48,.42) 100%);
+}
+body[data-wr-theme="dreamcore"] #cinemaLens::after{opacity:.072}
+body[data-wr-theme="frutiger"] #cinemaLens{
+  background:
+    radial-gradient(ellipse 88% 84% at 50% 48%, rgba(220,252,255,0) 58%, rgba(14,165,200,.06) 86%, rgba(4,48,68,.18) 100%);
+}
+body[data-wr-theme="frutiger"] #cinemaLens::after{opacity:.020}
 body.dark-theater #cinemaLens{opacity:0 !important}
 
 
