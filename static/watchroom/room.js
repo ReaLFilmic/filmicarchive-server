@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=219";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=220";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=160";
 import { Net } from "/watchroom/net.js";
@@ -204,7 +204,7 @@ function idle(title, sub) {
     $("idleSub").textContent = "ENDLESS MEADOW · TWILIGHT HORIZON";
   } else if (th === "y2k" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "Y2K · 2003";
-    $("idleSub").textContent = "WHITE POLKA-DOT · 2000s POP STUDIO";
+    $("idleSub").textContent = "SOFT GIRL · PASTEL GINGHAM ROOM";
   } else if (th === "again2016" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "AGAIN 2016";
     $("idleSub").textContent = "OVERCAST SPRING STREET · 2012–2016";
