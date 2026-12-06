@@ -4654,10 +4654,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -5231,7 +5235,7 @@ window.addEventListener("message", function (e) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=193">
+<link rel="modulepreload" href="/shelf3d.js?v=196">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -6991,10 +6995,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -7783,7 +7791,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=193" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
+<script type="module" src="/shelf3d.js?v=196" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
 </head>
 <body>
 <div class="room">
@@ -8173,6 +8181,7 @@ window.addEventListener("message", function (e) {
 
   // ---------- 내 배치 저장 (실제 서비스에서는 DB에 저장) ----------
   function saveOrder() {
+    if (isDemo()) return;
     try {
       if (window.storage && window.storage.set) {
         window.storage.set("shelf-order", JSON.stringify(order));
@@ -8232,7 +8241,7 @@ window.addEventListener("message", function (e) {
       list.sort(function (a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
     } else if (mode === "added") {
       list.sort(function (a, b) {
-        return FILMS.indexOf(a) - FILMS.indexOf(b);      // 서재에 담긴 차례
+        return src.indexOf(a) - src.indexOf(b);          // 서재에 담긴 차례
       });
     } else if (mode === "score") {
       list.sort(function (a, b) {
@@ -8808,8 +8817,7 @@ window.addEventListener("message", function (e) {
         trailerHTML(f, "trailer") +
       '</div>' +
 
-      '<div class="block"><div class="bhead"><h3>표지</h3><button class="pbtn" id="pmore">표지 바꾸기</button></div>' +
-        '<div id="pbox"></div></div>' +
+      (isDemo() ? '' : '<div class="block"><div class="bhead"><h3>표지</h3><button class="pbtn" id="pmore">표지 바꾸기</button></div><div id="pbox"></div></div>') +
 
       '<div class="block"><h3>스틸컷</h3><div class="stills">' +
         stillsHTML(f, 3) +
@@ -10323,10 +10331,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -13402,10 +13414,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -14776,10 +14792,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -16263,10 +16283,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -17606,10 +17630,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -18640,10 +18668,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -20144,10 +20176,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -22090,10 +22126,14 @@ function critFill(root, redraw) {
     var id = el.getAttribute("data-crit");
     el.removeAttribute("data-crit");
     el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
-    APP.critLoad(id).then(function () {
-      if (typeof redraw === "function") redraw();
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
     }).catch(function (e) {
-      el.innerHTML = '<span class="cnote">' + e.message + "</span>";
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
     });
   });
 }
@@ -25255,7 +25295,7 @@ function film(id) { return FILM_BY_ID[id]; }
     tmdbIdOf: function (id) {
       var f = APP.findById(id);
       var t = (f && f.tmdbId) || TMDBOF[id] || (APP.media[id] && APP.media[id].tmdbId);
-      if (!t) { var m = /^t(\d+)$/.exec(String(id)); if (m) t = +m[1]; }
+      if (!t) { var m = /^(?:t|demo_)(\d+)$/.exec(String(id)); if (m) t = +m[1]; }
       if (t) TMDBOF[id] = t;
       return t || null;
     },
@@ -27102,7 +27142,16 @@ function film(id) { return FILM_BY_ID[id]; }
   var CRIT_VER = 8;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
-    return (c && c._v === CRIT_VER) ? c : null;
+    if (c && c._v === CRIT_VER) return c;
+    var tid = (typeof APP.tmdbIdOf === "function") ? APP.tmdbIdOf(filmId) : null;
+    if (tid) {
+      var ct = APP.crit["t" + tid];
+      if (ct && ct._v === CRIT_VER) {
+        APP.crit[filmId] = ct;
+        return ct;
+      }
+    }
+    return null;
   };
 
   function _saveCritCache() {
@@ -27121,6 +27170,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var tkeyCache = tmdbId ? ("t" + tmdbId) : "";
     var hit = forceRetry ? null : ((filmId && APP.crit[filmId]) || (tkeyCache && APP.crit[tkeyCache]) || null);
     if (hit && hit._v === CRIT_VER && hit._checked) {
+      if (filmId && !APP.crit[filmId]) APP.crit[filmId] = hit;
       if (typeof onUpdate === "function") try { onUpdate(hit, false); } catch (e) {}
       return Promise.resolve(hit);
     }

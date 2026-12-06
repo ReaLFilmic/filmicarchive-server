@@ -1576,7 +1576,7 @@ class PhotorealShelf3D {
       m === this.matSeam || m === this.matContact || m === this.matHitHidden ||
       m === this.matDiscPoly || m === this.matDiscHub || m === this.matDiscMirror ||
       m === this.matDiscData || m === this.matShowcaseBackdrop ||
-      m === this.frameMat.bluray || m === this.frameMat.dvd ||
+      m === this.frameMat.bluray || m === this.frameMat.dvd || m === this.frameMat.clear ||
       m === this.matWalnut || m === this.matFrameWood || m === this.matBackWood ||
       m === this.matBrass || m === this.matLed
     );
