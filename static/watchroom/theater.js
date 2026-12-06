@@ -651,7 +651,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr227";
+const PBR_TEX_VER = "pbr228";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -5141,34 +5141,35 @@ export class Theater {
       return tg;
     };
 
-    // 7-A) 전방 광장 코너 보도블록에 뿌리내린 가로수 2그루 (좌석·벽체 충돌 0%, 줄기·수관 온전히 노출!)
+    // 7-A) 전방 광장 코너 보도블록 보호판 식재 가로수 2그루 (반지름 3.9m -> x=±15.3±3.9 = ±19.2 < ±19.6 벽체·좌석 충돌 0%!)
     [
-      [-16.4, -17.6, 11.8, 0.40],
-      [ 16.4, -17.0, 12.2, 1.25],
+      [-15.3, -18.4, 8.2, 0.40],
+      [ 15.3, -18.0, 8.4, 1.25],
     ].forEach(([tx, tz, hm, yw]) => {
       const trM = makeBotanicalStreetTree(hm, yw, true);
       trM.position.set(tx, groundY(tz, tx), tz);
       g.add(trM);
     });
 
-    // 7-B) 좌·우 석재 파사드 바깥쪽에서 24~26m 높이로 우뚝 솟아 처마 위 봄 하늘을 감싸는 대형 느티나무 가로수 4그루!
+    // 7-B) 좌·우 석재 파사드 바깥쪽(x=±32.8m, 반지름 11.4m -> 안쪽 끝 ±21.4m > ±20.7m 벽 외면!)
+    //      벽과 바닥을 단 1mm도 뚫지 않고 처마(y=16.4m) 너머로 풍성한 실사 느티나무 수관만 자연스럽게 솟아오름!
     [
-      [-24.2,  -4.5, 25.0, 0.75],
-      [ 24.2,   2.5, 24.8, 1.85],
-      [-24.4,  15.5, 24.2, 2.35],
-      [ 24.4,  18.5, 24.5, 0.30],
-    ].forEach(([tx, tz, hm, yw]) => {
+      [-32.8,  -5.5, 24.0, 0.75, 2.2],
+      [ 32.8,   1.5, 24.2, 1.85, 2.4],
+      [-33.0,  14.5, 23.8, 2.35, 3.2],
+      [ 33.0,  18.0, 24.0, 0.30, 3.4],
+    ].forEach(([tx, tz, hm, yw, yBase]) => {
       const trM = makeBotanicalStreetTree(hm, yw, false);
-      trM.position.set(tx, -0.24, tz);
+      trM.position.set(tx, yBase, tz);
       g.add(trM);
     });
 
-    // 7-C) 전방 거리·맞은편 상가 앞 보도 가로수 4그루 (스크린 양옆 거리 원근 완성!)
+    // 7-C) 전방 거리·맞은편 상가 앞 보도 가로수 4그루 (스크린 너머 거리 원근 완성, 중정 벽면 z=-25m 과 안전 이격!)
     [
-      [-19.2, -32.0, 21.0, 0.5],
-      [ 19.6, -33.5, 21.5, 1.4],
-      [-27.0, -42.5, 19.5, 2.1],
-      [ 27.5, -42.5, 19.8, 0.9],
+      [-23.5, -34.5, 20.5, 0.5],
+      [ 23.5, -35.5, 21.0, 1.4],
+      [-31.0, -43.0, 19.0, 2.1],
+      [ 31.0, -43.0, 19.2, 0.9],
     ].forEach(([tx, tz, hm, yw]) => {
       const trM = makeBotanicalStreetTree(hm, yw, false);
       trM.position.set(tx, -0.24, tz);
@@ -5200,20 +5201,19 @@ export class Theater {
       lp.position.set(lx, groundY(lz, lx), lz);
       g.add(lp);
     });
-    // 가로등 상단을 잇는 2013 골목 전선 2가닥 (하늘 여백에 은은한 한국 거리 디테일)
-    const wireMat = new THREE.MeshBasicMaterial({ color: 0x3b3832, transparent: true, opacity: 0.42, fog: true });
-    this.wonderFadeMats.push({ m: wireMat, base: 0.42, kind: "again2016" });
-    for (const [zA, zB, sag] of [[-15.8, -15.8, 1.2], [17.2, 17.2, 1.4]]) {
-      const yA = groundY(zA, -18.6) + 5.6;
-      const yB = groundY(zB,  18.6) + 5.6;
+    // 석재 파사드 처마(y=16.4m) 위로 높게 건너가는 얇은 골목 전선 2가닥 (뒷열 눈높이 가로막힘 0%!)
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x3b3832, transparent: true, opacity: 0.28, fog: true });
+    this.wonderFadeMats.push({ m: wireMat, base: 0.28, kind: "again2016" });
+    for (const [zLine, sag] of [[-12.5, 0.9], [14.0, 1.0]]) {
+      const yEnd = facadeTopY + 0.35;
       const pts = [];
       for (let k = 0; k <= 20; k++) {
         const t = k / 20;
-        const x = -18.6 + t * 37.2;
-        const y = yA * (1 - t) + yB * t - Math.sin(t * Math.PI) * sag;
-        pts.push(new THREE.Vector3(x, y, zA));
+        const x = -ROOM.xMax + t * (ROOM.xMax * 2);
+        const y = yEnd - Math.sin(t * Math.PI) * sag;
+        pts.push(new THREE.Vector3(x, y, zLine));
       }
-      const wMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.015, 5, false), wireMat);
+      const wMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.009, 5, false), wireMat);
       g.add(wMesh);
     }
 
