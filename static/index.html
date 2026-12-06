@@ -21023,9 +21023,7 @@ window.addEventListener("message", function (e) {
         ? '<a class="mhero-rbadge ' + acls + '" href="' + esc(crit.rtUrl) + '" target="_blank" rel="noopener">' + aIn + '</a>'
         : '<span class="mhero-rbadge ' + acls + '">' + aIn + '</span>');
     }
-    if (tmdbVote) {
-      pills.push('<span class="mhero-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
-    }
+
     if (!critDone && (tid || !info)) {
       pills.push('<span class="mhero-rload">IMDb · 메타크리틱 · 로튼토마토 불러오는 중…</span>');
     }
@@ -26258,7 +26256,7 @@ function film(id) { return FILM_BY_ID[id]; }
   /* 메타스코어 · 로튼토마토는 TMDB 에 없습니다. OMDb 에 IMDb 번호로 물어봅니다.
      한 번 받은 값은 저장해 두고 다시 요청하지 않습니다. */
   APP.crit = {};
-  var CRIT_VER = 6;
+  var CRIT_VER = 7;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
     return (c && c._v === CRIT_VER) ? c : null;
@@ -26276,9 +26274,9 @@ function film(id) { return FILM_BY_ID[id]; }
   var _critInFlight = {};
   var _critPrefetched = {};
 
-  APP.critByTmdb = function (tmdbId, imdbId, filmId, hint, onUpdate) {
+  APP.critByTmdb = function (tmdbId, imdbId, filmId, hint, onUpdate, forceRetry) {
     var tkeyCache = tmdbId ? ("t" + tmdbId) : "";
-    var hit = (filmId && APP.crit[filmId]) || (tkeyCache && APP.crit[tkeyCache]) || null;
+    var hit = forceRetry ? null : ((filmId && APP.crit[filmId]) || (tkeyCache && APP.crit[tkeyCache]) || null);
     if (hit && hit._v === CRIT_VER && hit._checked) {
       if (typeof onUpdate === "function") try { onUpdate(hit, false); } catch (e) {}
       return Promise.resolve(hit);
@@ -26377,12 +26375,13 @@ function film(id) { return FILM_BY_ID[id]; }
         };
       }
 
-      if (_critInFlight[dedupeKey]) {
+      if (!forceRetry && _critInFlight[dedupeKey]) {
         return _critInFlight[dedupeKey].then(function (res) {
           if (typeof onUpdate === "function" && res) try { onUpdate(res, false); } catch (e) {}
           return res;
         });
       }
+      if (forceRetry) delete _critInFlight[dedupeKey];
 
       function fetchWithTo(url, ms) {
         var ac = (typeof AbortController === "function") ? new AbortController() : null;
@@ -26391,7 +26390,8 @@ function film(id) { return FILM_BY_ID[id]; }
           .then(function (r) { if (to) clearTimeout(to); return r; })
           .catch(function (err) { if (to) clearTimeout(to); throw err; });
       }
-      var job = fetchWithTo("/api/critics?" + baseQs.join("&") + "&fast=1", 8500)
+      var firstUrl = "/api/critics?" + baseQs.join("&") + (forceRetry ? "&force=1" : "&fast=1");
+      var job = fetchWithTo(firstUrl, forceRetry ? 11000 : 8500)
         .then(function (r) { if (!r.ok) throw new Error("server " + r.status); return r.json(); })
         .then(function (d) {
           if (!d || d.error) return fallbackOmdbClient();
@@ -32583,7 +32583,7 @@ function film(id) { return FILM_BY_ID[id]; }
           critRtOnlyPending = !!rtPending;
           critDone = !rtPending;
           paint(curInfo);
-        }).then(function (c) {
+        }, !!forceRetry).then(function (c) {
           if (seq !== mDetailSeq) return;
           if (c) curCrit = c;
           critRtOnlyPending = false;
@@ -32669,9 +32669,7 @@ function film(id) { return FILM_BY_ID[id]; }
             ? '<a class="md-rbadge ' + acls + '" href="' + mEsc(curCrit.rtUrl) + '" target="_blank" rel="noopener">' + aIn + '</a>'
             : '<span class="md-rbadge ' + acls + '">' + aIn + '</span>');
         }
-        if (tmdbVote) {
-          ratingsParts.push('<span class="md-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
-        }
+
         var hasAnyCrit = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null || curCrit.rt != null || curCrit.rtAudience != null));
         if (!critDone && tid) {
           ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasAnyCrit ? '추가 평론 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
@@ -33377,9 +33375,17 @@ function film(id) { return FILM_BY_ID[id]; }
         return APP.addByTmdbId(tid).then(function (f) { libFilm = f; return f; });
       }
 
-      function loadCritOnce(iid, hintObj) {
-        if (critDone || critRequested || (!tid && !iid)) return;
+      function loadCritOnce(iid, hintObj, forceRetry) {
+        if (!forceRetry && (critDone || critRequested)) return;
+        if (!tid && !iid) return;
         if (typeof APP.critByTmdb !== "function") { critDone = true; return; }
+        if (forceRetry) {
+          if (tid) delete APP.crit["t" + tid];
+          if (libFilm && libFilm.id) delete APP.crit[libFilm.id];
+          critDone = false;
+          critRtOnlyPending = false;
+          paint();
+        }
         critRequested = true;
         APP.critByTmdb(tid, iid || null, libFilm ? libFilm.id : null, hintObj || null, function (partial, rtPending) {
           if (seq !== cmModalSeq) return;
@@ -33387,7 +33393,7 @@ function film(id) { return FILM_BY_ID[id]; }
           critRtOnlyPending = !!rtPending;
           critDone = !rtPending;
           paint();
-        }).then(function (c) {
+        }, !!forceRetry).then(function (c) {
           if (seq !== cmModalSeq) return;
           if (c) curCrit = c;
           critRtOnlyPending = false;
@@ -33458,12 +33464,12 @@ function film(id) { return FILM_BY_ID[id]; }
           var acls = curCrit.rtAudience >= 60 ? "rt-f" : "rt-r";
           ratingsParts.push('<span class="md-rbadge ' + acls + '"><b>' + curCrit.rtAudience + '%</b>로튼 관객</span>');
         }
-        if (tmdbVote) {
-          ratingsParts.push('<span class="md-rbadge tmdb"><b>' + Number(tmdbVote).toFixed(1) + '</b>TMDB</span>');
-        }
+
+        var hasAnyCmCrit = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null || curCrit.rt != null || curCrit.rtAudience != null));
         if (!critDone && (tid || !info)) {
-          var hasPart = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null));
-          ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasPart ? '로튼토마토 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
+          ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasAnyCmCrit ? '추가 평론 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
+        } else if (critDone && tid && !hasAnyCmCrit) {
+          ratingsParts.push('<button type="button" class="md-rretry" id="cmCritRetry">평론 점수 다시 불러오기</button>');
         }
 
         var crewBits = [];
@@ -33674,6 +33680,12 @@ function film(id) { return FILM_BY_ID[id]; }
             '</div>' +
           '</div>';
 
+        var cmRetry = document.getElementById("cmCritRetry");
+        if (cmRetry) cmRetry.onclick = function () {
+          var rIid = (info && info.imdbId) || (libFilm && libFilm.imdbId) || null;
+          var rHint = { en: (info && info.en) || (libFilm && libFilm.en) || "", year: (info && info.year) || (libFilm && libFilm.year) || "" };
+          loadCritOnce(rIid, rHint, true);
+        };
         var closeBtn = document.getElementById("cmCloseBtn");
         if (closeBtn) closeBtn.onclick = function () { cmEl.hidden = true; };
 

@@ -34,7 +34,7 @@ import db
 bp = Blueprint("critics", __name__)
 
 DEFAULT_OMDB_KEY = os.environ.get("OMDB_API_KEY") or "b81b71a0"
-DEFAULT_TMDB_KEY = os.environ.get("TMDB_API_KEY") or "e53ea7068757d4d6b5cc2304714492d9"
+DEFAULT_TMDB_KEY = os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a"
 
 _CACHE_VER = "v3"
 _IMDB_BIN_PATH = "/tmp/fa_imdb_ratings_v1.bin"
@@ -1207,7 +1207,9 @@ def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, 
     elif has_any:
         _ram_set(ckey, out, 300 if not imdb_missing_cold else 45, bump_snap=True)
     else:
-        _ram_set(ckey, out, 30)
+        # 3종 모두 비어 있는 실패 결과는 절대 캐시하지 않아 즉시 재시도가 가능하도록 합니다.
+        with _CACHE_LOCK:
+            _CACHE.pop(ckey, None)
     return out
 
 
@@ -1367,7 +1369,8 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
         _store_final(ckey, out, want_rt=started_rt, want_meta=started_mc, rt_timed_out=False, mc_timed_out=False)
         return out, False
 
-    _ram_set(ckey, out, 120, bump_snap=any(out.get(k) is not None for k in ("imdb", "meta", "rt")))
+    if any(out.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience")):
+        _ram_set(ckey, out, 120, bump_snap=True)
     _handoff_bg_finish(ckey, dict(out), rem_futs, started_rt, started_mc)
     return out, True
 
@@ -1806,8 +1809,9 @@ def get_critics():
     tmdb_id = (request.args.get("tmdb_id") or "").strip()
     en_title = (request.args.get("en") or "").strip()
     year = (request.args.get("year") or "").strip()[:4]
-    fast_mode = (request.args.get("fast") or "").strip() == "1"
-    rt_only = (request.args.get("rt_only") or "").strip() == "1"
+    force_mode = (request.args.get("force") or "").strip() == "1"
+    fast_mode = (not force_mode) and ((request.args.get("fast") or "").strip() == "1")
+    rt_only = (not force_mode) and ((request.args.get("rt_only") or "").strip() == "1")
     omdb_key = (request.args.get("omdb_key") or DEFAULT_OMDB_KEY or "").strip()
     tmdb_key = (request.args.get("tmdb_key") or DEFAULT_TMDB_KEY or "").strip()
 
@@ -1823,16 +1827,27 @@ def get_critics():
     ckey = f"{_CACHE_VER}:{base_id}"
     legacy_key = ("t:%s" % tmdb_id) if tmdb_id else None
 
+    if force_mode:
+        # 수동 재시도(force=1): RAM 빈 캐시 제거 + GQL/MC 서킷 브레이커 해제 후 처음부터 정밀 조회
+        global _GQL_DEAD_UNTIL, _MC_DEAD_UNTIL
+        with _CACHE_LOCK:
+            _CACHE.pop(ckey, None)
+        with _CB_LOCK:
+            _GQL_DEAD_UNTIL = 0.0
+            _MC_DEAD_UNTIL = 0.0
+
     if rt_only:
         with _RT_BG_LOCK:
             bg_ev = _RT_BG_EVENTS.get(ckey)
         if bg_ev is not None:
             bg_ev.wait(timeout=3.4)
             after_bg = _ram_get(ckey)
-            if after_bg is not None:
+            if after_bg is not None and any(after_bg.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience")):
                 return jsonify(_public_payload(after_bg, rt_pending=False))
 
-    cached = _cache_get_any(ckey, legacy_key)
+    cached = None if force_mode else _cache_get_any(ckey, legacy_key)
+    if cached is not None and not any(cached.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience")):
+        cached = None
     if cached is not None:
         rt_done = bool(cached.get("_rtDone") or cached.get("rt") is not None)
         meta_done = bool(cached.get("_metaDone") or cached.get("meta") is not None)
@@ -1871,7 +1886,7 @@ def get_critics():
 
         out, still_pending = _parallel_race(
             ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key,
-            fast_budget=1.15 if fast_mode else 2.8,
+            fast_budget=1.25 if fast_mode else 3.4,
             skip_omdb=False,
         )
         if fast_mode:
