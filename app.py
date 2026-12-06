@@ -73,8 +73,9 @@ def _optimize_response(resp):
             return resp
         # 정적 대형 파일(three.module.js, index.html, shop3d.js 등)은 압축 결과를 메모리 캐시
         ckey = None
-        if path.endswith((".js", ".css", ".html", ".svg")) or path in ("/", "/shop3d"):
-            ckey = (path, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
+        if path.endswith((".js", ".css", ".html", ".svg")) or path in _SPA_PATHS or path == "/shop3d":
+            cpath = "/" if path in _SPA_PATHS else path
+            ckey = (cpath, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
             with _GZIP_LOCK:
                 gz = _GZIP_CACHE.get(ckey)
         else:
@@ -105,12 +106,25 @@ google = oauth.register(
 )
 
 
+# SPA History API 경로 목록 (정적 파일/API/상영관 경로와 충돌하지 않도록 명시 등록)
+_SPA_ROUTES = (
+    "home", "rate", "mypage", "shelf", "record", "collage", "taste",
+    "collection", "calendar", "biff", "cinema", "seatview", "together",
+    "quiz", "shop", "board", "search",
+)
+_SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
+
+
 @app.route("/")
 def home():
     # 웹사이트를 서버가 직접 내보냅니다. 배포 직후 구버전 캐시가 남지 않게 no-cache 헤더를 붙입니다.
     resp = app.send_static_file("index.html")
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return resp
+
+
+for _spa_r in _SPA_ROUTES:
+    app.add_url_rule("/" + _spa_r, endpoint="spa_" + _spa_r, view_func=home, strict_slashes=False)
 
 
 @app.route("/healthz")
@@ -121,6 +135,12 @@ def healthz():
 
 @app.route("/login")
 def login():
+    # 로그인 직전 보던 SPA 경로(?next=/collage 등)가 유효하면 기억해 로그인 후 복귀합니다.
+    nxt = (request.args.get("next") or "").strip()
+    if nxt in _SPA_PATHS and nxt != "/":
+        session["login_next"] = nxt.rstrip("/") or "/"
+    else:
+        session.pop("login_next", None)
     # 구글 로그인 화면으로 보냅니다. 돌아올 주소를 함께 알려줍니다.
     return google.authorize_redirect(url_for("callback", _external=True))
 
@@ -144,9 +164,10 @@ def callback():
         conn.commit()
 
     session["user_id"] = uid          # 번호표 발급
-    # /me 는 JSON 만 돌려주는 주소라, 로그인 뒤에 거기로 보내면 글자만 뜹니다.
-    # 사이트 첫 화면으로 돌려보내면 화면이 /me 로 로그인 상태를 스스로 확인합니다.
-    return redirect("/")
+    nxt = session.pop("login_next", None)
+    if nxt not in _SPA_PATHS:
+        nxt = "/"
+    return redirect(nxt)
 
 
 @app.route("/me")

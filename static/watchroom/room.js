@@ -2121,7 +2121,7 @@ $("btnDelete").onclick = async () => {
   if (!r.ok) { S.roomClosed = false; toast(r.error || "방을 삭제하지 못했어요"); return; }
   try { localStorage.removeItem("wr_host_" + code); } catch (e) { /* 무시 */ }
   net.leaveBeacon();
-  location.href = "/#together";
+  location.href = "/together";
 };
 function paintStyleGrid() {
   const grid = $("styleGrid");
@@ -3093,7 +3093,7 @@ window.addEventListener("resize", () => {
     window.postMessage({ tag: "fa-ext-win-state" }, "*");
   }
 }, { passive: true });
-$("btnLeave").onclick = () => { net.leaveBeacon(); location.href = "/#together"; };
+$("btnLeave").onclick = () => { net.leaveBeacon(); location.href = "/together"; };
 $("btnStand").onclick = () => doInteract();
 if ($("btnMobSit")) $("btnMobSit").onclick = () => doInteract();
 if ($("btnMobJump")) $("btnMobJump").onclick = () => { theater && theater.jump(); wake(); };
@@ -3618,7 +3618,7 @@ function gone(title, body) {
   engine.stop(); ytDual.stop(false); vp.unload(); yp.unload(); lp.unload();
   live.stopWatch(); live.stopSource();
   stopStreaming(); stream.stopServe();
-  notice(title, body, [{ label: "방 목록으로", gold: true, fn: () => { location.href = "/#together"; }, keep: true }]);
+  notice(title, body, [{ label: "방 목록으로", gold: true, fn: () => { location.href = "/together"; }, keep: true }]);
 }
 
 /* ── 입장 ── */

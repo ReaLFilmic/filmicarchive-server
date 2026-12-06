@@ -2826,7 +2826,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
 <div class="foot">
   <span style="float:right;opacity:.55" id="buildStamp"></span>
   <b>DATA CREDITS</b>
-  <img src="tmdb.svg" alt="TMDB" class="tmdblogo">
+  <img src="/tmdb.svg" alt="TMDB" class="tmdblogo">
   <span class="credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
 </div>
 
@@ -29340,27 +29340,46 @@ function film(id) { return FILM_BY_ID[id]; }
     }
   }
 
-  /* ══ 주소와 화면 맞추기 ══
-     탭을 눌러도 주소가 그대로면 브라우저 기록에 남지 않아, 뒤로 가기가
-     사이트 밖으로 나가고 새로고침하면 첫 화면으로 돌아갑니다.
-     주소 뒤에 #섹션 을 붙여 두면 둘 다 해결됩니다.
+  /* ══ SPA + History API 라우팅 ══
+     http/https 환경에서는 /rate, /collage, /board 같은 깔끔한 경로(Path)를 사용하고,
+     기존 #rate 북마크로 들어와도 자동으로 /rate 로 변환해 호환성을 유지합니다. */
+  var USE_HISTORY_PATH = (location.protocol === "http:" || location.protocol === "https:");
+  var muteHash = false;          /* 뒤로/앞으로 가기(popstate)로 온 것인지 표시 */
+  var routeInited = false;       /* 최초 진입 replaceState 여부 */
 
-     메뉴는 담지 않습니다. 섹션만 알면 menuOf 로 역산할 수 있습니다. */
-  var muteHash = false;          /* 뒤로 가기로 온 것인지 표시 */
-
-  function hashOf() {
-    var h = (location.hash || "").replace(/^#/, "");
-    if (h === "home") return "mhome";
-    return KEYS.indexOf(h) >= 0 || h === "mhome" || (h === "search" && searched) ? h : "";
+  function pathOf(k) {
+    if (!k || k === "mhome" || k === "home") return "/";
+    return "/" + k;
   }
 
-  window.addEventListener("hashchange", function () {
-    var k = hashOf();
-    if (!k || k === current) return;
-    muteHash = true;             /* 여기서 또 주소를 건드리면 무한 반복이 됩니다 */
+  function routeOf() {
+    /* 1) 기존 #해시 북마크/공유 링크 호환 */
+    var h = (location.hash || "").replace(/^#/, "").trim();
+    if (h) {
+      if (h === "home" || h === "mhome") return "mhome";
+      if (KEYS.indexOf(h) >= 0 || (h === "search" && searched)) return h;
+    }
+    /* 2) History API 경로(/rate, /collage, /board 등) 판독 */
+    if (USE_HISTORY_PATH) {
+      var seg = (location.pathname || "/").replace(/^\/+|\/+$/g, "").split("/")[0];
+      if (!seg || seg === "home" || seg === "mhome") return "mhome";
+      if (KEYS.indexOf(seg) >= 0) return seg;
+      if (seg === "search" && searched) return "search";
+    }
+    return "";
+  }
+  function hashOf() { return routeOf(); }
+
+  function onHistoryNav() {
+    var k = routeOf() || "mhome";
+    if (k === current) return;
+    muteHash = true;
     show(k);
     muteHash = false;
-  });
+  }
+
+  window.addEventListener("popstate", onHistoryNav);
+  window.addEventListener("hashchange", onHistoryNav);
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
@@ -35450,7 +35469,7 @@ function film(id) { return FILM_BY_ID[id]; }
       '<p>진열장 · 기록 · 콜라주 · 취향 분석 · 마이페이지는 내 계정에 안전하게 저장되며, 로그인한 상태에서만 이용할 수 있습니다.</p>' +
       '<button type="button" class="ag-btn" id="agLoginBtn">Google 계정으로 로그인</button>';
     var btn = document.getElementById("agLoginBtn");
-    if (btn) btn.onclick = function () { location.href = "/login"; };
+    if (btn) btn.onclick = function () { location.href = "/login?next=" + encodeURIComponent(pathOf(k)); };
   }
 
   function clearPressedUi() {
@@ -35533,13 +35552,28 @@ function film(id) { return FILM_BY_ID[id]; }
 
     if (!muteHash) {
       try {
-        var hwant = "#" + (isMHome ? "home" : k);
-        if (location.hash !== hwant) {
-          if (location.hash) history.pushState(null, "", hwant);
-          else history.replaceState(null, "", hwant);
+        if (USE_HISTORY_PATH) {
+          var pwant = pathOf(isMHome ? "mhome" : k);
+          var curUrl = (location.pathname || "/") + (location.hash || "");
+          if (curUrl !== pwant) {
+            if (routeInited) history.pushState({ tab: isMHome ? "mhome" : k }, "", pwant);
+            else history.replaceState({ tab: isMHome ? "mhome" : k }, "", pwant);
+          }
+        } else {
+          var hwant = "#" + (isMHome ? "home" : k);
+          if (location.hash !== hwant) {
+            if (routeInited && location.hash) history.pushState(null, "", hwant);
+            else history.replaceState(null, "", hwant);
+          }
         }
+        routeInited = true;
       } catch (e) {}
     }
+    try {
+      var _secMeta = SEC[k];
+      var _tLabel = isMHome ? "" : (k === "mypage" ? "마이페이지" : (k === "search" ? "검색" : (_secMeta && _secMeta.name ? _secMeta.name : "")));
+      document.title = _tLabel ? (_tLabel + " · FILM ARCHIVE") : "FILM ARCHIVE";
+    } catch (e) {}
     if (isMHome) curMenu = "home";
     else if (!finding && k !== "mypage") curMenu = menuOf(k);
     var openMyEl = document.getElementById("openMy");
@@ -35558,7 +35592,7 @@ function film(id) { return FILM_BY_ID[id]; }
   var home = document.getElementById("goHome");
   if (home) home.addEventListener("click", function () {
     if (current === "mhome") {
-      try { history.replaceState(null, "", "#home"); } catch (e) {}
+      try { history.replaceState(null, "", USE_HISTORY_PATH ? "/" : "#home"); } catch (e) {}
       location.reload();
       return;
     }

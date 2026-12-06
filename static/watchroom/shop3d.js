@@ -1961,7 +1961,7 @@ class BlurayShop3D {
 
   _bindUI() {
     document.getElementById("btnBack").addEventListener("click", () => {
-      window.location.href = "/#shop";
+      window.location.href = "/shop";
     });
     document.getElementById("diffChip").addEventListener("click", () => this._openDifficultyModal());
     document.getElementById("btnFull").addEventListener("click", () => this._toggleFullscreen());
