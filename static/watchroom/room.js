@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=244";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=245";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=160";
 import { Net } from "/watchroom/net.js";
@@ -232,6 +232,9 @@ function idle(title, sub) {
   } else if (th === "poolcore" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "POOLCORE · LIMINAL";
     $("idleSub").textContent = "INDOOR TILED POOLROOM · SUBMERGED HALL";
+  } else if (th === "kdept89" && (title === "온라인 시네마" || title === "상영 대기 중")) {
+    $("idleTitle").textContent = "SEOUL · 1989";
+    $("idleSub").textContent = "KOREAN DEPARTMENT STORE · 5F ELECTRONICS";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -2166,7 +2169,7 @@ const STYLE_CATS = [
   { id: "all",     label: "전체" },
   { id: "cinema",  label: "시네마",   keys: ["classic", "imax", "sphere", "chanel", "ivory"] },
   { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "dragoninn", "twinpeaks"] },
-  { id: "aesth",   label: "미학 · 시대", keys: ["frutiger", "y2k", "y2k_future", "again2016", "wallgirl", "mallsoft"] },
+  { id: "aesth",   label: "미학 · 시대", keys: ["frutiger", "y2k", "y2k_future", "again2016", "wallgirl", "mallsoft", "kdept89"] },
   { id: "liminal", label: "리미널",   keys: ["nostalgia", "dreamcore", "poolcore"] },
 ];
 let activeStyleCat = "all";
