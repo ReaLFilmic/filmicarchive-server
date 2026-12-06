@@ -220,6 +220,9 @@ function idle(title, sub) {
   } else if (th === "starwars" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "STAR WARS";
     $("idleSub").textContent = "ORBITAL BATTLEFRONT · COMMAND BRIDGE";
+  } else if (th === "dragoninn" && (title === "온라인 시네마" || title === "상영 대기 중")) {
+    $("idleTitle").textContent = "GOODBYE, DRAGON INN";
+    $("idleSub").textContent = "FU-HO GRAND THEATER · TAIPEI 2003";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
