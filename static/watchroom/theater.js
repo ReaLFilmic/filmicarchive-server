@@ -57,7 +57,7 @@ export const THEMES = {
     swatch: "linear-gradient(135deg,#2e5c4c,#8f4a24)",
     hk94: true,
     wall: 0xffffff, wallAlt: 0x1d2420, carpet: 0xffffff, carpetAcc: 0x1f362d,
-    seat: 0x4a161b, hover: 0x78bfa4, accent: 0x62a88c, ceiling: 0x0d1210,
+    seat: 0x6e2028, hover: 0x78bfa4, accent: 0x62a88c, ceiling: 0x0d1210,
     curtain: 0x241710, stage: 0xffffff, sconce: 0xd9924c, light: 0x7ec2a6,
     hemiSky: 0x5d8876, hemiGround: 0x1a120c,
   },
@@ -129,7 +129,7 @@ export const THEMES = {
     swatch: "linear-gradient(135deg,#091220,#38bdf8)",
     starwars: true,
     wall: 0xffffff, wallAlt: 0x141c28, carpet: 0xffffff, carpetAcc: 0x38bdf8,
-    seat: 0x1a1e26, hover: 0x60d8ff, accent: 0x38bdf8, ceiling: 0x090c12,
+    seat: 0x262e3c, hover: 0x60d8ff, accent: 0x38bdf8, ceiling: 0x090c12,
     curtain: 0x111620, stage: 0xffffff, sconce: 0xd8ecff, light: 0xaad8ff,
     hemiSky: 0x8cc8ff, hemiGround: 0x0b121c,
   },
@@ -138,7 +138,7 @@ export const THEMES = {
     swatch: "linear-gradient(135deg,#1d4f52,#9e2c1e)",
     dragoninn: true,
     wall: 0xffffff, wallAlt: 0x264446, carpet: 0xffffff, carpetAcc: 0x2b5a5c,
-    seat: 0x5c1c20, hover: 0x62c4b4, accent: 0x48a898, ceiling: 0x111716,
+    seat: 0x74242a, hover: 0x62c4b4, accent: 0x48a898, ceiling: 0x111716,
     curtain: 0x3d1818, stage: 0xffffff, sconce: 0xe6a856, light: 0x82cfc4,
     hemiSky: 0x6faea8, hemiGround: 0x1b201e,
   },
@@ -173,10 +173,10 @@ export const THEMES = {
 /* ── 8개 상영관별 시그니처 좌석 재질 프로파일 (벨벳 · 마틀라쎄 퀄팅 가죽 · 퍼포레이티드 나파 · 풀그레인 · 헤링본 울) ── */
 const SEAT_MATERIAL_PROFILES = {
   classic:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x8f1c2e, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
-  hk94:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.0,  sheen: 0.34, sheenRough: 0.72, clearcoat: 0.0,  nrmScale: 1.15, aoInt: 0.80, envInt: 0.44 },
-  y2k_future: { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.2, 1.2], roughness: 0.34, metalness: 0.14, sheen: 0.12, sheenRough: 0.40, clearcoat: 0.48, nrmScale: 0.85, aoInt: 0.55, envInt: 1.35 },
-  starwars:   { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.1, 1.1], roughness: 0.36, metalness: 0.08, sheen: 0.08, sheenRough: 0.45, clearcoat: 0.42, nrmScale: 0.92, aoInt: 0.65, envInt: 1.28 },
-  dragoninn:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.0,  sheen: 0.40, sheenRough: 0.72, clearcoat: 0.0,  nrmScale: 1.12, aoInt: 0.76, envInt: 0.46 },
+  hk94:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.45, sheen: 0.44, sheenRoughness: 0.70, sheenColor: 0x82242c, normalScale: 1.18, aoIntensity: 0.74, envMapIntensity: 0.46 },
+  y2k_future: { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.2, 1.2], roughness: 0.36, metalness: 0.12, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.12, sheenRoughness: 0.42, sheenColor: 0xbce0ff, normalScale: 0.92, aoIntensity: 0.56, envMapIntensity: 1.24 },
+  starwars:   { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.1, 1.1], roughness: 0.38, metalness: 0.08, clearcoat: 0.38, clearcoatRoughness: 0.28, sheen: 0.08, sheenRoughness: 0.48, sheenColor: 0x455a74, normalScale: 1.05, aoIntensity: 0.66, envMapIntensity: 1.12 },
+  dragoninn:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.50, sheen: 0.46, sheenRoughness: 0.72, sheenColor: 0x7c262c, normalScale: 1.15, aoIntensity: 0.74, envMapIntensity: 0.44 },
   chanel:   { base: "/watchroom/textures/chanel/", prefix: "quilted_oxblood", normalPrefix: "quilted_leather", repeat: [0.92, 0.92], roughness: 0.40, metalness: 0.06, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.24, sheenRoughness: 0.56, sheenColor: 0x8c1f2e, normalScale: 1.72, aoIntensity: 0.88, envMapIntensity: 0.94 },
   imax:     { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.52, metalness: 0.04, clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.00, sheenRoughness: 0.76, sheenColor: 0x3b4860, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.68 },
   sphere:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.48, metalness: 0.05, clearcoat: 0.32, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.74, sheenColor: 0x455a7c, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.72 },
@@ -718,7 +718,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr238";
+const PBR_TEX_VER = "pbr239";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -7075,18 +7075,35 @@ export class Theater {
         pil.position.set(sx * (ROOM.xMax - 0.26), (yF - 0.25) + pH / 2, pz);
         g.add(pil);
       }
-      for (const wz of [-9.0, 4.0, 16.5]) {
+      [-9.0, 4.0, 16.5].forEach((wz, bi) => {
         const yTop = ceilY - 2.4;
-        const wH = 2.6, wW = 7.4;
-        const winPl = new THREE.Mesh(new THREE.PlaneGeometry(wW, wH), rainStMat);
+        const wH = 2.5, wW = 7.4;
+        const yMid = yTop - wH / 2;
+        const pGeo = new THREE.PlaneGeometry(wW, wH);
+        const uv = pGeo.attributes.uv;
+        const si = sx < 0 ? bi : (2 - bi);
+        const u0 = si / 3.0, u1 = (si + 1) / 3.0;
+        for (let vi = 0; vi < uv.count; vi++) uv.setX(vi, u0 + uv.getX(vi) * (u1 - u0));
+        uv.needsUpdate = true;
+        const winPl = new THREE.Mesh(pGeo, rainStMat);
         winPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-        winPl.position.set(sx * (ROOM.xMax - 0.16), yTop - wH / 2, wz);
-        const frT = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, wW + 0.2), darkMetalMat);
-        frT.position.set(sx * (ROOM.xMax - 0.16), yTop + 0.06, wz);
-        const frB = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, wW + 0.2), darkMetalMat);
-        frB.position.set(sx * (ROOM.xMax - 0.16), yTop - wH - 0.06, wz);
-        g.add(winPl, frT, frB);
-      }
+        winPl.position.set(sx * (ROOM.xMax - 0.14), yMid, wz);
+        // 3D 외곽 창틀 + 4분할 세로·가로 흑철 창살(멀리언) → 실사 고측창 건축 디테일!
+        const frT = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, wW + 0.24), darkMetalMat);
+        frT.position.set(sx * (ROOM.xMax - 0.18), yTop + 0.08, wz);
+        const frB = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, wW + 0.28), darkMetalMat);
+        frB.position.set(sx * (ROOM.xMax - 0.21), yTop - wH - 0.08, wz);
+        const hMid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.075, wW + 0.04), darkMetalMat);
+        hMid.position.set(sx * (ROOM.xMax - 0.19), yMid, wz);
+        g.add(winPl, frT, frB, hMid);
+        for (let mi = 0; mi <= 4; mi++) {
+          const mz = -wW / 2 + (mi / 4) * wW;
+          const isEdge = (mi === 0 || mi === 4);
+          const vBar = new THREE.Mesh(new THREE.BoxGeometry(isEdge ? 0.26 : 0.14, wH + 0.16, isEdge ? 0.18 : 0.075), darkMetalMat);
+          vBar.position.set(sx * (ROOM.xMax - (isEdge ? 0.18 : 0.19)), yMid, wz + mz);
+          g.add(vBar);
+        }
+      });
       const sideExZ = 4.0;
       const sideExY = groundY(sideExZ, sx * (ROOM.xMax - 1.0)) + 4.4;
       const sExB = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 1.24), darkMetalMat);
@@ -7904,13 +7921,13 @@ export class Theater {
     this.seatFabricMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,
-      map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(sp.normalScale, sp.normalScale),
-      roughnessMap: tex.seatRough, aoMap: tex.seatAo, aoMapIntensity: sp.aoIntensity,
-      roughness: sp.roughness, metalness: sp.metalness,
-      clearcoat: sp.clearcoat, clearcoatRoughness: sp.clearcoatRoughness,
-      sheen: sp.sheen, sheenRoughness: sp.sheenRoughness,
-      sheenColor: new THREE.Color(sp.sheenColor),
-      envMapIntensity: sp.envMapIntensity,
+      map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(sp.normalScale ?? 1.15, sp.normalScale ?? 1.15),
+      roughnessMap: tex.seatRough, aoMap: tex.seatAo, aoMapIntensity: sp.aoIntensity ?? 0.72,
+      roughness: sp.roughness ?? 0.85, metalness: sp.metalness ?? 0.01,
+      clearcoat: sp.clearcoat ?? 0.0, clearcoatRoughness: sp.clearcoatRoughness ?? 0.40,
+      sheen: sp.sheen ?? 0.35, sheenRoughness: sp.sheenRoughness ?? 0.70,
+      sheenColor: new THREE.Color(sp.sheenColor ?? 0x666666),
+      envMapIntensity: sp.envMapIntensity ?? 0.50,
     });
     const C_ARM = "/watchroom/textures/cinema/";
     this.seatArmMat = new THREE.MeshStandardMaterial({
@@ -8352,18 +8369,18 @@ export class Theater {
     const sp = SEAT_MATERIAL_PROFILES[key] || SEAT_MATERIAL_PROFILES.classic;
     this.seatFabricMat.map = tex.seatMap;
     this.seatFabricMat.normalMap = tex.seatNormal;
-    this.seatFabricMat.normalScale.set(sp.normalScale, sp.normalScale);
+    this.seatFabricMat.normalScale.set(sp.normalScale ?? 1.15, sp.normalScale ?? 1.15);
     this.seatFabricMat.roughnessMap = tex.seatRough;
     this.seatFabricMat.aoMap = tex.seatAo || null;
-    this.seatFabricMat.aoMapIntensity = sp.aoIntensity;
-    this.seatFabricMat.roughness = sp.roughness;
-    this.seatFabricMat.metalness = sp.metalness;
-    this.seatFabricMat.clearcoat = sp.clearcoat;
-    this.seatFabricMat.clearcoatRoughness = sp.clearcoatRoughness;
-    this.seatFabricMat.sheen = sp.sheen;
-    this.seatFabricMat.sheenRoughness = sp.sheenRoughness;
-    if (this.seatFabricMat.sheenColor) this.seatFabricMat.sheenColor.setHex(sp.sheenColor);
-    this.seatFabricMat.envMapIntensity = sp.envMapIntensity;
+    this.seatFabricMat.aoMapIntensity = sp.aoIntensity ?? 0.72;
+    this.seatFabricMat.roughness = sp.roughness ?? 0.85;
+    this.seatFabricMat.metalness = sp.metalness ?? 0.01;
+    this.seatFabricMat.clearcoat = sp.clearcoat ?? 0.0;
+    this.seatFabricMat.clearcoatRoughness = sp.clearcoatRoughness ?? 0.40;
+    this.seatFabricMat.sheen = sp.sheen ?? 0.35;
+    this.seatFabricMat.sheenRoughness = sp.sheenRoughness ?? 0.70;
+    if (this.seatFabricMat.sheenColor) this.seatFabricMat.sheenColor.setHex(sp.sheenColor ?? 0x666666);
+    this.seatFabricMat.envMapIntensity = sp.envMapIntensity ?? 0.50;
     this.seatFabricMat.needsUpdate = true;
     this._syncVipSeatVisibility();
 

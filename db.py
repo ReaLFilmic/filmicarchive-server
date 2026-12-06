@@ -197,6 +197,12 @@ CREATE TABLE IF NOT EXISTS user_follows (
   CHECK (follower_id <> following_id)
 );
 CREATE INDEX IF NOT EXISTS idx_follows_following ON user_follows (following_id);
+
+CREATE TABLE IF NOT EXISTS curated_resolve_cache (
+  cache_key   TEXT PRIMARY KEY,
+  payload     JSONB NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 

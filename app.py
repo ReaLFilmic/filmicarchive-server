@@ -218,7 +218,7 @@ def robots_txt():
 # ── 2단계 보안: 서버 전용 TMDB 프록시 (클라이언트 소스에 API 키 0% 노출) ──
 _SERVER_TMDB_KEY = (os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a").strip()
 _TMDB_PROXY_SESSION = _sec_requests.Session()
-_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0))
+_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=48, pool_maxsize=48, max_retries=0))
 _TMDB_PROXY_CACHE = {}  # cache_key -> (expires_at, status_code, body_bytes)
 _TMDB_PROXY_LOCK = _threading.Lock()
 _TMDB_ALLOWED_PREFIXES = (
@@ -284,10 +284,139 @@ def tmdb_proxy(subpath):
 import math as _cur_math
 import concurrent.futures as _cur_cf
 
-_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=16, thread_name_prefix="cur-fast")
-_BG_PREWARM_POOL = _cur_cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="bg-prewarm")
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=28, thread_name_prefix="cur-fast")
+_BG_PREWARM_POOL = _cur_cf.ThreadPoolExecutor(max_workers=8, thread_name_prefix="bg-prewarm")
 _CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
 _CUR_RESOLVE_LOCK = _threading.Lock()
+_CUR_DB_LOADED = False
+_CUR_DB_WRITE_BUF = {}    # cache_key -> norm_dict (pending async DB batch upsert)
+_CUR_DB_WRITE_LOCK = _threading.Lock()
+_CUR_DB_FLUSH_SCHED = False
+
+
+def _load_cur_resolve_db_cache():
+    """서버 기동 시 PostgreSQL 영구 캐시(curated_resolve_cache)를 RAM으로 1회 일괄 적재 (~30ms)."""
+    global _CUR_DB_LOADED
+    if _CUR_DB_LOADED:
+        return len(_CUR_RESOLVE_CACHE)
+    try:
+        import json as _cj
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS curated_resolve_cache ("
+                    "cache_key TEXT PRIMARY KEY, "
+                    "payload JSONB NOT NULL, "
+                    "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+                )
+                cur.execute("SELECT cache_key, payload FROM curated_resolve_cache")
+                rows = cur.fetchall()
+            conn.commit()
+        now = _time.monotonic()
+        loaded = 0
+        with _CUR_RESOLVE_LOCK:
+            for ck, pl in rows:
+                if not ck or not pl:
+                    continue
+                if isinstance(pl, str):
+                    try:
+                        pl = _cj.loads(pl)
+                    except Exception:
+                        continue
+                if isinstance(pl, dict) and pl.get("id") and pl.get("poster_path"):
+                    _CUR_RESOLVE_CACHE[str(ck)] = (now + 14 * 86400.0, pl)
+                    loaded += 1
+        _CUR_DB_LOADED = True
+        return loaded
+    except Exception:
+        return 0
+
+
+def _flush_cur_resolve_db_buf():
+    global _CUR_DB_FLUSH_SCHED
+    _time.sleep(1.5)
+    with _CUR_DB_WRITE_LOCK:
+        batch = dict(_CUR_DB_WRITE_BUF)
+        _CUR_DB_WRITE_BUF.clear()
+        _CUR_DB_FLUSH_SCHED = False
+    if not batch:
+        return
+    try:
+        import json as _cj
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS curated_resolve_cache ("
+                    "cache_key TEXT PRIMARY KEY, "
+                    "payload JSONB NOT NULL, "
+                    "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+                )
+                for ck, pl in batch.items():
+                    cur.execute(
+                        "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
+                        "VALUES (%s, %s::jsonb, now()) "
+                        "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+                        (ck, _cj.dumps(pl, ensure_ascii=False)),
+                    )
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _queue_cur_resolve_db_save(ck, norm):
+    global _CUR_DB_FLUSH_SCHED
+    if not ck or not isinstance(norm, dict) or not norm.get("id") or not norm.get("poster_path"):
+        return
+    with _CUR_DB_WRITE_LOCK:
+        _CUR_DB_WRITE_BUF[ck] = norm
+        if not _CUR_DB_FLUSH_SCHED:
+            _CUR_DB_FLUSH_SCHED = True
+            _BG_PREWARM_POOL.submit(_flush_cur_resolve_db_buf)
+
+
+def _extract_index_curated_entries():
+    """static/index.html 의 38개 큐레이션 덱에서 고유 영화 목록(~520편)을 자동 추출."""
+    try:
+        idx_file = os.path.join(app.static_folder or "static", "index.html")
+        with open(idx_file, "r", encoding="utf-8", errors="replace") as f:
+            txt = f.read()
+        s = txt.find("var HOME_FESTIVAL_DECKS = [")
+        e = txt.find("var HOME_TREND_DECKS = [", s)
+        if s == -1 or e == -1:
+            return []
+        blk = txt[s:e]
+        chunks = re.split(r'(?=\{\s*id:\s*"[^"]+")', blk)
+        row_re = re.compile(
+            r'\[\s*(\d{4})\s*,\s*"([^"]+)"'
+            r'(?:\s*,\s*"([^"]*)")?'
+            r'(?:\s*,\s*(\d+))?'
+            r'(?:\s*,\s*"([^"]*)")?'
+            r'(?:\s*,\s*(true|false|1|0))?'
+        )
+        seen = set()
+        out = []
+        for ch in chunks:
+            if "list:" not in ch:
+                continue
+            m_dl = re.search(r'defaultLang:\s*"([^"]*)"', ch)
+            def_lang = m_dl.group(1) if m_dl else ""
+            m_lst = re.search(r'list:\s*\[([\s\S]*?)\n\s*\]', ch)
+            if not m_lst:
+                continue
+            for rm in row_re.finditer(m_lst.group(1)):
+                yr = int(rm.group(1))
+                ko = rm.group(2)
+                en = rm.group(3) or ""
+                ftid = int(rm.group(4) or 0)
+                wlang = rm.group(5) or def_lang or ""
+                is_doc = 1 if rm.group(6) in ("true", "1") else 0
+                ck = f"{ko}|{yr}|{wlang}|{ftid}"
+                if ck not in seen:
+                    seen.add(ck)
+                    out.append([yr, ko, en, ftid, wlang, is_doc])
+        return out
+    except Exception:
+        return []
 _COL_POSTERS_MEM = (0.0, {})   # (expires_at, { "제목|연도": (tmdb_id, poster_path, year) })
 _COL_POSTERS_LOCK = _threading.Lock()
 
@@ -470,8 +599,19 @@ def _cur_resolve_one(entry, key):
         else:
             merged = list(res1)
             seen_ids = {x.get("id") for x in merged if isinstance(x, dict)}
-            for extra_q in [primary_q] + ([alt_q] if alt_q and alt_q != primary_q else []):
-                for x in search_q(extra_q, False):
+            extra_qs = [primary_q] + ([alt_q] if alt_q and alt_q != primary_q else [])
+            if len(extra_qs) > 1:
+                f2 = [_BG_PREWARM_POOL.submit(search_q, eq, False) for eq in extra_qs]
+                extra_lists = []
+                for ft in f2:
+                    try:
+                        extra_lists.append(ft.result(timeout=3.0))
+                    except Exception:
+                        pass
+            else:
+                extra_lists = [search_q(eq, False) for eq in extra_qs]
+            for elist in extra_lists:
+                for x in elist:
                     if isinstance(x, dict) and x.get("id") and x["id"] not in seen_ids:
                         seen_ids.add(x["id"])
                         merged.append(x)
@@ -501,7 +641,8 @@ def _cur_resolve_one(entry, key):
         if len(_CUR_RESOLVE_CACHE) >= 2600:
             for k in list(_CUR_RESOLVE_CACHE.keys())[:400]:
                 _CUR_RESOLVE_CACHE.pop(k, None)
-        _CUR_RESOLVE_CACHE[ck] = (now + 7 * 86400.0, norm)
+        _CUR_RESOLVE_CACHE[ck] = (now + 14 * 86400.0, norm)
+    _queue_cur_resolve_db_save(ck, norm)
     return norm
 
 
@@ -514,9 +655,11 @@ def curated_resolve_batch():
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     if not key:
         return jsonify({"ok": False, "items": []}), 500
-    batch = [x for x in items[:24] if isinstance(x, list) and len(x) >= 2]
+    if not _CUR_DB_LOADED:
+        _load_cur_resolve_db_cache()
+    batch = [x for x in items[:40] if isinstance(x, list) and len(x) >= 2]
     futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, key) for e in batch]
-    deadline = _time.monotonic() + 7.2
+    deadline = _time.monotonic() + 7.5
     out = []
     for f in futs:
         rem = max(0.05, deadline - _time.monotonic())
@@ -1364,8 +1507,13 @@ def home_base_bundle():
 
 
 def _boot_prewarm_home_worker():
-    """서버 기동 직후 홈 베이스 4개 레일 + 한국 10개 권역 전체 날씨 추천을 백그라운드 예열하고 10분마다 자동 갱신."""
-    _time.sleep(1.2)
+    """서버 기동 직후 DB 영구 큐레이션 캐시 적재 + 홈 베이스 4개 레일 + 날씨 + 미캐시 큐레이션 520편 백그라운드 예열."""
+    _time.sleep(0.5)
+    try:
+        _load_cur_resolve_db_cache()
+    except Exception:
+        pass
+    first_pass = True
     while True:
         try:
             _get_col_posters_mem()
@@ -1375,6 +1523,32 @@ def _boot_prewarm_home_worker():
             _build_home_base_bundle(force=False)
         except Exception:
             pass
+        if first_pass:
+            first_pass = False
+            try:
+                key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+                if key:
+                    all_entries = _extract_index_curated_entries()
+                    now_m = _time.monotonic()
+                    missing_entries = []
+                    with _CUR_RESOLVE_LOCK:
+                        for e in all_entries:
+                            ck = f"{e[1]}|{e[0]}|{e[4]}|{e[3]}"
+                            hit = _CUR_RESOLVE_CACHE.get(ck)
+                            if not (hit and hit[0] > now_m):
+                                missing_entries.append(e)
+                    # 미캐시 항목만 8편씩 저부하 예열 → DB 영구 저장 (재배포 이후엔 0회 TMDB 호출!)
+                    for i in range(0, len(missing_entries), 8):
+                        chunk = missing_entries[i:i + 8]
+                        futs = [_BG_PREWARM_POOL.submit(_cur_resolve_one, e, key) for e in chunk]
+                        for ft in futs:
+                            try:
+                                ft.result(timeout=4.5)
+                            except Exception:
+                                pass
+                        _time.sleep(0.35)
+            except Exception:
+                pass
         try:
             kst_h = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour
             _fetch_all_kr_weather_batch(kst_h)
