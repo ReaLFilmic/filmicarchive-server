@@ -31432,11 +31432,11 @@ function film(id) { return FILM_BY_ID[id]; }
 
     // 고정 1번 슬롯 제거: 매 로테이션마다 홈 상단 구성 순서까지 유동적으로 변경!
     var layouts = [
-      { id: "lay_fest", order: ["fest1", "weather", "pred",  "cine1", "exp",   "pers",  "exp2",  "trend"] },
-      { id: "lay_cine", order: ["cine1", "weather", "fest1", "pred",  "exp",   "cine2", "pers",  "trend"] },
-      { id: "lay_pred", order: ["pred",  "weather", "fest1", "exp",   "cine1", "pers",  "fest2", "trend"] },
-      { id: "lay_exp",  order: ["exp",   "weather", "cine1", "fest1", "pred",  "exp2",  "pers",  "trend"] },
-      { id: "lay_mix",  order: ["weather", "cine1", "pred",  "fest1", "exp",   "pers",  "cine2", "trend"] }
+      { id: "lay_fest", order: ["fest1", "pred",  "cine1", "exp",   "pers",  "exp2",  "trend", "weather"] },
+      { id: "lay_cine", order: ["cine1", "fest1", "pred",  "exp",   "cine2", "pers",  "trend", "weather"] },
+      { id: "lay_pred", order: ["pred",  "fest1", "exp",   "cine1", "pers",  "fest2", "trend", "weather"] },
+      { id: "lay_exp",  order: ["exp",   "cine1", "fest1", "pred",  "exp2",  "pers",  "trend", "weather"] },
+      { id: "lay_mix",  order: ["cine1", "pred",  "fest1", "exp",   "pers",  "cine2", "trend", "weather"] }
     ];
     var pickedLayout = pickAntiRepeat(layouts, "layout", hist);
 
@@ -32590,7 +32590,16 @@ function film(id) { return FILM_BY_ID[id]; }
         })
         .catch(function () { window.__wxLoading[c] = false; });
     }
-    ensureWeatherRec(wxCity);
+    if (window.__wxCache[wxCity] || window.__wxUserPicked) {
+      window.__wxUserPicked = false;
+      ensureWeatherRec(wxCity);
+    } else if (!window.__wxInitTimer) {
+      // 맨 아래 날씨 슬롯은 상단 큐레이션이 먼저 대역폭을 쓰도록 280ms 뒤 조용히 로드
+      window.__wxInitTimer = setTimeout(function () {
+        window.__wxInitTimer = 0;
+        ensureWeatherRec(wxCity);
+      }, 280);
+    }
 
     function pushWeatherSlot() {
       var wxData = window.__wxCache[wxCity];
@@ -36402,6 +36411,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (wxBtn) {
         var cid = wxBtn.getAttribute("data-wxcity") || "seoul";
         try { localStorage.setItem("fa-wx-city", cid); } catch (ex) {}
+        window.__wxUserPicked = true;
         renderMobileHome(true);
         return;
       }

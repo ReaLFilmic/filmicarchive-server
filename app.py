@@ -916,6 +916,64 @@ _WEATHER_DECKS = {
 
 _WEATHER_CACHE = {}   # city_key -> (expires_at, payload_dict)
 _WEATHER_LOCK = _threading.Lock()
+_WX_OBS_CACHE = {}    # city_key -> (expires_at, obs_dict)
+_WX_OBS_LOCK = _threading.Lock()
+_WX_REFRESHING = set()
+
+
+def _parse_open_meteo_current(cur, kst_hour):
+    if not isinstance(cur, dict) or cur.get("temperature_2m") is None:
+        return None
+    return {
+        "live": True,
+        "temp": round(float(cur["temperature_2m"]), 1),
+        "feels": round(float(cur["apparent_temperature"]), 1) if cur.get("apparent_temperature") is not None else None,
+        "humidity": int(round(float(cur["relative_humidity_2m"]))) if cur.get("relative_humidity_2m") is not None else None,
+        "precip": float(cur.get("precipitation") or 0.0),
+        "rain": float(cur.get("rain") or 0.0) + float(cur.get("showers") or 0.0),
+        "snow": float(cur.get("snowfall") or 0.0),
+        "wcode": int(cur.get("weather_code") or 0),
+        "cloud": int(round(float(cur["cloud_cover"]))) if cur.get("cloud_cover") is not None else None,
+        "wind": float(cur.get("wind_speed_10m") or 0.0),
+        "is_day": int(cur["is_day"]) if cur.get("is_day") is not None else (1 if 6 <= kst_hour < 19 else 0),
+        "sym": "",
+    }
+
+
+def _fetch_all_kr_weather_batch(kst_hour):
+    """Open-Meteo 다중 좌표 배치 호출 단 1회로 한국 10개 권역 실시간 날씨를 동시에 수집합니다 (~180ms)."""
+    keys = list(_KR_CITIES.keys())
+    lats = ",".join(f"{_KR_CITIES[k][1]:.4f}" for k in keys)
+    lons = ",".join(f"{_KR_CITIES[k][2]:.4f}" for k in keys)
+    try:
+        r = _TMDB_PROXY_SESSION.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": lats,
+                "longitude": lons,
+                "current": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,is_day",
+                "timezone": "Asia/Seoul",
+            },
+            headers={"User-Agent": "FILM-ARCHIVE/1.0"},
+            timeout=3.2,
+        )
+        if not r.ok:
+            return {}
+        data = r.json()
+        rows = data if isinstance(data, list) else ([data] if isinstance(data, dict) else [])
+        out = {}
+        now = _time.monotonic()
+        for k, row in zip(keys, rows):
+            obs = _parse_open_meteo_current((row or {}).get("current"), kst_hour)
+            if obs:
+                out[k] = obs
+        if out:
+            with _WX_OBS_LOCK:
+                for k, obs in out.items():
+                    _WX_OBS_CACHE[k] = (now + 600.0, obs)
+        return out
+    except Exception:
+        return {}
 
 
 def _fetch_live_kr_weather(lat, lon, kst_hour):
@@ -1083,24 +1141,46 @@ def _pick_city_weather_movies(city_key, mood_key, kst_date_str):
     return merged
 
 
-@app.route("/api/home/weather-rec", methods=["GET"])
-def home_weather_rec():
-    city_key = (request.args.get("city") or "seoul").strip().lower()
+def _build_weather_rec(city_key, force=False):
     if city_key not in _KR_CITIES:
         city_key = "seoul"
     city_name, lat, lon = _KR_CITIES[city_key]
-
     now = _time.monotonic()
-    with _WEATHER_LOCK:
-        hit = _WEATHER_CACHE.get(city_key)
-        if hit and hit[0] > now:
-            return jsonify(hit[1])
+
+    if not force:
+        with _WEATHER_LOCK:
+            hit = _WEATHER_CACHE.get(city_key)
+            if hit:
+                if hit[0] > now:
+                    return hit[1]
+                # 만료 직후라도 기존 캐시가 있으면 0ms 즉시 반환하고 백그라운드에서 조용히 갱신!
+                if city_key not in _WX_REFRESHING:
+                    _WX_REFRESHING.add(city_key)
+                    def _bg_refresh(ck=city_key):
+                        try:
+                            _build_weather_rec(ck, force=True)
+                        finally:
+                            with _WEATHER_LOCK:
+                                _WX_REFRESHING.discard(ck)
+                    _CUR_RESOLVE_POOL.submit(_bg_refresh)
+                return hit[1]
 
     kst_dt = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     kst_hour = kst_dt.hour
     kst_date_str = kst_dt.strftime("%Y-%m-%d")
 
-    obs = _fetch_live_kr_weather(lat, lon, kst_hour)
+    obs = None
+    with _WX_OBS_LOCK:
+        oh = _WX_OBS_CACHE.get(city_key)
+        if oh and oh[0] > now and not force:
+            obs = oh[1]
+    if obs is None:
+        batch_obs = _fetch_all_kr_weather_batch(kst_hour)
+        obs = batch_obs.get(city_key) or _fetch_live_kr_weather(lat, lon, kst_hour)
+        if obs:
+            with _WX_OBS_LOCK:
+                _WX_OBS_CACHE[city_key] = (_time.monotonic() + 600.0, obs)
+
     live_ok = bool(obs and obs.get("live"))
     mood_key, cond_label = _classify_kr_weather(obs, kst_hour)
     deck = _WEATHER_DECKS.get(mood_key) or _WEATHER_DECKS["neutral"]
@@ -1111,7 +1191,6 @@ def home_weather_rec():
     hum = obs.get("humidity") if live_ok else None
     wind = obs.get("wind") if live_ok else None
 
-    # 세부 기상 보조 정보 조합 (체감온도 · 습도 · 강풍)
     extra_bits = []
     if feels_c is not None and temp_c is not None and abs(feels_c - temp_c) >= 3.0:
         extra_bits.append(f"체감 {round(feels_c)}°C")
@@ -1153,8 +1232,19 @@ def home_weather_rec():
     }
     if items:
         with _WEATHER_LOCK:
-            _WEATHER_CACHE[city_key] = (now + (600.0 if live_ok else 120.0), payload)
-    return jsonify(payload)
+            _WEATHER_CACHE[city_key] = (_time.monotonic() + (600.0 if live_ok else 120.0), payload)
+    return payload
+
+
+@app.route("/api/home/weather-rec", methods=["GET"])
+def home_weather_rec():
+    city_key = (request.args.get("city") or "seoul").strip().lower()
+    if city_key not in _KR_CITIES:
+        city_key = "seoul"
+    payload = _build_weather_rec(city_key, force=False)
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "private, max-age=180"
+    return resp
 
 
 # ── 홈 큐레이션 1-요청 베이스 번들 (4개 기본 레일 병렬 통합 + 20분 서버 RAM 캐시 + 부팅 프리워밍) ──
@@ -1227,17 +1317,25 @@ def home_base_bundle():
 
 
 def _boot_prewarm_home_worker():
-    """서버 기동 직후 홈 베이스 4개 레일 + 서울 날씨 추천을 백그라운드 예열해 첫 방문자 0ms RAM 히트 보장."""
-    _time.sleep(1.5)
-    try:
-        _build_home_base_bundle(force=False)
-    except Exception:
-        pass
-    try:
-        with app.test_request_context("/api/home/weather-rec?city=seoul"):
-            home_weather_rec()
-    except Exception:
-        pass
+    """서버 기동 직후 홈 베이스 4개 레일 + 한국 10개 권역 전체 날씨 추천을 백그라운드 예열하고 10분마다 자동 갱신."""
+    _time.sleep(1.2)
+    while True:
+        try:
+            _build_home_base_bundle(force=False)
+        except Exception:
+            pass
+        try:
+            kst_h = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour
+            _fetch_all_kr_weather_batch(kst_h)
+            for ck in list(_KR_CITIES.keys()):
+                try:
+                    _build_weather_rec(ck, force=True)
+                    _time.sleep(0.35)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        _time.sleep(600.0)
 
 
 if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
