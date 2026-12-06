@@ -44,9 +44,9 @@ body[data-wr-theme="frutiger"] #cinemaLens{
 body[data-wr-theme="frutiger"] #cinemaLens::after{opacity:.020}
 body[data-wr-theme="y2k"] #cinemaLens{
   background:
-    radial-gradient(ellipse 86% 82% at 50% 48%, rgba(255,235,250,0) 56%, rgba(255,102,196,.07) 85%, rgba(28,18,46,.24) 100%);
+    radial-gradient(ellipse 82% 78% at 50% 48%, rgba(255,215,240,0) 48%, rgba(42,16,44,.22) 82%, rgba(12,6,18,.54) 100%);
 }
-body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.034}
+body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.062}
 body.dark-theater #cinemaLens{opacity:0 !important}
 
 
