@@ -81,13 +81,13 @@ export const THEMES = {
     hemiSky: 0x9ec8ff, hemiGround: 0x0d1018,
   },
   frutiger: {
-    name: "프루티거 에어로 (아쿠아 아트리움)",
-    swatch: "linear-gradient(135deg,#08b8d6,#d8f7fc)",
+    name: "프루티거 에어로 (오픈 유리 아트리움)",
+    swatch: "linear-gradient(135deg,#0ea5e9,#34d399)",
     frutiger: true,
-    wall: 0xd2eaf0, wallAlt: 0xbce0ea, carpet: 0xcde8ef, carpetAcc: 0x72d4e8,
-    seat: 0xcce8ef, hover: 0x22d3ee, accent: 0x18b0d0, ceiling: 0xd6edf3,
-    curtain: 0xc2e3ec, stage: 0xcde8ef, sconce: 0xdaf6fc, light: 0x9ce9f8,
-    hemiSky: 0xdcf7fc, hemiGround: 0x245e70,
+    wall: 0xd4eef5, wallAlt: 0x9ce6f8, carpet: 0xffffff, carpetAcc: 0x38bdf8,
+    seat: 0xe6f6fa, hover: 0x0ea5e9, accent: 0x14b8d4, ceiling: 0x8adcf8,
+    curtain: 0xc4eaf5, stage: 0xffffff, sconce: 0xdcf7ff, light: 0x7dd3fc,
+    hemiSky: 0x66caff, hemiGround: 0x2c8c64,
   },
   nostalgia: {
     name: "노스탤지어코어 (심야 놀이방 · 90s 극장)",
@@ -196,11 +196,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x040509, fogDensity: 0.0044, expOn: 1.16, expOff: 0.94,
   },
   frutiger: {
-    ambOn: 0.24, ambOff: 0.014, hemiOn: 0.46, hemiOff: 0.022, keyOn: 0.86, keyOff: 0.06,
-    keyColor: 0xeefbff, sconceOn: 0, houseOn: 42, washOn: 0.0,
-    glowOn: 94, glowOff: 176, sideOn: 44, sideOff: 86, ceilOn: 52, ceilOff: 94,
-    screenC: 0xdcf8fc, screenL: 0x6ce2f2, screenR: 0x9cecf8,
-    fogColor: 0x7ec9d8, fogDensity: 0.0032, expOn: 0.90, expOff: 0.92,
+    ambOn: 0.20, ambOff: 0.014, hemiOn: 0.86, hemiOff: 0.022, keyOn: 1.72, keyOff: 0.06,
+    keyColor: 0xfff8ea, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    glowOn: 22, glowOff: 172, sideOn: 12, sideOff: 84, ceilOn: 0, ceilOff: 92,
+    screenC: 0xcaf4ff, screenL: 0x56d8f5, screenR: 0x6ee7b7,
+    fogColor: 0x8adcf5, fogDensity: 0.0018, expOn: 0.96, expOff: 0.92,
   },
   nostalgia: {
     ambOn: 0.13, ambOff: 0.014, hemiOn: 0.22, hemiOff: 0.020, keyOn: 0.48, keyOff: 0.05,
@@ -649,7 +649,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr210";
+const PBR_TEX_VER = "pbr211";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -694,6 +694,50 @@ function buildCinemaEnvMap(renderer, pal) {
     envScene.add(flPl);
 
     const rt = pmrem.fromScene(envScene, 0.035);
+    pmrem.dispose();
+    return rt;
+  }
+
+  // 프루티거 에어로 전용 360° 야외 자연광 HDRI (코발트 푸른 하늘 + 강렬한 태양광 반사점 + 에메랄드 초원 바운스!)
+  if (pal && pal.frutiger) {
+    envScene.background = new THREE.Color(0x2ea6ec);
+    // 1) 상단 맑은 파란 하늘 돔 + 하단 푸른 초원·에메랄드 수면 반사 반구
+    const skyHem = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshBasicMaterial({ color: 0x38b6ff, side: THREE.BackSide }),
+    );
+    skyHem.material.color.multiplyScalar(1.35);
+    const groundHem = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 24, 16, 0, Math.PI * 2, Math.PI * 0.50, Math.PI * 0.50),
+      new THREE.MeshBasicMaterial({ color: 0x1e8f6e, side: THREE.BackSide }),
+    );
+    groundHem.material.color.multiplyScalar(0.95);
+    // 수평선 밝은 아쿠아 대기 띠 (유리·크롬 수평 반사선!)
+    const horBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(19.5, 19.5, 4.4, 32, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xbef4ff, side: THREE.BackSide }),
+    );
+    horBand.material.color.multiplyScalar(1.55);
+    horBand.position.y = 0.6;
+    // 강렬한 정오 태양 원반 (크롬 아치·아쿠아 유리·물방울 위에 쨍한 스페큘러 글린트 생성!)
+    const sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(2.6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfffce8, side: THREE.DoubleSide }),
+    );
+    sunDisc.material.color.multiplyScalar(5.2);
+    sunDisc.position.set(-10.5, 10.8, -11.5);
+    sunDisc.lookAt(0, 0, 0);
+    // 몽글한 흰 구름 반사 패치 4개
+    const clMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    clMat.color.multiplyScalar(2.0);
+    [[-12, 6, 4], [11, 7, -5], [6, 9, 10], [-4, 11, -10]].forEach(([cx, cy, cz]) => {
+      const cp = new THREE.Mesh(new THREE.CircleGeometry(4.2, 16), clMat);
+      cp.position.set(cx, cy, cz);
+      cp.lookAt(0, 0, 0);
+      envScene.add(cp);
+    });
+    envScene.add(skyHem, groundHem, horBand, sunDisc);
+    const rt = pmrem.fromScene(envScene, 0.022);
     pmrem.dispose();
     return rt;
   }
@@ -1652,6 +1696,7 @@ export class Theater {
     this.y2kGroup = null;
     this.frutigerBubbles = [];
     this.frutigerFish = [];
+    this.frutigerWaterNorm = null;
     this.frutigerCausticTex = null;
     this.nostalgiaFlicker = [];
     this.dreamcoreIrTex = null;
@@ -1687,7 +1732,7 @@ export class Theater {
     // 객석 중앙 상단 하우스 라이트 3기 (앞열·중앙열·뒷열 좌석과 통로가 선명히 보이도록 천장 다운워시 보강)
     this.houseLights = [];
     for (const hz of [-4.0, 7.5, 19.0]) {
-      const hl = new THREE.PointLight(lp.keyColor, lp.houseOn || 82, 46, 1.24);
+      const hl = new THREE.PointLight(lp.keyColor, (lp.houseOn != null ? lp.houseOn : 82), 46, 1.24);
       hl.position.set(0, ROOM.h - 2.4, hz);
       scene.add(hl);
       this.houseLights.push(hl);
@@ -1777,8 +1822,11 @@ export class Theater {
     // 출입구 아래 기단벽 (바닥판 두께 0.35m 아래까지만 올려 Z-fighting 원천 차단)
     const underH = LOUNGE_FLOOR_Y - 0.35;
     slab(floorW + 1.0, underH, 0.5, 0, underH / 2, ROOM.zMax + 0.25, this.matWall);
+    // 오픈에어 맵(프루티거 에어로 등)에서 상단 뒷벽과 영사실 부스를 걷어내 하늘을 360° 개방하기 위한 그룹
+    this.openAirHideGroup = new THREE.Group();
+    scene.add(this.openAirHideGroup);
     // 출입구 위쪽 상단 벽
-    slab(floorW + 1.0, upperH, 0.5, 0, doorTopY + upperH / 2, ROOM.zMax + 0.25, this.matWall);
+    slab(floorW + 1.0, upperH, 0.5, 0, doorTopY + upperH / 2, ROOM.zMax + 0.25, this.matWall, this.openAirHideGroup);
     // 출입구 사이 3개 기둥 벽
     const leftW = (-8.5 - DOOR_HALF_W) - ROOM.xMin;
     slab(leftW, DOOR_H, 0.5, ROOM.xMin + leftW / 2, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall);
@@ -2143,8 +2191,8 @@ export class Theater {
     this.glowMats.push({ m: this.dotMat, base: new THREE.Color(pal.sconce), low: 0.0, kind: "sconce" });
     this.boxShellGroup.add(new THREE.Points(dg, this.dotMat));
 
-    // 영사실 부스 & 유리창 (뒷벽 상단)
-    slab(6.4, 2.4, 0.2, 0, ROOM.h - 4.4, ROOM.zMax - 0.08, new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    // 영사실 부스 & 유리창 (뒷벽 상단 — 오픈에어 맵에서는 자동 숨김)
+    slab(6.4, 2.4, 0.2, 0, ROOM.h - 4.4, ROOM.zMax - 0.08, new THREE.MeshBasicMaterial({ color: 0x000000 }), this.openAirHideGroup);
     this.boothGlassMat = new THREE.MeshBasicMaterial({ color: 0xaac8ff, transparent: true, opacity: 0.22 });
     const boothGlass = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 1.5),
@@ -2152,7 +2200,7 @@ export class Theater {
     );
     boothGlass.position.set(0, ROOM.h - 4.4, ROOM.zMax - 0.2);
     boothGlass.rotation.y = Math.PI;
-    scene.add(boothGlass);
+    this.openAirHideGroup.add(boothGlass);
 
     this._buildSeats();
 
@@ -2943,7 +2991,8 @@ export class Theater {
     const darkHide = !!this._darkCulled;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isOpera && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isOpera && !isSphere && !isWonder;
-    if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere;
+    if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere && !isFrutiger;
+    if (this.openAirHideGroup) this.openAirHideGroup.visible = !darkHide && !isSphere && !isFrutiger;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.chanelGroup) this.chanelGroup.visible = !darkHide && isChanel;
     if (this.operaGroup) this.operaGroup.visible = !darkHide && isOpera;
@@ -3135,35 +3184,41 @@ export class Theater {
     }
     if (!pal || !this.matCarpet || !this.matWall || !this.matCeil || !this.matStage) return;
     const isCh = !!pal.chanel;
+    if (this.dirLight) {
+      if (pal.frutiger) this.dirLight.position.set(-24, 34, -18);
+      else this.dirLight.position.set(3, 25, -18);
+      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
+    }
     if (pal.frutiger) {
-      // 레퍼런스 7번: 화이트-아쿠아 카라라 대리석 대형 타일 바닥 & 리세스 조인트 새틴 아트리움 벽 (질감·입체감 선명!)
-      this.matCarpet.color.setHex(0xd4edf3);
-      this.matCarpet.roughness = 0.24;
-      this.matCarpet.metalness = 0.03;
-      this.matCarpet.envMapIntensity = 0.92;
-      this.matCarpet.normalScale.set(0.62, 0.62);
+      // 오픈 유리 아트리움 테라스: 자연광 IBL 반사를 받는 아쿠아-테라조 석재 바닥 (천장 점광원 0%)
+      this.matCarpet.color.setHex(0xedf8fb);
+      this.matCarpet.roughness = 0.22;
+      this.matCarpet.metalness = 0.04;
+      this.matCarpet.envMapIntensity = 1.15;
+      this.matCarpet.normalScale.set(0.58, 0.58);
       this.matCarpet.aoMapIntensity = 0.62;
 
-      this.matWall.color.setHex(0xd8eef4);
-      this.matWall.roughness = 0.34;
-      this.matWall.metalness = 0.02;
-      this.matWall.clearcoat = 0.42;
-      this.matWall.clearcoatRoughness = 0.22;
+      // 하단 뒷벽 기단부(라운지 연결부)만 깔끔한 밝은 아쿠아-화이트 스톤 마감
+      this.matWall.color.setHex(0xdff4f8);
+      this.matWall.roughness = 0.30;
+      this.matWall.metalness = 0.03;
+      this.matWall.clearcoat = 0.45;
+      this.matWall.clearcoatRoughness = 0.18;
       this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 0.78;
-      this.matWall.normalScale.set(0.55, 0.55);
-      this.matWall.aoMapIntensity = 0.58;
+      this.matWall.envMapIntensity = 0.95;
+      this.matWall.normalScale.set(0.42, 0.42);
+      this.matWall.aoMapIntensity = 0.52;
 
-      this.matCeil.color.setHex(0xcce7ee);
+      this.matCeil.color.setHex(0xd4eef5);
       this.matCeil.roughness = 0.28;
       this.matCeil.metalness = 0.03;
-      this.matCeil.envMapIntensity = 0.85;
+      this.matCeil.envMapIntensity = 0.90;
       this.matCeil.normalScale.set(0.32, 0.32);
 
-      this.matStage.color.setHex(0xd4edf3);
-      this.matStage.roughness = 0.22;
+      this.matStage.color.setHex(0xedf8fb);
+      this.matStage.roughness = 0.20;
       this.matStage.metalness = 0.04;
-      this.matStage.envMapIntensity = 1.02;
+      this.matStage.envMapIntensity = 1.25;
     } else if (pal.nostalgia) {
       // 레퍼런스 4·5·6번: 어둡고 음산한 심야 90s 멀티플렉스 레트로 원형 패턴 카펫 + 낡은 어쿠스틱 천장!
       this.matCarpet.color.setHex(0xffffff);
@@ -3379,263 +3434,350 @@ export class Theater {
     );
   }
 
-  /* ── 신 맵 1: 프루티거 에어로 — 레퍼런스 7번 실사 UE5 아쿠아리움 화이트 글래스 아트리움 ── */
+  /* ── 신 맵 1: 프루티거 에어로 — 360° 개방형 오픈 유리 아트리움 · 청량한 푸른 하늘 · 햇살 초원 · 터콰이즈 라군 · 크롬 곡면 · 아쿠아 글래스 · 물방울 ── */
   _buildFrutigerArchitecture() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
     const W = "/watchroom/textures/wonder/";
-    const L = "/watchroom/textures/lounge/";
     const wallW = ROOM.xMax - ROOM.xMin;
-    const ceilY = 26.2;
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
 
-    const resinNorm  = loadPbrTex(W + "fa_resin_normal.jpg", { repeat: [4, 2], color: false, aniso });
-    const resinRough = loadPbrTex(W + "fa_resin_rough.jpg",  { repeat: [4, 2], color: false, aniso });
-    const glossyWhiteMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd6edf3,
-      map: loadPbrTex(W + "fa_wall_albedo.jpg", { repeat: [2, 2], color: true, aniso }),
-      normalMap: loadPbrTex(W + "fa_wall_normal.jpg", { repeat: [2, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: loadPbrTex(W + "fa_wall_rough.jpg", { repeat: [2, 2], color: false, aniso }),
-      aoMap: loadPbrTex(W + "fa_wall_ao.jpg", { repeat: [2, 2], color: false, aniso }),
-      aoMapIntensity: 0.52,
-      roughness: 0.26, metalness: 0.02,
-      clearcoat: 0.52, clearcoatRoughness: 0.18, envMapIntensity: 0.88,
+    // 1. 360° 프루티거 에어로 주광 하늘 돔 (맑은 코발트-스카이블루 · 햇살 적운 · 은은한 오로라 · 태양광)
+    const skyTex = loadPbrTex(W + "fa_skydome_360.jpg", { repeat: [1, 1], color: true, aniso });
+    skyTex.wrapS = THREE.RepeatWrapping;
+    skyTex.wrapT = THREE.ClampToEdgeWrapping;
+    const skyDomeMat = new THREE.MeshBasicMaterial({
+      map: skyTex, color: 0xffffff, side: THREE.BackSide, fog: false, depthWrite: false,
     });
-    const chromeMat = new THREE.MeshStandardMaterial({
-      color: 0xe2f0f5, roughness: 0.12, metalness: 0.92, envMapIntensity: 1.65,
-    });
-    const wireMat = new THREE.MeshStandardMaterial({ color: 0x2e3e48, roughness: 0.4, metalness: 0.75 });
-    const tankGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd4f7ff, normalMap: resinNorm, normalScale: new THREE.Vector2(0.06, 0.06),
-      roughness: 0.03, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.02,
-      envMapIntensity: 2.1, transparent: true, opacity: 0.22, depthWrite: false,
-    });
-    this.wonderFadeMats.push({ m: tankGlassMat, base: 0.22, kind: "frutiger" });
+    this.dimFixedMats.push({ m: skyDomeMat, base: new THREE.Color(0xffffff) });
+    this.wonderFadeMats.push({ m: skyDomeMat, base: 1.0, kind: "frutiger" });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 48, 32), skyDomeMat);
+    skyDome.position.set(0, 6.0, 4.0);
+    g.add(skyDome);
 
-    // 1. 천장 중앙 맑은 하늘·오로라 채광 아트리움 스카이라이트 (fa_sky_aurora_albedo.jpg)
-    const skyTex = loadPbrTex(W + "fa_sky_aurora_albedo.jpg", { repeat: [1, 1], color: true, aniso });
-    const skyMat = new THREE.MeshStandardMaterial({
-      map: skyTex, color: 0xffffff, emissive: 0xbef2ff, emissiveMap: skyTex, emissiveIntensity: 0.85,
-      roughness: 0.18, metalness: 0.02, transparent: true, opacity: 0.96,
+    // 2. 아트리움을 사방으로 감싸는 광활한 터콰이즈 라군 반사 수면 (실시간 잔물결 노멀 + 하늘·태양 IBL 반사!)
+    const waterNorm = loadPbrTex(W + "fa_water_normal.jpg", { repeat: [18, 18], color: false, aniso });
+    this.frutigerWaterNorm = waterNorm;
+    const lagoonMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0aa6cc,
+      normalMap: waterNorm, normalScale: new THREE.Vector2(0.42, 0.42),
+      roughness: 0.05, metalness: 0.14,
+      clearcoat: 1.0, clearcoatRoughness: 0.03,
+      envMapIntensity: 1.95,
     });
-    this.wonderFadeMats.push({ m: skyMat, base: 0.96, baseEmissive: 0.85, kind: "frutiger" });
-    const skylight = new THREE.Mesh(new THREE.PlaneGeometry(wallW - 7.5, 42.0), skyMat);
-    skylight.rotation.x = Math.PI / 2;
-    skylight.position.set(0, ceilY - 0.06, midZ);
-    g.add(skylight);
+    const lagoon = new THREE.Mesh(new THREE.CircleGeometry(156, 64), lagoonMat);
+    lagoon.rotation.x = -Math.PI / 2;
+    lagoon.position.set(0, -1.15, 2.0);
+    g.add(lagoon);
 
-    // 곡면 화이트 건축 코브(Cove) 몰딩 (벽과 천장의 매끈한 UE5 라운드 이음)
-    const coveGeo = new THREE.CylinderGeometry(2.3, 2.3, 52.0, 20, 1, true, 0, Math.PI / 2);
-    for (const sx of [-1, 1]) {
-      const cove = new THREE.Mesh(coveGeo, glossyWhiteMat);
-      cove.rotation.x = Math.PI / 2;
-      cove.rotation.z = sx < 0 ? Math.PI : -Math.PI / 2;
-      cove.position.set(sx * (ROOM.xMax - 2.3), ceilY - 2.3, midZ);
-      g.add(cove);
+    // 파빌리온 테라스 가장자리 수중 얕은 에메랄드 글로우 리프 베이스
+    const seabedMat = new THREE.MeshBasicMaterial({
+      color: 0x38e2ec, transparent: true, opacity: 0.22, depthWrite: false,
+    });
+    this.wonderFadeMats.push({ m: seabedMat, base: 0.22, kind: "frutiger" });
+    const seabedGlow = new THREE.Mesh(new THREE.RingGeometry(20.5, 36.0, 48), seabedMat);
+    seabedGlow.rotation.x = -Math.PI / 2;
+    seabedGlow.position.set(0, -1.12, 2.0);
+    g.add(seabedGlow);
+
+    // 3. 라군 너머로 펼쳐지는 실제 3D 햇살 초원 언덕 (2000s Windows Bliss · 에코 파크 실루엣!)
+    const grassTex = loadPbrTex(W + "fa_bliss_grass.jpg", { repeat: [14, 6], color: true, aniso });
+    const grassNrm = loadPbrTex(W + "fa_bliss_grass_nrm.jpg", { repeat: [14, 6], color: false, aniso });
+    const hillMat = new THREE.MeshStandardMaterial({
+      map: grassTex, normalMap: grassNrm, normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0xffffff, roughness: 0.84, metalness: 0.01, envMapIntensity: 0.55,
+    });
+
+    // 원형 지형 링(r = 38m .. 138m)을 정점 변위로 부드럽게 조각해 실제 3D 초원 구릉지대 형성
+    const rSegs = 22, tSegs = 72;
+    const hillGeo = new THREE.RingGeometry(38, 138, tSegs, rSegs);
+    hillGeo.rotateX(-Math.PI / 2);
+    const hPos = hillGeo.attributes.position;
+    const hUv = hillGeo.attributes.uv;
+    for (let i = 0; i < hPos.count; i++) {
+      const px = hPos.getX(i);
+      const pz = hPos.getZ(i);
+      const dist = Math.hypot(px, pz);
+      const ang = Math.atan2(pz, px);
+      const radialT = Math.max(0, Math.min(1, (dist - 38.0) / 100.0));
+      // 라운지 뒤쪽(+Z)보다 좌·우·전방 측면에서 완만하고 풍성하게 솟는 초원 언덕 (정면 스크린 위는 맑은 하늘 확보!)
+      const sideBoost = 0.55 + 0.55 * Math.pow(Math.abs(Math.cos(ang)), 1.2);
+      const undul =
+        Math.sin(ang * 3.0 + 0.6) * 4.2 +
+        Math.cos(ang * 5.0 - 1.1) * 2.4 +
+        Math.sin(dist * 0.08 + ang * 2.0) * 3.2;
+      const baseH = -2.0 + Math.pow(radialT, 1.25) * 22.0 * sideBoost + undul * Math.sin(radialT * Math.PI);
+      // 안쪽 해안선(r < 45)은 수면 아래(-1.6m)에서 자연스럽게 솟아오르게
+      const y = (radialT < 0.07) ? (-1.65 + (radialT / 0.07) * 1.4) : baseH;
+      hPos.setY(i, y);
+      hUv.setXY(i, (ang / (Math.PI * 2) + 0.5) * 6.0, radialT * 3.0);
     }
+    hillGeo.computeVertexNormals();
+    const hillMesh = new THREE.Mesh(hillGeo, hillMat);
+    hillMesh.position.set(0, 0, 2.0);
+    g.add(hillMesh);
 
-    // 2. 좌우 대형 빌트인 플로어-투-실링 아쿠아리움 (실사 수초·볼류메트릭 광선·열대어!)
-    const aqTex = loadPbrTex(W + "fa_aquarium_albedo.jpg", { repeat: [1, 1], color: true, aniso });
-    // color 를 어둡게 눌러 실내 조명 덧셈으로 인한 하얀 물빠짐을 100% 차단하고, 실사 수족관 색감을 원본 그대로 발광!
-    const aqMat = new THREE.MeshStandardMaterial({
-      map: aqTex, color: 0x101c20, emissive: 0xffffff, emissiveMap: aqTex, emissiveIntensity: 0.95,
-      roughness: 0.90, metalness: 0.0, transparent: true, opacity: 1.0,
+    // 4. 원경 수평선 위의 2000s 에코-퓨처리즘 화이트 글래스 스카이라인 타워 (실사 원근감 + 미래낙관 아이콘!)
+    const mirrorChromeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4fbff, roughness: 0.05, metalness: 0.96,
+      clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.25,
     });
-    this.wonderFadeMats.push({ m: aqMat, base: 1.0, baseEmissive: 0.95, kind: "frutiger" });
-
-    // 수조 안쪽을 천천히 헤엄치는 3D 열대어 실루엣 (클라운피시·블루탱·옐로우탱)
-    const fishBodyGeo = new THREE.SphereGeometry(0.22, 12, 10);
-    fishBodyGeo.scale(1.45, 0.75, 0.34);
-    const fishTailGeo = new THREE.ConeGeometry(0.16, 0.26, 6);
-    fishTailGeo.rotateZ(Math.PI / 2);
-    const fishColors = [0xff6b24, 0x1e6cf0, 0xf5cc26, 0x20d4c8];
-    const fishMats = fishColors.map((hex) => new THREE.MeshStandardMaterial({
-      color: hex, emissive: hex, emissiveIntensity: 0.28, roughness: 0.28, metalness: 0.08,
-    }));
-    this.frutigerFish = [];
-
-    const baySpecs = [
-      { z: -9.5, w: 12.8, h: 10.2 },
-      { z:  5.8, w: 12.8, h: 10.2 },
-      { z: 19.8, w: 10.6, h: 9.4 },
-    ];
-    const aoMat = this._getAoStripMat();
-
-    for (const sx of [-1, 1]) {
-      baySpecs.forEach((bay, bi) => {
-        const by = groundY(bay.z, sx * (ROOM.xMax - 1.2));
-        const cy = by + 1.1 + bay.h / 2;
-
-        // 깊은 수조 후면
-        const back = new THREE.Mesh(new THREE.PlaneGeometry(bay.w, bay.h), aqMat);
-        back.position.set(sx * (ROOM.xMax - 0.12), cy, bay.z);
-        back.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        g.add(back);
-
-        // 전면 강화유리 + 곡면 스테인리스 멀리언
-        const glass = new THREE.Mesh(new THREE.PlaneGeometry(bay.w, bay.h), tankGlassMat);
-        glass.position.set(sx * (ROOM.xMax - 0.56), cy, bay.z);
-        glass.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        g.add(glass);
-
-        // 레퍼런스 7번의 2단 화이트 라운드 스텝 플랫폼 + 접촉 AO 그림자!
-        const topF = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, bay.w + 0.9), glossyWhiteMat);
-        topF.position.set(sx * (ROOM.xMax - 0.36), cy + bay.h / 2 + 0.24, bay.z);
-        const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.44, bay.w + 0.9), glossyWhiteMat);
-        step1.position.set(sx * (ROOM.xMax - 0.52), by + 0.88, bay.z);
-        const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.28, bay.w + 1.3), glossyWhiteMat);
-        step2.position.set(sx * (ROOM.xMax - 0.88), by + 0.14, bay.z);
-        const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(1.25, bay.w + 1.4), aoMat);
-        aoFl.rotation.x = -Math.PI / 2;
-        if (sx > 0) aoFl.rotation.z = Math.PI;
-        aoFl.position.set(sx * (ROOM.xMax - 2.35), by + 0.02, bay.z);
-        g.add(topF, step1, step2, aoFl);
-
-        for (const mz of [-bay.w / 2, -bay.w / 6, bay.w / 6, bay.w / 2]) {
-          const isEdge = Math.abs(mz) > bay.w * 0.4;
-          const mullion = new THREE.Mesh(
-            new THREE.BoxGeometry(isEdge ? 0.64 : 0.12, bay.h + 0.4, isEdge ? 0.48 : 0.10),
-            isEdge ? glossyWhiteMat : chromeMat,
-          );
-          mullion.position.set(sx * (ROOM.xMax - (isEdge ? 0.34 : 0.56)), cy, bay.z + mz);
-          g.add(mullion);
-        }
-
-        // 수조 유리 안쪽에 부드럽게 헤엄치는 3D 열대어 3마리씩
-        for (let fi = 0; fi < 3; fi++) {
-          const fg = new THREE.Group();
-          const fmat = fishMats[(bi * 3 + fi + (sx > 0 ? 1 : 0)) % fishMats.length];
-          const body = new THREE.Mesh(fishBodyGeo, fmat);
-          const tail = new THREE.Mesh(fishTailGeo, fmat);
-          tail.position.set(-0.32, 0, 0);
-          fg.add(body, tail);
-          const dir = (fi % 2 === 0) ? 1 : -1;
-          fg.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
-          fg.scale.setScalar(0.85 + (fi % 3) * 0.25);
-          const fy = cy + (fi - 1) * 1.65;
-          fg.position.set(sx * (ROOM.xMax - 0.34), fy, bay.z);
-          g.add(fg);
-          this.frutigerFish.push({
-            grp: fg, baseZ: bay.z, baseY: fy, span: bay.w * 0.38,
-            speed: 0.22 + fi * 0.08, phase: bi * 1.9 + fi * 2.1, dir,
-          });
-        }
-      });
-    }
-
-    // 3. 경계 없이 부드럽게 페더링된 실사 수면 카우스틱 잔광 (딱딱한 사각 타일 제거!) + 실사 몬스테라 화분 6기
-    const causticTex = loadPbrTex(W + "fa_caustics_soft.png", { repeat: [1, 1], color: true, aniso });
-    causticTex.wrapS = causticTex.wrapT = THREE.ClampToEdgeWrapping;
-    this.frutigerCausticTex = null;
-    const causticMat = new THREE.MeshBasicMaterial({
-      map: causticTex, color: 0xc8f6ff, transparent: true, opacity: 0.22,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    const whiteGlossMat = new THREE.MeshPhysicalMaterial({
+      color: 0xeef9fc, roughness: 0.14, metalness: 0.04,
+      clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.45,
     });
-    this.wonderFadeMats.push({ m: causticMat, base: 0.22, kind: "frutiger" });
-    for (const sx of [-1, 1]) {
-      for (const cz of [-8.0, 7.5, 20.0]) {
-        const cSpot = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 7.5), causticMat);
-        cSpot.position.set(sx * (ROOM.xMax - 0.52), ceilY - 6.8, cz);
-        cSpot.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        g.add(cSpot);
-      }
-    }
-
-    // 레퍼런스 7번 실사 몬스테라 화분 (알파 컷아웃 크로스 빌보드 6기 — 통로 앞/뒤 화이트 스텝 위에 배치)
-    const plantTex = loadPbrTex(W + "fa_plant_real.png", { repeat: [1, 1], color: true, aniso });
-    plantTex.wrapS = plantTex.wrapT = THREE.ClampToEdgeWrapping;
-    const plantMat = new THREE.MeshStandardMaterial({
-      map: plantTex, color: 0x384a48, emissive: 0xffffff, emissiveMap: plantTex, emissiveIntensity: 0.62,
-      alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.65, metalness: 0.0,
+    const aeroGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x72ecff, roughness: 0.03, metalness: 0.08,
+      clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0.55, iridescenceIOR: 1.33,
+      envMapIntensity: 2.35, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide,
     });
-    this.wonderFadeMats.push({ m: plantMat, base: 1.0, baseEmissive: 0.62, kind: "frutiger" });
-    const pPlaneGeo = new THREE.PlaneGeometry(1.75, 2.38);
-    [[-16.8, -16.8], [16.8, -16.8], [-17.1, -1.5], [17.1, -1.5], [-17.1, 13.0], [17.1, 13.0]].forEach(([px, pz], idx) => {
-      const by = groundY(pz, px);
-      const pg = new THREE.Group();
-      const p1 = new THREE.Mesh(pPlaneGeo, plantMat);
-      const p2 = new THREE.Mesh(pPlaneGeo, plantMat);
-      p2.rotation.y = Math.PI / 2;
-      pg.add(p1, p2);
-      pg.position.set(px, by + 1.24, pz);
-      pg.rotation.y = idx * 0.65;
-      g.add(pg);
+    const aeroGlassBlueMat = new THREE.MeshPhysicalMaterial({
+      color: 0x22c8f5, roughness: 0.04, metalness: 0.10,
+      clearcoat: 1.0, clearcoatRoughness: 0.03, iridescence: 0.65, iridescenceIOR: 1.35,
+      envMapIntensity: 2.25, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide,
     });
-
-    // 4. 레퍼런스 7번 시그니처: 천장 캐노피에서 강철 와이어로 매달린 화이트 & 시안 LED 링 샹들리에 3클러스터
-    const ringWhiteMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, emissive: 0xebfcff, emissiveIntensity: 1.35, roughness: 0.12, metalness: 0.30, transparent: true, opacity: 0.98,
-    });
-    const ringAquaMat = new THREE.MeshStandardMaterial({
-      color: 0x1cc4e4, emissive: 0x16bce0, emissiveIntensity: 1.05, roughness: 0.14, metalness: 0.62, transparent: true, opacity: 0.98,
+    const ecoTowerGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbaf2ff, roughness: 0.08, metalness: 0.45, clearcoat: 1.0, envMapIntensity: 1.9,
     });
     this.wonderFadeMats.push(
-      { m: ringWhiteMat, base: 0.98, baseEmissive: 1.35, kind: "frutiger" },
-      { m: ringAquaMat,  base: 0.98, baseEmissive: 1.05, kind: "frutiger" },
+      { m: aeroGlassMat,     base: 0.22, kind: "frutiger" },
+      { m: aeroGlassBlueMat, base: 0.34, kind: "frutiger" },
     );
 
     [
-      { cx: -6.4, cz: -4.5, rings: [[2.5, 22.8, true], [1.75, 22.0, false], [1.2, 23.4, true]] },
-      { cx:  6.4, cz:  4.8, rings: [[2.7, 22.6, false], [1.9, 21.8, true], [1.3, 23.3, false]] },
-      { cx:  0.0, cz: 15.8, rings: [[3.2, 22.4, true], [2.15, 21.5, false], [1.45, 23.1, true]] },
-    ].forEach((cl) => {
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 20), chromeMat);
-      canopy.position.set(cl.cx, ceilY - 0.05, cl.cz);
-      g.add(canopy);
-      cl.rings.forEach(([rad, ry, isAqua], ri) => {
-        const ox = (ri - 1) * 1.10;
-        const oz = (ri === 1 ? 0.68 : -0.36);
-        const torus = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.072, 14, 60), isAqua ? ringAquaMat : ringWhiteMat);
-        torus.rotation.x = Math.PI / 2 + (ri - 1) * 0.04;
-        torus.position.set(cl.cx + ox, ry, cl.cz + oz);
-        g.add(torus);
-        const wireLen = ceilY - ry;
-        const wGeo = new THREE.CylinderGeometry(0.011, 0.011, wireLen, 5);
-        for (let k = 0; k < 3; k++) {
-          const a = (k / 3) * Math.PI * 2 + ri * 0.7;
-          const wMesh = new THREE.Mesh(wGeo, wireMat);
-          wMesh.position.set(cl.cx + ox + Math.cos(a) * rad, ry + wireLen / 2, cl.cz + oz + Math.sin(a) * rad);
-          g.add(wMesh);
-        }
-      });
+      [-74, -56, 34, 4.6], [-56, -72, 46, 5.4], [58, -74, 42, 5.0], [78, -50, 30, 4.2], [-84, 18, 28, 4.4], [84, 24, 32, 4.6],
+    ].forEach(([tx, tz, th, tr], idx) => {
+      const tw = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.55, tr, th, 20), ecoTowerGlassMat);
+      core.position.y = th / 2 - 1.2;
+      tw.add(core);
+      // 미래적 화이트 수평 링 발코니 4단
+      for (let k = 1; k <= 4; k++) {
+        const frac = k / 5;
+        const rAt = tr * (1 - frac * 0.42) + 0.45;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rAt, 0.26, 8, 28), whiteGlossMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = th * frac - 1.2;
+        tw.add(ring);
+      }
+      // 상단 유리 돔 캡 + 첨탑
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(tr * 0.56, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), whiteGlossMat);
+      cap.position.y = th - 1.2;
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 8.5, 8), mirrorChromeMat);
+      spire.position.y = th + 3.0;
+      tw.add(cap, spire);
+      tw.position.set(tx, 0, tz);
+      g.add(tw);
     });
 
-    // 5. 레퍼런스 7번의 순수 투명 광학 유리 구체 6개 (네온 발광 0%, 맑은 유리 Fresnel 반사 & 미세 부유)
-    const orbGeo = new THREE.SphereGeometry(1, 32, 24);
-    const clearGlassOrbMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe8fcff, roughness: 0.02, metalness: 0.06,
-      clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0.52, iridescenceIOR: 1.33,
-      envMapIntensity: 2.35, transparent: true, opacity: 0.32, depthWrite: false,
+    // 5. 개방형 크롬 곡면 아치 & 아쿠아 에어로 글래스 아트리움 캐노피 (벽과 불투명 천장을 완전히 대체!)
+    const archZs = [-19.5, -11.5, -3.5, 4.5, 12.5, 20.5, 28.0];
+    const spanHalfX = ROOM.xMax + 0.75;
+    const archPeakY = 26.8;
+
+    archZs.forEach((az, ai) => {
+      const baseY = groundY(az, spanHalfX) - 0.8;
+      // 유려한 타원 포물선 곡면 크롬 아치
+      const pts = [];
+      const steps = 32;
+      for (let s = 0; s <= steps; s++) {
+        const ang = (s / steps) * Math.PI; // 0 (right) .. PI (left)
+        const ax = Math.cos(ang) * spanHalfX;
+        const ay = baseY + Math.sin(ang) * (archPeakY - baseY);
+        pts.push(new THREE.Vector3(ax, ay, az));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const rib = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.26, 12, false), mirrorChromeMat);
+      rib.castShadow = true;
+      g.add(rib);
+
+      // 아치 안쪽을 따라 흐르는 아쿠아 에어로 글래스 곡면 리본 핀!
+      if (ai % 2 === 0 && ai < archZs.length - 1) {
+        const nextZ = archZs[ai + 1];
+        const midArchZ = (az + nextZ) / 2;
+        const glassRibbonGeo = new THREE.CylinderGeometry(spanHalfX - 0.18, spanHalfX - 0.18, nextZ - az - 0.55, 36, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
+        glassRibbonGeo.rotateZ(Math.PI / 2);
+        glassRibbonGeo.rotateY(Math.PI / 2);
+        // 상부 스카이라이트 곡률로 스케일 맞춤
+        const canopy = new THREE.Mesh(glassRibbonGeo, aeroGlassMat);
+        canopy.scale.set(1.0, 0.72, 1.0);
+        canopy.position.set(0, 12.6, midArchZ);
+        g.add(canopy);
+      }
     });
-    this.wonderFadeMats.push({ m: clearGlassOrbMat, base: 0.32, kind: "frutiger" });
+
+    // 아치들을 길이 방향으로 묶는 슬림 크롬 퍼린(Purlin) 5줄
+    const depthAll = archZs[archZs.length - 1] - archZs[0];
+    const midArchZAll = (archZs[0] + archZs[archZs.length - 1]) / 2;
+    [-0.62, -0.32, 0.0, 0.32, 0.62].forEach((frac) => {
+      const ang = (0.5 - frac * 0.5) * Math.PI;
+      const px = Math.cos(ang) * (spanHalfX - 0.12);
+      const py = 5.0 + Math.sin(ang) * (archPeakY - 5.2);
+      const purlin = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, depthAll, 10), mirrorChromeMat);
+      purlin.rotation.x = Math.PI / 2;
+      purlin.position.set(px, py, midArchZAll);
+      g.add(purlin);
+    });
+
+    // 6. 좌·우 개방형 아쿠아 글래스 난간 (벽 대신 허리 높이 투명 유리 난간 → 전 좌석에서 라군·초원·하늘 100% 개방!)
+    for (const sx of [-1, 1]) {
+      const railX = sx * (ROOM.xMax - 0.12);
+      // 계단식 테라스 경사를 따라 8구간 투명 유리 난간 + 크롬 포스트 + 상단 핸드레일
+      for (let i = 0; i < 8; i++) {
+        const z0 = -20.0 + i * 6.0;
+        const z1 = z0 + 5.85;
+        const zc = (z0 + z1) / 2;
+        const y0 = groundY(z0, railX);
+        const y1 = groundY(z1, railX);
+        const yc = (y0 + y1) / 2;
+        const segLen = Math.hypot(z1 - z0, y1 - y0);
+        const slope = Math.atan2(y1 - y0, z1 - z0);
+
+        // 하단 화이트 커브 연석 (바닥-외부 경계 깔끔히 마감)
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, segLen), whiteGlossMat);
+        curb.position.set(railX, yc + 0.14, zc);
+        curb.rotation.x = -slope;
+        g.add(curb);
+
+        // 투명 아쿠아 에어로 글래스 난간 패널
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.05, segLen - 0.12), aeroGlassBlueMat);
+        pane.position.set(railX, yc + 0.80, zc);
+        pane.rotation.x = -slope;
+        g.add(pane);
+
+        // 상단 미러 크롬 핸드레일
+        const hand = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, segLen + 0.08, 10), mirrorChromeMat);
+        hand.rotation.x = Math.PI / 2 - slope;
+        hand.position.set(railX, yc + 1.38, zc);
+        g.add(hand);
+
+        // 수직 크롬 지주 포스트
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.36, 10), mirrorChromeMat);
+        post.position.set(railX, y0 + 0.68, z0);
+        g.add(post);
+      }
+      // 테라스 측면 하부 화이트 스커트(수면 아래까지 튼튼하게 지지되는 파빌리온 기단!)
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.65, 12.2, 54.0), whiteGlossMat);
+      skirt.position.set(sx * (ROOM.xMax + 0.12), -6.2, midZ);
+      g.add(skirt);
+    }
+
+    // 7. 플로팅 스크린 에어로 글래스 파빌리온 윙 & 전면 워터 데크 (스크린 뒤·양옆으로 하늘과 바다가 탁 트임!)
+    const frontDeck = new THREE.Mesh(new THREE.BoxGeometry(wallW + 4.0, 0.45, 9.0), whiteGlossMat);
+    frontDeck.position.set(0, -0.18, ROOM.zMin - 2.0);
+    frontDeck.receiveShadow = true;
+    g.add(frontDeck);
+
+    // 스크린 좌·우 미러 크롬 지지 기둥 + 반투명 아쿠아 에어로 글래스 날개 핀
+    for (const sx of [-1, 1]) {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 21.5, 16), mirrorChromeMat);
+      strut.position.set(sx * 16.3, 10.6, ROOM.zMin + 0.55);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 17.8, 0.14), aeroGlassBlueMat);
+      wing.position.set(sx * 17.9, 10.8, ROOM.zMin + 0.55);
+      wing.rotation.y = sx * 0.24;
+      const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.12, 0.22), mirrorChromeMat);
+      wingTrim.position.set(sx * 17.9, 19.72, ROOM.zMin + 0.55);
+      wingTrim.rotation.y = sx * 0.24;
+      g.add(strut, wing, wingTrim);
+    }
+
+    // 후면 라운지 출입구 상단 화이트·아쿠아 글래스 캐노피 마감 (상단 뒷벽이 사라진 자리를 깔끔하게 마감!)
+    const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.8, 0.34, 1.4), whiteGlossMat);
+    rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.28, ROOM.zMax + 0.25);
+    const rearGlassLip = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.4, 0.08, 2.2), aeroGlassBlueMat);
+    rearGlassLip.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.48, ROOM.zMax - 0.55);
+    g.add(rearCap, rearGlassLip);
+
+    // 8. 전면 좌·우 저층 리무리스 아쿠아리움 워터 피처 (하늘·초원 시야 0% 방해 · 초고화질 산호초 수조!)
+    const reefTex = loadPbrTex(W + "dc_aquarium_real.jpg", { repeat: [1, 1], color: true, aniso });
+    const reefMat = new THREE.MeshStandardMaterial({
+      map: reefTex, color: 0x162428, emissive: 0xffffff, emissiveMap: reefTex, emissiveIntensity: 0.88,
+      roughness: 0.25, metalness: 0.0, transparent: true, opacity: 1.0,
+    });
+    this.wonderFadeMats.push({ m: reefMat, base: 1.0, baseEmissive: 0.88, kind: "frutiger" });
+
+    for (const sx of [-1, 1]) {
+      const tank = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.48, 5.2), whiteGlossMat);
+      base.position.set(0, 0.24, 0);
+      const waterBox = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.55, 4.95), reefMat);
+      waterBox.position.set(0, 1.24, 0);
+      const glassShell = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.62, 5.08), aeroGlassMat);
+      glassShell.position.set(0, 1.26, 0);
+      const topRim = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.06, 5.14), mirrorChromeMat);
+      topRim.position.set(0, 2.08, 0);
+      tank.add(base, waterBox, glassShell, topRim);
+      tank.position.set(sx * (ROOM.xMax - 1.1), 0.0, -15.6);
+      g.add(tank);
+    }
+
+    // 9. 3D 조형 화이트 플랜터 & 순수 3D 곡면 트로피컬 팜 잎사귀 (카드보드 알파 평면 0%!)
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0x269e46, roughness: 0.34, metalness: 0.04, envMapIntensity: 0.85, side: THREE.DoubleSide,
+    });
+    const soilMat = new THREE.MeshStandardMaterial({ color: 0x223028, roughness: 0.95 });
+    const make3dTropicalPlanter = (sc = 1.0) => {
+      const pg = new THREE.Group();
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.42, 0.72, 24), whiteGlossMat);
+      pot.position.y = 0.36;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 10, 24), mirrorChromeMat);
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.72;
+      const soil = new THREE.Mesh(new THREE.CircleGeometry(0.52, 20), soilMat);
+      soil.rotation.x = -Math.PI / 2; soil.position.y = 0.70;
+      pg.add(pot, rim, soil);
+      // 10장의 매끈한 3D 아치형 열대 잎 블레이드
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + (i % 2) * 0.18;
+        const tier = i < 5 ? 0.85 : 1.15;
+        const bladePts = [
+          new THREE.Vector3(0, 0.68, 0),
+          new THREE.Vector3(0, 0.68 + 0.75 * tier, 0.32 * tier),
+          new THREE.Vector3(0, 0.68 + 1.15 * tier, 0.85 * tier),
+          new THREE.Vector3(0, 0.68 + 0.92 * tier, 1.38 * tier),
+        ];
+        const bCurve = new THREE.CatmullRomCurve3(bladePts);
+        const frond = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 12, 0.085 * tier, 6, false), leafMat);
+        frond.scale.set(2.4, 0.32, 1.0);
+        const piv = new THREE.Group();
+        piv.rotation.y = a;
+        piv.add(frond);
+        pg.add(piv);
+      }
+      pg.scale.setScalar(sc);
+      return pg;
+    };
+    [[-16.4, -20.2, 1.15], [16.4, -20.2, 1.15], [-16.8, -10.8, 0.95], [16.8, -10.8, 0.95]].forEach(([px, pz, sc]) => {
+      const p = make3dTropicalPlanter(sc);
+      p.position.set(px, groundY(pz, px), pz);
+      g.add(p);
+    });
+
+    // 10. 순수 광학 유리 물방울 & 부유 아쿠아 스피어 24개 (네온 발광 0% · 푸른 하늘과 태양을 선명히 반사!)
+    const orbGeo = new THREE.SphereGeometry(1, 28, 22);
+    const waterDropMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6fbff, roughness: 0.015, metalness: 0.08,
+      clearcoat: 1.0, clearcoatRoughness: 0.015, iridescence: 0.85, iridescenceIOR: 1.33,
+      envMapIntensity: 2.6, transparent: true, opacity: 0.34, depthWrite: false,
+    });
+    this.wonderFadeMats.push({ m: waterDropMat, base: 0.34, kind: "frutiger" });
     this.frutigerBubbles = [];
-    [
-      [-16.0, 14.0, -5.5, 0.96], [16.0, 14.6, -2.0, 1.08],
-      [-16.4, 15.8,  8.8, 0.80], [16.4, 16.4, 11.8, 0.92],
-      [-15.6, 20.0, 18.8, 0.66], [15.6, 20.4,  3.8, 0.64],
-    ].forEach(([ox, oy, oz, rad], i) => {
-      const m = new THREE.Mesh(orbGeo, clearGlassOrbMat);
-      m.position.set(ox, oy, oz);
+    this.frutigerFish = [];
+
+    for (let i = 0; i < 24; i++) {
+      const side = (i % 2 === 0) ? -1 : 1;
+      const highArc = i >= 16;
+      const bx = highArc ? ((i - 19.5) * 4.4) : side * (21.6 + ((i * 29) % 24) * 0.22);
+      const bz = -17.0 + ((i * 7.8) % 42.0);
+      const by = highArc ? (20.8 + (i % 3) * 1.4) : (3.5 + ((i * 17) % 14) * 1.05);
+      const rad = highArc ? (0.44 + (i % 3) * 0.22) : (0.28 + (i % 4) * 0.20);
+      const m = new THREE.Mesh(orbGeo, waterDropMat);
+      m.position.set(bx, by, bz);
       m.scale.setScalar(rad);
       g.add(m);
-      this.frutigerBubbles.push({ mesh: m, baseY: oy, amp: 0.16, speed: 0.42 + i * 0.07, phase: i * 1.2 });
-    });
+      this.frutigerBubbles.push({ mesh: m, baseY: by, amp: 0.32 + (i % 4) * 0.10, speed: 0.48 + (i % 5) * 0.11, phase: i * 0.95 });
+    }
 
-    // 6. 아쿠아리움 수조 바운스 광원 + 상단 클린 데이라이트 (과노출 억제·대리석 결 보존 밸런스)
-    const al1 = new THREE.PointLight(0x4fd4ec, 76, 56, 1.38);
-    al1.position.set(-13.8, 11.8, 2.0);
-    const al2 = new THREE.PointLight(0x5adcf0, 74, 56, 1.38);
-    al2.position.set(13.8, 11.8, 7.0);
-    const al3 = new THREE.PointLight(0xe4f9fd, 62, 64, 1.32);
-    al3.position.set(0, 22.8, 9.0);
-    g.add(al1, al2, al3);
-    this.wonderLights.push(
-      { l: al1, base: 76, kind: "frutiger" },
-      { l: al2, base: 74, kind: "frutiger" },
-      { l: al3, base: 62, kind: "frutiger" },
-    );
-
+    // (천장 점광원 0개! 야외 자연광 dirLight + hemiSky/Ground + 360° IBL로만 렌더링)
     g.visible = !!(this.pal && this.pal.frutiger);
     this.scene.add(g);
     this.frutigerGroup = g;
@@ -7171,7 +7313,7 @@ export class Theater {
     const isSphere = !!(this.pal && this.pal.sphere);
     this.sconceLights.forEach((l) => { l.intensity = (isSphere ? 0 : lp.sconceOn) * darkOn; });
     if (this.houseLights) {
-      const hBase = lp.houseOn || 82;
+      const hBase = (lp.houseOn != null) ? lp.houseOn : 82;
       this.houseLights.forEach((l) => { l.intensity = hBase * darkOn; });
     }
     if (this.chanelLights) {
@@ -7267,7 +7409,8 @@ export class Theater {
     const isDreamcore = !!(this.pal && this.pal.dreamcore);
     const isY2k       = !!(this.pal && this.pal.y2k);
     const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k;
-    if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere;
+    if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isFrutiger;
+    if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isFrutiger;
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.stdArchGroup) this.stdArchGroup.visible = !hide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.chanelGroup) this.chanelGroup.visible = !hide && isChanel;
@@ -7843,21 +7986,13 @@ export class Theater {
       this._wonderClock += dt;
       const wt = this._wonderClock;
       if (this.frutigerGroup && this.frutigerGroup.visible) {
-        if (this.frutigerCausticTex) {
-          this.frutigerCausticTex.offset.x = (wt * 0.018) % 1;
-          this.frutigerCausticTex.offset.y = Math.sin(wt * 0.22) * 0.06;
+        if (this.frutigerWaterNorm) {
+          this.frutigerWaterNorm.offset.x = (wt * 0.018) % 1;
+          this.frutigerWaterNorm.offset.y = (wt * 0.012) % 1;
         }
         for (let i = 0; i < this.frutigerBubbles.length; i++) {
           const b = this.frutigerBubbles[i];
           b.mesh.position.y = b.baseY + Math.sin(wt * b.speed + b.phase) * b.amp;
-        }
-        for (let i = 0; i < this.frutigerFish.length; i++) {
-          const f = this.frutigerFish[i];
-          const s = Math.sin(wt * f.speed + f.phase);
-          f.grp.position.z = f.baseZ + s * f.span;
-          f.grp.position.y = f.baseY + Math.sin(wt * 0.7 + f.phase) * 0.22;
-          const movingFwd = Math.cos(wt * f.speed + f.phase) >= 0;
-          f.grp.rotation.y = movingFwd ? -Math.PI / 2 : Math.PI / 2;
         }
       } else if (this.nostalgiaGroup && this.nostalgiaGroup.visible && this.nostalgiaFlicker.length) {
         // 낡은 심야 형광등의 아주 미세하고 음산한 전압 흔들림 (상영 시작 시 완전 소등)

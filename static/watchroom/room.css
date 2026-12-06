@@ -39,9 +39,9 @@ body[data-wr-theme="dreamcore"] #cinemaLens{
 body[data-wr-theme="dreamcore"] #cinemaLens::after{opacity:.072}
 body[data-wr-theme="frutiger"] #cinemaLens{
   background:
-    radial-gradient(ellipse 88% 84% at 50% 48%, rgba(220,252,255,0) 58%, rgba(14,165,200,.06) 86%, rgba(4,48,68,.18) 100%);
+    radial-gradient(ellipse 92% 88% at 50% 48%, rgba(255,255,255,0) 68%, rgba(14,165,233,.04) 90%, rgba(2,44,82,.10) 100%);
 }
-body[data-wr-theme="frutiger"] #cinemaLens::after{opacity:.020}
+body[data-wr-theme="frutiger"] #cinemaLens::after{opacity:0}
 body[data-wr-theme="y2k"] #cinemaLens{
   background:
     radial-gradient(ellipse 82% 78% at 50% 48%, rgba(255,215,240,0) 48%, rgba(42,16,44,.22) 82%, rgba(12,6,18,.54) 100%);
