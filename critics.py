@@ -1,12 +1,11 @@
-# critics.py — IMDb · 메타크리틱 · 로튼토마토 초고속·일관성 통합 조회 블루프린트 (v3)
+# critics.py — IMDb · 메타크리틱 · 로튼토마토 안정·고속 통합 조회 블루프린트 (v4)
 #
-# 최적화 & 일관성 아키텍처:
-#   0) IMDb 공식 공개 평점 데이터셋(datasets.imdbws.com/title.ratings.tsv.gz) 컴팩트 RAM 배열
-#      + /tmp 바이너리 캐시(재시작 시 ~0.04초 복구) + GIL 양보 스트리밍(초반 API 지연 0)
-#   1) v3 네임스페이스 캐시 (이전 불완전 DB 캐시 자동 무시) + 실패/타임아웃 결과 장기 캐시 금지
-#   2) IMDb 공개 GraphQL + OMDb(서킷 브레이커) + IMDb HTML + Metacritic(슬러그+검색) + RT(슬러그+검색) 병렬 통합
-#   3) fast=1 초고속 선반환 + 백그라운드 이벤트 합류(_RT_BG_EVENTS)로 중복 스크래핑 제거
-#   4) 배치 검증 워커 상한(6)으로 사용자 클릭 요청(/api/critics) 최우선 보장
+# 핵심 설계:
+#   1) 공용 비블로킹 스레드 풀(_POOL): with ThreadPoolExecutor 의 shutdown(wait=True) 블로킹 원천 제거
+#   2) IMDb 공식 공개 평점 데이터셋(datasets.imdbws.com/title.ratings.tsv.gz) 컴팩트 RAM 인덱스 (~1.6MB, 0.002ms 조회)
+#   3) 단일 SQL 캐시 조회(v3 + 레거시 키 1회 병합)로 DB 연결 왕복 최소화
+#   4) 현실적 네트워크 타임아웃(TMDB 3.0s / OMDb 2.8s / GraphQL 2.2s / RT·MC 3.2s) + 서킷 브레이커
+#   5) 백그라운드 이벤트 합류(_RT_BG_EVENTS)로 fast=1 → rt_only=1 중복 스크래핑 제거
 
 import array
 import bisect
@@ -67,6 +66,9 @@ _MC_HEADERS = {
     "Referer": "https://www.metacritic.com/",
 }
 
+# 공용 비블로킹 워커 풀 (with 블록의 shutdown(wait=True) 블로킹 없이 timeout 즉시 반환!)
+_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=24, thread_name_prefix="critics")
+
 _CACHE = {}           # cache_key -> (expires_at, data_dict)
 _CACHE_LOCK = threading.Lock()
 _CACHE_MAX = 2600
@@ -80,7 +82,7 @@ _RT_BG_LOCK = threading.Lock()
 _DB_READY = False
 _DB_READY_LOCK = threading.Lock()
 
-# 외부 소스 서킷 브레이커 (차단/타임아웃 시 반복 대기를 막아 ~0.2초 응답 유지)
+# 외부 소스 서킷 브레이커
 _OMDB_DEAD = {}
 _OMDB_DEAD_LOCK = threading.Lock()
 _GQL_DEAD_UNTIL = 0.0
@@ -88,6 +90,18 @@ _GQL_FAIL_STREAK = 0
 _MC_DEAD_UNTIL = 0.0
 _MC_FAIL_STREAK = 0
 _CB_LOCK = threading.Lock()
+
+# ── Layer 0: IMDb 공식 공개 평점 데이터셋 (컴팩트 RAM 배열: ~1.6MB, 0.002ms 조회) ──
+_IMDB_DS_LOCK = threading.Lock()
+_IMDB_DS_IDS = array.array("I")
+_IMDB_DS_VALS = array.array("B")
+_IMDB_DS_LOADED_AT = 0.0
+_IMDB_DS_LOADING = False
+
+_SESSION = requests.Session()
+_ADAPTER = HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0)
+_SESSION.mount("https://", _ADAPTER)
+_SESSION.mount("http://", _ADAPTER)
 
 
 def _is_gql_dead():
@@ -103,8 +117,8 @@ def _gql_report(ok):
             _GQL_DEAD_UNTIL = 0.0
         else:
             _GQL_FAIL_STREAK += 1
-            if _GQL_FAIL_STREAK >= 3:
-                _GQL_DEAD_UNTIL = time.time() + 900
+            if _GQL_FAIL_STREAK >= 4:
+                _GQL_DEAD_UNTIL = time.time() + 600
                 _GQL_FAIL_STREAK = 0
 
 
@@ -121,21 +135,9 @@ def _mc_report(ok, hard_block=False):
             _MC_DEAD_UNTIL = 0.0
         else:
             _MC_FAIL_STREAK += (3 if hard_block else 1)
-            if _MC_FAIL_STREAK >= 3:
-                _MC_DEAD_UNTIL = time.time() + 900
+            if _MC_FAIL_STREAK >= 4:
+                _MC_DEAD_UNTIL = time.time() + 600
                 _MC_FAIL_STREAK = 0
-
-# ── Layer 0: IMDb 공식 공개 평점 데이터셋 (컴팩트 RAM 배열: ~1.6MB, 0.002ms 조회) ──
-_IMDB_DS_LOCK = threading.Lock()
-_IMDB_DS_IDS = array.array("I")    # 정렬된 uint32 IMDb 숫자 ID (tt0111161 -> 111161)
-_IMDB_DS_VALS = array.array("B")   # rating * 10 (예: 9.3 -> 93)
-_IMDB_DS_LOADED_AT = 0.0
-_IMDB_DS_LOADING = False
-
-_SESSION = requests.Session()
-_ADAPTER = HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0)
-_SESSION.mount("https://", _ADAPTER)
-_SESSION.mount("http://", _ADAPTER)
 
 
 def _imdb_ds_ready():
@@ -144,7 +146,6 @@ def _imdb_ds_ready():
 
 
 def _try_load_imdb_bin():
-    """재시작 시 /tmp 바이너리 캐시가 24시간 이내면 ~0.04초 만에 즉시 복원합니다."""
     global _IMDB_DS_IDS, _IMDB_DS_VALS, _IMDB_DS_LOADED_AT
     try:
         st = os.stat(_IMDB_BIN_PATH)
@@ -186,7 +187,6 @@ def _save_imdb_bin(ids, vals):
 
 
 def _load_imdb_dataset_sync():
-    """IMDb 공식 공개 평점 파일(title.ratings.tsv.gz)을 GIL 친화적으로 스트리밍 파싱해 적재합니다."""
     global _IMDB_DS_IDS, _IMDB_DS_VALS, _IMDB_DS_LOADED_AT, _IMDB_DS_LOADING
     with _IMDB_DS_LOCK:
         if _IMDB_DS_LOADING:
@@ -199,7 +199,7 @@ def _load_imdb_dataset_sync():
             "https://datasets.imdbws.com/title.ratings.tsv.gz",
             headers={"User-Agent": _UA},
             stream=True,
-            timeout=(5.0, 22.0),
+            timeout=(6.0, 25.0),
         )
         if not r.ok:
             return
@@ -210,7 +210,7 @@ def _load_imdb_dataset_sync():
         sorted_ok = True
         line_no = 0
         with gzip.GzipFile(fileobj=r.raw) as gz:
-            gz.readline()  # header
+            gz.readline()
             for raw_line in gz:
                 line_no += 1
                 if (line_no & 0x7FFF) == 0:
@@ -264,7 +264,7 @@ def _load_imdb_dataset_sync():
 
 
 def _imdb_dataset_boot_loop():
-    time.sleep(0.4)
+    time.sleep(0.5)
     while True:
         _load_imdb_dataset_sync()
         time.sleep(86400 if _imdb_ds_ready() else 300)
@@ -275,7 +275,6 @@ if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
 
 
 def _imdb_dataset_rating(imdb_id):
-    """IMDb ID(tt...)로 공식 데이터셋 평점을 ~0.002ms 만에 조회합니다."""
     if not imdb_id:
         return None
     s = str(imdb_id).strip()
@@ -376,27 +375,6 @@ def _ram_set(key, data, ttl):
         _CACHE[key] = (now + ttl, dict(data))
 
 
-def _db_get_one(key):
-    if not _ensure_critics_table():
-        return None
-    try:
-        with db.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT payload FROM critics_cache WHERE cache_key = %s AND expires_at > now()",
-                    (key,),
-                )
-                row = cur.fetchone()
-        if not row or not row[0]:
-            return None
-        val = row[0]
-        if isinstance(val, str):
-            val = json.loads(val)
-        return _hydrate_imdb_from_ds(dict(val)) if isinstance(val, dict) else None
-    except Exception:
-        return None
-
-
 def _db_get_many(keys):
     if not keys or not _ensure_critics_table():
         return {}
@@ -446,14 +424,23 @@ def _db_set_one(key, data, ttl_sec):
         pass
 
 
-def _cache_get(key):
-    hit = _ram_get(key)
+def _cache_get_any(primary_key, legacy_key=None):
+    """RAM 먼저 확인 후, 미스 시 단일 SQL 쿼리로 v3 키 + 레거시 키를 한 번에 조회합니다."""
+    hit = _ram_get(primary_key)
     if hit is not None:
         return hit
-    db_hit = _db_get_one(key)
-    if db_hit is not None:
-        _ram_set(key, db_hit, 3600)
-        return db_hit
+    keys = [primary_key]
+    if legacy_key and legacy_key != primary_key:
+        keys.append(legacy_key)
+    db_hits = _db_get_many(keys)
+    found = db_hits.get(primary_key)
+    if found is None and legacy_key:
+        leg = db_hits.get(legacy_key)
+        if leg is not None and (leg.get("imdb") is not None or leg.get("meta") is not None or leg.get("rt") is not None):
+            found = leg
+    if found is not None:
+        _ram_set(primary_key, found, 3600)
+        return found
     return None
 
 
@@ -512,8 +499,8 @@ def _safe_float(val, lo=0.0, hi=10.0):
     return round(f, 1) if lo <= f <= hi else None
 
 
-def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=2.0):
-    """TMDB 영문 메타데이터(영문 제목 · 원제 · 개봉연도 · IMDb ID)를 빠르게 조회합니다."""
+def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=3.0):
+    """TMDB 영문 메타데이터(영문 제목 · 원제 · 개봉연도 · IMDb ID) 조회."""
     if not tmdb_id or not tmdb_key:
         return {}
     url = "https://api.themoviedb.org/3/movie/%s" % tmdb_id
@@ -539,8 +526,8 @@ def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=2.0):
         return {}
 
 
-def _fetch_imdb_graphql(imdb_id, timeout=1.15):
-    """IMDb 공개 GraphQL 엔드포인트 (단일 고속 호출 + 서킷 브레이커로 차단 시 0ms 우회)."""
+def _fetch_imdb_graphql(imdb_id, timeout=2.2):
+    """IMDb 공개 GraphQL 엔드포인트로 IMDb 평점과 Metascore를 JSON 직접 조회합니다."""
     if not imdb_id or not re.match(r"^tt\d+$", str(imdb_id)) or _is_gql_dead():
         return {}
     payload = {
@@ -573,7 +560,7 @@ def _fetch_imdb_graphql(imdb_id, timeout=1.15):
         return {}
 
 
-def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=1.9):
+def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=2.8):
     """OMDb API 조회 (일일 한도 서킷 브레이커 + 영화 타입 제한)."""
     if not omdb_key or _is_omdb_dead(omdb_key):
         return {}
@@ -800,7 +787,7 @@ def _parse_rt_search_html(search_html, en_title, target_year=None):
 
 def _probe_rt_url(url, year=""):
     try:
-        r = _SESSION.get(url, headers=_RT_HEADERS, timeout=2.5)
+        r = _SESSION.get(url, headers=_RT_HEADERS, timeout=2.8)
         if not r.ok:
             return None
         parsed = _parse_rt_movie_html(r.text, target_year=year)
@@ -815,7 +802,7 @@ def _probe_rt_url(url, year=""):
 def _probe_rt_search(en_title, year=""):
     try:
         surl = "https://www.rottentomatoes.com/search?search=" + quote_plus(en_title)
-        r = _SESSION.get(surl, headers=_RT_HEADERS, timeout=2.5)
+        r = _SESSION.get(surl, headers=_RT_HEADERS, timeout=2.8)
         if not r.ok:
             return None
         hit = _parse_rt_search_html(r.text, en_title, target_year=year)
@@ -834,7 +821,7 @@ def _probe_rt_search(en_title, year=""):
 
 
 def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
-    """Rotten Tomatoes 평론가/관객 점수 고속 병렬 조회 (영문 제목 · 원제 · 부제 제거 슬러그 포함)."""
+    """공용 비블로킹 _POOL 로 RT 검색+슬러그를 병렬 조회하고 최대 3.2초에 즉시 반환합니다."""
     if known_url and "rottentomatoes.com/m/" in known_url:
         hit = _probe_rt_url(known_url, year=year)
         if hit:
@@ -865,13 +852,20 @@ def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
                 if u3 not in slugs:
                     slugs.append(u3)
 
-    tasks = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-        tasks.append(ex.submit(_probe_rt_search, titles[0], year))
-        for u in slugs[:3]:
-            tasks.append(ex.submit(_probe_rt_url, u, year))
-        done, not_done = concurrent.futures.wait(tasks, timeout=2.1)
-        best = None
+    tasks = [_POOL.submit(_probe_rt_search, titles[0], year)]
+    for u in slugs[:2]:
+        tasks.append(_POOL.submit(_probe_rt_url, u, year))
+
+    deadline = time.time() + 3.2
+    pending = set(tasks)
+    best = None
+    while pending:
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        done, pending = concurrent.futures.wait(pending, timeout=rem, return_when=concurrent.futures.FIRST_COMPLETED)
+        if not done:
+            break
         for fut in done:
             try:
                 res = fut.result()
@@ -883,13 +877,12 @@ def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
                 return res, False
             if best is None:
                 best = res
-        if best:
-            return best, bool(not_done)
-        return {}, bool(not_done)
+    if best:
+        return best, bool(pending)
+    return {}, bool(pending)
 
 
 def _parse_imdb_meta_html(page_html):
-    """IMDb 작품 페이지 HTML(__NEXT_DATA__ / JSON-LD)에서 Metascore 와 IMDb 평점을 추출합니다."""
     if not page_html:
         return {}
     meta = None
@@ -943,7 +936,7 @@ def _parse_imdb_meta_html(page_html):
     return out
 
 
-def _probe_imdb_meta(imdb_id, timeout=2.2):
+def _probe_imdb_meta(imdb_id, timeout=2.5):
     if not imdb_id or not re.match(r"^tt\d+$", str(imdb_id)):
         return {}
     try:
@@ -1019,7 +1012,7 @@ def _parse_mc_movie_html(page_html, target_year=None):
     return {"meta": meta} if meta is not None else None
 
 
-def _probe_mc_url(url, year="", timeout=1.6):
+def _probe_mc_url(url, year="", timeout=2.2):
     if _is_mc_dead():
         return None
     try:
@@ -1036,8 +1029,7 @@ def _probe_mc_url(url, year="", timeout=1.6):
         return None
 
 
-def _probe_mc_search(en_title, year="", timeout=1.7):
-    """Metacritic.com 검색 페이지에서 정확한 영화 슬러그를 찾아 Metascore를 추출합니다."""
+def _probe_mc_search(en_title, year="", timeout=2.2):
     if not en_title or _is_mc_dead():
         return None
     try:
@@ -1072,17 +1064,17 @@ def _probe_mc_search(en_title, year="", timeout=1.7):
                 rank += 45
             cands.append((rank, "https://www.metacritic.com" + path + "/"))
         cands.sort(key=lambda x: -x[0])
-        for _, url in cands[:2]:
-            hit = _probe_mc_url(url, year=year, timeout=2.1)
+        for _, url in cands[:1]:
+            hit = _probe_mc_url(url, year=year, timeout=2.0)
             if hit and hit.get("meta") is not None:
                 return hit
     except Exception:
-        pass
+        _mc_report(False)
     return None
 
 
-def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title=""):
-    """OMDb 누락 시 IMDb GraphQL + IMDb HTML + Metacritic(직접 슬러그 + 검색)을 병렬 조회합니다."""
+def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imdb=False):
+    """공용 비블로킹 _POOL 로 IMDb GraphQL + IMDb HTML + Metacritic을 병렬 조회 (최대 3.0초 하드 월)."""
     titles = []
     for t in (en_title, orig_title):
         t = str(t or "").strip()
@@ -1090,37 +1082,47 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title=""):
             titles.append(t)
 
     mc_urls = []
-    for t in titles[:2]:
-        sl = _mc_slugify(t)
-        if sl:
-            if year and re.match(r"^\d{4}$", str(year)):
-                u_yr = f"https://www.metacritic.com/movie/{sl}-{year}/"
-                if u_yr not in mc_urls:
-                    mc_urls.append(u_yr)
-            u_base = f"https://www.metacritic.com/movie/{sl}/"
-            if u_base not in mc_urls:
-                mc_urls.append(u_base)
-        if ":" in t:
-            hs = _mc_slugify(t.split(":", 1)[0])
-            if hs and year and re.match(r"^\d{4}$", str(year)):
-                u_hd = f"https://www.metacritic.com/movie/{hs}-{year}/"
-                if u_hd not in mc_urls:
-                    mc_urls.append(u_hd)
+    if not _is_mc_dead():
+        for t in titles[:2]:
+            sl = _mc_slugify(t)
+            if sl:
+                if year and re.match(r"^\d{4}$", str(year)):
+                    u_yr = f"https://www.metacritic.com/movie/{sl}-{year}/"
+                    if u_yr not in mc_urls:
+                        mc_urls.append(u_yr)
+                u_base = f"https://www.metacritic.com/movie/{sl}/"
+                if u_base not in mc_urls:
+                    mc_urls.append(u_base)
+            if ":" in t:
+                hs = _mc_slugify(t.split(":", 1)[0])
+                if hs and year and re.match(r"^\d{4}$", str(year)):
+                    u_hd = f"https://www.metacritic.com/movie/{hs}-{year}/"
+                    if u_hd not in mc_urls:
+                        mc_urls.append(u_hd)
 
     tasks = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
-        if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
-            tasks.append(ex.submit(_fetch_imdb_graphql, imdb_id, 1.8))
-            tasks.append(ex.submit(_probe_imdb_meta, imdb_id, 2.2))
-        for u in mc_urls[:2]:
-            tasks.append(ex.submit(_probe_mc_url, u, year, 2.2))
-        if titles:
-            tasks.append(ex.submit(_probe_mc_search, titles[0], year, 2.4))
+    if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
+        if not _is_gql_dead():
+            tasks.append(_POOL.submit(_fetch_imdb_graphql, imdb_id, 2.2))
+        tasks.append(_POOL.submit(_probe_imdb_meta, imdb_id, 2.5))
+    for u in mc_urls[:2]:
+        tasks.append(_POOL.submit(_probe_mc_url, u, year, 2.2))
+    if titles and not _is_mc_dead():
+        tasks.append(_POOL.submit(_probe_mc_search, titles[0], year, 2.2))
 
-        if not tasks:
-            return {}, False
-        done, not_done = concurrent.futures.wait(tasks, timeout=2.1)
-        merged = {}
+    if not tasks:
+        return {}, False
+
+    deadline = time.time() + 3.0
+    pending = set(tasks)
+    merged = {}
+    while pending:
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        done, pending = concurrent.futures.wait(pending, timeout=rem, return_when=concurrent.futures.FIRST_COMPLETED)
+        if not done:
+            break
         for fut in done:
             try:
                 res = fut.result()
@@ -1132,14 +1134,14 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title=""):
                 merged["meta"] = res["meta"]
             if res.get("imdb") is not None and merged.get("imdb") is None:
                 merged["imdb"] = res["imdb"]
-            if merged.get("meta") is not None and (merged.get("imdb") is not None or not imdb_id):
+            if merged.get("meta") is not None and (not need_imdb or merged.get("imdb") is not None):
                 return merged, False
-        return merged, bool(not_done)
+    return merged, bool(pending)
 
 
 def _resolve_fast_scores(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, skip_omdb=False):
-    """1단계 초고속 조회 (~0.15~0.55초):
-       TMDB(imdb_id 확보) + 공식 IMDb 데이터셋(0.002ms) + IMDb GraphQL(IMDb+Meta) + OMDb(가능 시) 병렬 실행."""
+    """1단계 고속 조회 (공용 비블로킹 _POOL 사용):
+       TMDB(imdb_id) + IMDb 공식 데이터셋(0.002ms) + OMDb(가능 시) + IMDb GraphQL 병렬 실행."""
     has_ascii_en = bool(en_title and re.search(r"[A-Za-z]", en_title))
     om = {}
     tm = {}
@@ -1147,67 +1149,71 @@ def _resolve_fast_scores(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, s
     use_omdb = (not skip_omdb) and (not _is_omdb_dead(omdb_key))
 
     if imdb_id:
-        ds_now = _imdb_dataset_rating(imdb_id)
-        need_gql_fast = (ds_now is None or not use_omdb) and (not _is_gql_dead())
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-            f_gql = ex.submit(_fetch_imdb_graphql, imdb_id, 1.1) if need_gql_fast else None
-            f_om = ex.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 1.2) if use_omdb else None
-            f_tm = ex.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 1.2) if (tmdb_id and tmdb_key and not has_ascii_en) else None
-            if f_gql is not None:
-                try:
-                    gql = f_gql.result(timeout=1.25) or {}
-                except Exception:
-                    gql = {}
-            if f_om is not None:
-                try:
-                    om = f_om.result(timeout=1.35) or {}
-                except Exception:
-                    om = {}
-            if f_tm is not None:
-                try:
-                    tm = f_tm.result(timeout=1.35) or {}
-                except Exception:
-                    tm = {}
+        futs = {}
+        if use_omdb:
+            futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 2.6)
+        if not _is_gql_dead():
+            futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 2.0)
+        if tmdb_id and tmdb_key and not has_ascii_en:
+            futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.5)
+        if futs:
+            done, _ = concurrent.futures.wait(futs.values(), timeout=2.7)
+            for k, fut in futs.items():
+                if fut in done:
+                    try:
+                        val = fut.result() or {}
+                    except Exception:
+                        val = {}
+                    if k == "om":
+                        om = val
+                    elif k == "gql":
+                        gql = val
+                    elif k == "tm":
+                        tm = val
     elif tmdb_id and tmdb_key:
         if has_ascii_en and use_omdb:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-                f_tm = ex.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 1.25)
-                f_om = ex.submit(_fetch_omdb, "", en_title, year, omdb_key, 1.25)
+            f_tm = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.8)
+            f_om = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 2.6)
+            done, _ = concurrent.futures.wait([f_tm, f_om], timeout=2.9)
+            if f_tm in done:
                 try:
-                    tm = f_tm.result(timeout=1.4) or {}
+                    tm = f_tm.result() or {}
                 except Exception:
                     tm = {}
+            if f_om in done:
                 try:
-                    om = f_om.result(timeout=1.4) or {}
+                    om = f_om.result() or {}
                 except Exception:
                     om = {}
         else:
-            tm = _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=1.25)
+            tm = _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=3.0)
 
         tm_iid = (tm.get("imdb_id") or "").strip()
         om_iid = (om.get("imdb_id") or "").strip()
         if tm_iid:
             if om and om_iid != tm_iid:
                 om = {}
-            ds_now = _imdb_dataset_rating(tm_iid)
             need_om = use_omdb and not om
-            need_gql = (not _is_gql_dead()) and (ds_now is None or skip_omdb)
-            if need_om or need_gql:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-                    f_gql = ex.submit(_fetch_imdb_graphql, tm_iid, 1.1) if need_gql else None
-                    f_om2 = ex.submit(_fetch_omdb, tm_iid, tm.get("en_title") or en_title, tm.get("year") or year, omdb_key, 1.2) if need_om else None
-                    if f_gql is not None:
-                        try:
-                            gql = f_gql.result(timeout=1.25) or {}
-                        except Exception:
-                            gql = {}
-                    if f_om2 is not None:
-                        try:
-                            om = f_om2.result(timeout=1.35) or {}
-                        except Exception:
-                            om = {}
+            need_gql = (not _is_gql_dead()) and ((not om) or (om.get("meta") is None) or (_imdb_dataset_rating(tm_iid) is None and om.get("imdb") is None))
+            futs2 = {}
+            if need_om:
+                futs2["om"] = _POOL.submit(_fetch_omdb, tm_iid, tm.get("en_title") or en_title, tm.get("year") or year, omdb_key, 2.6)
+            if need_gql:
+                futs2["gql"] = _POOL.submit(_fetch_imdb_graphql, tm_iid, 2.0)
+            if futs2:
+                done2, _ = concurrent.futures.wait(futs2.values(), timeout=2.7)
+                if "om" in futs2 and futs2["om"] in done2:
+                    try:
+                        om = futs2["om"].result() or {}
+                    except Exception:
+                        om = {}
+                if "gql" in futs2 and futs2["gql"] in done2:
+                    try:
+                        gql = futs2["gql"].result() or {}
+                    except Exception:
+                        gql = {}
     elif en_title and use_omdb:
-        om = _fetch_omdb("", en_title, year, omdb_key, timeout=1.25)
+        om = _fetch_omdb("", en_title, year, omdb_key, timeout=2.8)
 
     final_iid = tm.get("imdb_id") or om.get("imdb_id") or imdb_id or ""
     final_en = tm.get("en_title") or om.get("en_title") or tm.get("orig_title") or en_title or ""
@@ -1216,11 +1222,11 @@ def _resolve_fast_scores(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, s
 
     imdb_val = _imdb_dataset_rating(final_iid)
     if imdb_val is None:
-        imdb_val = gql.get("imdb")
-    if imdb_val is None:
         imdb_val = om.get("imdb")
+    if imdb_val is None:
+        imdb_val = gql.get("imdb")
 
-    meta_val = gql.get("meta") if gql.get("meta") is not None else om.get("meta")
+    meta_val = om.get("meta") if om.get("meta") is not None else gql.get("meta")
 
     out = {
         "imdbId": final_iid or None,
@@ -1241,8 +1247,7 @@ def _resolve_fast_scores(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, s
 
 
 def _enrich_rt_and_store(ckey, base_out):
-    """2단계 보강: 누락된 RT · Metascore · IMDb를 병렬 직접 조회하고,
-       타임아웃이나 초기 데이터셋 미적재 상태는 장기 캐시하지 않아 불완전 결과를 방지합니다."""
+    """2단계 보강 (공용 비블로킹 _POOL, 최대 3.6초 하드 월)."""
     out = _hydrate_imdb_from_ds(dict(base_out))
     en_title = out.get("_en") or ""
     orig_title = out.get("_orig") or ""
@@ -1256,13 +1261,18 @@ def _enrich_rt_and_store(ckey, base_out):
     rt_timed_out = False
     mc_timed_out = False
 
-    if want_rt or want_meta:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-            f_rt = ex.submit(_fetch_rt_direct, en_title, year, known_url, orig_title) if want_rt else None
-            f_mc = ex.submit(_fetch_meta_direct, imdb_id, en_title, year, orig_title) if want_meta else None
-            if f_rt is not None:
+    futs = {}
+    if want_rt:
+        futs["rt"] = _POOL.submit(_fetch_rt_direct, en_title, year, known_url, orig_title)
+    if want_meta:
+        futs["mc"] = _POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, orig_title, out.get("imdb") is None)
+
+    if futs:
+        done, _ = concurrent.futures.wait(futs.values(), timeout=3.6)
+        if "rt" in futs:
+            if futs["rt"] in done:
                 try:
-                    rt_hit, rt_timed_out = f_rt.result(timeout=2.3)
+                    rt_hit, rt_timed_out = futs["rt"].result()
                 except Exception:
                     rt_hit, rt_timed_out = {}, True
                 if rt_hit.get("rt") is not None:
@@ -1273,15 +1283,20 @@ def _enrich_rt_and_store(ckey, base_out):
                     out["rtCertified"] = True
                 if rt_hit.get("rt_url"):
                     out["rtUrl"] = rt_hit["rt_url"]
-            if f_mc is not None:
+            else:
+                rt_timed_out = True
+        if "mc" in futs:
+            if futs["mc"] in done:
                 try:
-                    mc_hit, mc_timed_out = f_mc.result(timeout=2.3)
+                    mc_hit, mc_timed_out = futs["mc"].result()
                 except Exception:
                     mc_hit, mc_timed_out = {}, True
                 if mc_hit.get("meta") is not None and out.get("meta") is None:
                     out["meta"] = mc_hit["meta"]
                 if mc_hit.get("imdb") is not None and out.get("imdb") is None:
                     out["imdb"] = mc_hit["imdb"]
+            else:
+                mc_timed_out = True
 
     _hydrate_imdb_from_ds(out)
     ds_ready = _imdb_ds_ready()
@@ -1291,18 +1306,17 @@ def _enrich_rt_and_store(ckey, base_out):
 
     out["_rtDone"] = not rt_incomplete
     out["_metaDone"] = (not meta_incomplete) and (not imdb_missing_cold)
-    is_complete = bool(out["_rtDone"] and out["_metaDone"])
+    has_any = any(out.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience"))
+    is_complete = bool(has_any and out["_rtDone"] and out["_metaDone"])
     out["_complete"] = is_complete
 
-    if is_complete and (out.get("rt") is not None or out.get("meta") is not None or out.get("imdb") is not None):
+    if is_complete:
         has_all = (out.get("imdb") is not None and out.get("meta") is not None and out.get("rt") is not None)
         _cache_set(ckey, out, ram_ttl=86400 if has_all else 7200, db_ttl=86400 * (14 if has_all else 4))
-    elif imdb_missing_cold:
-        _ram_set(ckey, out, 30)
-    elif out.get("imdb") is not None or out.get("meta") is not None or out.get("rt") is not None:
-        _ram_set(ckey, out, 300)
+    elif has_any:
+        _ram_set(ckey, out, 300 if not imdb_missing_cold else 45)
     else:
-        _ram_set(ckey, out, 120)
+        _ram_set(ckey, out, 30)
     return out
 
 
@@ -1323,15 +1337,17 @@ def _spawn_rt_bg(ckey, base_out):
                 if _RT_BG_EVENTS.get(ckey) is ev:
                     _RT_BG_EVENTS.pop(ckey, None)
 
-    threading.Thread(target=_job, daemon=True).start()
+    _POOL.submit(_job)
     return ev
 
 
 def _public_payload(out, rt_pending=False):
     _hydrate_imdb_from_ds(out)
     ds_ready = _imdb_ds_ready()
+    has_any = any(out.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience"))
     complete = bool(
-        (not rt_pending)
+        has_any
+        and (not rt_pending)
         and out.get("_complete", False)
         and (out.get("imdb") is not None or not out.get("imdbId") or ds_ready)
     )
@@ -1363,6 +1379,8 @@ def critics_status():
         "dsReady": ds_cnt > 10000,
         "dsLoading": ds_loading,
         "omdbAlive": not _is_omdb_dead(DEFAULT_OMDB_KEY),
+        "gqlAlive": not _is_gql_dead(),
+        "mcAlive": not _is_mc_dead(),
         "ramEntries": ram_cnt,
     })
 
@@ -1388,22 +1406,18 @@ def get_critics():
 
     base_id = "t:%s" % tmdb_id if tmdb_id else ("i:%s" % imdb_id if imdb_id else "q:%s:%s" % (_norm_title(en_title), year))
     ckey = f"{_CACHE_VER}:{base_id}"
+    legacy_key = ("t:%s" % tmdb_id) if tmdb_id else None
 
     if rt_only:
         with _RT_BG_LOCK:
             bg_ev = _RT_BG_EVENTS.get(ckey)
         if bg_ev is not None:
-            bg_ev.wait(timeout=2.5)
-            after_bg = _cache_get(ckey)
+            bg_ev.wait(timeout=4.5)
+            after_bg = _ram_get(ckey)
             if after_bg is not None:
                 return jsonify(_public_payload(after_bg, rt_pending=False))
 
-    cached = _cache_get(ckey)
-    if cached is None and tmdb_id:
-        leg = _db_get_one("t:%s" % tmdb_id)
-        if leg is not None and (leg.get("imdb") is not None or leg.get("meta") is not None or leg.get("rt") is not None):
-            cached = _hydrate_imdb_from_ds(leg)
-            _ram_set(ckey, cached, 1800)
+    cached = _cache_get_any(ckey, legacy_key)
     if cached is not None:
         rt_done = bool(cached.get("_rtDone") or cached.get("rt") is not None)
         meta_done = bool(cached.get("_metaDone") or cached.get("meta") is not None)
@@ -1426,8 +1440,8 @@ def get_critics():
             _INFLIGHT[inflight_key] = my_ev
 
     if wait_ev is not None:
-        wait_ev.wait(timeout=2.5)
-        after = _cache_get(ckey)
+        wait_ev.wait(timeout=4.5)
+        after = _ram_get(ckey)
         if after is not None:
             rt_done = bool(after.get("_rtDone") or after.get("rt") is not None)
             meta_done = bool(after.get("_metaDone") or after.get("meta") is not None)
@@ -1445,11 +1459,12 @@ def get_critics():
             if not need_enrich:
                 base["_rtDone"] = True
                 base["_metaDone"] = True
-                base["_complete"] = True
-                _cache_set(ckey, base, ram_ttl=86400, db_ttl=86400 * 14)
+                has_any = any(base.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience"))
+                base["_complete"] = has_any
+                if has_any:
+                    _cache_set(ckey, base, ram_ttl=86400, db_ttl=86400 * 14)
                 return jsonify(_public_payload(base, rt_pending=False))
-            if base.get("imdb") is not None or base.get("meta") is not None or base.get("rt") is not None or base.get("imdbId"):
-                _ram_set(ckey, base, 180)
+            _ram_set(ckey, base, 120)
             _spawn_rt_bg(ckey, base)
             return jsonify(_public_payload(base, rt_pending=True))
 
@@ -1464,7 +1479,7 @@ def get_critics():
 
 
 def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
-    """홈 큐레이션 배치 검증 전용 초고속 조회 (OMDb 쿼터 보호, 공식 데이터셋 + IMDb GraphQL)."""
+    """홈 큐레이션 배치 검증 전용 (OMDb 쿼터 보호, 공식 데이터셋 + IMDb GraphQL)."""
     tid = str(tmdb_id or "").strip()
     ck = f"{_CACHE_VER}:t:{tid}"
     mc_k = f"{_CACHE_VER}:mc:{tid}"
@@ -1484,16 +1499,13 @@ def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
         "imdbId": base.get("imdbId"),
     }
     if tid and tid.isdigit():
-        if base.get("meta") is not None or base.get("imdb") is not None:
-            _ram_set(mc_k, res, 7200)
-        else:
-            _ram_set(mc_k, res, 180)
+        _ram_set(mc_k, res, 7200 if (res["meta"] is not None or res["imdb"] is not None) else 180)
     return res
 
 
 @bp.route("/api/critics/batch", methods=["POST"])
 def get_critics_batch():
-    """여러 작품의 IMDb · 메타크리틱 점수를 DB 캐시 + 공식 데이터셋 + GraphQL로 반환 (워커 6 상한)."""
+    """여러 작품의 IMDb · 메타크리틱 점수를 DB 캐시 + 공식 데이터셋 + GraphQL로 반환."""
     body = request.get_json(silent=True) or {}
     items = body.get("items")
     if not isinstance(items, list):
@@ -1512,7 +1524,7 @@ def get_critics_batch():
             continue
         seen.add(tid)
         uniq.append((tid, str(it.get("en") or "").strip(), str(it.get("year") or "").strip()[:4]))
-        if len(uniq) >= 24:
+        if len(uniq) >= 20:
             break
 
     scores = {}
@@ -1530,9 +1542,13 @@ def get_critics_batch():
 
     todo = []
     if miss_ram:
-        db_hits = _db_get_many([f"{_CACHE_VER}:t:{t[0]}" for t in miss_ram])
+        q_keys = []
+        for tid, _, _ in miss_ram:
+            q_keys.append(f"{_CACHE_VER}:t:{tid}")
+            q_keys.append(f"t:{tid}")
+        db_hits = _db_get_many(q_keys)
         for tid, en, yr in miss_ram:
-            hit = db_hits.get(f"{_CACHE_VER}:t:{tid}")
+            hit = db_hits.get(f"{_CACHE_VER}:t:{tid}") or db_hits.get(f"t:{tid}")
             if hit is not None:
                 _ram_set(f"{_CACHE_VER}:t:{tid}", hit, 3600)
                 scores[tid] = {"meta": hit.get("meta"), "imdb": hit.get("imdb"), "rt": hit.get("rt"), "imdbId": hit.get("imdbId")}
@@ -1540,17 +1556,15 @@ def get_critics_batch():
                 todo.append((tid, en, yr))
 
     if todo:
-        workers = min(6, len(todo))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-            futs = {
-                ex.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid
-                for (tid, en, yr) in todo
-            }
-            for fut in concurrent.futures.as_completed(futs):
-                tid = futs[fut]
+        futs = {_POOL.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid for (tid, en, yr) in todo[:12]}
+        done, _ = concurrent.futures.wait(futs.keys(), timeout=5.0)
+        for fut, tid in futs.items():
+            if fut in done:
                 try:
                     scores[tid] = fut.result()
                 except Exception:
                     scores[tid] = {"meta": None, "imdb": None, "rt": None, "imdbId": None}
+            else:
+                scores[tid] = {"meta": None, "imdb": None, "rt": None, "imdbId": None}
 
     return jsonify({"ok": True, "scores": scores})
