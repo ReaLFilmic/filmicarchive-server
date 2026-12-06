@@ -1542,10 +1542,10 @@ class PhotorealShelf3D {
     const bgMap = {
       dark: 0x050506,
       light: 0xf2f2f4,
-      burgundy: 0x16070c,
-      navy: 0x061124,
-      forest: 0x06130e,
-      espresso: 0x140d09,
+      burgundy: 0x0e090c,
+      navy: 0x070c16,
+      forest: 0x070e0b,
+      espresso: 0x0e0b09,
     };
     const hex = bgMap[this.themeName] != null ? bgMap[this.themeName] : (this.isLight ? 0xf2f2f4 : 0x050506);
     if (this.scene && this.scene.background) this.scene.background.setHex(hex);
