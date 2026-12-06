@@ -480,21 +480,179 @@ def curated_resolve_batch():
             out.append(None)
     return jsonify({"ok": True, "items": out})
 
-# ── 한국 실시간 날씨 맞춤 영화 추천 API (Open-Meteo 무료 API + 15분 RAM 캐시) ──
+# ── 한국 10개 권역 실시간 날씨 · 지역 맞춤 영화 추천 API (Open-Meteo + MET Norway 이중화) ──
 _KR_CITIES = {
-    "seoul":   ("서울", 37.5665, 126.9780),
-    "busan":   ("부산", 35.1796, 129.0756),
-    "incheon": ("인천", 37.4563, 126.7052),
-    "daegu":   ("대구", 35.8714, 128.6014),
-    "daejeon": ("대전", 36.3504, 127.3845),
-    "gwangju": ("광주", 35.1595, 126.8526),
-    "jeju":    ("제주", 33.4996, 126.5312),
+    "seoul":     ("서울", 37.5665, 126.9780),
+    "busan":     ("부산", 35.1796, 129.0756),
+    "incheon":   ("인천", 37.4563, 126.7052),
+    "daegu":     ("대구", 35.8714, 128.6014),
+    "daejeon":   ("대전", 36.3504, 127.3845),
+    "gwangju":   ("광주", 35.1595, 126.8526),
+    "ulsan":     ("울산", 35.5384, 129.3114),
+    "gangneung": ("강릉", 37.7519, 128.8761),
+    "jeonju":    ("전주", 35.8242, 127.1480),
+    "jeju":      ("제주", 33.4996, 126.5312),
 }
 
+# 지역별 시그니처 무드 문구 & 대표 큐레이션 풀 (지역을 바꿀 때마다 실제로 다른 영화 라인업 구성!)
+_CITY_PROFILES = {
+    "seoul": {
+        "vibe": "도시의 밤과 결",
+        "films": [
+            [2018, "버닝", "Burning", 491584, "ko"],
+            [2019, "기생충", "Parasite", 496243, "ko"],
+            [2018, "벌새", "House of Hummingbird", 0, "ko"],
+            [2017, "소공녀", "Microhabitat", 0, "ko"],
+            [2001, "봄날은 간다", "One Fine Spring Day", 0, "ko"],
+            [1998, "8월의 크리스마스", "Christmas in August", 0, "ko"],
+            [2023, "패스트 라이브즈", "Past Lives", 0, ""],
+            [2003, "사랑도 통역이 되나요?", "Lost in Translation", 0, ""],
+            [2011, "북촌방향", "The Day He Arrives", 0, "ko"],
+            [2020, "남산의 부장들", "The Man Standing Next", 0, "ko"],
+        ],
+    },
+    "busan": {
+        "vibe": "바다와 항구의 여운",
+        "films": [
+            [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
+            [2003, "올드보이", "Oldboy", 670, "ko"],
+            [2013, "변호인", "The Attorney", 0, "ko"],
+            [1999, "인정사정 볼것 없다", "Nowhere to Hide", 0, "ko"],
+            [2016, "부산행", "Train to Busan", 0, "ko"],
+            [2015, "바닷마을 다이어리", "Our Little Sister", 0, "ja"],
+            [2019, "타오르는 여인의 초상", "Portrait of a Lady on Fire", 531428, "fr"],
+            [1997, "해피 투게더", "Happy Together", 0, "cn"],
+            [2006, "스틸 라이프", "Still Life", 0, "zh"],
+            [1968, "휴일", "A Day Off", 0, "ko"],
+        ],
+    },
+    "incheon": {
+        "vibe": "부두와 경계의 공명",
+        "films": [
+            [2001, "고양이를 부탁해", "Take Care of My Cat", 0, "ko"],
+            [1974, "차이나타운", "Chinatown", 0, ""],
+            [1994, "중경삼림", "Chungking Express", 11104, "cn"],
+            [2001, "밀레니엄 맘보", "Millennium Mambo", 0, "zh"],
+            [2021, "드라이브 마이 카", "Drive My Car", 758866, "ja"],
+            [1982, "블레이드 러너", "Blade Runner", 0, ""],
+            [2013, "로크", "Locke", 0, ""],
+            [1995, "타락천사", "Fallen Angels", 0, "cn"],
+            [2011, "드라이브", "Drive", 0, ""],
+            [2017, "블레이드 러너 2049", "Blade Runner 2049", 335984, ""],
+        ],
+    },
+    "daegu": {
+        "vibe": "분지의 선명한 색채",
+        "films": [
+            [2014, "위플래쉬", "Whiplash", 244786, ""],
+            [2016, "라라랜드", "La La Land", 313369, ""],
+            [2007, "밀양", "Secret Sunshine", 0, "ko"],
+            [2010, "시", "Poetry", 0, "ko"],
+            [1984, "아마데우스", "Amadeus", 0, ""],
+            [2016, "싱 스트리트", "Sing Street", 0, ""],
+            [2017, "플로리다 프로젝트", "The Florida Project", 0, ""],
+            [2017, "콜 미 바이 유어 네임", "Call Me by Your Name", 0, ""],
+            [2013, "어바웃 타임", "About Time", 0, ""],
+            [1962, "태양은 외로워", "L'Eclisse", 0, "it"],
+        ],
+    },
+    "daejeon": {
+        "vibe": "시간과 사색의 정적",
+        "films": [
+            [2014, "인터스텔라", "Interstellar", 157336, ""],
+            [2016, "컨택트", "Arrival", 329865, ""],
+            [1968, "2001: 스페이스 오디세이", "2001: A Space Odyssey", 62, ""],
+            [2013, "그녀", "Her", 152601, ""],
+            [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind", 38, ""],
+            [2013, "코히어런스", "Coherence", 0, ""],
+            [1997, "가타카", "Gattaca", 0, ""],
+            [1972, "솔라리스", "Solaris", 593, "ru"],
+            [2014, "엑스 마키나", "Ex Machina", 0, ""],
+            [2004, "프라이머", "Primer", 0, ""],
+        ],
+    },
+    "gwangju": {
+        "vibe": "사람과 시대의 기억",
+        "films": [
+            [2017, "택시운전사", "A Taxi Driver", 0, "ko"],
+            [2017, "1987", "1987: When the Day Comes", 0, "ko"],
+            [1999, "박하사탕", "Peppermint Candy", 0, "ko"],
+            [1996, "꽃잎", "A Petal", 0, "ko"],
+            [2015, "스포트라이트", "Spotlight", 0, ""],
+            [1957, "12명의 성난 사람들", "12 Angry Men", 0, ""],
+            [2016, "나, 다니엘 블레이크", "I, Daniel Blake", 0, ""],
+            [1948, "자전거 도둑", "Bicycle Thieves", 0, "it"],
+            [1976, "모두가 대통령의 사람들", "All the President's Men", 0, ""],
+            [1993, "쉰들러 리스트", "Schindler's List", 0, ""],
+        ],
+    },
+    "ulsan": {
+        "vibe": "동해 바람과 묵직한 스케일",
+        "films": [
+            [2023, "오펜하이머", "Oppenheimer", 872585, ""],
+            [2017, "덩케르크", "Dunkirk", 374720, ""],
+            [2007, "데어 윌 비 블러드", "There Will Be Blood", 0, ""],
+            [2007, "노인을 위한 나라는 없다", "No Country for Old Men", 6977, ""],
+            [2015, "매드 맥스: 분노의 도로", "Mad Max: Fury Road", 76341, ""],
+            [2019, "라이트하우스", "The Lighthouse", 0, ""],
+            [2015, "시카리오: 암살자의 도시", "Sicario", 0, "en"],
+            [2010, "그을린 사랑", "Incendies", 0, "fr"],
+            [1962, "아라비아의 로렌스", "Lawrence of Arabia", 0, ""],
+            [2013, "그래비티", "Gravity", 49047, ""],
+        ],
+    },
+    "gangneung": {
+        "vibe": "동해안 솔향과 고요한 시선",
+        "films": [
+            [1998, "강원도의 힘", "The Power of Kangwon Province", 0, "ko"],
+            [2019, "윤희에게", "Moonlit Winter", 0, "ko"],
+            [1995, "러브레터", "Love Letter", 0, "ja"],
+            [2023, "퍼펙트 데이즈", "Perfect Days", 0, "ja"],
+            [2008, "걸어도 걸어도", "Still Walking", 0, "ja"],
+            [2018, "리틀 포레스트", "Little Forest", 0, "ko"],
+            [1963, "겨울 빛", "Winter Light", 0, "sv"],
+            [1953, "동경 이야기", "Tokyo Story", 18148, "ja"],
+            [1949, "만춘", "Late Spring", 0, "ja"],
+            [2001, "봄날은 간다", "One Fine Spring Day", 0, "ko"],
+        ],
+    },
+    "jeonju": {
+        "vibe": "독립영화와 느린 산책",
+        "films": [
+            [2016, "우리들", "The World of Us", 0, "ko"],
+            [2019, "남매의 여름밤", "Moving On", 0, "ko"],
+            [2019, "찬실이는 복도 많지", "Lucky Chan-sil", 0, "ko"],
+            [2022, "애프터썬", "Aftersun", 0, ""],
+            [2012, "프란시스 하", "Frances Ha", 0, ""],
+            [2020, "퍼스트 카우", "First Cow", 0, ""],
+            [1995, "비포 선라이즈", "Before Sunrise", 76, ""],
+            [1990, "클로즈 업", "Close-Up", 0, "fa"],
+            [2000, "하나 그리고 둘", "Yi Yi", 25538, "zh"],
+            [2017, "고스트 스토리", "A Ghost Story", 0, ""],
+        ],
+    },
+    "jeju": {
+        "vibe": "섬 바람과 바다의 서사",
+        "films": [
+            [2012, "지슬: 끝나지 않은 세월 2", "Jiseul", 0, "ko"],
+            [1977, "이어도", "Iodo", 0, "ko"],
+            [2020, "노매드랜드", "Nomadland", 0, ""],
+            [2008, "벼랑 위의 포뇨", "Ponyo", 0, "ja"],
+            [2012, "문라이즈 킹덤", "Moonrise Kingdom", 0, ""],
+            [2022, "알카라스의 여름", "Alcarràs", 0, "ca"],
+            [1989, "비정성시", "A City of Sadness", 0, "zh"],
+            [1988, "이웃집 토토로", "My Neighbor Totoro", 0, "ja"],
+            [2021, "파워 오브 도그", "The Power of the Dog", 0, ""],
+            [2001, "센과 치히로의 행방불명", "Spirited Away", 129, "ja"],
+        ],
+    },
+}
+
+# 날씨 상태별 정밀 영화 풀 (눈은 실제 강설 시에만, 비/흐림/안개/쌀쌀/맑음 엄격 분리!)
 _WEATHER_DECKS = {
     "snow": {
-        "headline": "눈 내리고 차가운 오늘, 여운이 길게 남는 겨울 영화",
-        "tag": "겨울 · 한파",
+        "tpl": "눈 내리는 {city}, 하얀 계절의 여운이 남는 영화",
+        "tag": "눈 내리는 날",
         "list": [
             [1995, "러브레터", "Love Letter", 0, "ja"],
             [2019, "윤희에게", "Moonlit Winter", 0, "ko"],
@@ -508,53 +666,169 @@ _WEATHER_DECKS = {
             [1963, "겨울 빛", "Winter Light", 0, "sv"],
             [2018, "콜드 워", "Cold War", 440298, "pl"],
             [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind", 38, ""],
-            [2021, "드라이브 마이 카", "Drive My Car", 758866, "ja"],
             [2014, "그랜드 부다페스트 호텔", "The Grand Budapest Hotel", 120467, ""],
+            [1980, "샤이닝", "The Shining", 694, ""],
+            [2021, "드라이브 마이 카", "Drive My Car", 758866, "ja"],
+            [2015, "헤이트풀 8", "The Hateful Eight", 0, ""],
+        ],
+    },
+    "rain_heavy": {
+        "tpl": "빗줄기가 굵은 {city}, 빗소리에 잠겨 보는 영화",
+        "tag": "강한 비",
+        "list": [
+            [2003, "살인의 추억", "Memories of Murder", 11423, "ko"],
+            [1995, "세븐", "Se7en", 807, "en"],
+            [1982, "블레이드 러너", "Blade Runner", 0, ""],
+            [2019, "기생충", "Parasite", 496243, "ko"],
+            [2013, "프리즈너스", "Prisoners", 0, "en"],
+            [2010, "셔터 아일랜드", "Shutter Island", 0, "en"],
+            [2007, "조디악", "Zodiac", 0, "en"],
+            [2017, "블레이드 러너 2049", "Blade Runner 2049", 335984, ""],
+            [1997, "큐어", "Cure", 0, "ja"],
+            [2016, "곡성", "The Wailing", 293670, "ko"],
+            [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
+            [2002, "무간도", "Infernal Affairs", 0, "cn"],
+            [1995, "타락천사", "Fallen Angels", 0, "cn"],
+            [2019, "라이트하우스", "The Lighthouse", 0, ""],
+            [1954, "7인의 사무라이", "Seven Samurai", 0, "ja"],
+            [2012, "마스터", "The Master", 0, ""],
         ],
     },
     "rain": {
-        "headline": "비 오는 오늘, 빗소리와 잘 어울리는 영화",
+        "tpl": "비 오는 {city}, 촉촉한 공기와 어울리는 영화",
         "tag": "비 오는 날",
         "list": [
-            [2003, "살인의 추억", "Memories of Murder", 11423, "ko"],
-            [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
-            [2019, "기생충", "Parasite", 496243, "ko"],
-            [1994, "중경삼림", "Chungking Express", 11104, "cn"],
-            [1982, "블레이드 러너", "Blade Runner", 0, ""],
-            [1995, "세븐", "Se7en", 807, "en"],
             [2000, "화양연화", "In the Mood for Love", 843, "cn"],
-            [1964, "쉘부르의 우산", "The Umbrellas of Cherbourg", 0, "fr"],
+            [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
+            [1994, "중경삼림", "Chungking Express", 11104, "cn"],
             [2013, "언어의 정원", "The Garden of Words", 0, "ja"],
+            [1964, "쉘부르의 우산", "The Umbrellas of Cherbourg", 0, "fr"],
+            [2003, "살인의 추억", "Memories of Murder", 11423, "ko"],
             [2018, "버닝", "Burning", 491584, "ko"],
             [1952, "사랑은 비를 타고", "Singin' in the Rain", 0, ""],
-            [2017, "블레이드 러너 2049", "Blade Runner 2049", 335984, ""],
-            [1995, "타락천사", "Fallen Angels", 0, "cn"],
-            [2007, "조디악", "Zodiac", 0, "en"],
+            [2019, "기생충", "Parasite", 496243, "ko"],
+            [2016, "태풍이 지나가고", "After the Storm", 0, "ja"],
+            [1995, "세븐", "Se7en", 807, "en"],
+            [1982, "블레이드 러너", "Blade Runner", 0, ""],
+            [2011, "미드나잇 인 파리", "Midnight in Paris", 0, ""],
+            [1979, "잠입자", "Stalker", 1398, "ru"],
+            [2003, "사랑도 통역이 되나요?", "Lost in Translation", 0, ""],
+            [2013, "어바웃 타임", "About Time", 0, ""],
         ],
     },
-    "cloudy": {
-        "headline": "흐리고 차분한 하늘 아래, 깊이 빠져드는 영화",
-        "tag": "흐림 · 사색",
+    "fog": {
+        "tpl": "안개 낀 {city}, 몽환적인 분위기 속으로 빠져드는 영화",
+        "tag": "안개 · 박무",
+        "list": [
+            [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
+            [2001, "멀홀랜드 드라이브", "Mulholland Drive", 0, ""],
+            [1988, "안개 속의 풍경", "Landscape in the Mist", 0, "el"],
+            [1979, "잠입자", "Stalker", 1398, "ru"],
+            [1958, "현기증", "Vertigo", 426, "en"],
+            [2017, "고스트 스토리", "A Ghost Story", 0, ""],
+            [1967, "안개", "Mist", 0, "ko"],
+            [1975, "거울", "Mirror", 1396, "ru"],
+            [2016, "컨택트", "Arrival", 329865, ""],
+            [1961, "지난해 마리앙바드에서", "Last Year at Marienbad", 0, "fr"],
+            [2004, "열대병", "Tropical Malady", 0, "th"],
+            [2018, "버닝", "Burning", 491584, "ko"],
+            [1997, "로스트 하이웨이", "Lost Highway", 0, ""],
+            [2010, "셔터 아일랜드", "Shutter Island", 0, "en"],
+            [2019, "라이트하우스", "The Lighthouse", 0, ""],
+            [1991, "베로니카의 이중생활", "The Double Life of Veronique", 0, "fr"],
+        ],
+    },
+    "overcast_cold": {
+        "tpl": "흐리고 쌀쌀한 {city}, 차분히 여운에 잠기는 영화",
+        "tag": "흐림 · 쌀쌀",
+        "list": [
+            [2023, "추락의 해부", "Anatomy of a Fall", 0, "fr"],
+            [2016, "맨체스터 바이 더 씨", "Manchester by the Sea", 0, ""],
+            [2023, "바튼 아카데미", "The Holdovers", 0, ""],
+            [2013, "인사이드 르윈", "Inside Llewyn Davis", 0, ""],
+            [2018, "콜드 워", "Cold War", 440298, "pl"],
+            [2021, "드라이브 마이 카", "Drive My Car", 758866, "ja"],
+            [2011, "토리노의 말", "The Turin Horse", 0, "hu"],
+            [2023, "사랑은 낙엽을 타고", "Fallen Leaves", 0, "fi"],
+            [2017, "팬텀 스레드", "Phantom Thread", 0, ""],
+            [2014, "윈터 슬립", "Winter Sleep", 0, "tr"],
+            [2016, "컨택트", "Arrival", 329865, ""],
+            [2023, "괴물", "Monster", 0, "ja"],
+            [2013, "이다", "Ida", 0, "pl"],
+            [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind", 38, ""],
+            [2012, "아무르", "Amour", 0, "fr"],
+            [2023, "패스트 라이브즈", "Past Lives", 0, ""],
+        ],
+    },
+    "overcast": {
+        "tpl": "흐리고 구름 낀 {city}, 깊이 빠져드는 사색 영화",
+        "tag": "흐림",
         "list": [
             [2016, "컨택트", "Arrival", 329865, ""],
             [2023, "추락의 해부", "Anatomy of a Fall", 0, "fr"],
             [2022, "애프터썬", "Aftersun", 0, ""],
             [2023, "괴물", "Monster", 0, "ja"],
             [2001, "멀홀랜드 드라이브", "Mulholland Drive", 0, ""],
-            [2010, "셔터 아일랜드", "Shutter Island", 0, "en"],
-            [2023, "패스트 라이브즈", "Past Lives", 0, ""],
-            [1979, "잠입자", "Stalker", 1398, "ru"],
-            [2010, "시", "Poetry", 0, "ko"],
             [2023, "퍼펙트 데이즈", "Perfect Days", 0, "ja"],
+            [2023, "패스트 라이브즈", "Past Lives", 0, ""],
+            [2010, "시", "Poetry", 0, "ko"],
             [2007, "밀양", "Secret Sunshine", 0, "ko"],
-            [2016, "맨체스터 바이 더 씨", "Manchester by the Sea", 0, ""],
             [2023, "존 오브 인터레스트", "The Zone of Interest", 0, "de"],
-            [2011, "토리노의 말", "The Turin Horse", 0, "hu"],
+            [2022, "타르", "Tár", 0, ""],
+            [2014, "나를 찾아줘", "Gone Girl", 0, "en"],
+            [2022, "이니셰린의 밴시", "The Banshees of Inisherin", 0, ""],
+            [2011, "씨민과 나데르의 별거", "A Separation", 0, "fa"],
+            [2000, "하나 그리고 둘", "Yi Yi", 25538, "zh"],
+            [2016, "문라이트", "Moonlight", 0, ""],
+        ],
+    },
+    "partly_cloudy": {
+        "tpl": "구름이 머무는 {city}, 여유롭게 꺼내 보기 좋은 영화",
+        "tag": "구름 많음",
+        "list": [
+            [2023, "퍼펙트 데이즈", "Perfect Days", 0, "ja"],
+            [2021, "사랑할 땐 누구나 최악이 된다", "The Worst Person in the World", 0, "no"],
+            [2015, "바닷마을 다이어리", "Our Little Sister", 0, "ja"],
+            [2014, "보이후드", "Boyhood", 0, ""],
+            [2020, "어나더 라운드", "Another Round", 0, "da"],
+            [2012, "프란시스 하", "Frances Ha", 0, ""],
+            [2017, "레이디 버드", "Lady Bird", 0, ""],
+            [2018, "어느 가족", "Shoplifters", 505192, "ja"],
+            [2020, "미나리", "Minari", 0, ""],
+            [2013, "그렇게 아버지가 된다", "Like Father, Like Son", 0, "ja"],
+            [2004, "비포 선셋", "Before Sunset", 0, ""],
+            [2020, "소울", "Soul", 508442, ""],
+            [2006, "미스 리틀 선샤인", "Little Miss Sunshine", 0, ""],
+            [2008, "걸어도 걸어도", "Still Walking", 0, "ja"],
+            [2019, "페어웰", "The Farewell", 0, ""],
+            [2021, "우연과 상상", "Wheel of Fortune and Fantasy", 0, "ja"],
+        ],
+    },
+    "cold_clear": {
+        "tpl": "맑고 공기가 차가운 {city}, 시린 계절에 어울리는 영화",
+        "tag": "맑음 · 쌀쌀",
+        "list": [
+            [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind", 38, ""],
+            [2023, "바튼 아카데미", "The Holdovers", 0, ""],
+            [2019, "윤희에게", "Moonlit Winter", 0, "ko"],
+            [2015, "캐롤", "Carol", 0, ""],
+            [2014, "그랜드 부다페스트 호텔", "The Grand Budapest Hotel", 120467, ""],
+            [2021, "드라이브 마이 카", "Drive My Car", 758866, "ja"],
+            [2019, "타오르는 여인의 초상", "Portrait of a Lady on Fire", 531428, "fr"],
+            [2018, "콜드 워", "Cold War", 440298, "pl"],
+            [1995, "러브레터", "Love Letter", 0, "ja"],
+            [1988, "시네마 천국", "Cinema Paradiso", 11216, "it"],
+            [2017, "팬텀 스레드", "Phantom Thread", 0, ""],
+            [2013, "그녀", "Her", 152601, ""],
+            [2016, "라라랜드", "La La Land", 313369, ""],
+            [1963, "겨울 빛", "Winter Light", 0, "sv"],
+            [2023, "사랑은 낙엽을 타고", "Fallen Leaves", 0, "fi"],
+            [2016, "맨체스터 바이 더 씨", "Manchester by the Sea", 0, ""],
         ],
     },
     "clear_day": {
-        "headline": "맑고 청명한 오늘, 기분 좋게 빛나는 영화",
-        "tag": "맑음 · 쾌청",
+        "tpl": "맑고 청명한 {city}, 기분 좋게 빛나는 영화",
+        "tag": "맑음",
         "list": [
             [2018, "리틀 포레스트", "Little Forest", 0, "ko"],
             [2016, "라라랜드", "La La Land", 313369, ""],
@@ -570,10 +844,12 @@ _WEATHER_DECKS = {
             [2013, "월터의 상상은 현실이 된다", "The Secret Life of Walter Mitty", 0, ""],
             [2020, "소울", "Soul", 508442, ""],
             [2001, "센과 치히로의 행방불명", "Spirited Away", 129, "ja"],
+            [2014, "아메리칸 셰프", "Chef", 0, ""],
+            [2022, "파벨만스", "The Fabelmans", 0, ""],
         ],
     },
     "clear_night": {
-        "headline": "선선한 오늘 밤, 불 끄고 보기 좋은 심야 영화",
+        "tpl": "고요한 {city}의 밤, 불 끄고 보기 좋은 심야 영화",
         "tag": "맑은 밤",
         "list": [
             [2000, "화양연화", "In the Mood for Love", 843, "cn"],
@@ -590,11 +866,13 @@ _WEATHER_DECKS = {
             [2016, "문라이트", "Moonlight", 0, ""],
             [1988, "시네마 천국", "Cinema Paradiso", 11216, "it"],
             [2014, "위플래쉬", "Whiplash", 244786, ""],
+            [1994, "중경삼림", "Chungking Express", 11104, "cn"],
+            [1985, "특근", "After Hours", 0, ""],
         ],
     },
     "hot": {
-        "headline": "무더운 오늘, 서늘한 긴장감과 여름의 열기",
-        "tag": "여름 · 무더위",
+        "tpl": "무더운 {city}, 서늘한 긴장감과 여름의 열기",
+        "tag": "무더위",
         "list": [
             [2017, "콜 미 바이 유어 네임", "Call Me by Your Name", 0, ""],
             [1975, "죠스", "Jaws", 0, ""],
@@ -610,6 +888,28 @@ _WEATHER_DECKS = {
             [2018, "리틀 포레스트", "Little Forest", 0, "ko"],
             [2004, "비포 선셋", "Before Sunset", 0, ""],
             [2017, "플로리다 프로젝트", "The Florida Project", 0, ""],
+            [2022, "애프터썬", "Aftersun", 0, ""],
+            [1986, "스탠 바이 미", "Stand by Me", 0, ""],
+        ],
+    },
+    "neutral": {
+        "tpl": "{city}의 오늘, 지금 꺼내 보기 좋은 영화",
+        "tag": "오늘의 추천",
+        "list": [
+            [2023, "퍼펙트 데이즈", "Perfect Days", 0, "ja"],
+            [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
+            [2019, "기생충", "Parasite", 496243, "ko"],
+            [2016, "라라랜드", "La La Land", 313369, ""],
+            [2021, "드라이브 마이 카", "Drive My Car", 758866, "ja"],
+            [2000, "화양연화", "In the Mood for Love", 843, "cn"],
+            [2019, "타오르는 여인의 초상", "Portrait of a Lady on Fire", 531428, "fr"],
+            [2014, "그랜드 부다페스트 호텔", "The Grand Budapest Hotel", 120467, ""],
+            [2016, "컨택트", "Arrival", 329865, ""],
+            [2023, "추락의 해부", "Anatomy of a Fall", 0, "fr"],
+            [2022, "애프터썬", "Aftersun", 0, ""],
+            [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind", 38, ""],
+            [1988, "시네마 천국", "Cinema Paradiso", 11216, "it"],
+            [2014, "위플래쉬", "Whiplash", 244786, ""],
         ],
     },
 }
@@ -618,24 +918,169 @@ _WEATHER_CACHE = {}   # city_key -> (expires_at, payload_dict)
 _WEATHER_LOCK = _threading.Lock()
 
 
-def _classify_kr_weather(wcode, temp_c, is_day, kst_hour):
-    # WMO weather codes: https://open-meteo.com/en/docs
-    if wcode in (71, 73, 75, 77, 85, 86):
+def _fetch_live_kr_weather(lat, lon, kst_hour):
+    """Open-Meteo(실측 강수·적설·운량·습도·풍속) 우선 조회, 실패 시 MET Norway 자동 폴백."""
+    # 1순위: Open-Meteo (현재 실측 + 강수/적설/운량/체감온도/습도)
+    try:
+        r = _TMDB_PROXY_SESSION.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "current": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,is_day",
+                "timezone": "Asia/Seoul",
+            },
+            headers={"User-Agent": "FILM-ARCHIVE/1.0"},
+            timeout=3.5,
+        )
+        if r.ok:
+            cur = (r.json() or {}).get("current") or {}
+            if cur.get("temperature_2m") is not None:
+                return {
+                    "live": True,
+                    "temp": round(float(cur["temperature_2m"]), 1),
+                    "feels": round(float(cur["apparent_temperature"]), 1) if cur.get("apparent_temperature") is not None else None,
+                    "humidity": int(round(float(cur["relative_humidity_2m"]))) if cur.get("relative_humidity_2m") is not None else None,
+                    "precip": float(cur.get("precipitation") or 0.0),
+                    "rain": float(cur.get("rain") or 0.0) + float(cur.get("showers") or 0.0),
+                    "snow": float(cur.get("snowfall") or 0.0),
+                    "wcode": int(cur.get("weather_code") or 0),
+                    "cloud": int(round(float(cur["cloud_cover"]))) if cur.get("cloud_cover") is not None else None,
+                    "wind": float(cur.get("wind_speed_10m") or 0.0),
+                    "is_day": int(cur["is_day"]) if cur.get("is_day") is not None else (1 if 6 <= kst_hour < 19 else 0),
+                    "sym": "",
+                }
+    except Exception:
+        pass
+
+    # 2순위: MET Norway Locationforecast 2.0 (글로벌 고정밀 기상 백업)
+    try:
+        r2 = _TMDB_PROXY_SESSION.get(
+            "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+            params={"lat": f"{lat:.4f}", "lon": f"{lon:.4f}"},
+            headers={"User-Agent": "FilmicArchive/1.0 (https://filmicarchive-server.onrender.com)"},
+            timeout=3.5,
+        )
+        if r2.ok:
+            ts = (((r2.json() or {}).get("properties") or {}).get("timeseries") or [])
+            if ts:
+                data0 = ts[0].get("data") or {}
+                inst = (data0.get("instant") or {}).get("details") or {}
+                n1 = data0.get("next_1_hours") or data0.get("next_6_hours") or {}
+                sym = str(((n1.get("summary") or {}).get("symbol_code") or "")).lower()
+                p_mm = float(((n1.get("details") or {}).get("precipitation_amount") or 0.0))
+                if inst.get("air_temperature") is not None:
+                    is_snow_sym = ("snow" in sym or "sleet" in sym)
+                    is_rain_sym = ("rain" in sym or "drizzle" in sym or "thunder" in sym)
+                    return {
+                        "live": True,
+                        "temp": round(float(inst["air_temperature"]), 1),
+                        "feels": None,
+                        "humidity": int(round(float(inst["relative_humidity"]))) if inst.get("relative_humidity") is not None else None,
+                        "precip": p_mm,
+                        "rain": p_mm if (is_rain_sym and not is_snow_sym) else 0.0,
+                        "snow": p_mm if is_snow_sym else 0.0,
+                        "wcode": 71 if is_snow_sym else (61 if is_rain_sym else (45 if "fog" in sym else (3 if "cloudy" in sym else (2 if "partly" in sym else 0)))),
+                        "cloud": int(round(float(inst["cloud_area_fraction"]))) if inst.get("cloud_area_fraction") is not None else None,
+                        "wind": float(inst.get("wind_speed") or 0.0) * 3.6,
+                        "is_day": 1 if ("day" in sym or (not "night" in sym and 6 <= kst_hour < 19)) else 0,
+                        "sym": sym,
+                    }
+    except Exception:
+        pass
+    return None
+
+
+def _classify_kr_weather(obs, kst_hour):
+    """실제 관측값(적설·강수·운량·습도·기온·WMO 코드)으로 정확히 분류 — 눈이 안 오면 절대 '눈'이라 하지 않음."""
+    if not obs or not obs.get("live"):
+        return "neutral", "실시간 확인 중"
+
+    wcode = int(obs.get("wcode") or 0)
+    temp = obs.get("temp")
+    rain = float(obs.get("rain") or 0.0)
+    snow = float(obs.get("snow") or 0.0)
+    precip = float(obs.get("precip") or 0.0)
+    cloud = obs.get("cloud")
+    hum = obs.get("humidity")
+    is_day = int(obs.get("is_day") if obs.get("is_day") is not None else (1 if 6 <= kst_hour < 19 else 0))
+
+    # 1) 실제 눈 내릴 때만 snow!
+    if snow > 0.0 or wcode in (71, 73, 75, 77, 85, 86):
         return "snow", "눈"
-    if wcode in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99):
-        return "rain", "비"
-    if temp_c is not None and temp_c <= 1.0:
-        cond = "맑음" if wcode in (0, 1) else ("흐림" if wcode in (2, 3) else "안개")
-        return "snow", f"한파 · {cond}"
-    if temp_c is not None and temp_c >= 27.0:
+    # 2) 강한 비 · 소나기 · 천둥번개
+    if rain >= 1.5 or wcode in (63, 65, 81, 82, 95, 96, 99):
+        lbl = "천둥·비" if wcode >= 95 else ("소나기" if wcode in (81, 82) else "비")
+        return "rain_heavy", lbl
+    # 3) 약한 비 · 이슬비 · 강수 관측
+    if rain > 0.0 or precip > 0.0 or wcode in (51, 53, 55, 56, 57, 61, 66, 67, 80):
+        lbl = "이슬비" if wcode in (51, 53, 55, 56, 57) else "약한 비" if (rain > 0 and rain < 0.8) else "비"
+        return "rain", lbl
+    # 4) 안개 · 짙은 박무
+    if wcode in (45, 48) or (hum is not None and hum >= 90 and cloud is not None and cloud >= 70):
+        return "fog", "안개"
+    # 5) 흐림 (기온에 따라 흐리고 쌀쌀 / 일반 흐림 구분)
+    if wcode == 3 or (cloud is not None and cloud >= 75):
+        if temp is not None and temp <= 8.0:
+            return "overcast_cold", "흐림"
+        return "overcast", "흐림"
+    # 6) 구름 많음 / 구름 조금
+    if wcode == 2 or (cloud is not None and cloud >= 35):
+        return "partly_cloudy", "구름 많음" if (cloud is not None and cloud >= 55) else "구름 조금"
+    # 7) 맑은 하늘 — 기온·낮밤에 따라 정밀 분기 (추워도 눈 안 오면 절대 snow 아님!)
+    if temp is not None and temp >= 27.0:
         return "hot", "무더위"
-    if wcode in (45, 48):
-        return "cloudy", "안개"
-    if wcode in (2, 3):
-        return "cloudy", "흐림"
     if not is_day or kst_hour >= 19 or kst_hour < 6:
         return "clear_night", "맑은 밤"
+    if temp is not None and temp <= 5.0:
+        return "cold_clear", "맑음 · 쌀쌀"
     return "clear_day", "맑음"
+
+
+def _pick_city_weather_movies(city_key, mood_key, kst_date_str):
+    """지역 시그니처 영화(4~5편) + 날씨 무드 영화(10편)를 지역·날짜별 결정적 순서로 섞어 지역마다 다른 추천을 만듭니다."""
+    city_prof = _CITY_PROFILES.get(city_key) or _CITY_PROFILES["seoul"]
+    deck = _WEATHER_DECKS.get(mood_key) or _WEATHER_DECKS["neutral"]
+
+    def _det_sort(entries, salt):
+        return sorted(
+            entries,
+            key=lambda e: hashlib.md5(f"{city_key}|{mood_key}|{kst_date_str}|{salt}|{e[1]}|{e[0]}".encode("utf-8")).hexdigest(),
+        )
+
+    city_sorted = _det_sort(city_prof["films"], "city")[:5]
+    wx_sorted = _det_sort(deck["list"], "wx")
+
+    merged = []
+    seen = set()
+
+    def _add(entry):
+        k = (str(entry[1]).strip(), int(entry[0] or 0))
+        if k in seen:
+            return False
+        seen.add(k)
+        merged.append(entry)
+        return True
+
+    # 지역 대표작과 날씨 대표작을 자연스럽게 교차 배치 (첫 화면 6장부터 지역 특색이 바로 드러나도록!)
+    ci, wi = 0, 0
+    pattern = [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1]  # 0=city, 1=weather
+    for pick_wx in pattern:
+        if len(merged) >= 14:
+            break
+        if pick_wx == 0:
+            while ci < len(city_sorted) and not _add(city_sorted[ci]):
+                ci += 1
+            ci += 1
+        else:
+            while wi < len(wx_sorted) and not _add(wx_sorted[wi]):
+                wi += 1
+            wi += 1
+    for e in wx_sorted + city_sorted:
+        if len(merged) >= 14:
+            break
+        _add(e)
+    return merged
 
 
 @app.route("/api/home/weather-rec", methods=["GET"])
@@ -651,55 +1096,35 @@ def home_weather_rec():
         if hit and hit[0] > now:
             return jsonify(hit[1])
 
-    # 한국 표준시(KST = UTC+9) 계산
     kst_dt = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     kst_hour = kst_dt.hour
-    temp_c = None
-    wcode = 0
-    is_day = 1 if (6 <= kst_hour < 19) else 0
-    live_ok = False
+    kst_date_str = kst_dt.strftime("%Y-%m-%d")
 
-    try:
-        r = _TMDB_PROXY_SESSION.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": lat,
-                "longitude": lon,
-                "current": "temperature_2m,weather_code,is_day",
-                "timezone": "Asia/Seoul",
-            },
-            headers={"User-Agent": "FILM-ARCHIVE/1.0"},
-            timeout=3.0,
-        )
-        if r.ok:
-            cur = (r.json() or {}).get("current") or {}
-            if cur.get("temperature_2m") is not None:
-                temp_c = round(float(cur["temperature_2m"]), 1)
-                wcode = int(cur.get("weather_code") or 0)
-                is_day = int(cur.get("is_day") if cur.get("is_day") is not None else is_day)
-                live_ok = True
-    except Exception:
-        pass
+    obs = _fetch_live_kr_weather(lat, lon, kst_hour)
+    live_ok = bool(obs and obs.get("live"))
+    mood_key, cond_label = _classify_kr_weather(obs, kst_hour)
+    deck = _WEATHER_DECKS.get(mood_key) or _WEATHER_DECKS["neutral"]
+    city_prof = _CITY_PROFILES.get(city_key) or _CITY_PROFILES["seoul"]
 
-    if live_ok:
-        mood_key, cond_label = _classify_kr_weather(wcode, temp_c, is_day, kst_hour)
-    else:
-        # 날씨 서버 일시 장애 시 한국 계절·시간대 기반 자연 폴백
-        m_num = kst_dt.month
-        if m_num in (12, 1, 2):
-            mood_key, cond_label = "snow", "겨울"
-        elif m_num in (7, 8):
-            mood_key, cond_label = "hot", "여름"
-        elif kst_hour >= 19 or kst_hour < 6:
-            mood_key, cond_label = "clear_night", "밤"
-        else:
-            mood_key, cond_label = "clear_day", "맑음"
+    temp_c = obs.get("temp") if live_ok else None
+    feels_c = obs.get("feels") if live_ok else None
+    hum = obs.get("humidity") if live_ok else None
+    wind = obs.get("wind") if live_ok else None
 
-    deck = _WEATHER_DECKS.get(mood_key) or _WEATHER_DECKS["clear_day"]
+    # 세부 기상 보조 정보 조합 (체감온도 · 습도 · 강풍)
+    extra_bits = []
+    if feels_c is not None and temp_c is not None and abs(feels_c - temp_c) >= 3.0:
+        extra_bits.append(f"체감 {round(feels_c)}°C")
+    elif hum is not None and (mood_key in ("rain", "rain_heavy", "fog", "overcast", "overcast_cold") or hum >= 75):
+        extra_bits.append(f"습도 {hum}%")
+    if wind is not None and wind >= 25.0:
+        extra_bits.append("바람 강함")
+
+    raw_list = _pick_city_weather_movies(city_key, mood_key, kst_date_str)
     tmdb_key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     items = []
     if tmdb_key:
-        futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, tmdb_key) for e in deck["list"]]
+        futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, tmdb_key) for e in raw_list]
         for f in futs:
             try:
                 res = f.result(timeout=4.2)
@@ -708,23 +1133,29 @@ def home_weather_rec():
             except Exception:
                 pass
 
+    title_str = deck["tpl"].format(city=city_name)
     payload = {
         "ok": True,
         "city": city_key,
         "cityName": city_name,
+        "cityVibe": city_prof["vibe"],
         "temp": temp_c,
+        "feels": feels_c,
+        "humidity": hum,
         "cond": cond_label,
+        "extra": " · ".join(extra_bits),
         "mood": mood_key,
         "live": live_ok,
-        "title": deck["headline"],
+        "title": title_str,
         "tag": deck["tag"],
         "items": items,
         "cities": [{"id": k, "name": v[0]} for k, v in _KR_CITIES.items()],
     }
     if items:
         with _WEATHER_LOCK:
-            _WEATHER_CACHE[city_key] = (now + (900.0 if live_ok else 180.0), payload)
+            _WEATHER_CACHE[city_key] = (now + (600.0 if live_ok else 120.0), payload)
     return jsonify(payload)
+
 
 # ── 홈 큐레이션 1-요청 베이스 번들 (4개 기본 레일 병렬 통합 + 20분 서버 RAM 캐시 + 부팅 프리워밍) ──
 _HOME_BASE_CACHE = (0.0, None)   # (expires_at, payload_dict)
