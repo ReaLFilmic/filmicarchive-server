@@ -810,7 +810,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr248";
+const PBR_TEX_VER = "pbr249";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -8663,12 +8663,13 @@ export class Theater {
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.62, roomD - 1.0), brownBorderMat);
       strip.rotation.x = -Math.PI / 2;
       strip.position.set(sx * 11.4, yF + 0.014, midZ);
-      const sideCeil = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.40, roomD + 0.4), plasterMat);
-      sideCeil.position.set(sx * 16.0, sideCeilY, midZ);
-      const dropFace = new THREE.Mesh(new THREE.BoxGeometry(0.42, hallCeilY - sideCeilY, roomD + 0.4), plasterMat);
-      dropFace.position.set(sx * 12.35, (sideCeilY + hallCeilY) / 2, midZ);
-      const oakEdge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, roomD + 0.2), oakTrimMat);
-      oakEdge.position.set(sx * 12.14, sideCeilY - 0.14, midZ);
+      // 공면 Z-fighting 0%: dropFace(12.24..12.64), oakEdge(12.02..12.22), col(12.28..13.32) — 모든 면 최소 0.04m 이격!
+      const sideCeil = new THREE.Mesh(new THREE.BoxGeometry(7.36, 0.40, roomD + 0.4), plasterMat);
+      sideCeil.position.set(sx * 16.12, sideCeilY, midZ);
+      const dropFace = new THREE.Mesh(new THREE.BoxGeometry(0.40, hallCeilY - sideCeilY, roomD + 0.4), plasterMat);
+      dropFace.position.set(sx * 12.44, (sideCeilY + hallCeilY) / 2, midZ);
+      const oakEdge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, roomD + 0.2), oakTrimMat);
+      oakEdge.position.set(sx * 12.12, sideCeilY - 0.10, midZ);
       const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, roomD - 0.4), aoMat);
       aoFl.rotation.x = -Math.PI / 2;
       if (sx > 0) aoFl.rotation.z = Math.PI;
@@ -8723,14 +8724,15 @@ export class Theater {
       // 하단 3D 화강암 진열 단상 + 좌·우 3D 돌출 측판 + 상단 3D 원목 펠멧 + 내부 형광 코브 바!
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.68, Math.max(0.14, plinthH), w + 0.36), graniteMat);
       plinth.position.set(sx * (ROOM.xMax - 0.36), yF + Math.max(0.14, plinthH) / 2, bz);
-      const pelmet = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, w + 0.44), frameMat);
-      pelmet.position.set(sx * (ROOM.xMax - 0.34), yBot + h + 0.14, bz);
+      const pelmet = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.28, w + 0.72), frameMat);
+      pelmet.position.set(sx * (ROOM.xMax - 0.32), yBot + h + 0.14, bz);
       const coveL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.035, w - 0.2), fluorBarMat);
-      coveL.position.set(sx * (ROOM.xMax - 0.46), yBot + h - 0.03, bz);
+      coveL.position.set(sx * (ROOM.xMax - 0.48), yBot + h - 0.04, bz);
       g.add(face, plinth, pelmet, coveL);
       for (const ds of [-1, 1]) {
-        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.52, h + plinthH + 0.28, 0.36), frameMat);
-        jamb.position.set(sx * (ROOM.xMax - 0.28), yF + (h + plinthH + 0.28) / 2, bz + ds * (w / 2 + 0.18));
+        // jamb 을 정확히 yBot .. yBot + h 구간만 채워 plinth · pelmet 과 공면 겹침 0%!
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.50, h, 0.34), frameMat);
+        jamb.position.set(sx * (ROOM.xMax - 0.27), yMid, bz + ds * (w / 2 + 0.18));
         g.add(jamb);
       }
     };
@@ -8766,13 +8768,15 @@ export class Theater {
     const colH = sideCeilY - yF;
     for (const sx of [-1, 1]) {
       colZs.forEach((cz) => {
-        const cx = sx * 12.6;
-        const kick = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.28, 1.16), graniteMat);
+        // 기둥을 x=±12.82 (폭 1.04 → 내면 ±12.30) 로 배치해 oakEdge(±12.03..±12.21) 와 Z-fighting 원천 차단!
+        const cx = sx * 12.82;
+        const colTopY = sideCeilY - 0.22;
+        const kick = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.28, 1.12), graniteMat);
         kick.position.set(cx, yF + 0.14, cz);
-        const col = new THREE.Mesh(new THREE.BoxGeometry(1.08, colH - 0.28, 1.08), plasterMat);
-        col.position.set(cx, yF + 0.28 + (colH - 0.28) / 2, cz);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.18, 1.18), oakTrimMat);
-        cap.position.set(cx, sideCeilY - 0.26, cz);
+        const col = new THREE.Mesh(new THREE.BoxGeometry(1.04, (colTopY - yF) - 0.42, 1.04), plasterMat);
+        col.position.set(cx, yF + 0.28 + ((colTopY - yF) - 0.42) / 2, cz);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 1.14), oakTrimMat);
+        cap.position.set(cx, colTopY - 0.07, cz);
         g.add(kick, col, cap);
       });
       for (const sz of [-10.0, 14.0]) {
@@ -11946,7 +11950,7 @@ export class Theater {
           }
           if (this.pal && this.pal.kdept89) {
             for (const cz of [-16.0, -4.0, 8.0, 20.0]) {
-              for (const cx of [-12.6, 12.6]) {
+              for (const cx of [-12.82, 12.82]) {
                 const cdx = nx - cx, cdz = nz - cz, cd = Math.hypot(cdx, cdz), cRad = 1.05;
                 if (cd < cRad) { const u = cd > 1e-4 ? cRad / cd : 1; nx = cx + cdx * u; nz = cz + (cd > 1e-4 ? cdz * u : cRad); }
               }
