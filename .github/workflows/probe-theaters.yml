@@ -1,0 +1,38 @@
+name: Probe Korean Theater APIs (Stage 1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "조회 날짜 (YYYY-MM-DD, 비워두면 오늘 KST)"
+        required: false
+        default: ""
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install requests
+        run: python -m pip install --quiet requests
+
+      - name: Run theater API connectivity probe
+        env:
+          PROBE_DATE: ${{ github.event.inputs.date }}
+        run: python scripts/probe_theaters.py
+
+      - name: Upload probe_report.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: theater-probe-report
+          path: probe_report.json
+          retention-days: 7
