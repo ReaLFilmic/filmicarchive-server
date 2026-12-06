@@ -51,13 +51,13 @@ body[data-wr-theme="y2k"] #cinemaLens{
 }
 body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.038}
 body[data-wr-theme="again2016"]:not(.dark-theater) #gl{
-  filter:contrast(1.03) saturate(0.90) sepia(0.14);
+  filter:contrast(1.04) saturate(0.93) sepia(0.08);
 }
 body[data-wr-theme="again2016"] #cinemaLens{
   background:
-    radial-gradient(ellipse 84% 80% at 50% 48%, rgba(255,242,216,0) 48%, rgba(72,54,36,.18) 82%, rgba(24,18,12,.48) 100%);
+    radial-gradient(ellipse 86% 82% at 50% 48%, rgba(255,214,192,0) 52%, rgba(44,32,48,.16) 84%, rgba(16,12,24,.38) 100%);
 }
-body[data-wr-theme="again2016"] #cinemaLens::after{opacity:.068}
+body[data-wr-theme="again2016"] #cinemaLens::after{opacity:.058}
 body.dark-theater #cinemaLens{opacity:0 !important}
 
 
