@@ -45,9 +45,243 @@ _GZIP_MIMES = (
     "application/json", "image/svg+xml",
 )
 
+import time as _time
+from collections import deque as _deque
+from urllib.parse import urlparse as _urlparse
+import requests as _sec_requests
+from requests.adapters import HTTPAdapter as _SecHTTPAdapter
+
+# ── 1단계 서버 방어: 크롤러 · 봇 차단, 동일 출처 API 보호, IP 속도 제한 ──
+_BAD_UA_TOKENS = (
+    "curl/", "wget/", "python-requests", "python-urllib", "aiohttp", "httpx",
+    "scrapy", "httpclient", "go-http-client", "libwww-perl", "java/",
+    "node-fetch", "undici", "axios/", "headlesschrome", "phantomjs",
+    "selenium", "puppeteer", "playwright",
+    "gptbot", "chatgpt-user", "oai-searchbot", "claudebot", "anthropic-ai",
+    "ccbot", "bytespider", "petalbot", "semrushbot", "ahrefsbot", "mj12bot",
+    "dotbot", "dataforseobot", "amazonbot", "meta-externalagent",
+    "google-extended", "applebot-extended", "perplexitybot", "diffbot",
+    "barkrowler", "yandexbot", "baiduspider", "sogou",
+)
+_SOCIAL_PREVIEW_UAS = (
+    "kakaotalk-scrap", "facebookexternalhit", "twitterbot",
+    "slackbot", "discordbot", "telegrambot", "yeti",
+)
+_DIRECT_NAV_BLOCKED_API = (
+    "/api/tmdb/",
+    "/api/critics/snapshot",
+    "/api/critics/batch",
+    "/api/collection-posters",
+    "/api/records",
+    "/api/mood-recommend",
+)
+_IMG_EXEMPT_PREFIXES = (
+    "/api/watch/tmdb-img/",
+    "/api/watch/poster/",
+    "/api/watch/logo/",
+    "/api/watch/quiz-img",
+    "/api/watch/shop-poster/",
+    "/api/posts/images/",
+)
+_STATIC_EXEMPT_PREFIXES = (
+    "/watchroom/textures/",
+    "/watchroom/vendor/",
+    "/favicon",
+    "/og-v2.png",
+    "/apple-touch-icon.png",
+    "/shelf-",
+    "/tmdb.svg",
+)
+
+_RL_BUCKETS = {}  # (ip, tier) -> deque[ts]
+_RL_LOCK = _threading.Lock()
+
+
+def _client_ip():
+    xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return xff or (request.remote_addr or "0.0.0.0")
+
+
+def _check_rate_limit(ip, tier, limit, window_sec=60.0):
+    now = _time.monotonic()
+    cutoff = now - window_sec
+    key = (ip, tier)
+    with _RL_LOCK:
+        if len(_RL_BUCKETS) > 2500:
+            stale = [k for k, dq in _RL_BUCKETS.items() if not dq or dq[-1] < cutoff]
+            for k in stale:
+                _RL_BUCKETS.pop(k, None)
+            if len(_RL_BUCKETS) > 2500:
+                _RL_BUCKETS.clear()
+        dq = _RL_BUCKETS.get(key)
+        if dq is None:
+            dq = _deque()
+            _RL_BUCKETS[key] = dq
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            return False
+        dq.append(now)
+        return True
+
+
+def _host_matches(url_str, req_host):
+    if not url_str or not req_host:
+        return True
+    try:
+        netloc = (_urlparse(url_str).netloc or "").lower()
+        return (not netloc) or (netloc == req_host.lower())
+    except Exception:
+        return False
+
+
+@app.before_request
+def _anti_crawl_guard():
+    path = request.path or "/"
+    if path in ("/healthz", "/robots.txt", "/login", "/callback", "/logout"):
+        return None
+    if path.startswith(_STATIC_EXEMPT_PREFIXES):
+        return None
+
+    ua_raw = (request.headers.get("User-Agent") or "").strip()
+    ua = ua_raw.lower()
+
+    # 공유 미리보기 봇은 메인/상영관 HTML에만 허용
+    is_social = any(tok in ua for tok in _SOCIAL_PREVIEW_UAS)
+    if is_social and not path.startswith("/api/"):
+        return None
+
+    # 빈 UA 또는 크롤러/스크래퍼/AI 수집 봇 차단
+    if (not ua) or any(tok in ua for tok in _BAD_UA_TOKENS):
+        return Response("Forbidden", status=403, mimetype="text/plain")
+
+    is_api = path.startswith("/api/")
+    if is_api:
+        req_host = request.host or ""
+        sfs = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        sfm = (request.headers.get("Sec-Fetch-Mode") or "").strip().lower()
+        origin = (request.headers.get("Origin") or "").strip()
+        referer = (request.headers.get("Referer") or "").strip()
+
+        # 타 사이트에서의 무단 API 호출(크로스 오리진) 차단
+        if sfs and sfs not in ("same-origin", "same-site", "none"):
+            return jsonify({"error": "접근이 제한된 요청입니다"}), 403
+        if origin and not _host_matches(origin, req_host):
+            return jsonify({"error": "허용되지 않은 출처입니다"}), 403
+        if referer and not _host_matches(referer, req_host):
+            return jsonify({"error": "허용되지 않은 참조 경로입니다"}), 403
+
+        # 브라우저 주소창에 직접 JSON API 주소를 쳐서 덤프하는 행위 차단 (이미지·상태 확인 제외)
+        if sfm == "navigate" and any(path.startswith(p) for p in _DIRECT_NAV_BLOCKED_API):
+            return Response("Forbidden", status=403, mimetype="text/plain")
+
+    # SSE · 이미지 프록시는 속도 제한 제외
+    if path.endswith(("/events", "/stream")) or path.startswith(_IMG_EXEMPT_PREFIXES):
+        return None
+
+    ip = _client_ip()
+    if path.startswith("/api/tmdb/"):
+        ok = _check_rate_limit(ip, "tmdb", 260, 60.0)
+    elif path == "/api/critics/snapshot":
+        ok = _check_rate_limit(ip, "snap", 20, 60.0)
+    elif path == "/api/mood-recommend":
+        ok = _check_rate_limit(ip, "mood", 25, 60.0)
+    elif path.startswith("/api/critics"):
+        ok = _check_rate_limit(ip, "crit", 120, 60.0)
+    elif is_api:
+        ok = _check_rate_limit(ip, "api", 180, 60.0)
+    elif path in _SPA_PATHS or path == "/shop3d" or path.startswith("/watch/"):
+        ok = _check_rate_limit(ip, "page", 80, 60.0)
+    else:
+        ok = True
+
+    if not ok:
+        resp = jsonify({"error": "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."})
+        resp.status_code = 429
+        resp.headers["Retry-After"] = "30"
+        return resp
+    return None
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    return Response("User-agent: *\nDisallow: /\n", mimetype="text/plain", headers={"Cache-Control": "public, max-age=86400"})
+
+
+# ── 2단계 보안: 서버 전용 TMDB 프록시 (클라이언트 소스에 API 키 0% 노출) ──
+_SERVER_TMDB_KEY = (os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a").strip()
+_TMDB_PROXY_SESSION = _sec_requests.Session()
+_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0))
+_TMDB_PROXY_CACHE = {}  # cache_key -> (expires_at, status_code, body_bytes)
+_TMDB_PROXY_LOCK = _threading.Lock()
+_TMDB_ALLOWED_PREFIXES = (
+    "movie/", "search/", "discover/", "person/", "trending/", "genre/", "configuration",
+)
+
+
+@app.route("/api/tmdb/<path:subpath>", methods=["GET"])
+def tmdb_proxy(subpath):
+    clean = (subpath or "").lstrip("/")
+    if not clean or ".." in clean or "\\" in clean or not clean.startswith(_TMDB_ALLOWED_PREFIXES):
+        return jsonify({"error": "허용되지 않은 TMDB 경로입니다"}), 400
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"error": "서버 TMDB 키가 설정되지 않았습니다"}), 500
+
+    params = {}
+    for k, v in request.args.items():
+        if k.lower() == "api_key":
+            continue
+        params[k] = v
+    if "language" not in params:
+        params["language"] = "ko-KR"
+
+    ckey = clean + "?" + "&".join(f"{k}={params[k]}" for k in sorted(params.keys()))
+    now = _time.monotonic()
+    with _TMDB_PROXY_LOCK:
+        hit = _TMDB_PROXY_CACHE.get(ckey)
+        if hit and hit[0] > now:
+            return Response(hit[2], status=hit[1], mimetype="application/json", headers={"Cache-Control": "private, max-age=300"})
+
+    headers = {"User-Agent": "FILM-ARCHIVE/1.0", "Accept": "application/json"}
+    upstream_params = dict(params)
+    if len(key) > 80 or key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        upstream_params["api_key"] = key
+
+    try:
+        r = _TMDB_PROXY_SESSION.get(
+            f"https://api.themoviedb.org/3/{clean}",
+            params=upstream_params,
+            headers=headers,
+            timeout=6.0,
+        )
+        body = r.content
+        if r.status_code == 200 and len(body) < 400_000:
+            ttl = 1800.0 if clean.startswith(("configuration", "genre/")) else 600.0
+            with _TMDB_PROXY_LOCK:
+                if len(_TMDB_PROXY_CACHE) >= 700:
+                    expired = [k for k, v in _TMDB_PROXY_CACHE.items() if v[0] <= now]
+                    for k in expired:
+                        _TMDB_PROXY_CACHE.pop(k, None)
+                    if len(_TMDB_PROXY_CACHE) >= 700:
+                        for k in list(_TMDB_PROXY_CACHE.keys())[:150]:
+                            _TMDB_PROXY_CACHE.pop(k, None)
+                _TMDB_PROXY_CACHE[ckey] = (now + ttl, 200, body)
+        return Response(body, status=r.status_code, mimetype="application/json", headers={"Cache-Control": "private, max-age=300"})
+    except Exception:
+        return jsonify({"error": "TMDB 서버 연결에 실패했습니다"}), 502
+
+
 @app.after_request
 def _optimize_response(resp):
     path = request.path or ""
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    if path.startswith("/api/") or (resp.mimetype or "").lower() == "text/html":
+        resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
     # 불변/정적 에셋(Three.js, PBR 텍스처, 블루레이 쉘)에 장기 브라우저 캐시 부여
     if not resp.headers.get("Cache-Control"):
         if (path.startswith("/watchroom/vendor/")

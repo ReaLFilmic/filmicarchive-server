@@ -27,7 +27,6 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
 <link rel="dns-prefetch" href="https://image.tmdb.org">
-<link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>
@@ -2481,6 +2480,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
 
 </style>
+<script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
 <body>
 
@@ -24693,12 +24693,10 @@ function film(id) { return FILM_BY_ID[id]; }
      방법 3 — "저장" 체크박스를 켜두면 브라우저에 보관됩니다.
      파일에는 남지 않으니 공유하기 안전하지만, 브라우저를 바꾸면 다시 넣어야 합니다.
      ══════════════════════════════════════════════════════════════ */
-  var MY_TMDB_KEY = "03d13268fd8493feaf306767a3791f7a";
-  var MY_OMDB_KEY = "b81b71a0";        /* 선택 — 메타스코어 · 로튼토마토용 */
-
-  /* 시간표 CSV 를 파일에 심어 두는 자리입니다.
-     "이 키를 심은 파일 내려받기" 를 누르면 지금 넣어둔 CSV 가 여기에 들어갑니다. */
-  var MY_KOBIS_KEY = "e91d7d802d4b9e63837814f0f06ae312";       /* 선택 — 개봉 달력(영진위) */
+  var TMDB_PROXY_SENTINEL = "__SERVER_TMDB_PROXY_MODE__";
+  var MY_TMDB_KEY = (location.protocol === "http:" || location.protocol === "https:") ? TMDB_PROXY_SENTINEL : "";
+  var MY_OMDB_KEY = "";
+  var MY_KOBIS_KEY = "";
   var MY_CINEMA_CSV = "";
   var MY_SCHEDULE_CSV = "";
 
@@ -24752,17 +24750,28 @@ function film(id) { return FILM_BY_ID[id]; }
        v4 Read Token   — eyJ... 로 시작하는 아주 긴 문자열. Authorization 헤더로 보냅니다.
      설정 화면에 둘 다 보이기 때문에 어느 쪽을 붙여넣어도 되게 자동으로 가릅니다. */
   function auth(key) {
+    if (key === TMDB_PROXY_SENTINEL) {
+      return { proxy: true, bearer: false, key: "", label: "서버 보안 프록시" };
+    }
     var isToken = key.length > 80 || key.slice(0, 3) === "eyJ";
-    return { bearer: isToken, key: key,
+    return { proxy: false, bearer: isToken, key: key,
              label: isToken ? "v4 읽기 토큰" : "v3 API 키" };
   }
 
   function tmdb(path, a, extra) {
-    var u = "https://api.themoviedb.org/3" + path +
-            (path.indexOf("?") < 0 ? "?" : "&") +
-            (a.bearer ? "" : "api_key=" + encodeURIComponent(a.key) + "&") +
-            "language=ko-KR" + (extra || "");
-    var opt = a.bearer ? { headers: { Authorization: "Bearer " + a.key } } : {};
+    var u, opt;
+    if (a && a.proxy) {
+      u = "/api/tmdb" + path +
+          (path.indexOf("?") < 0 ? "?" : "&") +
+          "language=ko-KR" + (extra || "");
+      opt = { credentials: "same-origin" };
+    } else {
+      u = "https://api.themoviedb.org/3" + path +
+          (path.indexOf("?") < 0 ? "?" : "&") +
+          (a.bearer ? "" : "api_key=" + encodeURIComponent(a.key) + "&") +
+          "language=ko-KR" + (extra || "");
+      opt = a.bearer ? { headers: { Authorization: "Bearer " + a.key } } : {};
+    }
     return fetch(u, opt).then(function (r) {
       if (r.status === 401) { var e = new Error("키가 거부되었습니다 (401)"); e.code = 401; throw e; }
       if (r.status === 404) { var e4 = new Error("경로를 찾을 수 없습니다 (404)"); e4.code = 404; throw e4; }
@@ -25167,7 +25176,7 @@ function film(id) { return FILM_BY_ID[id]; }
      브라우저 저장소에 기대지 않으므로 다른 기기·다른 브라우저에서도 그대로 됩니다. */
   $("bake").addEventListener("click", function () {
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
-    if (key.length < 20) { log("먼저 키를 넣어주세요."); return; }
+    if (key.length < 20 || key === TMDB_PROXY_SENTINEL) { log("개인 TMDB 키를 먼저 넣어주세요."); return; }
 
     /* 찾을 문구를 쪼개서 만듭니다. 그대로 적어두면 이 코드 줄까지 바뀌어 파일이 망가집니다. */
     var head = "var MY_TMDB" + "_KEY";
@@ -26354,7 +26363,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (hintEn) baseQs.push("en=" + encodeURIComponent(hintEn));
       if (hintYear) baseQs.push("year=" + encodeURIComponent(String(hintYear).slice(0, 4)));
       if (omdbKey) baseQs.push("omdb_key=" + encodeURIComponent(omdbKey));
-      if (tkey.length >= 20) baseQs.push("tmdb_key=" + encodeURIComponent(tkey));
+      if (tkey.length >= 20 && tkey !== TMDB_PROXY_SENTINEL) baseQs.push("tmdb_key=" + encodeURIComponent(tkey));
 
       function normServerResp(d) {
         return {
@@ -28776,7 +28785,7 @@ function film(id) { return FILM_BY_ID[id]; }
     var hardO = (MY_OMDB_KEY || "").trim();
     if (hardO.length >= 6 && $("omdb")) $("omdb").value = hardO;
     if (hardT.length >= 20 && $("key")) {
-      $("key").value = hardT;
+      if (hardT !== TMDB_PROXY_SENTINEL) $("key").value = hardT;
       APP.keysBaked = true;
       var hk = $("hook"), ob = document.getElementById("openHook"), mh = document.getElementById("mActHook");
       if (hk) hk.style.display = "none";
@@ -28810,7 +28819,7 @@ function film(id) { return FILM_BY_ID[id]; }
 
     var hard = (MY_TMDB_KEY || "").trim();
     if (hard.length >= 20) {
-      $("key").value = hard;
+      if (hard !== TMDB_PROXY_SENTINEL) $("key").value = hard;
       APP.keysBaked = true;
 
       /* 키가 파일에 심어져 있으면 넣을 일이 없습니다.
@@ -29031,6 +29040,10 @@ function film(id) { return FILM_BY_ID[id]; }
     "},{passive:true});" +
     "function drop(){if(p){p.classList.remove('is-pressed');p=null;pid=null;}Array.prototype.forEach.call(document.querySelectorAll('.is-pressed'),function(x){x.classList.remove('is-pressed');});}" +
     "document.addEventListener('pointercancel',drop,{passive:true});" +
+    "function _isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==='INPUT'||g==='TEXTAREA'||!!t.isContentEditable;}" +
+    "document.addEventListener('contextmenu',function(e){if(!_isEd(e.target))e.preventDefault();},true);" +
+    "document.addEventListener('dragstart',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!(t.closest&&t.closest('[draggable=true]'))){e.preventDefault();}},true);" +
+    "document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==='f12'||(c&&s&&(k==='i'||k==='j'||k==='c'||k==='k'))||(c&&a&&(k==='i'||k==='j'||k==='u'||k==='c'))||(c&&!s&&(k==='u'||k==='s'))){e.preventDefault();e.stopPropagation();return false;}},true);" +
     "window.addEventListener('blur',drop,{passive:true});" +
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";

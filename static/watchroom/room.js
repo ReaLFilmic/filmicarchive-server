@@ -1757,15 +1757,14 @@ function _koQueryVariants(q) {
 }
 
 async function clientFallbackYtSearch(query) {
-  const tmdbKey = "03d13268fd8493feaf306767a3791f7a";
   try {
     const targetNorm = _normKo(query);
     const variants = _koQueryVariants(query);
     const cand = [], seenMv = new Set();
     for (const vq of variants) {
       const sr = await fetch(
-        "https://api.themoviedb.org/3/search/movie?api_key=" + tmdbKey +
-        "&language=ko-KR&include_adult=false&query=" + encodeURIComponent(vq)
+        "/api/tmdb/search/movie?language=ko-KR&include_adult=false&query=" + encodeURIComponent(vq),
+        { credentials: "same-origin" }
       );
       if (!sr.ok) continue;
       const sd = await sr.json();
@@ -1788,7 +1787,8 @@ async function clientFallbackYtSearch(query) {
         const mt = mv.title || mv.original_title || "";
         for (const lang of ["ko-KR", "en-US", ""]) {
           const vr = await fetch(
-            `https://api.themoviedb.org/3/movie/${mv.id}/videos?api_key=${tmdbKey}` + (lang ? `&language=${lang}` : "")
+            `/api/tmdb/movie/${mv.id}/videos` + (lang ? `?language=${lang}` : ""),
+            { credentials: "same-origin" }
           );
           if (!vr.ok) continue;
           const vd = await vr.json();
