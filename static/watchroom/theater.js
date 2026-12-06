@@ -19,6 +19,7 @@ export const SCREEN_CHANEL = { w: 28.4, h: 16.0, x: 0, y: 15.0, z: -24.2, cssW: 
 export const SCREEN_IMAX   = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 1280, cssH: 895 }; // 1.43:1
 export const SCREEN_SPHERE = { w: 72.0, h: 40.5, x: 0, y: 19.6, z: -9.8, tilt: 0.36, cssW: 1280, cssH: 720 }; // 돔 내부 전체를 채우는 초대형 16:9 파노라마 스크린 (모서리 잘림 0%)
 export const SCREEN_PLAZA  = { w: 23.0, h: 12.94, x: 0, y: 18.4, z: -23.4, cssW: 1280, cssH: 720 }; // 평면 광장·아트리움 공중 현수 미디어 스크린
+export const SCREEN_POOL   = { w: 20.4, h: 11.48, x: 0, y: 16.9, z: -23.4, cssW: 1280, cssH: 720 }; // 풀코어 리미널 수영장 전용 수면 위 현수 스크린 (천장 간섭 0%)
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -279,11 +280,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x0c0305, fogDensity: 0.0076, expOn: 1.02, expOff: 0.90,
   },
   poolcore: {
-    ambOn: 0.24, ambOff: 0.012, hemiOn: 0.46, hemiOff: 0.018, keyOn: 0.62, keyOff: 0.04,
-    keyColor: 0xdcf6f4, sconceOn: 0, houseOn: 14, washOn: 0.0,
-    glowOn: 38, glowOff: 172, sideOn: 18, sideOff: 82, ceilOn: 12, ceilOff: 88,
-    screenC: 0xd8f4f2, screenL: 0x38c2bc, screenR: 0x98e6e2,
-    fogColor: 0x0b1f22, fogDensity: 0.0068, expOn: 1.04, expOff: 0.90,
+    ambOn: 0.07, ambOff: 0.009, hemiOn: 0.14, hemiOff: 0.014, keyOn: 0.22, keyOff: 0.03,
+    keyColor: 0xb4dedc, sconceOn: 0, houseOn: 4, washOn: 0.0,
+    glowOn: 24, glowOff: 170, sideOn: 12, sideOff: 80, ceilOn: 6, ceilOff: 86,
+    screenC: 0xaad8d6, screenL: 0x1e8a88, screenR: 0x58aaa8,
+    fogColor: 0x040d0e, fogDensity: 0.0168, expOn: 0.90, expOff: 0.88,
   },
   imax: {
     ambOn: 0.26, ambOff: 0.015, hemiOn: 0.48, hemiOff: 0.022, keyOn: 1.18, keyOff: 0.06,
@@ -773,7 +774,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr243";
+const PBR_TEX_VER = "pbr244";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -1075,25 +1076,23 @@ function buildCinemaEnvMap(renderer, pal) {
   }
 
   if (pal && pal.poolcore) {
-    // 풀코어 리미널 수영장 HDRI: 좌·우 초고휘도 수직 천창 광선 띠 + 짙은 에메랄드 수면 바운스 (타일·물결 거울 반사!)
-    envScene.background = new THREE.Color(0x0c1b1d);
-    const shaftMat = new THREE.MeshBasicMaterial({ color: 0xf4ffff, side: THREE.DoubleSide });
-    shaftMat.color.multiplyScalar(4.8);
-    for (const sx of [-1, 1]) {
-      for (const sz of [-7.5, -2.5, 2.5, 7.5]) {
-        const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 11.5), shaftMat);
-        sh.position.set(sx * 10.6, 3.2, sz); sh.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        envScene.add(sh);
-      }
+    // 풀코어 음산한 리미널 수영장 HDRI: 칠흑 습기 어둠 + 한쪽 벽 창백한 수직 광선 띠 3개 + 깊은 에메랄드 수면 바운스!
+    envScene.background = new THREE.Color(0x030a0b);
+    const shaftMat = new THREE.MeshBasicMaterial({ color: 0xdcf4f2, side: THREE.DoubleSide });
+    shaftMat.color.multiplyScalar(3.4);
+    for (const sz of [-6.5, 0.0, 6.5]) {
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 10.5), shaftMat);
+      sh.position.set(-10.6, 3.0, sz); sh.rotation.y = Math.PI / 2;
+      envScene.add(sh);
     }
-    const poolBounce = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x166c70, side: THREE.DoubleSide }));
-    poolBounce.material.color.multiplyScalar(1.35);
+    const poolBounce = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x0b3a3e, side: THREE.DoubleSide }));
+    poolBounce.material.color.multiplyScalar(1.1);
     poolBounce.position.set(0, -6.0, 0); poolBounce.rotation.x = -Math.PI / 2;
     envScene.add(poolBounce);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
-    const rt = pmrem.fromScene(envScene, 0.016);
+    const rt = pmrem.fromScene(envScene, 0.020);
     pmrem.dispose();
     return rt;
   }
@@ -2071,7 +2070,7 @@ export class Theater {
     this.themeKey = THEMES[reqTh] ? reqTh : "classic";
     this.pal = THEMES[this.themeKey];
     applySeatLayout(this.themeKey);
-    this.screen = { ...(this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.mallsoft || this.pal.twinpeaks || this.pal.poolcore) ? SCREEN_PLAZA : SCREEN_169) };
+    this.screen = { ...(this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : this.pal.poolcore ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks) ? SCREEN_PLAZA : SCREEN_169) };
 
     this.avatars = new Map();
     this.occupied = new Map();
@@ -3448,8 +3447,9 @@ export class Theater {
     const isImax = !!this.pal.imax;
     const isChanel = !!this.pal.chanel;
     const isSphere = !!this.pal.sphere;
-    const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks || this.pal.poolcore));
-    const spec = isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169)));
+    const isPoolScr  = !!(this.pal && this.pal.poolcore);
+    const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks));
+    const spec = isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPoolScr ? SCREEN_POOL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169))));
     this.screen = { ...spec };
     Object.assign(SCREEN, spec);
 
@@ -4067,22 +4067,22 @@ export class Theater {
       this.matWall.envMapIntensity = 0.34;
       this.matWall.normalScale.set(1.35, 1.35);
     } else if (pal.poolcore) {
-      // 풀코어: 수면 아래 청록 코우스틱 모자이크 타일 바닥 + 습기 젖은 고광택 세라믹 모자이크 타일 벽!
-      this.matCarpet.color.setHex(0xeaf8f7);
-      this.matCarpet.roughness = 0.22;
+      // 풀코어 음산한 리미널: 깊은 수중 청록 타일 + 축축하게 어두운 고광택 모자이크 타일 벽 (강한 명암 대비!)
+      this.matCarpet.color.setHex(0x98bdbb);
+      this.matCarpet.roughness = 0.20;
       this.matCarpet.metalness = 0.04;
-      this.matCarpet.envMapIntensity = 1.35;
-      this.matCarpet.normalScale.set(0.95, 0.95);
-      this.matCarpet.aoMapIntensity = 0.72;
+      this.matCarpet.envMapIntensity = 1.05;
+      this.matCarpet.normalScale.set(1.05, 1.05);
+      this.matCarpet.aoMapIntensity = 0.86;
 
-      this.matWall.color.setHex(0xe2eeed);
+      this.matWall.color.setHex(0x8ea6a5);
       this.matWall.roughness = 0.18;
       this.matWall.metalness = 0.04;
-      this.matWall.clearcoat = 0.85;
-      this.matWall.clearcoatRoughness = 0.10;
+      this.matWall.clearcoat = 0.90;
+      this.matWall.clearcoatRoughness = 0.08;
       this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 1.48;
-      this.matWall.normalScale.set(1.18, 1.18);
+      this.matWall.envMapIntensity = 1.15;
+      this.matWall.normalScale.set(1.24, 1.24);
 
       this.matCeil.color.setHex(0x16221e);
       this.matCeil.roughness = 0.90;
@@ -5155,32 +5155,6 @@ export class Theater {
     g.add(pole, lampGlobe, lampLight);
 
     this.dreamcoreIrTex = null;
-    // 8. 초원 외곽 안개 숲 링 (r=44~108m, 실사 나뭇가지 실루엣 25그루 — 바깥으로 걸어 나가 탐험 가능!)
-    const dcTreeTex = loadPbrTex(W + "a16_spring_tree.webp", { repeat: [1, 1], color: true, aniso });
-    dcTreeTex.wrapS = dcTreeTex.wrapT = THREE.ClampToEdgeWrapping;
-    const dcTreeMat = new THREE.MeshStandardMaterial({
-      map: dcTreeTex, color: 0x3b3848, alphaTest: 0.30, transparent: true, opacity: 1.0,
-      depthWrite: true, roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide,
-    });
-    const dcForestRing = [
-      [-46, -42, 22], [-64, -18, 25], [-54, 14, 21], [-68, 46, 26], [-48, 72, 23],
-      [ 46, -40, 23], [ 62, -12, 26], [ 52, 20, 22], [ 66, 52, 25], [ 48, 76, 21],
-      [-26, -58, 24], [  4, -64, 26], [ 30, -56, 22], [-78, -56, 28], [ 78, -54, 27],
-      [-86,  10, 29], [ 86,  12, 28], [-82,  68, 27], [ 84,  70, 26], [-22,  82, 24],
-      [ 18,  86, 25], [-52, -78, 26], [ 54, -76, 26], [-96, -24, 30], [ 96, -22, 30],
-    ];
-    dcForestRing.forEach(([fx, fz, fh], idx) => {
-      const fy = dreamcoreTerrainY(fx, fz) - 0.5;
-      const fw = fh * 0.90;
-      const pG = new THREE.PlaneGeometry(fw, fh);
-      for (let k = 0; k < 2; k++) {
-        const pl = new THREE.Mesh(pG, dcTreeMat);
-        pl.position.set(fx, fy + fh * 0.48, fz);
-        pl.rotation.y = idx * 0.73 + k * (Math.PI * 0.5);
-        g.add(pl);
-      }
-    });
-
     g.visible = !!(this.pal && this.pal.dreamcore);
     batchStaticGroup(g);
     this.scene.add(g);
@@ -6674,12 +6648,12 @@ export class Theater {
     const lbTex = loadPbrTex(W + "y2kf_lightbox.webp", { repeat: [1, 1], color: true, aniso: Math.min(8, this._gpuMaxAniso || 4) });
     lbTex.wrapS = lbTex.wrapT = THREE.ClampToEdgeWrapping;
     const lbMat = new THREE.MeshPhysicalMaterial({
-      map: lbTex, color: 0x3b4d60,
-      emissive: 0xdcf4ff, emissiveMap: lbTex, emissiveIntensity: 0.78,
-      roughness: 0.09, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.52,
+      map: lbTex, color: 0x4c6074,
+      emissive: 0xcce8ff, emissiveMap: lbTex, emissiveIntensity: 0.64,
+      roughness: 0.16, metalness: 0.08, clearcoat: 0.88, clearcoatRoughness: 0.09, envMapIntensity: 1.40,
       transparent: false, depthWrite: true,
     });
-    this.wonderFadeMats.push({ m: lbMat, base: 1.0, baseEmissive: 0.78, kind: "y2kFuture" });
+    this.wonderFadeMats.push({ m: lbMat, base: 1.0, baseEmissive: 0.64, kind: "y2kFuture" });
 
     const bayCenters = [-12.5, 3.5, 19.2];
     const bayW = 6.8;
@@ -7905,29 +7879,15 @@ export class Theater {
     });
     const voidCeilMat = new THREE.MeshBasicMaterial({ color: 0x040102 });
 
-    // 발광 재질: 아르데코 토르셰르 웜 텅스텐 업라이트 + 상징적 민트-터쿼이즈 새턴 램프!
+    // 발광 재질: 아르데코 토르셰르 웜 텅스텐 업라이트
     const torchGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe2b4, transparent: true, opacity: 0.94 });
-    const satGlassTex = loadPbrTex(W + "tp_saturn_glass.webp", { repeat: [1, 1], color: true, aniso });
-    const saturnGlobeMat = new THREE.MeshPhysicalMaterial({
-      map: satGlassTex, color: 0xa2d6cc,
-      emissive: 0xc2f2e4, emissiveMap: satGlassTex, emissiveIntensity: 0.92,
-      roughness: 0.24, metalness: 0.02, clearcoat: 0.78, clearcoatRoughness: 0.16, envMapIntensity: 1.25,
-    });
-    const saturnRingMat = new THREE.MeshPhysicalMaterial({
-      map: satGlassTex, color: 0x98d4c8,
-      emissive: 0x8ce2d2, emissiveMap: satGlassTex, emissiveIntensity: 0.48,
-      roughness: 0.20, metalness: 0.04, clearcoat: 0.86, clearcoatRoughness: 0.14,
-      transparent: true, opacity: 0.76, envMapIntensity: 1.40,
-    });
     const warmHaloMat = new THREE.SpriteMaterial({
       map: this.glowSpriteTex, color: 0xffc880, transparent: true, opacity: 0.20,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: true,
     });
     this.wonderFadeMats.push(
-      { m: torchGlowMat,   base: 0.94, kind: "twinpeaks" },
-      { m: saturnGlobeMat, base: 1.0,  baseEmissive: 1.15, kind: "twinpeaks" },
-      { m: saturnRingMat,  base: 0.88, baseEmissive: 0.72, kind: "twinpeaks" },
-      { m: warmHaloMat,    base: 0.20, kind: "twinpeaks" },
+      { m: torchGlowMat, base: 0.94, kind: "twinpeaks" },
+      { m: warmHaloMat,  base: 0.20, kind: "twinpeaks" },
     );
 
     // 2. ★ 4면 실제 3D 입체 주름 진홍 벨벳 커튼 벽체 (평면 텍스처가 아닌 진짜 3D 굴곡 지오메트리!)
@@ -8106,7 +8066,7 @@ export class Theater {
     const v1 = makeVenusStatue(); v1.position.set(-14.6, yF, -18.2); v1.rotation.y =  0.48; g.add(v1);
     const v2 = makeVenusStatue(); v2.position.set( 14.6, yF, -18.2); v2.rotation.y = -0.48; g.add(v2);
 
-    // 6. ★ 트윈 픽스 상징 소품 ③ — 아르데코 사이드 테이블 & 터쿼이즈 새턴(Saturn) 램프 4기 (images 33!)
+    // 6. ★ 트윈 픽스 상징 소품 ③ — 미니멀 아르데코 마호가니 & 크롬 사이드 테이블 4기 (새턴 램프 제거 · 깔끔한 실사 가구!)
     const makeSaturnTable = () => {
       const tg = new THREE.Group();
       const top = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.72), decoWoodMat);
@@ -8115,34 +8075,10 @@ export class Theater {
       rim.position.y = 0.62;
       tg.add(top, rim);
       for (const [lx, lz] of [[-0.42, -0.30], [0.42, -0.30], [-0.42, 0.30], [0.42, 0.30]]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.020, 0.60, 8), decoWoodMat);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.020, 0.60, 12), decoWoodMat);
         leg.position.set(lx, 0.30, lz);
         tg.add(leg);
       }
-      // ★ 실사 빈티지 1950s 프로스트 제이드 밀크글래스 새턴 램프 (32각 선반 베이스 + 48각 3D 베벨 링 + 황동 피니얼!)
-      const bPts = [
-        new THREE.Vector2(0.005, 0.000), new THREE.Vector2(0.125, 0.000),
-        new THREE.Vector2(0.122, 0.022), new THREE.Vector2(0.104, 0.036),
-        new THREE.Vector2(0.092, 0.095), new THREE.Vector2(0.066, 0.175),
-        new THREE.Vector2(0.056, 0.205), new THREE.Vector2(0.068, 0.218),
-      ];
-      const lBase = new THREE.Mesh(new THREE.LatheGeometry(bPts, 32), saturnGlobeMat);
-      lBase.position.set(0, 0.65, 0);
-      const lBrassFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.132, 0.018, 32), decoBrassMat);
-      lBrassFoot.position.set(0, 0.659, 0);
-      const lCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.022, 28), decoBrassMat);
-      lCollar.position.set(0, 0.865, 0);
-      const lOrb = new THREE.Mesh(new THREE.SphereGeometry(0.148, 36, 24), saturnGlobeMat);
-      lOrb.position.set(0, 0.985, 0);
-      // 48세그먼트 부드러운 3D 입체 베벨 유리 토성 링 (얇게 납작화된 토러스 — 다각형 각짐 0%!)
-      const ringGeo = new THREE.TorusGeometry(0.215, 0.044, 16, 48);
-      ringGeo.scale(1.0, 1.0, 0.18);
-      const lRing = new THREE.Mesh(ringGeo, saturnRingMat);
-      lRing.position.set(0, 0.985, 0);
-      lRing.rotation.set(Math.PI / 2 + 0.34, 0.20, 0);
-      const lFinial = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), decoBrassMat);
-      lFinial.position.set(0, 1.142, 0);
-      tg.add(lBase, lBrassFoot, lCollar, lOrb, lRing, lFinial);
       return tg;
     };
     const tblCoords = [[-1.6, 9.6], [1.6, 9.6], [-1.6, 15.0], [1.6, 15.0]];
@@ -8182,7 +8118,7 @@ export class Theater {
     const W = "/watchroom/textures/wonder/";
     const C = "/watchroom/textures/cinema/";
     const yF = LOUNGE_FLOOR_Y; // 10.20m — 얕은 리미널 실내 수영장 바닥 (발목까지 찰랑이는 물 위를 걷거나 데크에서 감상!)
-    const poolCeilY = yF + 10.6; // 20.80m — POOLS 특유의 압도적이고 습한 실내 타일 천장 높이!
+    const poolCeilY = yF + 13.8; // 24.00m — SCREEN_POOL 상단(23.39m)과 간섭 0%인 깊은 실내 타일 천장!
     const wallW = ROOM.xMax - ROOM.xMin;
     const roomD = ROOM.zMax - ROOM.zMin;
     const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
@@ -8199,10 +8135,10 @@ export class Theater {
       aoMapIntensity: 0.72, roughness: 0.16, metalness: 0.04,
       clearcoat: 0.88, clearcoatRoughness: 0.08, envMapIntensity: 1.52,
     });
-    const deckTileMat = makeTileMat(2.5, 16.0, 0xe8f2f1);
-    const colTileMat  = makeTileMat(2.2, 4.5,  0xdcebeb);
-    const islandTileMat = makeTileMat(2.6, 1.4, 0xebf5f4);
-    const ceilTileMat = makeTileMat(16.0, 22.0, 0xd4e2e2);
+    const deckTileMat = makeTileMat(2.5, 16.0, 0x9eb4b3);
+    const colTileMat  = makeTileMat(2.2, 4.5,  0x92a8a8);
+    const islandTileMat = makeTileMat(2.6, 1.4, 0x9eb6b5);
+    const ceilTileMat = makeTileMat(16.0, 22.0, 0x768c8c);
 
     const chromeMat = new THREE.MeshStandardMaterial({
       color: 0xdce6ea,
@@ -8278,24 +8214,32 @@ export class Theater {
         g.add(post);
       }
 
-      // 좌·우 벽면 초고휘도 수직 채광창 샤프트 4기 + 리세스 타일 기둥 (물 위 수직 빛 반사의 근원!)
+      // 음산한 비대칭 채광 연출 (ss_6417 오마주): 좌측 벽에만 창백한 수직 채광창 4기, 우측은 깊은 어둠 속 타일 리세스 통로!
       const shaftZs = [-16.5, -6.0, 4.5, 15.0];
+      const darkVoidMat = new THREE.MeshBasicMaterial({ color: 0x020809 });
       shaftZs.forEach((sz) => {
         const shH = poolCeilY - (yF + deckH) - 0.1;
-        const shW = 2.6;
-        const shPl = new THREE.Mesh(new THREE.PlaneGeometry(shW, shH), shaftGlowMat);
-        shPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-        shPl.position.set(sx * (ROOM.xMax - 0.12), yF + deckH + shH / 2, sz);
-        // 채광창 양옆 깊은 타일 리세스 필라스터
+        const shW = 2.4;
         for (const ds of [-1, 1]) {
-          const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.55, shH + 0.2, 0.95), colTileMat);
-          jamb.position.set(sx * (ROOM.xMax - 0.26), yF + deckH + shH / 2, sz + ds * (shW / 2 + 0.46));
+          const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.65, shH + 0.2, 1.05), colTileMat);
+          jamb.position.set(sx * (ROOM.xMax - 0.30), yF + deckH + shH / 2, sz + ds * (shW / 2 + 0.50));
           g.add(jamb);
         }
-        const halo = new THREE.Sprite(shaftHaloMat);
-        halo.position.set(sx * (ROOM.xMax - 1.4), yF + 4.8, sz);
-        halo.scale.set(6.8, 9.2, 1);
-        g.add(shPl, halo);
+        if (sx < 0) {
+          const shPl = new THREE.Mesh(new THREE.PlaneGeometry(shW, shH), shaftGlowMat);
+          shPl.rotation.y = Math.PI / 2;
+          shPl.position.set(sx * (ROOM.xMax - 0.12), yF + deckH + shH / 2, sz);
+          const halo = new THREE.Sprite(shaftHaloMat);
+          halo.position.set(sx * (ROOM.xMax - 1.5), yF + 5.2, sz);
+          halo.scale.set(5.4, 8.0, 1);
+          g.add(shPl, halo);
+        } else {
+          // 우측은 빛 없는 칠흑의 어두운 리세스 (불길한 백룸 공간감!)
+          const darkRec = new THREE.Mesh(new THREE.PlaneGeometry(shW, shH), darkVoidMat);
+          darkRec.rotation.y = -Math.PI / 2;
+          darkRec.position.set(sx * (ROOM.xMax - 0.12), yF + deckH + shH / 2, sz);
+          g.add(darkRec);
+        }
       });
 
       // 천장 모서리 종방향 타일 보
@@ -8443,21 +8387,21 @@ export class Theater {
       }
     }
 
-    // 10. 풀코어 4축 채광창 확산 조명 + 수면 아래 에메랄드 글로우
-    const pcL1 = new THREE.PointLight(0xe4ffff, 52, 48, 1.35);
-    pcL1.position.set(-14.0, yF + 6.5, -2.0);
-    const pcL2 = new THREE.PointLight(0xe4ffff, 52, 48, 1.35);
-    pcL2.position.set( 14.0, yF + 6.5, -2.0);
-    const pcL3 = new THREE.PointLight(0x28c8c0, 38, 44, 1.42);
-    pcL3.position.set(0, yF + 2.2, -6.0);
-    const pcL4 = new THREE.PointLight(0xd4f8f6, 44, 48, 1.38);
-    pcL4.position.set(0, yF + 7.2, 16.0);
+    // 10. 풀코어 음산한 비대칭 조명 (좌측 창백한 채광 스필 + 수면 아래 차가운 에메랄드 글로우 + 깊은 우측 암부!)
+    const pcL1 = new THREE.PointLight(0xc2ecea, 34, 42, 1.52);
+    pcL1.position.set(-14.5, yF + 6.8, -4.0);
+    const pcL2 = new THREE.PointLight(0xb2e2e0, 26, 38, 1.56);
+    pcL2.position.set(-14.5, yF + 6.8, 13.0);
+    const pcL3 = new THREE.PointLight(0x168c88, 22, 36, 1.52);
+    pcL3.position.set(0, yF + 2.0, -5.0);
+    const pcL4 = new THREE.PointLight(0x145e62, 14, 34, 1.60);
+    pcL4.position.set(11.0, yF + 4.8, 8.0);
     g.add(pcL1, pcL2, pcL3, pcL4);
     this.wonderLights.push(
-      { l: pcL1, base: 52, kind: "poolcore" },
-      { l: pcL2, base: 52, kind: "poolcore" },
-      { l: pcL3, base: 38, kind: "poolcore" },
-      { l: pcL4, base: 44, kind: "poolcore" },
+      { l: pcL1, base: 34, kind: "poolcore" },
+      { l: pcL2, base: 26, kind: "poolcore" },
+      { l: pcL3, base: 22, kind: "poolcore" },
+      { l: pcL4, base: 14, kind: "poolcore" },
     );
 
     g.visible = !!(this.pal && this.pal.poolcore);
