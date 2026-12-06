@@ -1,6 +1,7 @@
 # app.py — 구글 로그인이 붙은 서버
 
 import os
+import re
 from flask import Flask, jsonify, session, redirect, url_for, request, Response
 from authlib.integrations.flask_client import OAuth
 from dotenv import load_dotenv
@@ -790,8 +791,6 @@ def delete_record(uid, tmdb_id):
     return jsonify({"ok": True, "deleted": gone})
 
 
-
-import re
 
 # 한글·영문·숫자·밑줄만. 2~16자.
 NICK_OK = re.compile(r"^[가-힣a-zA-Z0-9_]{2,16}$")
