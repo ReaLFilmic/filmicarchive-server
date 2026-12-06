@@ -6126,6 +6126,223 @@ export class Theater {
     this.hk94Group = g;
   }
 
+  _rebuildSteps() {
+    if (!this.stepGroup) return;
+    while (this.stepGroup.children.length) {
+      const ch = this.stepGroup.children[0];
+      this.stepGroup.remove(ch);
+      if (ch.geometry) ch.geometry.dispose();
+    }
+
+    const spec = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
+    const colInfo = spec._colInfo || (spec._colInfo = computeColumnXs(spec));
+    const floorW = ROOM.xMax - ROOM.xMin;
+    const depth = ROOM.zMax - ROOM.zMin;
+    const midZ = (ROOM.zMax + ROOM.zMin) / 2;
+    const baseFloorY = rowBaseY(spec, 0);
+    const isSphere = !!spec.sphere;
+
+    // 1) 최하부 바닥판 (뒷변이 정확히 ROOM.zMax 에서 끝나도록 정렬 → 라운지 침범 0)
+    const frontPad = isSphere ? 10 : 0;
+    const floorD = depth + frontPad;
+    const floorCenterZ = ROOM.zMax - floorD / 2;
+    const baseFloor = new THREE.Mesh(makeWorldBoxGeo(floorW + (isSphere ? 28 : 0), 0.4, floorD, 2.4, 2.4), this.matCarpet);
+    baseFloor.position.set(0, baseFloorY - 0.2, floorCenterZ);
+    baseFloor.receiveShadow = true;
+    this.stepGroup.add(baseFloor);
+
+    const m4 = new THREE.Matrix4();
+    const dum = new THREE.Object3D();
+
+    // 공유 건축용 매립 하우징·간접광 재질 (최초 1회 생성)
+    if (!this.stepHousingMat) {
+      const bp = this._brushedPbr || {};
+      this.stepHousingMat = new THREE.MeshStandardMaterial({
+        color: 0x1b1d22,
+        map: bp.map || null, normalMap: bp.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
+        roughnessMap: bp.roughnessMap || null, roughness: 0.38, metalness: 0.82, envMapIntensity: 1.0,
+      });
+    }
+    if (!this.stepSpillMat) {
+      this.stepSpillMat = new THREE.MeshBasicMaterial({
+        map: this.floorSpillTex,
+        color: this.pal.accent,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      this.glowMats.push({ m: this.stepSpillMat, base: new THREE.Color(this.pal.accent), low: 0.0, kind: "accent" });
+    }
+    if (!this.stepUnderGlowMat) {
+      this.stepUnderGlowMat = new THREE.MeshBasicMaterial({
+        map: this.underStepGlowTex,
+        color: this.pal.accent,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      this.glowMats.push({ m: this.stepUnderGlowMat, base: new THREE.Color(this.pal.accent), low: 0.0, kind: "accent" });
+    }
+
+    // 계단 코(Nosing) 알루미늄 몰딩 + 하부 매립 초슬림 LED 스트립 + 라이저 하향 간접 워시
+    const rc = spec.rows || SEAT_ROWS;
+    const nosingTrim = new THREE.InstancedMesh(new THREE.BoxGeometry(floorW - 0.6, 0.026, 0.046), this.stepHousingMat, Math.max(1, rc - 1));
+    const stepStrips = new THREE.InstancedMesh(new THREE.BoxGeometry(floorW - 0.8, 0.011, 0.014), this.stepStripMat, Math.max(1, rc - 1));
+    const underGlowGeo = new THREE.PlaneGeometry(floorW - 0.8, 0.34);
+    const stepUnderGlows = new THREE.InstancedMesh(underGlowGeo, this.stepUnderGlowMat, Math.max(1, rc - 1));
+
+    // 2) 계단식 라이저 (VIP 5단 와이드 단차 / 일반 16단 단차 동적 대응)
+    for (let r = 1; r < rc; r++) {
+      const topY = rowBaseY(spec, r);
+      const stepH = Math.max(0.2, topY - baseFloorY);
+      const zFrontCenter = rowBaseZ(spec, r) - spec.rowPitch / 2;
+      const zBackCenter = (r === rc - 1) ? ROOM.zMax : (zFrontCenter + spec.rowPitch);
+
+      if (spec.curve > 0.004) {
+        // 7분할 곡면 계단 (양끝 좌석 곡률에 정확히 맞춤)
+        const segs = 7;
+        const segW = floorW / segs;
+        for (let si = 0; si < segs; si++) {
+          const sx = ROOM.xMin + (si + 0.5) * segW;
+          const zShift = -(sx * sx * spec.curve);
+          const z0 = zFrontCenter + zShift;
+          const z1 = (r === rc - 1) ? ROOM.zMax : (zBackCenter + zShift + 0.35);
+          const dSeg = Math.max(0.5, z1 - z0);
+          const box = new THREE.Mesh(makeWorldBoxGeo(segW + 0.06, stepH, dSeg, 2.4, 2.4), this.matCarpet);
+          box.position.set(sx, baseFloorY + stepH / 2, (z0 + z1) / 2);
+          box.receiveShadow = true;
+          this.stepGroup.add(box);
+        }
+      } else {
+        const dSeg = Math.max(0.5, zBackCenter - zFrontCenter);
+        const step = new THREE.Mesh(makeWorldBoxGeo(floorW, stepH, dSeg, 2.4, 2.4), this.matCarpet);
+        step.position.set(0, baseFloorY + stepH / 2, (zFrontCenter + zBackCenter) / 2);
+        step.receiveShadow = true;
+        this.stepGroup.add(step);
+      }
+
+      if (!spec.curve) {
+        // 브러시드 다크 알루미늄 계단 코 몰딩
+        m4.makeTranslation(0, topY - 0.009, zFrontCenter + 0.006);
+        nosingTrim.setMatrixAt(r - 1, m4);
+        // 몰딩 턱 바로 아래 숨겨진 초슬림 LED 라인
+        m4.makeTranslation(0, topY - 0.028, zFrontCenter - 0.005);
+        stepStrips.setMatrixAt(r - 1, m4);
+        // 라이저 앞면으로 은은하게 흘러내리는 간접광 워시
+        dum.position.set(0, topY - 0.19, zFrontCenter - 0.008);
+        dum.rotation.set(0, Math.PI, 0);
+        dum.scale.set(1, 1, 1);
+        dum.updateMatrix();
+        stepUnderGlows.setMatrixAt(r - 1, dum.matrix);
+      } else {
+        m4.makeScale(0, 0, 0);
+        nosingTrim.setMatrixAt(r - 1, m4);
+        stepStrips.setMatrixAt(r - 1, m4);
+        stepUnderGlows.setMatrixAt(r - 1, m4);
+      }
+    }
+    this.stepGroup.add(nosingTrim, stepStrips, stepUnderGlows);
+
+    // 3) 프리미엄 건축용 매립형 루버 통로 유도등 (다크 알루미늄 차광 후드 + 매립 슬림 LED 슬롯 + 카펫 바닥 소프트 스필)
+    const aisleXs = colInfo.aisles || [-8.5, 8.5];
+    if (isSphere && !this.sphereGuideMat) {
+      this.sphereGuideMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+      this.dimFixedMats.push({ m: this.sphereGuideMat, base: new THREE.Color(0xffb84d) });
+    }
+    const guideMat = isSphere ? this.sphereGuideMat : this.stepStripMat;
+    if (isSphere && this.stepSpillMat) {
+      this.stepSpillMat.color.setHex(0xffb84d);
+    }
+
+    // 좌석 측 통로 경계에 매립되는 비대칭 루버 등기구 (local +Z 방향 = 통로 중앙으로 빛 방출)
+    const bezelGeo = new THREE.BoxGeometry(0.24, 0.010, 0.072);
+    const hoodGeo  = new THREE.BoxGeometry(0.22, 0.022, 0.044);
+    const lensGeo  = new THREE.BoxGeometry(0.185, 0.008, 0.012);
+    const spillGeo = new THREE.PlaneGeometry(0.56, 0.68);
+    spillGeo.rotateX(-Math.PI / 2);
+
+    const guideItems = [];
+    for (let r = 0; r < rc; r++) {
+      const ry = rowBaseY(spec, r);
+      const rzBase = rowBaseZ(spec, r) - spec.rowPitch * 0.44;
+      for (const ax of aisleXs) {
+        const zc = spec.curve ? (rzBase - ax * ax * spec.curve) : rzBase;
+        // 통로 왼쪽 경계(ax - 0.48) -> +X(통로 안쪽)으로 비춤 (yaw = +PI/2)
+        guideItems.push({ x: ax - 0.48, y: ry, z: zc, yaw: Math.PI / 2 });
+        // 통로 오른쪽 경계(ax + 0.48) -> -X(통로 안쪽)으로 비춤 (yaw = -PI/2)
+        guideItems.push({ x: ax + 0.48, y: ry, z: zc, yaw: -Math.PI / 2 });
+      }
+    }
+    if (guideItems.length) {
+      const n = guideItems.length;
+      const bezels = new THREE.InstancedMesh(bezelGeo, this.stepHousingMat, n);
+      const hoods  = new THREE.InstancedMesh(hoodGeo, this.stepHousingMat, n);
+      const lenses = new THREE.InstancedMesh(lensGeo, guideMat, n);
+      const spills = new THREE.InstancedMesh(spillGeo, this.stepSpillMat, n);
+
+      guideItems.forEach(({ x, y, z, yaw }, idx) => {
+        const dirX = Math.sin(yaw); // +1 or -1 toward aisle center
+        // 1) 매립 베젤 플레이트
+        dum.position.set(x, y + 0.005, z);
+        dum.rotation.set(0, yaw, 0);
+        dum.scale.set(1, 1, 1);
+        dum.updateMatrix();
+        bezels.setMatrixAt(idx, dum.matrix);
+
+        // 2) 상단 차광 루버 후드 (뒤쪽으로 치우쳐 앞쪽 슬롯만 은은히 노출)
+        dum.position.set(x - dirX * 0.012, y + 0.019, z);
+        dum.rotation.set(0, yaw, 0);
+        dum.updateMatrix();
+        hoods.setMatrixAt(idx, dum.matrix);
+
+        // 3) 후드 안쪽 슬림 리니어 LED 디퓨저 바
+        dum.position.set(x + dirX * 0.012, y + 0.012, z);
+        dum.rotation.set(0, yaw, 0);
+        dum.updateMatrix();
+        lenses.setMatrixAt(idx, dum.matrix);
+
+        // 4) 카펫 바닥 위 소프트 부채꼴 빛 퍼짐 (통로 중앙 쪽으로 뻗음)
+        dum.position.set(x + dirX * 0.33, y + 0.004, z);
+        dum.rotation.set(0, yaw, 0);
+        dum.updateMatrix();
+        spills.setMatrixAt(idx, dum.matrix);
+      });
+      this.stepGroup.add(bezels, hoods, lenses, spills);
+    }
+
+    // 4) 스피어 시네마 전용: 급경사 통로 강화유리 안전 난간 + 알루미늄 핸드레일
+    if (isSphere) {
+      const railMetal = new THREE.MeshStandardMaterial({ color: 0x8e95a2, roughness: 0.28, metalness: 0.86, envMapIntensity: 1.1 });
+      const railGlass = new THREE.MeshStandardMaterial({
+        color: 0xb8d4f0, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.24, side: THREE.DoubleSide,
+      });
+      const zStart = rowBaseZ(spec, 0), zEnd = rowBaseZ(spec, SEAT_ROWS - 1);
+      const yStart = rowBaseY(spec, 0), yEnd = rowBaseY(spec, SEAT_ROWS - 1);
+      const slopeLen = Math.hypot(zEnd - zStart, yEnd - yStart);
+      const slopeAng = Math.atan2(yEnd - yStart, zEnd - zStart);
+      for (const ax of aisleXs) {
+        const zOff = -(ax * ax * spec.curve);
+        const midY = (yStart + yEnd) / 2 + 0.92;
+        const midZ = (zStart + zEnd) / 2 + zOff;
+        // 상단 브러시드 알루미늄 핸드레일
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, slopeLen, 10), railMetal);
+        bar.rotation.x = Math.PI / 2 - slopeAng;
+        bar.position.set(ax, midY, midZ);
+        // 하부 강화유리 가드 패널
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.68, slopeLen), railGlass);
+        glass.rotation.x = -slopeAng;
+        glass.position.set(ax, midY - 0.36, midZ);
+        this.stepGroup.add(bar, glass);
+      }
+    }
+  }
+
+  /** 라스베이거스 스피어(Sphere) 스타일 — 구형 아키텍처 립·위도링·천장 오큘러스 + 천장까지 꽉 채우는 곡면 LED 돔 스크린 (라운지 침범 0) */
+
   _buildSphereArchitecture() {
     const g = new THREE.Group();
     const DOME_CX = 0, DOME_CY = 5.5, DOME_CZ = 9.5;
