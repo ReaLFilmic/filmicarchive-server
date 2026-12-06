@@ -59,6 +59,11 @@ body[data-wr-theme="again2016"] #cinemaLens{
     radial-gradient(ellipse 88% 84% at 50% 52%, rgba(236,230,214,0) 56%, rgba(68,62,48,.11) 86%, rgba(46,42,32,.22) 100%);
 }
 body[data-wr-theme="again2016"] #cinemaLens::after{opacity:.050}
+body[data-wr-theme="wallgirl"] #cinemaLens{
+  background:
+    radial-gradient(ellipse 86% 82% at 50% 48%, rgba(255,244,230,0) 54%, rgba(68,42,36,.16) 86%, rgba(24,14,12,.36) 100%);
+}
+body[data-wr-theme="wallgirl"] #cinemaLens::after{opacity:.042}
 body.dark-theater #cinemaLens{opacity:0 !important}
 
 
