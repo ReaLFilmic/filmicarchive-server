@@ -26653,6 +26653,7 @@ function film(id) { return FILM_BY_ID[id]; }
     if (o.maxVotes) q += "&vote_count.lte=" + o.maxVotes;
     if (o.lang) q += "&with_original_language=" + o.lang;
     if (o.originCountry) q += "&with_origin_country=" + o.originCountry;
+    else if (o.nonEn) q += "&with_origin_country=FR|JP|KR|IT|ES|DE|TW|HK|SE|DK|IR|PL|BE|NO|MX|BR|CN";
     /* 연대별로 골고루 뽑을 때 씁니다. */
     if (o.from) q += "&primary_release_date.gte=" + o.from;
     if (o.to)   q += "&primary_release_date.lte=" + o.to;
@@ -26665,7 +26666,7 @@ function film(id) { return FILM_BY_ID[id]; }
     return retry(function () {
       return tmdb("/discover/movie", auth(key), q);
     }, 2).then(function (r) {
-      return (r.results || []).filter(function (m) { return !isNonFeatureSpecial(m, o); });
+      return (r.results || []).filter(function (m) { if (isNonFeatureSpecial(m, o)) return false; if (o.nonEn && m.original_language === "en") return false; return true; });
     });
   };
 
@@ -29363,9 +29364,9 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
-  var HOME_BASE_SS_KEY = "wr_home_base_v1";
-  var HOME_EXP_LS_KEY = "wr_home_exp_v3";
-  try { localStorage.removeItem("wr_home_exp_v1"); localStorage.removeItem("wr_home_exp_v2"); } catch (e) {}
+  var HOME_BASE_SS_KEY = "wr_home_base_v2";
+  var HOME_EXP_LS_KEY = "wr_home_exp_v4";
+  try { sessionStorage.removeItem("wr_home_base_v1"); localStorage.removeItem("wr_home_exp_v1"); localStorage.removeItem("wr_home_exp_v2"); localStorage.removeItem("wr_home_exp_v3"); } catch (e) {}
   var _hbInit = (function () {
     try {
       var o = JSON.parse(sessionStorage.getItem(HOME_BASE_SS_KEY) || "null");
@@ -29427,7 +29428,7 @@ function film(id) { return FILM_BY_ID[id]; }
         [2021, "티탄", "Titane", 0, "fr"],
         [2019, "기생충", "Parasite", 496243],
         [2018, "어느 가족", "Shoplifters", 0, "ja"],
-        [2017, "더 스퀘어", "The Square"],
+        [2017, "더 스퀘어", "The Square", 0, "sv"],
         [2016, "나, 다니엘 블레이크", "I, Daniel Blake"],
         [2014, "윈터 슬립", "Winter Sleep", 0, "tr"],
         [2013, "가장 따뜻한 색, 블루", "Blue Is the Warmest Color", 0, "fr"],
@@ -29435,7 +29436,7 @@ function film(id) { return FILM_BY_ID[id]; }
         [2011, "트리 오브 라이프", "The Tree of Life"],
         [2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives", 0, "th"],
         [2009, "하얀 리본", "The White Ribbon", 0, "de"],
-        [2007, "4개월, 3주… 그리고 2일", "4 Months, 3 Weeks and 2 Days"],
+        [2007, "4개월, 3주… 그리고 2일", "4 Months, 3 Weeks and 2 Days", 0, "ro"],
         [2002, "피아니스트", "The Pianist"],
         [2000, "어둠 속의 댄서", "Dancer in the Dark"]
       ]
@@ -29492,14 +29493,14 @@ function film(id) { return FILM_BY_ID[id]; }
         [2025, "파더 마더 시스터 브라더", "Father Mother Sister Brother"],
         [2024, "룸 넥스트 도어", "The Room Next Door"],
         [2023, "가여운 것들", "Poor Things"],
-        [2021, "레벤느망", "Happening"],
+        [2021, "레벤느망", "Happening", 0, "fr"],
         [2020, "노매드랜드", "Nomadland"],
         [2019, "조커", "Joker"],
         [2018, "로마", "Roma", 0, "es"],
         [2017, "셰이프 오브 워터", "The Shape of Water"],
-        [2014, "비둘기, 가지에 앉아 존재를 성찰하다", "A Pigeon Sat on a Branch Reflecting on Existence"],
+        [2014, "비둘기, 가지에 앉아 존재를 성찰하다", "A Pigeon Sat on a Branch Reflecting on Existence", 0, "sv"],
         [2012, "피에타", "Pieta", 123377],
-        [2011, "파우스트", "Faust"],
+        [2011, "파우스트", "Faust", 0, "de"],
         [2010, "썸웨어", "Somewhere"],
         [2008, "레슬러", "The Wrestler"],
         [2007, "색, 계", "Lust, Caution", 0, "zh"],
@@ -29511,20 +29512,20 @@ function film(id) { return FILM_BY_ID[id]; }
     {
       id: "fest_berlin", title: "베를린 영화제 황금곰상 수상작", tag: "베를린", tagCls: "award",
       list: [
-        [2025, "드림스", "Dreams", 0, "no"],
+        [2024, "드림스", "Dreams", 0, "no"],
         [2024, "다호메이", "Dahomey", 0, "fr", true],
         [2023, "파리 아다망에서 만난 사람들", "On the Adamant", 0, "fr", true],
         [2022, "알카라스의 여름", "Alcarràs", 0, "ca"],
-        [2021, "배드 럭 뱅잉", "Bad Luck Banging or Loony Porn"],
+        [2021, "배드 럭 뱅잉", "Bad Luck Banging or Loony Porn", 0, "ro"],
         [2020, "사탄은 없다", "There Is No Evil", 0, "fa"],
         [2019, "시너님", "Synonyms", 0, "fr"],
-        [2017, "우리는 같은 꿈을 꾼다", "On Body and Soul"],
+        [2017, "우리는 같은 꿈을 꾼다", "On Body and Soul", 0, "hu"],
         [2016, "화염의 바다", "Fire at Sea", 0, "it", true],
         [2015, "택시", "Taxi", 0, "fa"],
         [2014, "백일염화", "Black Coal, Thin Ice", 0, "zh"],
         [2011, "씨민과 나데르의 별거", "A Separation", 0, "fa"],
-        [2008, "엘리트 부대", "Elite Squad"],
-        [2004, "미치고 싶을 때", "Head-On"],
+        [2007, "엘리트 부대", "Elite Squad", 0, "pt"],
+        [2004, "미치고 싶을 때", "Head-On", 0, "de"],
         [2001, "센과 치히로의 행방불명", "Spirited Away", 0, "ja"],
         [1999, "매그놀리아", "Magnolia"]
       ]
@@ -29625,12 +29626,12 @@ function film(id) { return FILM_BY_ID[id]; }
       list: [
         [2019, "비탈리나 바렐라", "Vitalina Varela", 0, "pt"],
         [2015, "지금은맞고그때는틀리다", "Right Now, Wrong Then", 0, "ko"],
-        [2014, "이전의 것들로부터", "From What Is Before"],
+        [2014, "이전의 것들로부터", "From What Is Before", 0, "tl"],
         [2011, "무산일기", "The Journals of Musan", 0, "ko"],
         [2009, "똥파리", "Breathless", 0, "ko"],
         [2004, "거북이도 날 수 있다", "Turtles Can Fly", 0, "ku"],
         [2003, "봄 여름 가을 겨울 그리고 봄", "Spring, Summer, Fall, Winter... and Spring", 0, "ko"],
-        [2000, "아버지", "Father", 0, "zh"],
+        [2018, "환토", "A Land Imagined", 0, "zh"],
         [1997, "거울", "The Mirror", 0, "fa"],
         [1996, "돼지가 우물에 빠진 날", "The Day a Pig Fell into the Well", 0, "ko"],
         [1994, "청경", "Ermo", 0, "zh"],
@@ -29739,7 +29740,7 @@ function film(id) { return FILM_BY_ID[id]; }
     {"id": "fest_venice_dir", "title": "베니스 영화제 은사자상 · 감독상 걸작", "tag": "베니스", "tagCls": "award", "list": [[2024, "브루탈리스트", "The Brutalist"], [2023, "악은 존재하지 않는다", "Evil Does Not Exist", 0, "ja"], [2022, "본즈 앤 올", "Bones and All"], [2022, "이니셰린의 밴시", "The Banshees of Inisherin"], [2021, "파워 오브 도그", "The Power of the Dog"], [2020, "스파이의 아내", "Wife of a Spy", 0, "ja"], [2018, "더 페이버릿: 여왕의 여자", "The Favourite"], [2016, "녹터널 애니멀스", "Nocturnal Animals"], [2015, "아노말리사", "Anomalisa"], [2012, "마스터", "The Master"], [2007, "아임 낫 데어", "I'm Not There"], [2004, "빈 집", "3-Iron", 0, "ko"], [2003, "자토이치", "Zatoichi", 0, "ja"], [2002, "오아시스", "Oasis", 0, "ko"], [1990, "좋은 친구들", "GoodFellas"], [1954, "7인의 사무라이", "Seven Samurai", 0, "ja"]]},
     {"id": "fest_berlin_jury", "title": "베를린 영화제 심사위원대상 · 감독상", "tag": "베를린", "tagCls": "award", "list": [[2024, "여행자의 필요", "A Traveler's Needs", 0, "ko"], [2023, "어파이어", "Afire", 0, "de"], [2022, "소설가의 영화", "The Novelist's Film", 0, "ko"], [2021, "우연과 상상", "Wheel of Fortune and Fantasy", 0, "ja"], [2020, "도망친 여자", "The Woman Who Ran", 0, "ko"], [2020, "전혀아니다", "Never Rarely Sometimes Always"], [2019, "신의 은총으로", "By the Grace of God", 0, "fr"], [2018, "개들의 섬", "Isle of Dogs"], [2017, "밤의 해변에서 혼자", "On the Beach at Night Alone", 0, "ko"], [2015, "45년 후", "45 Years"], [2014, "그랜드 부다페스트 호텔", "The Grand Budapest Hotel"], [2014, "보이후드", "Boyhood"], [2011, "토리노의 말", "The Turin Horse", 0, "hu"], [2010, "유령 작가", "The Ghost Writer"], [2008, "데어 윌 비 블러드", "There Will Be Blood"], [1995, "비포 선라이즈", "Before Sunrise"]]},
     {"id": "fest_afa", "title": "아시안필름어워즈(AFA) · 아시아 거장전", "tag": "아시아", "tagCls": "award", "list": [[2023, "악은 존재하지 않는다", "Evil Does Not Exist", 0, "ja"], [2022, "헤어질 결심", "Decision to Leave", 0, "ko"], [2021, "드라이브 마이 카", "Drive My Car", 0, "ja"], [2019, "기생충", "Parasite", 496243], [2018, "어느 가족", "Shoplifters", 0, "ja"], [2018, "버닝", "Burning", 0, "ko"], [2016, "아가씨", "The Handmaiden", 0, "ko"], [2015, "자객 섭은낭", "The Assassin", 0, "zh"], [2013, "일대종사", "The Grandmaster", 0, "cn"], [2012, "피에타", "Pieta", 123377], [2011, "씨민과 나데르의 별거", "A Separation", 0, "fa"], [2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives", 0, "th"], [2009, "마더", "Mother", 0, "ko"], [2008, "도쿄 소나타", "Tokyo Sonata", 0, "ja"], [2007, "밀양", "Secret Sunshine", 0, "ko"], [2006, "괴물", "The Host", 0, "ko"]]},
-    {"id": "fest_cahiers", "title": "카이에 뒤 시네마 선정 올해의 영화", "tag": "카이에", "tagCls": "award", "list": [[2023, "트렌케 라우켄", "Trenque Lauquen", 0, "es"], [2022, "퍼시피케이션", "Pacifiction", 0, "fr"], [2021, "퍼스트 카우", "First Cow"], [2020, "시스터즈", "City Hall"], [2018, "와일드 보이즈", "The Wild Boys", 0, "fr"], [2016, "토니 에드만", "Toni Erdmann", 0, "de"], [2015, "미아 마드레", "Mia Madre", 0, "it"], [2013, "호수의 이방인", "Stranger by the Lake", 0, "fr"], [2012, "홀리 모터스", "Holy Motors", 0, "fr"], [2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives", 0, "th"], [2009, "잡초", "Wild Grass", 0, "fr"], [2007, "데쓰 프루프", "Death Proof"], [2005, "폭력의 역사", "A History of Violence"], [2004, "열대병", "Tropical Malady", 0, "th"], [2003, "엘리펀트", "Elephant"], [2001, "멀홀랜드 드라이브", "Mulholland Drive"]]},
+    {"id": "fest_cahiers", "title": "카이에 뒤 시네마 선정 올해의 영화", "tag": "카이에", "tagCls": "award", "list": [[2023, "트렌케 라우켄", "Trenque Lauquen", 0, "es"], [2022, "퍼시피케이션", "Pacifiction", 0, "fr"], [2021, "퍼스트 카우", "First Cow"], [2020, "시티 홀", "City Hall", 0, "en", true], [2017, "와일드 보이즈", "The Wild Boys", 0, "fr"], [2016, "토니 에드만", "Toni Erdmann", 0, "de"], [2015, "미아 마드레", "Mia Madre", 0, "it"], [2013, "호수의 이방인", "Stranger by the Lake", 0, "fr"], [2012, "홀리 모터스", "Holy Motors", 0, "fr"], [2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives", 0, "th"], [2009, "잡초", "Wild Grass", 0, "fr"], [2007, "데쓰 프루프", "Death Proof"], [2005, "폭력의 역사", "A History of Violence"], [2004, "열대병", "Tropical Malady", 0, "th"], [2003, "엘리펀트", "Elephant"], [2001, "멀홀랜드 드라이브", "Mulholland Drive"]]},
     {"id": "fest_nyfcc", "title": "뉴욕 · LA 비평가협회상 작품상", "tag": "비평가상", "tagCls": "award", "list": [[2024, "브루탈리스트", "The Brutalist"], [2024, "아노라", "Anora"], [2023, "플라워 킬링 문", "Killers of the Flower Moon"], [2023, "존 오브 인터레스트", "The Zone of Interest", 0, "de"], [2022, "타르", "Tár"], [2021, "드라이브 마이 카", "Drive My Car", 0, "ja"], [2020, "퍼스트 카우", "First Cow"], [2019, "아이리시맨", "The Irishman"], [2018, "로마", "Roma", 0, "es"], [2017, "레이디 버드", "Lady Bird"], [2016, "문라이트", "Moonlight"], [2015, "캐롤", "Carol"], [2014, "보이후드", "Boyhood"], [2010, "소셜 네트워크", "The Social Network"], [2007, "데어 윌 비 블러드", "There Will Be Blood"], [2004, "사이드웨이", "Sideways"]]},
     {"id": "fest_spirit", "title": "인디펜던트 스피릿 어워즈 · 미국 독립영화", "tag": "인디 시네마", "tagCls": "award", "list": [[2024, "아노라", "Anora"], [2023, "패스트 라이브즈", "Past Lives"], [2022, "에브리씽 에브리웨어 올 앳 원스", "Everything Everywhere All at Once"], [2021, "로스트 도터", "The Lost Daughter"], [2020, "노매드랜드", "Nomadland"], [2019, "페어웰", "The Farewell"], [2018, "빌 스트리트가 말할 수 있다면", "If Beale Street Could Talk"], [2017, "겟 아웃", "Get Out"], [2016, "문라이트", "Moonlight"], [2015, "스포트라이트", "Spotlight"], [2014, "버드맨", "Birdman"], [2013, "노예 12년", "12 Years a Slave"], [2010, "블랙 스완", "Black Swan"], [2008, "레슬러", "The Wrestler"], [2006, "미스 리틀 선샤인", "Little Miss Sunshine"], [2000, "메멘토", "Memento"]]}
   ];
@@ -29773,7 +29774,7 @@ function film(id) { return FILM_BY_ID[id]; }
         [1967, "귀로", "Homebound"],
         [1968, "휴일", "A Day Off"],
         [1968, "장군의 수염", "The General's Mustache"],
-        [1970, "화녀", "Woman of Fire"],
+        [1971, "화녀", "Woman of Fire"],
         [1972, "화분", "The Pollen of Flowers"],
         [1974, "별들의 고향", "Heavenly Homecoming to Stars"],
         [1975, "삼포가는 길", "The Road to Sampo"],
@@ -29833,21 +29834,21 @@ function film(id) { return FILM_BY_ID[id]; }
         [2006, "파산의 기술", "The Technique of Bankruptcy", 0, "ko", true],
         [2006, "가족의 탄생", "Family Ties"],
         [2007, "밀양", "Secret Sunshine"],
-        [2007, "추격자", "The Chaser"],
+        [2008, "추격자", "The Chaser"],
         [2009, "박쥐", "Thirst"],
         [2009, "마더", "Mother"],
         [2011, "두 개의 문", "Two Doors", 0, "ko", true],
         [2012, "지슬 - 끝나지않은 세월2", "Jiseul"],
         [2014, "도희야", "A Girl at My Door"],
-        [2015, "곡성", "The Wailing"],
-        [2015, "비밀은 없다", "The Truth Beneath"],
-        [2015, "동주", "DongJu: The Portrait of a Poet"],
+        [2016, "곡성", "The Wailing"],
+        [2016, "비밀은 없다", "The Truth Beneath"],
+        [2016, "동주", "DongJu: The Portrait of a Poet"],
         [2016, "아가씨", "The Handmaiden"],
         [2016, "우리들", "The World of Us"],
         [2016, "부산행", "Train to Busan"],
         [2018, "버닝", "Burning"],
         [2018, "벌새", "House of Hummingbird"],
-        [2019, "자산어보", "The Book of Fish"]
+        [2021, "자산어보", "The Book of Fish"]
       ]
     },
     {
@@ -29876,7 +29877,7 @@ function film(id) { return FILM_BY_ID[id]; }
     {
       id: "cine_a24", title: "A24 시그니처 컬렉션", tag: "스튜디오", tagCls: "cine",
       list: [
-        [2023, "존 오브 인터레스트", "The Zone of Interest"],
+        [2023, "존 오브 인터레스트", "The Zone of Interest", 0, "de"],
         [2023, "패스트 라이브즈", "Past Lives"],
         [2024, "시빌 워: 분열의 시대", "Civil War"],
         [2022, "애프터썬", "Aftersun"],
@@ -29911,9 +29912,9 @@ function film(id) { return FILM_BY_ID[id]; }
         [2000, "하나 그리고 둘", "Yi Yi", 0, "zh"],
         [1991, "고령가 소년 살인사건", "A Brighter Summer Day", 0, "zh"],
         [1984, "파리, 텍사스", "Paris, Texas"],
-        [1987, "베를린 천사의 시", "Wings of Desire"],
+        [1987, "베를린 천사의 시", "Wings of Desire", 0, "de"],
         [1953, "동경 이야기", "Tokyo Story", 0, "ja"],
-        [1975, "잔느 딜망", "Jeanne Dielman"],
+        [1975, "잔느 딜망", "Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles", 0, "fr"],
         [2012, "아무르", "Amour", 0, "fr"]
       ]
     },
@@ -29979,7 +29980,7 @@ function film(id) { return FILM_BY_ID[id]; }
         [2019, "타오르는 여인의 초상", "Portrait of a Lady on Fire", 0, "fr"],
         [2019, "기생충", "Parasite", 496243],
         [2022, "애프터썬", "Aftersun"],
-        [2023, "존 오브 인터레스트", "The Zone of Interest"]
+        [2023, "존 오브 인터레스트", "The Zone of Interest", 0, "de"]
       ]
     },
     {
@@ -30065,7 +30066,7 @@ function film(id) { return FILM_BY_ID[id]; }
         [1998, "구멍", "The Hole", 0, "zh"],
         [1994, "음식남녀", "Eat Drink Man Woman", 0, "zh"],
         [1993, "결혼 피로연", "The Wedding Banquet", 0, "zh"],
-        [2020, "아호, 나의 아들", "A Sun", 0, "zh"]
+        [2019, "아호, 나의 아들", "A Sun", 0, "zh"]
       ]
     },
     {
@@ -30113,24 +30114,45 @@ function film(id) { return FILM_BY_ID[id]; }
     {
       id: "cine_suspense", title: "히치콕에서 드 팔마까지, 서스펜스의 미학", tag: "서스펜스", tagCls: "cine",
       list: [
-        [1960, "싸이코", "Psycho"],
-        [1958, "현기증", "Vertigo"],
-        [1954, "이창", "Rear Window"],
-        [1959, "북북서로 진로를 돌려라", "North by Northwest"],
-        [1946, "오명", "Notorious"],
-        [1948, "로프", "Rope"],
-        [1963, "새", "The Birds"],
-        [1981, "필사의 추적", "Blow Out"],
-        [1980, "드레스드 투 킬", "Dressed to Kill"],
-        [1984, "바디 더블", "Body Double"],
-        [2012, "패션, 위험한 열정", "Passion"],
-        [2007, "조디악", "Zodiac"],
-        [2013, "프리즈너스", "Prisoners"],
+        [1960, "싸이코", "Psycho", 0, "en"],
+        [1958, "현기증", "Vertigo", 0, "en"],
+        [1954, "이창", "Rear Window", 0, "en"],
+        [1959, "북북서로 진로를 돌려라", "North by Northwest", 0, "en"],
+        [1946, "오명", "Notorious", 0, "en"],
+        [1948, "로프", "Rope", 0, "en"],
+        [1963, "새", "The Birds", 0, "en"],
+        [1940, "레베카", "Rebecca", 0, "en"],
+        [1951, "열차 안의 낯선 자들", "Strangers on a Train", 0, "en"],
+        [1954, "다이얼 M을 돌려라", "Dial M for Murder", 0, "en"],
+        [1981, "필사의 추적", "Blow Out", 0, "en"],
+        [1980, "드레스드 투 킬", "Dressed to Kill", 0, "en"],
+        [1984, "바디 더블", "Body Double", 0, "en"],
+        [1976, "캐리", "Carrie", 0, "en"],
+        [1983, "스카페이스", "Scarface", 0, "en"],
+        [1987, "언터처블", "The Untouchables", 0, "en"],
+        [1993, "칼리토", "Carlito's Way", 0, "en"],
+        [2012, "패션, 위험한 열정", "Passion", 0, "en"]
+      ]
+    },
+    {
+      id: "cine_modern_suspense", title: "현대 서스펜스 · 심리 스릴러 걸작선", tag: "스릴러", tagCls: "cine",
+      list: [
+        [2007, "조디악", "Zodiac", 0, "en"],
+        [2013, "프리즈너스", "Prisoners", 0, "en"],
         [2003, "살인의 추억", "Memories of Murder", 0, "ko"],
         [2018, "버닝", "Burning", 0, "ko"],
         [2005, "히든", "Caché", 0, "fr"],
         [1997, "큐어", "Cure", 0, "ja"],
-        [1955, "디아볼릭", "Diabolique", 0, "fr"]
+        [1955, "디아볼릭", "Diabolique", 0, "fr"],
+        [1991, "양들의 침묵", "The Silence of the Lambs", 0, "en"],
+        [1995, "세븐", "Se7en", 0, "en"],
+        [2003, "올드보이", "Oldboy", 0, "ko"],
+        [2022, "헤어질 결심", "Decision to Leave", 0, "ko"],
+        [2014, "나를 찾아줘", "Gone Girl", 0, "en"],
+        [2010, "셔터 아일랜드", "Shutter Island", 0, "en"],
+        [2014, "나이트크롤러", "Nightcrawler", 0, "en"],
+        [2015, "시카리오: 암살자의 도시", "Sicario", 0, "en"],
+        [2010, "그을린 사랑", "Incendies", 0, "fr"]
       ]
     },
     {
@@ -30347,12 +30369,12 @@ function film(id) { return FILM_BY_ID[id]; }
     { id: "exp_thriller", title: "숨 막히는 심리 스릴러 · 미스터리", minMeta: 65, opts: { genre: "53,9648", sort: "vote_average.desc", minVotes: 1200, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_sf", title: "상상력을 자극하는 SF 걸작", minMeta: 65, opts: { genre: "878", sort: "vote_average.desc", minVotes: 1500, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_noir", title: "긴장감 넘치는 범죄 · 누아르", minMeta: 65, opts: { genre: "80", sort: "vote_average.desc", minVotes: 1400, minAvg: 7.5, withoutGenres: "10770" }, maxPage: 2 },
-    { id: "exp_horror", title: "심야에 만나는 호러 · 오컬트", minMeta: 60, opts: { genre: "27", sort: "vote_average.desc", minVotes: 900, minAvg: 7.0, withoutGenres: "10770" }, maxPage: 2 },
+    { id: "exp_horror", title: "심야에 만나는 호러 · 오컬트", minMeta: 65, opts: { genre: "27", sort: "vote_average.desc", minVotes: 900, minAvg: 7.2, minRuntime: 75, withoutGenres: "10770,99" }, maxPage: 2 },
     { id: "exp_7080", title: "1970~80년대 시대의 걸작들", minMeta: 68, opts: { from: "1970-01-01", to: "1989-12-31", sort: "vote_average.desc", minVotes: 1000, minAvg: 7.6, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_90s", title: "1990년대 세계 영화 황금기", minMeta: 65, opts: { from: "1990-01-01", to: "1999-12-31", sort: "vote_average.desc", minVotes: 1400, minAvg: 7.6, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_ko2010", title: "2010년대 한국영화 수작선", minMeta: 60, opts: { lang: "ko", from: "2010-01-01", to: "2019-12-31", sort: "vote_average.desc", minVotes: 200, minAvg: 7.2, withoutGenres: "10770" }, maxPage: 3 },
     { id: "exp_2020s", title: "2020년대 평단 극찬 화제작", minMeta: 68, strictMeta: true, opts: { from: "2020-01-01", to: "2026-12-31", sort: "vote_average.desc", minVotes: 600, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 3 },
-    { id: "exp_uk", title: "영국 시네마 · 클래식과 모던", minMeta: 65, opts: { lang: "en", sort: "vote_average.desc", minVotes: 1000, minAvg: 7.5, genre: "18,36", withoutGenres: "10770,16" }, maxPage: 3 },
+    { id: "exp_uk", title: "영국 시네마 · 클래식과 모던", minMeta: 65, opts: { originCountry: "GB", sort: "vote_average.desc", minVotes: 700, minAvg: 7.4, minRuntime: 75, withoutGenres: "10770,99,16" }, maxPage: 3 },
     { id: "exp_spanish", title: "스페인 · 라틴 아메리카 시네마 명작", minMeta: 65, opts: { lang: "es", sort: "vote_average.desc", minVotes: 450, minAvg: 7.4, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_german", title: "독일 · 오스트리아 시네마 명작선", minMeta: 65, opts: { lang: "de", sort: "vote_average.desc", minVotes: 250, minAvg: 7.3, withoutGenres: "10770" }, maxPage: 2 },
     { id: "exp_romance", title: "여운이 오래 남는 로맨스 · 멜로", minMeta: 65, opts: { genre: "10749", sort: "vote_average.desc", minVotes: 1000, minAvg: 7.4, withoutGenres: "10770,16" }, maxPage: 3 },
@@ -30478,8 +30500,8 @@ function film(id) { return FILM_BY_ID[id]; }
     {"id": "w_ko_crime", "title": "한국 범죄 · 스릴러 명작", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "80|53", "minVotes": 120, "minAvg": 7.0}},
     {"id": "w_ko_rom", "title": "한국 로맨스 · 멜로 수작", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "10749", "minVotes": 80, "minAvg": 7.0}},
     {"id": "w_ko_drama", "title": "한국 드라마 · 휴먼 걸작", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "18", "minVotes": 150, "minAvg": 7.2}},
-    {"id": "w_ko_com", "title": "한국 코미디 · 블랙코미디", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "35", "minVotes": 100, "minAvg": 6.9}},
-    {"id": "w_ko_hor", "title": "한국 공포 · 오컬트 스릴러", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "27", "minVotes": 90, "minAvg": 6.7}},
+    {"id": "w_ko_com", "title": "한국 코미디 · 블랙코미디", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "35", "minVotes": 100, "minAvg": 7.1}},
+    {"id": "w_ko_hor", "title": "한국 공포 · 오컬트 스릴러", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "27", "minVotes": 90, "minAvg": 7.0}},
     {"id": "w_ko_act", "title": "한국 액션 · 누아르 수작", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "28", "minVotes": 140, "minAvg": 7.0}},
     {"id": "w_ko_2020s", "title": "2020년대 한국영화 화제작", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "from": "2020-01-01", "minVotes": 80, "minAvg": 7.0}},
     {"id": "w_ko_hist", "title": "한국 시대극 · 역사 영화", "minMeta": 62, "maxPage": 2, "opts": {"sort": "vote_average.desc", "minRuntime": 75, "withoutGenres": "10770,99", "lang": "ko", "genre": "36|10752", "minVotes": 80, "minAvg": 7.0}},
@@ -30516,15 +30538,15 @@ function film(id) { return FILM_BY_ID[id]; }
     {"id": "x_short_com", "title": "100분 이내 가볍게 웃는 코미디", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "35", "maxRuntime": 100, "minRuntime": 75, "minVotes": 700, "minAvg": 7.1, "withoutGenres": "10770,99,16"}},
     {"id": "x_short_thril", "title": "100분 이내 숨 막히는 스릴러", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "53", "maxRuntime": 100, "minRuntime": 75, "minVotes": 600, "minAvg": 7.1, "withoutGenres": "10770,99,16"}},
     {"id": "x_short_rom", "title": "100분 이내 여운 남는 로맨스", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "10749", "maxRuntime": 100, "minRuntime": 75, "minVotes": 450, "minAvg": 7.2, "withoutGenres": "10770,99,16"}},
-    {"id": "x_short_hor", "title": "95분 이내 짧고 강렬한 공포 영화", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "27", "maxRuntime": 95, "minRuntime": 75, "minVotes": 500, "minAvg": 6.8, "withoutGenres": "10770,99,16"}},
+    {"id": "x_short_hor", "title": "95분 이내 짧고 강렬한 공포 영화", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "27", "maxRuntime": 95, "minRuntime": 75, "minVotes": 500, "minAvg": 7.0, "withoutGenres": "10770,99,16"}},
     {"id": "x_short_drama", "title": "95분 이내 압축된 밀도의 드라마", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "18", "maxRuntime": 95, "minRuntime": 75, "minVotes": 600, "minAvg": 7.4, "withoutGenres": "10770,99,16"}},
     {"id": "x_long_epic", "title": "150분 이상 묵직한 대서사시", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "18", "minRuntime": 150, "minVotes": 900, "minAvg": 7.6, "withoutGenres": "10770,99,16"}},
     {"id": "x_long_sf", "title": "145분 이상 광활한 SF · 판타지 대작", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "878|14", "minRuntime": 145, "minVotes": 1000, "minAvg": 7.4, "withoutGenres": "10770,99,16"}},
     {"id": "x_long_crime", "title": "145분 이상 대하 범죄 · 누아르", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "80", "minRuntime": 145, "minVotes": 800, "minAvg": 7.5, "withoutGenres": "10770,99,16"}},
     {"id": "x_crime_com", "title": "범죄 × 코미디 · 케이퍼와 블랙유머", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "80,35", "minRuntime": 80, "minVotes": 650, "minAvg": 7.2, "withoutGenres": "10770,99,16"}},
-    {"id": "x_sf_hor", "title": "우주와 심연 · SF 호러 걸작", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "878,27", "minRuntime": 80, "minVotes": 500, "minAvg": 6.9, "withoutGenres": "10770,99,16"}},
+    {"id": "x_sf_hor", "title": "우주와 심연 · SF 호러 걸작", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "878,27", "minRuntime": 80, "minVotes": 500, "minAvg": 7.1, "withoutGenres": "10770,99,16"}},
     {"id": "x_sf_rom", "title": "SF × 로맨스 · 시간을 건너는 사랑", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "878,10749", "minRuntime": 80, "minVotes": 450, "minAvg": 7.2, "withoutGenres": "10770,99"}},
-    {"id": "x_myst_hor", "title": "미스터리 × 호러 · 서늘한 수수께끼", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "9648,27", "minRuntime": 80, "minVotes": 600, "minAvg": 6.9, "withoutGenres": "10770,99,16"}},
+    {"id": "x_myst_hor", "title": "미스터리 × 호러 · 서늘한 수수께끼", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "9648,27", "minRuntime": 80, "minVotes": 600, "minAvg": 7.1, "withoutGenres": "10770,99,16"}},
     {"id": "x_rom_com", "title": "로맨틱 코미디 · 기분 좋은 설렘", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "10749,35", "minRuntime": 80, "minVotes": 900, "minAvg": 7.2, "withoutGenres": "10770,99,16"}},
     {"id": "x_music_drama", "title": "음악이 흐르는 드라마 · 뮤지컬", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "10402,18", "minRuntime": 80, "minVotes": 500, "minAvg": 7.3, "withoutGenres": "10770,99"}},
     {"id": "x_war_hist", "title": "역사의 한복판 · 전쟁 실화 대작", "minMeta": 63, "maxPage": 2, "opts": {"sort": "vote_average.desc", "genre": "10752,36", "minRuntime": 85, "minVotes": 600, "minAvg": 7.4, "withoutGenres": "10770,99,16"}},
@@ -30542,20 +30564,20 @@ function film(id) { return FILM_BY_ID[id]; }
 
   var HOME_TREND_DECKS = [
     { id: "tr_now",        title: "지금 한국 극장 상영작 · 기대작",    tag: "현재 상영", kind: "nowPlaying" },
-    { id: "tr_trending",   title: "지금 인기 있는 영화",                tag: "트렌드",    opts: { sort: "popularity.desc", minVotes: 150, minRuntime: 70, withoutGenres: "10770,99" }, maxPage: 3 },
-    { id: "tr_most",       title: "가장 평가가 많이 된 영화",            tag: "인기 명작", opts: { sort: "vote_count.desc", minVotes: 300, minRuntime: 70, withoutGenres: "10770,99" }, maxPage: 3 },
-    { id: "tr_ko",         title: "한국영화 추천",                      tag: "한국영화",  opts: { lang: "ko", sort: "vote_count.desc", minVotes: 80, minRuntime: 70, withoutGenres: "10770,99" }, maxPage: 3 },
+    { id: "tr_trending",   title: "지금 인기 있는 호평작",              tag: "트렌드",    minMeta: 60, opts: { sort: "popularity.desc", minVotes: 250, minAvg: 6.9, minRuntime: 75, withoutGenres: "10770,99" }, maxPage: 3 },
+    { id: "tr_most",       title: "가장 평가가 많이 된 명작",            tag: "인기 명작", minMeta: 62, opts: { sort: "vote_count.desc", minVotes: 500, minAvg: 7.3, minRuntime: 75, withoutGenres: "10770,99" }, maxPage: 3 },
+    { id: "tr_ko",         title: "한국영화 추천 명작",                  tag: "한국영화",  minMeta: 60, opts: { lang: "ko", sort: "vote_count.desc", minVotes: 150, minAvg: 7.0, minRuntime: 75, withoutGenres: "10770,99" }, maxPage: 3 },
     { id: "tr_hidden",     title: "숨은 보석 같은 고평점 명작",          tag: "숨은 명작", minMeta: 65, strictMeta: true, opts: { sort: "vote_average.desc", minVotes: 400, maxVotes: 3200, minAvg: 7.5, minRuntime: 80, withoutGenres: "10770,16,99,10402" }, maxPage: 4 },
     { id: "tr_classic",    title: "시간이 흘러도 빛나는 클래식 걸작",    tag: "클래식",    minMeta: 65, opts: { to: "1979-12-31", sort: "vote_average.desc", minVotes: 600, minAvg: 7.6, minRuntime: 75, withoutGenres: "10770,99,10402" }, maxPage: 3 },
     { id: "tr_recent_gem", title: "최근 5년, 놓치기 아까운 수작",        tag: "최근 수작", minMeta: 65, strictMeta: true, opts: { from: "2021-01-01", sort: "vote_average.desc", minVotes: 350, maxVotes: 3500, minAvg: 7.4, minRuntime: 80, withoutGenres: "10770,16,99,10402" }, maxPage: 3 },
     { id: "tr_90min",      title: "100분 이내, 부담 없는 고평점 영화",   tag: "짧은 명작", minMeta: 62, opts: { sort: "vote_average.desc", minVotes: 700, minAvg: 7.4, minRuntime: 75, maxRuntime: 100, withoutGenres: "10770,99,16,10402" }, maxPage: 3 },
     { id: "tr_epic",       title: "150분 이상, 압도적 스케일의 대작",    tag: "대서사시",  minMeta: 65, opts: { sort: "vote_average.desc", minVotes: 900, minAvg: 7.6, minRuntime: 150, withoutGenres: "10770,99,16,10402" }, maxPage: 2 },
-    { id: "tr_world",      title: "할리우드 너머, 세계 영화 고평점 추천",tag: "세계 영화", minMeta: 65, opts: { sort: "vote_average.desc", minVotes: 400, minAvg: 7.6, minRuntime: 80, withoutGenres: "10770,99,16,10402" }, maxPage: 4 }
+    { id: "tr_world",      title: "할리우드 너머, 세계 영화 고평점 추천",tag: "세계 영화", minMeta: 65, opts: { nonEn: true, sort: "vote_average.desc", minVotes: 400, minAvg: 7.6, minRuntime: 80, withoutGenres: "10770,99,16,10402" }, maxPage: 4 }
   ];
 
-  var HOME_CUR_LS_KEY = "wr_home_cur_cache_v2";
+  var HOME_CUR_LS_KEY = "wr_home_cur_cache_v3";
   var HOME_ROT_LS_KEY = "wr_home_rot_v1";
-  try { localStorage.removeItem("wr_home_cur_cache_v1"); } catch (e) {}
+  try { localStorage.removeItem("wr_home_cur_cache_v1"); localStorage.removeItem("wr_home_cur_cache_v2"); } catch (e) {}
   var mHomeCurStore = (function () {
     try {
       var raw = JSON.parse(localStorage.getItem(HOME_CUR_LS_KEY) || "{}");
@@ -30775,7 +30797,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var colHits = 0;
       pending.forEach(function (item) {
         var srvKey = item.ko + "|" + item.yr;
-        var srv = !item.wantLang && colMap && (colMap[srvKey] || colMap[item.ko + "|" + (item.yr + 1)] || colMap[item.ko + "|" + (item.yr - 1)]);
+        var srv = !item.fixedTid && !item.wantLang && colMap && (colMap[srvKey] || colMap[item.ko + "|" + (item.yr + 1)] || colMap[item.ko + "|" + (item.yr - 1)]);
         if (srv && srv[0] && srv[1]) {
           var sVote = quickVoteOf(srv[0]);
           results[item.idx] = {
@@ -30830,9 +30852,10 @@ function film(id) { return FILM_BY_ID[id]; }
         }
         var wantKo = normC(item.ko);
         var wantEn = normC(item.en);
+        var isMultiWordEn = String(item.en || "").trim().indexOf(" ") >= 0;
         function scoreList(list) {
           if (!Array.isArray(list) || !list.length) return null;
-          var best = null, bestSc = -1;
+          var best = null, bestSc = -1, bestExact = false;
           list.forEach(function (m) {
             if (!m || !m.id || !m.poster_path) return;
             var my = parseInt(String(m.release_date || "").slice(0, 4), 10) || 0;
@@ -30841,27 +30864,39 @@ function film(id) { return FILM_BY_ID[id]; }
             var mt = normC(m.title), mo = normC(m.original_title);
             var exactKo = !!(wantKo && (mt === wantKo || mo === wantKo));
             var exactEn = !!(wantEn && (mo === wantEn || mt === wantEn));
-            var partialKo = !exactKo && wantKo.length >= 2 && (mt.indexOf(wantKo) >= 0 || mo.indexOf(wantKo) >= 0);
-            var partialEn = !exactEn && wantEn.length >= 4 && (mo.indexOf(wantEn) >= 0 || mt.indexOf(wantEn) >= 0);
+            var partialKo = !exactKo && wantKo.length >= 3 && (mt.indexOf(wantKo) >= 0 || mo.indexOf(wantKo) >= 0);
+            // 단일 영단어("Passion"→"Passioni" 등) 부분일치 오매칭 원천 차단!
+            var partialEn = !exactEn && isMultiWordEn && wantEn.length >= 7 && (mo.indexOf(wantEn) >= 0 || mt.indexOf(wantEn) >= 0);
             if (!exactKo && !exactEn && !partialKo && !partialEn) return;
 
+            var vc = Number(m.vote_count || 0);
+            var va = Number(m.vote_average || 0);
             var sc = (yd === 0 ? 95 : yd === 1 ? 65 : 35);
-            if (exactKo) sc += 125;
-            else if (exactEn) sc += 105;
-            else if (partialKo) sc += 30;
-            else if (partialEn) sc += 18;
+            if (exactKo) sc += 130;
+            else if (exactEn) sc += 115;
+            else if (partialKo) sc += 25;
+            else if (partialEn) sc += 16;
 
             if (item.wantLang) {
               if (langMatches(m.original_language, item.wantLang)) sc += 145;
-              else sc -= 260;
+              else sc -= 280;
             }
             if (!item.isDoc && Array.isArray(m.genre_ids) && m.genre_ids.indexOf(99) >= 0) {
-              sc -= 90;
+              sc -= 110;
             }
-            sc += Math.min(28, Math.log((m.vote_count || 0) + 1) * 4);
-            if (sc > bestSc) { bestSc = sc; best = m; }
+            if (Array.isArray(m.genre_ids) && m.genre_ids.indexOf(10770) >= 0) {
+              sc -= 100;
+            }
+            // 무명 1~5표 작품 · 저평점(4.8 미만) 동명이작 강하게 감점!
+            if (vc < 5 && item.yr >= 1970) sc -= 115;
+            else if (vc < 15 && item.yr >= 1985) sc -= 55;
+            if (va > 0 && va < 4.8 && vc >= 2) sc -= 80;
+            sc += Math.min(44, Math.log(vc + 1) * 6.5);
+            if (sc > bestSc) { bestSc = sc; best = m; bestExact = (exactKo || exactEn); }
           });
-          return (best && bestSc >= 115) ? best : null;
+          if (!best || bestSc < 125) return null;
+          best._matchExact = bestExact;
+          return best;
         }
         function searchQ(q, useYear) {
           if (!q) return Promise.resolve([]);
@@ -30881,17 +30916,20 @@ function film(id) { return FILM_BY_ID[id]; }
           });
           return out;
         }
-        // 1차: 가장 적중률 높은 단일 쿼리 1회만 호출 (호출량 절반 절감 -> 즉시 응답)
+        // 1차: 연도 지정 단일 쿼리 — 단, 정확한 제목 일치 + 충분한 투표수(25+)가 확인된 경우에만 즉시 확정!
         var primaryQ = (item.wantLang === "ko" || !item.en) ? item.ko : item.en;
         var altQ = (primaryQ === item.ko) ? item.en : item.ko;
         return searchQ(primaryQ, true).then(function (res1) {
           var hit1 = scoreList(res1);
-          if (hit1) return hit1;
-          // 2차: 연도 오차(±1~2년) 또는 다른 언어 제목 보완 검색
+          var minConfVotes = item.yr < 1970 ? 8 : 25;
+          if (hit1 && hit1._matchExact && (hit1.vote_count || 0) >= minConfVotes && (!(hit1.vote_average > 0) || hit1.vote_average >= 5.2)) {
+            return hit1;
+          }
+          // 2차: 영화제 개봉연도/극장 개봉연도 1년 차이(±1~2년) 및 다른 언어 제목까지 모두 합쳐 정밀 비교!
           var calls2 = [searchQ(primaryQ, false)];
           if (altQ && altQ !== primaryQ) calls2.push(searchQ(altQ, false));
           return Promise.all(calls2).then(function (res2) {
-            return scoreList(mergeArrays(res2));
+            return scoreList(mergeArrays([res1].concat(res2)));
           });
         }).catch(function () { return null; });
       }
@@ -30931,8 +30969,8 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   }
 
-  var HOME_MC_LS_KEY = "wr_mc_cache_v2";
-  try { localStorage.removeItem("wr_mc_cache_v1"); } catch (e) {}
+  var HOME_MC_LS_KEY = "wr_mc_cache_v3";
+  try { localStorage.removeItem("wr_mc_cache_v1"); localStorage.removeItem("wr_mc_cache_v2"); } catch (e) {}
   var mHomeMcStore = (function () {
     try {
       var raw = JSON.parse(localStorage.getItem(HOME_MC_LS_KEY) || "{}");
@@ -30968,11 +31006,24 @@ function film(id) { return FILM_BY_ID[id]; }
       });
     });
 
+    function getCritCombined(tid) {
+      var st = mHomeMcStore[String(tid)] || null;
+      var cr = (APP.crit && APP.crit["t" + tid]) || null;
+      if (!st && !cr) return null;
+      return {
+        meta: (st && st.meta != null) ? st.meta : (cr && cr.meta != null ? cr.meta : null),
+        rt:   (st && st.rt   != null) ? st.rt   : (cr && cr.rt   != null ? cr.rt   : null),
+        imdb: (st && st.imdb != null) ? st.imdb : (cr && cr.imdb != null ? cr.imdb : null)
+      };
+    }
+
     function applyFilter() {
       var verifiedMeta = [];
       var fallbackHigh = [];
       clean.forEach(function (m) {
-        var st = mHomeMcStore[String(m.id)];
+        var st = getCritCombined(m.id);
+        // 로튼토마토 55% 미만(예: RT 13% 혹평작) 무조건 제외!
+        if (st && st.rt != null && st.rt < 55) return;
         if (st && st.meta != null) {
           if (st.meta >= cutoff) verifiedMeta.push(m);
           return;
@@ -31028,15 +31079,16 @@ function film(id) { return FILM_BY_ID[id]; }
     var cutoff = Math.max(60, Number(minMeta) || 60);
     return (list || []).filter(function (m) {
       if (!m || !m.id || !m.poster_path) return false;
-      var st = mHomeMcStore[String(m.id)];
-      if (st) {
-        if (st.meta != null) return st.meta >= cutoff;
-        if (strictMeta) return st.imdb != null && st.imdb >= 7.2;
-        if (st.imdb != null && st.imdb < 6.9) return false;
-      } else if (strictMeta) {
-        return false;
-      }
-      return true;
+      var st = mHomeMcStore[String(m.id)] || null;
+      var cr = (APP.crit && APP.crit["t" + m.id]) || null;
+      var meta = (st && st.meta != null) ? st.meta : (cr && cr.meta != null ? cr.meta : null);
+      var rt   = (st && st.rt   != null) ? st.rt   : (cr && cr.rt   != null ? cr.rt   : null);
+      var imdb = (st && st.imdb != null) ? st.imdb : (cr && cr.imdb != null ? cr.imdb : null);
+      if (rt != null && rt < 55) return false;
+      if (meta != null) return meta >= cutoff;
+      if (imdb != null) return imdb >= (strictMeta ? 7.2 : 6.9);
+      if (strictMeta) return false;
+      return (m.vote_average || 0) >= 6.9;
     });
   }
 
@@ -31316,10 +31368,10 @@ function film(id) { return FILM_BY_ID[id]; }
     if (needPopular && !mHomeLoading && typeof APP.popular === "function") {
       mHomeLoading = true;
       Promise.all([
-        (mMostRatedCache && mMostRatedCache.length) ? Promise.resolve(mMostRatedCache) : APP.popular(1, { sort: "vote_count.desc", minVotes: 300 }).catch(function () { return null; }),
-        (mTrendingCache && mTrendingCache.length) ? Promise.resolve(mTrendingCache) : APP.popular(1, { sort: "popularity.desc", minVotes: 150 }).catch(function () { return null; }),
-        (mKoCache && mKoCache.length) ? Promise.resolve(mKoCache) : APP.popular(1, { lang: "ko", minVotes: 80 }).catch(function () { return null; }),
-        (mTopRatedCache && mTopRatedCache.length) ? Promise.resolve(mTopRatedCache) : APP.popular(1, { sort: "vote_average.desc", minVotes: 1500 }).catch(function () { return null; })
+        (mMostRatedCache && mMostRatedCache.length) ? Promise.resolve(mMostRatedCache) : APP.popular(1, { sort: "vote_count.desc", minVotes: 500, minAvg: 7.3, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
+        (mTrendingCache && mTrendingCache.length) ? Promise.resolve(mTrendingCache) : APP.popular(1, { sort: "popularity.desc", minVotes: 250, minAvg: 6.9, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
+        (mKoCache && mKoCache.length) ? Promise.resolve(mKoCache) : APP.popular(1, { lang: "ko", minVotes: 150, minAvg: 7.0, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; }),
+        (mTopRatedCache && mTopRatedCache.length) ? Promise.resolve(mTopRatedCache) : APP.popular(1, { sort: "vote_average.desc", minVotes: 1500, minAvg: 7.5, minRuntime: 75, withoutGenres: "10770,99" }).catch(function () { return null; })
       ]).then(function (res) {
         if (res[0] && res[0].length) mMostRatedCache = res[0];
         if (res[1] && res[1].length) mTrendingCache = res[1];
@@ -31591,7 +31643,8 @@ function film(id) { return FILM_BY_ID[id]; }
       else trList = mHomeSlotCache[trDeck.id + ":" + trPg];
 
       if (trList && trList.length) {
-        var trItems = dedupeItems(trList.map(function (m) { return fromTmdb(m); }), 8);
+        var trFiltered = (trDeck.id === "tr_now") ? trList : applyCachedMcQuick(trList, trDeck.minMeta || 60, !!trDeck.strictMeta);
+        var trItems = dedupeItems((trFiltered.length >= 6 ? trFiltered : trList).map(function (m) { return fromTmdb(m); }), 8);
         sections.push({
           id: trDeck.id, title: trDeck.title,
           tag: trDeck.tag, tagCls: "",
