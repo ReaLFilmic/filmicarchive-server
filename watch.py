@@ -3690,9 +3690,13 @@ def _a_move(room, m, b):
     if not _allow(m, "move", 8, 12):
         return jsonify({"ok": True, "skipped": True})
     if m.seat < 0:
-        m.x = _num(b.get("x"), -22, 22, m.x)
-        m.z = _num(b.get("z"), -24, 54, m.z)
-        m.zone = "lounge" if m.z > 28.8 else "theater"
+        if room.theme == "dreamcore":
+            m.x = _num(b.get("x"), -120, 120, m.x)
+            m.z = _num(b.get("z"), -120, 120, m.z)
+        else:
+            m.x = _num(b.get("x"), -22, 22, m.x)
+            m.z = _num(b.get("z"), -24, 54, m.z)
+        m.zone = "lounge" if (m.z > 28.8 and abs(m.x) <= 22) else "theater"
     m.ry = _num(b.get("ry"), -7, 7, m.ry)
     m.hp = _num(b.get("hp"), -1.5, 1.5, m.hp)
     _broadcast(room, "move", {"uid": m.uid, "x": round(m.x, 2), "z": round(m.z, 2),

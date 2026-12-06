@@ -90,8 +90,7 @@ _IMG_EXEMPT_PREFIXES = (
     "/api/posts/images/",
 )
 _STATIC_EXEMPT_PREFIXES = (
-    "/watchroom/textures/",
-    "/watchroom/vendor/",
+    "/watchroom/",
     "/favicon",
     "/og-v2.png",
     "/apple-touch-icon.png",
@@ -195,8 +194,11 @@ def _anti_crawl_guard():
         ok = _check_rate_limit(ip, "mood", 25, 60.0)
     elif path.startswith("/api/critics"):
         ok = _check_rate_limit(ip, "crit", 120, 60.0)
+    elif path.startswith("/api/watch/") and path.endswith("/act"):
+        # 3D 상영관 실시간 이동·테마 전환·재생 조작은 watch.py 내부 토큰 버킷과 별도로 넉넉히 허용
+        ok = _check_rate_limit(ip, "watch_act", 900, 60.0)
     elif is_api:
-        ok = _check_rate_limit(ip, "api", 180, 60.0)
+        ok = _check_rate_limit(ip, "api", 260, 60.0)
     elif path in _SPA_PATHS or path == "/shop3d" or path.startswith("/watch/"):
         ok = _check_rate_limit(ip, "page", 80, 60.0)
     else:

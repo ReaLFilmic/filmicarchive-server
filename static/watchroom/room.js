@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=239";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=240";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=160";
 import { Net } from "/watchroom/net.js";
@@ -2172,16 +2172,21 @@ function paintStyleGrid() {
     lb.textContent = t.name;
     b.append(sw, lb);
     b.onclick = async () => {
-      if (!canControl() || key === cur) return;
-      const r = await net.act("settings", { theme: key }, true);
-      if (r.ok) {
-        S.theme = key;
-        theater && theater.setTheme(key);
-        if (!S.media && !S.localSolo) idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
-        paintStyleGrid();
-        toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
-      } else {
-        toast(r.error || "스타일을 바꾸지 못했어요");
+      if (!canControl() || key === cur || S._themeBusy) return;
+      S._themeBusy = true;
+      try {
+        const r = await net.act("settings", { theme: key }, true);
+        if (r.ok) {
+          S.theme = key;
+          theater && theater.setTheme(key);
+          if (!S.media && !S.localSolo) idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
+          paintStyleGrid();
+          toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
+        } else {
+          toast(r.error || "스타일을 바꾸지 못했어요");
+        }
+      } finally {
+        S._themeBusy = false;
       }
     };
     grid.appendChild(b);
@@ -3472,7 +3477,8 @@ net.on("voice", (d) => {
   paintPeople(); paintVoiceUi();
 });
 net.on("jump", (d) => { const a = theater && theater.avatars.get(d.uid); if (a) a.jump(); });
-net.on("join", (m) => { addMember(m); voice.memberJoined(m.uid); paintRoomBar(); paintVoiceUi(); chatLine("", `${m.name} 님이 입장했어요`, true); });
+net.on("join", (m) => {
+  if (S.joined && theater && theater.me && theater.me.seat < 0) { net.act("move", { x: theater.me.x, z: theater.me.z, ry: theater.me.yaw, hp: theater.me.pitch, mv: false }, true); } addMember(m); voice.memberJoined(m.uid); paintRoomBar(); paintVoiceUi(); chatLine("", `${m.name} 님이 입장했어요`, true); });
 net.on("leave", (d) => {
   const m = S.members.get(d.uid);
   S.members.delete(d.uid);
@@ -3847,10 +3853,14 @@ function theaterWire() {
   const wait = setInterval(() => {
     if (!theater) return;
     clearInterval(wait);
-    theater.on("move", (m) => { if (S.joined) net.act("move", m, true); if (theater.zone === "lounge" || (theater.pal && theater.pal.chanel)) paintHint(); });
+    theater.on("move", (m) => {
+      // 혼자 관람 중에는 불필요한 이동 POST를 생략해 서버 부하·속도 제한 소모를 0으로 줄임
+      if (S.joined && S.members.size > 1) net.act("move", m, true);
+      if (theater.zone === "lounge" || (theater.pal && theater.pal.chanel)) paintHint();
+    });
     theater.on("lpclick", () => { if (S.joined && !S.uiLocked) openLpDialog(); });
     theater.on("posterclick", (pf) => { if (S.joined && !S.uiLocked && pf) openPosterDialog(pf); });
-    theater.on("jump", () => { if (S.joined) net.act("jump", {}, true); });
+    theater.on("jump", () => { if (S.joined && S.members.size > 1) net.act("jump", {}, true); });
     // 좌석 클릭 착석 비활성화 (실수 클릭 방지 — E 키 또는 모바일 앉기 버튼으로 착석)
     theater.on("tapblank", () => {
       if (!S.joined || S.uiLocked) return;
