@@ -18,7 +18,7 @@ export const SCREEN_169    = { w: 30.4, h: 17.1, x: 0, y: 10.8, z: -24.2, cssW: 
 export const SCREEN_CHANEL = { w: 28.4, h: 16.0, x: 0, y: 15.0, z: -24.2, cssW: 1280, cssH: 720 };
 export const SCREEN_OPERA  = { w: 22.8, h: 12.82, x: 0, y: 16.85, z: -23.4, cssW: 1280, cssH: 720 };
 export const SCREEN_IMAX   = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 1280, cssH: 895 }; // 1.43:1
-export const SCREEN_SPHERE = { w: 56.0, h: 38.0, x: 0, y: 20.0, z: -7.2, tilt: 0.49, cssW: 1280, cssH: 868 }; // 천장까지 올라가는 돔 채움 초대형 스크린
+export const SCREEN_SPHERE = { w: 72.0, h: 40.5, x: 0, y: 19.6, z: -9.8, tilt: 0.36, cssW: 1280, cssH: 720 }; // 돔 내부 전체를 채우는 초대형 16:9 파노라마 스크린 (모서리 잘림 0%)
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -2696,6 +2696,7 @@ export class Theater {
     this.hole.scale.set(w, h, 1);
     this.hole.position.set(x, y, z + 0.03);
     this.hole.rotation.set(tilt, 0, 0);
+    this.hole.renderOrder = isSphere ? -5 : 0;
 
     if (this.vscreenMatte) {
       this.vscreenMatte.position.set(x, y, z + 0.036);
@@ -3775,6 +3776,7 @@ export class Theater {
       metalness: 0.05,
       envMapIntensity: 0.22,
       side: THREE.BackSide,
+      depthWrite: false,
     });
     const matteWallMat = new THREE.MeshStandardMaterial({
       color: 0x13161d,
@@ -3789,6 +3791,7 @@ export class Theater {
     rawOuter.dispose();
     const outerDome = new THREE.Mesh(outerDomeGeo, matteMaskMat);
     outerDome.position.set(DOME_CX, DOME_CY, DOME_CZ);
+    outerDome.renderOrder = -20;
     g.add(outerDome);
 
     // 2) 실제 3D 구형 구조 립 (9개 동심 위도 링 + 16개 경도 아치 립 + 천장 원형 오큘러스) — 구 모양 입체감을 단번에 인지!
@@ -3797,8 +3800,9 @@ export class Theater {
       roughness: 0.62,
       metalness: 0.42,
       envMapIntensity: 0.65,
+      depthWrite: false,
     });
-    const oculusRimMat = new THREE.MeshBasicMaterial({ color: 0x7b8ea8 });
+    const oculusRimMat = new THREE.MeshBasicMaterial({ color: 0x7b8ea8, depthWrite: false });
     this.glowMats.push({ m: oculusRimMat, base: new THREE.Color(0x7b8ea8), low: 0.0, kind: "sconce" });
 
     // 구면 위의 점 (theta: 천장 0 ~ 적도 pi/2, phi: 방위각)
@@ -3815,6 +3819,7 @@ export class Theater {
           const curve = new THREE.CatmullRomCurve3(seg);
           const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, seg.length * 2), radius, 6, false), mat);
           tube.position.set(DOME_CX, DOME_CY, DOME_CZ);
+          tube.renderOrder = -15;
           g.add(tube);
         }
         seg = [];
@@ -3894,6 +3899,7 @@ export class Theater {
       new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, toneMapped: false, fog: false }),
     );
     this.sphereScreen.position.set(DOME_CX, DOME_CY, DOME_CZ);
+    this.sphereScreen.renderOrder = -5;
     this.sphereScreen.visible = false;
     g.add(this.sphereScreen);
 
@@ -4965,12 +4971,16 @@ export class Theater {
     this._fitVideoState = stateKey;
 
     if (isSphere) {
+      const prevCurved = !!(this.sphereScreen && this.sphereScreen.visible);
       m.visible = false;
       if (this.vscreenMatte) this.vscreenMatte.visible = false;
       if (this.sphereScreen) this.sphereScreen.visible = ok;
-      // 로컬/스트리밍(ok)은 곡면 돔 전체 채움, 유튜브·발표·대기는 초대형 54m×30.4m 평면 스크린으로 가림 없이 출력
+      // 로컬/스트리밍(ok)은 185° 곡면 돔 전체 채움, 유튜브·발표·대기는 초대형 72m×40.5m 무잘림 평면 스크린으로 출력
       this.hole.visible = !ok;
       this.cssObj.visible = !ok;
+      if (prevCurved !== ok && this.me && this.me.seat >= 0 && this.zone !== "lounge") {
+        this.focusScreen(true);
+      }
       const hasSub = !!(this._subState && this._subState.lines && this._subState.lines.length);
       const wantH = ok ? 500 : Math.max(360, Math.round(2048 * ((this.screen.h * 0.30) / (this.screen.w * 0.72))));
       if (this.subCanvas && this.subCanvas.height !== wantH) this._rebuildSubTexture(wantH);
@@ -5191,10 +5201,31 @@ export class Theater {
     if (this.zone === "lounge") return;
     const eye = this.me.seat >= 0 ? SEATS[this.me.seat].y + EYE_SEAT : groundY(this.me.z, this.me.x) + EYE_STAND;
     if (this.pal && this.pal.sphere) {
-      const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = (this.screen.y - 1.2) - eye;
+      const curvedActive = !!(this.sphereScreen && this.sphereScreen.visible);
+      if (curvedActive) {
+        const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = (this.screen.y - 1.2) - eye;
+        const yaw = Math.atan2(-dx, -dz);
+        const pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.25, 0.72);
+        this.focusAnim = { yaw, pitch, fov: 84, t: 0, dur: soft ? 0.9 : 0.6, y0: this.me.yaw, p0: this.me.pitch, f0: this.camera.fov };
+        return;
+      }
+      const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = this.screen.y - eye;
       const yaw = Math.atan2(-dx, -dz);
-      const pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.25, 0.72);
-      this.focusAnim = { yaw, pitch, fov: 84, t: 0, dur: soft ? 0.9 : 0.6, y0: this.me.yaw, p0: this.me.pitch, f0: this.camera.fov };
+      const horiz = Math.max(4, Math.hypot(dx, dz));
+      const pitch = clamp(Math.atan2(dy, horiz), -0.25, 0.72);
+      const dist = Math.max(6, Math.hypot(dx, dy, dz));
+      const tilt = this.screen.tilt || 0;
+      const topY = this.screen.y + (this.screen.h / 2) * Math.cos(tilt);
+      const topZ = this.screen.z + (this.screen.h / 2) * Math.sin(tilt);
+      const botY = this.screen.y - (this.screen.h / 2) * Math.cos(tilt);
+      const botZ = this.screen.z - (this.screen.h / 2) * Math.sin(tilt);
+      const angTop = Math.abs(Math.atan2(topY - eye, Math.max(2, this.me.z - topZ)) - pitch);
+      const angBot = Math.abs(Math.atan2(botY - eye, Math.max(2, this.me.z - botZ)) - pitch);
+      const vfovFromH = (2 * Math.max(angTop, angBot) * 180 / Math.PI) / 0.92;
+      const hfov = 2 * Math.atan((this.screen.w / 2) / dist) / 0.93;
+      const vfovFromW = 2 * Math.atan(Math.tan(hfov / 2) / Math.max(0.45, this.camera.aspect)) * 180 / Math.PI;
+      const fov = clamp(Math.max(vfovFromW, vfovFromH), 44, 76);
+      this.focusAnim = { yaw, pitch, fov, t: 0, dur: soft ? 0.9 : 0.6, y0: this.me.yaw, p0: this.me.pitch, f0: this.camera.fov };
       return;
     }
     const dx = this.screen.x - this.me.x, dz = this.screen.z - this.me.z, dy = this.screen.y - eye;
