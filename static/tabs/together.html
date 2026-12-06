@@ -160,11 +160,50 @@
     .code-bar input{width:100%;min-width:0;font-size:14px}
     .code-bar button{height:34px;padding:0 14px;font-size:13px}
     .icon-btn{height:42px;padding:0 12px;font-size:12.5px}
-    .hall-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    /* 모바일 18개 상영관 전용 컴팩트 선택 버튼 & 바텀시트 모달 (세로 과포화 완전 해소!) */
+    .hall-grid{display:none !important}
+    .sec-hint{display:none !important}
+    .mob-hall-pick{display:flex !important}
     .row2{grid-template-columns:1fr;gap:10px}
     .fld-in,.fr-dd-btn{height:42px;font-size:15px}
     .go{height:44px;font-size:14.5px}
   }
+
+  .mob-hall-pick{
+    display:none;align-items:center;justify-content:space-between;gap:12px;width:100%;
+    padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.14);
+    background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+    color:inherit;text-align:left;cursor:pointer;position:relative;overflow:hidden;
+  }
+  .mob-hall-pick::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--hc,#8C2D3B)}
+  .mhp-l{display:flex;flex-direction:column;gap:3px;min-width:0;padding-left:6px}
+  .mhp-top{display:flex;align-items:center;gap:7px}
+  .mhp-name{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mhp-ratio{font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.78)}
+  .mhp-desc{font-size:12px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mhp-cta{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;border-radius:999px;
+    background:#F5F5F7;color:#111113;font-size:12px;font-weight:700}
+  .hp-modal{
+    position:fixed;inset:0;z-index:999;display:none;align-items:flex-end;justify-content:center;
+    background:rgba(0,0,0,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .hp-modal.open{display:flex}
+  .hp-sheet{
+    width:100%;max-width:560px;max-height:82vh;display:flex;flex-direction:column;
+    background:#141417;border:1px solid rgba(255,255,255,.12);border-bottom:none;
+    border-radius:20px 20px 0 0;padding:14px 14px max(16px,env(safe-area-inset-bottom));
+    box-shadow:0 -18px 48px rgba(0,0,0,.65);
+  }
+  .hp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .hp-hd b{font-size:16px;font-weight:800;letter-spacing:-.02em}
+  .hp-close{width:32px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.06);color:#F5F5F7;font-size:15px;cursor:pointer}
+  .hp-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px;flex:none}
+  .hp-cats::-webkit-scrollbar{display:none}
+  .hp-cat{flex:none;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.04);color:rgba(245,245,247,.72);font-size:12px;font-weight:600;cursor:pointer}
+  .hp-cat[aria-selected="true"]{background:#F5F5F7;border-color:#F5F5F7;color:#111113;font-weight:700}
+  .hp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-y:auto;padding-bottom:8px}
 </style>
 </head>
 <body>
@@ -191,7 +230,21 @@
       <span class="sec-lbl">상영관 아키텍처 · 18 HALLS</span>
       <span class="sec-hint">선택한 상영관이 개설 설정에 즉시 반영됩니다</span>
     </div>
+    <button type="button" class="mob-hall-pick" id="mobHallPick" aria-haspopup="dialog">
+      <div class="mhp-l">
+        <div class="mhp-top"><span class="mhp-name" id="mhpName">클래식</span><span class="mhp-ratio" id="mhpRatio">16:9</span></div>
+        <span class="mhp-desc" id="mhpDesc">버건디 벨벳 · 벽등 스탠다드관</span>
+      </div>
+      <span class="mhp-cta">18개 선택 ›</span>
+    </button>
     <div class="hall-grid" id="hallGrid"></div>
+    <div class="hp-modal" id="hpModal" role="dialog" aria-modal="true" aria-label="상영관 선택">
+      <div class="hp-sheet">
+        <div class="hp-hd"><b>상영관 아키텍처 · 18 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
+        <div class="hp-cats" id="hpCats" role="tablist"></div>
+        <div class="hp-grid" id="hpGrid"></div>
+      </div>
+    </div>
   </section>
 
   <div class="cols">
@@ -243,6 +296,7 @@
                 <option value="dragoninn">안녕, 용문객잔 (복화대희원 · 2003)</option>
                 <option value="mallsoft">몰소프트 (1988 석양 아트리움)</option>
                 <option value="twinpeaks">트윈 픽스 · 레드 룸 (블랙 롯지)</option>
+                <option value="poolcore">풀코어 (리미널 실내 수영장)</option>
               <option value="again2016">AGAIN 2016 (흐린 봄 오후 · 거리 중정)</option>
               <option value="wallgirl">벽지 언니 코어 (2000s 롯데리아)</option>
               <option value="ivory">아트하우스 (오크 우드)</option>
@@ -286,6 +340,7 @@ var HALLS=[
   {id:"dragoninn", name:"안녕, 용문객잔", ratio:"16:9", desc:"복화대희원 · 청록 회랑 · 비 오는 2003", color:"#2D7A7E"},
   {id:"mallsoft",  name:"몰소프트", ratio:"16:9", desc:"1988 석양 쇼핑몰 · 분수대 · 야자수 아트리움", color:"#B55B6A"},
   {id:"twinpeaks", name:"트윈 픽스 레드 룸", ratio:"16:9", desc:"4면 진홍 벨벳 커튼 · 쉐브론 바닥 · 블랙 롯지", color:"#8C121D"},
+  {id:"poolcore",  name:"풀코어", ratio:"16:9", desc:"리미널 실내 타일 수영장 · 수직 채광 · 워터슬라이드", color:"#20A8A2"},
   {id:"again2016", name:"AGAIN 2016", ratio:"16:9", desc:"흐린 봄 오후 · 베이지 석재 거리", color:"#B8AE98"},
   {id:"wallgirl", name:"벽지 언니 코어", ratio:"16:9", desc:"4면 가득 2000s 롯데리아 벽지녀", color:"#E0408A"},
   {id:"ivory",   name:"아트하우스", ratio:"16:9", desc:"오크 우드 · 독립극장 무드", color:"#9E7B52"}
@@ -352,22 +407,67 @@ function enhanceFramerSelect(sel){
 }
 ["vis","ctl","theme","max"].forEach(function(id){ enhanceFramerSelect($(id)); });
 
-function paintHalls(){
+var HALL_CATS = [
+  { id: "all",     label: "전체 (18)" },
+  { id: "cinema",  label: "시네마",     ids: ["classic","imax","sphere","chanel","ivory"] },
+  { id: "film",    label: "영화 오마주", ids: ["hk94","starwars","dragoninn","twinpeaks"] },
+  { id: "aesth",   label: "미학 · 시대", ids: ["frutiger","y2k","y2k_future","again2016","wallgirl","mallsoft"] },
+  { id: "liminal", label: "리미널",     ids: ["nostalgia","dreamcore","poolcore"] }
+];
+var curHallCat = "all";
+function renderHallCardHtml(h, cur){
+  return '<button type="button" class="hall-card" data-hall="'+h.id+'" style="--hc:'+h.color+'" aria-pressed="'+(h.id===cur)+'">'+
+    '<div class="hall-top"><span class="hall-name">'+esc(h.name)+'</span><span class="hall-ratio">'+esc(h.ratio)+'</span></div>'+
+    '<div class="hall-desc">'+esc(h.desc)+'</div>'+
+  '</button>';
+}
+function selectHall(id){
+  $("theme").value = id;
+  if(frSyncers.theme) frSyncers.theme();
+  paintHalls();
+}
+function paintModalHalls(){
   var cur = $("theme").value || "classic";
-  $("hallGrid").innerHTML = HALLS.map(function(h){
-    return '<button type="button" class="hall-card" data-hall="'+h.id+'" style="--hc:'+h.color+'" aria-pressed="'+(h.id===cur)+'">'+
-      '<div class="hall-top"><span class="hall-name">'+esc(h.name)+'</span><span class="hall-ratio">'+esc(h.ratio)+'</span></div>'+
-      '<div class="hall-desc">'+esc(h.desc)+'</div>'+
-    '</button>';
+  var catsEl = $("hpCats"), gridEl = $("hpGrid");
+  if(!catsEl || !gridEl) return;
+  catsEl.innerHTML = HALL_CATS.map(function(c){
+    return '<button type="button" class="hp-cat" data-hcat="'+c.id+'" role="tab" aria-selected="'+(c.id===curHallCat)+'">'+esc(c.label)+'</button>';
   }).join("");
-  [].forEach.call(document.querySelectorAll(".hall-card"), function(b){
+  [].forEach.call(catsEl.querySelectorAll(".hp-cat"), function(b){
+    b.onclick = function(){ curHallCat = b.dataset.hcat; paintModalHalls(); };
+  });
+  var catObj = HALL_CATS.filter(function(c){ return c.id === curHallCat; })[0];
+  var list = HALLS.filter(function(h){ return !catObj || !catObj.ids || catObj.ids.indexOf(h.id) >= 0; });
+  gridEl.innerHTML = list.map(function(h){ return renderHallCardHtml(h, cur); }).join("");
+  [].forEach.call(gridEl.querySelectorAll(".hall-card"), function(b){
     b.onclick = function(){
-      $("theme").value = b.dataset.hall;
-      if(frSyncers.theme) frSyncers.theme();
-      paintHalls();
+      selectHall(b.dataset.hall);
+      var m = $("hpModal"); if(m) m.classList.remove("open");
     };
   });
 }
+function paintHalls(){
+  var cur = $("theme").value || "classic";
+  var curObj = HALLS.filter(function(h){ return h.id === cur; })[0] || HALLS[0];
+  var pickBtn = $("mobHallPick");
+  if(pickBtn && curObj){
+    pickBtn.style.setProperty("--hc", curObj.color);
+    if($("mhpName")) $("mhpName").textContent = curObj.name;
+    if($("mhpRatio")) $("mhpRatio").textContent = curObj.ratio;
+    if($("mhpDesc")) $("mhpDesc").textContent = curObj.desc;
+  }
+  $("hallGrid").innerHTML = HALLS.map(function(h){ return renderHallCardHtml(h, cur); }).join("");
+  [].forEach.call($("hallGrid").querySelectorAll(".hall-card"), function(b){
+    b.onclick = function(){ selectHall(b.dataset.hall); };
+  });
+  if($("hpModal") && $("hpModal").classList.contains("open")) paintModalHalls();
+}
+if($("mobHallPick")) $("mobHallPick").onclick = function(){
+  paintModalHalls();
+  if($("hpModal")) $("hpModal").classList.add("open");
+};
+if($("hpClose")) $("hpClose").onclick = function(){ if($("hpModal")) $("hpModal").classList.remove("open"); };
+if($("hpModal")) $("hpModal").onclick = function(e){ if(e.target === $("hpModal")) $("hpModal").classList.remove("open"); };
 $("theme").addEventListener("change", paintHalls);
 paintHalls();
 

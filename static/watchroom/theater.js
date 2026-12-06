@@ -161,6 +161,15 @@ export const THEMES = {
     curtain: 0x6e0c14, stage: 0xffffff, sconce: 0xffd296, light: 0xffe0b2,
     hemiSky: 0xc86064, hemiGround: 0x241410,
   },
+  poolcore: {
+    name: "풀코어 (리미널 실내 수영장)",
+    swatch: "linear-gradient(135deg,#d8ecea,#0f6b70)",
+    poolcore: true,
+    wall: 0xffffff, wallAlt: 0xa8c6c4, carpet: 0xffffff, carpetAcc: 0x22a8a4,
+    seat: 0xc8dedc, hover: 0x38d8d0, accent: 0x28c4be, ceiling: 0x8ea8a6,
+    curtain: 0x1d585c, stage: 0xffffff, sconce: 0xe6ffff, light: 0xd6f6f4,
+    hemiSky: 0xdcf6f5, hemiGround: 0x104448,
+  },
   again2016: {
     name: "AGAIN 2016 (흐린 봄 오후 · 거리 중정)",
     swatch: "linear-gradient(135deg,#d8cfbe,#8e8674)",
@@ -198,6 +207,7 @@ const SEAT_MATERIAL_PROFILES = {
   dragoninn:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.50, sheen: 0.46, sheenRoughness: 0.72, sheenColor: 0x7c262c, normalScale: 1.15, aoIntensity: 0.74, envMapIntensity: 0.44 },
   mallsoft:   { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.0, 1.0], roughness: 0.48, metalness: 0.04, clearcoat: 0.22, clearcoatRoughness: 0.36, sheen: 0.14, sheenRoughness: 0.60, sheenColor: 0xe8a8b8, normalScale: 0.95, aoIntensity: 0.62, envMapIntensity: 0.78 },
   twinpeaks:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.50, sheen: 0.45, sheenRoughness: 0.70, sheenColor: 0x5a181c, normalScale: 1.15, aoIntensity: 0.76, envMapIntensity: 0.42 },
+  poolcore:   { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.0, 1.0], roughness: 0.28, metalness: 0.02, clearcoat: 0.55, clearcoatRoughness: 0.18, sheen: 0.10, sheenRoughness: 0.50, sheenColor: 0xd8f4f2, normalScale: 0.30, aoIntensity: 0.42, envMapIntensity: 1.15 },
   chanel:   { base: "/watchroom/textures/chanel/", prefix: "quilted_oxblood", normalPrefix: "quilted_leather", repeat: [0.92, 0.92], roughness: 0.40, metalness: 0.06, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.24, sheenRoughness: 0.56, sheenColor: 0x8c1f2e, normalScale: 1.72, aoIntensity: 0.88, envMapIntensity: 0.94 },
   imax:     { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.52, metalness: 0.04, clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.00, sheenRoughness: 0.76, sheenColor: 0x3b4860, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.68 },
   sphere:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.48, metalness: 0.05, clearcoat: 0.32, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.74, sheenColor: 0x455a7c, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.72 },
@@ -267,6 +277,13 @@ const LIGHTING_PROFILES = {
     glowOn: 32, glowOff: 172, sideOn: 16, sideOff: 82, ceilOn: 8, ceilOff: 88,
     screenC: 0xffdfc4, screenL: 0xb8242e, screenR: 0xffba78,
     fogColor: 0x0c0305, fogDensity: 0.0076, expOn: 1.02, expOff: 0.90,
+  },
+  poolcore: {
+    ambOn: 0.24, ambOff: 0.012, hemiOn: 0.46, hemiOff: 0.018, keyOn: 0.62, keyOff: 0.04,
+    keyColor: 0xdcf6f4, sconceOn: 0, houseOn: 14, washOn: 0.0,
+    glowOn: 38, glowOff: 172, sideOn: 18, sideOff: 82, ceilOn: 12, ceilOff: 88,
+    screenC: 0xd8f4f2, screenL: 0x38c2bc, screenR: 0x98e6e2,
+    fogColor: 0x0b1f22, fogDensity: 0.0068, expOn: 1.04, expOff: 0.90,
   },
   imax: {
     ambOn: 0.26, ambOff: 0.015, hemiOn: 0.48, hemiOff: 0.022, keyOn: 1.18, keyOff: 0.06,
@@ -370,6 +387,7 @@ const SEAT_LAYOUTS = {
   dragoninn: { label: "4-10-4 복화대희원 대극장",    blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
   mallsoft:  { label: "1988 아트리움 플라자 벤치 (32석)", blocks: [4, 4], rows: 4, cols: 8, pitch: 1.50, aisle: 6.20, rowPitch: 4.80, tier: 0.0, curve: 0.000, z15: 20.5, flatPlaza: true, customSeats: true },
   twinpeaks: { label: "블랙 롯지 클럽 암체어 (24석)",   blocks: [4, 4], rows: 3, cols: 8, pitch: 2.00, aisle: 4.80, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.4, flatPlaza: true, customSeats: true },
+  poolcore:  { label: "리미널 풀사이드 데크 라운저 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.85, aisle: 5.40, rowPitch: 5.20, tier: 0.0, curve: 0.000, z15: 20.4, flatPlaza: true, customSeats: true },
   again2016:{ label: "4-10-4 북카페 아크 라운지", blocks: [4, 10, 4],    pitch: 1.44, aisle: 2.50, rowPitch: 2.15, tier: 0.68, curve: 0.017, z15: 23.6 },
   ivory:    { label: "0-14-4 아트하우스 비대칭",  blocks: [14, 4],       pitch: 1.40, aisle: 2.80, rowPitch: 2.08, tier: 0.66, curve: 0.000, z15: 23.8 },
 };
@@ -755,7 +773,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr242";
+const PBR_TEX_VER = "pbr243";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -1052,6 +1070,30 @@ function buildCinemaEnvMap(renderer, pal) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
     const rt = pmrem.fromScene(envScene, 0.026);
+    pmrem.dispose();
+    return rt;
+  }
+
+  if (pal && pal.poolcore) {
+    // 풀코어 리미널 수영장 HDRI: 좌·우 초고휘도 수직 천창 광선 띠 + 짙은 에메랄드 수면 바운스 (타일·물결 거울 반사!)
+    envScene.background = new THREE.Color(0x0c1b1d);
+    const shaftMat = new THREE.MeshBasicMaterial({ color: 0xf4ffff, side: THREE.DoubleSide });
+    shaftMat.color.multiplyScalar(4.8);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-7.5, -2.5, 2.5, 7.5]) {
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 11.5), shaftMat);
+        sh.position.set(sx * 10.6, 3.2, sz); sh.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+        envScene.add(sh);
+      }
+    }
+    const poolBounce = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x166c70, side: THREE.DoubleSide }));
+    poolBounce.material.color.multiplyScalar(1.35);
+    poolBounce.position.set(0, -6.0, 0); poolBounce.rotation.x = -Math.PI / 2;
+    envScene.add(poolBounce);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const rt = pmrem.fromScene(envScene, 0.016);
     pmrem.dispose();
     return rt;
   }
@@ -1472,16 +1514,17 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const isDI = !!(pal && pal.dragoninn);
   const isMS = !!(pal && pal.mallsoft);
   const isTP = !!(pal && pal.twinpeaks);
+  const isPC = !!(pal && pal.poolcore);
 
   const CH = "/watchroom/textures/chanel/";
-  const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isTP ? (W + "tp_chevron_albedo.webp") : isMS ? (W + "ms_tile_albedo.webp") : isSW ? (W + "sw_floor_albedo.webp") : isDI ? (W + "di_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isN ? (W + "nc_checker_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : (C + "cinema_carpet_albedo.webp"), { repeat: [1, 1], color: true,  aniso }));
-  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isTP ? (W + "tp_chevron_normal.webp") : isMS ? (W + "ms_tile_normal.webp") : isSW ? (W + "sw_floor_normal.webp") : isDI ? (W + "di_floor_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : (C + "cinema_carpet_normal.webp"), { repeat: [1, 1], color: false, aniso }));
-  const carpetRough  = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isTP ? (W + "tp_chevron_rough.webp") : isMS ? (W + "ms_tile_rough.webp") : isSW ? (W + "sw_floor_rough.webp") : isDI ? (W + "di_floor_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : (C + "cinema_carpet_rough.webp"), { repeat: [1, 1], color: false, aniso }));
-  const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isTP ? reg(loadPbrTex(W + "tp_chevron_ao.webp", { repeat: [1, 1], color: false, aniso })) : isMS ? reg(loadPbrTex(W + "ms_tile_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isW ? reg(loadPbrTex(W + "wg_tile_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_pavement_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isYF || isSW || isDI) ? null : reg(loadPbrTex(C + "cinema_carpet_ao.webp", { repeat: [1, 1], color: false, aniso })));
+  const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isPC ? (W + "pc_submerged_albedo.webp") : isTP ? (W + "tp_chevron_albedo.webp") : isMS ? (W + "ms_tile_albedo.webp") : isSW ? (W + "sw_floor_albedo.webp") : isDI ? (W + "di_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isN ? (W + "nc_checker_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : (C + "cinema_carpet_albedo.webp"), { repeat: [1, 1], color: true,  aniso }));
+  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isPC ? (W + "pc_tile_normal.webp") : isTP ? (W + "tp_chevron_normal.webp") : isMS ? (W + "ms_tile_normal.webp") : isSW ? (W + "sw_floor_normal.webp") : isDI ? (W + "di_floor_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : (C + "cinema_carpet_normal.webp"), { repeat: [1, 1], color: false, aniso }));
+  const carpetRough  = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isPC ? (W + "pc_tile_rough.webp") : isTP ? (W + "tp_chevron_rough.webp") : isMS ? (W + "ms_tile_rough.webp") : isSW ? (W + "sw_floor_rough.webp") : isDI ? (W + "di_floor_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : (C + "cinema_carpet_rough.webp"), { repeat: [1, 1], color: false, aniso }));
+  const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isPC ? reg(loadPbrTex(W + "pc_tile_ao.webp", { repeat: [1, 1], color: false, aniso })) : isTP ? reg(loadPbrTex(W + "tp_chevron_ao.webp", { repeat: [1, 1], color: false, aniso })) : isMS ? reg(loadPbrTex(W + "ms_tile_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isW ? reg(loadPbrTex(W + "wg_tile_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_pavement_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isYF || isSW || isDI) ? null : reg(loadPbrTex(C + "cinema_carpet_ao.webp", { repeat: [1, 1], color: false, aniso })));
 
-  const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_room_wall_albedo.webp") : isTP ? (W + "tp_velvet_albedo.webp") : isMS ? (W + "ms_plaster_albedo.webp") : isDI ? (W + "di_wall_albedo.webp") : isYF ? (W + "y2kf_panel_albedo.webp") : isH ? (W + "hk_plaster_albedo.webp") : isW ? (W + "wg_base_acrylic.webp") : isA ? (W + "a16_ashlar_albedo.webp") : isF ? (W + "fa_wall_albedo.webp") : isD ? (W + "dc_plaster_albedo.webp") : (C + "plaster_wall_albedo.webp"),  { repeat: [1, 1], color: true,  aniso }));
-  const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_wall_normal.webp") : isTP ? (W + "tp_velvet_normal.webp") : isMS ? (W + "ms_plaster_normal.webp") : isDI ? (W + "di_dado_normal.webp") : isYF ? (W + "y2kf_panel_normal.webp") : isH ? (W + "hk_plaster_normal.webp") : isW ? (W + "fa_resin_normal.webp") : isA ? (W + "a16_ashlar_normal.webp") : isY ? (W + "y2k_room_wall_normal.webp") : isN ? (W + "nc_drywall_normal.webp") : isD ? (W + "dc_plaster_normal.webp") : (C + "plaster_wall_normal.webp"), { repeat: [1, 1], color: false, aniso }));
-  const wallRough    = isD ? null : reg(loadPbrTex(isF ? (W + "fa_wall_rough.webp") : isTP ? (W + "tp_velvet_rough.webp") : isMS ? (W + "ms_plaster_rough.webp") : isDI ? (W + "di_wall_rough.webp") : isYF ? (W + "y2kf_panel_rough.webp") : isH ? (W + "hk_plaster_rough.webp") : isW ? (W + "fa_resin_rough.webp") : isA ? (W + "a16_ashlar_rough.webp") : isY ? (W + "y2k_room_wall_rough.webp") : (C + "plaster_wall_rough.webp"), { repeat: [1, 1], color: false, aniso }));
+  const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_room_wall_albedo.webp") : isPC ? (W + "pc_tile_albedo.webp") : isTP ? (W + "tp_velvet_albedo.webp") : isMS ? (W + "ms_plaster_albedo.webp") : isDI ? (W + "di_wall_albedo.webp") : isYF ? (W + "y2kf_panel_albedo.webp") : isH ? (W + "hk_plaster_albedo.webp") : isW ? (W + "wg_base_acrylic.webp") : isA ? (W + "a16_ashlar_albedo.webp") : isF ? (W + "fa_wall_albedo.webp") : isD ? (W + "dc_plaster_albedo.webp") : (C + "plaster_wall_albedo.webp"),  { repeat: [1, 1], color: true,  aniso }));
+  const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_wall_normal.webp") : isPC ? (W + "pc_tile_normal.webp") : isTP ? (W + "tp_velvet_normal.webp") : isMS ? (W + "ms_plaster_normal.webp") : isDI ? (W + "di_dado_normal.webp") : isYF ? (W + "y2kf_panel_normal.webp") : isH ? (W + "hk_plaster_normal.webp") : isW ? (W + "fa_resin_normal.webp") : isA ? (W + "a16_ashlar_normal.webp") : isY ? (W + "y2k_room_wall_normal.webp") : isN ? (W + "nc_drywall_normal.webp") : isD ? (W + "dc_plaster_normal.webp") : (C + "plaster_wall_normal.webp"), { repeat: [1, 1], color: false, aniso }));
+  const wallRough    = isD ? null : reg(loadPbrTex(isF ? (W + "fa_wall_rough.webp") : isPC ? (W + "pc_tile_rough.webp") : isTP ? (W + "tp_velvet_rough.webp") : isMS ? (W + "ms_plaster_rough.webp") : isDI ? (W + "di_wall_rough.webp") : isYF ? (W + "y2kf_panel_rough.webp") : isH ? (W + "hk_plaster_rough.webp") : isW ? (W + "fa_resin_rough.webp") : isA ? (W + "a16_ashlar_rough.webp") : isY ? (W + "y2k_room_wall_rough.webp") : (C + "plaster_wall_rough.webp"), { repeat: [1, 1], color: false, aniso }));
   const wallAo       = isF ? reg(loadPbrTex(W + "fa_wall_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_plaster_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_ashlar_ao.webp", { repeat: [1, 1], color: false, aniso })) : isY ? reg(loadPbrTex(W + "y2k_room_wall_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isW || isYF || isSW || isDI) ? null : reg(loadPbrTex(C + "plaster_wall_ao.webp", { repeat: [1, 1], color: false, aniso })));
 
   // 관별 시그니처 좌석 재질 (벨벳 / 퍼포레이티드 나파 / 풀그레인 가죽 / 헤링본 울)
@@ -2028,7 +2071,7 @@ export class Theater {
     this.themeKey = THEMES[reqTh] ? reqTh : "classic";
     this.pal = THEMES[this.themeKey];
     applySeatLayout(this.themeKey);
-    this.screen = { ...(this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.mallsoft || this.pal.twinpeaks) ? SCREEN_PLAZA : SCREEN_169) };
+    this.screen = { ...(this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.mallsoft || this.pal.twinpeaks || this.pal.poolcore) ? SCREEN_PLAZA : SCREEN_169) };
 
     this.avatars = new Map();
     this.occupied = new Map();
@@ -2169,6 +2212,11 @@ export class Theater {
     this.mallsoftGroup = null;
     this.mallsoftJets = [];
     this.twinpeaksGroup = null;
+    this.poolcoreGroup = null;
+    this.poolcoreWaterTex = null;
+    this.poolcorePourTex = null;
+    this.mallsoftSprayTex = null;
+    this._archLru = [];
     this.wonderLights = [];
     this.wonderFadeMats = [];
     this.frutigerGroup = null;
@@ -3400,7 +3448,7 @@ export class Theater {
     const isImax = !!this.pal.imax;
     const isChanel = !!this.pal.chanel;
     const isSphere = !!this.pal.sphere;
-    const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks));
+    const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks || this.pal.poolcore));
     const spec = isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169)));
     this.screen = { ...spec };
     Object.assign(SCREEN, spec);
@@ -3481,7 +3529,8 @@ export class Theater {
     const isDragonInn = !!(this.pal && this.pal.dragoninn);
     const isMallsoft  = !!(this.pal && this.pal.mallsoft);
     const isTwinPeaks = !!(this.pal && this.pal.twinpeaks);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks;
+    const isPoolcore  = !!(this.pal && this.pal.poolcore);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore;
     const darkHide = !!this._darkCulled;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
@@ -3500,6 +3549,7 @@ export class Theater {
     if (this.dragoninnGroup) this.dragoninnGroup.visible = !darkHide && isDragonInn;
     if (this.mallsoftGroup) this.mallsoftGroup.visible = !darkHide && isMallsoft;
     if (this.twinpeaksGroup) this.twinpeaksGroup.visible = !darkHide && isTwinPeaks;
+    if (this.poolcoreGroup) this.poolcoreGroup.visible = !darkHide && isPoolcore;
     if (this.again2016Group) this.again2016Group.visible = !darkHide && isAgain2016;
     if (this.wallgirlGroup) this.wallgirlGroup.visible = !darkHide && isWallGirl;
     this._syncVipSeatVisibility();
@@ -3654,40 +3704,111 @@ export class Theater {
   }
 
   /** 샤넬 프라이빗 VIP 시네마 전용 3D 건축 (겹침 0% 정렬 · 별빛 천장 26.2m · 네이비 벨벳 패널 · 웜 우드 기둥 · 교체 가능 포스터 4점) */
+  _disposeGroupResources(grp, kindKey) {
+    if (!grp) return;
+    const keepTex = new Set([this.glowSpriteTex, this.sconceWashTex, this.beamTex, this.downlightTex, this.subTex, this.vtex, this._aoStripTex]);
+    const mats = new Set();
+    const texs = new Set();
+    const geos = new Set();
+    grp.traverse((o) => {
+      if (o.geometry) geos.add(o.geometry);
+      if (o.material) {
+        const list = Array.isArray(o.material) ? o.material : [o.material];
+        list.forEach((m) => {
+          if (!m || m === this._aoStripMat) return;
+          mats.add(m);
+          for (const k of ["map", "normalMap", "roughnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"]) {
+            if (m[k] && m[k].isTexture && !keepTex.has(m[k])) texs.add(m[k]);
+          }
+        });
+      }
+    });
+    if (grp.parent) grp.parent.remove(grp);
+    geos.forEach((g0) => { try { g0.dispose(); } catch (_) {} });
+    mats.forEach((m0) => { try { m0.dispose(); } catch (_) {} });
+    texs.forEach((t0) => { try { t0.dispose(); } catch (_) {} });
+    if (kindKey) {
+      if (this.wonderLights) this.wonderLights = this.wonderLights.filter((w) => w.kind !== kindKey);
+      if (this.wonderFadeMats) this.wonderFadeMats = this.wonderFadeMats.filter((w) => w.kind !== kindKey);
+      if (this.dimFixedMats) this.dimFixedMats = this.dimFixedMats.filter((w) => !mats.has(w.m));
+    }
+  }
+
+  _touchThemeArch(propName, kindKey) {
+    if (!this._archLru) this._archLru = [];
+    this._archLru = this._archLru.filter((e) => e.prop !== propName);
+    this._archLru.push({ prop: propName, kind: kindKey });
+    const maxCached = this.isMobile ? 2 : 4;
+    while (this._archLru.length > maxCached) {
+      const victim = this._archLru.shift();
+      if (!victim || victim.prop === propName) continue;
+      // 포스터·스피어 비디오 공유 메시는 안전하게 유지하고, 무거운 전용 테마 아키텍처만 VRAM 회수!
+      if (victim.prop === "sphereGroup" || victim.prop === "y2kGroup") continue;
+      const vg = this[victim.prop];
+      if (vg) {
+        this._disposeGroupResources(vg, victim.kind);
+        this[victim.prop] = null;
+        if (victim.prop === "hk94Group") this.hk94Fans = [];
+        else if (victim.prop === "y2kFutureGroup") this.y2kFutureOrbs = [];
+        else if (victim.prop === "starwarsGroup") this.swBolts = [];
+        else if (victim.prop === "mallsoftGroup") { this.mallsoftJets = []; this.mallsoftSprayTex = null; }
+        else if (victim.prop === "poolcoreGroup") { this.poolcoreWaterTex = null; this.poolcorePourTex = null; }
+        else if (victim.prop === "frutigerGroup") { this.frutigerBubbles = []; this.frutigerWaterTex = null; }
+      }
+    }
+  }
+
   _ensureThemeArch(pal) {
     if (!pal) return;
-    if (pal.chanel && !this.chanelGroup) {
-      this._buildChanelArchitecture();
-    } else if (pal.hk94 && !this.hk94Group) {
-      this._buildHk94Architecture();
-    } else if (pal.y2kFuture && !this.y2kFutureGroup) {
-      this._buildY2kFutureArchitecture();
-    } else if (pal.starwars && !this.starwarsGroup) {
-      this._buildStarWarsArchitecture();
-    } else if (pal.dragoninn && !this.dragoninnGroup) {
-      this._buildDragonInnArchitecture();
-    } else if (pal.mallsoft && !this.mallsoftGroup) {
-      this._buildMallsoftArchitecture();
-    } else if (pal.twinpeaks && !this.twinpeaksGroup) {
-      this._buildTwinPeaksArchitecture();
-    } else if (pal.sphere && !this.sphereGroup) {
-      this._buildSphereArchitecture();
-      if (this.sphereScreen && this.vtex) {
-        this.sphereScreen.material.map = this.vtex;
-        this.sphereScreen.material.needsUpdate = true;
+    if (pal.chanel) {
+      if (!this.chanelGroup) this._buildChanelArchitecture();
+      this._touchThemeArch("chanelGroup", "chanel");
+    } else if (pal.hk94) {
+      if (!this.hk94Group) this._buildHk94Architecture();
+      this._touchThemeArch("hk94Group", "hk94");
+    } else if (pal.y2kFuture) {
+      if (!this.y2kFutureGroup) this._buildY2kFutureArchitecture();
+      this._touchThemeArch("y2kFutureGroup", "y2kFuture");
+    } else if (pal.starwars) {
+      if (!this.starwarsGroup) this._buildStarWarsArchitecture();
+      this._touchThemeArch("starwarsGroup", "starwars");
+    } else if (pal.dragoninn) {
+      if (!this.dragoninnGroup) this._buildDragonInnArchitecture();
+      this._touchThemeArch("dragoninnGroup", "dragoninn");
+    } else if (pal.mallsoft) {
+      if (!this.mallsoftGroup) this._buildMallsoftArchitecture();
+      this._touchThemeArch("mallsoftGroup", "mallsoft");
+    } else if (pal.twinpeaks) {
+      if (!this.twinpeaksGroup) this._buildTwinPeaksArchitecture();
+      this._touchThemeArch("twinpeaksGroup", "twinpeaks");
+    } else if (pal.poolcore) {
+      if (!this.poolcoreGroup) this._buildPoolcoreArchitecture();
+      this._touchThemeArch("poolcoreGroup", "poolcore");
+    } else if (pal.sphere) {
+      if (!this.sphereGroup) {
+        this._buildSphereArchitecture();
+        if (this.sphereScreen && this.vtex) {
+          this.sphereScreen.material.map = this.vtex;
+          this.sphereScreen.material.needsUpdate = true;
+        }
       }
-    } else if (pal.frutiger && !this.frutigerGroup) {
-      this._buildFrutigerArchitecture();
-    } else if (pal.nostalgia && !this.nostalgiaGroup) {
-      this._buildNostalgiaArchitecture();
-    } else if (pal.dreamcore && !this.dreamcoreGroup) {
-      this._buildDreamcoreArchitecture();
-    } else if (pal.y2k && !this.y2kGroup) {
-      this._buildY2kArchitecture();
-    } else if (pal.again2016 && !this.again2016Group) {
-      this._buildAgain2016Architecture();
-    } else if (pal.wallgirl && !this.wallgirlGroup) {
-      this._buildWallGirlArchitecture();
+    } else if (pal.frutiger) {
+      if (!this.frutigerGroup) this._buildFrutigerArchitecture();
+      this._touchThemeArch("frutigerGroup", "frutiger");
+    } else if (pal.nostalgia) {
+      if (!this.nostalgiaGroup) this._buildNostalgiaArchitecture();
+      this._touchThemeArch("nostalgiaGroup", "nostalgia");
+    } else if (pal.dreamcore) {
+      if (!this.dreamcoreGroup) this._buildDreamcoreArchitecture();
+      this._touchThemeArch("dreamcoreGroup", "dreamcore");
+    } else if (pal.y2k) {
+      if (!this.y2kGroup) this._buildY2kArchitecture();
+    } else if (pal.again2016) {
+      if (!this.again2016Group) this._buildAgain2016Architecture();
+      this._touchThemeArch("again2016Group", "again2016");
+    } else if (pal.wallgirl) {
+      if (!this.wallgirlGroup) this._buildWallGirlArchitecture();
+      this._touchThemeArch("wallgirlGroup", "wallgirl");
     }
   }
 
@@ -3945,6 +4066,23 @@ export class Theater {
       if (this.matWall.sheenColor) this.matWall.sheenColor.setHex(0xa81622);
       this.matWall.envMapIntensity = 0.34;
       this.matWall.normalScale.set(1.35, 1.35);
+    } else if (pal.poolcore) {
+      // 풀코어: 수면 아래 청록 코우스틱 모자이크 타일 바닥 + 습기 젖은 고광택 세라믹 모자이크 타일 벽!
+      this.matCarpet.color.setHex(0xeaf8f7);
+      this.matCarpet.roughness = 0.22;
+      this.matCarpet.metalness = 0.04;
+      this.matCarpet.envMapIntensity = 1.35;
+      this.matCarpet.normalScale.set(0.95, 0.95);
+      this.matCarpet.aoMapIntensity = 0.72;
+
+      this.matWall.color.setHex(0xe2eeed);
+      this.matWall.roughness = 0.18;
+      this.matWall.metalness = 0.04;
+      this.matWall.clearcoat = 0.85;
+      this.matWall.clearcoatRoughness = 0.10;
+      this.matWall.sheen = 0.0;
+      this.matWall.envMapIntensity = 1.48;
+      this.matWall.normalScale.set(1.18, 1.18);
 
       this.matCeil.color.setHex(0x16221e);
       this.matCeil.roughness = 0.90;
@@ -7551,24 +7689,61 @@ export class Theater {
     g.add(fWall, fCoping, fWater, fNozzle);
 
     this.mallsoftJets = [];
+    // ★ 실사 포말 분수 스프레이 & 수면 물보라 링 (원뿔 폴리곤 0% — 교차 포말 스프레이 카드 + 상승 UV 애니메이션!)
+    const sprayTex = loadPbrTex(W + "ms_fountain_spray.webp", { repeat: [1, 1], color: true, aniso });
+    sprayTex.wrapS = THREE.ClampToEdgeWrapping;
+    sprayTex.wrapT = THREE.RepeatWrapping;
+    this.mallsoftSprayTex = sprayTex;
+    const splashTex = loadPbrTex(W + "ms_splash_ring.webp", { repeat: [1, 1], color: true, aniso });
+    splashTex.wrapS = splashTex.wrapT = THREE.ClampToEdgeWrapping;
+
     const jetMat = new THREE.MeshBasicMaterial({
-      color: 0xffe4d6, transparent: true, opacity: 0.50, blending: THREE.AdditiveBlending, depthWrite: false,
+      map: sprayTex, color: 0xfff0e6, transparent: true, opacity: 0.88,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const splashMat = new THREE.MeshBasicMaterial({
+      map: splashTex, color: 0xffece0, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false,
     });
     this.wonderFadeMats.push(
-      { m: fWaterMat, base: 1.0, baseEmissive: 0.46, kind: "mallsoft" },
-      { m: jetMat,    base: 0.50, kind: "mallsoft" },
+      { m: fWaterMat, base: 1.0,  baseEmissive: 0.46, kind: "mallsoft" },
+      { m: jetMat,    base: 0.88, kind: "mallsoft" },
+      { m: splashMat, base: 0.72, kind: "mallsoft" },
     );
-    const mainPlume = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.54, 2.85, 14, 1, true), jetMat);
-    mainPlume.position.set(0, yF + 2.08, fZ);
-    g.add(mainPlume);
-    this.mallsoftJets.push({ mesh: mainPlume, baseY: yF + 2.08, baseScaleY: 1.0, phase: 0.0 });
-    for (let ji = 0; ji < 12; ji++) {
-      const ang = (ji / 12) * Math.PI * 2;
-      const jr = 1.75;
-      const subJet = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 1.35, 8, 1, true), jetMat);
-      subJet.position.set(Math.cos(ang) * jr, yF + 1.32, fZ + Math.sin(ang) * jr);
-      g.add(subJet);
-      this.mallsoftJets.push({ mesh: subJet, baseY: yF + 1.32, baseScaleY: 1.0, phase: ji * 0.55 });
+
+    const makeSprayPlume = (w, h, px, py, pz, planes = 3) => {
+      const pg = new THREE.Group();
+      const pGeo = new THREE.PlaneGeometry(w, h);
+      for (let k = 0; k < planes; k++) {
+        const pl = new THREE.Mesh(pGeo, jetMat);
+        pl.rotation.y = (k / planes) * Math.PI;
+        pg.add(pl);
+      }
+      pg.position.set(px, py, pz);
+      return pg;
+    };
+    // 중앙 주 분수 물기둥 (3면 교차 실사 포말) + 수면 물보라 링
+    const mainPlume = makeSprayPlume(1.38, 3.25, 0, yF + 2.25, fZ, 3);
+    const mainRing = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), splashMat);
+    mainRing.rotation.x = -Math.PI / 2;
+    mainRing.position.set(0, yF + 0.70, fZ);
+    g.add(mainPlume, mainRing);
+    this.mallsoftJets.push({ mesh: mainPlume, baseY: yF + 2.25, baseScaleY: 1.0, phase: 0.0 });
+
+    // 외곽 10개 아치형 보조 물줄기 (안쪽으로 살짝 기울어져 중앙으로 떨어지는 실사 분수!) + 수면 포말 링
+    for (let ji = 0; ji < 10; ji++) {
+      const ang = (ji / 10) * Math.PI * 2;
+      const jr = 1.85;
+      const sxJ = Math.cos(ang) * jr, szJ = Math.sin(ang) * jr;
+      const subPlume = makeSprayPlume(0.56, 1.52, sxJ, yF + 1.38, fZ + szJ, 2);
+      // 중앙을 향해 10도 살짝 기울임
+      subPlume.rotation.z = sxJ * 0.08;
+      subPlume.rotation.x = -szJ * 0.08;
+      const subRing = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), splashMat);
+      subRing.rotation.x = -Math.PI / 2;
+      subRing.position.set(sxJ, yF + 0.70, fZ + szJ);
+      g.add(subPlume, subRing);
+      this.mallsoftJets.push({ mesh: subPlume, baseY: yF + 1.38, baseScaleY: 1.0, phase: ji * 0.62 });
     }
 
     // 7. 팔각 테라코타 화단 & 실사 실내 몰 야자수 4그루 (어두운 실사 보태니컬 톤!)
@@ -7732,11 +7907,17 @@ export class Theater {
 
     // 발광 재질: 아르데코 토르셰르 웜 텅스텐 업라이트 + 상징적 민트-터쿼이즈 새턴 램프!
     const torchGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe2b4, transparent: true, opacity: 0.94 });
-    const saturnGlobeMat = new THREE.MeshStandardMaterial({
-      color: 0x72c8ba, emissive: 0x7ae2d2, emissiveIntensity: 1.15, roughness: 0.22, metalness: 0.02,
+    const satGlassTex = loadPbrTex(W + "tp_saturn_glass.webp", { repeat: [1, 1], color: true, aniso });
+    const saturnGlobeMat = new THREE.MeshPhysicalMaterial({
+      map: satGlassTex, color: 0xa2d6cc,
+      emissive: 0xc2f2e4, emissiveMap: satGlassTex, emissiveIntensity: 0.92,
+      roughness: 0.24, metalness: 0.02, clearcoat: 0.78, clearcoatRoughness: 0.16, envMapIntensity: 1.25,
     });
-    const saturnRingMat = new THREE.MeshStandardMaterial({
-      color: 0x98e6d8, emissive: 0x62cfc0, emissiveIntensity: 0.72, roughness: 0.28, transparent: true, opacity: 0.88, side: THREE.DoubleSide,
+    const saturnRingMat = new THREE.MeshPhysicalMaterial({
+      map: satGlassTex, color: 0x98d4c8,
+      emissive: 0x8ce2d2, emissiveMap: satGlassTex, emissiveIntensity: 0.48,
+      roughness: 0.20, metalness: 0.04, clearcoat: 0.86, clearcoatRoughness: 0.14,
+      transparent: true, opacity: 0.76, envMapIntensity: 1.40,
     });
     const warmHaloMat = new THREE.SpriteMaterial({
       map: this.glowSpriteTex, color: 0xffc880, transparent: true, opacity: 0.20,
@@ -7938,15 +8119,30 @@ export class Theater {
         leg.position.set(lx, 0.30, lz);
         tg.add(leg);
       }
-      // 민트-터쿼이즈 새턴 램프 (images 33 왼쪽 테이블 위 상징적 소품!)
-      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.22, 12), saturnGlobeMat);
-      lBase.position.set(0, 0.76, 0);
-      const lOrb = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), saturnGlobeMat);
-      lOrb.position.set(0, 0.96, 0);
-      const lRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 24), saturnRingMat);
-      lRing.position.set(0, 0.96, 0);
-      lRing.rotation.set(Math.PI / 2 + 0.36, 0.22, 0);
-      tg.add(lBase, lOrb, lRing);
+      // ★ 실사 빈티지 1950s 프로스트 제이드 밀크글래스 새턴 램프 (32각 선반 베이스 + 48각 3D 베벨 링 + 황동 피니얼!)
+      const bPts = [
+        new THREE.Vector2(0.005, 0.000), new THREE.Vector2(0.125, 0.000),
+        new THREE.Vector2(0.122, 0.022), new THREE.Vector2(0.104, 0.036),
+        new THREE.Vector2(0.092, 0.095), new THREE.Vector2(0.066, 0.175),
+        new THREE.Vector2(0.056, 0.205), new THREE.Vector2(0.068, 0.218),
+      ];
+      const lBase = new THREE.Mesh(new THREE.LatheGeometry(bPts, 32), saturnGlobeMat);
+      lBase.position.set(0, 0.65, 0);
+      const lBrassFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.132, 0.018, 32), decoBrassMat);
+      lBrassFoot.position.set(0, 0.659, 0);
+      const lCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.022, 28), decoBrassMat);
+      lCollar.position.set(0, 0.865, 0);
+      const lOrb = new THREE.Mesh(new THREE.SphereGeometry(0.148, 36, 24), saturnGlobeMat);
+      lOrb.position.set(0, 0.985, 0);
+      // 48세그먼트 부드러운 3D 입체 베벨 유리 토성 링 (얇게 납작화된 토러스 — 다각형 각짐 0%!)
+      const ringGeo = new THREE.TorusGeometry(0.215, 0.044, 16, 48);
+      ringGeo.scale(1.0, 1.0, 0.18);
+      const lRing = new THREE.Mesh(ringGeo, saturnRingMat);
+      lRing.position.set(0, 0.985, 0);
+      lRing.rotation.set(Math.PI / 2 + 0.34, 0.20, 0);
+      const lFinial = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), decoBrassMat);
+      lFinial.position.set(0, 1.142, 0);
+      tg.add(lBase, lBrassFoot, lCollar, lOrb, lRing, lFinial);
       return tg;
     };
     const tblCoords = [[-1.6, 9.6], [1.6, 9.6], [-1.6, 15.0], [1.6, 15.0]];
@@ -7977,6 +8173,297 @@ export class Theater {
     batchStaticGroup(g);
     this.scene.add(g);
     this.twinpeaksGroup = g;
+  }
+
+  /* ── 신 맵 12 (18 HALLS 완성): 풀코어 (Poolcore · 리미널 실내 타일 수영장 — 극장 구조 0%!) ── */
+  _buildPoolcoreArchitecture() {
+    const g = new THREE.Group();
+    const aniso = this.maxAniso;
+    const W = "/watchroom/textures/wonder/";
+    const C = "/watchroom/textures/cinema/";
+    const yF = LOUNGE_FLOOR_Y; // 10.20m — 얕은 리미널 실내 수영장 바닥 (발목까지 찰랑이는 물 위를 걷거나 데크에서 감상!)
+    const poolCeilY = yF + 10.6; // 20.80m — POOLS 특유의 압도적이고 습한 실내 타일 천장 높이!
+    const wallW = ROOM.xMax - ROOM.xMin;
+    const roomD = ROOM.zMax - ROOM.zMin;
+    const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
+    const aoMat = this._getAoStripMat();
+
+    // 1. 풀코어 실사 PBR 재질 (고광택 습기 세라믹 모자이크 타일 · 크롬 파이프/사다리 · 다크 크롬 난간 · 글로시 워터슬라이드)
+    const makeTileMat = (repX, repY, tint = 0xe4f0ef) => new THREE.MeshPhysicalMaterial({
+      color: tint,
+      map: loadPbrTex(W + "pc_tile_albedo.webp", { repeat: [repX, repY], color: true, aniso }),
+      normalMap: loadPbrTex(W + "pc_tile_normal.webp", { repeat: [repX, repY], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: loadPbrTex(W + "pc_tile_rough.webp", { repeat: [repX, repY], color: false, aniso }),
+      aoMap: loadPbrTex(W + "pc_tile_ao.webp", { repeat: [repX, repY], color: false, aniso }),
+      aoMapIntensity: 0.72, roughness: 0.16, metalness: 0.04,
+      clearcoat: 0.88, clearcoatRoughness: 0.08, envMapIntensity: 1.52,
+    });
+    const deckTileMat = makeTileMat(2.5, 16.0, 0xe8f2f1);
+    const colTileMat  = makeTileMat(2.2, 4.5,  0xdcebeb);
+    const islandTileMat = makeTileMat(2.6, 1.4, 0xebf5f4);
+    const ceilTileMat = makeTileMat(16.0, 22.0, 0xd4e2e2);
+
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: 0xdce6ea,
+      normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 3], color: false, aniso }),
+      roughness: 0.14, metalness: 0.96, envMapIntensity: 1.80,
+    });
+    const darkRailMat = new THREE.MeshStandardMaterial({
+      color: 0x161c1e, roughness: 0.22, metalness: 0.88, envMapIntensity: 1.55,
+    });
+    const loungerPadMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc2dedc, roughness: 0.34, metalness: 0.02, clearcoat: 0.45, clearcoatRoughness: 0.22, envMapIntensity: 0.92,
+    });
+    // 리미널 워터슬라이드 유광 FRP 파이프 재질 (images (34) & nQSh 오마주 — 젖은 하이글로스 코발트 & 세이지/라벤더!)
+    const slideBlueMat = new THREE.MeshPhysicalMaterial({
+      color: 0x4b74c8, roughness: 0.12, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.55, side: THREE.DoubleSide,
+    });
+    const slideLavMat = new THREE.MeshPhysicalMaterial({
+      color: 0x7e64b4, roughness: 0.12, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.55, side: THREE.DoubleSide,
+    });
+
+    // 2. ★ 애니메이션 출렁이는 에메랄드-터쿼이즈 실내 수영장 수면 (y = yF + 0.16m — 바닥 코우스틱 타일이 비치고 천창 빛이 일렁임!)
+    const waterNrm = loadPbrTex(W + "fa_water_normal.webp", { repeat: [10, 14], color: false, aniso });
+    waterNrm.wrapS = waterNrm.wrapT = THREE.RepeatWrapping;
+    this.poolcoreWaterTex = waterNrm;
+    const poolWaterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x168088, emissive: 0x0a383c, emissiveIntensity: 0.34,
+      normalMap: waterNrm, normalScale: new THREE.Vector2(0.46, 0.46),
+      roughness: 0.05, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.04,
+      transparent: true, opacity: 0.66, envMapIntensity: 1.90, depthWrite: false,
+    });
+    this.wonderFadeMats.push({ m: poolWaterMat, base: 0.66, baseEmissive: 0.34, kind: "poolcore" });
+    const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(wallW - 7.6, roomD - 5.2), poolWaterMat);
+    waterPlane.rotation.x = -Math.PI / 2;
+    waterPlane.position.set(0, yF + 0.16, midZ - 2.2);
+    waterPlane.renderOrder = 2;
+    g.add(waterPlane);
+
+    // 3. 실내 타일 천장 슬래브 (y = poolCeilY — 광택 타일 천장에 수직 천창 반사가 그대로 맺힘!)
+    const ceilSlab = new THREE.Mesh(new THREE.PlaneGeometry(wallW + 0.4, roomD + 0.4), ceilTileMat);
+    ceilSlab.rotation.x = Math.PI / 2;
+    ceilSlab.position.set(0, poolCeilY, midZ);
+    g.add(ceilSlab);
+
+    // 4. ★ 좌·우 타일 보행 데크(yF + 0.26m) + 다크 크롬 안전 난간 + 초고휘도 수직 채광창 샤프트 (ss_6417 오마주!)
+    const shaftGlowMat = new THREE.MeshBasicMaterial({ color: 0xf4ffff, transparent: true, opacity: 0.96 });
+    const shaftHaloMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: 0xc2f6f4, transparent: true, opacity: 0.24,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: true,
+    });
+    this.wonderFadeMats.push(
+      { m: shaftGlowMat, base: 0.96, kind: "poolcore" },
+      { m: shaftHaloMat, base: 0.24, kind: "poolcore" },
+    );
+
+    const deckW = 4.2;
+    const deckH = 0.28;
+    for (const sx of [-1, 1]) {
+      const deckX = sx * (ROOM.xMax - deckW / 2);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, deckH, roomD), deckTileMat);
+      deck.position.set(deckX, yF + deckH / 2, midZ);
+      g.add(deck);
+
+      // 수변 다크 크롬 안전 난간 (ss_6417 전경·중경 시그니처 블랙 스틸 핸드레일!)
+      const railX = sx * (ROOM.xMax - deckW + 0.22);
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, roomD - 6.0), darkRailMat);
+      topBar.position.set(railX, yF + deckH + 1.05, midZ - 1.5);
+      const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, roomD - 6.0), darkRailMat);
+      midBar.position.set(railX, yF + deckH + 0.56, midZ - 1.5);
+      g.add(topBar, midBar);
+      for (let pz = ROOM.zMin + 2.5; pz <= ROOM.zMax - 4.5; pz += 3.8) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.08, 0.07), darkRailMat);
+        post.position.set(railX, yF + deckH + 0.54, pz);
+        g.add(post);
+      }
+
+      // 좌·우 벽면 초고휘도 수직 채광창 샤프트 4기 + 리세스 타일 기둥 (물 위 수직 빛 반사의 근원!)
+      const shaftZs = [-16.5, -6.0, 4.5, 15.0];
+      shaftZs.forEach((sz) => {
+        const shH = poolCeilY - (yF + deckH) - 0.1;
+        const shW = 2.6;
+        const shPl = new THREE.Mesh(new THREE.PlaneGeometry(shW, shH), shaftGlowMat);
+        shPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+        shPl.position.set(sx * (ROOM.xMax - 0.12), yF + deckH + shH / 2, sz);
+        // 채광창 양옆 깊은 타일 리세스 필라스터
+        for (const ds of [-1, 1]) {
+          const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.55, shH + 0.2, 0.95), colTileMat);
+          jamb.position.set(sx * (ROOM.xMax - 0.26), yF + deckH + shH / 2, sz + ds * (shW / 2 + 0.46));
+          g.add(jamb);
+        }
+        const halo = new THREE.Sprite(shaftHaloMat);
+        halo.position.set(sx * (ROOM.xMax - 1.4), yF + 4.8, sz);
+        halo.scale.set(6.8, 9.2, 1);
+        g.add(shPl, halo);
+      });
+
+      // 천장 모서리 종방향 타일 보
+      const cBeam = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, roomD), colTileMat);
+      cBeam.position.set(sx * (ROOM.xMax - deckW), poolCeilY - 0.26, midZ);
+      g.add(cBeam);
+    }
+
+    // 후방 라운지 연결 타일 데크 (z = 23.4..28.8m — 라운지에서 바로 수평 진입!)
+    const rearDeck = new THREE.Mesh(new THREE.BoxGeometry(wallW, deckH, 5.5), islandTileMat);
+    rearDeck.position.set(0, yF + deckH / 2, ROOM.zMax - 2.75);
+    g.add(rearDeck);
+
+    // 5. ★ 수면에서 곧장 솟아오르는 모자이크 타일 원형 기둥 6본 (images (35) 시그니처!)
+    const colSpecs = [
+      [-12.2, -13.5], [12.2, -13.5],
+      [-12.2,   1.5], [12.2,   1.5],
+      [-12.2,  16.5], [12.2,  16.5],
+    ];
+    colSpecs.forEach(([cx, cz]) => {
+      const colH = poolCeilY - yF;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, colH, 28), colTileMat);
+      col.position.set(cx, yF + colH / 2, cz);
+      g.add(col);
+    });
+
+    // 6. ★ 우측 전방 리미널 어두운 인접 풀 챔버 포털 & 수중 타일 계단 (ss_6417 우측 오마주!)
+    const portalZ = -19.5;
+    const pBackMat = new THREE.MeshBasicMaterial({ color: 0x07181a });
+    const pPortal = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.2), pBackMat);
+    pPortal.rotation.y = -Math.PI / 2;
+    pPortal.position.set(ROOM.xMax - 0.10, yF + 2.8, portalZ);
+    const pHead = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 6.4), colTileMat);
+    pHead.position.set(ROOM.xMax - 0.52, yF + 5.6, portalZ);
+    g.add(pPortal, pHead);
+    // 수중으로 내려가는 타일 계단 4단
+    for (let si = 0; si < 4; si++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 4.6), islandTileMat);
+      st.position.set(ROOM.xMax - deckW - 0.26 - si * 0.50, yF + 0.22 - si * 0.055, portalZ);
+      g.add(st);
+    }
+
+    // 7. ★ 좌측 벽면 스테인리스 곡관 급수 파이프 & 쏟아지는 물줄기 (images (35) 우측 파이프 오마주!)
+    const pipeZ = -11.0;
+    const pipeBaseX = -ROOM.xMax + 0.25;
+    const pVert = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 4.2, 18), chromeMat);
+    pVert.position.set(pipeBaseX + 0.55, yF + 2.1, pipeZ);
+    const pFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 18), chromeMat);
+    pFlange.position.set(pipeBaseX + 0.55, yF + 0.45, pipeZ);
+    const pElbow = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.22, 14, 20, Math.PI * 0.72), chromeMat);
+    pElbow.position.set(pipeBaseX + 1.16, yF + 4.18, pipeZ);
+    pElbow.rotation.z = Math.PI * 0.28;
+    g.add(pVert, pFlange, pElbow);
+
+    // 곡관에서 수면으로 아치형으로 쏟아지는 애니메이션 물줄기
+    const pourTex = loadPbrTex(W + "ms_fountain_spray.webp", { repeat: [1, 1], color: true, aniso });
+    pourTex.wrapS = THREE.ClampToEdgeWrapping;
+    pourTex.wrapT = THREE.RepeatWrapping;
+    this.poolcorePourTex = pourTex;
+    const pourMat = new THREE.MeshBasicMaterial({
+      map: pourTex, color: 0xd8fffc, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    this.wonderFadeMats.push({ m: pourMat, base: 0.85, kind: "poolcore" });
+    const pourCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(pipeBaseX + 1.62, yF + 4.45, pipeZ),
+      new THREE.Vector3(pipeBaseX + 2.55, yF + 3.45, pipeZ),
+      new THREE.Vector3(pipeBaseX + 3.15, yF + 1.65, pipeZ),
+      new THREE.Vector3(pipeBaseX + 3.45, yF + 0.16, pipeZ),
+    ]);
+    const pourMesh = new THREE.Mesh(new THREE.TubeGeometry(pourCurve, 20, 0.22, 12, false), pourMat);
+    g.add(pourMesh);
+
+    // 8. ★ 리미널 글로시 워터슬라이드 2쌍 (images (34) & nQSh 오마주 — 좌·우 후방 코너에서 수면으로 우아하게 착수!)
+    const makeLiminalSlide = (sx, zOff, xIn, mat) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * (ROOM.xMax - 1.2), poolCeilY + 0.2, zOff),
+        new THREE.Vector3(sx * (ROOM.xMax - 1.5), yF + 5.8, zOff),
+        new THREE.Vector3(sx * (ROOM.xMax - 2.6), yF + 1.9, zOff - 0.6),
+        new THREE.Vector3(sx * (ROOM.xMax - xIn), yF + 0.58, zOff - 1.6),
+      ]);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.92, 18, false), mat);
+      return tube;
+    };
+    g.add(makeLiminalSlide(-1, 18.8, 6.2, slideBlueMat));
+    g.add(makeLiminalSlide(-1, 21.0, 6.2, slideLavMat));
+    g.add(makeLiminalSlide( 1, 18.8, 6.2, slideBlueMat));
+    g.add(makeLiminalSlide( 1, 21.0, 6.2, slideLavMat));
+
+    // 스테인리스 크롬 수영장 사다리 4기 (수면으로 내려가는 아치형 크롬 손잡이 + 발판 4단!)
+    const makePoolLadder = (lx, lz, rotY) => {
+      const lg = new THREE.Group();
+      for (const ox of [-0.34, 0.34]) {
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.2, 10), chromeMat);
+        rail.position.set(ox, 1.1, 0);
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.032, 10, 16, Math.PI), chromeMat);
+        loop.position.set(ox, 2.2, -0.28);
+        loop.rotation.y = Math.PI / 2;
+        const backLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.0, 10), chromeMat);
+        backLeg.position.set(ox, 1.7, -0.56);
+        lg.add(rail, loop, backLeg);
+      }
+      for (let ri = 0; ri < 4; ri++) {
+        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.12), chromeMat);
+        rung.position.set(0, 0.38 + ri * 0.34, 0.02);
+        lg.add(rung);
+      }
+      lg.position.set(lx, yF, lz);
+      lg.rotation.y = rotY;
+      return lg;
+    };
+    g.add(makePoolLadder(-ROOM.xMax + deckW, -2.0, Math.PI / 2));
+    g.add(makePoolLadder( ROOM.xMax - deckW, -2.0, -Math.PI / 2));
+    g.add(makePoolLadder(-4.2, ROOM.zMax - 5.5, Math.PI));
+    g.add(makePoolLadder( 4.2, ROOM.zMax - 5.5, Math.PI));
+
+    // 9. ★ 극장 의자 0% — 수면 위 모자이크 타일 데크 아일랜드 & 미니멀 풀사이드 벤치 6기 (SEATS[0..23] 1:1 정합!)
+    const pcSpec = SEAT_LAYOUTS.poolcore;
+    const pcCol = pcSpec._colInfo || (pcSpec._colInfo = computeColumnXs(pcSpec));
+    const pcRows = pcSpec.rows || 3;
+    for (let r = 0; r < pcRows; r++) {
+      const rz = rowBaseZ(pcSpec, r);
+      for (const side of [0, 1]) {
+        const c0 = side * 4;
+        const cx = (pcCol.xs[c0] + pcCol.xs[c0 + 3]) / 2;
+        const islW = 7.4, islD = 2.45;
+        // 수면(yF + 0.16m) 위로 깨끗하게 솟은 모자이크 타일 드라이 아일랜드 플랫폼 (yF + 0.26m)
+        const island = new THREE.Mesh(new THREE.BoxGeometry(islW, 0.28, islD), islandTileMat);
+        island.position.set(cx, yF + 0.14, rz);
+        // 아일랜드 위 4인용 미니멀 화이트-민트 풀사이드 라운저 벤치 + 크롬 프레임
+        const baseBench = new THREE.Mesh(new THREE.BoxGeometry(islW - 0.6, 0.26, 0.92), islandTileMat);
+        baseBench.position.set(cx, yF + 0.40, rz + 0.04);
+        const cushion = new THREE.Mesh(new THREE.BoxGeometry(islW - 0.72, 0.11, 0.86), loungerPadMat);
+        cushion.position.set(cx, yF + 0.58, rz + 0.02);
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(islW - 0.72, 0.44, 0.11), loungerPadMat);
+        backrest.position.set(cx, yF + 0.82, rz + 0.44);
+        backrest.rotation.x = -0.22;
+        g.add(island, baseBench, cushion, backrest);
+        for (const ax of [-3.2, 0, 3.2]) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.56, 8), chromeMat);
+          bar.position.set(cx + ax, yF + 0.78, rz + 0.48);
+          bar.rotation.x = -0.22;
+          g.add(bar);
+        }
+      }
+    }
+
+    // 10. 풀코어 4축 채광창 확산 조명 + 수면 아래 에메랄드 글로우
+    const pcL1 = new THREE.PointLight(0xe4ffff, 52, 48, 1.35);
+    pcL1.position.set(-14.0, yF + 6.5, -2.0);
+    const pcL2 = new THREE.PointLight(0xe4ffff, 52, 48, 1.35);
+    pcL2.position.set( 14.0, yF + 6.5, -2.0);
+    const pcL3 = new THREE.PointLight(0x28c8c0, 38, 44, 1.42);
+    pcL3.position.set(0, yF + 2.2, -6.0);
+    const pcL4 = new THREE.PointLight(0xd4f8f6, 44, 48, 1.38);
+    pcL4.position.set(0, yF + 7.2, 16.0);
+    g.add(pcL1, pcL2, pcL3, pcL4);
+    this.wonderLights.push(
+      { l: pcL1, base: 52, kind: "poolcore" },
+      { l: pcL2, base: 52, kind: "poolcore" },
+      { l: pcL3, base: 38, kind: "poolcore" },
+      { l: pcL4, base: 44, kind: "poolcore" },
+    );
+
+    g.visible = !!(this.pal && this.pal.poolcore);
+    batchStaticGroup(g);
+    this.scene.add(g);
+    this.poolcoreGroup = g;
   }
 
   _rebuildSteps() {
@@ -10147,7 +10634,8 @@ export class Theater {
     const isDragonInn = !!(this.pal && this.pal.dragoninn);
     const isMallsoft  = !!(this.pal && this.pal.mallsoft);
     const isTwinPeaks = !!(this.pal && this.pal.twinpeaks);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks;
+    const isPoolcore  = !!(this.pal && this.pal.poolcore);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore;
     const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft;
     if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isOpenAir;
@@ -10164,6 +10652,7 @@ export class Theater {
     if (this.dragoninnGroup) this.dragoninnGroup.visible = !hide && isDragonInn;
     if (this.mallsoftGroup) this.mallsoftGroup.visible = !hide && isMallsoft;
     if (this.twinpeaksGroup) this.twinpeaksGroup.visible = !hide && isTwinPeaks;
+    if (this.poolcoreGroup) this.poolcoreGroup.visible = !hide && isPoolcore;
     if (this.again2016Group) this.again2016Group.visible = !hide && isAgain2016;
     if (this.wallgirlGroup) this.wallgirlGroup.visible = !hide && isWallGirl;
     this._syncVipSeatVisibility();
@@ -10661,6 +11150,12 @@ export class Theater {
               }
             }
           }
+          if (this.pal && this.pal.poolcore) {
+            for (const [cx, cz] of [[-12.2, -13.5], [12.2, -13.5], [-12.2, 1.5], [12.2, 1.5], [-12.2, 16.5], [12.2, 16.5]]) {
+              const cdx = nx - cx, cdz = nz - cz, cd = Math.hypot(cdx, cdz), cRad = 1.22;
+              if (cd < cRad) { const u = cd > 1e-4 ? cRad / cd : 1; nx = cx + cdx * u; nz = cz + (cd > 1e-4 ? cdz * u : cRad); }
+            }
+          }
 
         } else if (inLoungeBox) {
           // 카페 바 카운터 충돌
@@ -10795,11 +11290,21 @@ export class Theater {
         }
       } else if (this.mallsoftGroup && this.mallsoftGroup.visible && this.mallsoftJets && this.mallsoftJets.length) {
         const tt = this._elapsed || 0;
+        if (this.mallsoftSprayTex) {
+          this.mallsoftSprayTex.offset.y = (this.mallsoftSprayTex.offset.y - dt * 1.15) % 1;
+        }
         for (let i = 0; i < this.mallsoftJets.length; i++) {
           const j = this.mallsoftJets[i];
-          const pulse = 1.0 + Math.sin(tt * 3.8 + j.phase) * 0.08 + Math.sin(tt * 6.5 + j.phase * 1.7) * 0.04;
+          const pulse = 1.0 + Math.sin(tt * 4.2 + j.phase) * 0.06 + Math.sin(tt * 7.1 + j.phase * 1.7) * 0.03;
           j.mesh.scale.y = pulse;
-          j.mesh.rotation.y += dt * (i === 0 ? 0.9 : -0.6);
+        }
+      } else if (this.poolcoreGroup && this.poolcoreGroup.visible) {
+        if (this.poolcoreWaterTex) {
+          this.poolcoreWaterTex.offset.x = (this.poolcoreWaterTex.offset.x + dt * 0.022) % 1;
+          this.poolcoreWaterTex.offset.y = (this.poolcoreWaterTex.offset.y + dt * 0.016) % 1;
+        }
+        if (this.poolcorePourTex) {
+          this.poolcorePourTex.offset.y = (this.poolcorePourTex.offset.y + dt * 1.65) % 1;
         }
       }
     }

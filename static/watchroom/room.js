@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=242";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=243";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=160";
 import { Net } from "/watchroom/net.js";
@@ -229,6 +229,9 @@ function idle(title, sub) {
   } else if (th === "twinpeaks" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "THE RED ROOM";
     $("idleSub").textContent = "TWIN PEAKS · BLACK LODGE WAITING ROOM";
+  } else if (th === "poolcore" && (title === "온라인 시네마" || title === "상영 대기 중")) {
+    $("idleTitle").textContent = "POOLCORE · LIMINAL";
+    $("idleSub").textContent = "INDOOR TILED POOLROOM · SUBMERGED HALL";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -2159,13 +2162,37 @@ $("btnDelete").onclick = async () => {
   net.leaveBeacon();
   location.href = "/together";
 };
+const STYLE_CATS = [
+  { id: "all",     label: "전체" },
+  { id: "cinema",  label: "시네마",   keys: ["classic", "imax", "sphere", "chanel", "ivory"] },
+  { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "dragoninn", "twinpeaks"] },
+  { id: "aesth",   label: "미학 · 시대", keys: ["frutiger", "y2k", "y2k_future", "again2016", "wallgirl", "mallsoft"] },
+  { id: "liminal", label: "리미널",   keys: ["nostalgia", "dreamcore", "poolcore"] },
+];
+let activeStyleCat = "all";
 function paintStyleGrid() {
   const grid = $("styleGrid");
   if (!grid) return;
   const ok = canControl();
   const cur = (theater && theater.themeKey) || S.theme || "classic";
+  const catsBox = $("styleCats");
+  if (catsBox) {
+    catsBox.textContent = "";
+    STYLE_CATS.forEach((cat) => {
+      const cb = document.createElement("button");
+      cb.type = "button";
+      cb.className = "style-cat";
+      cb.setAttribute("role", "tab");
+      cb.setAttribute("aria-selected", String(cat.id === activeStyleCat));
+      cb.textContent = cat.id === "all" ? `전체 (${Object.keys(THEMES).length})` : cat.label;
+      cb.onclick = () => { activeStyleCat = cat.id; paintStyleGrid(); };
+      catsBox.appendChild(cb);
+    });
+  }
+  const catObj = STYLE_CATS.find((c) => c.id === activeStyleCat);
+  const entries = Object.entries(THEMES).filter(([k]) => !catObj || !catObj.keys || catObj.keys.includes(k));
   grid.textContent = "";
-  Object.entries(THEMES).forEach(([key, t]) => {
+  entries.forEach(([key, t]) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "style-btn";
