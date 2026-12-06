@@ -9,6 +9,72 @@ load_dotenv()                        # .env 파일을 읽어 들입니다
 URL = os.environ.get("DATABASE_URL")
 
 
+import contextlib
+import queue as _queue
+import threading as _threading
+
+_DB_POOL = _queue.LifoQueue(maxsize=8)
+
+
+@contextlib.contextmanager
+def pooled_connect():
+    """PostgreSQL SSL 재연결 오버헤드(~250ms)를 없애는 경량 커넥션 풀 (장애 시 자동 재연결)."""
+    if not URL:
+        raise RuntimeError(".env 에 DATABASE_URL 이 없습니다")
+    conn = None
+    while True:
+        try:
+            cand = _DB_POOL.get_nowait()
+        except _queue.Empty:
+            break
+        try:
+            if not cand.closed:
+                conn = cand
+                break
+        except Exception:
+            pass
+        try:
+            cand.close()
+        except Exception:
+            pass
+    if conn is None:
+        conn = psycopg.connect(URL, autocommit=False)
+    broken = False
+    try:
+        yield conn
+    except Exception:
+        broken = True
+        try:
+            if not conn.closed:
+                conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        if broken:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        else:
+            try:
+                if not conn.closed:
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        pass
+                    _DB_POOL.put_nowait(conn)
+            except _queue.Full:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            except Exception:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
 def connect():
     if not URL:
         raise RuntimeError(".env 에 DATABASE_URL 이 없습니다")

@@ -1,16 +1,19 @@
-# critics.py — IMDb · 메타크리틱 · 로튼토마토 안정·고속 통합 조회 블루프린트 (v4)
+# critics.py — IMDb · 메타크리틱 · 로튼토마토 초고속 5중 아키텍처 (v5)
 #
-# 핵심 설계:
-#   1) 공용 비블로킹 스레드 풀(_POOL): with ThreadPoolExecutor 의 shutdown(wait=True) 블로킹 원천 제거
-#   2) IMDb 공식 공개 평점 데이터셋(datasets.imdbws.com/title.ratings.tsv.gz) 컴팩트 RAM 인덱스 (~1.6MB, 0.002ms 조회)
-#   3) 단일 SQL 캐시 조회(v3 + 레거시 키 1회 병합)로 DB 연결 왕복 최소화
-#   4) 현실적 네트워크 타임아웃(TMDB 3.0s / OMDb 2.8s / GraphQL 2.2s / RT·MC 3.2s) + 서킷 브레이커
-#   5) 백그라운드 이벤트 합류(_RT_BG_EVENTS)로 fast=1 → rt_only=1 중복 스크래핑 제거
+# 핵심 혁신:
+#   1) db.pooled_connect() 영구 SSL 커넥션 풀 (~250ms -> ~8ms)
+#   2) 서버 기동 시 DB critics_cache 전체 -> RAM 일괄 프리로드 (재시작 후에도 0ms RAM 히트)
+#   3) GET /api/critics/snapshot 경량 스냅샷(ETag + 304, ~15KB gzip) — 브라우저 진입 시 전체 기조회 평점 즉시 적재 (클릭 시 0.000초 표시!)
+#   4) 신규 미캐시 작품 "단일 진정한 병렬 레이스(True 1-Pass Parallel Race)":
+#      t=0에 TMDB + IMDb 데이터셋 + OMDb + GraphQL + RT + MC를 한꺼번에 병렬 발사하고,
+#      3종 모두 확보되면 즉시(~0.3초) 반환, 아니면 1.15초 시점에 확보분 반환 + 실행 중인 RT/MC 퓨처 그대로 인계!
+#   5) 유휴 시간 백그라운드 자동 축적 워커 (OMDb 쿼터 0 소모, 사용자 요청 시 즉시 양보)
 
 import array
 import bisect
 import concurrent.futures
 import gzip
+import hashlib
 import html as _html
 import json
 import os
@@ -24,7 +27,7 @@ from urllib.parse import quote_plus
 
 import requests
 from requests.adapters import HTTPAdapter
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 import db
 
@@ -35,6 +38,7 @@ DEFAULT_TMDB_KEY = os.environ.get("TMDB_API_KEY") or "e53ea7068757d4d6b5cc230471
 
 _CACHE_VER = "v3"
 _IMDB_BIN_PATH = "/tmp/fa_imdb_ratings_v1.bin"
+_SEED_LIST = [(157336, 'Interstellar', 2014), (27205, 'Inception', 2010), (155, 'The Dark Knight', 2008), (603, 'The Matrix', 1999), (19995, 'Avatar', 2009), (286217, 'The Martian', 2015), (438631, 'Dune', 2021), (280, 'Terminator 2: Judgment Day', 1991), (299534, 'Avengers: Endgame', 2019), (673, 'Harry Potter and the Prisoner of Azkaban', 2004), (22, 'Pirates of the Caribbean: The Curse of the Black Pearl', 2003), (98, 'Gladiator', 2000), (530915, '1917', 2019), (361743, 'Top Gun: Maverick', 2022), (353081, 'Mission: Impossible - Fallout', 2018), (37724, 'Skyfall', 2012), (76341, 'Mad Max: Fury Road', 2015), (419430, 'Get Out', 2017), (496243, 'Parasite', 2019), (11423, 'Memories of Murder', 2003), (670, 'Oldboy', 2003), (278, 'The Shawshank Redemption', 1994), (597, 'Titanic', 1997), (37165, 'The Truman Show', 1998), (872585, 'Oppenheimer', 2023), (313369, 'La La Land', 2016), (129, 'Spirited Away', 2001), (372058, 'Your Name.', 2016), (150540, 'Inside Out', 2015), (354912, 'Coco', 2017), (508442, 'Soul', 2020), (335984, 'Blade Runner 2049', 2017), (329865, 'Arrival', 2016), (62, '2001: A Space Odyssey', 1968), (348, 'Alien', 1979), (49047, 'Gravity', 2013), (180, 'Minority Report', 2002), (374720, 'Dunkirk', 2017), (539, 'Psycho', 1960), (694, 'The Shining', 1980), (274, 'The Silence of the Lambs', 1991), (530385, 'Midsommar', 2019), (493922, 'Hereditary', 2018), (9552, 'The Exorcist', 1973), (1091, 'The Thing', 1982), (705996, 'Decision to Leave', 2022), (290098, 'The Handmaiden', 2016), (293670, 'The Wailing', 2016), (238, 'The Godfather', 1972), (680, 'Pulp Fiction', 1994), (807, 'Se7en', 1995), (103, 'Taxi Driver', 1976), (6977, 'No Country for Old Men', 2007), (244786, 'Whiplash', 2014), (120467, 'Grand Budapest Hotel', 2014), (11216, 'Cinema Paradiso', 1988), (76, 'Before Sunrise', 1995), (38, 'Eternal Sunshine of the Spotless Mind', 2004), (152601, 'Her', 2013), (128, 'Princess Mononoke', 1997), (1398, 'Stalker', 1979), (593, 'Solaris', 1972), (426, 'Vertigo', 1958), (567, 'Rear Window', 1954), (805, "Rosemary's Baby", 1968), (15, 'Citizen Kane', 1941), (832, 'M', 1931), (491584, 'Burning', 2018), (1396, 'Mirror', 1975), (440298, 'Cold War', 2018), (843, 'In the Mood for Love', 2000), (11104, 'Chungking Express', 1994), (25538, 'Yi Yi', 2000), (18148, 'Tokyo Story', 1953), (505192, 'Shoplifters', 2018), (758866, 'Drive My Car', 2021), (531428, 'Portrait of a Lady on Fire', 2019), (123377, 'Pieta', 2012), (586863, 'Les Misérables', 2021), (36095, 'CURE', 2022), (14633, 'Ten', 2002), (414, 'Batman Forever', 1995), (9268, 'Eraser', 1996), (10545, 'The Hunchback of Notre Dame', 1996), (2668, 'Sleepy Hollow', 1999), (9946, 'End of Days', 1999), (2277, 'Bicentennial Man', 1999), (2655, 'What Lies Beneath', 2000), (11688, "The Emperor's New Groove", 2000), (644, 'A.I. Artificial Intelligence', 2001), (869, 'Planet of the Apes', 2001), (8665, 'K-19: The Widowmaker', 2002), (11692, 'The Adventures of Pluto Nash', 2002), (672, 'Harry Potter and the Chamber of Secrets', 2002), (3131, 'Gangs of New York', 2002), (10601, 'Peter Pan', 2003), (2023, 'Hidalgo', 2004), (314, 'Catwoman', 2004), (2059, 'National Treasure', 2004), (561, 'Constantine', 2005), (9738, 'Fantastic Four', 2005), (7552, 'Fun with Dick and Jane', 2005), (9836, 'Happy Feet', 2006), (1372, 'Blood Diamond', 2006), (2486, 'Eragon', 2006), (4982, 'American Gangster', 2007), (5375, 'Fred Claus', 2007), (18162, 'Land of the Lost', 2009), (18487, 'The Taking of Pelham 1 2 3', 2009), (11322, 'Public Enemies', 2009), (22794, 'Cloudy with a Chance of Meatballs', 2009), (16523, 'Where the Wild Things Are', 2009), (22972, 'Green Zone', 2010), (37786, 'Sex and the City 2', 2010), (27581, 'The Other Guys', 2010), (44048, 'Unstoppable', 2010), (37710, 'The Tourist', 2010), (39451, 'Little Fockers', 2010), (76163, 'The Expendables 2', 2012), (68718, 'Django Unchained', 2012), (116711, 'Epic', 2013), (106646, 'The Wolf of Wall Street', 2013), (76649, 'Pompeii', 2014), (157353, 'Transcendence', 2014), (184315, 'Hercules', 2014), (302429, 'Strange Magic', 2015), (205775, 'In the Heart of the Sea', 2015), (271969, 'Ben-Hur', 2016), (375588, 'Robin Hood', 2018), (428078, 'Mortal Engines', 2018), (400157, 'Wonder Park', 2019), (458253, 'Missing Link', 2019), (522162, 'Midway', 2019), (431693, 'Spies in Disguise', 2019), (527774, 'Raya and the Last Dragon', 2021), (617653, 'The Last Duel', 2021), (511809, 'West Side Story', 2021), (476669, "The King's Man", 2021), (755566, 'Day Shift', 2022), (629176, 'Samaritan', 2022), (744594, 'White Noise', 2022), (603692, 'John Wick: Chapter 4', 2023), (502356, 'The Super Mario Bros. Movie', 2023), (569094, 'Spider-Man: Across the Spider-Verse', 2023), (299054, 'Expend4bles', 2023), (695721, 'The Hunger Games: The Ballad of Songbirds & Snakes', 2023), (1229349, '热辣滚烫', 2024), (967847, 'Ghostbusters: Frozen Empire', 2024), (614933, 'Atlas', 2024), (573435, 'Bad Boys: Ride or Die', 2024), (519182, 'Despicable Me 4', 2024), (956842, 'Fly Me to the Moon', 2024), (831815, 'Saving Bikini Bottom: The Sandy Cheeks Movie', 2024), (1233413, 'Sinners', 2025), (552524, 'Lilo & Stitch', 2025), (803796, 'KPop Demon Hunters', 2025), (1408, 'Cutthroat Island', 1995), (9705, 'Swordfish', 2001), (83542, 'Cloud Atlas', 2012), (109439, 'The Hangover Part III', 2013), (172385, 'Rio 2', 2014), (407451, 'A Wrinkle in Time', 2018), (343668, 'Kingsman: The Golden Circle', 2017), (565770, 'Blue Beetle', 2023), (563, 'Starship Troopers', 1997), (2789, 'The Chronicles of Riddick', 2004), (7840, '10,000 BC', 2008), (10198, 'The Princess and the Frog', 2009), (64682, 'The Great Gatsby', 2013), (77931, 'The Smurfs 2', 2013), (257088, 'Point Break', 2015), (278154, 'Ice Age: Collision Course', 2016), (305470, 'Power Rangers', 2017), (1242898, 'Predator: Badlands', 2025), (369885, 'Allied', 2016), (8489, 'Ali', 2001), (10733, 'The Alamo', 2004), (10588, 'The Cat in the Hat', 2003), (481848, 'The Call of the Wild', 2020), (714, 'Tomorrow Never Dies', 1997), (2024, 'The Patriot', 2000), (36658, 'X2', 2003), (13700, 'Home on the Range', 2004), (10204, 'Around the World in 80 Days', 2004), (163, "Ocean's Twelve", 2004), (2567, 'The Aviator', 2004), (787, 'Mr. & Mrs. Smith', 2005), (1593, 'Night at the Museum', 2006), (1250, 'Ghost Rider', 2007), (1571, 'Live Free or Die Hard', 2007), (34544, 'The A-Team', 2010), (27576, 'Salt', 2010), (41513, 'The Smurfs', 2011), (39254, 'Real Steel', 2011), (50619, 'The Twilight Saga: Breaking Dawn - Part 1', 2011), (80274, "Ender's Game", 2013), (53182, '300: Rise of an Empire', 2014), (262500, 'Insurgent', 2015), (254128, 'San Andreas', 2015), (262504, 'Allegiant', 2016), (296524, 'Deepwater Horizon', 2016), (283366, "Miss Peregrine's Home for Peculiar Children", 2016), (274870, 'Passengers', 2016), (315837, 'Ghost in the Shell', 2017), (383498, 'Deadpool 2', 2018), (479455, 'Men in Black: International', 2019), (550988, 'Free Guy', 2021), (580489, 'Venom: Let There Be Carnage', 2021), (675353, 'Sonic the Hedgehog 2', 2022), (594767, 'Shazam! Fury of the Gods', 2023), (639720, 'IF', 2024), (799766, 'Better Man', 2024), (798645, 'The Running Man', 2025), (364689, 'Ferdinand', 2017), (38745, "Gulliver's Travels", 2010), (1895, 'Star Wars: Episode III - Revenge of the Sith', 2005), (36955, 'True Lies', 1994), (1893, 'Star Wars: Episode I - The Phantom Menace', 1999), (1995, 'Lara Croft: Tomb Raider', 2001), (585, 'Monsters, Inc.', 2001), (1535, 'Spy Game', 2001), (12100, 'Windtalkers', 2002), (68724, 'Elysium', 2013), (290595, "The Huntsman: Winter's War", 2016), (399361, 'Triple Frontier', 2019), (365177, 'Borderlands', 2024), (9619, "Dante's Peak", 1997), (335983, 'Venom', 2018), (696806, 'The Adam Project', 2022), (37834, 'Knight and Day', 2010), (602666, '唐人街探案3', 2021), (696506, 'Mickey 17', 2025), (1911, 'The 13th Warrior', 1999), (10865, 'Atlantis: The Lost Empire', 2001), (1894, 'Star Wars: Episode II - Attack of the Clones', 2002), (10996, 'Stuart Little 2', 2002), (9471, "Charlie's Angels: Full Throttle", 2003), (9477, 'King Arthur', 2004), (2048, 'I, Robot', 2004), (920, 'Cars', 2006), (7459, 'Speed Racer', 2008), (42888, 'How Do You Know', 2010), (40805, 'The Green Hornet', 2011), (50620, 'The Twilight Saga: Breaking Dawn - Part 2', 2012), (87827, 'Life of Pi', 2012), (75612, 'Oblivion', 2013), (76170, 'The Wolverine', 2013), (97020, 'RoboCop', 2014), (166424, 'Fantastic Four', 2015), (291805, 'Now You See Me 2', 2016), (324668, 'Jason Bourne', 2016), (274855, 'Geostorm', 2017), (427641, 'Rampage', 2018), (426543, 'The Nutcracker and the Four Realms', 2018), (335787, 'Uncharted', 2022), (592831, 'Megalopolis', 2024), (912649, 'Venom: The Last Dance', 2024), (1155281, '封神第二部：战火西岐', 2025), (1062722, 'Frankenstein', 2025), (939243, 'Sonic the Hedgehog 3', 2024), (8871, 'How the Grinch Stole Christmas', 2000), (415, 'Batman & Robin', 1997), (955, 'Mission: Impossible II', 2000), (671, "Harry Potter and the Philosopher's Stone", 2001), (435, 'The Day After Tomorrow', 2004), (591, 'The Da Vinci Code', 2006), (18823, 'Clash of the Titans', 2010), (51497, 'Fast Five', 2011), (12445, 'Harry Potter and the Deathly Hallows: Part 2', 2011), (58574, 'Sherlock Holmes: A Game of Shadows', 2011), (64635, 'Total Recall', 2012), (86834, 'Noah', 2014), (98566, 'Teenage Mutant Ninja Turtles', 2014), (131631, 'The Hunger Games: Mockingjay - Part 1', 2014), (136799, 'Trolls', 2016), (262841, 'Monster Trucks', 2016), (121856, "Assassin's Creed", 2016), (295693, 'The Boss Baby', 2017), (282035, 'The Mummy', 2017), (447200, 'Skyscraper', 2018), (512200, 'Jumanji: The Next Level', 2019), (475430, 'Artemis Fowl', 2020), (412656, 'Chaos Walking', 2021), (787699, 'Wonka', 2023), (746036, 'The Fall Guy', 2024), (1635, 'The Island', 2005), (181533, 'Night at the Museum: Secret of the Tomb', 2014), (10567, 'Dinosaur', 2000), (10009, 'Brother Bear', 2003), (166428, 'How to Train Your Dragon: The Hidden World', 2019), (615656, 'Meg 2: The Trench', 2023), (929, 'Godzilla', 1998), (37135, 'Tarzan', 1999), (2133, 'The Perfect Storm', 2000), (8961, 'Bad Boys II', 2003), (7364, 'Sahara', 2005), (1495, 'Kingdom of Heaven', 2005), (1979, 'Fantastic Four: Rise of the Silver Surfer', 2007), (6637, 'National Treasure: Book of Secrets', 2007), (9502, 'Kung Fu Panda', 2008), (6972, 'Australia', 2008), (13183, 'Watchmen', 2009), (38055, 'Megamind', 2010), (17578, 'The Adventures of Tintin', 2011), (417859, 'Puss in Boots', 2011), (65759, 'Happy Feet Two', 2011), (70981, 'Prometheus', 2012), (49040, 'The Bourne Legacy', 2012), (72559, 'G.I. Joe: Retaliation', 2013), (82700, 'After Earth', 2013), (49524, 'R.I.P.D.', 2013), (101299, 'The Hunger Games: Catching Fire', 2013), (102899, 'Ant-Man', 2015), (400650, 'Mary Poppins Returns', 2018), (539972, 'Kraven the Hunter', 2024), (74, 'War of the Worlds', 2005), (270946, 'Penguins of Madagascar', 2014), (10137, 'Stuart Little', 1999), (36643, 'The World Is Not Enough', 1999), (10048, 'Stealth', 2005), (82, 'Miami Vice', 2006), (44896, 'Rango', 2011), (49519, 'The Croods', 2013), (77950, 'Turbo', 2013), (228161, 'Home', 2015), (281957, 'The Revenant', 2015), (308531, 'Teenage Mutant Ninja Turtles: Out of the Shadows', 2016), (424783, 'Bumblebee', 2018), (2114, 'Final Fantasy: The Spirits Within', 2001), (1927, 'Hulk', 2003), (557, 'Spider-Man', 2002), (95, 'Armageddon', 1998), (944, 'Lethal Weapon 4', 1998), (676, 'Pearl Harbor', 2001), (608, 'Men in Black II', 2002), (9016, 'Treasure Planet', 2002), (616, 'The Last Samurai', 2003), (11774, "Lemony Snicket's A Series of Unfortunate Events", 2004), (5174, 'Rush Hour 3', 2007), (1726, 'Iron Man', 2008), (1771, 'Captain America: The First Avenger', 2011), (147441, 'Exodus: Gods and Kings', 2014), (205584, 'Gods of Egypt', 2016), (267935, 'The BFG', 2016), (363088, 'Ant-Man and the Wasp', 2018), (453405, 'Gemini Man', 2019), (36669, 'Die Another Day', 2002), (43074, 'Ghostbusters', 2016), (1735, 'The Mummy: Tomb of the Dragon Emperor', 2008), (56292, 'Mission: Impossible - Ghost Protocol', 2011), (80321, "Madagascar 3: Europe's Most Wanted", 2012), (81188, 'Rise of the Guardians', 2012), (82703, 'Mr. Peabody & Sherman', 2014), (82702, 'How to Train Your Dragon 2', 2014), (140300, 'Kung Fu Panda 3', 2016), (346698, 'Barbie', 2023), (406759, 'Moonfall', 2022), (11619, 'Flushed Away', 2006), (297762, 'Wonder Woman', 2017), (604, 'The Matrix Reloaded', 2003), (605, 'The Matrix Revolutions', 2003), (8619, 'Master and Commander: The Far Side of the World', 2003), (809, 'Shrek 2', 2004), (272, 'Batman Begins', 2005), (118, 'Charlie and the Chocolate Factory', 2005), (9982, 'Chicken Little', 2005), (674, 'Harry Potter and the Goblet of Fire', 2005), (956, 'Mission: Impossible III', 2006), (36557, 'Casino Royale', 2006), (1267, 'Meet the Robinsons', 2007), (1858, 'Transformers', 2007), (2062, 'Ratatouille', 2007), (675, 'Harry Potter and the Order of the Phoenix', 2007), (5559, 'Bee Movie', 2007), (6479, 'I Am Legend', 2007), (1724, 'The Incredible Hulk', 2008), (8960, 'Hancock', 2008), (10527, 'Madagascar: Escape 2 Africa', 2008), (13053, 'Bolt', 2008), (4922, 'The Curious Case of Benjamin Button', 2008), (13448, 'Angels & Demons', 2009), (2080, 'X-Men Origins: Wolverine', 2009), (13475, 'Star Trek', 2009), (18360, 'Night at the Museum: Battle of the Smithsonian', 2009), (19585, 'G-Force', 2009), (7978, 'The Wolfman', 2010), (10196, 'The Last Airbender', 2010), (27022, "The Sorcerer's Apprentice", 2010), (50321, 'Mars Needs Moms', 2011), (10195, 'Thor', 2011), (49444, 'Kung Fu Panda 2', 2011), (57165, 'Wrath of the Titans', 2012), (62213, 'Dark Shadows', 2012), (117251, 'White House Down', 2013), (109445, 'Frozen', 2013), (135397, 'Jurassic World', 2015), (177677, 'Mission: Impossible - Rogue Nation', 2015), (266647, 'Pan', 2015), (269149, 'Zootopia', 2016), (277834, 'Moana', 2016), (311324, 'The Great Wall', 2016), (281338, 'War for the Planet of the Apes', 2017), (268896, 'Pacific Rim: Uprising', 2018), (345940, 'The Meg', 2018), (447404, 'Pokémon Detective Pikachu', 2019), (330457, 'Frozen II', 2019), (509967, '6 Underground', 2019), (379686, 'Space Jam: A New Legacy', 2021), (566525, 'Shang-Chi and the Legend of the Ten Rings', 2021), (568124, 'Encanto', 2021), (532639, 'Pinocchio', 2022), (823464, 'Godzilla x Kong: The New Empire', 2024), (280180, 'Beverly Hills Cop: Axel F', 2024), (402431, 'Wicked', 2024), (1241982, 'Moana 2', 2024), (950387, 'A Minecraft Movie', 2025), (1087192, 'How to Train Your Dragon', 2025), (1022787, 'Elio', 2025), (967941, 'Wicked: For Good', 2025), (1084242, 'Zootopia 2', 2025), (493529, 'Dungeons & Dragons: Honor Among Thieves', 2023), (299537, 'Captain Marvel', 2019), (1263256, 'Happy Gilmore 2', 2025), (1966, 'Alexander', 2004), (10140, 'The Chronicles of Narnia: The Voyage of the Dawn Treader', 2010), (87101, 'Terminator Genisys', 2015), (718821, 'Twisters', 2024), (616747, 'Haunted Mansion', 2023), (749170, 'Heads of State', 2025), (993710, 'Back in Action', 2025), (398978, 'The Irishman', 2019), (1639, 'Speed 2: Cruise Control', 1997), (7131, 'Van Helsing', 2004), (503, 'Poseidon', 2006), (810, 'Shrek the Third', 2007), (2310, 'Beowulf', 2007), (49538, 'X-Men: First Class', 2011), (82992, 'Fast & Furious 6', 2013), (124905, 'Godzilla', 2014), (131634, 'The Hunger Games: Mockingjay - Part 2', 2015), (68735, 'Warcraft', 2016), (321612, 'Beauty and the Beast', 2017), (297802, 'Aquaman', 2018), (429617, 'Spider-Man: Far From Home', 2019), (512195, 'Red Notice', 2021), (653346, 'Kingdom of the Planet of the Apes', 2024), (49849, 'Cowboys & Aliens', 2011), (5255, 'The Polar Express', 2004), (10191, 'How to Train Your Dragon', 2010), (10192, 'Shrek Forever After', 2010), (82690, 'Wreck-It Ralph', 2012), (177572, 'Big Hero 6', 2014), (47933, 'Independence Day: Resurgence', 2016), (753342, 'Napoleon', 2023), (786892, 'Furiosa: A Mad Max Saga', 2024), (8487, 'Wild Wild West', 1999), (20526, 'TRON: Legacy', 2010), (44826, 'Hugo', 2011), (58595, 'Snow White and the Huntsman', 2012), (76338, 'Thor: The Dark World', 2013), (100402, 'Captain America: The Winter Soldier', 2014), (119450, 'Dawn of the Planet of the Apes', 2014), (118340, 'Guardians of the Galaxy', 2014), (241259, 'Alice Through the Looking Glass', 2016), (351286, 'Jurassic World: Fallen Kingdom', 2018), (399579, 'Alita: Battle Angel', 2019), (329996, 'Dumbo', 2019), (373571, 'Godzilla: King of the Monsters', 2019), (9804, 'Waterworld', 1995), (652, 'Troy', 2004), (2698, 'Evan Almighty', 2007), (15512, 'Monsters vs Aliens', 2009), (14160, 'Up', 2009), (14869, 'G.I. Joe: The Rise of Cobra', 2009), (64686, '47 Ronin', 2013), (105864, 'The Good Dinosaur', 2015), (278927, 'The Jungle Book', 2016), (297761, 'Suicide Squad', 2016), (274857, 'King Arthur: Legend of the Sword', 2017), (260514, 'Cars 3', 2017), (315635, 'Spider-Man: Homecoming', 2017), (333339, 'Ready Player One', 2018), (404368, 'Ralph Breaks the Internet', 2018), (407436, 'Mowgli: Legend of the Jungle', 2018), (301528, 'Toy Story 4', 2019), (448119, 'Dolittle', 2020), (508947, 'Turning Red', 2022), (800158, 'The Killer', 2023), (1022796, 'Wish', 2023), (1054867, 'One Battle After Another', 2025), (76757, 'Jupiter Ascending', 2015), (339964, 'Valerian and the City of a Thousand Planets', 2017), (137113, 'Edge of Tomorrow', 2014), (246655, 'X-Men: Apocalypse', 2016), (411, 'The Chronicles of Narnia: The Lion, the Witch and the Wardrobe', 2005), (2268, 'The Golden Compass', 2007), (10681, 'WALL·E', 2008), (68726, 'Pacific Rim', 2013), (102651, 'Maleficent', 2014), (258489, 'The Legend of Tarzan', 2016), (284052, 'Doctor Strange', 2016), (259316, 'Fantastic Beasts and Where to Find Them', 2016), (284053, 'Thor: Ragnarok', 2017), (877269, 'Strange World', 2022), (822119, 'Captain America: Brave New World', 2025), (986056, 'Thunderbolts*', 2025), (1234821, 'Jurassic World Rebirth', 2025), (420817, 'Aladdin', 2019), (217, 'Indiana Jones and the Kingdom of the Crystal Skull', 2008), (62177, 'Brave', 2012), (188927, 'Star Trek Beyond', 2016), (293167, 'Kong: Skull Island', 2017), (420809, 'Maleficent: Mistress of Evil', 2019), (290859, 'Terminator: Dark Fate', 2019), (436969, 'The Suicide Squad', 2021), (414906, 'The Batman', 2022), (54138, 'Star Trek Into Darkness', 2013), (168259, 'Furious 7', 2015), (158852, 'Tomorrowland', 2015), (624860, 'The Matrix Resurrections', 2021), (693134, 'Dune: Part Two', 2024), (889737, 'Joker: Folie à Deux', 2024), (38356, 'Transformers: Dark of the Moon', 2011), (81005, 'Jack the Giant Slayer', 2013), (667538, 'Transformers: Rise of the Beasts', 2023), (296, 'Terminator 3: Rise of the Machines', 2003), (558, 'Spider-Man 2', 2004), (58, "Pirates of the Caribbean: Dead Man's Chest", 2006), (10764, 'Quantum of Solace', 2008), (534, 'Terminator Salvation', 2009), (8373, 'Transformers: Revenge of the Fallen', 2009), (14161, '2012', 2009), (17979, 'A Christmas Carol', 2009), (12155, 'Alice in Wonderland', 2010), (10138, 'Iron Man 2', 2010), (20662, 'Robin Hood', 2010), (9543, 'Prince of Persia: The Sands of Time', 2010), (10193, 'Toy Story 3', 2010), (49013, 'Cars 2', 2011), (44912, 'Green Lantern', 2011), (68728, 'Oz the Great and Powerful', 2013), (68721, 'Iron Man 3', 2013), (72190, 'World War Z', 2013), (62211, 'Monsters University', 2013), (102382, 'The Amazing Spider-Man 2', 2014), (127380, 'Finding Dory', 2016), (330459, 'Rogue One: A Star Wars Story', 2016), (283995, 'Guardians of the Galaxy Vol. 2', 2017), (284054, 'Black Panther', 2018), (260513, 'Incredibles 2', 2018), (338952, 'Fantastic Beasts: The Crimes of Grindelwald', 2018), (320288, 'Dark Phoenix', 2019), (384018, 'Fast & Furious Presents: Hobbs & Shaw', 2019), (508439, 'Onward', 2020), (337401, 'Mulan', 2020), (464052, 'Wonder Woman 1984', 2020), (399566, 'Godzilla vs. Kong', 2021), (385128, 'F9', 2021), (337404, 'Cruella', 2021), (508943, 'Luca', 2021), (497698, 'Black Widow', 2021), (451048, 'Jungle Cruise', 2021), (588228, 'The Tomorrow War', 2021), (779029, '长津湖', 2021), (524434, 'Eternals', 2021), (634649, 'Spider-Man: No Way Home', 2021), (928123, '长津湖之水门桥', 2022), (338953, 'Fantastic Beasts: The Secrets of Dumbledore', 2022), (718789, 'Lightyear', 2022), (725201, 'The Gray Man', 2022), (436270, 'Black Adam', 2022), (640146, 'Ant-Man and the Wasp: Quantumania', 2023), (976573, 'Elemental', 2023), (466420, 'Killers of the Flower Moon', 2023), (848538, 'Argylle', 2024), (1022789, 'Inside Out 2', 2024), (533535, 'Deadpool & Wolverine', 2024), (762509, 'Mufasa: The Lion King', 2024), (617126, 'The Fantastic 4: First Steps', 2025), (577922, 'Tenet', 2020), (572802, 'Aquaman and the Lost Kingdom', 2023), (254, 'King Kong', 2005), (44833, 'Battleship', 2012), (36668, 'X-Men: The Last Stand', 2006), (91314, 'Transformers: Age of Extinction', 2014), (812583, 'Wake Up Dead Man: A Knives Out Mystery', 2025), (1930, 'The Amazing Spider-Man', 2012), (57201, 'The Lone Ranger', 2013), (335988, 'Transformers: The Last Knight', 2017), (24428, 'The Avengers', 2012), (298618, 'The Flash', 2023), (575264, 'Mission: Impossible - Dead Reckoning Part One', 2023), (533533, 'TRON: Ares', 2025), (1452, 'Superman Returns', 2006), (2454, 'The Chronicles of Narnia: Prince Caspian', 2008), (41154, 'Men in Black 3', 2012), (49521, 'Man of Steel', 2013), (1061474, 'Superman', 2025), (166426, 'Pirates of the Caribbean: Dead Men Tell No Tales', 2017), (99861, 'Avengers: Age of Ultron', 2015), (206647, 'Spectre', 2015), (140607, 'Star Wars: The Force Awakens', 2015), (767, 'Harry Potter and the Half-Blood Prince', 2009), (12444, 'Harry Potter and the Deathly Hallows: Part 1', 2010), (49026, 'The Dark Knight Rises', 2012), (49051, 'The Hobbit: An Unexpected Journey', 2012), (57158, 'The Hobbit: The Desolation of Smaug', 2013), (127585, 'X-Men: Days of Future Past', 2014), (122917, 'The Hobbit: The Battle of the Five Armies', 2014), (209112, 'Batman v Superman: Dawn of Justice', 2016), (271110, 'Captain America: Civil War', 2016), (337339, 'The Fate of the Furious', 2017), (348350, 'Solo: A Star Wars Story', 2018), (370172, 'No Time to Die', 2021), (616037, 'Thor: Love and Thunder', 2022), (505642, 'Black Panther: Wakanda Forever', 2022), (447365, 'Guardians of the Galaxy Vol. 3', 2023), (845781, 'Red One', 2024), (559, 'Spider-Man 3', 2007), (38757, 'Tangled', 2010), (420818, 'The Lion King', 2019), (49529, 'John Carter', 2012), (447273, 'Snow White', 2025), (609681, 'The Marvels', 2023), (335977, 'Indiana Jones and the Dial of Destiny', 2023), (453395, 'Doctor Strange in the Multiverse of Madness', 2022), (447277, 'The Little Mermaid', 2023), (285, "Pirates of the Caribbean: At World's End", 2007), (141052, 'Justice League', 2017), (181808, 'Star Wars: The Last Jedi', 2017), (299536, 'Avengers: Infinity War', 2018), (911430, 'F1', 2025), (558449, 'Gladiator II', 2024), (777443, 'The Electric State', 2025), (385687, 'Fast X', 2023), (83533, 'Avatar: Fire and Ash', 2025), (1865, 'Pirates of the Caribbean: On Stranger Tides', 2011), (575265, 'Mission: Impossible - The Final Reckoning', 2025), (76600, 'Avatar: The Way of Water', 2022), (181812, 'Star Wars: The Rise of Skywalker', 2019), (507086, 'Jurassic World Dominion', 2022)]
 
 _UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -66,18 +70,23 @@ _MC_HEADERS = {
     "Referer": "https://www.metacritic.com/",
 }
 
-# 공용 비블로킹 워커 풀 (with 블록의 shutdown(wait=True) 블로킹 없이 timeout 즉시 반환!)
-_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=24, thread_name_prefix="critics")
+_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=28, thread_name_prefix="critics")
 
 _CACHE = {}           # cache_key -> (expires_at, data_dict)
 _CACHE_LOCK = threading.Lock()
-_CACHE_MAX = 2600
+_CACHE_MAX = 4000
+
+_SNAP_VER = 0
+_SNAP_CACHE = (None, None, None)  # (ver, etag, json_bytes)
+_SNAP_LOCK = threading.Lock()
 
 _INFLIGHT = {}        # key -> threading.Event
 _INFLIGHT_LOCK = threading.Lock()
 
 _RT_BG_EVENTS = {}    # ckey -> threading.Event
 _RT_BG_LOCK = threading.Lock()
+
+_LAST_USER_REQ = 0.0  # 유휴 시더 양보용 타임스탬프
 
 _DB_READY = False
 _DB_READY_LOCK = threading.Lock()
@@ -99,9 +108,20 @@ _IMDB_DS_LOADED_AT = 0.0
 _IMDB_DS_LOADING = False
 
 _SESSION = requests.Session()
-_ADAPTER = HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0)
+_ADAPTER = HTTPAdapter(pool_connections=36, pool_maxsize=36, max_retries=0)
 _SESSION.mount("https://", _ADAPTER)
 _SESSION.mount("http://", _ADAPTER)
+
+
+def _db_conn():
+    fn = getattr(db, "pooled_connect", None)
+    return fn() if callable(fn) else db.connect()
+
+
+def _bump_snap_ver():
+    global _SNAP_VER
+    with _SNAP_LOCK:
+        _SNAP_VER += 1
 
 
 def _is_gql_dead():
@@ -263,17 +283,6 @@ def _load_imdb_dataset_sync():
             _IMDB_DS_LOADING = False
 
 
-def _imdb_dataset_boot_loop():
-    time.sleep(0.5)
-    while True:
-        _load_imdb_dataset_sync()
-        time.sleep(86400 if _imdb_ds_ready() else 300)
-
-
-if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
-    threading.Thread(target=_imdb_dataset_boot_loop, daemon=True).start()
-
-
 def _imdb_dataset_rating(imdb_id):
     if not imdb_id:
         return None
@@ -330,7 +339,7 @@ def _ensure_critics_table():
         if _DB_READY:
             return True
         try:
-            with db.connect() as conn:
+            with _db_conn() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         """
@@ -362,7 +371,7 @@ def _ram_get(key):
         return _hydrate_imdb_from_ds(dict(data))
 
 
-def _ram_set(key, data, ttl):
+def _ram_set(key, data, ttl, bump_snap=False):
     now = time.time()
     with _CACHE_LOCK:
         if len(_CACHE) >= _CACHE_MAX:
@@ -370,16 +379,18 @@ def _ram_set(key, data, ttl):
             for k in expired:
                 _CACHE.pop(k, None)
             if len(_CACHE) >= _CACHE_MAX:
-                for k in list(_CACHE.keys())[:300]:
+                for k in list(_CACHE.keys())[:400]:
                     _CACHE.pop(k, None)
         _CACHE[key] = (now + ttl, dict(data))
+    if bump_snap:
+        _bump_snap_ver()
 
 
 def _db_get_many(keys):
     if not keys or not _ensure_critics_table():
         return {}
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT cache_key, payload FROM critics_cache WHERE cache_key = ANY(%s) AND expires_at > now()",
@@ -406,7 +417,7 @@ def _db_set_one(key, data, ttl_sec):
     try:
         exp = datetime.now(timezone.utc) + timedelta(seconds=int(ttl_sec))
         raw = json.dumps(data, ensure_ascii=False)
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
@@ -424,8 +435,49 @@ def _db_set_one(key, data, ttl_sec):
         pass
 
 
+def _preload_db_cache_to_ram():
+    """서버 기동 시 DB에 저장된 전체 평론 캐시(최대 3,000편)를 단 1회 쿼리로 RAM에 적재합니다."""
+    if not _ensure_critics_table():
+        return 0
+    loaded = 0
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT cache_key, payload
+                    FROM critics_cache
+                    WHERE expires_at > now()
+                    ORDER BY updated_at DESC
+                    LIMIT 3000
+                    """
+                )
+                rows = cur.fetchall()
+        now = time.time()
+        with _CACHE_LOCK:
+            for k, val in rows:
+                if isinstance(val, str):
+                    try:
+                        val = json.loads(val)
+                    except Exception:
+                        continue
+                if not isinstance(val, dict):
+                    continue
+                if val.get("imdb") is None and val.get("meta") is None and val.get("rt") is None:
+                    continue
+                val = _hydrate_imdb_from_ds(dict(val))
+                nk = k if k.startswith(f"{_CACHE_VER}:") else (f"{_CACHE_VER}:{k}" if k.startswith("t:") else k)
+                if nk not in _CACHE or k.startswith(f"{_CACHE_VER}:"):
+                    _CACHE[nk] = (now + 86400, val)
+                    loaded += 1
+        if loaded:
+            _bump_snap_ver()
+    except Exception:
+        pass
+    return loaded
+
+
 def _cache_get_any(primary_key, legacy_key=None):
-    """RAM 먼저 확인 후, 미스 시 단일 SQL 쿼리로 v3 키 + 레거시 키를 한 번에 조회합니다."""
     hit = _ram_get(primary_key)
     if hit is not None:
         return hit
@@ -439,17 +491,18 @@ def _cache_get_any(primary_key, legacy_key=None):
         if leg is not None and (leg.get("imdb") is not None or leg.get("meta") is not None or leg.get("rt") is not None):
             found = leg
     if found is not None:
-        _ram_set(primary_key, found, 3600)
+        _ram_set(primary_key, found, 86400, bump_snap=True)
         return found
     return None
 
 
 def _cache_set(key, data, ram_ttl, db_ttl=None):
-    _ram_set(key, data, ram_ttl)
+    has_score = any(data.get(k) is not None for k in ("imdb", "meta", "rt"))
+    _ram_set(key, data, ram_ttl, bump_snap=has_score)
     if db_ttl is None:
         db_ttl = ram_ttl
     if db_ttl >= 600:
-        threading.Thread(target=_db_set_one, args=(key, dict(data), db_ttl), daemon=True).start()
+        _POOL.submit(_db_set_one, key, dict(data), db_ttl)
 
 
 def _norm_title(s):
@@ -499,8 +552,7 @@ def _safe_float(val, lo=0.0, hi=10.0):
     return round(f, 1) if lo <= f <= hi else None
 
 
-def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=3.0):
-    """TMDB 영문 메타데이터(영문 제목 · 원제 · 개봉연도 · IMDb ID) 조회."""
+def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=2.6):
     if not tmdb_id or not tmdb_key:
         return {}
     url = "https://api.themoviedb.org/3/movie/%s" % tmdb_id
@@ -526,8 +578,7 @@ def _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=3.0):
         return {}
 
 
-def _fetch_imdb_graphql(imdb_id, timeout=2.2):
-    """IMDb 공개 GraphQL 엔드포인트로 IMDb 평점과 Metascore를 JSON 직접 조회합니다."""
+def _fetch_imdb_graphql(imdb_id, timeout=1.8):
     if not imdb_id or not re.match(r"^tt\d+$", str(imdb_id)) or _is_gql_dead():
         return {}
     payload = {
@@ -560,8 +611,7 @@ def _fetch_imdb_graphql(imdb_id, timeout=2.2):
         return {}
 
 
-def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=2.8):
-    """OMDb API 조회 (일일 한도 서킷 브레이커 + 영화 타입 제한)."""
+def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=2.2):
     if not omdb_key or _is_omdb_dead(omdb_key):
         return {}
     params = {"apikey": omdb_key, "tomatoes": "true"}
@@ -787,7 +837,7 @@ def _parse_rt_search_html(search_html, en_title, target_year=None):
 
 def _probe_rt_url(url, year=""):
     try:
-        r = _SESSION.get(url, headers=_RT_HEADERS, timeout=2.8)
+        r = _SESSION.get(url, headers=_RT_HEADERS, timeout=2.6)
         if not r.ok:
             return None
         parsed = _parse_rt_movie_html(r.text, target_year=year)
@@ -802,7 +852,7 @@ def _probe_rt_url(url, year=""):
 def _probe_rt_search(en_title, year=""):
     try:
         surl = "https://www.rottentomatoes.com/search?search=" + quote_plus(en_title)
-        r = _SESSION.get(surl, headers=_RT_HEADERS, timeout=2.8)
+        r = _SESSION.get(surl, headers=_RT_HEADERS, timeout=2.6)
         if not r.ok:
             return None
         hit = _parse_rt_search_html(r.text, en_title, target_year=year)
@@ -821,7 +871,6 @@ def _probe_rt_search(en_title, year=""):
 
 
 def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
-    """공용 비블로킹 _POOL 로 RT 검색+슬러그를 병렬 조회하고 최대 3.2초에 즉시 반환합니다."""
     if known_url and "rottentomatoes.com/m/" in known_url:
         hit = _probe_rt_url(known_url, year=year)
         if hit:
@@ -856,7 +905,7 @@ def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
     for u in slugs[:2]:
         tasks.append(_POOL.submit(_probe_rt_url, u, year))
 
-    deadline = time.time() + 3.2
+    deadline = time.time() + 3.0
     pending = set(tasks)
     best = None
     while pending:
@@ -936,7 +985,7 @@ def _parse_imdb_meta_html(page_html):
     return out
 
 
-def _probe_imdb_meta(imdb_id, timeout=2.5):
+def _probe_imdb_meta(imdb_id, timeout=2.3):
     if not imdb_id or not re.match(r"^tt\d+$", str(imdb_id)):
         return {}
     try:
@@ -1012,7 +1061,7 @@ def _parse_mc_movie_html(page_html, target_year=None):
     return {"meta": meta} if meta is not None else None
 
 
-def _probe_mc_url(url, year="", timeout=2.2):
+def _probe_mc_url(url, year="", timeout=2.0):
     if _is_mc_dead():
         return None
     try:
@@ -1029,7 +1078,7 @@ def _probe_mc_url(url, year="", timeout=2.2):
         return None
 
 
-def _probe_mc_search(en_title, year="", timeout=2.2):
+def _probe_mc_search(en_title, year="", timeout=2.0):
     if not en_title or _is_mc_dead():
         return None
     try:
@@ -1065,7 +1114,7 @@ def _probe_mc_search(en_title, year="", timeout=2.2):
             cands.append((rank, "https://www.metacritic.com" + path + "/"))
         cands.sort(key=lambda x: -x[0])
         for _, url in cands[:1]:
-            hit = _probe_mc_url(url, year=year, timeout=2.0)
+            hit = _probe_mc_url(url, year=year, timeout=1.9)
             if hit and hit.get("meta") is not None:
                 return hit
     except Exception:
@@ -1074,7 +1123,6 @@ def _probe_mc_search(en_title, year="", timeout=2.2):
 
 
 def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imdb=False):
-    """공용 비블로킹 _POOL 로 IMDb GraphQL + IMDb HTML + Metacritic을 병렬 조회 (최대 3.0초 하드 월)."""
     titles = []
     for t in (en_title, orig_title):
         t = str(t or "").strip()
@@ -1103,17 +1151,17 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imd
     tasks = []
     if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
         if not _is_gql_dead():
-            tasks.append(_POOL.submit(_fetch_imdb_graphql, imdb_id, 2.2))
-        tasks.append(_POOL.submit(_probe_imdb_meta, imdb_id, 2.5))
+            tasks.append(_POOL.submit(_fetch_imdb_graphql, imdb_id, 1.8))
+        tasks.append(_POOL.submit(_probe_imdb_meta, imdb_id, 2.3))
     for u in mc_urls[:2]:
-        tasks.append(_POOL.submit(_probe_mc_url, u, year, 2.2))
+        tasks.append(_POOL.submit(_probe_mc_url, u, year, 2.0))
     if titles and not _is_mc_dead():
-        tasks.append(_POOL.submit(_probe_mc_search, titles[0], year, 2.2))
+        tasks.append(_POOL.submit(_probe_mc_search, titles[0], year, 2.0))
 
     if not tasks:
         return {}, False
 
-    deadline = time.time() + 3.0
+    deadline = time.time() + 2.8
     pending = set(tasks)
     merged = {}
     while pending:
@@ -1139,165 +1187,7 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imd
     return merged, bool(pending)
 
 
-def _resolve_fast_scores(tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, skip_omdb=False):
-    """1단계 고속 조회 (공용 비블로킹 _POOL 사용):
-       TMDB(imdb_id) + IMDb 공식 데이터셋(0.002ms) + OMDb(가능 시) + IMDb GraphQL 병렬 실행."""
-    has_ascii_en = bool(en_title and re.search(r"[A-Za-z]", en_title))
-    om = {}
-    tm = {}
-    gql = {}
-    use_omdb = (not skip_omdb) and (not _is_omdb_dead(omdb_key))
-
-    if imdb_id:
-        futs = {}
-        if use_omdb:
-            futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 2.6)
-        if not _is_gql_dead():
-            futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 2.0)
-        if tmdb_id and tmdb_key and not has_ascii_en:
-            futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.5)
-        if futs:
-            done, _ = concurrent.futures.wait(futs.values(), timeout=2.7)
-            for k, fut in futs.items():
-                if fut in done:
-                    try:
-                        val = fut.result() or {}
-                    except Exception:
-                        val = {}
-                    if k == "om":
-                        om = val
-                    elif k == "gql":
-                        gql = val
-                    elif k == "tm":
-                        tm = val
-    elif tmdb_id and tmdb_key:
-        if has_ascii_en and use_omdb:
-            f_tm = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.8)
-            f_om = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 2.6)
-            done, _ = concurrent.futures.wait([f_tm, f_om], timeout=2.9)
-            if f_tm in done:
-                try:
-                    tm = f_tm.result() or {}
-                except Exception:
-                    tm = {}
-            if f_om in done:
-                try:
-                    om = f_om.result() or {}
-                except Exception:
-                    om = {}
-        else:
-            tm = _fetch_tmdb_en(tmdb_id, tmdb_key, timeout=3.0)
-
-        tm_iid = (tm.get("imdb_id") or "").strip()
-        om_iid = (om.get("imdb_id") or "").strip()
-        if tm_iid:
-            if om and om_iid != tm_iid:
-                om = {}
-            need_om = use_omdb and not om
-            need_gql = (not _is_gql_dead()) and ((not om) or (om.get("meta") is None) or (_imdb_dataset_rating(tm_iid) is None and om.get("imdb") is None))
-            futs2 = {}
-            if need_om:
-                futs2["om"] = _POOL.submit(_fetch_omdb, tm_iid, tm.get("en_title") or en_title, tm.get("year") or year, omdb_key, 2.6)
-            if need_gql:
-                futs2["gql"] = _POOL.submit(_fetch_imdb_graphql, tm_iid, 2.0)
-            if futs2:
-                done2, _ = concurrent.futures.wait(futs2.values(), timeout=2.7)
-                if "om" in futs2 and futs2["om"] in done2:
-                    try:
-                        om = futs2["om"].result() or {}
-                    except Exception:
-                        om = {}
-                if "gql" in futs2 and futs2["gql"] in done2:
-                    try:
-                        gql = futs2["gql"].result() or {}
-                    except Exception:
-                        gql = {}
-    elif en_title and use_omdb:
-        om = _fetch_omdb("", en_title, year, omdb_key, timeout=2.8)
-
-    final_iid = tm.get("imdb_id") or om.get("imdb_id") or imdb_id or ""
-    final_en = tm.get("en_title") or om.get("en_title") or tm.get("orig_title") or en_title or ""
-    final_orig = tm.get("orig_title") or om.get("en_title") or ""
-    final_yr = tm.get("year") or om.get("year") or year or ""
-
-    imdb_val = _imdb_dataset_rating(final_iid)
-    if imdb_val is None:
-        imdb_val = om.get("imdb")
-    if imdb_val is None:
-        imdb_val = gql.get("imdb")
-
-    meta_val = om.get("meta") if om.get("meta") is not None else gql.get("meta")
-
-    out = {
-        "imdbId": final_iid or None,
-        "imdb": imdb_val,
-        "meta": meta_val,
-        "rt": om.get("rt"),
-        "rtAudience": om.get("rt_audience"),
-        "rtCertified": False,
-        "rtUrl": om.get("rt_url") or None,
-        "_en": final_en,
-        "_orig": final_orig,
-        "_year": final_yr,
-        "_rtDone": om.get("rt") is not None,
-        "_metaDone": meta_val is not None,
-        "_complete": bool(imdb_val is not None and meta_val is not None and om.get("rt") is not None),
-    }
-    return out
-
-
-def _enrich_rt_and_store(ckey, base_out):
-    """2단계 보강 (공용 비블로킹 _POOL, 최대 3.6초 하드 월)."""
-    out = _hydrate_imdb_from_ds(dict(base_out))
-    en_title = out.get("_en") or ""
-    orig_title = out.get("_orig") or ""
-    year = out.get("_year") or ""
-    imdb_id = out.get("imdbId") or ""
-    known_url = out.get("rtUrl") or ""
-
-    want_rt = out.get("rt") is None and bool(en_title or orig_title or known_url)
-    want_meta = (out.get("meta") is None or out.get("imdb") is None) and bool(imdb_id or en_title or orig_title)
-
-    rt_timed_out = False
-    mc_timed_out = False
-
-    futs = {}
-    if want_rt:
-        futs["rt"] = _POOL.submit(_fetch_rt_direct, en_title, year, known_url, orig_title)
-    if want_meta:
-        futs["mc"] = _POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, orig_title, out.get("imdb") is None)
-
-    if futs:
-        done, _ = concurrent.futures.wait(futs.values(), timeout=3.6)
-        if "rt" in futs:
-            if futs["rt"] in done:
-                try:
-                    rt_hit, rt_timed_out = futs["rt"].result()
-                except Exception:
-                    rt_hit, rt_timed_out = {}, True
-                if rt_hit.get("rt") is not None:
-                    out["rt"] = rt_hit["rt"]
-                if rt_hit.get("rt_audience") is not None and out.get("rtAudience") is None:
-                    out["rtAudience"] = rt_hit["rt_audience"]
-                if rt_hit.get("rt_certified"):
-                    out["rtCertified"] = True
-                if rt_hit.get("rt_url"):
-                    out["rtUrl"] = rt_hit["rt_url"]
-            else:
-                rt_timed_out = True
-        if "mc" in futs:
-            if futs["mc"] in done:
-                try:
-                    mc_hit, mc_timed_out = futs["mc"].result()
-                except Exception:
-                    mc_hit, mc_timed_out = {}, True
-                if mc_hit.get("meta") is not None and out.get("meta") is None:
-                    out["meta"] = mc_hit["meta"]
-                if mc_hit.get("imdb") is not None and out.get("imdb") is None:
-                    out["imdb"] = mc_hit["imdb"]
-            else:
-                mc_timed_out = True
-
+def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, mc_timed_out=False):
     _hydrate_imdb_from_ds(out)
     ds_ready = _imdb_ds_ready()
     imdb_missing_cold = bool(out.get("imdb") is None and out.get("imdbId") and not ds_ready)
@@ -1312,15 +1202,176 @@ def _enrich_rt_and_store(ckey, base_out):
 
     if is_complete:
         has_all = (out.get("imdb") is not None and out.get("meta") is not None and out.get("rt") is not None)
-        _cache_set(ckey, out, ram_ttl=86400 if has_all else 7200, db_ttl=86400 * (14 if has_all else 4))
+        _cache_set(ckey, out, ram_ttl=86400 if has_all else 14400, db_ttl=86400 * (30 if has_all else 7))
     elif has_any:
-        _ram_set(ckey, out, 300 if not imdb_missing_cold else 45)
+        _ram_set(ckey, out, 300 if not imdb_missing_cold else 45, bump_snap=True)
     else:
         _ram_set(ckey, out, 30)
     return out
 
 
-def _spawn_rt_bg(ckey, base_out):
+def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, fast_budget=1.15, skip_omdb=False):
+    """진정한 1-Pass 병렬 레이스:
+       t=0에 TMDB + OMDb + GraphQL + RT + MC를 동시 발사!
+       - 3종 모두 모이거나 fast_budget(1.15s)에 도달하면 즉시 반환
+       - 아직 진행 중인 RT/MC 퓨처는 재시작 없이 그대로 _RT_BG_EVENTS 백그라운드 마무리로 인계!"""
+    has_ascii_en = bool(en_title and re.search(r"[A-Za-z]", en_title))
+    use_omdb = (not skip_omdb) and (not _is_omdb_dead(omdb_key))
+
+    out = {
+        "imdbId": imdb_id or None,
+        "imdb": _imdb_dataset_rating(imdb_id) if imdb_id else None,
+        "meta": None,
+        "rt": None,
+        "rtAudience": None,
+        "rtCertified": False,
+        "rtUrl": None,
+        "_en": en_title or "",
+        "_orig": "",
+        "_year": year or "",
+        "_rtDone": False,
+        "_metaDone": False,
+        "_complete": False,
+    }
+
+    futs = {}
+    started_rt = False
+    started_mc = False
+    started_om_iid = False
+    started_gql = False
+
+    if tmdb_id and tmdb_key and (not imdb_id or not has_ascii_en):
+        futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.5)
+    if imdb_id:
+        if use_omdb:
+            futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 2.2)
+            started_om_iid = True
+        if not _is_gql_dead():
+            futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 1.8)
+            started_gql = True
+    elif has_ascii_en and use_omdb:
+        futs["om_t"] = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 2.0)
+
+    if has_ascii_en:
+        futs["rt"] = _POOL.submit(_fetch_rt_direct, en_title, year, "", "")
+        started_rt = True
+        futs["mc"] = _POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, "", out["imdb"] is None)
+        started_mc = True
+
+    def _apply_result(tag, val):
+        nonlocal started_rt, started_mc, started_om_iid, started_gql
+        if not val:
+            return
+        if tag == "tm" and isinstance(val, dict):
+            if val.get("imdb_id"):
+                out["imdbId"] = val["imdb_id"]
+                _hydrate_imdb_from_ds(out)
+            if val.get("en_title"):
+                out["_en"] = val["en_title"]
+            if val.get("orig_title"):
+                out["_orig"] = val["orig_title"]
+            if val.get("year") and not out["_year"]:
+                out["_year"] = val["year"]
+            iid = out.get("imdbId") or ""
+            if iid:
+                if use_omdb and not started_om_iid and (out["meta"] is None or out["rt"] is None or out["imdb"] is None):
+                    futs["om"] = _POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.2)
+                    started_om_iid = True
+                if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
+                    futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.8)
+                    started_gql = True
+            if not started_rt and out["rt"] is None and (out["_en"] or out["_orig"]):
+                futs["rt"] = _POOL.submit(_fetch_rt_direct, out["_en"], out["_year"], out.get("rtUrl") or "", out["_orig"])
+                started_rt = True
+            if not started_mc and (out["meta"] is None or out["imdb"] is None) and (iid or out["_en"] or out["_orig"]):
+                futs["mc"] = _POOL.submit(_fetch_meta_direct, iid, out["_en"], out["_year"], out["_orig"], out["imdb"] is None)
+                started_mc = True
+        elif tag in ("om", "om_t") and isinstance(val, dict):
+            if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
+                return
+            if val.get("imdb_id") and not out.get("imdbId"):
+                out["imdbId"] = val["imdb_id"]
+                _hydrate_imdb_from_ds(out)
+            if val.get("imdb") is not None and out["imdb"] is None:
+                out["imdb"] = val["imdb"]
+            if val.get("meta") is not None and out["meta"] is None:
+                out["meta"] = val["meta"]
+            if val.get("rt") is not None and out["rt"] is None:
+                out["rt"] = val["rt"]
+            if val.get("rt_audience") is not None and out["rtAudience"] is None:
+                out["rtAudience"] = val["rt_audience"]
+            if val.get("rt_url") and not out.get("rtUrl"):
+                out["rtUrl"] = val["rt_url"]
+        elif tag == "gql" and isinstance(val, dict):
+            if val.get("imdb") is not None and out["imdb"] is None:
+                out["imdb"] = val["imdb"]
+            if val.get("meta") is not None and out["meta"] is None:
+                out["meta"] = val["meta"]
+        elif tag == "rt" and isinstance(val, tuple):
+            rt_hit, _ = val
+            if isinstance(rt_hit, dict):
+                if rt_hit.get("rt") is not None and out["rt"] is None:
+                    out["rt"] = rt_hit["rt"]
+                if rt_hit.get("rt_audience") is not None and out["rtAudience"] is None:
+                    out["rtAudience"] = rt_hit["rt_audience"]
+                if rt_hit.get("rt_certified"):
+                    out["rtCertified"] = True
+                if rt_hit.get("rt_url") and not out.get("rtUrl"):
+                    out["rtUrl"] = rt_hit["rt_url"]
+        elif tag == "mc" and isinstance(val, tuple):
+            mc_hit, _ = val
+            if isinstance(mc_hit, dict):
+                if mc_hit.get("meta") is not None and out["meta"] is None:
+                    out["meta"] = mc_hit["meta"]
+                if mc_hit.get("imdb") is not None and out["imdb"] is None:
+                    out["imdb"] = mc_hit["imdb"]
+
+    def _has_all_3():
+        return out["imdb"] is not None and out["meta"] is not None and out["rt"] is not None
+
+    consumed = set()
+    deadline = time.time() + fast_budget
+
+    while True:
+        if _has_all_3():
+            break
+        pending = {f: k for k, f in futs.items() if k not in consumed}
+        if not pending:
+            break
+        rem = deadline - time.time()
+        if rem <= 0:
+            if "tm" in futs and "tm" not in consumed and not out.get("imdbId") and (time.time() - deadline) < 0.45:
+                rem = 0.25
+            else:
+                break
+        done, _ = concurrent.futures.wait(pending.keys(), timeout=max(0.02, rem), return_when=concurrent.futures.FIRST_COMPLETED)
+        if not done:
+            break
+        for fut in done:
+            tag = pending[fut]
+            consumed.add(tag)
+            try:
+                val = fut.result()
+            except Exception:
+                val = None
+            _apply_result(tag, val)
+
+    _hydrate_imdb_from_ds(out)
+
+    rem_futs = {k: f for k, f in futs.items() if k not in consumed}
+    still_need_rt = (out["rt"] is None) and (started_rt or bool(out["_en"] or out["_orig"] or out.get("rtUrl")))
+    still_need_meta = (out["meta"] is None or out["imdb"] is None) and (started_mc or bool(out.get("imdbId") or out["_en"] or out["_orig"]))
+
+    if _has_all_3() or (not rem_futs and not still_need_rt and not still_need_meta):
+        _store_final(ckey, out, want_rt=started_rt, want_meta=started_mc, rt_timed_out=False, mc_timed_out=False)
+        return out, False
+
+    _ram_set(ckey, out, 120, bump_snap=any(out.get(k) is not None for k in ("imdb", "meta", "rt")))
+    _handoff_bg_finish(ckey, dict(out), rem_futs, started_rt, started_mc)
+    return out, True
+
+
+def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
     with _RT_BG_LOCK:
         ev = _RT_BG_EVENTS.get(ckey)
         if ev is not None:
@@ -1330,7 +1381,99 @@ def _spawn_rt_bg(ckey, base_out):
 
     def _job():
         try:
-            _enrich_rt_and_store(ckey, base_out)
+            out = _hydrate_imdb_from_ds(dict(base_out))
+            futs = dict(rem_futs or {})
+            rt_timed_out = False
+            mc_timed_out = False
+
+            if "tm" in futs:
+                try:
+                    tm_val = futs.pop("tm").result(timeout=1.5) or {}
+                    if tm_val.get("imdb_id") and not out.get("imdbId"):
+                        out["imdbId"] = tm_val["imdb_id"]
+                        _hydrate_imdb_from_ds(out)
+                    if tm_val.get("en_title") and not out.get("_en"):
+                        out["_en"] = tm_val["en_title"]
+                    if tm_val.get("orig_title") and not out.get("_orig"):
+                        out["_orig"] = tm_val["orig_title"]
+                    if tm_val.get("year") and not out.get("_year"):
+                        out["_year"] = tm_val["year"]
+                except Exception:
+                    pass
+
+            if not started_rt and out.get("rt") is None and (out.get("_en") or out.get("_orig") or out.get("rtUrl")):
+                futs["rt"] = _POOL.submit(_fetch_rt_direct, out.get("_en") or "", out.get("_year") or "", out.get("rtUrl") or "", out.get("_orig") or "")
+                started_rt_local = True
+            else:
+                started_rt_local = started_rt
+
+            if not started_mc and (out.get("meta") is None or out.get("imdb") is None) and (out.get("imdbId") or out.get("_en") or out.get("_orig")):
+                futs["mc"] = _POOL.submit(_fetch_meta_direct, out.get("imdbId") or "", out.get("_en") or "", out.get("_year") or "", out.get("_orig") or "", out.get("imdb") is None)
+                started_mc_local = True
+            else:
+                started_mc_local = started_mc
+
+            if futs:
+                done, _ = concurrent.futures.wait(futs.values(), timeout=2.8)
+                for tag, fut in futs.items():
+                    if fut not in done:
+                        if tag == "rt":
+                            rt_timed_out = True
+                        elif tag == "mc":
+                            mc_timed_out = True
+                        continue
+                    try:
+                        val = fut.result()
+                    except Exception:
+                        val = None
+                    if not val:
+                        continue
+                    if tag in ("om", "om_t") and isinstance(val, dict):
+                        if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
+                            continue
+                        if val.get("imdb") is not None and out.get("imdb") is None:
+                            out["imdb"] = val["imdb"]
+                        if val.get("meta") is not None and out.get("meta") is None:
+                            out["meta"] = val["meta"]
+                        if val.get("rt") is not None and out.get("rt") is None:
+                            out["rt"] = val["rt"]
+                        if val.get("rt_audience") is not None and out.get("rtAudience") is None:
+                            out["rtAudience"] = val["rt_audience"]
+                        if val.get("rt_url") and not out.get("rtUrl"):
+                            out["rtUrl"] = val["rt_url"]
+                    elif tag == "gql" and isinstance(val, dict):
+                        if val.get("imdb") is not None and out.get("imdb") is None:
+                            out["imdb"] = val["imdb"]
+                        if val.get("meta") is not None and out.get("meta") is None:
+                            out["meta"] = val["meta"]
+                    elif tag == "rt" and isinstance(val, tuple):
+                        rt_hit, r_to = val
+                        rt_timed_out = rt_timed_out or bool(r_to)
+                        if isinstance(rt_hit, dict):
+                            if rt_hit.get("rt") is not None and out.get("rt") is None:
+                                out["rt"] = rt_hit["rt"]
+                            if rt_hit.get("rt_audience") is not None and out.get("rtAudience") is None:
+                                out["rtAudience"] = rt_hit["rt_audience"]
+                            if rt_hit.get("rt_certified"):
+                                out["rtCertified"] = True
+                            if rt_hit.get("rt_url") and not out.get("rtUrl"):
+                                out["rtUrl"] = rt_hit["rt_url"]
+                    elif tag == "mc" and isinstance(val, tuple):
+                        mc_hit, m_to = val
+                        mc_timed_out = mc_timed_out or bool(m_to)
+                        if isinstance(mc_hit, dict):
+                            if mc_hit.get("meta") is not None and out.get("meta") is None:
+                                out["meta"] = mc_hit["meta"]
+                            if mc_hit.get("imdb") is not None and out.get("imdb") is None:
+                                out["imdb"] = mc_hit["imdb"]
+
+            _store_final(
+                ckey, out,
+                want_rt=started_rt_local,
+                want_meta=started_mc_local,
+                rt_timed_out=rt_timed_out,
+                mc_timed_out=mc_timed_out,
+            )
         finally:
             ev.set()
             with _RT_BG_LOCK:
@@ -1365,6 +1508,41 @@ def _public_payload(out, rt_pending=False):
     }
 
 
+def _boot_and_idle_seed_loop():
+    """부팅 시 DB 캐시 -> RAM 일괄 적재 + IMDb 공식 데이터셋 로딩 + 유휴 시간 핵심작 영구 축적."""
+    time.sleep(0.6)
+    _preload_db_cache_to_ram()
+    _load_imdb_dataset_sync()
+
+    for tid, en_t, yr in _SEED_LIST:
+        try:
+            ckey = f"{_CACHE_VER}:t:{tid}"
+            if _ram_get(ckey) is not None:
+                continue
+            while time.time() - _LAST_USER_REQ < 4.0:
+                time.sleep(1.5)
+            out, pending = _parallel_race(
+                ckey, str(tid), "", en_t, str(yr), "", DEFAULT_TMDB_KEY,
+                fast_budget=1.4, skip_omdb=True
+            )
+            if pending:
+                with _RT_BG_LOCK:
+                    ev = _RT_BG_EVENTS.get(ckey)
+                if ev:
+                    ev.wait(timeout=3.5)
+            time.sleep(3.5)
+        except Exception:
+            time.sleep(5.0)
+
+    while True:
+        time.sleep(86400 if _imdb_ds_ready() else 300)
+        _load_imdb_dataset_sync()
+
+
+if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
+    threading.Thread(target=_boot_and_idle_seed_loop, daemon=True).start()
+
+
 @bp.route("/api/critics/status", methods=["GET"])
 def critics_status():
     with _IMDB_DS_LOCK:
@@ -1385,8 +1563,61 @@ def critics_status():
     })
 
 
+@bp.route("/api/critics/snapshot", methods=["GET"])
+def critics_snapshot():
+    """RAM에 적재된 전체 평론 캐시 초경량 스냅샷(ETag + 304).
+       브라우저가 1회 수신하면 캐시된 모든 영화의 평론 점수가 클릭 즉시 0.000초로 표시됩니다!"""
+    global _SNAP_CACHE
+    with _SNAP_LOCK:
+        cur_ver = _SNAP_VER
+        c_ver, c_etag, c_body = _SNAP_CACHE
+
+    if c_body is None or c_ver != cur_ver:
+        now = time.time()
+        compact = {}
+        with _CACHE_LOCK:
+            for k, (exp, d) in _CACHE.items():
+                if now > exp or not isinstance(d, dict):
+                    continue
+                if k.startswith(f"{_CACHE_VER}:t:"):
+                    tid = k[len(_CACHE_VER) + 3:]
+                elif k.startswith("t:"):
+                    tid = k[2:]
+                else:
+                    continue
+                if not tid.isdigit():
+                    continue
+                im = d.get("imdb")
+                mc = d.get("meta")
+                rt = d.get("rt")
+                ra = d.get("rtAudience")
+                if im is None and mc is None and rt is None:
+                    continue
+                compact[tid] = [
+                    im,
+                    mc,
+                    rt,
+                    ra,
+                    d.get("imdbId") or "",
+                    1 if d.get("_complete") else 0,
+                ]
+        body = json.dumps({"v": cur_ver, "m": compact}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = '"' + hashlib.md5(body).hexdigest()[:16] + '"'
+        with _SNAP_LOCK:
+            _SNAP_CACHE = (cur_ver, etag, body)
+        c_etag, c_body = etag, body
+
+    headers = {"ETag": c_etag, "Cache-Control": "public, max-age=120"}
+    if request.headers.get("If-None-Match") == c_etag:
+        return Response(status=304, headers=headers)
+    return Response(c_body, mimetype="application/json", headers=headers)
+
+
 @bp.route("/api/critics", methods=["GET"])
 def get_critics():
+    global _LAST_USER_REQ
+    _LAST_USER_REQ = time.time()
+
     imdb_id = (request.args.get("imdb_id") or "").strip()
     tmdb_id = (request.args.get("tmdb_id") or "").strip()
     en_title = (request.args.get("en") or "").strip()
@@ -1412,7 +1643,7 @@ def get_critics():
         with _RT_BG_LOCK:
             bg_ev = _RT_BG_EVENTS.get(ckey)
         if bg_ev is not None:
-            bg_ev.wait(timeout=4.5)
+            bg_ev.wait(timeout=3.4)
             after_bg = _ram_get(ckey)
             if after_bg is not None:
                 return jsonify(_public_payload(after_bg, rt_pending=False))
@@ -1426,7 +1657,7 @@ def get_critics():
         need_enrich = need_rt or need_meta
         if (not need_enrich) or fast_mode:
             if need_enrich and fast_mode:
-                _spawn_rt_bg(ckey, cached)
+                _handoff_bg_finish(ckey, cached, {}, False, False)
             return jsonify(_public_payload(cached, rt_pending=need_enrich))
 
     inflight_key = f"{ckey}:{'f' if fast_mode else 'r'}"
@@ -1440,7 +1671,7 @@ def get_critics():
             _INFLIGHT[inflight_key] = my_ev
 
     if wait_ev is not None:
-        wait_ev.wait(timeout=4.5)
+        wait_ev.wait(timeout=3.5)
         after = _ram_get(ckey)
         if after is not None:
             rt_done = bool(after.get("_rtDone") or after.get("rt") is not None)
@@ -1448,28 +1679,27 @@ def get_critics():
             return jsonify(_public_payload(after, rt_pending=(fast_mode and not (rt_done and meta_done))))
 
     try:
-        base = cached if (rt_only and cached is not None) else _resolve_fast_scores(
-            tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key
+        if rt_only and cached is not None:
+            ev = _handoff_bg_finish(ckey, cached, {}, False, False)
+            ev.wait(timeout=3.2)
+            done_obj = _ram_get(ckey) or cached
+            return jsonify(_public_payload(done_obj, rt_pending=False))
+
+        out, still_pending = _parallel_race(
+            ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key,
+            fast_budget=1.15 if fast_mode else 2.8,
+            skip_omdb=False,
         )
-
         if fast_mode:
-            need_rt = (base.get("rt") is None) and bool(base.get("_en") or base.get("_orig") or base.get("rtUrl"))
-            need_meta = (base.get("meta") is None or base.get("imdb") is None) and bool(base.get("imdbId") or base.get("_en") or base.get("_orig"))
-            need_enrich = need_rt or need_meta
-            if not need_enrich:
-                base["_rtDone"] = True
-                base["_metaDone"] = True
-                has_any = any(base.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience"))
-                base["_complete"] = has_any
-                if has_any:
-                    _cache_set(ckey, base, ram_ttl=86400, db_ttl=86400 * 14)
-                return jsonify(_public_payload(base, rt_pending=False))
-            _ram_set(ckey, base, 120)
-            _spawn_rt_bg(ckey, base)
-            return jsonify(_public_payload(base, rt_pending=True))
+            return jsonify(_public_payload(out, rt_pending=still_pending))
 
-        full = _enrich_rt_and_store(ckey, base)
-        return jsonify(_public_payload(full, rt_pending=False))
+        if still_pending:
+            with _RT_BG_LOCK:
+                ev = _RT_BG_EVENTS.get(ckey)
+            if ev is not None:
+                ev.wait(timeout=2.6)
+            out = _ram_get(ckey) or out
+        return jsonify(_public_payload(out, rt_pending=False))
     finally:
         if wait_ev is None:
             with _INFLIGHT_LOCK:
@@ -1479,7 +1709,6 @@ def get_critics():
 
 
 def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
-    """홈 큐레이션 배치 검증 전용 (OMDb 쿼터 보호, 공식 데이터셋 + IMDb GraphQL)."""
     tid = str(tmdb_id or "").strip()
     ck = f"{_CACHE_VER}:t:{tid}"
     mc_k = f"{_CACHE_VER}:mc:{tid}"
@@ -1491,13 +1720,16 @@ def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
         if mc_hit is not None:
             return mc_hit
 
-    base = _resolve_fast_scores(tid, "", str(en_title or "").strip(), str(year or "").strip()[:4], omdb_key, tmdb_key, skip_omdb=True)
-    res = {
-        "meta": base.get("meta"),
-        "imdb": base.get("imdb"),
-        "rt": base.get("rt"),
-        "imdbId": base.get("imdbId"),
-    }
+    tm = _fetch_tmdb_en(tid, tmdb_key, timeout=2.0) if (tid and tmdb_key) else {}
+    iid = (tm.get("imdb_id") or "").strip()
+    imdb_val = _imdb_dataset_rating(iid)
+    meta_val = None
+    if iid and not _is_gql_dead():
+        gql = _fetch_imdb_graphql(iid, timeout=1.5)
+        if imdb_val is None:
+            imdb_val = gql.get("imdb")
+        meta_val = gql.get("meta")
+    res = {"meta": meta_val, "imdb": imdb_val, "rt": None, "imdbId": iid or None}
     if tid and tid.isdigit():
         _ram_set(mc_k, res, 7200 if (res["meta"] is not None or res["imdb"] is not None) else 180)
     return res
@@ -1505,7 +1737,6 @@ def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
 
 @bp.route("/api/critics/batch", methods=["POST"])
 def get_critics_batch():
-    """여러 작품의 IMDb · 메타크리틱 점수를 DB 캐시 + 공식 데이터셋 + GraphQL로 반환."""
     body = request.get_json(silent=True) or {}
     items = body.get("items")
     if not isinstance(items, list):
@@ -1550,14 +1781,14 @@ def get_critics_batch():
         for tid, en, yr in miss_ram:
             hit = db_hits.get(f"{_CACHE_VER}:t:{tid}") or db_hits.get(f"t:{tid}")
             if hit is not None:
-                _ram_set(f"{_CACHE_VER}:t:{tid}", hit, 3600)
+                _ram_set(f"{_CACHE_VER}:t:{tid}", hit, 86400)
                 scores[tid] = {"meta": hit.get("meta"), "imdb": hit.get("imdb"), "rt": hit.get("rt"), "imdbId": hit.get("imdbId")}
             else:
                 todo.append((tid, en, yr))
 
     if todo:
         futs = {_POOL.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid for (tid, en, yr) in todo[:12]}
-        done, _ = concurrent.futures.wait(futs.keys(), timeout=5.0)
+        done, _ = concurrent.futures.wait(futs.keys(), timeout=4.2)
         for fut, tid in futs.items():
             if fut in done:
                 try:

@@ -4702,7 +4702,7 @@ window.addEventListener("message", function (e) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=116">
+<link rel="modulepreload" href="/shelf3d.js?v=177">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -5955,7 +5955,7 @@ window.addEventListener("message", function (e) {
       0 -1px 3px rgba(0,0,0,.45);
   }
   .cabinet[data-case="clear"] .case .cap {
-    background: linear-gradient(90deg, rgba(145,152,164,.26) 0%, rgba(235,238,244,.52) 52%, rgba(130,138,150,.24) 100%);
+    background: linear-gradient(90deg, rgba(28,32,40,.72) 0%, rgba(180,192,208,.44) 48%, rgba(22,26,34,.76) 100%);
   }
   .cabinet[data-case="dvd"] .case .cap {
     background: linear-gradient(90deg, #101114 0%, #2a2c32 54%, #131418 100%);
@@ -6026,15 +6026,16 @@ window.addEventListener("message", function (e) {
   }
   .cabinet[data-case="clear"] .case .face {
     border-radius: 3px 4px 4px 3px !important;
-    background: #101114;
-    border: 1.5px solid rgba(232,236,242,.26);
-    padding: 2px;
+    background: linear-gradient(155deg, #22262e 0%, #101216 45%, #171a21 100%);
+    border: 1px solid rgba(220,228,238,.18);
+    padding: 3px;
     box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,.13),
-      inset 0 1px 2px rgba(255,255,255,.36),
-      inset 0 -3px 5px rgba(0,0,0,.72),
-      10px 8px 18px -4px rgba(0,0,0,.76),
-      3px 3px 6px rgba(0,0,0,.60) !important;
+      inset 0 0 0 1px rgba(10,12,16,.72),
+      inset 0 1px 1px rgba(238,244,252,.28),
+      inset 2px 0 3px rgba(232,238,248,.12),
+      inset 0 -3px 6px rgba(0,0,0,.78),
+      10px 8px 18px -4px rgba(0,0,0,.78),
+      3px 3px 6px rgba(0,0,0,.62) !important;
   }
   .cabinet[data-case="dvd"] .case .face {
     border-radius: 2px 4px 4px 2px !important;
@@ -7224,7 +7225,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=116" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
+<script type="module" src="/shelf3d.js?v=177" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
 </head>
 <body>
 <div class="room">
@@ -26421,8 +26422,42 @@ function film(id) { return FILM_BY_ID[id]; }
     return fallbackOmdbClient();
   };
 
-  /* 호버 시 무분별한 외부 스크래핑·OMDb 쿼터 소진을 막기 위해 클릭 시에만 정확히 조회합니다. */
+  /* 호버 시 무분별한 외부 스크래핑·OMDb 쿼터 소진을 막기 위해 실제 클릭/터치 시에만 조회합니다. */
   APP.prefetchCrit = function () {};
+
+  /* ── 획기적 0.000초 평론 로딩: 서버 기조회 전체 스냅샷 1회 경량 동기화 (/api/critics/snapshot) ── */
+  APP.syncCritSnapshot = function () {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return;
+    fetch("/api/critics/snapshot", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var mp = d && d.m;
+        if (!mp || typeof mp !== "object") return;
+        var changed = false;
+        Object.keys(mp).forEach(function (tid) {
+          var row = mp[tid];
+          if (!Array.isArray(row)) return;
+          var tk = "t" + tid;
+          var prev = APP.crit[tk];
+          if (prev && prev._v === CRIT_VER && prev._checked && prev.rt != null && prev.meta != null && prev.imdb != null) return;
+          APP.crit[tk] = {
+            _v: CRIT_VER,
+            _checked: row[5] ? 1 : ((row[0] != null && row[1] != null && row[2] != null) ? 1 : 0),
+            imdbId: row[4] || (prev && prev.imdbId) || null,
+            imdb: row[0] != null ? row[0] : (prev && prev.imdb != null ? prev.imdb : null),
+            meta: row[1] != null ? row[1] : (prev && prev.meta != null ? prev.meta : null),
+            rt: row[2] != null ? row[2] : (prev && prev.rt != null ? prev.rt : null),
+            rtAudience: row[3] != null ? row[3] : (prev && prev.rtAudience != null ? prev.rtAudience : null),
+            rtCertified: !!(prev && prev.rtCertified),
+            rtUrl: (prev && prev.rtUrl) || null
+          };
+          changed = true;
+        });
+        if (changed) _saveCritCache();
+      })
+      .catch(function () {});
+  };
+  setTimeout(function () { try { APP.syncCritSnapshot(); } catch (e) {} }, 900);
 
   APP.critLoad = function (filmId) {
     var hit = APP.critOf(filmId);
@@ -35449,6 +35484,17 @@ function film(id) { return FILM_BY_ID[id]; }
     });
 
     var mhome = document.getElementById("mhome");
+    if (mhome) mhome.addEventListener("pointerdown", function (e) {
+      var card = e.target.closest && e.target.closest(".mcard");
+      if (!card || typeof APP.critByTmdb !== "function") return;
+      var r = card.getAttribute("data-mrow"), i = parseInt(card.getAttribute("data-midx"), 10);
+      var it = mHomeRows[r] && mHomeRows[r][i];
+      if (!it || !it.tmdbId) return;
+      var hit = APP.crit && APP.crit["t" + it.tmdbId];
+      if (hit && hit._v === CRIT_VER && hit._checked) return;
+      var enHint = (it.rawTmdb && it.rawTmdb.original_title) || it.en || "";
+      APP.critByTmdb(it.tmdbId, null, it.id || null, { en: enHint, year: it.year || "" });
+    }, { passive: true });
     if (mhome) mhome.addEventListener("click", function (e) {
       var scBtn = e.target.closest && e.target.closest("[data-mscroll]");
       if (scBtn) {

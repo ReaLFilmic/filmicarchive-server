@@ -10,6 +10,9 @@ const BD_FRAME_PNG = "/shelf-bd-frame.png?v=112";
 const DVD_FRAME_PC = "/shelf-dvd-frame.webp?v=112";
 const DVD_FRAME_MOB = "/shelf-dvd-frame-m.webp?v=112";
 const DVD_FRAME_PNG = "/shelf-dvd-frame.png?v=112";
+const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=177";
+const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=177";
+const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=177";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -553,12 +556,29 @@ function makeSpineTexture(film, caseStyle, moodBg, brandLogoImg, titleLogoCanvas
     g.fillStyle = "rgba(255,255,255,0.09)";
     g.fillRect(0, 93, W, 1.5);
   } else {
-    const topRim = g.createLinearGradient(0, 0, 0, 22);
-    topRim.addColorStop(0, "rgba(255,255,255,0.12)");
-    topRim.addColorStop(0.28, "rgba(0,0,0,0.34)");
-    topRim.addColorStop(1, "rgba(0,0,0,0)");
+    // 스카나보 클리어 케이스 특유의 상/하 투명 아크릴 엔드캡 굴절 + 얇은 PP 필름 세로 하이라이트
+    const topRim = g.createLinearGradient(0, 0, 0, 28);
+    topRim.addColorStop(0.0, "rgba(18,22,28,0.82)");
+    topRim.addColorStop(0.18, "rgba(218,226,236,0.28)");
+    topRim.addColorStop(0.38, "rgba(10,12,16,0.48)");
+    topRim.addColorStop(1.0, "rgba(0,0,0,0)");
     g.fillStyle = topRim;
-    g.fillRect(0, 0, W, 22);
+    g.fillRect(0, 0, W, 28);
+    const botRim = g.createLinearGradient(0, H - 26, 0, H);
+    botRim.addColorStop(0.0, "rgba(0,0,0,0)");
+    botRim.addColorStop(0.62, "rgba(10,12,16,0.44)");
+    botRim.addColorStop(0.84, "rgba(212,220,230,0.22)");
+    botRim.addColorStop(1.0, "rgba(12,14,18,0.84)");
+    g.fillStyle = botRim;
+    g.fillRect(0, H - 26, W, 26);
+    const sheen = g.createLinearGradient(0, 0, W, 0);
+    sheen.addColorStop(0.0, "rgba(255,255,255,0)");
+    sheen.addColorStop(0.22, "rgba(235,242,250,0.10)");
+    sheen.addColorStop(0.32, "rgba(255,255,255,0.03)");
+    sheen.addColorStop(0.78, "rgba(220,230,242,0.05)");
+    sheen.addColorStop(1.0, "rgba(255,255,255,0)");
+    g.fillStyle = sheen;
+    g.fillRect(0, 0, W, H);
   }
 
   const titleCenterY = caseStyle === "clear" ? 462 : 486;
@@ -965,8 +985,8 @@ class PhotorealShelf3D {
     this.pbrCache = new Map();
     this.logoImg = { bluray: null, dvd: null };
     this.caseGeos = {};
-    this.frameTex = { bluray: null, dvd: null };
-    this.frameMat = { bluray: null, dvd: null };
+    this.frameTex = { bluray: null, dvd: null, clear: null };
+    this.frameMat = { bluray: null, dvd: null, clear: null };
 
     this.cases = [];
     this.spineInst = null;
@@ -1119,20 +1139,34 @@ class PhotorealShelf3D {
       metalness: 0.04,
       envMapIntensity: 0.40,
     });
-    this.matClearOuter = new THREE.MeshStandardMaterial({
-      color: 0xf0f2f5,
-      roughness: 0.16,
-      metalness: 0.06,
-      transparent: true,
-      opacity: 0.20,
-      envMapIntensity: 0.45,
-      depthWrite: false,
-    });
+    this.matClearOuter = isMob
+      ? new THREE.MeshStandardMaterial({
+          color: 0xd4dde8,
+          roughness: 0.09,
+          metalness: 0.12,
+          transparent: true,
+          opacity: 0.22,
+          envMapIntensity: 0.92,
+          depthWrite: false,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: 0xdce4ef,
+          roughness: 0.055,
+          metalness: 0.02,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          ior: 1.49,
+          specularIntensity: 0.95,
+          transparent: true,
+          opacity: 0.23,
+          envMapIntensity: 1.25,
+          depthWrite: false,
+        });
     this.matClearInner = new THREE.MeshStandardMaterial({
-      color: 0x121316,
-      roughness: 0.70,
-      metalness: 0.02,
-      envMapIntensity: 0.20,
+      color: 0x171a20,
+      roughness: 0.34,
+      metalness: 0.06,
+      envMapIntensity: 0.42,
     });
     this.matSeam = new THREE.MeshStandardMaterial({ color: 0x040507, roughness: 0.90, metalness: 0.0 });
     this.matContact = new THREE.MeshBasicMaterial({
@@ -1173,6 +1207,12 @@ class PhotorealShelf3D {
     };
     loadShellFrame("bluray", isMob ? BD_FRAME_MOB : BD_FRAME_PC, BD_FRAME_PNG, 0.38);
     loadShellFrame("dvd", isMob ? DVD_FRAME_MOB : DVD_FRAME_PC, DVD_FRAME_PNG, 0.62);
+    loadShellFrame("clear", isMob ? CLEAR_FRAME_MOB : CLEAR_FRAME_PC, CLEAR_FRAME_PNG, 0.14);
+    if (this.frameMat.clear) {
+      this.frameMat.clear.emissiveIntensity = 0.12;
+      this.frameMat.clear.metalness = 0.08;
+      this.frameMat.clear.envMapIntensity = 0.72;
+    }
 
     const buildShellGeos = (W, H, D, rTop, rBot, bevT, bevS, winSpec) => {
       const innerD = Math.max(0.02, D - bevT * 2);
@@ -1190,13 +1230,13 @@ class PhotorealShelf3D {
 
       let coreGeo = null;
       if (!winSpec) {
-        const coreShape = makeCaseShape(W - 0.092, H - 0.092, Math.max(0.02, rTop - 0.026), Math.max(0.014, rBot - 0.016));
+        const coreShape = makeCaseShape(W - 0.070, H - 0.070, Math.max(0.018, rTop - 0.020), Math.max(0.014, rBot - 0.014));
         coreGeo = new THREE.ExtrudeGeometry(coreShape, {
-          depth: Math.max(0.02, D - 0.052),
+          depth: Math.max(0.02, D - 0.042),
           bevelEnabled: false,
           curveSegments: isMob ? 6 : 8,
         });
-        coreGeo.translate(0, 0.046, -(D - 0.052) / 2);
+        coreGeo.translate(0, 0.035, -(D - 0.042) / 2);
         coreGeo.userData.sharedGeo = true;
       }
 
@@ -1245,7 +1285,10 @@ class PhotorealShelf3D {
       cx: (dvdML - dvdMR) * 0.5, cy: dvdMB + (dvdH - dvdMT - dvdMB) * 0.5,
     });
 
-    this.caseGeos.clear = buildShellGeos(1.44, 1.82, 0.150, 0.036, 0.032, 0.012, 0.010, null);
+    const clrW = 1.44, clrH = 1.82;
+    const clrML = clrW * (27 / 768), clrMR = clrW * (19 / 768), clrMT = clrH * (19 / 972), clrMB = clrH * (19 / 972);
+    this.caseGeos.clear = buildShellGeos(clrW, clrH, 0.152, 0.034, 0.030, 0.012, 0.010, null);
+    this.caseGeos.clear.artClearShift = { cx: (clrML - clrMR) * 0.5, cy: clrMB + (clrH - clrMT - clrMB) * 0.5 };
 
     this.spineGeos = {};
     const buildSharedSpine = (SW, baseH, SD, bulge, bevT, bevS, topTrim, botTrim, winRatio) => {
@@ -1296,7 +1339,7 @@ class PhotorealShelf3D {
     this.spineGeos.dvd    = buildSharedSpine(0.240, 1.94, 1.44, 0.062, 0.018, 0.012, 0.024, 0.022, {
       ml: 36 / 768, mr: 26 / 768, mt: 118 / 1059, mb: 29 / 1059,
     });
-    this.spineGeos.clear  = buildSharedSpine(0.214, 1.80, 1.44, 0.012, 0.006, 0.005, 0.008, 0.008, null);
+    this.spineGeos.clear  = buildSharedSpine(0.216, 1.80, 1.44, 0.034, 0.011, 0.008, 0.014, 0.014, null);
 
     this.discGeos = buildOpticalDiscGeos(isMob);
     this.discBackTex = isMob ? makeDiscBackDataTexture() : null;
@@ -1702,30 +1745,44 @@ class PhotorealShelf3D {
       g.add(seam);
     }
 
-    const artCX = winSpec ? winSpec.cx : 0;
-    const artCY = winSpec ? winSpec.cy : H * 0.5;
+    const artCX = winSpec ? winSpec.cx : (spec.artClearShift ? spec.artClearShift.cx : 0);
+    const artCY = winSpec ? winSpec.cy : (spec.artClearShift ? spec.artClearShift.cy : H * 0.5);
     const artZ = frontZ + 0.0018;
 
     const wantSz = isHero ? (isMob ? "w500" : "w780") : (isMob ? "w342" : "w500");
     const cachedHit = posterUrl ? this.posterCache.get(toSameOriginPoster(posterUrl, wantSz)) : null;
     const initTex = (cachedHit && cachedHit.ready) ? cachedHit.tex : this.blankTex;
 
-    const coverMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: initTex,
-      emissive: 0xffffff,
-      emissiveMap: initTex,
-      emissiveIntensity: 0.24,
-      roughness: 0.78,
-      metalness: 0.0,
-      envMapIntensity: 0.16,
-    });
+    const coverMat = (isClear && !isMob)
+      ? new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          map: initTex,
+          emissive: 0xffffff,
+          emissiveMap: initTex,
+          emissiveIntensity: 0.13,
+          roughness: 0.26,
+          metalness: 0.0,
+          clearcoat: 0.90,
+          clearcoatRoughness: 0.08,
+          specularIntensity: 0.55,
+          envMapIntensity: 0.46,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: initTex,
+          emissive: 0xffffff,
+          emissiveMap: initTex,
+          emissiveIntensity: isClear ? 0.15 : 0.24,
+          roughness: isClear ? 0.30 : 0.78,
+          metalness: isClear ? 0.04 : 0.0,
+          envMapIntensity: isClear ? 0.38 : 0.16,
+        });
     const coverMesh = new THREE.Mesh(artGeo, coverMat);
     coverMesh.position.set(artCX, artCY, artZ);
     if (!isMob) coverMesh.receiveShadow = true;
     g.add(coverMesh);
 
-    if (!isClear && this.frameMat[style]) {
+    if (this.frameMat[style]) {
       const framePlane = new THREE.Mesh(frameGeo, this.frameMat[style]);
       framePlane.position.set(0, H / 2, frontZ + 0.0042);
       g.add(framePlane);
@@ -1816,9 +1873,9 @@ class PhotorealShelf3D {
       emissive: 0xffffff,
       emissiveMap: spineTex,
       emissiveIntensity: 0.16,
-      roughness: isClear ? 0.64 : (isDvd ? 0.58 : 0.36),
-      metalness: 0.04,
-      envMapIntensity: isClear ? 0.22 : 0.42,
+      roughness: isClear ? 0.26 : (isDvd ? 0.58 : 0.36),
+      metalness: isClear ? 0.06 : 0.04,
+      envMapIntensity: isClear ? 0.54 : 0.42,
     });
     const front = new THREE.Mesh(sg.frontGeo, spineMat);
     front.scale.y = scaleY;
@@ -1838,15 +1895,15 @@ class PhotorealShelf3D {
       map: initTex,
       emissive: 0xffffff,
       emissiveMap: initTex,
-      emissiveIntensity: 0.24,
-      roughness: 0.78,
-      metalness: 0.0,
-      envMapIntensity: 0.16,
+      emissiveIntensity: isClear ? 0.15 : 0.24,
+      roughness: isClear ? 0.28 : 0.78,
+      metalness: isClear ? 0.04 : 0.0,
+      envMapIntensity: isClear ? 0.42 : 0.16,
     });
     const sideArt = new THREE.Mesh(sg.sideArtGeo, coverMat);
     sideWrap.add(sideArt);
 
-    if (!isClear && this.frameMat[style]) {
+    if (this.frameMat[style]) {
       const sideFrame = new THREE.Mesh(sg.sideFrameGeo, this.frameMat[style]);
       sideWrap.add(sideFrame);
     } else {
