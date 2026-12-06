@@ -1508,9 +1508,47 @@ def home_base_bundle():
     return resp
 
 
+def _prewarm_hot_static_gzip():
+    """서버 기동 직후 모바일 체감 속도에 직결되는 핵심 정적 에셋의 gzip 바이트를 RAM에 미리 캐시."""
+    try:
+        _get_index_bundle()
+    except Exception:
+        pass
+    sdir = app.static_folder or "static"
+    for rel in (
+        "watchroom/room.html",
+        "watchroom/room.css",
+        "watchroom/room.js",
+        "watchroom/theater.js",
+        "watchroom/vendor/three/build/three.module.js",
+        "tabs/together.html",
+    ):
+        try:
+            fp = os.path.join(sdir, rel)
+            if not os.path.isfile(fp):
+                continue
+            with open(fp, "rb") as fh:
+                raw = fh.read()
+            if len(raw) < 1024 or len(raw) > 3_500_000:
+                continue
+            ckey = ("/" + rel, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
+            with _GZIP_LOCK:
+                if ckey in _GZIP_CACHE:
+                    continue
+            gz = _gzip.compress(raw, compresslevel=6)
+            with _GZIP_LOCK:
+                _GZIP_CACHE[ckey] = gz
+        except Exception:
+            pass
+
+
 def _boot_prewarm_home_worker():
-    """서버 기동 직후 DB 영구 큐레이션 캐시 적재 + 홈 베이스 4개 레일 + 날씨 + 미캐시 큐레이션 520편 백그라운드 예열."""
-    _time.sleep(0.5)
+    """서버 기동 직후 정적 Gzip 예열 + DB 영구 큐레이션 캐시 적재 + 홈 베이스 4개 레일 + 날씨 + 미캐시 큐레이션 520편 백그라운드 예열."""
+    try:
+        _prewarm_hot_static_gzip()
+    except Exception:
+        pass
+    _time.sleep(0.4)
     try:
         _load_cur_resolve_db_cache()
     except Exception:
@@ -1623,7 +1661,7 @@ def _optimize_response(resp):
             gz = _gzip.compress(raw, compresslevel=5)
             if ckey is not None:
                 with _GZIP_LOCK:
-                    if len(_GZIP_CACHE) >= 32:
+                    if len(_GZIP_CACHE) >= 96:
                         _GZIP_CACHE.clear()
                     _GZIP_CACHE[ckey] = gz
         resp.set_data(gz)
@@ -1654,12 +1692,52 @@ _SPA_ROUTES = (
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
 
 
+_INDEX_CACHE = {"etag": None, "mtime": 0.0, "raw": None, "gz": None}
+_INDEX_LOCK = _threading.Lock()
+
+
+def _get_index_bundle():
+    p = os.path.join(app.static_folder or "static", "index.html")
+    mt = os.path.getmtime(p)
+    with _INDEX_LOCK:
+        if _INDEX_CACHE["raw"] is not None and _INDEX_CACHE["mtime"] == mt:
+            return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"]
+    with open(p, "rb") as fh:
+        raw = fh.read()
+    etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
+    gz = _gzip.compress(raw, compresslevel=6)
+    with _INDEX_LOCK:
+        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz})
+    return etag, raw, gz
+
+
 @app.route("/")
 def home():
-    # 웹사이트를 서버가 직접 내보냅니다. 배포 직후 구버전 캐시가 남지 않게 no-cache 헤더를 붙입니다.
-    resp = app.send_static_file("index.html")
-    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    return resp
+    # 강한 ETag + 304 Not Modified: 재방문·새로고침 시 816KB index.html 재전송 0바이트 (새 배포 시 즉시 갱신!)
+    try:
+        etag, raw, gz = _get_index_bundle()
+        if request.headers.get("If-None-Match") == etag:
+            resp = Response(status=304)
+            resp.headers["ETag"] = etag
+            resp.headers["Cache-Control"] = "no-cache"
+            resp.headers["Vary"] = "Accept-Encoding"
+            return resp
+        ae = (request.headers.get("Accept-Encoding") or "").lower()
+        if "gzip" in ae:
+            resp = Response(gz, status=200, mimetype="text/html; charset=utf-8")
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Content-Length"] = str(len(gz))
+        else:
+            resp = Response(raw, status=200, mimetype="text/html; charset=utf-8")
+            resp.headers["Content-Length"] = str(len(raw))
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Vary"] = "Accept-Encoding"
+        return resp
+    except Exception:
+        resp = app.send_static_file("index.html")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
 
 
 for _spa_r in _SPA_ROUTES:

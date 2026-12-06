@@ -810,7 +810,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr251";
+const PBR_TEX_VER = "pbr252";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -1631,15 +1631,17 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.webp",   { repeat: [9, 13],  color: false, aniso }));
   const ceilAo       = reg(loadPbrTex(C + "ceiling_grid_ao.webp",      { repeat: [9, 13],  color: false, aniso }));
 
-  const stageMap     = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isSW ? (W + "sw_floor_albedo.webp") : isDI ? (W + "di_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : isN ? (W + "nc_checker_albedo.webp") : (C + "dark_wood_albedo.webp"), { repeat: [10, 2], color: true, aniso }));
-  const stageNormal  = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isSW ? (W + "sw_floor_normal.webp") : isDI ? (W + "di_floor_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : isY ? (C + "cinema_carpet_normal.webp") : (C + "dark_wood_normal.webp"), { repeat: [10, 2], color: false, aniso }));
-  const stageRough   = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isSW ? (W + "sw_floor_rough.webp") : isDI ? (W + "di_floor_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : isY ? (C + "cinema_carpet_rough.webp") : (C + "dark_wood_rough.webp"), { repeat: [10, 2], color: false, aniso }));
-  const stageAo      = (isF || isD) ? null : reg(loadPbrTex((isY || isN) ? (C + "cinema_carpet_ao.webp") : (C + "dark_wood_ao.webp"), { repeat: [10, 2], color: false, aniso }));
+  const isWonderTex = isF || isN || isD || isY || isA || isW || isH || isYF || isSW || isDI || isMS || isTP || isPC || isKD || isKM;
+  // 원더 테마 15개관은 일반 무대/커튼을 숨기므로 불필요한 8장 PBR 텍스처 다운로드·GPU 업로드를 생략!
+  const stageMap     = isWonderTex ? carpetMap    : reg(loadPbrTex(C + "dark_wood_albedo.webp", { repeat: [10, 2], color: true,  aniso }));
+  const stageNormal  = isWonderTex ? carpetNormal : reg(loadPbrTex(C + "dark_wood_normal.webp", { repeat: [10, 2], color: false, aniso }));
+  const stageRough   = isWonderTex ? carpetRough  : reg(loadPbrTex(C + "dark_wood_rough.webp",  { repeat: [10, 2], color: false, aniso }));
+  const stageAo      = isWonderTex ? carpetAo     : reg(loadPbrTex(C + "dark_wood_ao.webp",     { repeat: [10, 2], color: false, aniso }));
 
-  const curtainMap    = reg(loadPbrTex(C + "velvet_seat_albedo.webp",  { repeat: [4, 4],   color: true,  aniso }));
-  const curtainNormal = reg(loadPbrTex(C + "velvet_seat_normal.webp",  { repeat: [4, 4],   color: false, aniso }));
-  const curtainRough  = reg(loadPbrTex(C + "velvet_seat_rough.webp",   { repeat: [4, 4],   color: false, aniso }));
-  const curtainAo     = reg(loadPbrTex(C + "velvet_seat_ao.webp",      { repeat: [4, 4],   color: false, aniso }));
+  const curtainMap    = isWonderTex ? null : reg(loadPbrTex(C + "velvet_seat_albedo.webp",  { repeat: [4, 4],   color: true,  aniso }));
+  const curtainNormal = isWonderTex ? null : reg(loadPbrTex(C + "velvet_seat_normal.webp",  { repeat: [4, 4],   color: false, aniso }));
+  const curtainRough  = isWonderTex ? null : reg(loadPbrTex(C + "velvet_seat_rough.webp",   { repeat: [4, 4],   color: false, aniso }));
+  const curtainAo     = isWonderTex ? null : reg(loadPbrTex(C + "velvet_seat_ao.webp",      { repeat: [4, 4],   color: false, aniso }));
 
   return {
     carpetMap, carpetNormal, carpetRough, carpetAo,
@@ -2226,7 +2228,7 @@ export class Theater {
     this.ndc = new THREE.Vector2();
 
     this.envRT = buildCinemaEnvMap(r, this.pal);
-    this.loungeEnvRT = buildCinemaEnvMap(r, THEMES.classic);
+    this.loungeEnvRT = null; // 라운지 진입 시 지연 생성 (초기 입장 GPU 셰이더 컴파일 1회 절약!)
     if (this.envRT) this.scene.environment = (this.gfx && this.gfx.ibl === "off") ? null : this.envRT.texture;
     this.glowSpriteTex = makeGlowSpriteTex();
     this.sconceWashTex = makeSconceWashTex();
@@ -2254,7 +2256,10 @@ export class Theater {
     this.underStepGlowTex = makeUnderStepGlowTex();
     this.tex = buildThemeTextures(this.pal, this.maxAniso, this.themeKey);
     this._build();
-    this._buildCafeLounge();
+    // 라운지(12+ PBR 텍스처 · 포스터 6회 HTTP 요청 · 24석 의자)는 실제 라운지 접근 시 온디맨드 지연 구축!
+    this.loungeGroup = null;
+    this._loungeBuilt = false;
+    this._pendingPosters = {};
     this._applyScreenLayout();
     this._forceDimSync = true;
     this._applyDim(0.016);
@@ -2847,6 +2852,20 @@ export class Theater {
      · 천장: 딥 보르도 와인 하이글로스 래커 천장 + 다크 월넛 코니스
      · 좌측: 매트 블랙 & 브러시드 골드 대각 다이아몬드 + 수직 아키텍처럴 와인 진열벽 + 네로 마르퀴나 대리석 바
      · 우측: 딥 옥스블러드 가죽 뱅켓 + 린넨 브라스 벽등 + 파리지앵 토넷 벤우드 체어 24석 ── */
+  _ensureCafeLounge() {
+    if (this._loungeBuilt) return;
+    this._loungeBuilt = true;
+    if (!this.loungeEnvRT && this.renderer) {
+      this.loungeEnvRT = buildCinemaEnvMap(this.renderer, THEMES.classic);
+    }
+    this._buildCafeLounge();
+    if (this._pendingPosters && Object.keys(this._pendingPosters).length) {
+      this.applyPostersMap(this._pendingPosters);
+    }
+    if (this.lpPlaying) this.setLpPlaying(true);
+    this._paintSeats();
+  }
+
   _buildCafeLounge() {
     const rootScene = this.scene;
     const scene = new THREE.Group();
@@ -3702,6 +3721,8 @@ export class Theater {
   }
 
   setPoster(slot, tmdbId, title = "", sub = "") {
+    if (!this._pendingPosters) this._pendingPosters = {};
+    this._pendingPosters[slot] = { tmdb_id: Number(tmdbId) || 0, title, sub };
     const rec = this.posterFrames.get(slot);
     if (!rec) return;
     const tid = Number(tmdbId) > 0 ? Number(tmdbId) : rec.defaultTmdbId;
@@ -3757,6 +3778,7 @@ export class Theater {
 
   applyPostersMap(map) {
     if (!map || typeof map !== "object") return;
+    this._pendingPosters = { ...(this._pendingPosters || {}), ...map };
     for (const [slot, rec] of this.posterFrames) {
       const p = map[slot];
       if (p && Number(p.tmdb_id) > 0) {
@@ -11143,6 +11165,7 @@ export class Theater {
   }
 
   goToLounge() {
+    this._ensureCafeLounge();
     this.focusAnim = null;
     this.setMe(0, 32.0, Math.PI);
     this.lastSent.at = 0;
@@ -11171,6 +11194,7 @@ export class Theater {
     this.me.seat = seat; this.mySeat = seat;
     this.me.x = s.x; this.me.z = s.z + (s.zone === "lounge" ? 0 : 0.02);
     if (s.zone === "lounge") {
+      this._ensureCafeLounge();
       this.me.yaw = s.yaw;
       this.me.pitch = -0.05;
       this.focusAnim = null;
@@ -11943,6 +11967,9 @@ export class Theater {
       const t0 = (this.gfx && this.gfx.showFps) ? performance.now() : 0;
       this.update(dt);
       this._fitVideoScreen();
+      if (!this._loungeBuilt && this.me.z > 19.0) {
+        this._ensureCafeLounge();
+      }
       if (this.loungeGroup && !this._darkCulled) {
         const showLounge = this.me.z > 20.5;
         if (this.loungeGroup.visible !== showLounge) this.loungeGroup.visible = showLounge;
@@ -12257,6 +12284,7 @@ export class Theater {
     window.removeEventListener("resize", this._onResize);
     if (this.tex) this.tex.dispose();
     if (this.envRT) this.envRT.dispose();
+    if (this.loungeEnvRT) this.loungeEnvRT.dispose();
     if (this.glowSpriteTex) this.glowSpriteTex.dispose();
     if (this.sconceWashTex) this.sconceWashTex.dispose();
     if (this.beamTex) this.beamTex.dispose();

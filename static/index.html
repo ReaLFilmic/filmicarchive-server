@@ -26,11 +26,14 @@
 <meta name="twitter:description" content="영화를 기록하고 함께 보는 곳">
 <meta name="twitter:image" content="https://filmicarchive-server.onrender.com/og-v2.png">
 <meta name="description" content="영화를 기록하고 함께 보는 곳">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
 <link rel="dns-prefetch" href="https://image.tmdb.org">
-<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap"></noscript>
 <style>
   :root{
     --page:#F2F2F2;          /* 지면 — 옅은 세이지 크림 */
@@ -801,7 +804,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     /* 4. 왓챠피디아 스타일 모바일 홈 피드 (#mhome) */
     .mhome{display:block;padding:18px 0 12px;background:var(--m-bg);min-height:86dvh;overflow-x:clip}
     .mhome[hidden]{display:none !important}
-    .msect{margin:0 0 28px}
+    .msect{margin:0 0 28px;content-visibility:auto;contain-intrinsic-size:auto 256px}
     .msect:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:1px 280px}
     .msect-hd{
       display:flex;align-items:center;justify-content:space-between;
@@ -3847,9 +3850,15 @@ function film(id) { return FILM_BY_ID[id]; }
         Store.del("removed");
       } catch (e) {}
 
-      return fetch("/me", { credentials: "same-origin" })
+      // /me 와 /api/records 를 동시 병렬 발사해 모바일 초기 왕복 1회(150~400ms) 단축!
+      var meProm = fetch("/me", { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
-        .catch(function () { return { logged_in: false }; })
+        .catch(function () { return { logged_in: false }; });
+      var recPrefetch = fetch("/api/records", { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+
+      return meProm
         .then(function (d) {
           self.me = (d && d.logged_in) ? d : false;
           if (!self.me) {
@@ -3860,14 +3869,16 @@ function film(id) { return FILM_BY_ID[id]; }
             libRefresh();
             return null;
           }
-          /* 로그인 상태: 이 계정 전용(:u<id>) 캐시만 복원한 뒤 서버 기록을 받습니다. */
+          /* 로그인 상태: 이 계정 전용(:u<id>) 캐시 복원과 서버 기록 수신을 병렬로 결합 */
           var uid = self.me.id;
-          return Store.get("removed:u" + uid).then(function (raw) {
-            try { REMOVED = JSON.parse(raw) || {}; } catch (e) { REMOVED = {}; }
-            return Store.get("library:u" + uid);
-          }).then(function (raw) {
+          return Promise.all([
+            Store.get("removed:u" + uid),
+            Store.get("library:u" + uid),
+            recPrefetch
+          ]).then(function (res) {
+            try { REMOVED = JSON.parse(res[0]) || {}; } catch (e) { REMOVED = {}; }
             var saved = [];
-            try { saved = JSON.parse(raw) || []; } catch (e) {}
+            try { saved = JSON.parse(res[1]) || []; } catch (e) {}
             APP.library = [];
             saved.forEach(function (f) {
               if (f && f.id && !REMOVED[f.id] && !APP.library.some(function (g) { return g.id === f.id; })) {
@@ -3875,6 +3886,21 @@ function film(id) { return FILM_BY_ID[id]; }
               }
             });
             APP.library.forEach(function (f) { if (f.tmdbId) TMDBOF[f.id] = f.tmdbId; });
+            var preList = res[2];
+            if (Array.isArray(preList)) {
+              APP.serverOnly = [];
+              preList.forEach(function (row) {
+                var f = APP.library.filter(function (x) { return x.tmdbId === row.tmdb_id; })[0];
+                var id = f ? f.id : ("t" + row.tmdb_id);
+                if (!f) APP.serverOnly.push(row.tmdb_id);
+                TMDBOF[id] = row.tmdb_id;
+                records[id] = {
+                  score: row.score || 0, status: row.status || "",
+                  comment: row.comment || "", spoiler: !!row.spoiler, at: row.watched_at || ""
+                };
+              });
+              return true;
+            }
             return self.pullServer();
           }).then(function () {
             libRefresh();
@@ -3883,13 +3909,18 @@ function film(id) { return FILM_BY_ID[id]; }
         .then(function () {
           self.notify();
           if (self.me) {
-            try { hydrateLibraryPosters(); } catch (e) {}
-            try { if (typeof APP.loadCfPredictions === "function") APP.loadCfPredictions(false); } catch (e) {}
-            try {
-              self.restoreMissing()
-                .then(function () { try { hydrateLibraryPosters(); } catch (e) {} })
-                .catch(function () {});
-            } catch (e) {}
+            var bgDelay = (window.innerWidth <= 760) ? 1400 : 250;
+            setTimeout(function () {
+              try { hydrateLibraryPosters(); } catch (e) {}
+              try {
+                self.restoreMissing()
+                  .then(function () { try { hydrateLibraryPosters(); } catch (e) {} })
+                  .catch(function () {});
+              } catch (e) {}
+            }, bgDelay);
+            setTimeout(function () {
+              try { if (typeof APP.loadCfPredictions === "function") APP.loadCfPredictions(false); } catch (e) {}
+            }, bgDelay + 500);
           }
         });
     },
@@ -5799,7 +5830,11 @@ function film(id) { return FILM_BY_ID[id]; }
       })
       .catch(function () {});
   };
-  setTimeout(function () { try { APP.syncCritSnapshot(); } catch (e) {} }, 900);
+  setTimeout(function () {
+    var runSnap = function () { try { APP.syncCritSnapshot(); } catch (e) {} };
+    if (window.requestIdleCallback) requestIdleCallback(runSnap, { timeout: 3500 });
+    else runSnap();
+  }, window.innerWidth <= 760 ? 2800 : 1200);
 
   APP.critLoad = function (filmId) {
     var hit = APP.critOf(filmId);
@@ -8516,7 +8551,7 @@ function film(id) { return FILM_BY_ID[id]; }
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "251";
+  var TAB_VER = "252";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10980,10 +11015,16 @@ function film(id) { return FILM_BY_ID[id]; }
   };
 
   function mCardHtml(item, idx, rowId, rowRank) {
-    var isHeroCard = (rowId !== "__sect__" && typeof rowRank === "number" && rowRank < 2 && idx < 6);
-    var lazyAttr = isHeroCard ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
-    var img = item.poster
-      ? '<img src="' + mEsc(item.poster) + '" alt="' + mEsc(item.title) + '"' + lazyAttr + ' decoding="async" referrerpolicy="no-referrer" onerror="window.__mImgErr(this)">'
+    var isMob = isMobileUI();
+    var isHeroCard = (rowId !== "__sect__" && typeof rowRank === "number" && rowRank < 2 && idx < (isMob ? 4 : 6));
+    var lazyAttr = isHeroCard ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"';
+    // 모바일 홈 카드(104~115px)는 w185 포스터로 68% 경량화 (상세 모달 진입 시 원본 w342 자동 유지!)
+    var cardPoster = item.poster || "";
+    if (isMob && cardPoster && cardPoster.indexOf("/t/p/w342/") > 0) {
+      cardPoster = cardPoster.replace("/t/p/w342/", "/t/p/w185/");
+    }
+    var img = cardPoster
+      ? '<img src="' + mEsc(cardPoster) + '" alt="' + mEsc(item.title) + '" width="120" height="180"' + lazyAttr + ' decoding="async" referrerpolicy="no-referrer" onerror="window.__mImgErr(this)">'
       : '<div class="mpost-ph"><b>' + mEsc(item.title) + '</b>' +
         (item.year ? '<span>' + mEsc(item.year) + '</span>' : '') + '</div>';
     var rateCls = item.dimRate ? "mrate dim" : "mrate";
@@ -11337,7 +11378,7 @@ function film(id) { return FILM_BY_ID[id]; }
       window.__mLowerLaunchTimer = setTimeout(function () {
         window.__mLowerLaunchTimer = 0;
         lowerSlots.forEach(function (sk) { launchSlotDeck(sk, false); });
-      }, 360);
+      }, isMobileUI() ? 680 : 320);
     }
     if (plan.trend) {
       if (plan.trend.kind === "nowPlaying" && !mNowPlayingCache && typeof APP.nowPlaying === "function") {
@@ -11358,7 +11399,9 @@ function film(id) { return FILM_BY_ID[id]; }
     var likeSeedTid = likeSeed ? APP.tmdbIdOf(likeSeed.id) : 0;
     if (likeSeedTid && !mHomeLikeCache[likeSeedTid] && !mHomeLikeLoading[likeSeedTid] && typeof APP.similarTo === "function") {
       mHomeLikeLoading[likeSeedTid] = true;
-      APP.similarTo([{ tmdbId: likeSeedTid, ko: likeSeed.ko || "" }]).then(function (list) {
+      (function (tidSnap, koSnap) {
+        setTimeout(function () {
+          APP.similarTo([{ tmdbId: tidSnap, ko: koSnap }]).then(function (list) {
         mHomeLikeCache[likeSeedTid] = (list || []).map(function (m) {
           if (!m) return null;
           var mid = m.tmdbId || m.id;
@@ -11371,12 +11414,14 @@ function film(id) { return FILM_BY_ID[id]; }
             overview: m.overview || ""
           };
         }).filter(function (m) { return m && m.id && m.poster_path; });
-      }).catch(function () {
-        mHomeLikeCache[likeSeedTid] = [];
-      }).then(function () {
-        mHomeLikeLoading[likeSeedTid] = false;
-        renderMobileHome();
-      });
+          }).catch(function () {
+            mHomeLikeCache[tidSnap] = [];
+          }).then(function () {
+            mHomeLikeLoading[tidSnap] = false;
+            renderMobileHome();
+          });
+        }, isMobileUI() ? 950 : 120);
+      })(likeSeedTid, likeSeed.ko || "");
     }
 
     var sections = [];
@@ -11612,7 +11657,7 @@ function film(id) { return FILM_BY_ID[id]; }
       window.__wxInitTimer = setTimeout(function () {
         window.__wxInitTimer = 0;
         ensureWeatherRec(wxCity);
-      }, 280);
+      }, isMobileUI() ? 1150 : 320);
     }
 
     function pushWeatherSlot() {
@@ -11802,7 +11847,7 @@ function film(id) { return FILM_BY_ID[id]; }
         '</div>' + wxSubHtml +
         '<div class="mrail-wrap">' +
           '<button type="button" class="mrail-nav prev is-edge" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.25 6.25L8.5 12l5.75 5.75"/></svg></button>' +
-          '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id, rowRank); }).join("") + '</div>' +
+          '<div class="mrail">' + sec.items.slice(0, isMobileUI() ? 10 : 18).map(function (it, i) { return mCardHtml(it, i, sec.id, rowRank); }).join("") + '</div>' +
           '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.75 6.25L15.5 12l-5.75 5.75"/></svg></button>' +
         '</div>';
     }
