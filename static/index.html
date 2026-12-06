@@ -8551,7 +8551,7 @@ function film(id) { return FILM_BY_ID[id]; }
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "252";
+  var TAB_VER = "254";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10260,6 +10260,53 @@ function film(id) { return FILM_BY_ID[id]; }
     } catch (e) {}
   }
 
+  /* ── 0.05초 큐레이션 로딩: 서버 RAM/DB 전체 520편 스냅샷을 1회(~10KB gzip) 경량 동기화 ── */
+  var mCurSnapDone = false;
+  var mCurSnapProm = null;
+  var mHomeCuratedFailTs = {};
+  function syncHomeCuratedSnapshot() {
+    if (mCurSnapProm) return mCurSnapProm;
+    if (!(location.protocol === "http:" || location.protocol === "https:")) {
+      mCurSnapDone = true;
+      return Promise.resolve(0);
+    }
+    mCurSnapProm = fetch("/api/home/curated-snapshot", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        mCurSnapDone = true;
+        var mp = d && d.m;
+        if (!mp || typeof mp !== "object") return 0;
+        var nowT = Date.now(), added = 0;
+        Object.keys(mp).forEach(function (ck) {
+          var row = mp[ck];
+          if (!Array.isArray(row) || !row[0] || !row[3]) return;
+          var prev = mHomeCurStore[ck];
+          if (prev && prev.id === row[0] && prev.poster_path === row[3] && (nowT - (prev._ts || 0) < 10 * 86400 * 1000)) return;
+          mHomeCurStore[ck] = {
+            id: row[0],
+            title: row[1] || "",
+            original_title: (prev && prev.original_title) || "",
+            release_date: (row[2] || "") + "-01-01",
+            poster_path: row[3],
+            vote_average: row[4] || 0,
+            genre_ids: Array.isArray(row[5]) ? row[5] : [],
+            overview: (prev && prev.overview) || "",
+            _ts: nowT
+          };
+          added++;
+        });
+        if (added) {
+          saveHomeCurStore();
+          try { renderMobileHome(); } catch (e) {}
+        }
+        return added;
+      })
+      .catch(function () { mCurSnapDone = true; return 0; });
+    return mCurSnapProm;
+  }
+  // 페이지 진입 즉시(0ms) 병렬 발사!
+  syncHomeCuratedSnapshot();
+
   function loadColPostersOnce(maxWaitMs) {
     if (mColPostersMap) return Promise.resolve(mColPostersMap);
     if (!mColPostersProm) {
@@ -11272,7 +11319,7 @@ function film(id) { return FILM_BY_ID[id]; }
       else if (slotKey === "exp2" && plan.explore2) ensureExploreDeck(plan.explore2, plan.explore2Page);
     }
 
-    var heroSlots = wantSlots.slice(0, 3);
+    var heroSlots = wantSlots.slice(0, 4);
     var heroCurDecks = [];
     var heroCurBatch = [];
     var heroNow = Date.now(), heroTTL = 14 * 86400 * 1000;
@@ -11283,7 +11330,8 @@ function film(id) { return FILM_BY_ID[id]; }
       if (dk && dk.list) {
         if (mHomeCuratedCache[dk.id] && mHomeCuratedCache[dk.id].length >= 6) return;
         if (mHomeCuratedLoading[dk.id]) return;
-        var head = dk.list.slice(0, 6);
+        if (mHomeCuratedFailTs[dk.id] && (heroNow - mHomeCuratedFailTs[dk.id] < 15000)) return;
+        var head = dk.list.slice(0, 10);
         var ready = [], miss = [];
         head.forEach(function (e, ei) {
           var wl = e[4] || dk.defaultLang || "";
@@ -11291,14 +11339,14 @@ function film(id) { return FILM_BY_ID[id]; }
           var c = mHomeCurStore[ck];
           if (c && c.id && c.poster_path && (heroNow - (c._ts || 0) < heroTTL)) {
             ready[ei] = c;
-          } else {
+          } else if (ei < 6) {
             miss.push({ dk: dk, ei: ei, e: e, wl: wl, ck: ck });
           }
         });
         var readyClean = ready.filter(Boolean);
-        if (readyClean.length >= 4 && !miss.length) {
+        if (readyClean.length >= 6 && !miss.length) {
           mHomeCuratedCache[dk.id] = readyClean;
-          mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, 6);
+          mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, readyClean.length);
         } else if (canHeroBatch && miss.length) {
           if (readyClean.length >= 2) mHomeCuratedCache[dk.id] = readyClean;
           mHomeCuratedLoading[dk.id] = true;
@@ -11313,33 +11361,20 @@ function film(id) { return FILM_BY_ID[id]; }
     });
 
     if (heroCurBatch.length) {
-      var heroReq = heroCurBatch.map(function (it) {
-        var e = it.e;
-        return [e[0], e[1], e[2] || "", e[3] || 0, it.wl || "", e[5] ? 1 : 0];
-      });
-      var _hac = (typeof AbortController === "function") ? new AbortController() : null;
-      var _habT = _hac ? setTimeout(function () { try { _hac.abort(); } catch (e) {} }, 6500) : 0;
-      fetch("/api/home/curated-resolve", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        signal: _hac ? _hac.signal : undefined,
-        body: JSON.stringify({ items: heroReq })
-      }).then(function (r) { if (_habT) clearTimeout(_habT); return r.ok ? r.json() : null; }, function () { if (_habT) clearTimeout(_habT); return null; })
-        .then(function (j) {
-          var dirtyH = false;
-          if (j && Array.isArray(j.items)) {
-            j.items.forEach(function (m, idxH) {
-              var slot = heroCurBatch[idxH];
-              if (!slot || !m || !m.id || !m.poster_path) return;
-              mHomeCurStore[slot.ck] = Object.assign({ _ts: Date.now() }, m);
-              dirtyH = true;
-            });
-          }
-          if (dirtyH) saveHomeCurStore();
+      // 0ms 스냅샷이 진행 중이면 최대 400ms만 기다려보고, 이미 채워진 항목은 POST에서 통째로 제외!
+      var waitSnap = (!mCurSnapDone && mCurSnapProm)
+        ? Promise.race([mCurSnapProm, new Promise(function (res) { setTimeout(res, 250); })])
+        : Promise.resolve();
+      waitSnap.then(function () {
+        var nowAfter = Date.now();
+        var stillMiss = heroCurBatch.filter(function (it) {
+          var c = mHomeCurStore[it.ck];
+          return !(c && c.id && c.poster_path && (nowAfter - (c._ts || 0) < heroTTL));
+        });
+        function finishHeroDecks(didFail) {
           heroCurDecks.forEach(function (hd) {
             var dk = hd.dk;
-            var filled = dk.list.slice(0, 6).map(function (e) {
+            var filled = dk.list.slice(0, 10).map(function (e) {
               var wl = e[4] || dk.defaultLang || "";
               var ck = e[1] + "|" + e[0] + (wl ? ("|" + wl) : "");
               return mHomeCurStore[ck] || null;
@@ -11347,38 +11382,78 @@ function film(id) { return FILM_BY_ID[id]; }
             mHomeCuratedLoading[dk.id] = false;
             if (filled.length) {
               mHomeCuratedCache[dk.id] = filled;
-              mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, 6);
+              mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, filled.length);
+              delete mHomeCuratedFailTs[dk.id];
+            } else if (didFail) {
+              mHomeCuratedFailTs[dk.id] = Date.now();
             }
           });
           renderMobileHome();
-          // 1단계 완료 직후 나머지 7~18편은 백그라운드로 조용히 보충!
           setTimeout(function () {
             heroCurDecks.forEach(function (hd) {
-              if ((mHomeCuratedLimit[hd.dk.id] || 0) < Math.min(16, hd.dk.list.length)) {
+              if (!mHomeCuratedFailTs[hd.dk.id] && (mHomeCuratedLimit[hd.dk.id] || 0) < Math.min(16, hd.dk.list.length)) {
                 resolveCuratedDeck(hd.dk, false, Math.min(16, hd.dk.list.length), false);
               }
             });
           }, 260);
+        }
+        if (!stillMiss.length) {
+          finishHeroDecks(false);
+          return;
+        }
+        var heroReq = stillMiss.map(function (it) {
+          var e = it.e;
+          return [e[0], e[1], e[2] || "", e[3] || 0, it.wl || "", e[5] ? 1 : 0];
         });
+        var _hac = (typeof AbortController === "function") ? new AbortController() : null;
+        var _habT = _hac ? setTimeout(function () { try { _hac.abort(); } catch (e) {} }, 6500) : 0;
+        fetch("/api/home/curated-resolve", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          signal: _hac ? _hac.signal : undefined,
+          body: JSON.stringify({ items: heroReq })
+        }).then(function (r) { if (_habT) clearTimeout(_habT); return r.ok ? r.json() : null; }, function () { if (_habT) clearTimeout(_habT); return null; })
+          .then(function (j) {
+            var dirtyH = false;
+            if (j && Array.isArray(j.items)) {
+              j.items.forEach(function (m, idxH) {
+                var slot = stillMiss[idxH];
+                if (!slot || !m || !m.id || !m.poster_path) return;
+                mHomeCurStore[slot.ck] = Object.assign({ _ts: Date.now() }, m);
+                dirtyH = true;
+              });
+            }
+            if (dirtyH) saveHomeCurStore();
+            finishHeroDecks(!j || !Array.isArray(j.items));
+          });
+      });
     } else {
-      // 이미 6편이 캐시돼 있으면 380ms 뒤 조용히 16편까지 보충
       heroSlots.forEach(function (sk) {
         var dk = deckObjOfSlot(sk);
         if (dk && dk.list && (mHomeCuratedLimit[dk.id] || 0) < Math.min(16, dk.list.length)) {
-          setTimeout(function () { resolveCuratedDeck(dk, false, Math.min(16, dk.list.length), false); }, 380);
+          setTimeout(function () { resolveCuratedDeck(dk, false, Math.min(16, dk.list.length), false); }, 280);
         }
       });
     }
 
-    var lowerSlots = wantSlots.slice(3).filter(function (s) {
+    var lowerSlots = wantSlots.slice(4).filter(function (s) {
       return s === "fest1" || s === "fest2" || s === "cine1" || s === "cine2" || s === "exp" || s === "exp2";
     });
     if (lowerSlots.length) {
-      if (window.__mLowerLaunchTimer) { clearTimeout(window.__mLowerLaunchTimer); window.__mLowerLaunchTimer = 0; }
-      window.__mLowerLaunchTimer = setTimeout(function () {
-        window.__mLowerLaunchTimer = 0;
-        lowerSlots.forEach(function (sk) { launchSlotDeck(sk, false); });
-      }, isMobileUI() ? 680 : 320);
+      var lowerSig = String(plan.seedSalt || 0) + ":" + lowerSlots.join(",");
+      if (window.__mLowerPlanSig !== lowerSig) {
+        if (window.__mLowerLaunchTimer) { clearTimeout(window.__mLowerLaunchTimer); window.__mLowerLaunchTimer = 0; }
+        window.__mLowerPlanSig = lowerSig;
+        window.__mLowerDoneSig = "";
+      }
+      if (window.__mLowerDoneSig !== lowerSig && !window.__mLowerLaunchTimer) {
+        window.__mLowerLaunchTimer = setTimeout(function () {
+          window.__mLowerLaunchTimer = 0;
+          window.__mLowerDoneSig = lowerSig;
+          lowerSlots.forEach(function (sk) { launchSlotDeck(sk, false); });
+        }, isMobileUI() ? 120 : 100);
+      }
     }
     if (plan.trend) {
       if (plan.trend.kind === "nowPlaying" && !mNowPlayingCache && typeof APP.nowPlaying === "function") {
@@ -11420,7 +11495,7 @@ function film(id) { return FILM_BY_ID[id]; }
             mHomeLikeLoading[tidSnap] = false;
             renderMobileHome();
           });
-        }, isMobileUI() ? 950 : 120);
+        }, isMobileUI() ? 350 : 120);
       })(likeSeedTid, likeSeed.ko || "");
     }
 
@@ -11657,7 +11732,7 @@ function film(id) { return FILM_BY_ID[id]; }
       window.__wxInitTimer = setTimeout(function () {
         window.__wxInitTimer = 0;
         ensureWeatherRec(wxCity);
-      }, isMobileUI() ? 1150 : 320);
+      }, isMobileUI() ? 420 : 260);
     }
 
     function pushWeatherSlot() {

@@ -286,14 +286,23 @@ def tmdb_proxy(subpath):
 import math as _cur_math
 import concurrent.futures as _cur_cf
 
-_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=28, thread_name_prefix="cur-fast")
-_BG_PREWARM_POOL = _cur_cf.ThreadPoolExecutor(max_workers=8, thread_name_prefix="bg-prewarm")
+# 4개 풀 완전 분리 (부모 풀 -> 자식 풀 제출 시 스레드풀 데드락 0% 원천 차단!)
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=24, thread_name_prefix="cur-user")
+_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=24, thread_name_prefix="cur-sub")
+_CUR_DB_POOL      = _cur_cf.ThreadPoolExecutor(max_workers=1,  thread_name_prefix="cur-db")
+_BG_PREWARM_POOL  = _cur_cf.ThreadPoolExecutor(max_workers=4,  thread_name_prefix="bg-prewarm")
 _CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
-_CUR_RESOLVE_LOCK = _threading.Lock()
-_CUR_DB_LOADED = False
-_CUR_DB_WRITE_BUF = {}    # cache_key -> norm_dict (pending async DB batch upsert)
+_CUR_RESOLVE_LOCK  = _threading.Lock()
+_CUR_DB_LOADED     = False
+_CUR_DB_WRITE_BUF  = {}   # cache_key -> norm_dict (pending async DB batch upsert)
 _CUR_DB_WRITE_LOCK = _threading.Lock()
 _CUR_DB_FLUSH_SCHED = False
+_CUR_SNAP_VER      = 1
+_CUR_SNAP_MEM      = {"ver": 0, "etag": "", "raw": b"", "gz": b""}
+_CUR_SNAP_LOCK     = _threading.Lock()
+_USER_CUR_ACTIVE   = 0
+_LAST_USER_CUR_AT  = 0.0
+_USER_CUR_LOCK     = _threading.Lock()
 
 
 def _load_cur_resolve_db_cache():
@@ -328,6 +337,9 @@ def _load_cur_resolve_db_cache():
                 if isinstance(pl, dict) and pl.get("id") and pl.get("poster_path"):
                     _CUR_RESOLVE_CACHE[str(ck)] = (now + 14 * 86400.0, pl)
                     loaded += 1
+        global _CUR_SNAP_VER
+        if loaded:
+            _CUR_SNAP_VER += 1
         _CUR_DB_LOADED = True
         return loaded
     except Exception:
@@ -353,13 +365,13 @@ def _flush_cur_resolve_db_buf():
                     "payload JSONB NOT NULL, "
                     "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
                 )
-                for ck, pl in batch.items():
-                    cur.execute(
-                        "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
-                        "VALUES (%s, %s::jsonb, now()) "
-                        "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
-                        (ck, _cj.dumps(pl, ensure_ascii=False)),
-                    )
+                rows_to_put = [(ck, _cj.dumps(pl, ensure_ascii=False)) for ck, pl in batch.items()]
+                cur.executemany(
+                    "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
+                    "VALUES (%s, %s::jsonb, now()) "
+                    "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+                    rows_to_put,
+                )
             conn.commit()
     except Exception:
         pass
@@ -373,7 +385,7 @@ def _queue_cur_resolve_db_save(ck, norm):
         _CUR_DB_WRITE_BUF[ck] = norm
         if not _CUR_DB_FLUSH_SCHED:
             _CUR_DB_FLUSH_SCHED = True
-            _BG_PREWARM_POOL.submit(_flush_cur_resolve_db_buf)
+            _CUR_DB_POOL.submit(_flush_cur_resolve_db_buf)
 
 
 def _extract_index_curated_entries():
@@ -603,7 +615,7 @@ def _cur_resolve_one(entry, key):
             seen_ids = {x.get("id") for x in merged if isinstance(x, dict)}
             extra_qs = [primary_q] + ([alt_q] if alt_q and alt_q != primary_q else [])
             if len(extra_qs) > 1:
-                f2 = [_BG_PREWARM_POOL.submit(search_q, eq, False) for eq in extra_qs]
+                f2 = [_CUR_SUB_POOL.submit(search_q, eq, False) for eq in extra_qs]
                 extra_lists = []
                 for ft in f2:
                     try:
@@ -639,17 +651,84 @@ def _cur_resolve_one(entry, key):
         "genre_ids": gids[:6],
         "overview": str(m.get("overview") or "")[:360],
     }
+    global _CUR_SNAP_VER
     with _CUR_RESOLVE_LOCK:
         if len(_CUR_RESOLVE_CACHE) >= 2600:
             for k in list(_CUR_RESOLVE_CACHE.keys())[:400]:
                 _CUR_RESOLVE_CACHE.pop(k, None)
         _CUR_RESOLVE_CACHE[ck] = (now + 14 * 86400.0, norm)
+        _CUR_SNAP_VER += 1
     _queue_cur_resolve_db_save(ck, norm)
     return norm
 
 
+def _get_curated_snapshot_bytes():
+    """서버 RAM 큐레이션 캐시 전체(최대 520+편)를 초경량 JSON+Gzip(~10KB)으로 직렬화 캐시."""
+    if not _CUR_DB_LOADED:
+        _load_cur_resolve_db_cache()
+    with _CUR_SNAP_LOCK:
+        if _CUR_SNAP_MEM["ver"] == _CUR_SNAP_VER and _CUR_SNAP_MEM["raw"]:
+            return _CUR_SNAP_MEM["etag"], _CUR_SNAP_MEM["raw"], _CUR_SNAP_MEM["gz"]
+    import json as _cj
+    now = _time.monotonic()
+    snap = {}
+    with _CUR_RESOLVE_LOCK:
+        ver_snap = _CUR_SNAP_VER
+        items_snap = list(_CUR_RESOLVE_CACHE.items())
+    for ck, (exp, norm) in items_snap:
+        if exp <= now or not isinstance(norm, dict) or not norm.get("id") or not norm.get("poster_path"):
+            continue
+        parts = str(ck).split("|")
+        if len(parts) < 2:
+            continue
+        ko_k, yr_k = parts[0], parts[1]
+        wl_k = parts[2] if len(parts) > 2 else ""
+        cli_k = f"{ko_k}|{yr_k}|{wl_k}" if wl_k else f"{ko_k}|{yr_k}"
+        if cli_k in snap:
+            continue
+        snap[cli_k] = [
+            int(norm["id"]),
+            str(norm.get("title") or ko_k),
+            str(norm.get("release_date") or "")[:4] or yr_k,
+            str(norm["poster_path"]),
+            round(float(norm.get("vote_average") or 0), 1),
+            (norm.get("genre_ids") or [])[:3],
+        ]
+    raw = _cj.dumps({"ok": True, "v": ver_snap, "n": len(snap), "m": snap}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    etag = '"' + _hashlib.md5(raw).hexdigest()[:14] + '"'
+    gz = _gzip.compress(raw, compresslevel=6)
+    with _CUR_SNAP_LOCK:
+        _CUR_SNAP_MEM.update({"ver": ver_snap, "etag": etag, "raw": raw, "gz": gz})
+    return etag, raw, gz
+
+
+@app.route("/api/home/curated-snapshot", methods=["GET"])
+def curated_snapshot():
+    """홈 큐레이션 38개 덱 전체(520편)를 단 1회 ~10KB GET(+ETag/304)으로 즉시 전달."""
+    etag, raw, gz = _get_curated_snapshot_bytes()
+    if request.headers.get("If-None-Match") == etag:
+        resp = Response(status=304)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "private, max-age=120"
+        resp.headers["Vary"] = "Accept-Encoding"
+        return resp
+    ae = (request.headers.get("Accept-Encoding") or "").lower()
+    if "gzip" in ae:
+        resp = Response(gz, status=200, mimetype="application/json")
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(gz))
+    else:
+        resp = Response(raw, status=200, mimetype="application/json")
+        resp.headers["Content-Length"] = str(len(raw))
+    resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "private, max-age=120"
+    resp.headers["Vary"] = "Accept-Encoding"
+    return resp
+
+
 @app.route("/api/home/curated-resolve", methods=["POST"])
 def curated_resolve_batch():
+    global _USER_CUR_ACTIVE, _LAST_USER_CUR_AT
     body = request.get_json(silent=True) or {}
     items = body.get("items")
     if not isinstance(items, list) or not items:
@@ -660,15 +739,47 @@ def curated_resolve_batch():
     if not _CUR_DB_LOADED:
         _load_cur_resolve_db_cache()
     batch = [x for x in items[:40] if isinstance(x, list) and len(x) >= 2]
-    futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, key) for e in batch]
-    deadline = _time.monotonic() + 7.5
-    out = []
-    for f in futs:
-        rem = max(0.05, deadline - _time.monotonic())
-        try:
-            out.append(f.result(timeout=rem))
-        except Exception:
-            out.append(None)
+    # 1단계: RAM 캐시 적중 항목은 스레드풀조차 거치지 않고 0ms 즉시 반환!
+    now = _time.monotonic()
+    out = [None] * len(batch)
+    miss_idx = []
+    with _CUR_RESOLVE_LOCK:
+        for i, e in enumerate(batch):
+            try:
+                yr = int(e[0] or 0)
+            except Exception:
+                yr = 0
+            ko = str(e[1] or "").strip()
+            try:
+                ftid = int(e[3] or 0) if len(e) > 3 else 0
+            except Exception:
+                ftid = 0
+            wl = str(e[4] or "").strip() if len(e) > 4 else ""
+            ck = f"{ko}|{yr}|{wl}|{ftid}"
+            hit = _CUR_RESOLVE_CACHE.get(ck)
+            if hit and hit[0] > now:
+                out[i] = hit[1]
+            else:
+                miss_idx.append(i)
+    if not miss_idx:
+        return jsonify({"ok": True, "items": out})
+
+    with _USER_CUR_LOCK:
+        _USER_CUR_ACTIVE += 1
+        _LAST_USER_CUR_AT = _time.monotonic()
+    try:
+        futs = [(i, _CUR_RESOLVE_POOL.submit(_cur_resolve_one, batch[i], key)) for i in miss_idx]
+        deadline = _time.monotonic() + 7.5
+        for i, f in futs:
+            rem = max(0.05, deadline - _time.monotonic())
+            try:
+                out[i] = f.result(timeout=rem)
+            except Exception:
+                out[i] = None
+    finally:
+        with _USER_CUR_LOCK:
+            _USER_CUR_ACTIVE = max(0, _USER_CUR_ACTIVE - 1)
+            _LAST_USER_CUR_AT = _time.monotonic()
     return jsonify({"ok": True, "items": out})
 
 # ── 한국 10개 권역 실시간 날씨 · 지역 맞춤 영화 추천 API (Open-Meteo + MET Norway 이중화) ──
@@ -1543,14 +1654,13 @@ def _prewarm_hot_static_gzip():
 
 
 def _boot_prewarm_home_worker():
-    """서버 기동 직후 정적 Gzip 예열 + DB 영구 큐레이션 캐시 적재 + 홈 베이스 4개 레일 + 날씨 + 미캐시 큐레이션 520편 백그라운드 예열."""
-    try:
-        _prewarm_hot_static_gzip()
-    except Exception:
-        pass
-    _time.sleep(0.4)
+    """서버 기동 즉시 DB 영구 큐레이션 캐시 적재 -> 정적 Gzip 예열 -> 홈 베이스 4레일 -> 유휴 시 미캐시 백그라운드 예열."""
     try:
         _load_cur_resolve_db_cache()
+    except Exception:
+        pass
+    try:
+        _prewarm_hot_static_gzip()
     except Exception:
         pass
     first_pass = True
@@ -1577,16 +1687,24 @@ def _boot_prewarm_home_worker():
                             hit = _CUR_RESOLVE_CACHE.get(ck)
                             if not (hit and hit[0] > now_m):
                                 missing_entries.append(e)
-                    # 미캐시 항목만 8편씩 저부하 예열 → DB 영구 저장 (재배포 이후엔 0회 TMDB 호출!)
-                    for i in range(0, len(missing_entries), 8):
-                        chunk = missing_entries[i:i + 8]
+                    # 미캐시 항목만 4편씩 저부하 예열 (사용자 요청 유입 시 즉시 양보해 TMDB 대역폭 100% 보호!)
+                    if missing_entries:
+                        _time.sleep(3.0)
+                    for i in range(0, len(missing_entries), 4):
+                        while True:
+                            with _USER_CUR_LOCK:
+                                busy = (_USER_CUR_ACTIVE > 0) or ((_time.monotonic() - _LAST_USER_CUR_AT) < 4.0)
+                            if not busy:
+                                break
+                            _time.sleep(0.8)
+                        chunk = missing_entries[i:i + 4]
                         futs = [_BG_PREWARM_POOL.submit(_cur_resolve_one, e, key) for e in chunk]
                         for ft in futs:
                             try:
                                 ft.result(timeout=4.5)
                             except Exception:
                                 pass
-                        _time.sleep(0.35)
+                        _time.sleep(0.25)
             except Exception:
                 pass
         try:
