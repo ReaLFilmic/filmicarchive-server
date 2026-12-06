@@ -465,6 +465,101 @@
     .bar .chipbtn{font-size:12.5px !important;padding:6px 11px !important;min-height:36px !important;border-radius:6px !important}
     .bar .stat{font-size:12.5px !important;margin-left:0 !important}
   }
+
+  /* ══ v232: 선정 목록 상단 UI 통일 (평가 탭·모바일 서브바와 동일한 라운드 필 & 1줄 가로 스크롤) ══ */
+  #tabs.col-tabs{
+    display:flex !important;align-items:center !important;gap:7px !important;
+    flex-wrap:wrap !important;margin:0 0 12px !important;padding:2px 0 !important;
+  }
+  #tabs.col-tabs .chipbtn{
+    display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:6px !important;
+    flex:none !important;white-space:nowrap !important;
+    height:34px !important;min-height:34px !important;padding:0 14px !important;
+    border-radius:999px !important;font-size:13px !important;font-weight:600 !important;
+    letter-spacing:-.015em !important;line-height:1 !important;
+    background:rgba(255,255,255,.045) !important;
+    border:1px solid rgba(255,255,255,.10) !important;
+    color:#9E9EA8 !important;
+    transition:background .16s ease,border-color .16s ease,color .16s ease,transform .12s ease !important;
+  }
+  #tabs.col-tabs .chipbtn .cnt{
+    font-size:11.5px;font-weight:500;opacity:.62;font-variant-numeric:tabular-nums;
+  }
+  #tabs.col-tabs .chipbtn:hover{
+    background:rgba(255,255,255,.10) !important;border-color:rgba(255,255,255,.20) !important;color:#F5F5F7 !important;
+  }
+  #tabs.col-tabs .chipbtn[aria-pressed="true"]{
+    background:var(--lamp,#F4F4F6) !important;border-color:var(--lamp,#F4F4F6) !important;
+    color:#111113 !important;font-weight:700 !important;
+    box-shadow:0 4px 14px rgba(0,0,0,.32);
+  }
+  #tabs.col-tabs .chipbtn[aria-pressed="true"] .cnt{opacity:.68;font-weight:600}
+
+  html[data-mode="light"] #tabs.col-tabs .chipbtn{
+    background:#F2F2F5 !important;border-color:#E0E0E6 !important;color:#55555E !important;
+  }
+  html[data-mode="light"] #tabs.col-tabs .chipbtn:hover{
+    background:#E6E6EC !important;border-color:#CACAD4 !important;color:#141416 !important;
+  }
+  html[data-mode="light"] #tabs.col-tabs .chipbtn[aria-pressed="true"]{
+    background:#141416 !important;border-color:#141416 !important;color:#FFFFFF !important;
+    box-shadow:0 4px 12px rgba(0,0,0,.14);
+  }
+
+  /* 통계 + 표지 초기화 1줄 통합 메타 바 */
+  .col-meta{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin:0 0 10px;min-height:28px;
+  }
+  .col-meta .col-stat{
+    font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+  }
+  .col-meta .col-stat b{color:var(--paper);font-weight:700}
+  .col-meta .col-wipe{
+    flex:none;display:inline-flex;align-items:center;justify-content:center;
+    height:28px !important;min-height:28px !important;padding:0 11px !important;
+    border-radius:999px !important;font-size:11.5px !important;font-weight:600 !important;
+    letter-spacing:-.01em;white-space:nowrap;
+    background:transparent !important;border:1px solid rgba(255,255,255,.12) !important;
+    color:var(--mut) !important;
+  }
+  .col-meta .col-wipe:hover{
+    background:rgba(255,255,255,.07) !important;border-color:rgba(255,255,255,.22) !important;color:var(--paper) !important;
+  }
+  html[data-mode="light"] .col-meta .col-wipe{
+    background:transparent !important;border-color:#DCDCE4 !important;color:#666670 !important;
+  }
+  html[data-mode="light"] .col-meta .col-wipe:hover{
+    background:#EFEFF4 !important;border-color:#C4C4CE !important;color:#141416 !important;
+  }
+
+  .col-logs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 10px}
+  .col-logs:empty,.col-logs .stat:empty{display:none}
+  .col-logs:not(:has(.stat:not(:empty))){display:none}
+  .col-logs .stat{margin:0 !important;font-size:11.5px;color:var(--mut)}
+
+  .prog{height:4px !important;background:rgba(255,255,255,.09) !important;border-radius:999px !important;margin:0 0 16px !important}
+  .prog i{height:4px !important;border-radius:999px !important;background:var(--lamp,#F4F4F6) !important}
+  html[data-mode="light"] .prog{background:#E8E8EE !important}
+  html[data-mode="light"] .prog i{background:#141416 !important}
+
+  @media (max-width:760px){
+    .wrap{padding:4px 4px 40px !important}
+    #tabs.col-tabs{
+      flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden !important;
+      -webkit-overflow-scrolling:touch;scrollbar-width:none;
+      gap:6px !important;margin:0 -4px 12px !important;padding:2px 4px 4px !important;
+    }
+    #tabs.col-tabs::-webkit-scrollbar{display:none}
+    #tabs.col-tabs .chipbtn{
+      height:34px !important;min-height:34px !important;padding:0 13px !important;
+      font-size:13px !important;border-radius:999px !important;
+    }
+    .col-meta{margin:0 0 9px;gap:8px}
+    .col-meta .col-stat{font-size:12.5px}
+    .col-meta .col-wipe{height:28px !important;min-height:28px !important;padding:0 10px !important;font-size:11.5px !important}
+  }
 </style>
 
 <script>
@@ -2257,11 +2352,14 @@ window.addEventListener("message", function (e) {
 
   <h1>컬렉션</h1>
 
-  <div class="bar" id="tabs"></div>
-  <div class="bar" style="margin:-6px 0 12px">
-    <button class="chipbtn" id="wipe">저장된 표지 정보 비우기</button>
+  <div class="col-tabs" id="tabs" role="tablist" aria-label="선정 목록"></div>
+  <div class="col-meta">
+    <span class="col-stat" id="stat"></span>
+    <button type="button" class="col-wipe" id="wipe" title="저장된 표지 정보 비우기">표지 초기화</button>
+  </div>
+  <div class="col-logs">
     <span class="stat" id="wipelog"></span>
-    <span class="stat" id="loadnote" style="margin-left:10px"></span>
+    <span class="stat" id="loadnote"></span>
   </div>
   <div class="prog"><i id="fill" style="width:0%"></i></div>
 
@@ -2383,22 +2481,27 @@ window.addEventListener("message", function (e) {
     return AWARDS[k];
   }
 
-  function renderTabs() {
+  function renderTabs(scrollActive) {
     $("tabs").innerHTML = KEYS.map(function (k) {
       var a = meta(k);
       var n = allOf(k).filter(owned).length;
       var on = k === cur;
-      return '<button class="chipbtn" data-k="' + k + '" aria-pressed="' + on + '"' +
-        (on ? ' style="background:' + a.color + ';border-color:' + a.color + '"' : "") +
-        ">" + a.short + ' <span style="opacity:.65">' + n + "/" + allOf(k).length + "</span></button>";
-    }).join("") + '<span class="stat" id="stat"></span>';
+      return '<button type="button" class="chipbtn" data-k="' + k + '" aria-pressed="' + on + '">' +
+        a.short + '<span class="cnt">' + n + "/" + allOf(k).length + "</span></button>";
+    }).join("");
 
     Array.prototype.forEach.call($("tabs").querySelectorAll("[data-k]"), function (b) {
       b.addEventListener("click", function () {
         cur = b.dataset.k;
-        renderTabs(); renderGrid();
+        renderTabs(true); renderGrid();
       });
     });
+    if (scrollActive) {
+      var act = $("tabs").querySelector('[data-k="' + cur + '"]');
+      if (act && act.scrollIntoView) {
+        try { act.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch (e) {}
+      }
+    }
   }
 
   function renderGrid(noLoad) {
@@ -2409,7 +2512,7 @@ window.addEventListener("message", function (e) {
 
     $("stat").innerHTML = a.name + " · <b>" + have + "</b> / " + all.length + "편 (" + pct + "%)";
     $("fill").style.width = pct + "%";
-    $("fill").style.background = a.color;
+    $("fill").style.background = "";
 
     function cell(r, idx) {
       var p = POSTER[key(r)];

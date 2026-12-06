@@ -7,7 +7,8 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <meta name="theme-color" content="#000000">
-<script>(function(){try{var C={dark:"#000000",light:"#f5f5f7",burgundy:"#0e090c",navy:"#070c16",forest:"#070e0b",espresso:"#0e0b09"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",t==="light"?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
+<meta name="color-scheme" content="only dark">
+<script>(function(){try{var C={dark:"#000000",light:"#f5f5f7",burgundy:"#0e090c",navy:"#070c16",forest:"#070e0b",espresso:"#0e0b09"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}var isL=(t==="light"),cs=isL?"only light":"only dark";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",isL?"light":"dark");document.documentElement.style.colorScheme=cs;var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);var mc=document.querySelector('meta[name="color-scheme"]');if(mc)mc.setAttribute("content",cs);}catch(e){}})();</script>
 
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
@@ -43,8 +44,8 @@
     --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
-  html{color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) #000000;scrollbar-gutter:stable}
-  html[data-mode="light"]{color-scheme:light;scrollbar-color:rgba(0,0,0,.22) #f5f5f7}
+  html{color-scheme:only dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) #000000;scrollbar-gutter:stable}
+  html[data-mode="light"]{color-scheme:only light;scrollbar-color:rgba(0,0,0,.22) #f5f5f7}
   html,body{margin:0;background:var(--page)}
   html::-webkit-scrollbar,body::-webkit-scrollbar{width:8px;height:8px}
   html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{background:#000000}
@@ -689,7 +690,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       --m-bg:#000000; --m-surf:#141416; --m-line:#222226;
       --m-ink:#F5F5F7; --m-sub:#A0A0A8; --m-mut:#686870; --m-rose:#FF4D7D;
     }
-    html[data-mode="light"]{ --page:#FFFFFF; }
+    html[data-mode="light"]{
+      --page:#FFFFFF;
+      --m-bg:#FFFFFF; --m-surf:#F7F7F8; --m-line:#EBEBED;
+      --m-ink:#141414; --m-sub:#767676; --m-mut:#A6A6A6; --m-rose:#FF2F6E;
+      color-scheme:only light;
+    }
 
     html,body{background:var(--m-bg) !important;color:var(--m-ink) !important}
     .shell{padding:0 0 calc(78px + env(safe-area-inset-bottom)) 0 !important;max-width:100% !important}
@@ -1309,12 +1315,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .md-prow-lbl:first-child{margin-top:0}
 
   #mdetail,#msectview,#mdetail .md-shell,#msectview .ms-shell{
-    color-scheme:dark;
+    color-scheme:only dark;
     scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;
   }
   html[data-mode="light"] #mdetail,html[data-mode="light"] #msectview,
   html[data-mode="light"] #mdetail .md-shell,html[data-mode="light"] #msectview .ms-shell{
-    color-scheme:light;
+    color-scheme:only light;
   }
   #mdetail::-webkit-scrollbar,#msectview::-webkit-scrollbar,
   #mdetail .md-shell::-webkit-scrollbar,#msectview .ms-shell::-webkit-scrollbar{width:6px;height:6px}
@@ -2588,6 +2594,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   .th-sw i{width:9px;height:9px;border-radius:50%;display:block}
   .th-opt strong{font-size:11.5px;font-weight:600;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+  .th-hint{
+    margin:8px 2px 0;padding:8px 10px;border-radius:10px;
+    font-size:11.5px;line-height:1.45;word-break:keep-all;
+    background:rgba(128,128,140,.12);color:inherit;opacity:.86;
+  }
+  .th-hint[hidden]{display:none !important}
   @media (max-width:760px){
     .theme-pop{
       left:12px !important;right:12px !important;top:auto !important;bottom:calc(16px + env(safe-area-inset-bottom)) !important;
@@ -3096,6 +3108,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   </header>
   <div class="theme-pop" id="themePop" hidden role="dialog" aria-label="색상 테마 선택">
     <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="색상 테마"></div>
+    <p class="th-hint" id="themeHint" hidden></p>
   </div>
 
   <div class="head">
@@ -8313,8 +8326,13 @@ function film(id) { return FILM_BY_ID[id]; }
   if (!COLOR_THEME_MAP[THEME]) THEME = "dark";
   var MODE = COLOR_THEME_MAP[THEME].mode;
 
+  var IS_SAMSUNG_BROWSER = /SamsungBrowser/i.test(navigator.userAgent || "");
+
   function tellMode(f) {
-    try { f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE, theme: THEME }, "*"); } catch (e) {}
+    try {
+      f.style.colorScheme = (MODE === "light" ? "only light" : "only dark");
+      f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE, theme: THEME }, "*");
+    } catch (e) {}
   }
 
   function applyTheme(tid, quiet) {
@@ -8323,12 +8341,25 @@ function film(id) { return FILM_BY_ID[id]; }
     var spec = COLOR_THEME_MAP[tid] || COLOR_THEME_MAP.dark;
     THEME = spec.id;
     MODE = spec.mode;
+    var cs = (MODE === "light") ? "only light" : "only dark";
     document.documentElement.setAttribute("data-theme", THEME);
     document.documentElement.setAttribute("data-mode", MODE);
+    document.documentElement.style.colorScheme = cs;
     try {
       var mt = document.querySelector('meta[name="theme-color"]');
       if (mt) mt.setAttribute("content", spec.bar);
+      var mc = document.querySelector('meta[name="color-scheme"]');
+      if (mc) mc.setAttribute("content", cs);
     } catch (e) {}
+    var thHint = document.getElementById("themeHint");
+    if (thHint) {
+      if (IS_SAMSUNG_BROWSER && MODE === "light") {
+        thHint.textContent = "삼성 인터넷 '어둡게 보기'가 켜져 있으면 라이트 모드가 자동 반전됩니다. 브라우저 메뉴에서 '밝게 보기'를 선택해 주세요.";
+        thHint.hidden = false;
+      } else {
+        thHint.hidden = true;
+      }
+    }
     var lbl = document.getElementById("themeBtnLbl");
     if (lbl) lbl.textContent = (THEME === "dark" || THEME === "light") ? "테마" : spec.name;
     var grid = document.getElementById("themeGrid");
@@ -8432,8 +8463,8 @@ function film(id) { return FILM_BY_ID[id]; }
     "<style>" +
     ":root{--sans:\"Pretendard Variable\",Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Noto Sans KR\",system-ui,sans-serif !important;}" +
     "body,button,input,select,textarea{font-family:\"Pretendard Variable\",Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Noto Sans KR\",system-ui,sans-serif;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}" +
-    "html{color-scheme:dark !important;}" +
-    "html[data-mode=\"light\"]{color-scheme:light !important;}" +
+    "html{color-scheme:only dark !important;}" +
+    "html[data-mode=\"light\"]{color-scheme:only light !important;}" +
     "html,body{background:transparent !important;}" +
     "::-webkit-scrollbar{width:7px;height:7px}" +
     "::-webkit-scrollbar-track{background:transparent}" +
@@ -8481,11 +8512,11 @@ function film(id) { return FILM_BY_ID[id]; }
     "document.addEventListener('dragstart',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!(t.closest&&t.closest('[draggable=true]'))){e.preventDefault();}},true);" +
     "document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==='f12'||(c&&s&&(k==='i'||k==='j'||k==='c'||k==='k'))||(c&&a&&(k==='i'||k==='j'||k==='u'||k==='c'))||(c&&!s&&(k==='u'||k==='s'))){e.preventDefault();e.stopPropagation();return false;}},true);" +
     "window.addEventListener('blur',drop,{passive:true});" +
-    "window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.tag==='proto-mode'){if(d.mode)document.documentElement.setAttribute('data-mode',d.mode);if(d.theme)document.documentElement.setAttribute('data-theme',d.theme);}});" +
+    "window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.tag==='proto-mode'){if(d.mode){document.documentElement.setAttribute('data-mode',d.mode);var cs=(d.mode==='light'?'only light':'only dark');document.documentElement.style.colorScheme=cs;var mc=document.querySelector('meta[name=color-scheme]');if(mc)mc.setAttribute('content',cs);}if(d.theme)document.documentElement.setAttribute('data-theme',d.theme);}});" +
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "231";
+  var TAB_VER = "232";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -8517,8 +8548,11 @@ function film(id) { return FILM_BY_ID[id]; }
 
   function _mountTabDoc(f, k, rawDoc) {
     if (!f || !f.isConnected || made[k] !== f) return;
-    var doc = String(rawDoc || "").replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '" data-theme="' + THEME + '"');
-    if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", IFRAME_IOS_INJECT + "</head>");
+    var cs = (MODE === "light") ? "only light" : "only dark";
+    f.style.colorScheme = cs;
+    var doc = String(rawDoc || "").replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '" data-theme="' + THEME + '" style="color-scheme:' + cs + '"');
+    var csMeta = '<meta name="color-scheme" content="' + cs + '">';
+    if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", csMeta + IFRAME_IOS_INJECT + "</head>");
     f.srcdoc = doc;
     setTimeout(function () { if (f.isConnected) tellMode(f); }, 120);
   }
