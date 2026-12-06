@@ -44,7 +44,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "again2016", "wallgirl", "ivory")
+THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -481,7 +481,7 @@ def _trigger_screening_start(room, now=None):
     # 2) 라운지 대기 인원 및 서 있는 관객을 상영관 명당 좌석부터 자동 착석
     is_vip = (room.theme == "chanel")
     is_ms  = (room.theme == "mallsoft")
-    is_tp  = (room.theme in ("twinpeaks", "poolcore", "kdept89"))
+    is_tp  = (room.theme in ("twinpeaks", "poolcore", "kdept89", "kmart90"))
     cap = 30 if is_vip else (32 if is_ms else (24 if is_tp else THEATER_SEAT_COUNT))
     cols = 6 if is_vip else (8 if (is_ms or is_tp) else SEAT_COLS)
     mid_r = 2 if is_vip else (1 if (is_ms or is_tp) else 7)
@@ -3954,7 +3954,7 @@ def _a_seatall(room, m, b):
     taken = set(room.seat_map())
     is_vip = (room.theme == "chanel")
     is_ms  = (room.theme == "mallsoft")
-    is_tp  = (room.theme in ("twinpeaks", "poolcore", "kdept89"))
+    is_tp  = (room.theme in ("twinpeaks", "poolcore", "kdept89", "kmart90"))
     cap = 30 if is_vip else (32 if is_ms else (24 if is_tp else THEATER_SEAT_COUNT))
     cols = 6 if is_vip else (8 if (is_ms or is_tp) else SEAT_COLS)
     mid_r = 2 if is_vip else (1 if (is_ms or is_tp) else 7)

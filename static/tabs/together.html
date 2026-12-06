@@ -228,7 +228,7 @@
 
   <section class="hall-sec" aria-label="상영관 선택">
     <div class="sec-bar">
-      <span class="sec-lbl">상영관 아키텍처 · 19 HALLS</span>
+      <span class="sec-lbl">상영관 아키텍처 · 20 HALLS</span>
       <span class="sec-hint">선택한 상영관이 개설 설정에 즉시 반영됩니다</span>
     </div>
     <button type="button" class="mob-hall-pick" id="mobHallPick" aria-haspopup="dialog">
@@ -236,12 +236,12 @@
         <div class="mhp-top"><span class="mhp-name" id="mhpName">클래식</span><span class="mhp-ratio" id="mhpRatio">16:9</span></div>
         <span class="mhp-desc" id="mhpDesc">버건디 벨벳 · 벽등 스탠다드관</span>
       </div>
-      <span class="mhp-cta">19개 선택 ›</span>
+      <span class="mhp-cta">20개 선택 ›</span>
     </button>
     <div class="hall-grid" id="hallGrid"></div>
     <div class="hp-modal" id="hpModal" role="dialog" aria-modal="true" aria-label="상영관 선택">
       <div class="hp-sheet">
-        <div class="hp-hd"><b>상영관 아키텍처 · 19 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
+        <div class="hp-hd"><b>상영관 아키텍처 · 20 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
         <div class="hp-cats" id="hpCats" role="tablist"></div>
         <div class="hp-grid" id="hpGrid"></div>
       </div>
@@ -299,6 +299,7 @@
                 <option value="twinpeaks">트윈 픽스 · 레드 룸 (블랙 롯지)</option>
                 <option value="poolcore">풀코어 (리미널 실내 수영장)</option>
                 <option value="kdept89">1989 한국 백화점 (가전 · 쇼케이스)</option>
+                <option value="kmart90">1990s 한국 마트 (창고형 할인매장)</option>
               <option value="again2016">AGAIN 2016 (흐린 봄 오후 · 거리 중정)</option>
               <option value="wallgirl">벽지 언니 코어 (2000s 롯데리아)</option>
               <option value="ivory">아트하우스 (오크 우드)</option>
@@ -343,7 +344,8 @@ var HALLS=[
   {id:"mallsoft",  name:"몰소프트", ratio:"16:9", desc:"1988 석양 쇼핑몰 · 분수대 · 야자수 아트리움", color:"#B55B6A"},
   {id:"twinpeaks", name:"트윈 픽스 레드 룸", ratio:"16:9", desc:"4면 진홍 벨벳 커튼 · 쉐브론 바닥 · 블랙 롯지", color:"#8C121D"},
   {id:"poolcore",  name:"풀코어", ratio:"16:9", desc:"리미널 실내 타일 수영장 · 수직 채광 · 워터슬라이드", color:"#20A8A2"},
-  {id:"kdept89",   name:"1989 한국 백화점", ratio:"16:9", desc:"80s 가전 CRT TV 월 · 유리 쇼케이스 · 테라조", color:"#6E9C90"},
+  {id:"kdept89",   name:"1989 한국 백화점", ratio:"16:9", desc:"80s 실사 가전·시계·선물 쇼케이스 · 테라조", color:"#6E9C90"},
+  {id:"kmart90",   name:"1990s 한국 마트", ratio:"16:9", desc:"90s 창고형 할인매장 · 철제 랙 · 공조 덕트", color:"#D4AD38"},
   {id:"again2016", name:"AGAIN 2016", ratio:"16:9", desc:"흐린 봄 오후 · 베이지 석재 거리", color:"#B8AE98"},
   {id:"wallgirl", name:"벽지 언니 코어", ratio:"16:9", desc:"4면 가득 2000s 롯데리아 벽지녀", color:"#E0408A"},
   {id:"ivory",   name:"아트하우스", ratio:"16:9", desc:"오크 우드 · 독립극장 무드", color:"#9E7B52"}
@@ -411,10 +413,10 @@ function enhanceFramerSelect(sel){
 ["vis","ctl","theme","max"].forEach(function(id){ enhanceFramerSelect($(id)); });
 
 var HALL_CATS = [
-  { id: "all",     label: "전체 (19)" },
+  { id: "all",     label: "전체 (20)" },
   { id: "cinema",  label: "시네마",     ids: ["classic","imax","sphere","chanel","ivory"] },
   { id: "film",    label: "영화 오마주", ids: ["hk94","starwars","dragoninn","twinpeaks"] },
-  { id: "aesth",   label: "미학 · 시대", ids: ["frutiger","y2k","y2k_future","again2016","wallgirl","mallsoft","kdept89"] },
+  { id: "aesth",   label: "미학 · 시대", ids: ["frutiger","y2k","y2k_future","again2016","wallgirl","mallsoft","kdept89","kmart90"] },
   { id: "liminal", label: "리미널",     ids: ["nostalgia","dreamcore","poolcore"] }
 ];
 var curHallCat = "all";

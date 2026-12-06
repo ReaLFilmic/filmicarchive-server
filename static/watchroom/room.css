@@ -106,22 +106,30 @@ body[data-wr-theme="twinpeaks"] #cinemaLens{
 }
 body[data-wr-theme="twinpeaks"] #cinemaLens::after{opacity:.094}
 body[data-wr-theme="poolcore"]:not(.dark-theater) #gl{
-  filter:brightness(0.98) contrast(1.08) saturate(0.86);
+  filter:brightness(0.93) contrast(1.12) saturate(0.80);
 }
 body[data-wr-theme="poolcore"] #cinemaLens{
   background:
-    radial-gradient(ellipse 78% 44% at 24% 12%, rgba(154,232,228,.07) 0%, rgba(154,232,228,0) 62%),
-    radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 44%, rgba(6,22,24,.24) 80%, rgba(3,12,14,.54) 100%);
+    radial-gradient(ellipse 72% 40% at 20% 14%, rgba(120,214,208,.07) 0%, rgba(120,214,208,0) 58%),
+    radial-gradient(ellipse 80% 78% at 50% 50%, rgba(0,0,0,0) 34%, rgba(3,16,18,.36) 74%, rgba(1,7,9,.72) 100%);
 }
-body[data-wr-theme="poolcore"] #cinemaLens::after{opacity:.098}
+body[data-wr-theme="poolcore"] #cinemaLens::after{opacity:.132}
 body[data-wr-theme="kdept89"]:not(.dark-theater) #gl{
-  filter:contrast(1.05) saturate(0.88) sepia(0.05);
+  filter:contrast(1.06) saturate(0.90) sepia(0.06);
 }
 body[data-wr-theme="kdept89"] #cinemaLens{
   background:
-    radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 52%, rgba(18,22,19,.16) 84%, rgba(10,12,10,.38) 100%);
+    radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 50%, rgba(18,22,18,.18) 84%, rgba(10,12,10,.42) 100%);
 }
-body[data-wr-theme="kdept89"] #cinemaLens::after{opacity:.088}
+body[data-wr-theme="kdept89"] #cinemaLens::after{opacity:.096}
+body[data-wr-theme="kmart90"]:not(.dark-theater) #gl{
+  filter:contrast(1.06) saturate(0.92) sepia(0.04);
+}
+body[data-wr-theme="kmart90"] #cinemaLens{
+  background:
+    radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 52%, rgba(16,20,18,.18) 84%, rgba(8,10,9,.40) 100%);
+}
+body[data-wr-theme="kmart90"] #cinemaLens::after{opacity:.102}
 
 /* ══ v243: 18 HALLS 상영관 내부 테마 카테고리 탭 & 모바일 스크롤 피커 ══ */
 .style-hd-row{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
