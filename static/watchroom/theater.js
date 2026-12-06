@@ -651,7 +651,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr223";
+const PBR_TEX_VER = "pbr224";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -3984,19 +3984,25 @@ export class Theater {
     const portholeGlassMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.18, metalness: 0.25, envMapIntensity: 0.55 });
 
     for (const sx of [-1, 1]) {
-      for (const [pz, topY] of [[-12.0, 20.05], [2.5, 17.60], [17.0, 14.95]]) {
-        const by = groundY(pz, sx * (ROOM.xMax - 1.4));
-        const pH = Math.max(2.0, topY - by);
+      // 각 기둥을 계단 평탄부 중앙(row 0 앞 -12.0, row 6 중앙 3.2, row 12 중앙 16.4)에 안착하고,
+      // 기둥·하단 범퍼 기단이 양 끝 계단 최저 높이보다 0.16m 아래까지 파고들도록 고정해 공중 부유 0%!
+      for (const [pz, topY] of [[-12.0, 20.05], [3.2, 17.60], [16.4, 14.95]]) {
+        const px = sx * (ROOM.xMax - 0.88);
+        const byTop = groundY(pz, px);
+        const byMin = Math.min(groundY(pz - 0.82, px), byTop, groundY(pz + 0.82, px)) - 0.16;
+        const pH = Math.max(2.0, topY - byMin);
         const pCol = new THREE.Mesh(new THREE.BoxGeometry(1.38, pH, 1.38), pillarMat);
-        pCol.position.set(sx * (ROOM.xMax - 0.88), by + pH / 2, pz);
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.42, 1.56), bumperMat);
-        plinth.position.set(sx * (ROOM.xMax - 0.88), by + 0.21, pz);
+        pCol.position.set(px, byMin + pH / 2, pz);
+        const plinthTop = byTop + 0.42;
+        const plinthH = Math.max(0.42, plinthTop - byMin);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.56, plinthH, 1.56), bumperMat);
+        plinth.position.set(px, byMin + plinthH / 2, pz);
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.07, 10, 20), portholeRingMat);
         ring.rotation.y = Math.PI / 2;
-        ring.position.set(sx * (ROOM.xMax - 1.58), by + 2.85, pz);
+        ring.position.set(sx * (ROOM.xMax - 1.58), byTop + 2.85, pz);
         const glass = new THREE.Mesh(new THREE.CircleGeometry(0.35, 18), portholeGlassMat);
         glass.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        glass.position.set(sx * (ROOM.xMax - 1.57), by + 2.85, pz);
+        glass.position.set(sx * (ROOM.xMax - 1.57), byTop + 2.85, pz);
         g.add(pCol, plinth, ring, glass);
       }
     }
@@ -4019,18 +4025,20 @@ export class Theater {
     this.wonderFadeMats.push({ m: wiredGlassMat, base: 1.0, baseEmissive: 0.42, kind: "nostalgia" });
 
     [[-1, -4.5], [1, 10.2]].forEach(([sx, wz]) => {
-      const by = groundY(wz, sx * (ROOM.xMax - 1.0));
-      const sw = 6.2, sh = 3.5;
+      const wx = sx * (ROOM.xMax - 1.0);
+      const sw = 6.2;
+      const byTop = Math.max(groundY(wz - sw / 2, wx), groundY(wz + sw / 2, wx));
+      const byMin = Math.min(groundY(wz - sw / 2, wx), groundY(wz, wx), groundY(wz + sw / 2, wx)) - 0.12;
+      const shTop = byTop + 3.1;
+      const sh = Math.max(3.5, shTop - byMin);
       const shMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, sh, sw), shutterMat);
-      shMesh.position.set(sx * (ROOM.xMax - 0.18), by + sh / 2, wz);
+      shMesh.position.set(sx * (ROOM.xMax - 0.18), byMin + sh / 2, wz);
       const hood = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, sw + 0.32), shutterBoxMat);
-      hood.position.set(sx * (ROOM.xMax - 0.24), by + sh + 0.22, wz);
-      const lockBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, sw + 0.08), mullionDarkMat);
-      lockBar.position.set(sx * (ROOM.xMax - 0.22), by + 0.06, wz);
-      g.add(shMesh, hood, lockBar);
+      hood.position.set(sx * (ROOM.xMax - 0.24), shTop + 0.22, wz);
+      g.add(shMesh, hood);
       for (const mz of [-sw / 2 - 0.08, sw / 2 + 0.08]) {
         const track = new THREE.Mesh(new THREE.BoxGeometry(0.22, sh + 0.1, 0.14), mullionDarkMat);
-        track.position.set(sx * (ROOM.xMax - 0.20), by + sh / 2, wz + mz);
+        track.position.set(sx * (ROOM.xMax - 0.20), byMin + sh / 2, wz + mz);
         g.add(track);
       }
     });
@@ -4100,17 +4108,22 @@ export class Theater {
 
     for (const sx of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
-        const fz = -9.5 + i * 2.2;
-        const by = groundY(fz, sx * (ROOM.xMax - 1.2));
+        // 각 울타리 패널을 classic 계단(row 0~3: -10.0, -7.8, -5.6, -3.4) 중앙에 정확히 정렬!
+        const fz = -10.0 + i * 2.2;
+        const fx = sx * (ROOM.xMax - 1.35);
+        const by = groundY(fz, fx);
         const fm = playMats[(i + (sx > 0 ? 1 : 0)) % playMats.length];
-        const railT = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 2.08), fm);
-        railT.position.set(sx * (ROOM.xMax - 1.35), by + 0.88, fz);
-        const railB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 2.08), fm);
-        railB.position.set(sx * (ROOM.xMax - 1.35), by + 0.18, fz);
+        const railT = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 2.02), fm);
+        railT.position.set(fx, by + 0.88, fz);
+        const railB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 2.02), fm);
+        railB.position.set(fx, by + 0.18, fz);
         g.add(railT, railB);
         for (let pk = -3; pk <= 3; pk++) {
-          const picket = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.00, 0.15), fm);
-          picket.position.set(sx * (ROOM.xMax - 1.35), by + 0.53, fz + pk * 0.28);
+          const pkZ = fz + pk * 0.28;
+          const pkBy = Math.min(by, groundY(pkZ, fx)) - 0.08;
+          const pkH = (by + 1.03) - pkBy;
+          const picket = new THREE.Mesh(new THREE.BoxGeometry(0.07, pkH, 0.15), fm);
+          picket.position.set(fx, pkBy + pkH / 2, pkZ);
           g.add(picket);
         }
       }
@@ -4119,10 +4132,14 @@ export class Theater {
     const deadCabMat = new THREE.MeshStandardMaterial({ color: 0x16151c, roughness: 0.78, metalness: 0.10 });
     const deadCrtMat = new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: 0.16, metalness: 0.20, envMapIntensity: 0.65 });
     for (let ai = 0; ai < 2; ai++) {
-      const az = 18.8 + ai * 1.45;
-      const by = groundY(az, -(ROOM.xMax - 1.2));
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.92, 0.86), deadCabMat);
-      cab.position.set(-(ROOM.xMax - 1.05), by + 0.96, az);
+      // row 13(z=18.6) & row 14(z=20.8) 평탄부 중앙에 안착!
+      const az = 18.6 + ai * 2.2;
+      const ax = -(ROOM.xMax - 1.05);
+      const by = groundY(az, ax);
+      const byMin = Math.min(groundY(az - 0.45, ax), by, groundY(az + 0.45, ax)) - 0.08;
+      const cabH = (by + 1.92) - byMin;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.92, cabH, 0.86), deadCabMat);
+      cab.position.set(ax, byMin + cabH / 2, az);
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.50), deadCrtMat);
       scr.rotation.y = Math.PI / 2; scr.rotation.z = -0.14;
       scr.position.set(-(ROOM.xMax - 1.52), by + 1.26, az);
@@ -7025,6 +7042,7 @@ export class Theater {
     this.themeKey = key;
     this.pal = THEMES[key];
     const pal = this.pal;
+    applySeatLayout(key);
     this._ensureThemeArch(pal);
 
     const oldTex = this.tex;
@@ -7140,7 +7158,6 @@ export class Theater {
       }
     }
 
-    applySeatLayout(key);
     this._rebuildSteps();
     this._updateSideWallFixtures();
     this._applySeatMatrices();
