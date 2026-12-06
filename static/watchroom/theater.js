@@ -99,22 +99,22 @@ export const THEMES = {
     hemiSky: 0x625078, hemiGround: 0x16121f,
   },
   dreamcore: {
-    name: "드림코어 (리미널 수족관 · 초원 회랑)",
-    swatch: "linear-gradient(135deg,#66c4e0,#c8a8e8)",
+    name: "드림코어 (무한 초원 · 황혼 아치)",
+    swatch: "linear-gradient(135deg,#9f95c9,#d8cee4)",
     dreamcore: true,
-    wall: 0xdce2ec, wallAlt: 0xc2ccd8, carpet: 0xffffff, carpetAcc: 0x8ad8f0,
-    seat: 0x7b889c, hover: 0x99e0f5, accent: 0x7fcce8, ceiling: 0xd6dde8,
-    curtain: 0x8e99ad, stage: 0xd4dce6, sconce: 0xe4edff, light: 0xc9ddff,
-    hemiSky: 0xc4dcff, hemiGround: 0x3a4a5e,
+    wall: 0xebe8ef, wallAlt: 0xdad5e4, carpet: 0xffffff, carpetAcc: 0xbcb4d4,
+    seat: 0xc8c4d4, hover: 0xdcd4f2, accent: 0xbcb2dc, ceiling: 0xc8c2d8,
+    curtain: 0xbab4c8, stage: 0xffffff, sconce: 0xe6e0f2, light: 0xd8d2ec,
+    hemiSky: 0xdad4ee, hemiGround: 0x5c6858,
   },
   y2k: {
     name: "Y2K (2000s 하이틴 · 스티커 룸)",
-    swatch: "linear-gradient(135deg,#e89bc0,#d94c9c)",
+    swatch: "linear-gradient(135deg,#e89bc0,#93c5fd)",
     y2k: true,
-    wall: 0xffffff, wallAlt: 0xd8b8c8, carpet: 0xffffff, carpetAcc: 0xe684b8,
-    seat: 0xb67294, hover: 0xff85d0, accent: 0xf472b6, ceiling: 0xefe6ec,
+    wall: 0xf6f0f5, wallAlt: 0xd8d0dc, carpet: 0xffffff, carpetAcc: 0xe684b8,
+    seat: 0xb67294, hover: 0xff85d0, accent: 0xf472b6, ceiling: 0x281e2c,
     curtain: 0x7c4866, stage: 0x4c2f44, sconce: 0xffd6ec, light: 0xffb4df,
-    hemiSky: 0xfae8f2, hemiGround: 0x3d2436,
+    hemiSky: 0xf4e8f6, hemiGround: 0x362234,
   },
   noir: {
     name: "누아르 (모노크롬)",
@@ -151,7 +151,7 @@ const SEAT_MATERIAL_PROFILES = {
   sphere:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.48, metalness: 0.05, clearcoat: 0.32, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.74, sheenColor: 0x455a7c, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.72 },
   frutiger:  { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.00, 1.00], roughness: 0.44, metalness: 0.01, clearcoat: 0.16, clearcoatRoughness: 0.34, sheen: 0.14, sheenRoughness: 0.55, sheenColor: 0xeaf8fb, normalScale: 0.16, aoIntensity: 0.35, envMapIntensity: 0.62 },
   nostalgia: { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.92, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.60, sheen: 0.55, sheenRoughness: 0.80, sheenColor: 0x6b5888, normalScale: 0.85, aoIntensity: 0.86, envMapIntensity: 0.20 },
-  dreamcore: { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.00, 1.00], roughness: 0.52, metalness: 0.02, clearcoat: 0.12, clearcoatRoughness: 0.38, sheen: 0.22, sheenRoughness: 0.58, sheenColor: 0xdbeaff, normalScale: 0.22, aoIntensity: 0.45, envMapIntensity: 0.55 },
+  dreamcore: { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.05, 1.05], roughness: 0.92, metalness: 0.00, clearcoat: 0.00, clearcoatRoughness: 0.65, sheen: 0.38, sheenRoughness: 0.78, sheenColor: 0xded8ec, normalScale: 0.75, aoIntensity: 0.55, envMapIntensity: 0.32 },
   y2k:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.86, metalness: 0.02, clearcoat: 0.00, clearcoatRoughness: 0.55, sheen: 0.88, sheenRoughness: 0.62, sheenColor: 0xf8a8d8, normalScale: 0.92, aoIntensity: 0.78, envMapIntensity: 0.38 },
   noir:     { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.48, metalness: 0.04, clearcoat: 0.30, clearcoatRoughness: 0.36, sheen: 0.00, sheenRoughness: 0.75, sheenColor: 0x484b54, normalScale: 1.30, aoIntensity: 0.72, envMapIntensity: 0.68 },
   emerald:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x206e50, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
@@ -210,11 +210,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x0a0912, fogDensity: 0.0112, expOn: 1.04, expOff: 0.91,
   },
   dreamcore: {
-    ambOn: 0.24, ambOff: 0.014, hemiOn: 0.44, hemiOff: 0.022, keyOn: 1.12, keyOff: 0.06,
-    keyColor: 0xeef4ff, sconceOn: 22, houseOn: 66, washOn: 0.18,
-    glowOn: 132, glowOff: 176, sideOn: 62, sideOff: 84, ceilOn: 70, ceilOff: 92,
-    screenC: 0xdff2ff, screenL: 0x7ce4f2, screenR: 0xf0a6d4,
-    fogColor: 0x2c3448, fogDensity: 0.0066, expOn: 1.02, expOff: 0.92,
+    ambOn: 0.58, ambOff: 0.014, hemiOn: 0.74, hemiOff: 0.022, keyOn: 0.22, keyOff: 0.05,
+    keyColor: 0xe6e0f5, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    glowOn: 12, glowOff: 172, sideOn: 6, sideOff: 84, ceilOn: 0, ceilOff: 92,
+    screenC: 0xdad4ee, screenL: 0xc2badc, screenR: 0xdcccd8,
+    fogColor: 0xc8c2d8, fogDensity: 0.0112, expOn: 0.96, expOff: 0.92,
   },
   y2k: {
     ambOn: 0.18, ambOff: 0.014, hemiOn: 0.34, hemiOff: 0.022, keyOn: 0.58, keyOff: 0.06,
@@ -649,7 +649,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr211";
+const PBR_TEX_VER = "pbr212";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -738,6 +738,31 @@ function buildCinemaEnvMap(renderer, pal) {
     });
     envScene.add(skyHem, groundHem, horBand, sunDisc);
     const rt = pmrem.fromScene(envScene, 0.022);
+    pmrem.dispose();
+    return rt;
+  }
+
+  // 드림코어 전용 흐린 연보라 황혼 확산광 HDRI (광원 방향이 모호한 균일 오버캐스트 — 날카로운 하이라이트·그림자 0%)
+  if (pal && pal.dreamcore) {
+    envScene.background = new THREE.Color(0xc8c2d8);
+    const skyHem = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      new THREE.MeshBasicMaterial({ color: 0xbcb6d8, side: THREE.BackSide }),
+    );
+    skyHem.material.color.multiplyScalar(1.08);
+    const groundHem = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 24, 16, 0, Math.PI * 2, Math.PI * 0.50, Math.PI * 0.50),
+      new THREE.MeshBasicMaterial({ color: 0x5c6a58, side: THREE.BackSide }),
+    );
+    groundHem.material.color.multiplyScalar(0.82);
+    const mistBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(19.5, 19.5, 5.2, 32, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xd8d0e4, side: THREE.BackSide }),
+    );
+    mistBand.material.color.multiplyScalar(1.12);
+    mistBand.position.y = 0.8;
+    envScene.add(skyHem, groundHem, mistBand);
+    const rt = pmrem.fromScene(envScene, 0.04);
     pmrem.dispose();
     return rt;
   }
@@ -1139,15 +1164,15 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const isD = !!(pal && pal.dreamcore);
   const isY = !!(pal && pal.y2k);
 
-  const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.jpg") : isY ? (W + "y2k_carpet_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : (C + "cinema_carpet_albedo.jpg"), { repeat: [1, 1], color: true,  aniso }));
-  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (C + "cinema_carpet_normal.jpg"), { repeat: [1, 1], color: false, aniso }));
-  const carpetRough  = reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg")  : isD ? (W + "dc_subway_tile_rough.jpg")  : (C + "cinema_carpet_rough.jpg"),  { repeat: [1, 1], color: false, aniso }));
+  const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.jpg") : isY ? (W + "y2k_carpet_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : isD ? (W + "dc_meadow_grass.jpg") : (C + "cinema_carpet_albedo.jpg"), { repeat: [1, 1], color: true,  aniso }));
+  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_meadow_grass_nrm.jpg") : (C + "cinema_carpet_normal.jpg"), { repeat: [1, 1], color: false, aniso }));
+  const carpetRough  = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg") : (C + "cinema_carpet_rough.jpg"), { repeat: [1, 1], color: false, aniso }));
   const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.jpg", { repeat: [1, 1], color: false, aniso })) : (isD ? null : reg(loadPbrTex(C + "cinema_carpet_ao.jpg", { repeat: [1, 1], color: false, aniso })));
 
-  const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_room_wall_albedo.jpg") : isF ? (W + "fa_wall_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : (C + "plaster_wall_albedo.jpg?v=189"),  { repeat: [1, 1], color: true,  aniso }));
-  const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_wall_normal.jpg") : isY ? (W + "y2k_room_wall_normal.jpg") : isN ? (W + "nc_drywall_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (C + "plaster_wall_normal.jpg?v=189"), { repeat: [1, 1], color: false, aniso }));
-  const wallRough    = reg(loadPbrTex(isF ? (W + "fa_wall_rough.jpg")  : isY ? (W + "y2k_room_wall_rough.jpg")  : isD ? (W + "dc_subway_tile_rough.jpg")  : (C + "plaster_wall_rough.jpg?v=189"),  { repeat: [1, 1], color: false, aniso }));
-  const wallAo       = isF ? reg(loadPbrTex(W + "fa_wall_ao.jpg", { repeat: [1, 1], color: false, aniso })) : ((isY || isD || isN) ? null : reg(loadPbrTex(C + "plaster_wall_ao.jpg?v=189", { repeat: [1, 1], color: false, aniso })));
+  const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_room_wall_albedo.jpg") : isF ? (W + "fa_wall_albedo.jpg") : isD ? (W + "dc_plaster_albedo.jpg") : (C + "plaster_wall_albedo.jpg?v=189"),  { repeat: [1, 1], color: true,  aniso }));
+  const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_wall_normal.jpg") : isY ? (W + "y2k_room_wall_normal.jpg") : isN ? (W + "nc_drywall_normal.jpg") : isD ? (W + "dc_plaster_normal.jpg") : (C + "plaster_wall_normal.jpg?v=189"), { repeat: [1, 1], color: false, aniso }));
+  const wallRough    = isD ? null : reg(loadPbrTex(isF ? (W + "fa_wall_rough.jpg") : isY ? (W + "y2k_room_wall_rough.jpg") : (C + "plaster_wall_rough.jpg?v=189"), { repeat: [1, 1], color: false, aniso }));
+  const wallAo       = isF ? reg(loadPbrTex(W + "fa_wall_ao.jpg", { repeat: [1, 1], color: false, aniso })) : isY ? reg(loadPbrTex(W + "y2k_room_wall_ao.jpg", { repeat: [1, 1], color: false, aniso })) : ((isD || isN) ? null : reg(loadPbrTex(C + "plaster_wall_ao.jpg?v=189", { repeat: [1, 1], color: false, aniso })));
 
   // 관별 시그니처 좌석 재질 (벨벳 / 퍼포레이티드 나파 / 풀그레인 가죽 / 헤링본 울)
   const seatMap      = reg(loadPbrTex(sBase + sPre + "_albedo.jpg",    { repeat: sRep, color: true,  aniso }));
@@ -1160,9 +1185,9 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.jpg",   { repeat: [9, 13],  color: false, aniso }));
   const ceilAo       = reg(loadPbrTex(C + "ceiling_grid_ao.jpg",      { repeat: [9, 13],  color: false, aniso }));
 
-  const stageMap     = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.jpg") : isY ? (W + "y2k_carpet_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : (C + "dark_wood_albedo.jpg"), { repeat: [10, 2], color: true, aniso }));
-  const stageNormal  = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (isN || isY) ? (C + "cinema_carpet_normal.jpg") : (C + "dark_wood_normal.jpg"), { repeat: [10, 2], color: false, aniso }));
-  const stageRough   = reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg") : isD ? (W + "dc_subway_tile_rough.jpg") : (isN || isY) ? (C + "cinema_carpet_rough.jpg") : (C + "dark_wood_rough.jpg"), { repeat: [10, 2], color: false, aniso }));
+  const stageMap     = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.jpg") : isY ? (W + "y2k_carpet_albedo.jpg") : isD ? (W + "dc_meadow_grass.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : (C + "dark_wood_albedo.jpg"), { repeat: [10, 2], color: true, aniso }));
+  const stageNormal  = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_meadow_grass_nrm.jpg") : (isN || isY) ? (C + "cinema_carpet_normal.jpg") : (C + "dark_wood_normal.jpg"), { repeat: [10, 2], color: false, aniso }));
+  const stageRough   = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg") : (isN || isY) ? (C + "cinema_carpet_rough.jpg") : (C + "dark_wood_rough.jpg"), { repeat: [10, 2], color: false, aniso }));
   const stageAo      = (isF || isD) ? null : reg(loadPbrTex((isY || isN) ? (C + "cinema_carpet_ao.jpg") : (C + "dark_wood_ao.jpg"), { repeat: [10, 2], color: false, aniso }));
 
   const curtainMap    = reg(loadPbrTex(C + "velvet_seat_albedo.jpg",  { repeat: [4, 4],   color: true,  aniso }));
@@ -2991,8 +3016,9 @@ export class Theater {
     const darkHide = !!this._darkCulled;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isOpera && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isOpera && !isSphere && !isWonder;
-    if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere && !isFrutiger;
-    if (this.openAirHideGroup) this.openAirHideGroup.visible = !darkHide && !isSphere && !isFrutiger;
+    const isOpenAir = isFrutiger || isDreamcore;
+    if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere && !isOpenAir;
+    if (this.openAirHideGroup) this.openAirHideGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.chanelGroup) this.chanelGroup.visible = !darkHide && isChanel;
     if (this.operaGroup) this.operaGroup.visible = !darkHide && isOpera;
@@ -3248,36 +3274,35 @@ export class Theater {
       this.matStage.metalness = 0.01;
       this.matStage.envMapIntensity = 0.20;
     } else if (pal.dreamcore) {
-      // 레퍼런스 1·2·3번: 촉촉하게 반사되는 지하철 세라믹 타일 바닥 & 광택 타일 벽체!
-      this.matCarpet.color.setHex(0xf2f5fa);
-      this.matCarpet.roughness = 0.14;
-      this.matCarpet.metalness = 0.04;
-      this.matCarpet.envMapIntensity = 1.72;
-      this.matCarpet.normalScale.set(0.32, 0.32);
+      // 드림코어 오픈 무한 초원: 객석 계단 바닥까지 잔디가 그대로 이어지는 초현실 무광 메도우 + 흐린 무광 백색 회벽!
+      this.matCarpet.color.setHex(0xffffff);
+      this.matCarpet.roughness = 0.96;
+      this.matCarpet.metalness = 0.0;
+      this.matCarpet.envMapIntensity = 0.30;
+      this.matCarpet.normalScale.set(1.05, 1.05);
       this.matCarpet.aoMapIntensity = 0.0;
 
-      this.matWall.color.setHex(0xeef2f8);
-      this.matWall.roughness = 0.26;
-      this.matWall.metalness = 0.02;
-      this.matWall.clearcoat = 0.42;
-      this.matWall.clearcoatRoughness = 0.22;
-      this.matWall.sheen = 0.04;
-      this.matWall.envMapIntensity = 1.15;
-      this.matWall.normalScale.set(0.30, 0.30);
-      this.matWall.aoMapIntensity = 0.68;
+      this.matWall.color.setHex(0xf2eff6);
+      this.matWall.roughness = 0.88;
+      this.matWall.metalness = 0.0;
+      this.matWall.clearcoat = 0.0;
+      this.matWall.sheen = 0.0;
+      this.matWall.envMapIntensity = 0.32;
+      this.matWall.normalScale.set(0.42, 0.42);
+      this.matWall.aoMapIntensity = 0.0;
 
-      this.matCeil.color.setHex(0xd4dce8);
-      this.matCeil.roughness = 0.22;
-      this.matCeil.metalness = 0.04;
-      this.matCeil.envMapIntensity = 1.38;
-      this.matCeil.normalScale.set(0.45, 0.45);
+      this.matCeil.color.setHex(0xc8c2d8);
+      this.matCeil.roughness = 0.95;
+      this.matCeil.metalness = 0.0;
+      this.matCeil.envMapIntensity = 0.25;
+      this.matCeil.normalScale.set(0.15, 0.15);
 
-      this.matStage.color.setHex(0xe8eef6);
-      this.matStage.roughness = 0.14;
-      this.matStage.metalness = 0.04;
-      this.matStage.envMapIntensity = 1.68;
+      this.matStage.color.setHex(0xffffff);
+      this.matStage.roughness = 0.96;
+      this.matStage.metalness = 0.0;
+      this.matStage.envMapIntensity = 0.30;
     } else if (pal.y2k) {
-      // 2000s 하이틴 · 스티커 룸: 딥 플럼 플러시 카펫 + 새틴 스트라이프 모브 침실 벽지 + 딥 플럼 매트 천장!
+      // 2000s 하이틴 로프트 룸: 1024px 실사 포토그래메트리 페인트 화이트-펄 노출 벽돌 + 딥 플럼 플러시 카펫!
       this.matCarpet.color.setHex(0xffffff);
       this.matCarpet.roughness = 0.92;
       this.matCarpet.metalness = 0.01;
@@ -3285,18 +3310,18 @@ export class Theater {
       this.matCarpet.normalScale.set(0.95, 0.95);
       this.matCarpet.aoMapIntensity = 0.78;
 
-      this.matWall.color.setHex(0xffffff);
+      this.matWall.color.setHex(0xf6f0f5);
       this.matWall.roughness = 0.78;
-      this.matWall.metalness = 0.0;
+      this.matWall.metalness = 0.02;
       this.matWall.clearcoat = 0.0;
-      this.matWall.sheen = 0.10;
-      this.matWall.sheenRoughness = 0.75;
-      this.matWall.envMapIntensity = 0.24;
-      this.matWall.normalScale.set(0.32, 0.32);
-      this.matWall.aoMapIntensity = 0.0;
+      this.matWall.sheen = 0.06;
+      this.matWall.sheenRoughness = 0.80;
+      this.matWall.envMapIntensity = 0.30;
+      this.matWall.normalScale.set(1.12, 1.12);
+      this.matWall.aoMapIntensity = 0.84;
 
-      this.matCeil.color.setHex(0xdfd2da);
-      this.matCeil.roughness = 0.88;
+      this.matCeil.color.setHex(0x281e2c);
+      this.matCeil.roughness = 0.90;
       this.matCeil.metalness = 0.02;
       this.matCeil.envMapIntensity = 0.24;
       this.matCeil.normalScale.set(0.85, 0.85);
@@ -4029,205 +4054,232 @@ export class Theater {
     this.nostalgiaGroup = g;
   }
 
-  /* ── 신 맵 3: 드림코어 — 레퍼런스 1·2·3번 리미널 수족관 지하철 회랑 · 초원 아치 · 우주 문 ── */
+  /* ── 신 맵 3: 드림코어 — 벽·수족관 0% · 끝없는 초원 & 연보라 황혼 구름 하늘 한가운데 덩그러니 놓인 흰 아치와 문 (모호한 확산광 + 옅은 안개) ── */
   _buildDreamcoreArchitecture() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
     const W = "/watchroom/textures/wonder/";
     const C = "/watchroom/textures/cinema/";
     const wallW = ROOM.xMax - ROOM.xMin;
-    const ceilY = 26.2;
-    const midZ = (ROOM.zMax + ROOM.zMin) / 2;
-    const aoMat = this._getAoStripMat();
 
-    // 1. 레퍼런스 1번 시그니처: 부드럽게 페더링된 실사 무지갯빛·핑크·시안 수면 반사광!
-    const irTex = loadPbrTex(W + "dc_iridescent_soft.png", { repeat: [1, 1], color: true, aniso });
-    irTex.wrapS = irTex.wrapT = THREE.ClampToEdgeWrapping;
-    this.dreamcoreIrTex = null;
-    const irCeilMat = new THREE.MeshBasicMaterial({
-      map: irTex, color: 0xffffff, transparent: true, opacity: 0.48,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    // 1. 360° 연보라 황혼 · 흐린 구름 스카이 돔 (광원 출처가 모호한 몽환적 확산 하늘 — 암전 시 0% 소등)
+    const skyTex = loadPbrTex(W + "dc_skydome_360.jpg", { repeat: [1, 1], color: true, aniso });
+    skyTex.wrapS = THREE.RepeatWrapping;
+    skyTex.wrapT = THREE.ClampToEdgeWrapping;
+    const skyMat = new THREE.MeshBasicMaterial({
+      map: skyTex, color: 0xffffff, side: THREE.BackSide, fog: false, depthWrite: false,
     });
-    const irFloorMat = new THREE.MeshBasicMaterial({
-      map: irTex, color: 0xffffff, transparent: true, opacity: 0.34,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-    });
-    this.wonderFadeMats.push(
-      { m: irCeilMat,  base: 0.44, kind: "dreamcore" },
-      { m: irFloorMat, base: 0.30, kind: "dreamcore" },
-    );
+    this.dimFixedMats.push({ m: skyMat, base: new THREE.Color(0xffffff) });
+    this.wonderFadeMats.push({ m: skyMat, base: 1.0, kind: "dreamcore" });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 32), skyMat);
+    skyDome.position.set(0, 6.0, 4.0);
+    g.add(skyDome);
 
-    const irCeil = new THREE.Mesh(new THREE.PlaneGeometry(wallW - 1.2, 50.0), irCeilMat);
-    irCeil.rotation.x = Math.PI / 2;
-    irCeil.position.set(0, ceilY - 0.08, midZ);
-    g.add(irCeil);
-
-    // 앞쪽 평탄 바닥(무대 앞)에 일렁이는 무지개 수면 반사 웅덩이
-    const irFloor = new THREE.Mesh(new THREE.PlaneGeometry(wallW - 4.0, 7.6), irFloorMat);
-    irFloor.rotation.x = -Math.PI / 2;
-    irFloor.position.set(3.2, groundY(-15.0) + 0.03, -15.4);
-    g.add(irFloor);
-
-    // 2. 레퍼런스 1번 우측 벽면: 지하철 타일 벽 속으로 깊게 파인 대형 청록 수족관 윈도우 + 브러시드 스테인리스 벤치!
-    const aqTex = loadPbrTex(W + "dc_aquarium_real.jpg", { repeat: [1, 1], color: true, aniso });
-    const dcAqMat = new THREE.MeshStandardMaterial({
-      map: aqTex, color: 0x101820, emissive: 0xffffff, emissiveMap: aqTex, emissiveIntensity: 0.94,
-      roughness: 0.90, metalness: 0.0, transparent: true, opacity: 1.0,
-    });
-    const aqGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd8f4ff, roughness: 0.04, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.03,
-      envMapIntensity: 1.9, transparent: true, opacity: 0.22, depthWrite: false,
-    });
-    const stainlessMat = new THREE.MeshStandardMaterial({
-      color: 0xd6dde6,
-      map: loadPbrTex(C + "brushed_metal_albedo.jpg", { repeat: [2, 1], color: true, aniso }),
-      normalMap: loadPbrTex(C + "brushed_metal_normal.jpg", { repeat: [2, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      roughnessMap: loadPbrTex(C + "brushed_metal_rough.jpg", { repeat: [2, 1], color: false, aniso }),
-      roughness: 0.24, metalness: 0.86, envMapIntensity: 1.45,
-    });
-    const whitePlasterMat = new THREE.MeshStandardMaterial({
-      color: 0xeaeef2,
-      map: loadPbrTex(C + "plaster_wall_albedo.jpg?v=189", { repeat: [2, 2], color: true, aniso }),
-      normalMap: loadPbrTex(C + "plaster_wall_normal.jpg?v=189", { repeat: [2, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: loadPbrTex(C + "plaster_wall_rough.jpg?v=189", { repeat: [2, 2], color: false, aniso }),
-      roughness: 0.64, metalness: 0.02, envMapIntensity: 0.58,
-    });
-    this.wonderFadeMats.push(
-      { m: dcAqMat, base: 1.0, baseEmissive: 0.82, kind: "dreamcore" },
-      { m: aqGlassMat, base: 0.22, kind: "dreamcore" },
-    );
-
-    const rightBays = [{ z: -9.0, w: 12.6, h: 8.6 }, { z: 6.2, w: 12.6, h: 8.6 }, { z: 19.6, w: 10.0, h: 8.0 }];
-    rightBays.forEach((bay) => {
-      const by = groundY(bay.z, ROOM.xMax - 1.2);
-      const cy = by + 2.2 + bay.h / 2;
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(bay.w, bay.h), dcAqMat);
-      back.position.set(ROOM.xMax - 0.14, cy, bay.z);
-      back.rotation.y = -Math.PI / 2;
-      const gls = new THREE.Mesh(new THREE.PlaneGeometry(bay.w, bay.h), aqGlassMat);
-      gls.position.set(ROOM.xMax - 0.48, cy, bay.z);
-      gls.rotation.y = -Math.PI / 2;
-      // 상·하 스테인리스 프레임
-      const tf = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, bay.w + 0.6), stainlessMat);
-      tf.position.set(ROOM.xMax - 0.28, cy + bay.h / 2 + 0.14, bay.z);
-      const bf = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, bay.w + 0.6), stainlessMat);
-      bf.position.set(ROOM.xMax - 0.28, cy - bay.h / 2 - 0.12, bay.z);
-      g.add(back, gls, tf, bf);
-
-      // 레퍼런스 1번: 수족관 아래 지하철 스테인리스 벤치
-      const bench = this._makeStainlessBench(stainlessMat, 3.6);
-      bench.rotation.y = Math.PI;
-      bench.position.set(ROOM.xMax - 0.42, by, bay.z);
-      g.add(bench);
-    });
-
-    // 3. 레퍼런스 2번 좌측 벽면: 두꺼운 백색 회벽 리미널 아치 회랑 너머로 펼쳐지는 비현실적 맑은 초원·구름·거울 모노리스 + 실내 잔디 띠!
-    const meadowTex = loadPbrTex(W + "dc_meadow_real.jpg", { repeat: [1, 1], color: true, aniso });
+    // 2. 사방 끝없이 펼쳐져 연보라 안개 속으로 사라지는 무한 초원 지형 (물/수족관 0%!)
+    const grassTex = loadPbrTex(W + "dc_meadow_grass.jpg", { repeat: [46, 46], color: true, aniso });
+    const grassNrm = loadPbrTex(W + "dc_meadow_grass_nrm.jpg", { repeat: [46, 46], color: false, aniso });
     const meadowMat = new THREE.MeshStandardMaterial({
-      map: meadowTex, color: 0x141820, emissive: 0xffffff, emissiveMap: meadowTex, emissiveIntensity: 0.92,
-      roughness: 0.90, metalness: 0.0, transparent: true, opacity: 1.0,
+      map: grassTex, normalMap: grassNrm, normalScale: new THREE.Vector2(1.05, 1.05),
+      color: 0xffffff, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.30,
     });
-    const grassMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(W + "dc_grass_albedo.jpg", { repeat: [2, 16], color: true, aniso }),
-      normalMap: loadPbrTex(W + "dc_grass_normal.jpg", { repeat: [2, 16], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.4, 1.4),
-      roughness: 0.94, metalness: 0.0, envMapIntensity: 0.28,
-    });
-    this.wonderFadeMats.push({ m: meadowMat, base: 1.0, baseEmissive: 0.76, kind: "dreamcore" });
 
-    const archShape = new THREE.Shape();
-    const bayW = 7.4, bayH = 12.6, openR = 2.55, springY = 7.4;
-    archShape.moveTo(-bayW / 2, 0);
-    archShape.lineTo(-bayW / 2, bayH);
-    archShape.lineTo(bayW / 2, bayH);
-    archShape.lineTo(bayW / 2, 0);
-    archShape.lineTo(openR, 0);
-    archShape.lineTo(openR, springY);
-    archShape.absarc(0, springY, openR, 0, Math.PI, false);
-    archShape.lineTo(-openR, 0);
-    archShape.closePath();
-    const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: 1.2, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
-    applyBoxUV(archGeo, 2.2, 2.2, false);
-
-    for (let i = 0; i < 6; i++) {
-      const z = -14.0 + i * bayW;
-      const by = groundY(z, -(ROOM.xMax - 1.2));
-      const arch = new THREE.Mesh(archGeo, whitePlasterMat);
-      arch.rotation.y = Math.PI / 2;
-      arch.position.set(-(ROOM.xMax - 1.38), by, z);
-      g.add(arch);
-
-      const portal = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.1, bayH - 0.2), meadowMat);
-      portal.position.set(-(ROOM.xMax - 0.14), by + bayH / 2, z);
-      portal.rotation.y = Math.PI / 2;
-      g.add(portal);
-
-      // 레퍼런스 2번: 실내 바닥으로 비현실적으로 스며든 초록 잔디 카펫 + 벽면 돌출 스테인리스 벤치
-      const turf = new THREE.Mesh(new THREE.PlaneGeometry(2.35, bayW), grassMat);
-      turf.rotation.x = -Math.PI / 2;
-      turf.position.set(-(ROOM.xMax - 1.35), by + 0.028, z);
-      g.add(turf);
-
-      if (i % 2 === 1) {
-        const bL = this._makeStainlessBench(stainlessMat, 2.8);
-        bL.position.set(-(ROOM.xMax - 1.48), by, z);
-        g.add(bL);
-      }
+    // 중앙 좌석 주변은 평탄하게 안착(y=-0.22m), 외곽(r>26m)으로 갈수록 완만하고 몽환적인 초원 구릉으로 뻗어 나감
+    const terrainGeo = new THREE.PlaneGeometry(360, 360, 72, 72);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const tPos = terrainGeo.attributes.position;
+    const terrainHeightAt = (px, pz) => {
+      // 객석 직사각형 영역(x in -21..21, z in -26..56) 바깥으로 갈수록 부드럽게 기복 시작
+      const dx = Math.max(0, Math.abs(px) - 21.5);
+      const dz = Math.max(0, pz < -26 ? (-26 - pz) : (pz > 56 ? (pz - 56) : 0));
+      const edgeDist = Math.hypot(dx, dz);
+      const blend = Math.min(1.0, edgeDist / 24.0);
+      const smooth = blend * blend * (3.0 - 2.0 * blend);
+      const swell =
+        Math.sin(px * 0.032 + 0.4) * Math.cos(pz * 0.028 - 0.5) * 4.8 +
+        Math.sin((px - pz) * 0.019) * 3.4 +
+        Math.cos(px * 0.065 + pz * 0.052) * 1.3 +
+        Math.min(7.5, edgeDist * 0.055);
+      return -0.24 + smooth * swell;
+    };
+    for (let i = 0; i < tPos.count; i++) {
+      const px = tPos.getX(i);
+      const pz = tPos.getZ(i);
+      tPos.setY(i, terrainHeightAt(px, pz));
     }
+    terrainGeo.computeVertexNormals();
+    const terrainMesh = new THREE.Mesh(terrainGeo, meadowMat);
+    terrainMesh.receiveShadow = true;
+    g.add(terrainMesh);
 
-    // 4. 레퍼런스 1번 시그니처: 후면 벽 중앙 브러시드 스테인리스 지하철 문(유리창 너머 칠흑 같은 우주 별빛!) + 주황 LED 'NEXT TRAIN' 전광판!
+    // 3. 공용 매트 오프화이트 회벽 재질 (뜬금없이 초원에 덩그러니 놓인 흰 아치 & 문 프레임)
+    const plasterMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f1f8,
+      map: loadPbrTex(W + "dc_plaster_albedo.jpg", { repeat: [2, 2], color: true, aniso }),
+      normalMap: loadPbrTex(W + "dc_plaster_normal.jpg", { repeat: [2, 2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.88, metalness: 0.0, envMapIntensity: 0.30,
+    });
+    const doorWoodWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xeae5ef, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.34,
+    });
+    const brassKnobMat = new THREE.MeshStandardMaterial({
+      color: 0xd4c29a, roughness: 0.38, metalness: 0.76, envMapIntensity: 0.85,
+    });
     const spaceTex = loadPbrTex(W + "dc_space_void.jpg", { repeat: [1, 1], color: true, aniso });
-    const spaceMat = new THREE.MeshBasicMaterial({ map: spaceTex, color: 0xffffff, transparent: true, opacity: 1.0, fog: false });
-    this.wonderFadeMats.push({ m: spaceMat, base: 1.0, kind: "dreamcore" });
-
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.85, 4.15, 0.28), stainlessMat);
-    doorFrame.position.set(0, LOUNGE_FLOOR_Y + 2.08, ROOM.zMax - 0.16);
-    const spaceWin = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.05), spaceMat);
-    spaceWin.rotation.y = Math.PI;
-    spaceWin.position.set(0, LOUNGE_FLOOR_Y + 2.55, ROOM.zMax - 0.32);
-    g.add(doorFrame, spaceWin);
-
-    const nextSign = this._makeNeonSign("NEXT TRAIN", { w: 2.35, h: 0.48, bg: "#140b06", fg: "#ff9b38", glow: "#ff6a00", dotMatrix: true });
-    nextSign.mesh.rotation.y = Math.PI;
-    nextSign.mesh.position.set(0, LOUNGE_FLOOR_Y + 4.62, ROOM.zMax - 0.28);
-    g.add(nextSign.mesh);
-    this.wonderFadeMats.push({ m: nextSign.mat, base: 1.0, baseEmissive: 1.45, kind: "dreamcore" });
-
-    // 5. 레퍼런스 3번: 천장 중앙 몽환적 핑크-바이올렛 형광등 패널 + 초록 EXIT 표지!
-    const dreamFlMat = new THREE.MeshStandardMaterial({
-      color: 0xf8ecff, emissive: 0xdca8ff, emissiveIntensity: 1.08, roughness: 0.22, transparent: true, opacity: 0.90,
-    });
-    this.wonderFadeMats.push({ m: dreamFlMat, base: 0.90, baseEmissive: 1.08, kind: "dreamcore" });
-    for (const fz of [-12.0, 0.0, 12.0, 22.0]) {
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.35), dreamFlMat);
-      fl.rotation.x = Math.PI / 2;
-      fl.position.set(0, ceilY - 0.07, fz);
-      g.add(fl);
-    }
-    const dcExit = this._makeNeonSign("EXIT", { w: 1.25, h: 0.42, bg: "#061c14", fg: "#4ade80", glow: "#22c55e" });
-    dcExit.mesh.position.set(-8.5, LOUNGE_FLOOR_Y + 4.45, ROOM.zMax - 0.25);
-    g.add(dcExit.mesh);
-    this.wonderFadeMats.push({ m: dcExit.mat, base: 1.0, baseEmissive: 1.45, kind: "dreamcore" });
-
-    // 6. 좌측 청명한 초원 하늘광 + 우측 수족관 청록광 + 상단 핑크-오렌지 이리데슨트 천장 바운스
-    const dlMeadow = new THREE.PointLight(0xbce0ff, 118, 64, 1.26);
-    dlMeadow.position.set(-13.5, 13.5, 3.0);
-    const dlAqua = new THREE.PointLight(0x36d4eb, 112, 62, 1.26);
-    dlAqua.position.set(13.5, 12.5, 4.0);
-    const dlPink = new THREE.PointLight(0xf28cc6, 74, 58, 1.36);
-    dlPink.position.set(0, 22.5, 12.0);
-    const dlAmber = new THREE.PointLight(0xff8f34, 48, 24, 1.65);
-    dlAmber.position.set(0, LOUNGE_FLOOR_Y + 4.8, ROOM.zMax - 1.5);
-    g.add(dlMeadow, dlAqua, dlPink, dlAmber);
-    this.wonderLights.push(
-      { l: dlMeadow, base: 118, kind: "dreamcore" },
-      { l: dlAqua,   base: 112, kind: "dreamcore" },
-      { l: dlPink,   base: 74,  kind: "dreamcore" },
-      { l: dlAmber,  base: 48,  kind: "dreamcore" },
+    const voidDoorMat = new THREE.MeshBasicMaterial({ map: spaceTex, color: 0xffffff, fog: true });
+    const palePortalMat = new THREE.MeshBasicMaterial({ color: 0xece6f8, fog: true });
+    this.dimFixedMats.push(
+      { m: voidDoorMat, base: new THREE.Color(0xffffff) },
+      { m: palePortalMat, base: new THREE.Color(0xece6f8) },
     );
 
+    // 4. 초원 한가운데 뜬금없이 덩그러니 서 있는 독립형 흰색 아치 8기 (건물 없음 · 크기와 방향이 제각각인 초현실 조형!)
+    const makeLoneArch = (w, h, r, thick) => {
+      const sh = new THREE.Shape();
+      const springY = h - r - 1.05;
+      sh.moveTo(-w / 2, 0);
+      sh.lineTo(-w / 2, h);
+      sh.lineTo(w / 2, h);
+      sh.lineTo(w / 2, 0);
+      sh.lineTo(r, 0);
+      sh.lineTo(r, springY);
+      sh.absarc(0, springY, r, 0, Math.PI, false);
+      sh.lineTo(-r, 0);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
+      geo.translate(0, 0, -thick / 2);
+      applyBoxUV(geo, 2.4, 2.4, false);
+      const m = new THREE.Mesh(geo, plasterMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+
+    // 근경·중경·원경 안개 속까지 고립감이 느껴지도록 비대칭 배치
+    [
+      // [x, z, rotY, width, height, radius, depth]
+      [-26.5,  -8.0,  1.28, 5.6,  8.6, 1.95, 0.95],
+      [ 27.5,   4.5, -1.42, 6.2,  9.4, 2.15, 1.05],
+      [-34.0,  16.5,  0.85, 5.2,  7.8, 1.75, 0.88],
+      [ 36.0, -21.0, -0.62, 6.8, 10.6, 2.35, 1.10],
+      [-46.0, -34.0,  0.42, 7.6, 11.8, 2.65, 1.20],
+      [ 54.0,  26.0, -1.05, 7.0, 10.4, 2.40, 1.10],
+      [-18.0, -48.0,  0.14, 8.2, 12.2, 2.85, 1.25],
+      [ 22.0, -56.0, -0.22, 6.4,  9.6, 2.15, 1.00],
+    ].forEach(([ax, az, rotY, aw, ah, ar, ad]) => {
+      const arch = makeLoneArch(aw, ah, ar, ad);
+      arch.position.set(ax, terrainHeightAt(ax, az) - 0.35, az);
+      arch.rotation.y = rotY;
+      g.add(arch);
+    });
+
+    // 5. 초원 한가운데 벽 없이 덩그러니 서 있는 흰색 문(Doors to Nowhere) 6기!
+    const makeStandaloneDoor = (mode = "ajar") => {
+      const dg = new THREE.Group();
+      const dw = 1.65, dh = 3.15, fT = 0.16, fD = 0.28;
+      // 3면 흰색 문틀 (좌·우·상단 + 얇은 문턱)
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(fT, dh, fD), plasterMat);
+      postL.position.set(-dw / 2 - fT / 2, dh / 2, 0);
+      const postR = new THREE.Mesh(new THREE.BoxGeometry(fT, dh, fD), plasterMat);
+      postR.position.set(dw / 2 + fT / 2, dh / 2, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(dw + fT * 2 + 0.14, fT + 0.04, fD + 0.04), plasterMat);
+      head.position.set(0, dh + fT / 2, 0);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(dw + fT * 2 + 0.10, 0.10, fD + 0.12), plasterMat);
+      sill.position.set(0, 0.05, 0);
+      dg.add(postL, postR, head, sill);
+
+      if (mode === "void" || mode === "glow") {
+        // 문틀 안쪽이 칠흑 같은 별빛 우주 or 몽환적인 연보라 빛으로 채워진 초현실 포털 문!
+        const portal = new THREE.Mesh(new THREE.PlaneGeometry(dw - 0.04, dh - 0.06), mode === "void" ? voidDoorMat : palePortalMat);
+        portal.position.set(0, dh / 2, 0);
+        portal.material.side = THREE.DoubleSide;
+        dg.add(portal);
+      }
+      // 실제 살짝 열려 있거나 닫혀 있는 흰색 패널 문짝 + 둥근 황동 손잡이
+      const pivot = new THREE.Group();
+      pivot.position.set(-dw / 2, 0.08, 0);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.04, dh - 0.10, 0.08), doorWoodWhiteMat);
+      leaf.position.set(dw / 2 - 0.02, (dh - 0.10) / 2, 0);
+      // 문짝 상·하단 릴리프 몰딩 패널
+      for (const py of [0.78, 2.08]) {
+        const inset = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.44, 0.96, 0.11), plasterMat);
+        inset.position.set(dw / 2 - 0.02, py, 0);
+        pivot.add(inset);
+      }
+      const knobF = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), brassKnobMat);
+      knobF.position.set(dw - 0.22, 1.32, 0.08);
+      const knobB = knobF.clone();
+      knobB.position.z = -0.08;
+      pivot.add(leaf, knobF, knobB);
+      pivot.rotation.y = mode === "void" ? 1.18 : (mode === "glow" ? -0.95 : 0.48);
+      dg.add(pivot);
+      return dg;
+    };
+
+    [
+      [-23.5,  10.2,  1.15, "ajar"],
+      [ 24.0, -11.5, -1.25, "void"],
+      [-31.5, -24.0,  0.55, "glow"],
+      [ 32.5,  19.0, -0.78, "ajar"],
+      [-42.0,   1.5,  1.65, "ajar"],
+      [ 46.0,  -4.0, -1.52, "void"],
+    ].forEach(([dx, dz, rotY, mode]) => {
+      const door = makeStandaloneDoor(mode);
+      door.position.set(dx, terrainHeightAt(dx, dz) - 0.18, dz);
+      door.rotation.y = rotY;
+      g.add(door);
+    });
+
+    // 6. 안개 낀 먼 초원 언덕 위 기울어진 거울 모노리스 3기 (구름과 연보라 하늘을 조용히 반사)
+    const mirrorMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6e4f2, roughness: 0.04, metalness: 0.96, clearcoat: 1.0, envMapIntensity: 1.55,
+    });
+    [
+      [-58, -42, 7.5, 9.5,  0.22,  0.14],
+      [ 64, -36, 8.2, 10.5, -0.35, -0.16],
+      [ 52,  46, 6.8, 8.8,  0.48,  0.12],
+    ].forEach(([mx, mz, mw, mh, ry, rz]) => {
+      const mono = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 0.45), mirrorMat);
+      mono.position.set(mx, terrainHeightAt(mx, mz) + mh * 0.42, mz);
+      mono.rotation.set(0.06, ry, rz);
+      g.add(mono);
+    });
+
+    // 7. 플로팅 스크린을 초원에 조용히 세워 두는 얇은 오프화이트 콘크리트 모놀리스 받침대 2기 + 후면 문 상단 얇은 캐노피
+    for (const sx of [-1, 1]) {
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 19.6, 0.55), plasterMat);
+      pylon.position.set(sx * 16.0, 9.6, ROOM.zMin + 0.55);
+      g.add(pylon);
+    }
+    const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.6, 0.26, 0.72), plasterMat);
+    rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.18, ROOM.zMax + 0.25);
+    g.add(rearCap);
+
+    // 8. 고립감을 더하는 단 하나의 외로운 벤치 & 먼 들판의 외등 1기 (과밀 금지 · 미니멀 여백 유지!)
+    const stainlessMat = new THREE.MeshStandardMaterial({
+      color: 0xd4d8e2,
+      map: loadPbrTex(C + "brushed_metal_albedo.jpg", { repeat: [2, 1], color: true, aniso }),
+      roughness: 0.34, metalness: 0.80, envMapIntensity: 0.95,
+    });
+    const loneBench = this._makeStainlessBench(stainlessMat, 3.0);
+    loneBench.position.set(-25.2, terrainHeightAt(-25.2, 2.5) - 0.12, 2.5);
+    loneBench.rotation.y = -0.35;
+    g.add(loneBench);
+
+    const poleX = 29.0, poleZ = -28.0;
+    const poleY = terrainHeightAt(poleX, poleZ) - 0.2;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 7.6, 10), plasterMat);
+    pole.position.set(poleX, poleY + 3.8, poleZ);
+    const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xf6ebd4, transparent: true, opacity: 0.90 });
+    this.wonderFadeMats.push({ m: lampBulbMat, base: 0.90, kind: "dreamcore" });
+    const lampGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), lampBulbMat);
+    lampGlobe.position.set(poleX, poleY + 7.72, poleZ);
+    const lampLight = new THREE.PointLight(0xf6e6c4, 24, 22, 1.8);
+    lampLight.position.set(poleX, poleY + 7.4, poleZ);
+    this.wonderLights.push({ l: lampLight, base: 24, kind: "dreamcore" });
+    g.add(pole, lampGlobe, lampLight);
+
+    this.dreamcoreIrTex = null;
     g.visible = !!(this.pal && this.pal.dreamcore);
     this.scene.add(g);
     this.dreamcoreGroup = g;
@@ -4279,89 +4331,18 @@ export class Theater {
       { m: acrylicSkyMat,  base: 0.66, kind: "y2k" },
     );
 
-    // 0. 2000s 하이틴 침실 시그니처 3D 화이트 새틴 건축 몰딩 (크라운 몰딩 · 체어레일 · 벽면 액자형 웨인스코팅 패널링!)
-    const whiteTrimMat = new THREE.MeshStandardMaterial({
-      color: 0xf4eef2, roughness: 0.36, metalness: 0.02, envMapIntensity: 0.55,
-    });
-    const wainscotLowerMat = new THREE.MeshStandardMaterial({
-      color: 0xece3e9, roughness: 0.44, metalness: 0.02, envMapIntensity: 0.45,
-    });
+    // 0. 2000s 로프트 브러시드 알루미늄 슬림 천장 크라운 트림 (노출 페인트 벽돌 벽면을 방해하지 않는 깔끔한 엣지 마감)
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
     const roomD = ROOM.zMax - ROOM.zMin;
-
-    // 0-A) 4면 천장 2단 화이트 크라운 몰딩 (천장-벽 경계를 2000s 하이틴 하우스처럼 깔끔하게 마감!)
     for (const sx of [-1, 1]) {
-      const cr1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, roomD), whiteTrimMat);
-      cr1.position.set(sx * (ROOM.xMax - 0.18), ceilY - 0.13, midZ);
-      const cr2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, roomD), whiteTrimMat);
-      cr2.position.set(sx * (ROOM.xMax - 0.09), ceilY - 0.36, midZ);
-      g.add(cr1, cr2);
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, roomD), satinChromeMat);
+      cr.position.set(sx * (ROOM.xMax - 0.08), ceilY - 0.08, midZ);
+      g.add(cr);
     }
-    for (const fz of [ROOM.zMin + 0.18, ROOM.zMax - 0.18]) {
-      const crF = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.28, 0.36), whiteTrimMat);
-      crF.position.set(0, ceilY - 0.14, fz);
+    for (const fz of [ROOM.zMin + 0.08, ROOM.zMax - 0.08]) {
+      const crF = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.16, 0.16), satinChromeMat);
+      crF.position.set(0, ceilY - 0.08, fz);
       g.add(crF);
-    }
-
-    // 0-B) 좌·우 벽면 수평 화이트 체어레일 + 상단 프렌치 액자형 몰딩 프레임 (사물함 위·벽면 빈 공간의 고급스러운 입체감!)
-    const addMoldingRectSide = (sx, cy, cz, wZ, hY, thick = 0.09, depth = 0.07) => {
-      const x = sx * (ROOM.xMax - depth / 2);
-      const topB = new THREE.Mesh(new THREE.BoxGeometry(depth, thick, wZ), whiteTrimMat);
-      topB.position.set(x, cy + hY / 2, cz);
-      const botB = new THREE.Mesh(new THREE.BoxGeometry(depth, thick, wZ), whiteTrimMat);
-      botB.position.set(x, cy - hY / 2, cz);
-      const lB = new THREE.Mesh(new THREE.BoxGeometry(depth, hY, thick), whiteTrimMat);
-      lB.position.set(x, cy, cz - wZ / 2 + thick / 2);
-      const rB = new THREE.Mesh(new THREE.BoxGeometry(depth, hY, thick), whiteTrimMat);
-      rB.position.set(x, cy, cz + wZ / 2 - thick / 2);
-      g.add(topB, botB, lB, rB);
-    };
-    for (const sx of [-1, 1]) {
-      // 사물함 상단 라인을 잇는 3D 화이트 픽처 레일 (계단 경사에 맞춰 베이별 설치)
-      for (let i = 0; i < 4; i++) {
-        const bz = -11.5 + i * 10.6;
-        const by = groundY(bz, sx * (ROOM.xMax - 1.2));
-        // 대형 액자 몰딩 테두리 (핀보드 + 포스터 구간을 하나의 갤러리 베이로 품어줌)
-        addMoldingRectSide(sx, by + 6.85, bz + 0.1, 9.6, 6.2, 0.11, 0.08);
-        // 최상단 프리즈 몰딩 박스 (폴라로이드 가랜드 위 깔끔한 수평 띠)
-        const frieze = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 10.4), whiteTrimMat);
-        frieze.position.set(sx * (ROOM.xMax - 0.05), by + 11.15, bz + 0.1);
-        g.add(frieze);
-      }
-    }
-
-    // 0-C) 후면 벽 (출입구 주변) 화이트 웨인스코팅 하단 패널 + 체어레일 + 액자형 몰딩!
-    const backWallZ = ROOM.zMax - 0.05;
-    const addMoldingRectBack = (cx, cy, wX, hY, thick = 0.09, depth = 0.07) => {
-      const z = ROOM.zMax - depth / 2;
-      const topB = new THREE.Mesh(new THREE.BoxGeometry(wX, thick, depth), whiteTrimMat);
-      topB.position.set(cx, cy + hY / 2, z);
-      const botB = new THREE.Mesh(new THREE.BoxGeometry(wX, thick, depth), whiteTrimMat);
-      botB.position.set(cx, cy - hY / 2, z);
-      const lB = new THREE.Mesh(new THREE.BoxGeometry(thick, hY, depth), whiteTrimMat);
-      lB.position.set(cx - wX / 2 + thick / 2, cy, z);
-      const rB = new THREE.Mesh(new THREE.BoxGeometry(thick, hY, depth), whiteTrimMat);
-      rB.position.set(cx + wX / 2 - thick / 2, cy, z);
-      g.add(topB, botB, lB, rB);
-    };
-    // 출입구 사이 중앙 구간(x=-6.6..6.6) & 양측 외곽 구간(x=-19.4..-10.4, 10.4..19.4) 하단 화이트 웨인스코팅
-    for (const [cx, segW] of [[0, 13.0], [-14.9, 8.8], [14.9, 8.8]]) {
-      const wPanel = new THREE.Mesh(new THREE.BoxGeometry(segW, 1.35, 0.06), wainscotLowerMat);
-      wPanel.position.set(cx, LOUNGE_FLOOR_Y + 0.68, backWallZ);
-      const chairRail = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.06, 0.11, 0.12), whiteTrimMat);
-      chairRail.position.set(cx, LOUNGE_FLOOR_Y + 1.38, backWallZ - 0.03);
-      const baseBoard = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.04, 0.18, 0.10), whiteTrimMat);
-      baseBoard.position.set(cx, LOUNGE_FLOOR_Y + 0.09, backWallZ - 0.02);
-      g.add(wPanel, chairRail, baseBoard);
-      // 하단 웨인스코팅 안쪽 2~3개 사각 몰딩 프레임
-      const cols = segW > 10 ? 3 : 2;
-      const cw = (segW - 0.8) / cols;
-      for (let c = 0; c < cols; c++) {
-        const px = cx - segW / 2 + 0.4 + cw * (c + 0.5);
-        addMoldingRectBack(px, LOUNGE_FLOOR_Y + 0.72, cw - 0.36, 0.84, 0.06, 0.09);
-      }
-      // 상단 블러시 벽면 위에도 큼직한 액자형 몰딩 프레임!
-      addMoldingRectBack(cx, LOUNGE_FLOOR_Y + 3.45, segW - 0.8, 3.2, 0.09, 0.08);
     }
 
     // 1. 좌·우 하단 3D 2000s 하이틴 핑크 메탈릭 사물함 뱅크 (2000·2001·2002·2003 엠블럼 + 3D 선반 상판 + 바닥 접촉 AO!)
@@ -7409,8 +7390,9 @@ export class Theater {
     const isDreamcore = !!(this.pal && this.pal.dreamcore);
     const isY2k       = !!(this.pal && this.pal.y2k);
     const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k;
-    if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isFrutiger;
-    if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isFrutiger;
+    const isOpenAir = isFrutiger || isDreamcore;
+    if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isOpenAir;
+    if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.stdArchGroup) this.stdArchGroup.visible = !hide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.chanelGroup) this.chanelGroup.visible = !hide && isChanel;
