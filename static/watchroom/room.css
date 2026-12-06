@@ -51,7 +51,7 @@ body[data-wr-theme="y2k"] #cinemaLens{
 }
 body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.030}
 body[data-wr-theme="again2016"]:not(.dark-theater) #gl{
-  filter:contrast(0.90) brightness(1.04) saturate(0.76) sepia(0.16) hue-rotate(-4deg);
+  filter:contrast(0.94) brightness(1.01) saturate(0.84) sepia(0.13) hue-rotate(-3deg);
 }
 body[data-wr-theme="again2016"] #cinemaLens{
   background:

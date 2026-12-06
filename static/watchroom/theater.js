@@ -226,11 +226,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x6b5262, fogDensity: 0.0022, expOn: 0.92, expOff: 0.92,
   },
   again2016: {
-    ambOn: 0.44, ambOff: 0.014, hemiOn: 0.72, hemiOff: 0.022, keyOn: 0.92, keyOff: 0.05,
-    keyColor: 0xfff5e0, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    ambOn: 0.30, ambOff: 0.014, hemiOn: 0.56, hemiOff: 0.022, keyOn: 1.08, keyOff: 0.05,
+    keyColor: 0xfff2da, sconceOn: 0, houseOn: 0, washOn: 0.0,
     glowOn: 14, glowOff: 168, sideOn: 6, sideOff: 80, ceilOn: 0, ceilOff: 86,
-    screenC: 0xf4eee0, screenL: 0xeee8d8, screenR: 0xe8e4d4,
-    fogColor: 0xe6e1d4, fogDensity: 0.0082, expOn: 0.94, expOff: 0.92,
+    screenC: 0xf2ece0, screenL: 0xebe4d4, screenR: 0xe4dfd0,
+    fogColor: 0xdcd7ca, fogDensity: 0.0056, expOn: 0.92, expOff: 0.92,
   },
   wallgirl: {
     ambOn: 0.36, ambOff: 0.014, hemiOn: 0.56, hemiOff: 0.022, keyOn: 0.68, keyOff: 0.06,
@@ -651,7 +651,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr224";
+const PBR_TEX_VER = "pbr226";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -772,12 +772,12 @@ function buildCinemaEnvMap(renderer, pal) {
 
   // AGAIN 2016 전용 2013 흐린 봄 오후 백화 역광 HDRI (우윳빛 하늘 + 바랜 베이지 석재 바운스 — 쨍한 색·네온 0%)
   if (pal && pal.again2016) {
-    envScene.background = new THREE.Color(0xe6e1d4);
+    envScene.background = new THREE.Color(0xcfd4d6);
     const skyHem = new THREE.Mesh(
       new THREE.SphereGeometry(20, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54),
-      new THREE.MeshBasicMaterial({ color: 0xefebe0, side: THREE.BackSide }),
+      new THREE.MeshBasicMaterial({ color: 0xd4dce0, side: THREE.BackSide }),
     );
-    skyHem.material.color.multiplyScalar(1.16);
+    skyHem.material.color.multiplyScalar(1.06);
     const groundHem = new THREE.Mesh(
       new THREE.SphereGeometry(20, 24, 16, 0, Math.PI * 2, Math.PI * 0.50, Math.PI * 0.50),
       new THREE.MeshBasicMaterial({ color: 0x8a8272, side: THREE.BackSide }),
@@ -3396,14 +3396,14 @@ export class Theater {
       this.matCarpet.normalScale.set(0.82, 0.82);
       this.matCarpet.aoMapIntensity = 0.62;
 
-      this.matWall.color.setHex(0xf2ece0);
-      this.matWall.roughness = 0.86;
+      this.matWall.color.setHex(0xe2d8c6);
+      this.matWall.roughness = 0.88;
       this.matWall.metalness = 0.0;
       this.matWall.clearcoat = 0.0;
       this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 0.30;
-      this.matWall.normalScale.set(0.95, 0.95);
-      this.matWall.aoMapIntensity = 0.68;
+      this.matWall.envMapIntensity = 0.24;
+      this.matWall.normalScale.set(1.10, 1.10);
+      this.matWall.aoMapIntensity = 0.78;
 
       this.matCeil.color.setHex(0xe4e0d4);
       this.matCeil.roughness = 0.92;
@@ -4930,22 +4930,22 @@ export class Theater {
 
     // 2. 공용 실사 건축 재질 (바랜 베이지 컷 라임스톤 · 회색 보도블록 · 짙은 브론즈 철제 창살 · 백화 불투명 유리)
     const ashlarWallMat = new THREE.MeshStandardMaterial({
-      color: 0xf4eee2,
+      color: 0xe4dccb,
       map: loadPbrTex(W + "a16_ashlar_albedo.jpg", { repeat: [5, 2], color: true, aniso }),
       normalMap: loadPbrTex(W + "a16_ashlar_normal.jpg", { repeat: [5, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.18, 1.18),
       roughnessMap: loadPbrTex(W + "a16_ashlar_rough.jpg", { repeat: [5, 2], color: false, aniso }),
       aoMap: loadPbrTex(W + "a16_ashlar_ao.jpg", { repeat: [5, 2], color: false, aniso }),
-      aoMapIntensity: 0.72, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.30,
+      aoMapIntensity: 0.82, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.24,
     });
     const ashlarPierMat = new THREE.MeshStandardMaterial({
-      color: 0xf0e9dc,
+      color: 0xdfd6c4,
       map: loadPbrTex(W + "a16_ashlar_albedo.jpg", { repeat: [1, 3], color: true, aniso }),
       normalMap: loadPbrTex(W + "a16_ashlar_normal.jpg", { repeat: [1, 3], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.10, 1.10),
+      normalScale: new THREE.Vector2(1.22, 1.22),
       roughnessMap: loadPbrTex(W + "a16_ashlar_rough.jpg", { repeat: [1, 3], color: false, aniso }),
       aoMap: loadPbrTex(W + "a16_ashlar_ao.jpg", { repeat: [1, 3], color: false, aniso }),
-      aoMapIntensity: 0.74, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.30,
+      aoMapIntensity: 0.84, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.24,
     });
     const stoneTrimMat = new THREE.MeshStandardMaterial({
       color: 0xe2dacb, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.28,
@@ -4985,7 +4985,7 @@ export class Theater {
     g.add(outerPlaza);
 
     // 4. 좌·우 2층 높이 바랜 베이지 석재 거리 파사드 (상단 하늘은 100% 개방! 보아 Only One + 파주/가로수길 거리 중정)
-    const facadeTopY = 17.8; // 뒷열 바닥(10.2m) 기준 위쪽으로 약 7.6m 솟아 상단 우윳빛 봄 하늘이 넓게 트임!
+    const facadeTopY = 16.4; // 뒷열 바닥(10.2m) 기준 위쪽으로 약 6.2m 솟아 봄 하늘과 큰 가로수가 자연스럽게 트임!
     const facadeDepth = 55.0;
     const facadeCenterZ = midZ - 1.5;
 
@@ -5070,13 +5070,36 @@ export class Theater {
       }
     }
 
-    // 5. 전방 스크린 너머 안개 속에 희미하게 놓인 원경 석재 거리 건물 2동 (텅 빈 거리의 깊이감!)
-    for (const [bx, bz, bw, bh, bd] of [[-26.5, -52.0, 22.0, 16.5, 16.0], [27.5, -56.0, 24.0, 18.2, 16.0]]) {
-      const distBldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), ashlarWallMat);
-      distBldg.position.set(bx, bh / 2 - 0.24, bz);
-      const distCap = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.5, 0.38, bd + 0.5), stoneTrimMat);
-      distCap.position.set(bx, bh - 0.10, bz);
-      g.add(distBldg, distCap);
+    // 5. 전방 스크린 너머 맞은편 2013 가로수길·파주 카페거리 건물 파사드 & 캔버스 어닝 (공허함 제거 · 거리 원근감!)
+    const awningOliveMat = new THREE.MeshStandardMaterial({ color: 0x5c5b49, roughness: 0.90, side: THREE.DoubleSide });
+    const awningCreamMat = new THREE.MeshStandardMaterial({ color: 0xd6ccb6, roughness: 0.88, side: THREE.DoubleSide });
+    const acrossZ = -48.0;
+    const acrossW = 86.0;
+    const acrossH = 19.2;
+    const acrossBldg = new THREE.Mesh(new THREE.BoxGeometry(acrossW, acrossH, 14.0), ashlarWallMat);
+    acrossBldg.position.set(0, acrossH / 2 - 0.24, acrossZ - 7.0);
+    const acrossCap = new THREE.Mesh(new THREE.BoxGeometry(acrossW + 0.6, 0.42, 14.6), stoneTrimMat);
+    acrossCap.position.set(0, acrossH - 0.06, acrossZ - 7.0);
+    // 맞은편 건물 앞 보도 연석
+    const acrossCurb = new THREE.Mesh(new THREE.BoxGeometry(acrossW, 0.22, 3.6), stoneTrimMat);
+    acrossCurb.position.set(0, -0.13, acrossZ + 1.8);
+    g.add(acrossBldg, acrossCap, acrossCurb);
+
+    // 맞은편 상가 1층·2층 격자 창문 + 경사 캔버스 어닝 7베이
+    for (let bi = -3; bi <= 3; bi++) {
+      const bx = bi * 11.4;
+      // 1층 쇼윈도 & 경사 어닝
+      const gWin = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.4), milkyWinMat);
+      gWin.position.set(bx, 2.7, acrossZ + 0.04);
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.10, 1.85), (Math.abs(bi) % 2 === 0) ? awningOliveMat : awningCreamMat);
+      awn.position.set(bx, 5.15, acrossZ + 0.85);
+      awn.rotation.x = 0.36;
+      // 2층 창문
+      const uWin = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.2), milkyWinMat);
+      uWin.position.set(bx, 11.4, acrossZ + 0.04);
+      const uFrame = new THREE.Mesh(new THREE.BoxGeometry(6.6, 4.4, 0.12), darkMullionMat);
+      uFrame.position.set(bx, 11.4, acrossZ - 0.02);
+      g.add(gWin, awn, uWin, uFrame);
     }
 
     // 6. 스크린 양옆 슬림 무광 철골 지지 기둥 + 후면 출입구 상단 석재 코니스 마감
@@ -5089,41 +5112,65 @@ export class Theater {
     rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.22, ROOM.zMax + 0.25);
     g.add(rearCap);
 
-    // 7. 석재 파사드 너머와 전방 골목 끝에서 우윳빛 하늘로 솟아오른 흐릿한 연두빛 봄 가로수 6그루 (느티나무·은행나무 실루엣)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x524b40, roughness: 0.94, metalness: 0.0 });
+    // 7. 키 큰 봄 느티나무 가로수 8그루 (담장 안쪽 보도블록 보호판 식재 4그루 + 전방 거리 가로수 4그루 — 브로콜리 덤불 0%!)
     const treeTex = loadPbrTex(W + "a16_spring_tree.png", { repeat: [1, 1], color: true, aniso });
     treeTex.wrapS = treeTex.wrapT = THREE.ClampToEdgeWrapping;
     const treeMat = new THREE.MeshStandardMaterial({
-      map: treeTex, color: 0xe6e4d6, emissive: 0xf4f2e6, emissiveMap: treeTex, emissiveIntensity: 0.24,
-      alphaTest: 0.14, transparent: true, opacity: 0.96, roughness: 0.88, side: THREE.DoubleSide,
+      map: treeTex, color: 0xe6e2d4, emissive: 0xf0ede0, emissiveMap: treeTex, emissiveIntensity: 0.20,
+      alphaTest: 0.16, transparent: true, opacity: 0.98, roughness: 0.88, side: THREE.DoubleSide,
     });
-    this.wonderFadeMats.push({ m: treeMat, base: 0.96, baseEmissive: 0.24, kind: "again2016" });
+    this.wonderFadeMats.push({ m: treeMat, base: 0.98, baseEmissive: 0.20, kind: "again2016" });
 
-    const makeStreetTree = (sc = 1.0, sd = 1) => {
+    const grateGeo = new THREE.BoxGeometry(1.75, 0.06, 1.75);
+    const makeBotanicalStreetTree = (hMeters = 15.0, yaw = 0, withGrate = true) => {
       const tg = new THREE.Group();
-      const tPts = [
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0.28 * sd, 4.6 * sc, 0.14),
-        new THREE.Vector3(-0.14 * sd, 9.2 * sc, -0.18),
-      ];
-      const trunk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tPts), 10, 0.26 * sc, 7, false), trunkMat);
-      tg.add(trunk);
-      const cGeo = new THREE.PlaneGeometry(8.6 * sc, 8.6 * sc);
-      for (let ci = 0; ci < 3; ci++) {
-        const cm = new THREE.Mesh(cGeo, treeMat);
-        cm.position.set((ci - 1) * 0.65 * sc, (10.2 + (ci % 2) * 0.8) * sc, (ci - 1) * 0.4);
-        cm.rotation.y = (ci / 3) * Math.PI + sd * 0.5;
-        tg.add(cm);
+      if (withGrate) {
+        const grate = new THREE.Mesh(grateGeo, ironPostMat);
+        grate.position.y = 0.03;
+        tg.add(grate);
+      }
+      // 고해상도 줄기·가지·봄 잎사귀 크로스 빌보드 3면 교차 (어느 각도에서도 입체적 수관 & 줄기 노출!)
+      const wMeters = hMeters * 0.96;
+      const pGeo = new THREE.PlaneGeometry(wMeters, hMeters);
+      for (let k = 0; k < 3; k++) {
+        const pl = new THREE.Mesh(pGeo, treeMat);
+        pl.position.y = hMeters * 0.50;
+        pl.rotation.y = yaw + (k / 3) * Math.PI;
+        tg.add(pl);
       }
       return tg;
     };
 
+    // 7-A) 전방 광장 코너 보도블록에 뿌리내린 가로수 2그루 (좌석·벽체 충돌 0%, 줄기·수관 온전히 노출!)
     [
-      [-17.8, -32.5, 1.38,  1], [ 18.2, -34.0, 1.44, -1],
-      [-23.5,  -4.0, 1.55, -1], [ 23.5,   4.0, 1.52,  1],
-      [-23.5,  18.5, 1.48,  1], [ 23.5,  21.0, 1.46, -1],
-    ].forEach(([tx, tz, sc, sd]) => {
-      const trM = makeStreetTree(sc, sd);
+      [-16.4, -17.6, 11.8, 0.40],
+      [ 16.4, -17.0, 12.2, 1.25],
+    ].forEach(([tx, tz, hm, yw]) => {
+      const trM = makeBotanicalStreetTree(hm, yw, true);
+      trM.position.set(tx, groundY(tz, tx), tz);
+      g.add(trM);
+    });
+
+    // 7-B) 좌·우 석재 파사드 바깥쪽에서 24~26m 높이로 우뚝 솟아 처마 위 봄 하늘을 감싸는 대형 느티나무 가로수 4그루!
+    [
+      [-24.2,  -4.5, 25.0, 0.75],
+      [ 24.2,   2.5, 24.8, 1.85],
+      [-24.4,  15.5, 24.2, 2.35],
+      [ 24.4,  18.5, 24.5, 0.30],
+    ].forEach(([tx, tz, hm, yw]) => {
+      const trM = makeBotanicalStreetTree(hm, yw, false);
+      trM.position.set(tx, -0.24, tz);
+      g.add(trM);
+    });
+
+    // 7-C) 전방 거리·맞은편 상가 앞 보도 가로수 4그루 (스크린 양옆 거리 원근 완성!)
+    [
+      [-19.2, -32.0, 21.0, 0.5],
+      [ 19.6, -33.5, 21.5, 1.4],
+      [-27.0, -42.5, 19.5, 2.1],
+      [ 27.5, -42.5, 19.8, 0.9],
+    ].forEach(([tx, tz, hm, yw]) => {
+      const trM = makeBotanicalStreetTree(hm, yw, false);
       trM.position.set(tx, -0.24, tz);
       g.add(trM);
     });
@@ -5147,11 +5194,28 @@ export class Theater {
       lg.add(base1, collar, shaft, glassHead, headCap);
       return lg;
     };
-    [[-18.6, -15.8], [18.6, -15.8], [-18.6, 17.2], [18.6, 17.2]].forEach(([lx, lz]) => {
+    const lampCoords = [[-18.6, -15.8], [18.6, -15.8], [-18.6, 17.2], [18.6, 17.2]];
+    lampCoords.forEach(([lx, lz]) => {
       const lp = makeDayLampPost();
       lp.position.set(lx, groundY(lz, lx), lz);
       g.add(lp);
     });
+    // 가로등 상단을 잇는 2013 골목 전선 2가닥 (하늘 여백에 은은한 한국 거리 디테일)
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x3b3832, transparent: true, opacity: 0.42, fog: true });
+    this.wonderFadeMats.push({ m: wireMat, base: 0.42, kind: "again2016" });
+    for (const [zA, zB, sag] of [[-15.8, -15.8, 1.2], [17.2, 17.2, 1.4]]) {
+      const yA = groundY(zA, -18.6) + 5.6;
+      const yB = groundY(zB,  18.6) + 5.6;
+      const pts = [];
+      for (let k = 0; k <= 20; k++) {
+        const t = k / 20;
+        const x = -18.6 + t * 37.2;
+        const y = yA * (1 - t) + yB * t - Math.sin(t * Math.PI) * sag;
+        pts.push(new THREE.Vector3(x, y, zA));
+      }
+      const wMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.015, 5, false), wireMat);
+      g.add(wMesh);
+    }
 
     this.again2016Candles = [];
     this.again2016Petals = null;
