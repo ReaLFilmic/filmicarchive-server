@@ -651,7 +651,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr230";
+const PBR_TEX_VER = "pbr231";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -5498,27 +5498,45 @@ export class Theater {
       }
     }
 
-    // 5. 좌·우 하단 2000s 롯데리아 에스프레소 부스 레일 + 스테인리스 걸레받이
+    // 5. 좌·우 하단 2000s 롯데리아 에스프레소 부스 걸레받이 (모든 계단 단차에 빈틈없이 밀착 — 공중 부유 0%!)
+    const addDadoSeg = (sx, z0, z1, yFloor, yBot) => {
+      const bLen = Math.max(0.2, z1 - z0);
+      const bz = (z0 + z1) / 2;
+      const topY = yFloor + 1.12;
+      const dH = Math.max(0.4, topY - yBot);
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(0.22, dH, bLen + 0.02), espressoMat);
+      dado.position.set(sx * (ROOM.xMax - 0.12), yBot + dH / 2, bz);
+      const capRail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, bLen + 0.04), espressoMat);
+      capRail.position.set(sx * (ROOM.xMax - 0.17), topY + 0.045, bz);
+      const chromeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, bLen + 0.02, 8), stainlessMat);
+      chromeBar.rotation.x = Math.PI / 2;
+      chromeBar.position.set(sx * (ROOM.xMax - 0.29), topY + 0.17, bz);
+      const kick = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, bLen + 0.02), stainlessMat);
+      kick.position.set(sx * (ROOM.xMax - 0.13), yFloor + 0.07, bz);
+      const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(0.88, bLen), aoMat);
+      aoFl.rotation.x = -Math.PI / 2;
+      if (sx > 0) aoFl.rotation.z = Math.PI;
+      aoFl.position.set(sx * (ROOM.xMax - 0.66), yFloor + 0.02, bz);
+      g.add(dado, capRail, chromeBar, kick, aoFl);
+    };
+    const wgSpec = SEAT_LAYOUTS.wallgirl || SEAT_LAYOUTS.classic;
+    const wgRows = wgSpec.rows || SEAT_ROWS;
+    const wgPitch = wgSpec.rowPitch || 2.20;
+    const wgZ0 = rowBaseZ(wgSpec, 0);
     for (const sx of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const bz = -11.5 + i * 10.6;
-        const by = groundY(bz, sx * (ROOM.xMax - 1.0));
-        const bLen = 10.4;
-        const dado = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.08, bLen), espressoMat);
-        dado.position.set(sx * (ROOM.xMax - 0.12), by + 0.54, bz);
-        const capRail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, bLen + 0.06), espressoMat);
-        capRail.position.set(sx * (ROOM.xMax - 0.17), by + 1.11, bz);
-        const chromeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, bLen, 10), stainlessMat);
-        chromeBar.rotation.x = Math.PI / 2;
-        chromeBar.position.set(sx * (ROOM.xMax - 0.29), by + 1.24, bz);
-        const kick = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, bLen), stainlessMat);
-        kick.position.set(sx * (ROOM.xMax - 0.13), by + 0.07, bz);
-        const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(0.90, bLen), aoMat);
-        aoFl.rotation.x = -Math.PI / 2;
-        if (sx > 0) aoFl.rotation.z = Math.PI;
-        aoFl.position.set(sx * (ROOM.xMax - 0.68), by + 0.02, bz);
-        g.add(dado, capRail, chromeBar, kick, aoFl);
+      // 전방 평지 구간 (스크린 앞 ~ 0열 앞)
+      addDadoSeg(sx, ROOM.zMin + 0.1, wgZ0 - wgPitch / 2, 0, -0.10);
+      // 16개 계단 단차별 밀착 구간 (아래 단까지 연장해 틈새 0%!)
+      for (let r = 0; r < wgRows; r++) {
+        const zA = wgZ0 + (r - 0.5) * wgPitch;
+        const zB = zA + wgPitch;
+        const yF = rowBaseY(wgSpec, r);
+        const yPrev = r > 0 ? rowBaseY(wgSpec, r - 1) - 0.08 : -0.10;
+        addDadoSeg(sx, zA, zB, yF, yPrev);
       }
+      // 후방 통로 구간 (마지막 열 뒤 ~ 출입구 벽)
+      const zLast = wgZ0 + (wgRows - 0.5) * wgPitch;
+      addDadoSeg(sx, zLast, ROOM.zMax - 0.1, LOUNGE_FLOOR_Y, LOUNGE_FLOOR_Y - 0.12);
     }
 
     // 6. 후면 중앙 "GLAM · 2006 LOUNGE" 핫핑크 네온 사인 + 깔끔한 할로겐 웜 화이트 워시 조명
