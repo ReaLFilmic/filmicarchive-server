@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 블루레이 가게 · 영화 게임</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --room:transparent;--panel:#151518;--panel2:#1c1c21;--edge:rgba(255,255,255,.09);--edge-hi:rgba(255,255,255,.20);
+    --paper:#F2F2F5;--mut:#92929C;--dim:#696973;--gold:#F0BE62;--bd:#4E95FF;
+    --sans:"Archivo","Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --room:transparent;--panel:#FFFFFF;--panel2:#F4F4F7;--edge:rgba(0,0,0,.09);--edge-hi:rgba(0,0,0,.22);
+    --paper:#141416;--mut:#60606A;--dim:#8A8A94;--gold:#B88200;--bd:#1D5FD1;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--room);color:var(--paper);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1060px;margin:0 auto;padding:8px 22px 48px}
+  button{font-family:var(--sans);cursor:pointer}
+
+  .sh-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    padding-bottom:16px;border-bottom:1px solid var(--edge);margin-bottom:20px}
+  .sh-head h1{font-size:26px;font-weight:800;letter-spacing:-.025em;margin:0 0 4px}
+  .sh-head .sub{margin:0;color:var(--mut);font-size:13px}
+  .sh-badge{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;
+    border:1px solid rgba(78,149,255,.32);background:rgba(26,78,168,.18);color:#8ec0ff;font-size:11.5px;font-weight:800;letter-spacing:.06em}
+  html[data-mode="light"] .sh-badge{background:rgba(29,95,209,.10);color:#1d5fd1}
+  .sh-dot{width:7px;height:7px;border-radius:50%;background:var(--bd)}
+
+  .hero{background:linear-gradient(135deg,rgba(26,78,168,.22) 0%,var(--panel) 54%,rgba(240,190,98,.11) 100%);
+    border:1px solid var(--edge-hi);border-radius:18px;padding:24px;margin-bottom:18px;
+    display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:center}
+  html[data-mode="light"] .hero{background:linear-gradient(135deg,rgba(29,95,209,.08) 0%,#ffffff 55%,rgba(240,190,98,.10) 100%)}
+  @media (max-width:820px){.hero{grid-template-columns:1fr;padding:18px 16px;gap:16px}}
+
+  .hero-kicker{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--bd);text-transform:uppercase;margin-bottom:6px}
+  .hero h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px;line-height:1.3}
+  .hero p{margin:0 0 16px;color:var(--mut);font-size:13.5px;line-height:1.65}
+  .spec-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .spec-chip{font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;
+    background:var(--panel2);border:1px solid var(--edge);color:var(--paper)}
+
+  .launch-box{background:var(--panel);border:1px solid var(--edge);border-radius:15px;padding:16px}
+  .lb-lbl{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin-bottom:8px}
+  .diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+  .dcard{padding:10px 6px;border-radius:11px;border:1px solid var(--edge);background:var(--panel2);
+    color:var(--paper);text-align:center;transition:border-color .15s,background .15s}
+  .dcard:hover{border-color:var(--edge-hi)}
+  .dcard b{display:block;font-size:13.5px;font-weight:800;margin-bottom:2px}
+  .dcard span{display:block;font-size:10.5px;color:var(--mut);line-height:1.35}
+  .dcard[aria-pressed="true"][data-diff="normal"]{border-color:#60a5fa;background:rgba(58,130,246,.16)}
+  .dcard[aria-pressed="true"][data-diff="normal"] b{color:#7cb8ff}
+  .dcard[aria-pressed="true"][data-diff="hard"]{border-color:#f0be62;background:rgba(240,190,98,.16)}
+  .dcard[aria-pressed="true"][data-diff="hard"] b{color:#f2c76b}
+  .dcard[aria-pressed="true"][data-diff="cinephile"]{border-color:#eb6f67;background:rgba(235,111,103,.18)}
+  .dcard[aria-pressed="true"][data-diff="cinephile"] b{color:#ff9e98}
+  html[data-mode="light"] .dcard[aria-pressed="true"][data-diff="normal"] b{color:#1d5fd1}
+  html[data-mode="light"] .dcard[aria-pressed="true"][data-diff="hard"] b{color:#9a6700}
+  html[data-mode="light"] .dcard[aria-pressed="true"][data-diff="cinephile"] b{color:#c0392b}
+
+  .dnote{font-size:12px;color:var(--mut);background:var(--panel2);border:1px solid var(--edge);
+    border-radius:9px;padding:8px 10px;margin-bottom:12px;line-height:1.5}
+  .go-pri{width:100%;height:44px;border:0;border-radius:11px;background:var(--paper);color:#0b0b0d;
+    font-size:14px;font-weight:800;margin-bottom:8px;transition:opacity .15s}
+  .go-pri:hover{opacity:.9}
+  html[data-mode="light"] .go-pri{background:#141416;color:#ffffff}
+  .go-sec{width:100%;height:38px;border:1px solid var(--edge-hi);border-radius:11px;background:transparent;
+    color:var(--paper);font-size:13px;font-weight:600;transition:background .15s}
+  .go-sec:hover{background:var(--panel2)}
+
+  .sec-title{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin:0 0 10px}
+  .aisle-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  @media (max-width:920px){.aisle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .acard{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:14px;transition:border-color .15s}
+  .acard:hover{border-color:var(--edge-hi)}
+  .acard .num{font-size:10.5px;font-weight:800;color:var(--bd);letter-spacing:.08em;margin-bottom:4px}
+  .acard b{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+  .acard p{margin:0;font-size:11.5px;color:var(--mut);line-height:1.5}
+
+  .guide-row{margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media (max-width:700px){.guide-row{grid-template-columns:1fr}}
+  .gcard{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:14px 16px}
+  .gcard b{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+  .gcard p{margin:0;font-size:12px;color:var(--mut);line-height:1.55}
+
+  @media (max-width:760px){.wrap{padding:6px 10px 44px}}
+</style>
+<script>
+var MODKEY = "shop";
+window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (d && d.tag === "proto-mode") {
+    document.documentElement.setAttribute("data-mode", d.mode || "dark");
+  }
+});
+(function () {
+  var KEY = MODKEY, last = 0;
+  function report() {
+    try {
+      var h = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+      if (Math.abs(h - last) < 4) return;
+      last = h;
+      parent.postMessage({ tag: "proto-height", k: KEY, h: h }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("load", report);
+  setInterval(report, 350);
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="sh-head">
+    <div>
+      <h1>3D 블루레이 가게</h1>
+      <p class="sub">매장 안을 직접 걸어 다니며 손님의 취향 요청에 맞는 블루레이를 진열대에서 꺼내 건네주는 3D 인터랙티브 게임입니다.</p>
+    </div>
+    <span class="sh-badge"><span class="sh-dot"></span>360 TITLES · 60 × 6 STAGES</span>
+  </div>
+
+  <section class="hero">
+    <div>
+      <div class="hero-kicker">3D INTERACTIVE BLU-RAY BOUTIQUE</div>
+      <h2>손님이 문을 열고 들어옵니다.<br>진열대에서 딱 맞는 블루레이를 꺼내주세요.</h2>
+      <p>1단계 대중 명작부터 6단계 시네마테크 아카이브까지 매 단계 완전히 다른 60편(총 360편, 0편 중복)이 진열됩니다. 단계가 올라갈수록 장면·소품 블라인드 추리와 2편 세트 주문이 등장합니다.</p>
+      <div class="spec-chips">
+        <span class="spec-chip">PC · WASD &amp; 더블클릭 FPS 시점</span>
+        <span class="spec-chip">모바일 · 조이스틱 &amp; 터치 회전</span>
+        <span class="spec-chip">전체화면(F) 지원</span>
+        <span class="spec-chip">100종+ 장면 추리 · 2편 세트</span>
+      </div>
+    </div>
+
+    <div class="launch-box">
+      <div class="lb-lbl">단계 선택 (각 단계 전용 60편 · 총 360편)</div>
+      <div class="diff-grid" id="diffGrid" role="group" aria-label="단계 선택">
+        <button type="button" class="dcard" data-diff="s1" aria-pressed="true">
+          <b>1단계 · 대중</b><span>48초 · 5명<br>흥행작 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s2" aria-pressed="false">
+          <b>2단계 · 비평</b><span>42초 · 6명<br>장르·비평 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s3" aria-pressed="false">
+          <b>3단계 · 거장</b><span>38초 · 7명<br>시네필 입문 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s4" aria-pressed="false">
+          <b>4단계 · 뉴웨이브</b><span>34초 · 8명<br>아트하우스 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s5" aria-pressed="false">
+          <b>5단계 · 슬로우</b><span>30초 · 단판<br>모더니즘 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s6" aria-pressed="false">
+          <b>6단계 · 마스터</b><span>26초 · 전 숨김<br>시네마테크 60편</span>
+        </button>
+      </div>
+      <div class="dnote" id="dnote">75초 여유 시간 · 무료 힌트 · 호버 시 감독/연도 표시 · 손님 6명</div>
+      <button type="button" class="go-pri" id="btnDaily">일일 영업 시작 (보통 · 6명) →</button>
+      <button type="button" class="go-sec" id="btnEndless">무한 영업 모드로 입장</button>
+    </div>
+  </section>
+
+  <h3 class="sec-title" id="aisleHeading">보통 난이도 · 5개 테마 진열대 (전용 60편)</h3>
+  <div class="aisle-grid" id="aisleGrid">
+    <div class="acard"><div class="num">AISLE 01 · 12편</div><b>SF · 스릴러</b><p>인터스텔라, 인셉션, 듄, 컨택트, 매트릭스, 2001 스페이스 오디세이, 에이리언 등</p></div>
+    <div class="acard"><div class="num">AISLE 02 · 12편</div><b>클래식 · 호러</b><p>싸이코, 현기증, 이창, 샤이닝, 양들의 침묵, 겟 아웃, 미드소마, 시민 케인 등</p></div>
+    <div class="acard"><div class="num">AISLE 03 · 12편</div><b>한국 · 범죄</b><p>기생충, 살인의 추억, 올드보이, 헤어질 결심, 버닝, 곡성, 대부, 택시 드라이버 등</p></div>
+    <div class="acard"><div class="num">AISLE 04 · 12편</div><b>거장 · 아트</b><p>화양연화, 중경삼림, 스토커, 솔라리스, 콜드 워, 동경 이야기, 드라이브 마이 카 등</p></div>
+    <div class="acard"><div class="num">AISLE 05 · 12편</div><b>드라마 · 로맨스</b><p>라라랜드, 위플래쉬, 비포 선라이즈, 이터널 선샤인, 쇼생크 탈출, 시네마 천국, 지브리 등</p></div>
+  </div>
+
+  <div class="guide-row">
+    <div class="gcard"><b>PC 조작법</b><p>WASD로 이동하고 화면을 더블클릭하면 마우스 이동만으로 시점을 회전할 수 있습니다. 블루레이를 클릭해 꺼낸 뒤 E 키나 손님 클릭으로 건네주세요. F 키로 전체화면 전환이 가능합니다.</p></div>
+    <div class="gcard"><b>모바일 조작법</b><p>좌측 하단 가상 조이스틱으로 이동하고, 화면을 터치 드래그해 시점을 돌리세요. 하단 구역 버튼으로 진열대 앞까지 빠르게 워프할 수도 있습니다.</p></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var DIFF = {
+    s1: {
+      label:"1단계 · 대중", cnt:5,
+      note:"대중 명작·블록버스터 60편 · 48초 · 기회 3회 · 유료 힌트 · 호버 메타 숨김 · 평점 ★3.0+ 클리어",
+      aisles: [
+        ["SF · 블록버스터", "인터스텔라, 인셉션, 다크 나이트, 매트릭스, 아바타, 마션, 듄, 백 투 더 퓨처 등"],
+        ["액션 · 판타지", "반지의 제왕, 해리 포터, 글래디에이터, 1917, 탑건: 매버릭, 매드맥스, 겟 아웃 등"],
+        ["한국 흥행 · 범죄", "기생충, 살인의 추억, 올드보이, 부산행, 극한직업, 베테랑, 서울의 봄, 파묘, 타짜 등"],
+        ["현대 명작 · 드라마", "쇼생크 탈출, 포레스트 검프, 타이타닉, 트루먼 쇼, 그린 북, 오펜하이머, 월터의 상상 등"],
+        ["로맨스 · 음악 · 애니", "라라랜드, 어바웃 타임, 센과 치히로, 너의 이름은., 토이 스토리, 인사이드 아웃, 코코, 소울 등"]
+      ]
+    },
+    s2: {
+      label:"2단계 · 비평", cnt:6,
+      note:"비평 걸작·누아르·SF 60편(전용) · 42초 · 기회 2회 · 2편 세트·VIP 등장 · 평점 ★3.2+ 클리어",
+      aisles: [
+        ["SF · 디스토피아", "블레이드 러너(1982/2049), 컨택트, 2001 스페이스 오디세이, 칠드런 오브 멘, 엑스 마키나 등"],
+        ["서스펜스 · 호러", "싸이코, 샤이닝, 양들의 침묵, 미드소마, 유전, 괴물(1982), 블랙 스완, 나이트크롤러 등"],
+        ["한국 누아르 · 범죄", "헤어질 결심, 아가씨, 곡성, 추격자, 대부 1·2, 펄프 픽션, 세븐, 택시 드라이버, 노인을 위한 나라는 없다 등"],
+        ["거장 · 비평 걸작", "위플래쉬, 파이트 클럽, 조디악, 데어 윌 비 블러드, 버드맨, 그랜드 부다페스트 호텔, 시네마 천국 등"],
+        ["감성 · 재패니메이션", "비포 선라이즈, 이터널 선샤인, 그녀, 캐롤, 문라이트, 아키라, 공각기동대, 퍼펙트 블루 등"]
+      ]
+    },
+    s3: {
+      label:"3단계 · 거장", cnt:7,
+      note:"시네필 입문·영화사 거장 60편(전용) · 38초 · 기회 2회 · 오답 -10초 · 평점 ★3.3+ 클리어",
+      aisles: [
+        ["모더니즘 SF · 컬트", "스토커, 솔라리스, 시계태엽 오렌지, 브라질, 메트로폴리스, 라 제테, 홀리 모터스, 비디오드롬 등"],
+        ["고전 서스펜스 · 린치", "현기증, 이창, 로즈메리의 아기, 시민 케인, 멀홀랜드 드라이브, 서스페리아, 지금 보면 안 돼, M 등"],
+        ["한국 작가 · 누아르", "버닝, 오아시스, 박하사탕, 시, 봄날은 간다, 하녀(1960), 제3의 사나이, 한밤의 암살자 등"],
+        ["슬로우 시네마 · 유럽", "거울, 희생, 노스탤지아, 콜드 워, 페르소나, 제7의 봉인, 8과 1/2, 400번의 구타, 파리 텍사스 등"],
+        ["아시아 거장 · 아트", "화양연화, 중경삼림, 하나 그리고 둘, 고령가 소년 살인사건, 동경 이야기, 7인의 사무라이, 애프터썬 등"]
+      ]
+    },
+    s4: {
+      label:"4단계 · 뉴웨이브", cnt:8,
+      note:"누벨바그·국제영화제 60편(전용) · 34초 · 장르 숨김 · VIP·2편 세트 · 평점 ★3.4+ 클리어",
+      aisles: [
+        ["누벨바그 · 모던", "알파빌, 지난해 마리앙바드에서, 5시부터 7시까지의 클레오, 쉘부르의 우산, 플레이타임, 정사, 붉은 사막 등"],
+        ["서스펜스 · 필름 누아르", "필사의 추적, 공포의 보수, 디아볼릭, 사냥꾼의 밤, 이중 배상, 차이나타운, 컨버세이션, 큐어, 히든 등"],
+        ["한국 모더니즘", "휴일(1968), 오발탄, 바보들의 행진, 서편제, 돼지가 우물에 빠진 날, 강원도의 힘, 고양이를 부탁해, 벌새 등"],
+        ["유럽 거장전", "소매치기, 사형수 탈옥하다, 녹색 광선, 베로니카의 이중생활, 세 가지 색 블루·레드, 화니와 알렉산더 등"],
+        ["이란 · 아시아 거장", "클로즈업, 체리 향기, 비정성시, 밀레니엄 맘보, 애정만세, 우게츠 이야기, 할복, 만춘, 이키루 등"]
+      ]
+    },
+    s5: {
+      label:"5단계 · 슬로우", cnt:8,
+      note:"슬로우 시네마·모더니즘 심화 60편(전용) · 30초 · 힌트 금지 · 단판 승부 · 평점 ★3.6+ 클리어",
+      aisles: [
+        ["전위 · 아방가르드", "셀린느와 줄리 배 타러 가다, 히로시마 내 사랑, 테오레마, 천국과 지옥, 모래의 여자, 괴담, 도그빌 등"],
+        ["기괴 · 컬트 · 호러", "패션 위험한 열정, 바디 더블, 피핑 톰, 뱀파이어(1932), 이레이저헤드, 크래쉬(1996), 회로, 오디션 등"],
+        ["한국영화사 심화", "화녀, 이어도, 삼포가는 길, 귀로, 지옥화, 만다라, 달마가 동쪽으로 간 까닭은?, 인정사정 볼 것 없다 등"],
+        ["슬로우 시네마 거장", "사탄탱고, 베크마이스터 하모니즈, 토리노의 말, 안개 속의 풍경, 영원과 하루, 잔느 딜망, 오데트, 러시아 방주 등"],
+        ["동남아 · 중화 심화", "엉클 분미, 열대병, 징후와 세기, 타이페이 스토리, 공포분자, 안녕 용문객잔, 스틸 라이프, 지구 최후의 밤 등"]
+      ]
+    },
+    s6: {
+      label:"6단계 · 마스터", cnt:10,
+      note:"시네마테크 마스터 60편(전용) · 26초 · 힌트 금지 · 단판 · 감독/연도/장르 전부 숨김 · 평점 ★3.8+ 클리어",
+      aisles: [
+        ["무성 · 초기 혁명", "선라이즈, 카메라를 든 사나이, 셜록 주니어, 전함 포템킨, 탐욕, 안달루시아의 개, 라탈랑트, 품행제로 등"],
+        ["고전 작가 · 누아르", "수색자, 리오 브라보, 오명, 악의 손길, 캣 피플, 과거로부터, 로라, 고독한 영혼, 미지의 여인에게서 온 편지 등"],
+        ["동시대 전위 · 독립", "비탈리나 바렐라, 반다의 방, 타부(2012), 자마, 고요한 빛, 메모리아, 퍼스트 카우, 4개월 3주 그리고 2일 등"],
+        ["시네마테크 유럽", "게임의 규칙, 위대한 환상, 이탈리아 여행, 무방비 도시, 레오파드, 엄마와 창녀, 비밀의 아이, 불안은 영혼을 잠식한다 등"],
+        ["동유럽 · 딥컷", "석류의 빛깔, 마르케타 라자로바, 사라고사 매뉴스크립트, 붉은 시편, 컴 앤 씨, 안드레이 루블료프, 부운, 해상화, 에로스+학살 등"]
+      ]
+    }
+  };
+  var cur = "s1";
+  function pick(k){
+    cur = DIFF[k] ? k : "s1";
+    Array.prototype.forEach.call(document.querySelectorAll(".dcard"), function(b){
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-diff") === cur));
+    });
+    document.getElementById("dnote").textContent = DIFF[cur].note;
+    document.getElementById("btnDaily").textContent = "일일 영업 시작 (" + DIFF[cur].label + " · " + DIFF[cur].cnt + "명) →";
+    var hd = document.getElementById("aisleHeading");
+    if (hd) hd.textContent = DIFF[cur].label + " 난이도 · 5개 테마 진열대 (전용 60편)";
+    var gr = document.getElementById("aisleGrid");
+    if (gr) {
+      gr.innerHTML = DIFF[cur].aisles.map(function(a, idx){
+        return '<div class="acard"><div class="num">AISLE 0' + (idx+1) + ' · 12편</div><b>' + a[0] + '</b><p>' + a[1] + '</p></div>';
+      }).join("");
+    }
+    try { fetch("/api/watch/shop-prewarm?diff=" + encodeURIComponent(cur)).catch(function(){}); } catch (e) {}
+  }
+  function launch(mode){
+    var url = "/shop3d?diff=" + encodeURIComponent(cur) + "&mode=" + encodeURIComponent(mode) + "&autostart=1";
+    try { window.top.location.href = url; } catch (e) { location.href = url; }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".dcard"), function(b){
+    b.addEventListener("click", function(){ pick(b.getAttribute("data-diff")); });
+  });
+  document.getElementById("btnDaily").addEventListener("click", function(){ launch("daily"); });
+  document.getElementById("btnEndless").addEventListener("click", function(){ launch("endless"); });
+  pick("s1");
+})();
+</script>
+</body>
+</html>

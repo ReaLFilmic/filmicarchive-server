@@ -97,6 +97,7 @@ _STATIC_EXEMPT_PREFIXES = (
     "/apple-touch-icon.png",
     "/shelf-",
     "/tmdb.svg",
+    "/tabs/",
 )
 
 _RL_BUCKETS = {}  # (ip, tier) -> deque[ts]
@@ -283,9 +284,33 @@ def tmdb_proxy(subpath):
 import math as _cur_math
 import concurrent.futures as _cur_cf
 
-_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=12, thread_name_prefix="cur-resolve")
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=16, thread_name_prefix="cur-fast")
+_BG_PREWARM_POOL = _cur_cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="bg-prewarm")
 _CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
 _CUR_RESOLVE_LOCK = _threading.Lock()
+_COL_POSTERS_MEM = (0.0, {})   # (expires_at, { "제목|연도": (tmdb_id, poster_path, year) })
+_COL_POSTERS_LOCK = _threading.Lock()
+
+
+def _get_col_posters_mem():
+    global _COL_POSTERS_MEM
+    now = _time.monotonic()
+    with _COL_POSTERS_LOCK:
+        exp, cached = _COL_POSTERS_MEM
+        if cached and exp > now:
+            return cached
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT key, tmdb_id, poster_path, year FROM collection_posters")
+                rows = cur.fetchall()
+        data = {r[0]: (int(r[1]), str(r[2]), r[3]) for r in rows if r and r[0] and r[1] and r[2]}
+        with _COL_POSTERS_LOCK:
+            _COL_POSTERS_MEM = (_time.monotonic() + 1800.0, data)
+        return data
+    except Exception:
+        with _COL_POSTERS_LOCK:
+            return _COL_POSTERS_MEM[1] or {}
 _CUR_NORM_RE = re.compile(r"[\s·.,'\":!?\-–—()\[\]]+")
 
 
@@ -342,6 +367,25 @@ def _cur_resolve_one(entry, key):
         hit = _CUR_RESOLVE_CACHE.get(ck)
         if hit and hit[0] > now:
             return hit[1]
+
+    # DB collection_posters 메모리 캐시 즉시 히트 (TMDB 왕복 0ms!)
+    if not fixed_tid and not want_lang and ko and yr:
+        cmap = _get_col_posters_mem()
+        ch = cmap.get(f"{ko}|{yr}") or cmap.get(f"{ko}|{yr + 1}") or cmap.get(f"{ko}|{yr - 1}")
+        if ch and ch[0] and ch[1]:
+            fast_norm = {
+                "id": int(ch[0]),
+                "title": ko,
+                "original_title": en,
+                "release_date": f"{ch[2] or yr}-01-01",
+                "poster_path": str(ch[1]),
+                "vote_average": 0.0,
+                "genre_ids": [],
+                "overview": "",
+            }
+            with _CUR_RESOLVE_LOCK:
+                _CUR_RESOLVE_CACHE[ck] = (now + 7 * 86400.0, fast_norm)
+            return fast_norm
 
     m = None
     if fixed_tid > 0:
@@ -420,8 +464,8 @@ def _cur_resolve_one(entry, key):
         alt_q = en if primary_q == ko else ko
         res1 = search_q(primary_q, True)
         hit1 = score_list(res1)
-        min_v = 8 if (yr and yr < 1970) else 25
-        if hit1 and hit1[1] and (hit1[0].get("vote_count") or 0) >= min_v and (not (hit1[0].get("vote_average") or 0) or (hit1[0].get("vote_average") or 0) >= 5.2):
+        min_v = 5 if (yr and yr < 1975) else 12
+        if hit1 and (hit1[1] or (hit1[0].get("vote_count") or 0) >= 60) and (hit1[0].get("vote_count") or 0) >= min_v and (not (hit1[0].get("vote_average") or 0) or (hit1[0].get("vote_average") or 0) >= 5.0):
             m = hit1[0]
         else:
             merged = list(res1)
@@ -472,10 +516,12 @@ def curated_resolve_batch():
         return jsonify({"ok": False, "items": []}), 500
     batch = [x for x in items[:24] if isinstance(x, list) and len(x) >= 2]
     futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, key) for e in batch]
+    deadline = _time.monotonic() + 7.2
     out = []
     for f in futs:
+        rem = max(0.05, deadline - _time.monotonic())
         try:
-            out.append(f.result(timeout=4.5))
+            out.append(f.result(timeout=rem))
         except Exception:
             out.append(None)
     return jsonify({"ok": True, "items": out})
@@ -1141,7 +1187,7 @@ def _pick_city_weather_movies(city_key, mood_key, kst_date_str):
     return merged
 
 
-def _build_weather_rec(city_key, force=False):
+def _build_weather_rec(city_key, force=False, bg=False):
     if city_key not in _KR_CITIES:
         city_key = "seoul"
     city_name, lat, lon = _KR_CITIES[city_key]
@@ -1158,11 +1204,11 @@ def _build_weather_rec(city_key, force=False):
                     _WX_REFRESHING.add(city_key)
                     def _bg_refresh(ck=city_key):
                         try:
-                            _build_weather_rec(ck, force=True)
+                            _build_weather_rec(ck, force=True, bg=True)
                         finally:
                             with _WEATHER_LOCK:
                                 _WX_REFRESHING.discard(ck)
-                    _CUR_RESOLVE_POOL.submit(_bg_refresh)
+                    _BG_PREWARM_POOL.submit(_bg_refresh)
                 return hit[1]
 
     kst_dt = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
@@ -1203,7 +1249,8 @@ def _build_weather_rec(city_key, force=False):
     tmdb_key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     items = []
     if tmdb_key:
-        futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, tmdb_key) for e in raw_list]
+        wx_pool = _BG_PREWARM_POOL if bg else _CUR_RESOLVE_POOL
+        futs = [wx_pool.submit(_cur_resolve_one, e, tmdb_key) for e in raw_list]
         for f in futs:
             try:
                 res = f.result(timeout=4.2)
@@ -1321,6 +1368,10 @@ def _boot_prewarm_home_worker():
     _time.sleep(1.2)
     while True:
         try:
+            _get_col_posters_mem()
+        except Exception:
+            pass
+        try:
             _build_home_base_bundle(force=False)
         except Exception:
             pass
@@ -1329,8 +1380,8 @@ def _boot_prewarm_home_worker():
             _fetch_all_kr_weather_batch(kst_h)
             for ck in list(_KR_CITIES.keys()):
                 try:
-                    _build_weather_rec(ck, force=True)
-                    _time.sleep(0.35)
+                    _build_weather_rec(ck, force=True, bg=True)
+                    _time.sleep(0.45)
                 except Exception:
                     pass
         except Exception:
@@ -1357,6 +1408,7 @@ def _optimize_response(resp):
     if not resp.headers.get("Cache-Control"):
         if (path.startswith("/watchroom/vendor/")
                 or path.startswith("/watchroom/textures/")
+                or path.startswith("/tabs/")
                 or path.endswith((".webp", ".woff2"))):
             resp.headers["Cache-Control"] = "public, max-age=604800"
 

@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영화 퀴즈 — 프로토타입</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --panel:#171717; --edge:#2D2D2D; --lamp:#F2F2F2; --lamp-deep:#8C8C8C;
+    --paper:#F5F5F5; --mut:#8A8A8A; --dim:#696969;
+    --ok:#6BA37A; --no:#8D8D8D;
+    --sans:"Noto Sans KR",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:transparent;color:var(--paper);
+    font-family:var(--sans);font-size:14px;line-height:1.7}
+  .wrap{max-width:820px;margin:0 auto;padding:4px 22px 40px}
+  h1{font-size:24px;font-weight:700;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 18px}
+
+  button{font-family:var(--sans);cursor:pointer}
+  .chipbtn{font-size:12.5px;color:#CCCCCC;background:#1E1E1E;border:1px solid var(--edge);
+    border-radius:999px;padding:6px 15px;min-height:36px}
+  .chipbtn:hover{background:#2A2A2A;color:var(--paper)}
+  .primary{background:var(--lamp);border:1px solid var(--lamp);color:#111111;
+    font-weight:700;border-radius:999px;padding:9px 20px;font-size:13px;min-height:40px}
+  .primary:hover{filter:brightness(1.07)}
+  .primary[disabled]{opacity:.5;cursor:default;filter:none}
+
+  .head{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:0 0 12px}
+  .head .day{font-size:13px;color:var(--lamp);font-weight:700}
+  .head .qstat{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;
+    background:#202026;border:1px solid var(--edge);color:#d4d4dc}
+  .head .qstat.streak{background:rgba(245,197,24,.14);border-color:rgba(245,197,24,.38);color:#f5c518}
+  html[data-mode="light"] .head .qstat{background:#efefef;color:#333;border-color:#d8d8e0}
+  html[data-mode="light"] .head .qstat.streak{background:rgba(184,130,0,.12);border-color:rgba(184,130,0,.35);color:#9a6c00}
+  .head .hright{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .head .tries{font-size:12px;color:var(--dim)}
+  .head .tries b{color:var(--paper)}
+  .head .qnew{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;
+    background:#1e1e24;border:1px solid var(--edge);color:#d8d8e0;min-height:30px}
+  .head .qnew:hover{background:#2c2c34;color:#fff;border-color:#52525c}
+  html[data-mode="light"] .head .qnew{background:#efefef;color:#222;border-color:#d4d4dc}
+  html[data-mode="light"] .head .qnew:hover{background:#141416;color:#fff;border-color:#141416}
+
+  .frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;
+    background:#141412;border:1px solid var(--edge)}
+  .frame img{width:100%;height:100%;object-fit:cover;display:block}
+  .frame .no{position:absolute;inset:0;display:flex;align-items:center;
+    justify-content:center;font-size:13px;color:var(--dim);text-align:center;padding:20px}
+  .frame .num{position:absolute;left:9px;top:9px;font-size:11px;font-weight:700;
+    padding:3px 9px;border-radius:999px;background:rgba(12,10,8,.9);color:#fff}
+
+  .dots{display:flex;gap:6px;margin:10px 0 14px}
+  .dots button{flex:1;height:26px;border-radius:6px;border:1px solid var(--edge);background:#18181b;
+    color:var(--dim);font-size:11.5px;font-weight:700;padding:0;transition:all .14s}
+  .dots button:disabled{opacity:.38;cursor:default}
+  .dots button.used{background:#232328;color:#c8c8d2;border-color:#3a3a44}
+  .dots button.on{background:var(--lamp);color:#111111;border-color:var(--lamp)}
+  html[data-mode="light"] .dots button{background:#f0f0f3;color:#888}
+  html[data-mode="light"] .dots button.used{background:#e2e2e8;color:#222;border-color:#c6c6d0}
+  html[data-mode="light"] .dots button.on{background:#141416;color:#fff;border-color:#141416}
+
+  .guess{display:flex;gap:7px;flex-wrap:wrap}
+  .guess input{flex:1;min-width:200px;background:#0E0E0E;color:var(--paper);
+    border:1px solid var(--edge);border-radius:4px;padding:11px 13px;
+    font-family:var(--sans);font-size:14px}
+  .guess input:focus{outline:none;border-color:var(--lamp-deep)}
+
+  #hits{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 0}
+  .hit{display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:12.5px;
+    cursor:pointer;border-radius:6px;padding:6px 13px 6px 6px;
+    border:1px solid var(--edge);background:#1A1A1A;color:var(--paper)}
+  .hit:hover{background:var(--lamp);border-color:var(--lamp);color:#111111}
+  .hit img,.hit .noimg{width:26px;height:38px;object-fit:cover;border-radius:2px;
+    background:#1E1E1E;display:block;flex:none}
+  .hit .hy{color:var(--dim);font-size:11px}
+  .hit:hover .hy{color:rgba(17,17,17,.7)}
+  .hnone{font-size:12px;color:var(--dim);margin:9px 0 0}
+  html[data-mode="light"] .hit{background:#EFEFEF;border-color:#DADADA;color:#161616}
+  .log{margin:12px 0 0;list-style:none;padding:0}
+  .log li{display:flex;align-items:center;gap:8px;font-size:12.5px;
+    padding:7px 11px;border-radius:5px;margin:0 0 5px;background:#1A1A17;
+    border:1px solid #252525}
+  .log li b{font-weight:500}
+  .log li.wrong{color:#B2B2B2}
+  .log li.right{color:#8FBF9B;font-weight:600}
+  .log li em{font-style:normal;margin-left:auto;color:var(--dim);font-size:11px}
+
+  .done{margin:14px 0 0;padding:16px;border-radius:8px;border:1px solid var(--edge);
+    background:var(--panel)}
+  .done.win{border-color:#3E6B4E;background:#17231B}
+  .done.lose{border-color:#4B4B4B;background:#1B1B1B}
+  .done h2{font-size:17px;font-weight:700;margin:0 0 3px}
+  .done .meta{font-size:12px;color:var(--dim);margin:0 0 10px;line-height:1.7}
+  .done .row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  .done img.p{width:96px;border-radius:3px;display:block;flex:none}
+  .done .txt{flex:1;min-width:200px}
+  .done .ov{font-size:11.5px;color:#B8B8B8;line-height:1.7;margin:0 0 10px}
+  .done .acts{display:flex;gap:7px;flex-wrap:wrap}
+
+  .load{padding:48px 0;text-align:center;font-size:13px;color:var(--dim)}
+  .note{font-size:11.5px;color:var(--dim);line-height:1.8;margin:22px 0 0;
+    padding-top:14px;border-top:1px solid #292929}
+  .note b{color:#A3A3A3;font-weight:500}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  @media (max-width:700px){ .wrap{padding:4px 16px 40px} }
+
+  /* ── 라이트 모드 ──
+     지면이 밝아지면 글자는 어두워져야 합니다. 이 모듈에는 그 규칙이
+     빠져 있어서, 흰 글자가 크림색 지면에 그대로 얹혀 보이지 않았습니다. */
+  html[data-mode="light"]{
+    --room:transparent; --panel:#FFFFFF; --panel2:#EFEFEF; --edge:#DADADA;
+    --paper:#161616; --mut:#6B6B6B; --dim:#8B8B8B;
+    --lamp:#141414; --lamp-deep:#2E2E2E;
+    --ok:#3F7A52; --no:#A34A40;
+  }
+  html[data-mode="light"] body{color:#161616}
+  html[data-mode="light"] input,
+  html[data-mode="light"] textarea,
+  html[data-mode="light"] select{background:#FFFFFF;color:#161616;border-color:#DADADA}
+  html[data-mode="light"] input::placeholder,
+  html[data-mode="light"] textarea::placeholder{color:#969696}
+  html[data-mode="light"] button{background:#EFEFEF;border-color:#DADADA;color:#373737}
+  html[data-mode="light"] button:hover{background:#E5E5E5;color:#161616}
+  html[data-mode="light"] button[aria-pressed="true"],
+  html[data-mode="light"] .primary,
+  html[data-mode="light"] .go{background:#161616;border-color:#161616;color:#F5F5F5}
+  html[data-mode="light"] .emptybox{border-color:#DADADA}
+  html[data-mode="light"] .emptybox>b:first-child{color:#161616}
+
+  /* ══ 모바일 가독성 · 터치 영역 개선 ══ */
+  @media (max-width:760px){
+    :root{--mut:#B4B4B4;--dim:#929292}
+    html[data-mode="light"]{--mut:#525252;--dim:#6E6E6E}
+    html,body{font-size:15px !important;line-height:1.68 !important;-webkit-text-size-adjust:100%}
+    .wrap,.room{padding:4px 6px 40px !important}
+    h1{font-size:21px !important;line-height:1.3 !important;margin-bottom:8px !important}
+    h2{font-size:16.5px !important;line-height:1.35 !important}
+    h3{font-size:14.5px !important}
+    .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
+    button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
+    input,select,textarea{font-size:16px !important;min-height:42px}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
+    .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
+    .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>영화 퀴즈</h1>
+
+  <div id="stage"><p class="load">랜덤 영화 스틸컷을 준비하는 중…</p></div>
+
+  <p aria-live="polite" class="sr" id="live"></p>
+</div>
+
+<script>
+/* 부모 창의 공유 저장소에 연결합니다. 단독으로 열었을 때도 동작하도록 대비합니다. */
+var APP = (function () {
+  try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; }
+  catch (e) {}
+  var recs = {}, subs = [];
+  return {
+    records: recs,
+    rec: function (id) {
+      return recs[id] || (recs[id] = { score: 0, status: "", comment: "", spoiler: false, at: "" });
+    },
+    score: function (id) { return recs[id] ? (recs[id].score || 0) : 0; },
+    setScore: function (id, v) { this.rec(id).score = v || 0; this.notify(); },
+    library: [],
+    clearLibrary: function () { this.library = []; this.notify(); return 0; },
+    canSearch: function () { return false; },
+    searchMovies: function () { return Promise.reject(new Error("연결 없음")); },
+    addByTmdbId: function () { return Promise.reject(new Error("연결 없음")); },
+    directorFilms: function () { return Promise.reject(new Error("연결 없음")); },
+    similarTo: function () { return Promise.reject(new Error("연결 없음")); },
+    crit: {},
+    critOf: function () { return null; },
+    critLoad: function () { return Promise.reject(new Error("연결 없음")); },
+    findByTmdb: function () { return null; },
+    dedupe: function () { return 0; },
+    removeFilm: function () {},
+    posters: function () { return Promise.reject(new Error("연결 없음")); },
+    setPoster: function () {},
+    savedCSV: { cinema: "", schedule: "" },
+    setCSV: function () {},
+    kobisKey: "",
+    setKobis: function () {},
+    preview: function () { return Promise.reject(new Error("연결 없음")); },
+    searchPeople: function () { return Promise.resolve([]); },
+    findByPerson: function () { return Promise.resolve(null); },
+    reviews: function () { return Promise.resolve([]); },
+    popular: function () { return Promise.reject(new Error("연결 없음")); },
+    director: function () { return Promise.resolve(""); },
+    releasedIn: function () { return Promise.reject(new Error("연결 없음")); },
+    stills: function () { return Promise.resolve([]); },
+    keysBaked: false,
+    subscribe: function (name, fn) { subs.push({ name: name, fn: fn }); },
+    notify: function (from) {
+      subs.forEach(function (s) {
+        if (s.name === from) return;
+        try { s.fn(); } catch (e) {}
+      });
+    }
+  };
+})();
+
+/* 작품 목록은 부모 창의 서재에서 받습니다. 검색으로 추가하면 여기에 바로 반영됩니다. */
+/* 서재와 "같은 배열"을 가리켜야 합니다. 복사본을 쓰면 담아도 이 화면은 모릅니다. */
+var FILMS = APP.library || [];
+var FILM_BY_ID = {};
+FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
+function film(id) { return FILM_BY_ID[id]; }
+
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
+
+/* 메타스코어 · 로튼토마토 배지.
+   메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
+   로튼토마토는 60% 이상이 신선(빨강 토마토) 입니다. */
+function critHTML(f) {
+  var c = APP.critOf(f.id);
+  if (!c) return '<div class="crit" data-crit="' + f.id + '"></div>';
+  var out = [];
+  if (c.meta !== null && c.meta !== undefined) {
+    var mc = c.meta >= 61 ? "g" : (c.meta >= 40 ? "y" : "r");
+    out.push('<span class="cb ' + mc + '"><b>' + c.meta + '</b>메타스코어</span>');
+  }
+  if (c.rt !== null && c.rt !== undefined) {
+    out.push('<span class="cb ' + (c.rt >= 60 ? "fresh" : "rotten") + '"><b>' +
+             c.rt + '%</b>' + (c.rt >= 60 ? "신선" : "썩음") + '</span>');
+  }
+  if (!out.length) out.push('<span class="cnote">평론 점수 없음</span>');
+  return '<div class="crit">' + out.join("") + "</div>";
+}
+
+/* 아직 안 받아온 자리를 채웁니다. 꺼낼 때 그 작품만 한 번 요청합니다. */
+function critFill(root, redraw) {
+  var slots = (root || document).querySelectorAll("[data-crit]");
+  Array.prototype.forEach.call(slots, function (el) {
+    var id = el.getAttribute("data-crit");
+    el.removeAttribute("data-crit");
+    el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
+    }).catch(function (e) {
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
+    });
+  });
+}
+
+/* 예고편 · 스틸컷: TMDB 에서 받아온 것이 있으면 실물로, 없으면 자리 표시로 */
+function MED(f) {
+  try {
+    var m = (APP.media || {})[f.id];
+    if (m && m.poster) return m;
+    if (f && f.poster) return { id: f.id, tmdbId: f.tmdbId || null, poster: f.poster, stills: (m && m.stills) || [], trailer: (m && m.trailer) || null };
+    return m || null;
+  } catch (e) { return null; }
+}
+function canEmbed() {
+  /* 유튜브는 페이지 출처를 확인할 수 없으면 "동영상 플레이어 구성 오류 153" 을 냅니다.
+     내려받은 파일을 그냥 열면(file://) 출처가 없어 어떤 방법으로도 재생되지 않습니다.
+     주소가 http/https 일 때만 그 자리 재생을 시도합니다. */
+  try {
+    var p = (window.top && window.top.location && window.top.location.protocol) || location.protocol;
+    return p === "http:" || p === "https:";
+  } catch (e) { return location.protocol === "http:" || location.protocol === "https:"; }
+}
+
+function trailerHTML(f, cls) {
+  var md = MED(f);
+  var tag = (cls === "trailer") ? "tt" : "trailer-tag";
+  if (md && md.trailer) {
+    var thumb = (md.stills && md.stills[0]) || md.poster || "";
+    var embed = canEmbed();
+    return '<div class="' + cls + ' tw" data-key="' + md.trailer + '" data-embed="' + embed + '" ' +
+      'role="button" tabindex="0" aria-label="' + f.ko + ' 예고편" style="background:#000">' +
+      (thumb ? '<img src="' + thumb + '" alt="" style="position:absolute;inset:0;' +
+               'width:100%;height:100%;object-fit:cover;opacity:.5">' : "") +
+      '<span class="play"></span>' +
+      '<span class="' + tag + '">' +
+        (embed ? "눌러서 재생" : "눌러서 유튜브에서 보기") + "</span>" +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + md.trailer +
+        '" target="_blank" rel="noopener">유튜브</a>' +
+      (embed ? "" : '<span class="whyout">파일을 직접 열면 유튜브가 재생을 막습니다</span>') +
+      "</div>";
+  }
+  return '<div class="' + cls + '" role="button" tabindex="0" aria-label="예고편 자리">' +
+    '<span class="glow" style="background:radial-gradient(circle at 50% 50%,' +
+      f.fg + '55,' + f.bg + ' 70%)"></span><span class="play"></span>' +
+    '<span class="' + (cls === "trailer" ? "tt" : "trailer-tag") + '">' +
+    (md ? "예고편 없음" : "예고편 자리 — 위에서 TMDB 를 연결하세요") + '</span></div>';
+}
+function stillsHTML(f, n) {
+  var md = MED(f);
+  if (md && md.stills && md.stills.length) {
+    return md.stills.slice(0, n).map(function (u) {
+      return '<div data-zoom="' + u + '" role="button" tabindex="0" aria-label="스틸컷 확대" ' +
+             'style="background-image:url(' + u + ');background-size:cover;' +
+             'background-position:center;cursor:zoom-in"></div>';
+    }).join("");
+  }
+  return f.stills.slice(0, n).map(function (c) {
+    return '<div style="background:' + c + '"></div>';
+  }).join("");
+}
+
+/* 눌렀을 때의 동작을 문서 하나에 몰아 둡니다. 모듈마다 따로 붙이지 않아도 됩니다. */
+document.addEventListener("click", function (e) {
+  var t = e.target;
+
+  var out = t.closest && t.closest(".ytout");
+  if (out) return;                                  // 유튜브 링크는 그대로 열리게
+
+  var tw = t.closest && t.closest(".tw");
+  if (tw && tw.dataset.key) {
+    if (tw.dataset.embed !== "true") {
+      window.open("https://www.youtube.com/watch?v=" + tw.dataset.key, "_blank", "noopener");
+      return;
+    }
+    tw.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + tw.dataset.key +
+      '?autoplay=1&rel=0" title="예고편" allowfullscreen allow="autoplay; encrypted-media" ' +
+      'style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + tw.dataset.key +
+      '" target="_blank" rel="noopener">유튜브</a>';
+    tw.classList.remove("tw");
+    return;
+  }
+
+  var zm = t.closest && t.closest("[data-zoom]");
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
+});
+
+/* 스틸컷 확대 */
+function openZoom(src) {
+  var o = document.createElement("div");
+  o.className = "zoomwrap";
+  /* iframe 안에서는 fixed 가 화면 기준이 아니라 iframe 상자 기준입니다.
+     그래서 바깥 스크롤 위치를 받아 "지금 눈에 보이는 자리" 에 놓습니다. */
+  var vh = (OUTER && OUTER.vh) || window.innerHeight || 700;
+  var top = Math.max(0, (OUTER && OUTER.top) || 0);
+  o.style.position = "absolute";
+  o.style.top = top + "px";
+  o.style.left = "0";
+  o.style.right = "0";
+  o.style.height = vh + "px";
+  o.innerHTML = '<img src="' + src + '" alt="스틸컷 확대">' +
+                '<span class="zoomclose">닫기 · 아무 곳이나 누르세요</span>';
+  o.addEventListener("click", function () { o.remove(); });
+  document.addEventListener("keydown", function esc(ev) {
+    if (ev.key === "Escape") { o.remove(); document.removeEventListener("keydown", esc); }
+  });
+  document.body.appendChild(o);
+}
+
+var MODKEY = "quiz";
+
+/* 화면 안쪽에서 바깥 페이지를 특정 위치로 스크롤시킵니다.
+   iframe 자체에는 스크롤이 없으므로 바깥에 부탁해야 합니다. */
+function askDownload(name, blob) {
+  try { parent.postMessage({ tag: "proto-download", name: name, blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+function askOpen(blob) {
+  try { parent.postMessage({ tag: "proto-open", blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+
+function askCapture(el, name, onResult) {
+  try {
+    var r = el.getBoundingClientRect();
+    var once = function (e) {
+      if (!e.data || e.data.tag !== "proto-capture-result") return;
+      window.removeEventListener("message", once);
+      onResult(e.data.ok, e.data.msg);
+    };
+    window.addEventListener("message", once);
+    parent.postMessage({
+      tag: "proto-capture",
+      name: name,
+      rect: { x: r.left, y: r.top, w: r.width, h: r.height }
+    }, "*");
+    return true;
+  } catch (e) { return false; }
+}
+
+function askScroll(y) {
+  try { parent.postMessage({ tag: "proto-scrollto", y: y }, "*"); } catch (e) {}
+}
+
+/* 바깥 스크롤 위치. 진열장 정보 패널이 이 값을 보고 따라 내려갑니다. */
+var OUTER = { top: 0, vh: 800 };
+var scrollSubs = [];
+function onOuterScroll(fn) { scrollSubs.push(fn); }
+window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (d && d.tag === "proto-mode") {
+    document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    return;
+  }
+  if (!d || d.tag !== "proto-scroll") return;
+  OUTER.top = d.top; OUTER.vh = d.vh;
+  scrollSubs.forEach(function (f) { try { f(OUTER); } catch (x) {} });
+});
+
+/* 내용 높이를 부모에게 알려, 안쪽에 또 스크롤바가 생기지 않게 합니다.
+   postMessage 는 file:// 로 열어도 막히지 않습니다. */
+(function () {
+  var KEY = MODKEY, last = 0;
+  function report() {
+    try {
+      /* body.scrollHeight 를 재면 안 됩니다. body 는 iframe 높이보다 작아질 수 없어서
+         부모가 iframe 을 키울 때마다 측정값도 같이 커지는 되먹임이 생깁니다.
+         내용이 담긴 .wrap 만 재면 iframe 높이와 무관한 값이 나옵니다. */
+      /* 진열장은 최상위 컨테이너 이름이 .room 입니다.
+         .wrap 만 찾으면 못 찾아 높이가 늘어나지 않고 화면이 잘립니다. */
+      var el = document.querySelector(".wrap, .room") || document.body.firstElementChild;
+      var h = el ? Math.ceil(el.offsetTop + el.offsetHeight + 24)
+                 : document.documentElement.scrollHeight;
+      if (Math.abs(h - last) < 8) return;
+      last = h;
+      parent.postMessage({ tag: "proto-height", k: KEY, h: h }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("load", report);
+  setInterval(report, 350);
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function say(m) { var e = $("live"); if (e) e.textContent = m; }
+  function escQ(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  var MAX = 5;
+  var PLAYED_LS_KEY = "quiz_played_v3";
+  var STATS_LS_KEY  = "quiz_stats_v3";
+  var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, step = 0, viewIdx = 0, tries = [], over = false;
+  var bankSize = 641;
+  var playedOrder = [];
+  var playedIds = {};
+  var quizStats = { solved: 0, streak: 0, best: 0 };
+
+  (function loadQuizHistory() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(PLAYED_LS_KEY) || "[]");
+      if (Array.isArray(raw)) {
+        playedOrder = raw.map(Number).filter(Boolean).slice(-240);
+        playedOrder.forEach(function (id) { playedIds[id] = 1; });
+      }
+    } catch (e) {}
+    try {
+      var st = JSON.parse(window.localStorage.getItem(STATS_LS_KEY) || "null");
+      if (st && typeof st === "object") {
+        quizStats.solved = Number(st.solved) || 0;
+        quizStats.streak = Number(st.streak) || 0;
+        quizStats.best   = Number(st.best) || 0;
+      }
+    } catch (e) {}
+  })();
+
+  function rememberPlayed(tid) {
+    var n = Number(tid) || 0;
+    if (!n) return;
+    playedIds[n] = 1;
+    playedOrder = playedOrder.filter(function (x) { return x !== n; });
+    playedOrder.push(n);
+    if (playedOrder.length > 240) {
+      var drop = playedOrder.shift();
+      delete playedIds[drop];
+    }
+    try { window.localStorage.setItem(PLAYED_LS_KEY, JSON.stringify(playedOrder)); } catch (e) {}
+  }
+
+  function recordOutcome(won) {
+    if (won) {
+      quizStats.solved++;
+      quizStats.streak++;
+      if (quizStats.streak > quizStats.best) quizStats.best = quizStats.streak;
+    } else {
+      quizStats.streak = 0;
+    }
+    try { window.localStorage.setItem(STATS_LS_KEY, JSON.stringify(quizStats)); } catch (e) {}
+  }
+
+  function todayKST() {
+    var k = new Date(Date.now() + 9 * 3600000);
+    return k.getUTCFullYear() + "-" +
+      String(k.getUTCMonth() + 1).padStart(2, "0") + "-" +
+      String(k.getUTCDate()).padStart(2, "0");
+  }
+  function seed(s) {
+    var n = 0;
+    for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 100000;
+    return n;
+  }
+
+  var quizRound = 0;
+
+  /* 중복·포스터가 없는 실제 영화 스틸컷 5장이 확보된 작품만 출제합니다. */
+  function fetchCandidateList(s) {
+    var pools = [
+      { sort: "vote_average.desc", minVotes: 1500, maxPage: 16 },
+      { sort: "vote_average.desc", minVotes: 800,  maxPage: 18, to: "2008-12-31" },
+      { sort: "vote_average.desc", minVotes: 500,  maxPage: 8,  lang: "ko" },
+      { sort: "vote_count.desc",   minVotes: 2500, maxPage: 18 }
+    ];
+    var p = pools[s % pools.length];
+    var page = ((s >> 3) % p.maxPage) + 1;
+    return APP.popular(page, p).then(function (list) {
+      var ok = (list || []).filter(function (d) {
+        return d && d.id && d.poster_path && d.backdrop_path && !playedIds[d.id];
+      });
+      if (!ok.length) {
+        return APP.popular(1, { sort: "vote_count.desc", minVotes: 2500 }).then(function (fb) {
+          return (fb || []).filter(function (d) { return d && d.id && d.poster_path && d.backdrop_path; });
+        });
+      }
+      return ok;
+    });
+  }
+
+  function hydrateFilmPreviewBg(targetFilm) {
+    if (!targetFilm || !targetFilm.tmdbId || targetFilm._hydrated || typeof APP.preview !== "function") return;
+    targetFilm._hydrated = true;
+    APP.preview(targetFilm.tmdbId).then(function (detail) {
+      if (!detail || !film || film.tmdbId !== targetFilm.tmdbId) return;
+      film = detail;
+      film._hydrated = true;
+      if (over) renderDone();
+    }).catch(function () {});
+  }
+
+  function pickQuizWithCleanStills(roundSeed, attempt, extraExcludeId) {
+    var excl = playedOrder.slice(-120);
+    if (extraExcludeId && excl.indexOf(extraExcludeId) < 0) excl.push(extraExcludeId);
+    if ((attempt || 0) === 0 && typeof APP.fetchQuizReady === "function") {
+      return APP.fetchQuizReady("random", "", excl).then(function (hit) {
+        if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
+          if (hit.bankSize) bankSize = hit.bankSize;
+          hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
+          var stub = {
+            tmdbId: hit.tmdbId,
+            ko: hit.ko || "",
+            en: hit.en || "",
+            year: hit.year || "",
+            runtime: 0,
+            genres: "",
+            crew: [],
+            cast: [],
+            overview: "",
+            poster: "",
+            trailer: ""
+          };
+          return { film: stub, stills: hit.stills.slice(0, MAX), backups: hit.backups || [], needHydrate: true };
+        }
+        return pickQuizFallback(roundSeed, 0);
+      });
+    }
+    return pickQuizFallback(roundSeed, attempt || 0);
+  }
+
+  function pickQuizFallback(roundSeed, attempt) {
+    var triesLeft = attempt || 0;
+    var baseSeed = (roundSeed != null ? roundSeed : seed(todayKST())) + triesLeft * 131;
+    return fetchCandidateList(baseSeed).then(function (ok) {
+      if (!ok || !ok.length) throw new Error("문제를 가져오지 못했습니다");
+      var startIdx = (baseSeed >> 5) % ok.length;
+      var batch = [];
+      for (var i = 0; i < Math.min(ok.length, 6); i++) {
+        batch.push(ok[(startIdx + i) % ok.length]);
+      }
+
+      if (typeof APP.pickQuizStills === "function") {
+        return APP.pickQuizStills(batch, MAX, playedIds).then(function (hit) {
+          if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
+            hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
+            var candMeta = batch.filter(function (c) { return c.id === hit.tmdbId; })[0] || {};
+            var stub = {
+              tmdbId: hit.tmdbId,
+              ko: candMeta.title || "",
+              en: candMeta.original_title || "",
+              year: String(candMeta.release_date || "").slice(0, 4),
+              runtime: 0, genres: "", crew: [], cast: [], overview: "", poster: "", trailer: ""
+            };
+            return { film: stub, stills: hit.stills.slice(0, MAX), backups: hit.backups || [], needHydrate: true };
+          }
+          if (triesLeft < 1) return pickQuizFallback(roundSeed, triesLeft + 1);
+          throw new Error("실제 영화 스틸컷 5장을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        });
+      }
+
+      // 단독 실행 폴백
+      function tryOne(idx) {
+        if (idx >= batch.length) {
+          if (triesLeft < 2) return pickQuizWithCleanStills(roundSeed, triesLeft + 1);
+          throw new Error("실제 영화 스틸컷 5장을 갖춘 작품을 찾지 못했습니다");
+        }
+        var cand = batch[idx];
+        return APP.stills(cand.id, MAX, { quiz: true, excludeBackdrop: cand.backdrop_path || "" })
+          .then(function (list) {
+            if (!list || list.length < MAX) return tryOne(idx + 1);
+            return APP.preview(cand.id).then(function (detail) {
+              return { film: detail, stills: list.slice(0, MAX) };
+            });
+          })
+          .catch(function () { return tryOne(idx + 1); });
+      }
+      return tryOne(0);
+    });
+  }
+
+  function render() {
+    if (!film) return;
+    var used = tries.length;
+    if (over) { renderDone(); return; }
+
+    var maxUnlocked = Math.min(step, stills.length - 1);
+    if (viewIdx > maxUnlocked) viewIdx = maxUnlocked;
+    if (viewIdx < 0) viewIdx = 0;
+    var img = stills[viewIdx] || stills[0] || null;
+
+    $("stage").innerHTML =
+      '<div class="head">' +
+        '<span class="day">랜덤 출제 · ' + bankSize + '편 문제은행</span>' +
+        (quizStats.streak > 0 ? '<span class="qstat streak">연속 정답 ' + quizStats.streak + '</span>' : '') +
+        (quizStats.solved > 0 ? '<span class="qstat">정답 ' + quizStats.solved + '편</span>' : '') +
+        '<div class="hright">' +
+          '<span class="tries">남은 기회 <b>' + (MAX - used) + '</b> / ' + MAX + '</span>' +
+          '<button type="button" class="qnew" id="btnNewNow">다른 문제 ↻</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="frame">' +
+        (img ? '<img id="quizFrameImg" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
+             : '<div class="no">스틸컷을 불러오는 중입니다.</div>') +
+        '<span class="num">장면 ' + (viewIdx + 1) + " / " + MAX + "</span>" +
+      "</div>" +
+      '<div class="dots" role="tablist" aria-label="공개된 장면 선택">' + (function () {
+        var s = "";
+        for (var i = 0; i < MAX; i++) {
+          var unlocked = i <= maxUnlocked;
+          var cls = (i === viewIdx) ? "on" : (unlocked ? "used" : "");
+          s += '<button type="button" class="' + cls + '" data-dot="' + i + '"' +
+            (unlocked ? '' : ' disabled') + '>' + (i + 1) + '</button>';
+        }
+        return s;
+      })() + "</div>" +
+      '<div class="guess"><input type="text" id="ans" ' +
+        'placeholder="제목을 입력해 검색하고, 목록에서 고르세요" autocomplete="off"></div>' +
+      '<div id="hits"></div>' +
+      '<div class="guess" style="margin-top:7px">' +
+        '<button class="chipbtn" id="skip">모르겠어요 — 다음 장면</button>' +
+      "</div>" +
+      renderLog();
+
+    bindQuizImgRescue(viewIdx);
+    Array.prototype.forEach.call($("stage").querySelectorAll("[data-dot]"), function (b) {
+      b.addEventListener("click", function () {
+        var idx = parseInt(b.getAttribute("data-dot"), 10);
+        if (!isNaN(idx) && idx <= maxUnlocked) { viewIdx = idx; render(); }
+      });
+    });
+
+    var ans = $("ans"), t = null;
+    ans.addEventListener("input", function () {
+      var q = this.value.trim();
+      clearTimeout(t);
+      if (q.length < 2) { $("hits").innerHTML = ""; return; }
+      t = setTimeout(function () { search(q); }, 380);
+    });
+    ans.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      var first = $("hits").querySelector("[data-pick]");
+      if (first) first.click();
+    });
+    $("skip").addEventListener("click", function () { submit(null, true); });
+    var bn = $("btnNewNow");
+    if (bn) bn.addEventListener("click", function () { startRandomQuiz(); });
+    ans.focus();
+  }
+
+  function renderLog() {
+    if (!tries.length) return "";
+    return '<ul class="log">' + tries.map(function (t, i) {
+      return '<li class="' + (t.ok ? "right" : "wrong") + '"><b>' +
+        (t.ok ? escQ(t.text) : (t.skip ? "넘김" : escQ(t.text))) + "</b>" +
+        "<em>" + (i + 1) + "번째</em></li>";
+    }).join("") + "</ul>";
+  }
+
+  function search(q) {
+    var box = $("hits");
+    box.innerHTML = '<p class="hnone">찾는 중…</p>';
+    APP.searchMovies(q).then(function (hits) {
+      if (!hits || !hits.length) {
+        box.innerHTML = '<p class="hnone">결과가 없습니다.</p>'; return;
+      }
+      box.innerHTML = hits.slice(0, 6).map(function (x) {
+        return '<button class="hit" data-pick="' + x.id + '" ' +
+          'data-name="' + escQ(x.title || x.original_title) + '">' +
+          (x.poster_path ? '<img src="https://image.tmdb.org/t/p/w92' + x.poster_path + '" alt="">'
+                         : '<span class="noimg"></span>') +
+          "<b>" + escQ(x.title || x.original_title) + "</b>" +
+          '<span class="hy">' + String(x.release_date || "").slice(0, 4) + "</span></button>";
+      }).join("");
+      Array.prototype.forEach.call(box.querySelectorAll("[data-pick]"), function (b) {
+        b.addEventListener("click", function () {
+          submit({ id: parseInt(b.dataset.pick, 10), name: b.dataset.name });
+        });
+      });
+    }).catch(function () {
+      box.innerHTML = '<p class="hnone">검색하지 못했습니다.</p>';
+    });
+  }
+
+  function submit(pick, skip) {
+    if (over) return;
+
+    if (!skip && pick && pick.id === film.tmdbId) {
+      over = true; tries.push({ text: pick.name, ok: true });
+      recordOutcome(true);
+      renderDone(true);
+      say("맞혔습니다 — " + (film.ko || film.en));
+      return;
+    }
+
+    var text = skip ? "" : (pick ? pick.name : "");
+    tries.push({ text: text, ok: false, skip: !!skip });
+    step++;
+    viewIdx = Math.min(step, stills.length - 1);
+    if (tries.length >= MAX) {
+      over = true;
+      recordOutcome(false);
+      renderDone(false);
+      return;
+    }
+    render();
+    say(skip ? "다음 장면입니다." : "틀렸습니다. 다음 장면입니다.");
+  }
+
+  function renderDone(win) {
+    var won = (typeof win === "boolean") ? win
+      : tries.some(function (t) { return t.ok; });
+    var n = tries.length;
+    if (viewIdx < 0 || viewIdx >= stills.length) viewIdx = 0;
+    var showImg = stills[viewIdx] || stills[0] || "";
+
+    $("stage").innerHTML =
+      '<div class="frame">' +
+        (showImg ? '<img id="quizFrameImg" src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
+        '<span class="num">장면 ' + (viewIdx + 1) + ' / ' + (stills.length || 1) + '</span>' +
+      "</div>" +
+      '<div class="dots" role="tablist" aria-label="전체 스틸컷 보기">' +
+        stills.map(function (_, i) {
+          return '<button type="button" class="' + (i === viewIdx ? "on" : "used") + '" data-rdot="' + i + '">' + (i + 1) + '</button>';
+        }).join("") +
+      '</div>' +
+      '<div class="done ' + (won ? "win" : "lose") + '">' +
+        "<h2>" + (won ? n + "번째에 맞혔습니다" : "다음에 다시") + "</h2>" +
+        '<p class="meta">정답 · <b>' + escQ(film.ko || film.en || '정보 불러오는 중…') + "</b>" +
+          (film.en && film.en !== film.ko ? " (" + escQ(film.en) + ")" : "") + "</p>" +
+        '<div class="row">' +
+          (film.poster ? '<img class="p" src="' + film.poster + '" alt="">' : "") +
+          '<div class="txt">' +
+            '<p class="meta">' + [film.year, film.runtime && (film.runtime + "분"),
+              escQ(film.genres), film.crew.length && ("감독 " + escQ(film.crew[0][1]))]
+              .filter(Boolean).join(" · ") + "</p>" +
+            (film.overview ? '<p class="ov">' + escQ(film.overview.slice(0, 200)) +
+              (film.overview.length > 200 ? "…" : "") + "</p>" : "") +
+            '<div class="acts">' +
+              (film.trailer ? '<a class="chipbtn" style="text-decoration:none" ' +
+                'href="https://www.youtube.com/watch?v=' + film.trailer +
+                '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
+              '<button class="chipbtn" id="add">서재에 담기</button>' +
+              '<button class="primary" id="nextQuiz" style="margin-left:auto">다음 랜덤 문제 →</button>' +
+            "</div>" +
+          "</div>" +
+        "</div>" +
+        renderLog() +
+      "</div>";
+
+    bindQuizImgRescue(viewIdx);
+    Array.prototype.forEach.call($("stage").querySelectorAll("[data-rdot]"), function (b) {
+      b.addEventListener("click", function () {
+        var idx = parseInt(b.getAttribute("data-rdot"), 10);
+        if (!isNaN(idx) && stills[idx]) { viewIdx = idx; renderDone(won); }
+      });
+    });
+
+    var ab = $("add");
+    if (ab) {
+      var have = false;
+      try { have = !!APP.findByTmdb(film.tmdbId); } catch (e) {}
+      if (have) { ab.disabled = true; ab.textContent = "담김"; }
+      ab.addEventListener("click", function () {
+        ab.disabled = true; ab.textContent = "…";
+        APP.addByTmdbId(film.tmdbId).then(function (f) {
+          ab.textContent = "담김";
+          say(f.ko + " 을 담았습니다.");
+        }).catch(function () { ab.disabled = false; ab.textContent = "실패"; });
+      });
+    }
+    var nb = $("nextQuiz");
+    if (nb) nb.addEventListener("click", function () { startRandomQuiz(); });
+  }
+
+  function bindQuizImgRescue(slotIdx) {
+    var im = $("quizFrameImg");
+    if (!im) return;
+    var retried = 0;
+    im.onerror = function () {
+      if (retried === 0 && backupStills.length) {
+        retried = 1;
+        var alt = backupStills.shift();
+        stills[slotIdx] = alt;
+        im.src = alt;
+      } else if (retried < 2) {
+        retried++;
+        var curU = stills[slotIdx] || im.src;
+        im.src = curU + (curU.indexOf("?") >= 0 ? "&" : "?") + "_r=" + Date.now();
+      }
+    };
+  }
+
+  function warmNextRandomQuiz() {
+    if (nextQuizPrefetch || (typeof APP.fetchQuizReady !== "function" && typeof APP.pickQuizStills !== "function")) return;
+    var nextSeed = Math.floor(Math.random() * 1e7) + (quizRound + 1) * 193;
+    nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0, film && film.tmdbId).catch(function () {
+      nextQuizPrefetch = null;
+      return null;
+    });
+  }
+
+  function startRandomQuiz() {
+    quizRound++;
+    step = 0; viewIdx = 0; tries = []; over = false;
+    var pre = nextQuizPrefetch;
+    nextQuizPrefetch = null;
+    if (!pre) {
+      $("stage").innerHTML = '<p class="load">랜덤 영화 스틸컷을 준비하는 중…</p>';
+    }
+    var rndSeed = Math.floor(Math.random() * 1e7) + quizRound * 97;
+    var p = pre
+      ? pre.then(function (r) { return (r && (!film || r.film.tmdbId !== film.tmdbId)) ? r : pickQuizWithCleanStills(rndSeed, 0, film && film.tmdbId); })
+      : pickQuizWithCleanStills(rndSeed, 0, film && film.tmdbId);
+    p.then(function (res) {
+      film = res.film;
+      stills = res.stills;
+      backupStills = (res.backups || []).slice();
+      stills.forEach(function (u) { var im = new Image(); im.src = u; });
+      if (film && film.tmdbId) rememberPlayed(film.tmdbId);
+      render();
+      if (res.needHydrate) hydrateFilmPreviewBg(film);
+      setTimeout(warmNextRandomQuiz, 700);
+    }).catch(function (e) {
+      $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
+        '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';
+      var rb = $("quizRetryBtn");
+      if (rb) rb.addEventListener("click", function () { startRandomQuiz(); });
+    });
+  }
+
+  /* ── 시작: 하루 1문제 제한 없이 641편 문제은행에서 매번 랜덤 출제 ── */
+  (function boot() {
+    if (!APP.canSearch()) {
+      $("stage").innerHTML =
+        '<p class="load">위쪽 <b>TMDB 연결</b>에서 키를 넣으면 랜덤 영화 퀴즈가 시작됩니다.</p>';
+      return;
+    }
+    startRandomQuiz();
+  })();
+})();
+</script>
+</body>
+</html>

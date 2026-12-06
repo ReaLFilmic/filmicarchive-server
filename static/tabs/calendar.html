@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개봉 달력 — 프로토타입</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --panel:#171717; --edge:#2D2D2D; --lamp:#F2F2F2; --lamp-deep:#8C8C8C;
+    --paper:#F5F5F5; --mut:#8A8A8A; --dim:#696969;
+    --sans:"Noto Sans KR",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:transparent;color:var(--paper);
+    font-family:var(--sans);font-size:14px;line-height:1.7}
+  .wrap{max-width:1180px;margin:0 auto;padding:4px 22px 40px}
+  h1{font-size:24px;font-weight:700;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 16px}
+
+  button{font-family:var(--sans);cursor:pointer}
+  .chipbtn{font-size:12.5px;color:#CCCCCC;background:#1E1E1E;border:1px solid var(--edge);
+    border-radius:999px;padding:5px 12px;min-height:32px}
+  .chipbtn:hover{background:#2A2A2A;color:var(--paper)}
+  .chipbtn[aria-pressed="true"]{background:var(--lamp);border-color:var(--lamp);
+    color:#111111;font-weight:700}
+
+  /* ── Framer 스타일 커스텀 드롭다운 (PC · 모바일 통일) ── */
+  :root{--dd-bg:#1D1D20;--dd-menu:#222226;--dd-hover:#151518;--dd-border:rgba(255,255,255,.11);--dd-hi:rgba(255,255,255,.24)}
+  html[data-mode="light"]{--dd-bg:#FFFFFF;--dd-menu:#FFFFFF;--dd-hover:#F0F0F4;--dd-border:rgba(0,0,0,.14);--dd-hi:rgba(0,0,0,.32)}
+  select.fr-native{position:absolute !important;opacity:0 !important;pointer-events:none !important;width:0 !important;height:0 !important;min-height:0 !important;margin:0 !important;padding:0 !important;border:0 !important}
+  .fr-dd{position:relative;width:100%}
+  .fr-dd-btn{
+    width:100%;height:40px;min-height:40px;padding:0 12px;background:var(--dd-bg);border:1px solid var(--dd-border);
+    border-radius:10px;color:var(--paper);font-family:var(--sans);font-size:13.5px;font-weight:500;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left;
+    transition:border-color .16s ease,background .16s ease;
+  }
+  .fr-dd-btn:hover,.fr-dd.open .fr-dd-btn{border-color:var(--dd-hi)}
+  .fr-dd-btn:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+  .fr-dd-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .fr-dd-chev{width:14px;height:14px;flex:none;color:var(--mut);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+  .fr-dd.open .fr-dd-chev{transform:rotate(180deg);color:var(--paper)}
+  .fr-dd-menu{
+    position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:80;
+    background:var(--dd-menu);border:1px solid var(--dd-border);border-radius:12px;padding:5px;
+    box-shadow:0 14px 36px rgba(0,0,0,.48);
+    opacity:0;transform:translateY(-4px) scale(.98);pointer-events:none;
+    transition:opacity .16s ease,transform .18s cubic-bezier(.22,1,.36,1);
+    max-height:260px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;
+  }
+  html[data-mode="light"] .fr-dd-menu{box-shadow:0 12px 30px rgba(0,0,0,.14);scrollbar-color:rgba(0,0,0,.20) transparent}
+  .fr-dd.open .fr-dd-menu{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+  .fr-dd-opt{
+    width:100%;border:0;background:transparent;color:var(--paper);font-family:var(--sans);
+    font-size:13px;font-weight:500;text-align:left;padding:8px 11px;min-height:34px;border-radius:8px;cursor:pointer;
+    display:block;transition:background .12s ease,color .12s ease;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .fr-dd-opt:hover,.fr-dd-opt[aria-selected="true"]{background:var(--dd-hover)}
+  .fr-dd-opt[aria-selected="true"]{font-weight:700}
+  html[data-mode="light"] .fr-dd-btn{background:var(--dd-bg);border-color:var(--dd-border);color:var(--paper)}
+  html[data-mode="light"] .fr-dd-opt{background:transparent;color:var(--paper)}
+  html[data-mode="light"] .fr-dd-opt:hover,html[data-mode="light"] .fr-dd-opt[aria-selected="true"]{background:var(--dd-hover);color:var(--paper)}
+
+  /* PC · 모바일 공통: 1줄 연도 + 월 드롭다운 + 이전/다음 달 버튼 */
+  .years,.months{display:none !important}
+  .calpick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 16px}
+  .calpick-dds{display:grid;grid-template-columns:138px 116px;gap:8px;flex:none}
+  .cal-step{display:inline-flex;align-items:center;gap:6px}
+  .cal-nav{
+    width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;
+    border:1px solid var(--dd-border);background:var(--dd-bg);color:var(--paper);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .cal-nav:hover:not(:disabled){border-color:var(--dd-hi);background:var(--dd-menu)}
+  .cal-nav:disabled{opacity:.36;cursor:default}
+  .cal-today{
+    height:40px;min-height:40px;padding:0 13px;border-radius:10px;
+    border:1px solid var(--dd-border);background:var(--dd-bg);color:var(--mut);
+    font-family:var(--sans);font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;
+    transition:border-color .15s,color .15s,background .15s;
+  }
+  .cal-today:hover{border-color:var(--dd-hi);color:var(--paper)}
+  .cal-today[hidden]{display:none !important}
+  html[data-mode="light"] .cal-nav,html[data-mode="light"] .cal-today{
+    background:var(--dd-bg);border-color:var(--dd-border);color:var(--paper);
+  }
+  html[data-mode="light"] .cal-today{color:var(--mut)}
+  html[data-mode="light"] .cal-today:hover{color:var(--paper)}
+  @media (max-width:760px){
+    .calpick{gap:8px;margin:8px 0 14px}
+    .calpick-dds{flex:1 1 0;min-width:190px;grid-template-columns:1.15fr 1fr;gap:8px}
+    .fr-dd-btn{height:42px;min-height:42px;font-size:14px}
+    .cal-nav{width:42px;height:42px;min-height:42px}
+    .cal-today{height:42px;min-height:42px}
+  }
+
+  .head{display:flex;align-items:baseline;gap:10px;margin:14px 0 10px;flex-wrap:wrap}
+  .head h2{font-size:18px;font-weight:700;margin:0}
+  .head span{font-size:12px;color:var(--dim)}
+
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:16px 14px;
+    list-style:none;padding:0;margin:0;width:100%}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px} }
+
+  .it{position:relative;min-width:0;cursor:pointer}
+  .it .cov{position:relative;width:100%;height:0;min-height:0 !important;padding:150% 0 0 0;border-radius:6px;
+    overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
+    box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
+  .it .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .it .cov:hover{outline:2px solid var(--lamp);outline-offset:1px}
+  .it .d{position:absolute;left:5px;top:5px;z-index:2;font-size:10px;font-weight:700;
+    padding:2px 7px;border-radius:999px;background:rgba(18,16,12,.85);color:var(--paper)}
+  .it .seen{position:absolute;right:5px;top:5px;z-index:2;width:18px;height:18px;
+    border-radius:50%;background:var(--lamp);color:#111111;font-size:11px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .it{position:relative}
+  .it .plus{position:absolute;right:5px;bottom:5px;z-index:3;
+    width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(18,16,12,.82);color:var(--paper);font-size:15px;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .12s,background .12s}
+  .it:hover .plus{opacity:1}
+  .it .plus:hover{background:var(--lamp);color:#111111}
+  .it .plus.on{opacity:1;background:var(--lamp);color:#111111}
+  .it .plus.on:hover{background:#A8564E;color:#fff}
+  .it .t{display:block;font-size:11.5px;line-height:1.4;margin:6px 2px 0;color:var(--paper)}
+
+  .more{display:block;width:100%;margin:16px 0 0;padding:12px;border-radius:8px;
+    border:1px solid var(--edge);background:#1A1A1A;color:#CCCCCC;font-size:13px}
+  .more:hover{background:#1E1E1E;color:var(--paper)}
+
+  .info{margin:14px 0 0;padding:14px;border-radius:6px;background:var(--panel);
+    border:1px solid var(--edge);display:flex;gap:14px;flex-wrap:wrap}
+  .info img.p{width:100px;border-radius:3px;flex:none;display:block}
+  .info .txt{flex:1;min-width:220px}
+  .info h3{font-size:16px;margin:0 0 2px;font-weight:700}
+  .info .meta{font-size:11.5px;color:var(--dim);margin:0 0 8px}
+  .info .ov{font-size:11.5px;color:#B8B8B8;line-height:1.65;margin:0 0 9px}
+  .info table{border-collapse:collapse;font-size:11.5px;margin:0 0 8px}
+  .info th{text-align:left;color:var(--dim);font-weight:400;padding:1px 12px 1px 0;width:44px}
+  .info .sts{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px}
+  .info .sts i{width:100px;height:56px;border-radius:3px;background-size:cover;
+    background-position:center;display:block}
+  .info .acts a,.info .acts button{font-family:var(--sans);font-size:11.5px;
+    border-radius:999px;padding:5px 13px;border:1px solid var(--edge);
+    background:#1E1E1E;color:#CCCCCC;text-decoration:none;cursor:pointer;margin-right:6px}
+  .info .acts a:hover,.info .acts button:hover{background:var(--lamp);
+    border-color:var(--lamp);color:#111111}
+  .info .load{font-size:12px;color:var(--dim)}
+
+  .empty{font-size:13px;color:var(--dim);padding:34px 0;text-align:center}
+  .note{font-size:11.5px;color:var(--dim);line-height:1.7;margin:18px 0 0;
+    padding-top:12px;border-top:1px solid #292929}
+  .note b{color:#A3A3A3;font-weight:500}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* ── 오른쪽 정보 칸 ──
+     포스터를 훑으면서 옆에서 바로 확인하게 합니다. 좁은 화면에서는 아래로 내려갑니다. */
+  .stage{display:block}
+  .stage > .side{transition:transform .12s linear}
+  .side .info{margin:0;flex-direction:column}
+  .side .info img.p{width:100%;max-width:150px}
+  .side .info .txt{min-width:0}
+  .side .info .sts i{width:100%;height:64px}
+  .side .empty{padding:40px 14px;text-align:center;font-size:12.5px;color:var(--dim);
+    border:1px dashed var(--edge);border-radius:6px;line-height:1.8}
+  @media (max-width:900px){
+    .stage{grid-template-columns:minmax(0,1fr)}
+    .stage > .side{transform:none !important}
+  }
+
+  /* 바깥 껍데기의 크림색 지면 위, 검은 카드 안쪽에 놓이는 화면들입니다.
+     따뜻한 갈색을 중성 검정으로 옮겨 카드와 이어지게 합니다. */
+  :root{
+    --room:#101010; --panel:#171717; --panel2:#1E1E1E; --edge:#2D2D2D;
+    --paper:#F5F5F5; --mut:#8A8A8A; --dim:#696969;
+    --lamp:#F2F2F2; --lamp-deep:#8C8C8C;
+    --sleeve:#F5F5F5; --sleeve-2:#E5E5E5; --ink:#121212; --ink-soft:#636363;
+    --rule:#CCCCCC;
+  }
+  body{background:transparent}
+
+  /* ── 라이트 모드 ──
+     화면마다 흩어진 색을 하나하나 고치는 대신, 변수 값을 뒤집습니다.
+     변수로 안 쓰인 어두운 색만 아래에서 따로 덧칠합니다. */
+  html[data-mode="light"]{
+    --room:transparent; --panel:#FFFFFF; --panel2:#EFEFEF; --edge:#DADADA;
+    --paper:#161616; --mut:#6B6B6B; --dim:#8B8B8B;
+    --lamp:#141414; --lamp-deep:#2E2E2E;
+    --sleeve:#FFFFFF; --sleeve-2:#EFEFEF; --ink:#161616; --ink-soft:#6B6B6B;
+    --rule:#DADADA;
+  }
+  html[data-mode="light"] input,
+  html[data-mode="light"] textarea{background:#FFFFFF;color:#161616;border-color:#DADADA}
+  html[data-mode="light"] input::placeholder,
+  html[data-mode="light"] textarea::placeholder{color:#969696}
+  html[data-mode="light"] button{background:#EFEFEF;border-color:#DADADA;color:#373737}
+  html[data-mode="light"] button:hover{background:#E5E5E5;color:#161616}
+  html[data-mode="light"] button[aria-pressed="true"],
+  html[data-mode="light"] .primary,
+  html[data-mode="light"] .go{background:#161616;border-color:#161616;color:#F5F5F5}
+  html[data-mode="light"] .board,
+  html[data-mode="light"] .stagebox{background:#FFFFFF;border-color:#DADADA}
+  html[data-mode="light"] .hr{border-top-color:#E5E5E5}
+  html[data-mode="light"] .lane{border-left-color:#E5E5E5}
+  html[data-mode="light"] .s-free{background:#EBEBEB;color:#474747}
+  html[data-mode="light"] .s-dim{background:#EFEFEF;color:#969696}
+  html[data-mode="light"] .cb{background:#EBEBEB;color:#373737}
+  html[data-mode="light"] .cnote{color:#8B8B8B}
+  html[data-mode="light"] .emptybox{border-color:#DADADA}
+  html[data-mode="light"] .emptybox>b:first-child{color:#161616}
+  html[data-mode="light"] .zoomwrap{background:rgba(242,242,242,.95)}
+  html[data-mode="light"] .zoomclose{color:#6B6B6B}
+
+  .zoomwrap{position:absolute;z-index:9999;background:rgba(10,10,10,.94);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    gap:14px;padding:26px;cursor:zoom-out}
+  .zoomwrap img{max-width:100%;max-height:82vh;border-radius:3px;
+    box-shadow:0 24px 60px rgba(0,0,0,.7)}
+  .zoomclose{font-size:12px;color:#949494}
+  .ytout{position:absolute;right:8px;bottom:7px;z-index:3;font-size:10.5px;
+    color:#F2F2F2;background:rgba(0,0,0,.62);padding:3px 9px;border-radius:3px;
+    text-decoration:none}
+  .ytout:hover{background:rgba(0,0,0,.85)}
+  .tw{cursor:pointer}
+  .crit{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:9px 0 0;min-height:22px}
+  .cb{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;
+    padding:2px 9px 2px 3px;border-radius:999px;background:#222222;color:#C4C4C4}
+  .cb b{display:inline-flex;align-items:center;justify-content:center;
+    min-width:26px;height:18px;border-radius:999px;font-size:11px;font-weight:700;color:#121212}
+  .cb.g b{background:#6FB84A} .cb.y b{background:#E0C452} .cb.r b{background:#D4604E}
+  .cb.fresh b{background:#E0472F;color:#FFF} .cb.rotten b{background:#4E9A4E;color:#FFF}
+  .cnote{font-size:10.5px;color:#696969}
+  .emptybox{padding:44px 22px;text-align:center;color:#949494;font-size:13.5px;
+    line-height:1.9;border:1px dashed #2E2E2E;border-radius:4px;margin-top:6px}
+  .emptybox>b:first-child{display:block;font-family:"Noto Sans KR",serif;font-size:17px;
+    color:#F2F2F2;font-weight:700;margin-bottom:6px}
+  .whyout{position:absolute;left:9px;top:8px;z-index:3;font-size:10px;color:#CCCCCC;
+    background:rgba(0,0,0,.55);padding:2px 8px;border-radius:3px;max-width:78%}
+
+  /* ── 라이트 모드 덧칠 ──
+     변수를 안 쓰고 색을 직접 적어둔 곳이 화면마다 남아 있습니다.
+     밝은 배경 위에 밝은 글씨가 되는 자리를 여기서 한 번에 뒤집습니다. */
+  html[data-mode="light"] .info,
+  html[data-mode="light"] .tinfo,
+  html[data-mode="light"] .rev,
+  html[data-mode="light"] .mrow,
+  html[data-mode="light"] .hit,
+  html[data-mode="light"] .chip,
+  html[data-mode="light"] .altrow button,
+  html[data-mode="light"] .loadwrap,
+  html[data-mode="light"] .empty,
+  html[data-mode="light"] .side .empty,
+  html[data-mode="light"] #pbox,
+  html[data-mode="light"] .tinfo .txt { color: #161616; }
+
+  html[data-mode="light"] .info,
+  html[data-mode="light"] .tinfo,
+  html[data-mode="light"] #pbox { background: #FFFFFF; border-color: #DADADA; }
+
+  html[data-mode="light"] .info h3,
+  html[data-mode="light"] .tinfo h3,
+  html[data-mode="light"] .info td,
+  html[data-mode="light"] .rev b,
+  html[data-mode="light"] .sechead b,
+  html[data-mode="light"] .it .t,
+  html[data-mode="light"] .mrow .mm b,
+  html[data-mode="light"] .hit b,
+  html[data-mode="light"] .welcome > b { color: #111111; }
+
+  html[data-mode="light"] .info .ov,
+  html[data-mode="light"] .tinfo .ov,
+  html[data-mode="light"] .rev p,
+  html[data-mode="light"] .welcome > span { color: #484848; }
+
+  html[data-mode="light"] .info .meta,
+  html[data-mode="light"] .tinfo .meta,
+  html[data-mode="light"] .info th,
+  html[data-mode="light"] .info .load,
+  html[data-mode="light"] .tinfo .load,
+  html[data-mode="light"] .it .d,
+  html[data-mode="light"] .sechead span,
+  html[data-mode="light"] .mrow .mv,
+  html[data-mode="light"] .mgap,
+  html[data-mode="light"] .hit .hy,
+  html[data-mode="light"] .pnote,
+  html[data-mode="light"] .hnone,
+  html[data-mode="light"] .empty,
+  html[data-mode="light"] .loadwrap { color: #6B6B6B; }
+
+  /* 어두운 알약·상자들 */
+  html[data-mode="light"] .chipbtn,
+  html[data-mode="light"] .tinyb,
+  html[data-mode="light"] .hit,
+  html[data-mode="light"] .altrow button,
+  html[data-mode="light"] .info .acts a,
+  html[data-mode="light"] .info .acts button,
+  html[data-mode="light"] .tinfo a,
+  html[data-mode="light"] .more,
+  html[data-mode="light"] .mrow {
+    background: #EFEFEF; border-color: #DADADA; color: #373737;
+  }
+  html[data-mode="light"] .chipbtn:hover,
+  html[data-mode="light"] .tinyb:hover,
+  html[data-mode="light"] .more:hover,
+  html[data-mode="light"] .mrow:hover { background: #E5E5E5; color: #111111; }
+
+  /* 고른 것 — 어두운 바탕에 밝은 글씨로 대비를 줍니다. */
+  html[data-mode="light"] .chipbtn[aria-pressed="true"],
+  html[data-mode="light"] .mrow.on,
+  html[data-mode="light"] .it .plus.on,
+  html[data-mode="light"] .row .add.on {
+    background: #161616; border-color: #161616; color: #F5F5F5;
+  }
+  html[data-mode="light"] .mrow.on .mt,
+  html[data-mode="light"] .mrow.on .mm b { color: #F5F5F5; }
+  html[data-mode="light"] .mrow.on .mv { color: #B5B5B5; }
+  html[data-mode="light"] .mrow .mt { color: #141414; }
+
+  /* 빈 자리·불러오는 중 */
+  html[data-mode="light"] .it .cov,
+  html[data-mode="light"] .it .cov.wait { background: #E5E5E5; }
+  html[data-mode="light"] .it .ph { color: #8B8B8B; }
+  html[data-mode="light"] .it .plus { background: rgba(255,255,255,.9); color: #373737;
+    border: 1px solid #DADADA; }
+
+  /* 위쪽 알림 */
+  html[data-mode="light"] .toast { background: #FFFFFF; color: #161616; border-color: #DADADA; }
+  html[data-mode="light"] .toast span { color: #6B6B6B; }
+  html[data-mode="light"] .toast .tbar { background: #E5E5E5; }
+
+  /* 검색 결과 목록 */
+  html[data-mode="light"] .res,
+  html[data-mode="light"] .res button { background: #FFFFFF; color: #161616; }
+  html[data-mode="light"] .res button:hover { background: #E5E5E5; }
+
+  /* 구분선 */
+  html[data-mode="light"] .revhead,
+  html[data-mode="light"] .note,
+  html[data-mode="light"] .sechead { border-color: #DADADA; }
+
+  /* 포스터 위 연도·날짜 배지 — 밝은 포스터에서도 읽히게 진하게 깔고 그림자를 줍니다. */
+  .it .yr, .it .cov .d {
+    background: rgba(12,10,8,.9) !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    padding: 3px 8px !important;
+    letter-spacing: .01em;
+    box-shadow: 0 2px 6px rgba(0,0,0,.55);
+    backdrop-filter: blur(2px);
+  }
+  html[data-mode="light"] .it .yr,
+  html[data-mode="light"] .it .cov .d {
+    background: rgba(12,10,8,.92) !important;
+    color: #FFFFFF !important;
+  }
+
+  /* ── 라이트 모드 2차 ──
+     앞서 글자색만 뒤집는 바람에, 배경이 어두운 채로 남은 자리는
+     어두운 글씨 + 어두운 배경이 됐습니다. 배경까지 함께 뒤집습니다. */
+  html[data-mode="light"] .chip,
+  html[data-mode="light"] .chip .mv,
+  html[data-mode="light"] .chip .pst,
+  html[data-mode="light"] .row .add,
+  html[data-mode="light"] .gapchip,
+  html[data-mode="light"] .val,
+  html[data-mode="light"] .scr,
+  html[data-mode="light"] .lane,
+  html[data-mode="light"] .plan li,
+  html[data-mode="light"] .flash,
+  html[data-mode="light"] .crit span,
+  html[data-mode="light"] .a,
+  html[data-mode="light"] .grp {
+    background: #EFEFEF;
+    border-color: #DADADA;
+    color: #161616;
+  }
+  html[data-mode="light"] .chip b,
+  html[data-mode="light"] .chip span,
+  html[data-mode="light"] .scr b,
+  html[data-mode="light"] .plan li b { color: #111111; }
+  html[data-mode="light"] .chip .yr,
+  html[data-mode="light"] .scr small,
+  html[data-mode="light"] .plan li span { color: #6B6B6B; }
+
+  html[data-mode="light"] .chip.on,
+  html[data-mode="light"] .scr.on,
+  html[data-mode="light"] .lane.on {
+    background: #161616; border-color: #161616; color: #F5F5F5;
+  }
+  html[data-mode="light"] .chip.on b,
+  html[data-mode="light"] .chip.on span,
+  html[data-mode="light"] .scr.on b { color: #F5F5F5; }
+
+  html[data-mode="light"] .gapchip.far { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
+  html[data-mode="light"] .chip .rmv { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
+  html[data-mode="light"] .chip .rmv:hover { background: #A8564E; border-color: #A8564E; color: #fff; }
+  html[data-mode="light"] .chip .mv:hover,
+  html[data-mode="light"] .chip .pst:hover { background: #141414; border-color: #141414; color: #fff; }
+
+  /* 어두운 알약으로 남는 것들 */
+  html[data-mode="light"] .add,
+  html[data-mode="light"] .obtn,
+  html[data-mode="light"] .clr,
+  html[data-mode="light"] .plus:not(.on),
+  html[data-mode="light"] .warnbtn,
+  html[data-mode="light"] .pbtn {
+    background: #EFEFEF; border-color: #DADADA; color: #373737;
+  }
+  html[data-mode="light"] .warnbtn { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
+
+  /* ══ 모바일 가독성 · 터치 영역 개선 ══ */
+  @media (max-width:760px){
+    :root{--mut:#B4B4B4;--dim:#929292}
+    html[data-mode="light"]{--mut:#525252;--dim:#6E6E6E}
+    html,body{font-size:15px !important;line-height:1.68 !important;-webkit-text-size-adjust:100%}
+    .wrap,.room{padding:4px 6px 40px !important}
+    h1{font-size:21px !important;line-height:1.3 !important;margin-bottom:8px !important}
+    h2{font-size:16.5px !important;line-height:1.35 !important}
+    h3{font-size:14.5px !important}
+    .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
+    button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
+    input,select,textarea{font-size:16px !important;min-height:42px}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
+    .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
+    .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
+  }
+</style>
+
+<script>
+/* 부모 창의 공유 저장소에 연결합니다. 단독으로 열었을 때도 동작하도록 대비합니다. */
+var APP = (function () {
+  try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; }
+  catch (e) {}
+  var recs = {}, subs = [];
+  return {
+    records: recs,
+    rec: function (id) {
+      return recs[id] || (recs[id] = { score: 0, status: "", comment: "", spoiler: false, at: "" });
+    },
+    score: function (id) { return recs[id] ? (recs[id].score || 0) : 0; },
+    setScore: function (id, v) { this.rec(id).score = v || 0; this.notify(); },
+    library: [],
+    clearLibrary: function () { this.library = []; this.notify(); return 0; },
+    canSearch: function () { return false; },
+    searchMovies: function () { return Promise.reject(new Error("연결 없음")); },
+    addByTmdbId: function () { return Promise.reject(new Error("연결 없음")); },
+    directorFilms: function () { return Promise.reject(new Error("연결 없음")); },
+    similarTo: function () { return Promise.reject(new Error("연결 없음")); },
+    crit: {},
+    critOf: function () { return null; },
+    critLoad: function () { return Promise.reject(new Error("연결 없음")); },
+    findByTmdb: function () { return null; },
+    dedupe: function () { return 0; },
+    removeFilm: function () {},
+    posters: function () { return Promise.reject(new Error("연결 없음")); },
+    setPoster: function () {},
+    savedCSV: { cinema: "", schedule: "" },
+    setCSV: function () {},
+    kobisKey: "",
+    setKobis: function () {},
+    preview: function () { return Promise.reject(new Error("연결 없음")); },
+    searchPeople: function () { return Promise.resolve([]); },
+    findByPerson: function () { return Promise.resolve(null); },
+    reviews: function () { return Promise.resolve([]); },
+    popular: function () { return Promise.reject(new Error("연결 없음")); },
+    director: function () { return Promise.resolve(""); },
+    releasedIn: function () { return Promise.reject(new Error("연결 없음")); },
+    keysBaked: false,
+    subscribe: function (name, fn) { subs.push({ name: name, fn: fn }); },
+    notify: function (from) {
+      subs.forEach(function (s) {
+        if (s.name === from) return;
+        try { s.fn(); } catch (e) {}
+      });
+    }
+  };
+})();
+
+/* 작품 목록은 부모 창의 서재에서 받습니다. 검색으로 추가하면 여기에 바로 반영됩니다. */
+/* 서재와 "같은 배열"을 가리켜야 합니다. 복사본을 쓰면 담아도 이 화면은 모릅니다. */
+var FILMS = APP.library || [];
+var FILM_BY_ID = {};
+FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
+function film(id) { return FILM_BY_ID[id]; }
+
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
+
+/* 메타스코어 · 로튼토마토 배지.
+   메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
+   로튼토마토는 60% 이상이 신선(빨강 토마토) 입니다. */
+function critHTML(f) {
+  var c = APP.critOf(f.id);
+  if (!c) return '<div class="crit" data-crit="' + f.id + '"></div>';
+  var out = [];
+  if (c.meta !== null && c.meta !== undefined) {
+    var mc = c.meta >= 61 ? "g" : (c.meta >= 40 ? "y" : "r");
+    out.push('<span class="cb ' + mc + '"><b>' + c.meta + '</b>메타스코어</span>');
+  }
+  if (c.rt !== null && c.rt !== undefined) {
+    out.push('<span class="cb ' + (c.rt >= 60 ? "fresh" : "rotten") + '"><b>' +
+             c.rt + '%</b>' + (c.rt >= 60 ? "신선" : "썩음") + '</span>');
+  }
+  if (!out.length) out.push('<span class="cnote">평론 점수 없음</span>');
+  return '<div class="crit">' + out.join("") + "</div>";
+}
+
+/* 아직 안 받아온 자리를 채웁니다. 꺼낼 때 그 작품만 한 번 요청합니다. */
+function critFill(root, redraw) {
+  var slots = (root || document).querySelectorAll("[data-crit]");
+  Array.prototype.forEach.call(slots, function (el) {
+    var id = el.getAttribute("data-crit");
+    el.removeAttribute("data-crit");
+    el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
+    }).catch(function (e) {
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
+    });
+  });
+}
+
+/* 예고편 · 스틸컷: TMDB 에서 받아온 것이 있으면 실물로, 없으면 자리 표시로 */
+function MED(f) {
+  try {
+    var m = (APP.media || {})[f.id];
+    if (m && m.poster) return m;
+    if (f && f.poster) return { id: f.id, tmdbId: f.tmdbId || null, poster: f.poster, stills: (m && m.stills) || [], trailer: (m && m.trailer) || null };
+    return m || null;
+  } catch (e) { return null; }
+}
+function canEmbed() {
+  /* 유튜브는 페이지 출처를 확인할 수 없으면 "동영상 플레이어 구성 오류 153" 을 냅니다.
+     내려받은 파일을 그냥 열면(file://) 출처가 없어 어떤 방법으로도 재생되지 않습니다.
+     주소가 http/https 일 때만 그 자리 재생을 시도합니다. */
+  try {
+    var p = (window.top && window.top.location && window.top.location.protocol) || location.protocol;
+    return p === "http:" || p === "https:";
+  } catch (e) { return location.protocol === "http:" || location.protocol === "https:"; }
+}
+
+function trailerHTML(f, cls) {
+  var md = MED(f);
+  var tag = (cls === "trailer") ? "tt" : "trailer-tag";
+  if (md && md.trailer) {
+    var thumb = (md.stills && md.stills[0]) || md.poster || "";
+    var embed = canEmbed();
+    return '<div class="' + cls + ' tw" data-key="' + md.trailer + '" data-embed="' + embed + '" ' +
+      'role="button" tabindex="0" aria-label="' + f.ko + ' 예고편" style="background:#000">' +
+      (thumb ? '<img src="' + thumb + '" alt="" style="position:absolute;inset:0;' +
+               'width:100%;height:100%;object-fit:cover;opacity:.5">' : "") +
+      '<span class="play"></span>' +
+      '<span class="' + tag + '">' +
+        (embed ? "눌러서 재생" : "눌러서 유튜브에서 보기") + "</span>" +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + md.trailer +
+        '" target="_blank" rel="noopener">유튜브</a>' +
+      (embed ? "" : '<span class="whyout">파일을 직접 열면 유튜브가 재생을 막습니다</span>') +
+      "</div>";
+  }
+  return '<div class="' + cls + '" role="button" tabindex="0" aria-label="예고편 자리">' +
+    '<span class="glow" style="background:radial-gradient(circle at 50% 50%,' +
+      f.fg + '55,' + f.bg + ' 70%)"></span><span class="play"></span>' +
+    '<span class="' + (cls === "trailer" ? "tt" : "trailer-tag") + '">' +
+    (md ? "예고편 없음" : "예고편 자리 — 위에서 TMDB 를 연결하세요") + '</span></div>';
+}
+function stillsHTML(f, n) {
+  var md = MED(f);
+  if (md && md.stills && md.stills.length) {
+    return md.stills.slice(0, n).map(function (u) {
+      return '<div data-zoom="' + u + '" role="button" tabindex="0" aria-label="스틸컷 확대" ' +
+             'style="background-image:url(' + u + ');background-size:cover;' +
+             'background-position:center;cursor:zoom-in"></div>';
+    }).join("");
+  }
+  return f.stills.slice(0, n).map(function (c) {
+    return '<div style="background:' + c + '"></div>';
+  }).join("");
+}
+
+/* 눌렀을 때의 동작을 문서 하나에 몰아 둡니다. 모듈마다 따로 붙이지 않아도 됩니다. */
+document.addEventListener("click", function (e) {
+  var t = e.target;
+
+  var out = t.closest && t.closest(".ytout");
+  if (out) return;                                  // 유튜브 링크는 그대로 열리게
+
+  var tw = t.closest && t.closest(".tw");
+  if (tw && tw.dataset.key) {
+    if (tw.dataset.embed !== "true") {
+      window.open("https://www.youtube.com/watch?v=" + tw.dataset.key, "_blank", "noopener");
+      return;
+    }
+    tw.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + tw.dataset.key +
+      '?autoplay=1&rel=0" title="예고편" allowfullscreen allow="autoplay; encrypted-media" ' +
+      'style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + tw.dataset.key +
+      '" target="_blank" rel="noopener">유튜브</a>';
+    tw.classList.remove("tw");
+    return;
+  }
+
+  var zm = t.closest && t.closest("[data-zoom]");
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
+});
+
+/* 스틸컷 확대 */
+function openZoom(src) {
+  var o = document.createElement("div");
+  o.className = "zoomwrap";
+  /* iframe 안에서는 fixed 가 화면 기준이 아니라 iframe 상자 기준입니다.
+     그래서 바깥 스크롤 위치를 받아 "지금 눈에 보이는 자리" 에 놓습니다. */
+  var vh = (OUTER && OUTER.vh) || window.innerHeight || 700;
+  var top = Math.max(0, (OUTER && OUTER.top) || 0);
+  o.style.position = "absolute";
+  o.style.top = top + "px";
+  o.style.left = "0";
+  o.style.right = "0";
+  o.style.height = vh + "px";
+  o.innerHTML = '<img src="' + src + '" alt="스틸컷 확대">' +
+                '<span class="zoomclose">닫기 · 아무 곳이나 누르세요</span>';
+  o.addEventListener("click", function () { o.remove(); });
+  document.addEventListener("keydown", function esc(ev) {
+    if (ev.key === "Escape") { o.remove(); document.removeEventListener("keydown", esc); }
+  });
+  document.body.appendChild(o);
+}
+
+var MODKEY = "calendar";
+
+/* 화면 안쪽에서 바깥 페이지를 특정 위치로 스크롤시킵니다.
+   iframe 자체에는 스크롤이 없으므로 바깥에 부탁해야 합니다. */
+function askDownload(name, blob) {
+  try { parent.postMessage({ tag: "proto-download", name: name, blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+function askOpen(blob) {
+  try { parent.postMessage({ tag: "proto-open", blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+
+function askCapture(el, name, onResult) {
+  try {
+    var r = el.getBoundingClientRect();
+    var once = function (e) {
+      if (!e.data || e.data.tag !== "proto-capture-result") return;
+      window.removeEventListener("message", once);
+      onResult(e.data.ok, e.data.msg);
+    };
+    window.addEventListener("message", once);
+    parent.postMessage({
+      tag: "proto-capture",
+      name: name,
+      rect: { x: r.left, y: r.top, w: r.width, h: r.height }
+    }, "*");
+    return true;
+  } catch (e) { return false; }
+}
+
+function askScroll(y) {
+  try { parent.postMessage({ tag: "proto-scrollto", y: y }, "*"); } catch (e) {}
+}
+
+/* 바깥 스크롤 위치. 진열장 정보 패널이 이 값을 보고 따라 내려갑니다. */
+var OUTER = { top: 0, vh: 800 };
+var scrollSubs = [];
+function onOuterScroll(fn) { scrollSubs.push(fn); }
+window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (d && d.tag === "proto-mode") {
+    document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    return;
+  }
+  if (!d || d.tag !== "proto-scroll") return;
+  OUTER.top = d.top; OUTER.vh = d.vh;
+  scrollSubs.forEach(function (f) { try { f(OUTER); } catch (x) {} });
+});
+
+/* 내용 높이를 부모에게 알려, 안쪽에 또 스크롤바가 생기지 않게 합니다.
+   postMessage 는 file:// 로 열어도 막히지 않습니다. */
+(function () {
+  var KEY = MODKEY, last = 0;
+  function report() {
+    try {
+      /* body.scrollHeight 를 재면 안 됩니다. body 는 iframe 높이보다 작아질 수 없어서
+         부모가 iframe 을 키울 때마다 측정값도 같이 커지는 되먹임이 생깁니다.
+         내용이 담긴 .wrap 만 재면 iframe 높이와 무관한 값이 나옵니다. */
+      /* 진열장은 최상위 컨테이너 이름이 .room 입니다.
+         .wrap 만 찾으면 못 찾아 높이가 늘어나지 않고 화면이 잘립니다. */
+      var el = document.querySelector(".wrap, .room") || document.body.firstElementChild;
+      var h = el ? Math.ceil(el.offsetTop + el.offsetHeight + 24)
+                 : document.documentElement.scrollHeight;
+      if (Math.abs(h - last) < 8) return;
+      last = h;
+      parent.postMessage({ tag: "proto-height", k: KEY, h: h }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("load", report);
+  setInterval(report, 350);
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>개봉 달력</h1>
+
+  <div class="calpick" id="calPick">
+    <div class="calpick-dds">
+      <select id="calYear" aria-label="연도 선택"></select>
+      <select id="calMonth" aria-label="월 선택"></select>
+    </div>
+    <div class="cal-step">
+      <button type="button" class="cal-nav" id="calPrev" title="이전 달" aria-label="이전 달"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <button type="button" class="cal-nav" id="calNext" title="다음 달" aria-label="다음 달"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+      <button type="button" class="cal-today" id="calToday" hidden>이번 달</button>
+    </div>
+  </div>
+  <div class="years" id="years" hidden></div>
+  <div class="months" id="months" hidden></div>
+
+  <div class="head"><h2 id="title"></h2><span id="cnt"></span></div>
+  <div class="stage">
+    <ul class="grid" id="grid"></ul>
+    <button class="more" id="more" hidden>더 보기</button>
+  </div>
+
+  <p aria-live="polite" class="sr" id="live"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function say(m) { $("live").textContent = m; }
+
+  var IMG = "https://image.tmdb.org/t/p/w342";
+  var NOW = new Date();
+  var Y0 = 2002, Y1 = NOW.getFullYear();
+  var year = Y1, month = NOW.getMonth() + 1;
+  var page = 1, rows = [], total = 0, pages = 1;
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function lastDay(y, m) { return new Date(y, m, 0).getDate(); }
+
+  function owned(id) {
+    try { return !!APP.findByTmdb(id); } catch (e) { return false; }
+  }
+
+var frSyncers = {};
+function enhanceFramerSelect(sel){
+  if(!sel || sel.dataset.frDone) return;
+  sel.dataset.frDone = "1";
+  sel.classList.add("fr-native");
+  var wrap = document.createElement("div");
+  wrap.className = "fr-dd";
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "fr-dd-btn";
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML = '<span class="fr-dd-lbl"></span><svg class="fr-dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  var menu = document.createElement("div");
+  menu.className = "fr-dd-menu";
+  menu.setAttribute("role", "listbox");
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  wrap.appendChild(btn);
+  wrap.appendChild(menu);
+
+  function close(){ wrap.classList.remove("open"); btn.setAttribute("aria-expanded","false"); }
+  function render(){
+    var opts = [].slice.call(sel.options);
+    var cur = opts[sel.selectedIndex] || opts[0];
+    btn.querySelector(".fr-dd-lbl").textContent = cur ? cur.textContent : "";
+    menu.innerHTML = "";
+    opts.forEach(function(o, idx){
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "fr-dd-opt";
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", idx === sel.selectedIndex ? "true" : "false");
+      item.textContent = o.textContent;
+      item.onclick = function(){
+        sel.selectedIndex = idx;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        render();
+        close();
+      };
+      menu.appendChild(item);
+    });
+  }
+  btn.onclick = function(e){
+    e.stopPropagation();
+    var wasOpen = wrap.classList.contains("open");
+    document.querySelectorAll(".fr-dd.open").forEach(function(el){
+      el.classList.remove("open");
+      var b = el.querySelector(".fr-dd-btn"); if(b) b.setAttribute("aria-expanded","false");
+    });
+    if(!wasOpen){
+      wrap.classList.add("open");
+      btn.setAttribute("aria-expanded","true");
+      var selItem = menu.querySelector('[aria-selected="true"]');
+      if(selItem && selItem.scrollIntoView) try { selItem.scrollIntoView({ block:"nearest" }); } catch(err) {}
+    }
+  };
+  document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) close(); });
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape") close(); });
+  sel.addEventListener("change", render);
+  render();
+  if(sel.id) frSyncers[sel.id] = render;
+}
+
+  var pickerInit = false;
+  function initPickerOnce() {
+    if (pickerInit) return;
+    pickerInit = true;
+    var ys = [];
+    for (var y = Y1; y >= Y0; y--) ys.push('<option value="' + y + '">' + y + '년</option>');
+    $("calYear").innerHTML = ys.join("");
+    var ms = [];
+    for (var m = 1; m <= 12; m++) ms.push('<option value="' + m + '">' + m + '월</option>');
+    $("calMonth").innerHTML = ms.join("");
+
+    $("calYear").addEventListener("change", function () {
+      var ny = parseInt(this.value, 10);
+      if (ny && ny !== year) { year = ny; reset(); }
+    });
+    $("calMonth").addEventListener("change", function () {
+      var nm = parseInt(this.value, 10);
+      if (nm && nm !== month) { month = nm; reset(); }
+    });
+    $("calPrev").addEventListener("click", function () {
+      if (year === Y0 && month === 1) return;
+      month--;
+      if (month < 1) { month = 12; year--; }
+      reset();
+    });
+    $("calNext").addEventListener("click", function () {
+      if (year === Y1 && month === 12) return;
+      month++;
+      if (month > 12) { month = 1; year++; }
+      reset();
+    });
+    $("calToday").addEventListener("click", function () {
+      year = Y1;
+      month = NOW.getMonth() + 1;
+      reset();
+    });
+
+    enhanceFramerSelect($("calYear"));
+    enhanceFramerSelect($("calMonth"));
+  }
+
+  function renderPicker() {
+    initPickerOnce();
+    $("calYear").value = String(year);
+    $("calMonth").value = String(month);
+    if (frSyncers.calYear) frSyncers.calYear();
+    if (frSyncers.calMonth) frSyncers.calMonth();
+    $("calPrev").disabled = (year === Y0 && month === 1);
+    $("calNext").disabled = (year === Y1 && month === 12);
+    $("calToday").hidden = (year === Y1 && month === (NOW.getMonth() + 1));
+  }
+
+  function reset() {
+    page = 1; rows = [];
+    renderPicker();
+    $("title").textContent = year + "년 " + month + "월";
+    $("grid").innerHTML = '<li class="empty" style="grid-column:1/-1">불러오는 중…</li>';
+    load();
+  }
+
+  function load() {
+    var from = year + "-" + pad(month) + "-01";
+    var to = year + "-" + pad(month) + "-" + pad(lastDay(year, month));
+    $("more").disabled = true;
+
+    APP.releasedIn(from, to, page).then(function (r) {
+      total = r.total; pages = r.pages;
+      r.list.forEach(function (d) {
+        if (!d.poster_path) return;
+        if (rows.some(function (x) { return x.id === d.id; })) return;
+        rows.push({
+          id: d.id,
+          rank: rows.length,                 // 받아온 차례 = 인기 순위
+          ko: d.title || d.original_title,
+          date: String(d.release_date || ""),
+          poster: IMG + d.poster_path
+        });
+      });
+      render();
+      $("more").hidden = (page >= pages);
+      $("more").disabled = false;
+      $("more").textContent = "더 보기 (" + page + " / " + pages + ")";
+    }).catch(function (e) {
+      $("grid").innerHTML = '<li class="empty" style="grid-column:1/-1">' + e.message +
+        "<br>위쪽 <b>TMDB 연결</b>에서 키를 넣어주세요.</li>";
+      $("more").hidden = true;
+    });
+  }
+
+  function render() {
+    /* 인기순으로 받아오므로 그릴 때마다 개봉일 순으로 다시 세웁니다.
+       "더 보기"로 뒤 페이지를 받아도 제자리를 찾아갑니다.
+       같은 날이면 먼저 받은(인기 있는) 것이 앞에 옵니다. */
+    rows.sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date)) || a.rank - b.rank;
+    });
+
+    $("title").textContent = year + "년 " + month + "월";
+    $("cnt").textContent = total ? total + "편 중 " + rows.length + "편 표시" : "";
+
+    if (!rows.length) {
+      $("grid").innerHTML = '<li class="empty" style="grid-column:1/-1">이 달에 개봉한 작품이 없습니다.</li>';
+      return;
+    }
+
+    function escH(s) {
+      return String(s || "").replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+
+    $("grid").innerHTML = rows.map(function (r, i) {
+      var day = r.date.slice(8, 10);
+      var titleSafe = escH(r.ko);
+      return '<li class="it" data-i="' + i + '">' +
+        '<button type="button" class="cov" data-i="' + i + '" aria-label="' + titleSafe + '">' +
+        (day ? '<span class="d">' + parseInt(day, 10) + "일</span>" : "") +
+        (owned(r.id) ? '<span class="seen">✓</span>' : "") +
+        '<img src="' + escH(r.poster) + '" alt="' + titleSafe + '" decoding="async" referrerpolicy="no-referrer" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(\'/w342/\',\'/w500/\');}"></button>' +
+        '<button type="button" class="plus' + (owned(r.id) ? " on" : "") + '" data-add="' + r.id +
+          '" aria-label="' + (owned(r.id) ? "서재에서 빼기" : "서재에 담기") + '">' + (owned(r.id) ? "✓" : "+") + "</button>" +
+        '<span class="t" data-i="' + i + '">' + titleSafe + "</span></li>";
+    }).join("");
+  }
+
+  $("grid").addEventListener("click", function (e) {
+    /* 담기 버튼이 먼저입니다. 포스터 위에 있어 함께 눌리기 때문입니다. */
+    var ad = e.target.closest && e.target.closest("[data-add]");
+    if (ad) {
+      e.preventDefault(); e.stopPropagation();
+      var tid = parseInt(ad.getAttribute("data-add"), 10);
+
+      /* 이미 담긴 것이면 빼기로 동작합니다. */
+      if (ad.classList.contains("on")) {
+        var f = APP.findByTmdb(tid);
+        if (f) {
+          APP.removeFilm(f.id);
+          ad.textContent = "+"; ad.classList.remove("on");
+          ad.setAttribute("aria-label", "서재에 담기");
+          say(f.ko + " 을 서재에서 뺐습니다.");
+        }
+        return;
+      }
+
+      ad.textContent = "…";
+      APP.addByTmdbId(tid).then(function (f) {
+        ad.textContent = "✓"; ad.classList.add("on");
+        ad.setAttribute("aria-label", "서재에서 빼기");
+        say(f.ko + " 을 담았습니다.");
+      }).catch(function () { ad.textContent = "+"; });
+      return;
+    }
+    var b = e.target.closest && e.target.closest("[data-i]");
+    if (!b) return;
+    e.preventDefault();
+    var idx = parseInt(b.getAttribute("data-i"), 10);
+    if (!isNaN(idx) && rows[idx]) showInfo(rows[idx]);
+  });
+
+  function showInfo(r) {
+    if (!r) return;
+    var payload = {
+      kind: "tmdb",
+      id: null,
+      tmdbId: r.id || 0,
+      title: r.ko || "",
+      year: String(r.date || "").slice(0, 4),
+      poster: r.poster || "",
+      badge: r.date ? ("한국 개봉 " + r.date) : (year + "년 " + month + "월 개봉")
+    };
+    try {
+      if (typeof APP.openDetail === "function") {
+        APP.openDetail(payload);
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.parent && typeof window.parent.__openMovieDetail === "function") {
+        window.parent.__openMovieDetail(payload);
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-detail", item: payload }, "*");
+        return;
+      }
+    } catch (e) {}
+    if (r.id && typeof APP.openRecord === "function") APP.openRecord(r.id);
+  }
+
+  $("more").addEventListener("click", function () { page++; load(); });
+
+  try { APP.subscribe("calendar", function () { render(); }); } catch (e) {}
+
+  reset();
+
+
+
+})();
+</script>
+</body>
+</html>

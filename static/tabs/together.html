@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온라인 시네마</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --room:transparent;--panel:#151518;--panel2:#1b1b1f;--edge:rgba(255,255,255,.08);--edge-hi:rgba(255,255,255,.18);
+    --lamp:#F4F4F6;--lamp-deep:#8C8C96;--paper:#F1F1F4;--mut:#8D8D96;--dim:#63636C;--bad:#D9736B;
+    --dd-bg:#1D1D20;--dd-menu:#222226;--dd-hover:#151518;--dd-border:rgba(255,255,255,.08);
+    --sans:"Archivo","Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --room:transparent;--panel:#FFFFFF;--panel2:#F5F5F7;--edge:rgba(0,0,0,.09);--edge-hi:rgba(0,0,0,.22);
+    --lamp:#141416;--lamp-deep:#55555E;--paper:#141416;--mut:#64646E;--dim:#8A8A94;
+    --dd-bg:#FFFFFF;--dd-menu:#FFFFFF;--dd-hover:#F0F0F4;--dd-border:rgba(0,0,0,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--room);color:var(--paper);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:8px 22px 48px}
+
+  /* 상단 헤더 & 코드 입장 인라인 바 */
+  .oc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--edge);margin-bottom:22px}
+  .oc-title-wrap h1{font-size:26px;font-weight:700;letter-spacing:-.025em;margin:0 0 4px}
+  .oc-title-wrap .sub{margin:0;color:var(--mut);font-size:13px}
+  .oc-quick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .code-bar{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:4px 4px 4px 13px;transition:border-color .15s}
+  .code-bar:focus-within{border-color:var(--edge-hi)}
+  .code-bar input{width:176px;min-width:0;flex:1;height:32px;background:none;border:0;outline:none;color:var(--paper);font-family:var(--sans);font-size:13px}
+  .code-bar input::placeholder{color:var(--dim)}
+  .code-bar button{height:32px;padding:0 14px;border:0;border-radius:8px;background:var(--paper);color:#0b0b0d;font-family:var(--sans);font-size:12.5px;font-weight:700;white-space:nowrap;flex-shrink:0;cursor:pointer;transition:opacity .15s,transform .12s}
+  .code-bar button:hover{opacity:.88}
+  .code-bar button:active{transform:scale(.97)}
+  html[data-mode="light"] .code-bar button{background:#141416;color:#ffffff}
+  .icon-btn{height:40px;padding:0 13px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--mut);font-family:var(--sans);font-size:12.5px;font-weight:600;white-space:nowrap;flex-shrink:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,color .15s}
+  .icon-btn:hover{border-color:var(--edge-hi);color:var(--paper)}
+
+  /* 8개 상영관 아키텍처 쇼케이스 스트립 */
+  .hall-sec{margin-bottom:24px}
+  .sec-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sec-lbl{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+  .sec-hint{font-size:12px;color:var(--dim)}
+  .hall-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  @media (max-width:760px){.hall-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+  .hall-card{
+    position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;
+    padding:13px 14px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);
+    color:var(--paper);text-align:left;cursor:pointer;overflow:hidden;
+    transition:border-color .18s ease,transform .18s cubic-bezier(.22,1,.36,1),background .18s ease;
+  }
+  .hall-card::before{
+    content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--hc,#666);opacity:.65;transition:opacity .18s;
+  }
+  .hall-card:hover{border-color:var(--edge-hi);transform:translateY(-1px);background:var(--panel2)}
+  .hall-card[aria-pressed="true"]{border-color:var(--lamp);background:var(--panel2);box-shadow:0 0 0 1px var(--lamp) inset}
+  .hall-card[aria-pressed="true"]::before{opacity:1;height:3px}
+  .hall-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .hall-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em}
+  .hall-ratio{font-size:10.5px;font-weight:600;color:var(--mut);padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.06);white-space:nowrap}
+  html[data-mode="light"] .hall-ratio{background:rgba(0,0,0,.06)}
+  .hall-desc{font-size:11.5px;color:var(--mut);line-height:1.4}
+
+  /* 메인 2단 구성 */
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start}
+  @media (max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
+
+  /* 열린 방 / 상영 목록 */
+  .list-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .list-head b{font-size:14.5px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+  .cnt-pill{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--edge);color:var(--mut)}
+  .room{
+    display:flex;align-items:center;gap:14px;padding:13px 15px;margin-bottom:9px;
+    background:var(--panel);border:1px solid var(--edge);border-radius:12px;cursor:pointer;
+    transition:border-color .16s ease,background .16s ease,transform .16s ease;
+  }
+  .room:hover{border-color:var(--edge-hi);background:var(--panel2);transform:translateY(-1px)}
+  .room .th{
+    width:92px;height:52px;flex:none;border-radius:8px;background:#0c0c0e center/cover;
+    border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;
+    color:var(--mut);font-size:10.5px;font-weight:600;letter-spacing:.04em;
+  }
+  .room .info{flex:1;min-width:0}
+  .room b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  .room span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room .cnt{font-size:12px;font-weight:600;color:var(--paper);padding:4px 9px;border-radius:7px;background:rgba(255,255,255,.05);flex:none}
+  html[data-mode="light"] .room .cnt{background:rgba(0,0,0,.05)}
+  .live{display:inline-block;width:6px;height:6px;border-radius:50%;background:#e5484d;margin-right:6px;vertical-align:1px}
+  .room .del{flex:none;height:30px;padding:0 10px;background:none;border:1px solid var(--edge);border-radius:7px;color:var(--mut);cursor:pointer;font-size:11.5px}
+  .room .del:hover{border-color:var(--bad);color:var(--bad)}
+  .room .mine{font-style:normal;display:inline-block;font-size:10.5px;font-weight:600;color:var(--paper);border:1px solid var(--edge-hi);border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px}
+  .empty{
+    padding:44px 20px;text-align:center;color:var(--mut);
+    background:var(--panel);border:1px solid var(--edge);border-radius:12px;
+  }
+  .empty-t{font-size:14.5px;font-weight:600;color:var(--paper);margin-bottom:4px}
+  .empty-s{font-size:12.5px;color:var(--dim)}
+
+  /* 방 개설 패널 */
+  .box{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:20px}
+  .box-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .box-hd h2{font-size:15px;font-weight:700;margin:0;color:var(--paper);letter-spacing:-.01em}
+  .box-hd span{font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+  label.fld-lbl{display:block;font-size:11.5px;font-weight:600;color:var(--mut);margin:0 0 6px}
+  .fld-in{
+    width:100%;height:40px;padding:0 12px;background:var(--dd-bg);border:1px solid var(--dd-border);
+    border-radius:10px;color:var(--paper);font-family:var(--sans);font-size:13.5px;margin-bottom:12px;outline:none;
+    transition:border-color .15s;
+  }
+  .fld-in:focus{border-color:var(--edge-hi)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .go{
+    width:100%;height:42px;margin-top:4px;background:var(--lamp);border:0;color:#111113;
+    font-family:var(--sans);font-weight:700;border-radius:10px;cursor:pointer;font-size:13.5px;
+    transition:opacity .15s,transform .15s;
+  }
+  html[data-mode="light"] .go{color:#FFFFFF}
+  .go:hover{opacity:.92}
+  .go:disabled{opacity:.45;cursor:default}
+  .err{color:var(--bad);font-size:12px;min-height:1.2em;margin:8px 0 0}
+  .spec-line{margin-top:14px;padding-top:12px;border-top:1px solid var(--edge);font-size:11.5px;color:var(--dim);display:flex;flex-wrap:wrap;gap:6px 10px}
+
+  /* ── Framer 스타일 커스텀 드롭다운 ── */
+  select.fr-native{position:absolute !important;opacity:0 !important;pointer-events:none !important;width:0 !important;height:0 !important;margin:0 !important}
+  .fr-dd{position:relative;width:100%}
+  .fr-dd-btn{
+    width:100%;height:40px;padding:0 12px;background:var(--dd-bg);border:1px solid var(--dd-border);
+    border-radius:10px;color:var(--paper);font-family:var(--sans);font-size:13px;font-weight:500;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left;
+    transition:border-color .16s ease,background .16s ease;
+  }
+  .fr-dd-btn:hover,.fr-dd.open .fr-dd-btn{border-color:var(--edge-hi)}
+  .fr-dd-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .fr-dd-chev{width:14px;height:14px;flex:none;color:var(--mut);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+  .fr-dd.open .fr-dd-chev{transform:rotate(180deg);color:var(--paper)}
+  .fr-dd-menu{
+    position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;
+    background:var(--dd-menu);border:1px solid var(--dd-border);border-radius:12px;padding:5px;
+    box-shadow:0 14px 36px rgba(0,0,0,.46);
+    opacity:0;transform:translateY(-4px) scale(.98);pointer-events:none;
+    transition:opacity .16s ease,transform .18s cubic-bezier(.22,1,.36,1);
+    max-height:240px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;
+  }
+  html[data-mode="light"] .fr-dd-menu{box-shadow:0 12px 30px rgba(0,0,0,.12)}
+  .fr-dd.open .fr-dd-menu{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+  .fr-dd-opt{
+    width:100%;border:0;background:transparent;color:var(--paper);font-family:var(--sans);
+    font-size:13px;font-weight:500;text-align:left;padding:8px 11px;border-radius:8px;cursor:pointer;
+    display:block;transition:background .12s ease,color .12s ease;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .fr-dd-opt:hover,.fr-dd-opt[aria-selected="true"]{background:var(--dd-hover)}
+  .fr-dd-opt[aria-selected="true"]{font-weight:600}
+
+  @media (max-width:760px){
+    .wrap{padding:6px 8px 40px !important}
+    .oc-head{flex-direction:column;align-items:stretch;gap:12px}
+    .oc-quick{width:100%;flex-wrap:nowrap;gap:8px}
+    .code-bar{flex:1;min-width:0;height:42px;padding:4px 4px 4px 12px}
+    .code-bar input{width:100%;min-width:0;font-size:14px}
+    .code-bar button{height:34px;padding:0 14px;font-size:13px}
+    .icon-btn{height:42px;padding:0 12px;font-size:12.5px}
+    .hall-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .row2{grid-template-columns:1fr;gap:10px}
+    .fld-in,.fr-dd-btn{height:42px;font-size:15px}
+    .go{height:44px;font-size:14.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="oc-head">
+    <div class="oc-title-wrap">
+      <h1>온라인 시네마</h1>
+      <p class="sub">3D 상영관과 재즈 라운지에서 지인과 실시간으로 같은 장면을 함께 감상합니다.</p>
+    </div>
+    <div class="oc-quick">
+      <div class="code-bar">
+        <input id="code" placeholder="방 코드 또는 초대 링크" autocomplete="off" aria-label="방 코드 또는 초대 링크">
+        <button type="button" id="join">입장</button>
+      </div>
+      <button type="button" class="icon-btn" id="refresh" title="목록 새로고침">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        새로고침
+      </button>
+    </div>
+  </div>
+
+  <section class="hall-sec" aria-label="상영관 선택">
+    <div class="sec-bar">
+      <span class="sec-lbl">상영관 아키텍처 · 9 HALLS</span>
+      <span class="sec-hint">선택한 상영관이 개설 설정에 즉시 반영됩니다</span>
+    </div>
+    <div class="hall-grid" id="hallGrid"></div>
+  </section>
+
+  <div class="cols">
+    <div>
+      <div class="list-head">
+        <b>현재 상영 · 예약 상영회 <span class="cnt-pill" id="cnt">0개</span></b>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div>
+      <div class="box">
+        <div class="box-hd">
+          <h2>새 상영관 개설</h2>
+          <span>288 SEATS</span>
+        </div>
+        <label class="fld-lbl" for="title">상영관 이름</label>
+        <input class="fld-in" id="title" maxlength="40" placeholder="오늘의 상영회" value="">
+        <div class="row2">
+          <div>
+            <label class="fld-lbl" for="vis">공개 범위</label>
+            <select id="vis">
+              <option value="1">공개 (목록 표시)</option>
+              <option value="0">비공개 (초대 링크)</option>
+            </select>
+          </div>
+          <div>
+            <label class="fld-lbl" for="ctl">조작 권한</label>
+            <select id="ctl">
+              <option value="all">모두 가능</option>
+              <option value="host">방장만</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div>
+            <label class="fld-lbl" for="theme">상영관</label>
+            <select id="theme">
+              <option value="classic">클래식 (와인)</option>
+              <option value="imax">IMAX GT (1.43:1)</option>
+              <option value="sphere">스피어 (돔 채움)</option>
+              <option value="chanel">샤넬 시네마</option>
+              <option value="opera">바빌론 오페라 (그랜드 볼룸)</option>
+              <option value="noir">누아르 (모노크롬)</option>
+              <option value="midnight">미드나잇 (딥 블루)</option>
+              <option value="emerald">에메랄드 (벨벳 그린)</option>
+              <option value="ivory">아트하우스 (오크 우드)</option>
+            </select>
+          </div>
+          <div>
+            <label class="fld-lbl" for="max">최대 인원</label>
+            <select id="max">
+              <option value="10">10명</option>
+              <option value="30" selected>30명</option>
+              <option value="60">60명</option>
+              <option value="100">100명</option>
+            </select>
+          </div>
+        </div>
+        <button class="go" id="make">상영관 만들고 입장</button>
+        <p class="err" id="err"></p>
+        <div class="spec-line">
+          <span>YouTube</span><span>·</span><span>MP4 · MKV P2P</span><span>·</span><span>SRT · ASS</span><span>·</span><span>10ch HRTF</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+var MODKEY = "together";
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var HALLS=[
+  {id:"classic", name:"클래식", ratio:"16:9", desc:"버건디 벨벳 · 벽등 스탠다드관", color:"#8C2D3B"},
+  {id:"imax",    name:"IMAX GT", ratio:"1.43:1", desc:"대형 수직 프레임 · 가파른 단차", color:"#2E6DB4"},
+  {id:"sphere",  name:"스피어", ratio:"180°", desc:"전면 곡면 돔 스크린", color:"#6E7C99"},
+  {id:"chanel",  name:"샤넬 시네마", ratio:"16:9", desc:"VIP 리클라이너 30석 · 별빛 천장", color:"#A42838"},
+  {id:"opera",   name:"바빌론 오페라", ratio:"16:9", desc:"황금 오페라 극장 · 체커 로켓 · 풍선 볼룸", color:"#C99438"},
+  {id:"noir",    name:"누아르", ratio:"16:9", desc:"무채색 콘크리트 · 고대비 암전", color:"#686C75"},
+  {id:"midnight",name:"미드나잇", ratio:"16:9", desc:"딥 네이비 음향 패널", color:"#284578"},
+  {id:"emerald", name:"에메랄드", ratio:"16:9", desc:"딥 그린 벨벳 · 브라스 몰딩", color:"#24634C"},
+  {id:"ivory",   name:"아트하우스", ratio:"16:9", desc:"오크 우드 · 독립극장 무드", color:"#9E7B52"}
+];
+var NAMES={}; HALLS.forEach(function(h){NAMES[h.id]=h.name});
+
+var frSyncers = {};
+function enhanceFramerSelect(sel){
+  if(!sel || sel.dataset.frDone) return;
+  sel.dataset.frDone = "1";
+  sel.classList.add("fr-native");
+  var wrap = document.createElement("div");
+  wrap.className = "fr-dd";
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "fr-dd-btn";
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML = '<span class="fr-dd-lbl"></span><svg class="fr-dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  var menu = document.createElement("div");
+  menu.className = "fr-dd-menu";
+  menu.setAttribute("role", "listbox");
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  wrap.appendChild(btn);
+  wrap.appendChild(menu);
+
+  function close(){ wrap.classList.remove("open"); btn.setAttribute("aria-expanded","false"); }
+  function render(){
+    var opts = [].slice.call(sel.options);
+    var cur = opts[sel.selectedIndex] || opts[0];
+    btn.querySelector(".fr-dd-lbl").textContent = cur ? cur.textContent : "";
+    menu.innerHTML = "";
+    opts.forEach(function(o, idx){
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "fr-dd-opt";
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", idx === sel.selectedIndex ? "true" : "false");
+      item.textContent = o.textContent;
+      item.onclick = function(){
+        sel.selectedIndex = idx;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        render();
+        close();
+      };
+      menu.appendChild(item);
+    });
+  }
+  btn.onclick = function(e){
+    e.stopPropagation();
+    var wasOpen = wrap.classList.contains("open");
+    document.querySelectorAll(".fr-dd.open").forEach(function(el){
+      el.classList.remove("open");
+      var b = el.querySelector(".fr-dd-btn"); if(b) b.setAttribute("aria-expanded","false");
+    });
+    if(!wasOpen){ wrap.classList.add("open"); btn.setAttribute("aria-expanded","true"); }
+  };
+  document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) close(); });
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape") close(); });
+  sel.addEventListener("change", render);
+  render();
+  if(sel.id) frSyncers[sel.id] = render;
+}
+["vis","ctl","theme","max"].forEach(function(id){ enhanceFramerSelect($(id)); });
+
+function paintHalls(){
+  var cur = $("theme").value || "classic";
+  $("hallGrid").innerHTML = HALLS.map(function(h){
+    return '<button type="button" class="hall-card" data-hall="'+h.id+'" style="--hc:'+h.color+'" aria-pressed="'+(h.id===cur)+'">'+
+      '<div class="hall-top"><span class="hall-name">'+esc(h.name)+'</span><span class="hall-ratio">'+esc(h.ratio)+'</span></div>'+
+      '<div class="hall-desc">'+esc(h.desc)+'</div>'+
+    '</button>';
+  }).join("");
+  [].forEach.call(document.querySelectorAll(".hall-card"), function(b){
+    b.onclick = function(){
+      $("theme").value = b.dataset.hall;
+      if(frSyncers.theme) frSyncers.theme();
+      paintHalls();
+    };
+  });
+}
+$("theme").addEventListener("change", paintHalls);
+paintHalls();
+
+function hostKey(c){try{return localStorage.getItem("wr_host_"+c)||""}catch(e){return ""}}
+function myCodes(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("wr_host_")===0)out.push(k.slice(8))}}catch(e){}return out}
+function forget(c){try{localStorage.removeItem("wr_host_"+c)}catch(e){}}
+function fmtSched(ts){
+  try{var d=new Date(ts*1000),n=new Date(),hh=String(d.getHours()).padStart(2,"0"),mm=String(d.getMinutes()).padStart(2,"0");
+    if(d.toDateString()===n.toDateString())return "오늘 "+hh+":"+mm;
+    return (d.getMonth()+1)+"/"+d.getDate()+" "+hh+":"+mm;}catch(e){return ""}
+}
+function roomRow(r){
+  var th=r.vid?'style="background-image:url(https://i.ytimg.com/vi/'+esc(r.vid)+'/mqdefault.jpg)"':'';
+  var mine=!!hostKey(r.code);
+  var sc=r.schedule, wait=sc&&!sc.started&&sc.start_at>(Date.now()/1000);
+  var badge=wait?'<i class="mine" style="border-color:#c8a458;color:#f0ca75">예약 '+esc(fmtSched(sc.start_at))+'</i>':(mine?'<i class="mine">내 방</i>':'');
+  var sub=wait?('라운지 대기 중'+(sc.has_lp?' · LP 음악':'')):((r.live?'<i class="live"></i>':'')+(r.playing?esc(r.playing):'상영 대기 중'));
+  return '<div class="room" data-c="'+esc(r.code)+'"><div class="th" '+th+'>'+(r.vid?'':(wait?'예약':'HALL'))+'</div><div class="info"><b>'+badge+esc(r.title)+'</b><span>'+
+    sub+' · '+esc(NAMES[r.theme]||'')+(r.public?'':' · 비공개')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div>'+
+    (mine?'<button class="del" type="button" data-del="'+esc(r.code)+'" title="방 삭제">삭제</button>':'')+'</div>';
+}
+function load(){
+  var mineReq=myCodes().map(function(c){
+    return fetch("/api/watch/"+c).then(function(r){ if(r.status===404){forget(c);return null} return r.ok?r.json():null }).catch(function(){return null});
+  });
+  Promise.all([fetch("/api/watch/rooms").then(function(r){return r.json()})].concat(mineReq)).then(function(all){
+    var rs=(all[0].rooms||[]).slice(), seen={};
+    rs.forEach(function(r){seen[r.code]=1});
+    all.slice(1).forEach(function(r){ if(r&&r.ok&&!seen[r.code]){seen[r.code]=1;rs.unshift(r)} });
+    rs.sort(function(a,b){return (hostKey(b.code)?1:0)-(hostKey(a.code)?1:0)});
+    $("cnt").textContent=rs.length+"개";
+    if(!rs.length){
+      $("list").innerHTML='<div class="empty"><div class="empty-t">현재 열려 있는 공개 상영이 없습니다</div><div class="empty-s">위에서 상영관을 고른 뒤 오른쪽에서 바로 개설하거나 초대 코드로 입장하세요.</div></div>';
+      return;
+    }
+    $("list").innerHTML=rs.map(roomRow).join("");
+    [].forEach.call(document.querySelectorAll(".room"),function(el){el.onclick=function(){go(el.dataset.c)}});
+    [].forEach.call(document.querySelectorAll(".room .del"),function(b){b.onclick=function(e){e.stopPropagation();del(b.dataset.del,b)}});
+  }).catch(function(){
+    $("list").innerHTML='<div class="empty"><div class="empty-t">상영관 목록을 불러오지 못했습니다</div><div class="empty-s">서버가 준비 중일 수 있습니다. 잠시 후 다시 시도해 주세요.</div></div>';
+  });
+}
+function del(c,btn){
+  if(!confirm("이 상영관을 삭제할까요?\n접속 중인 인원도 모두 퇴장됩니다."))return;
+  btn.disabled=true;
+  fetch("/api/watch/"+c+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host_key:hostKey(c)})})
+  .then(function(r){return r.json()}).then(function(j){
+    if(!j.ok){alert(j.error||"삭제하지 못했습니다");btn.disabled=false;return}
+    forget(c); load();
+  }).catch(function(){alert("서버에 연결하지 못했습니다");btn.disabled=false});
+}
+function go(c){ try{ window.top.location.href="/watch/"+c; }catch(e){ location.href="/watch/"+c; } }
+$("make").onclick=function(){
+  $("make").disabled=true; $("err").textContent="";
+  fetch("/api/watch/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    title:$("title").value,public:$("vis").value==="1",control:$("ctl").value,theme:$("theme").value,max:+$("max").value})})
+  .then(function(r){return r.json()}).then(function(j){
+    if(!j.ok){$("err").textContent=j.error||"상영관을 만들지 못했습니다";$("make").disabled=false;return}
+    try{localStorage.setItem("wr_host_"+j.code,j.host_key)}catch(e){}
+    go(j.code);
+  }).catch(function(){$("err").textContent="서버에 연결하지 못했습니다";$("make").disabled=false});
+};
+$("join").onclick=function(){
+  var v=$("code").value.trim(); var m=v.match(/watch\/([a-z0-9]{4,12})/i)||v.match(/^([a-z0-9]{4,12})$/i);
+  if(m) go(m[1].toLowerCase()); else $("err").textContent="방 코드를 확인해 주세요";
+};
+$("code").addEventListener("keydown",function(e){if(e.key==="Enter")$("join").click()});
+$("refresh").onclick=load;
+load(); setInterval(load,8000);
+
+window.addEventListener("message",function(e){var d=e.data;if(d&&d.tag==="proto-mode")document.documentElement.setAttribute("data-mode",d.mode||"dark")});
+(function(){var last=0;function report(){try{var el=document.querySelector(".wrap");var h=Math.ceil(el.offsetTop+el.offsetHeight+28);if(Math.abs(h-last)<8)return;last=h;parent.postMessage({tag:"proto-height",k:MODKEY,h:h},"*")}catch(e){}}
+window.addEventListener("load",report);setInterval(report,350)})();
+</script>
+</body>
+</html>

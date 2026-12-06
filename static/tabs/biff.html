@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부산국제영화제 — 프로토타입</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --room:#101010; --panel:#171717; --edge:#2D2D2D;
+    --lamp:#F2F2F2; --lamp-deep:#8C8C8C;
+    --paper:#F5F5F5; --mut:#8A8A8A; --dim:#696969;
+    --serif:"Noto Sans KR",system-ui,sans-serif; --sans:"Noto Sans KR",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:transparent;color:var(--paper);
+    font-family:var(--sans);font-size:14px;line-height:1.7}
+  .wrap{max-width:1180px;margin:0 auto;padding:4px 22px 40px}
+  h1{font-family:var(--serif);font-size:26px;font-weight:700;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 18px}
+
+  button{font-family:var(--sans);cursor:pointer}
+  .chipbtn{font-size:12.5px;color:#CCCCCC;background:#1E1E1E;border:1px solid var(--edge);
+    border-radius:999px;padding:5px 13px;transition:background .15s,color .15s}
+  .chipbtn:hover{background:#2A2A2A;color:var(--paper)}
+  .chipbtn[aria-pressed="true"]{background:var(--lamp);border-color:var(--lamp);
+    color:#111111;font-weight:500}
+  .chipbtn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+  .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+  .findrow{display:flex;gap:7px;margin:0 0 14px;flex-wrap:wrap}
+  .findrow input{flex:1;min-width:200px;background:#0E0E0E;color:var(--paper);
+    border:1px solid var(--edge);border-radius:3px;padding:8px 12px;
+    font-family:var(--sans);font-size:13px}
+  .findrow input:focus{outline:none;border-color:var(--lamp-deep)}
+  .count{margin-left:auto;font-size:12px;color:var(--dim)}
+
+  .sect{margin:0 0 22px}
+  .sect h2{font-family:var(--serif);font-size:17px;font-weight:700;margin:0 0 2px;
+    color:var(--lamp)}
+  .sect .n{font-size:11.5px;color:var(--dim);margin:0 0 9px}
+
+  .row{display:flex;align-items:center;gap:10px;padding:7px 0;
+    border-bottom:1px solid #292929;font-size:12.5px}
+  .row:last-child{border-bottom:0}
+  .row .m{flex:1;min-width:0}
+  .row{flex-wrap:wrap}
+  .row .m b{display:inline-block;font-weight:500;font-size:13.5px;color:var(--paper);
+    cursor:pointer;position:relative}
+  .row .m b:hover{color:var(--lamp);text-decoration:underline}
+  .info{flex:1 1 100%;margin:8px 0 4px;padding:13px;border-radius:6px;
+    background:var(--panel);border:1px solid var(--edge);display:flex;gap:14px;flex-wrap:wrap}
+  .info img.p{width:104px;border-radius:3px;flex:none;display:block}
+  .info .txt{flex:1;min-width:220px}
+  .info h3{font-family:var(--serif);font-size:16px;margin:0 0 2px;font-weight:700}
+  .info .meta{font-size:11.5px;color:var(--dim);margin:0 0 8px}
+  .info .ov{font-size:11.5px;color:#B8B8B8;line-height:1.65;margin:0 0 9px}
+  .info table{border-collapse:collapse;font-size:11.5px;margin:0 0 8px}
+  .info th{text-align:left;color:var(--dim);font-weight:400;padding:1px 12px 1px 0;width:44px}
+  .info td{padding:1px 0;color:var(--paper)}
+  .info .sts{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px}
+  .info .sts i{width:106px;height:60px;border-radius:3px;background-size:cover;
+    background-position:center;display:block;cursor:zoom-in}
+  .info .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .info .acts a,.info .acts button{font-family:var(--sans);font-size:11.5px;
+    border-radius:999px;padding:5px 13px;border:1px solid var(--edge);
+    background:#1E1E1E;color:#CCCCCC;text-decoration:none;cursor:pointer}
+  .info .acts a:hover,.info .acts button:hover{background:var(--lamp);
+    border-color:var(--lamp);color:#111111}
+  .info .load{font-size:12px;color:var(--dim)}
+  .info .warn{font-size:11.5px;line-height:1.7;margin:0 0 9px;padding:8px 11px;
+    border-radius:0 5px 5px 0;background:#212121;border-left:2px solid #A8564E;color:#D4A8A2}
+  .info .warn b{color:#E8E8E8;font-weight:500}
+  .altrow{margin:0 0 5px}
+  .altrow button{font-family:var(--sans);font-size:12px;cursor:pointer;text-align:left;
+    border-radius:4px;padding:6px 11px;border:1px solid var(--edge);
+    background:#1E1E1E;color:#CCCCCC;width:100%}
+  .altrow button:hover{background:var(--lamp);border-color:var(--lamp);color:#111111}
+  .tip{position:absolute;left:0;bottom:100%;margin-bottom:6px;z-index:20;
+    background:#222222;border:1px solid var(--edge);border-radius:5px;
+    padding:9px 12px;min-width:230px;max-width:340px;
+    box-shadow:0 10px 26px rgba(0,0,0,.55);
+    font-weight:400;font-size:11.5px;line-height:1.75;color:#C4C4C4;white-space:normal}
+  .tip i{display:block;font-style:normal;color:var(--dim);font-size:10.5px}
+  .tip b{display:block;font-size:12.5px;color:var(--paper);margin-bottom:3px}
+  .row .m span{display:block;color:var(--dim);font-size:11px;margin-top:1px}
+  .row .add{flex:none;font-size:11.5px;border-radius:999px;padding:5px 13px;
+    border:1px solid var(--edge);background:#1E1E1E;color:#CCCCCC}
+  .row .add:hover{background:var(--lamp);border-color:var(--lamp);color:#111111}
+  .row .add.on{background:var(--lamp);border-color:var(--lamp);color:#111111;font-weight:700}
+  .row .add.on:hover{background:#A8564E;border-color:#A8564E;color:#fff}
+  .info .acts .drop{border-color:#6E3A36;background:#3A211E;color:#DFA9A2}
+  .info .acts .drop:hover{background:#A8564E;border-color:#A8564E;color:#fff}
+  .row .add[disabled]{opacity:.5;cursor:default}
+
+  .note{font-size:11.5px;color:var(--dim);line-height:1.7;margin:16px 0 0;
+    padding-top:12px;border-top:1px solid #292929}
+  .note b{color:#A3A3A3;font-weight:500}
+  .empty{font-size:13px;color:var(--dim);padding:28px 0;text-align:center}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* ── 좁은 화면 가독성 ──
+     PC 기준으로 잡은 10~11px 은 폰에서 읽기 힘듭니다.
+     본문은 12px 이상, 누르는 것은 최소 40px 높이로 올립니다. */
+  @media (max-width: 760px) {
+    body { font-size: 15px; }
+    button, input, textarea, select { font-size: 13px; }
+    button { min-height: 38px; }
+    .chipbtn, .tinyb { min-height: 34px; padding-left: 13px; padding-right: 13px; }
+    h1 { font-size: 21px; }
+    h2 { font-size: 16px; }
+    h3 { font-size: 14px; }
+    .sub, .thin, .tnote, .note, .meta, .hint { font-size: 12.5px; line-height: 1.75; }
+    .row, .orow, .mrow, .dv, .wr, .qr { font-size: 13px; }
+  }
+  /* ── 오른쪽 정보 칸 ── */
+  .stage{display:block}
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:18px 14px;
+    list-style:none;padding:0;margin:0;width:100%}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px} }
+  @media (max-width:600px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px} }
+
+  .it{position:relative;min-width:0;display:flex;flex-direction:column;cursor:pointer}
+  .it .covwrap{position:relative;width:100%;flex:none}
+  .it .cov{position:relative;width:100%;height:0;min-height:0 !important;padding:150% 0 0 0;border-radius:6px;
+    overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
+    box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
+  .it .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .it .cov:hover{outline:2px solid var(--lamp);outline-offset:1px}
+  .it .cov.wait{background:repeating-linear-gradient(135deg,#1C1C1C 0 8px,#242424 8px 16px)}
+  .it .ph{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:10px 8px;text-align:left;background:linear-gradient(160deg,#232327,#121215);color:#EBEBEF}
+  .it .ph b{font-size:12px;line-height:1.32;word-break:keep-all;display:-webkit-box;
+    -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:700}
+  .it .ph small{font-size:10px;opacity:.68;margin-top:3px;display:block;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .it .secbg{position:absolute;left:5px;top:5px;z-index:2;font-size:9.5px;font-weight:700;
+    padding:2px 7px;border-radius:999px;background:rgba(12,10,8,.88);color:#FFFFFF;
+    max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    box-shadow:0 2px 6px rgba(0,0,0,.5)}
+  .it .plus{position:absolute;right:6px;bottom:6px;z-index:3;
+    width:28px;height:28px;min-height:28px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(18,16,12,.85);color:var(--paper);font-size:15px;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .12s,background .12s}
+  .it:hover .plus,.it .plus.on{opacity:1}
+  .it .plus:hover{background:var(--lamp);color:#111111}
+  .it .plus.on{background:var(--lamp);color:#111111}
+  .it .plus.on:hover{background:#A8564E;color:#fff}
+  @media (hover:none){ .it .plus{opacity:.92} }
+  .it .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    font-size:12px;font-weight:600;line-height:1.36;margin:6px 2px 0;color:var(--paper);word-break:keep-all}
+  .it .d{display:block;font-size:10.5px;color:var(--dim);margin:2px 2px 0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .loadnote{font-size:12px;color:var(--dim);margin-left:8px}
+
+  html[data-mode="light"] .it .cov{background:#E8E8EC}
+  html[data-mode="light"] .it .cov.wait{background:repeating-linear-gradient(135deg,#EAEAEF 0 8px,#DFDFE6 8px 16px)}
+  html[data-mode="light"] .it .ph{background:linear-gradient(160deg,#EBEBF0,#DADAE2);color:#1C1C20}
+  html[data-mode="light"] .it .t{color:#141416}
+  html[data-mode="light"] .it .d{color:#6B6B74}
+  html[data-mode="light"] .it .plus:not(.on){background:rgba(255,255,255,.92);color:#222;border:1px solid #DADADA}
+  html[data-mode="light"] .it .plus.on{background:#161616;color:#F5F5F5}
+  .stage > .side{transition:transform .12s linear}
+  .side .info{margin:0;flex-direction:column}
+  .side .info img.p{width:100%;max-width:150px}
+  .side .info .sts i{width:100%;height:64px}
+  .side .empty{padding:40px 14px;text-align:center;font-size:12.5px;color:var(--dim);
+    border:1px dashed var(--edge);border-radius:6px;line-height:1.8}
+  @media (max-width:900px){
+    .stage{grid-template-columns:minmax(0,1fr)}
+    .stage > .side{transform:none !important}
+  }
+
+  /* 바깥 껍데기의 크림색 지면 위, 검은 카드 안쪽에 놓이는 화면들입니다.
+     따뜻한 갈색을 중성 검정으로 옮겨 카드와 이어지게 합니다. */
+  :root{
+    --room:#101010; --panel:#171717; --panel2:#1E1E1E; --edge:#2D2D2D;
+    --paper:#F5F5F5; --mut:#8A8A8A; --dim:#696969;
+    --lamp:#F2F2F2; --lamp-deep:#8C8C8C;
+    --sleeve:#F5F5F5; --sleeve-2:#E5E5E5; --ink:#121212; --ink-soft:#636363;
+    --rule:#CCCCCC;
+  }
+  body{background:transparent}
+
+  /* ── 라이트 모드 ──
+     화면마다 흩어진 색을 하나하나 고치는 대신, 변수 값을 뒤집습니다.
+     변수로 안 쓰인 어두운 색만 아래에서 따로 덧칠합니다. */
+  html[data-mode="light"]{
+    --room:transparent; --panel:#FFFFFF; --panel2:#EFEFEF; --edge:#DADADA;
+    --paper:#161616; --mut:#6B6B6B; --dim:#8B8B8B;
+    --lamp:#141414; --lamp-deep:#2E2E2E;
+    --sleeve:#FFFFFF; --sleeve-2:#EFEFEF; --ink:#161616; --ink-soft:#6B6B6B;
+    --rule:#DADADA;
+  }
+  html[data-mode="light"] input,
+  html[data-mode="light"] textarea{background:#FFFFFF;color:#161616;border-color:#DADADA}
+  html[data-mode="light"] input::placeholder,
+  html[data-mode="light"] textarea::placeholder{color:#969696}
+  html[data-mode="light"] button{background:#EFEFEF;border-color:#DADADA;color:#373737}
+  html[data-mode="light"] button:hover{background:#E5E5E5;color:#161616}
+  html[data-mode="light"] button[aria-pressed="true"],
+  html[data-mode="light"] .primary,
+  html[data-mode="light"] .go{background:#161616;border-color:#161616;color:#F5F5F5}
+  html[data-mode="light"] .board,
+  html[data-mode="light"] .stagebox{background:#FFFFFF;border-color:#DADADA}
+  html[data-mode="light"] .hr{border-top-color:#E5E5E5}
+  html[data-mode="light"] .lane{border-left-color:#E5E5E5}
+  html[data-mode="light"] .s-free{background:#EBEBEB;color:#474747}
+  html[data-mode="light"] .s-dim{background:#EFEFEF;color:#969696}
+  html[data-mode="light"] .cb{background:#EBEBEB;color:#373737}
+  html[data-mode="light"] .cnote{color:#8B8B8B}
+  html[data-mode="light"] .emptybox{border-color:#DADADA}
+  html[data-mode="light"] .emptybox>b:first-child{color:#161616}
+  html[data-mode="light"] .zoomwrap{background:rgba(242,242,242,.95)}
+  html[data-mode="light"] .zoomclose{color:#6B6B6B}
+
+  .zoomwrap{position:absolute;z-index:9999;background:rgba(10,10,10,.94);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    gap:14px;padding:26px;cursor:zoom-out}
+  .zoomwrap img{max-width:100%;max-height:82vh;border-radius:3px;
+    box-shadow:0 24px 60px rgba(0,0,0,.7)}
+  .zoomclose{font-size:12px;color:#949494}
+  .ytout{position:absolute;right:8px;bottom:7px;z-index:3;font-size:10.5px;
+    color:#F2F2F2;background:rgba(0,0,0,.62);padding:3px 9px;border-radius:3px;
+    text-decoration:none}
+  .ytout:hover{background:rgba(0,0,0,.85)}
+  .tw{cursor:pointer}
+  .crit{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:9px 0 0;min-height:22px}
+  .cb{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;
+    padding:2px 9px 2px 3px;border-radius:999px;background:#222222;color:#C4C4C4}
+  .cb b{display:inline-flex;align-items:center;justify-content:center;
+    min-width:26px;height:18px;border-radius:999px;font-size:11px;font-weight:700;color:#121212}
+  .cb.g b{background:#6FB84A} .cb.y b{background:#E0C452} .cb.r b{background:#D4604E}
+  .cb.fresh b{background:#E0472F;color:#FFF} .cb.rotten b{background:#4E9A4E;color:#FFF}
+  .cnote{font-size:10.5px;color:#696969}
+  .emptybox{padding:44px 22px;text-align:center;color:#949494;font-size:13.5px;
+    line-height:1.9;border:1px dashed #2E2E2E;border-radius:4px;margin-top:6px}
+  .emptybox>b:first-child{display:block;font-family:"Noto Sans KR",serif;font-size:17px;
+    color:#F2F2F2;font-weight:700;margin-bottom:6px}
+  .whyout{position:absolute;left:9px;top:8px;z-index:3;font-size:10px;color:#CCCCCC;
+    background:rgba(0,0,0,.55);padding:2px 8px;border-radius:3px;max-width:78%}
+
+  /* ── 라이트 모드 덧칠 ──
+     변수를 안 쓰고 색을 직접 적어둔 곳이 화면마다 남아 있습니다.
+     밝은 배경 위에 밝은 글씨가 되는 자리를 여기서 한 번에 뒤집습니다. */
+  html[data-mode="light"] .info,
+  html[data-mode="light"] .tinfo,
+  html[data-mode="light"] .rev,
+  html[data-mode="light"] .mrow,
+  html[data-mode="light"] .hit,
+  html[data-mode="light"] .chip,
+  html[data-mode="light"] .altrow button,
+  html[data-mode="light"] .loadwrap,
+  html[data-mode="light"] .empty,
+  html[data-mode="light"] .side .empty,
+  html[data-mode="light"] #pbox,
+  html[data-mode="light"] .tinfo .txt { color: #161616; }
+
+  html[data-mode="light"] .info,
+  html[data-mode="light"] .tinfo,
+  html[data-mode="light"] #pbox { background: #FFFFFF; border-color: #DADADA; }
+
+  html[data-mode="light"] .info h3,
+  html[data-mode="light"] .tinfo h3,
+  html[data-mode="light"] .info td,
+  html[data-mode="light"] .rev b,
+  html[data-mode="light"] .sechead b,
+  html[data-mode="light"] .it .t,
+  html[data-mode="light"] .mrow .mm b,
+  html[data-mode="light"] .hit b,
+  html[data-mode="light"] .welcome > b { color: #111111; }
+
+  html[data-mode="light"] .info .ov,
+  html[data-mode="light"] .tinfo .ov,
+  html[data-mode="light"] .rev p,
+  html[data-mode="light"] .welcome > span { color: #484848; }
+
+  html[data-mode="light"] .info .meta,
+  html[data-mode="light"] .tinfo .meta,
+  html[data-mode="light"] .info th,
+  html[data-mode="light"] .info .load,
+  html[data-mode="light"] .tinfo .load,
+  html[data-mode="light"] .it .d,
+  html[data-mode="light"] .sechead span,
+  html[data-mode="light"] .mrow .mv,
+  html[data-mode="light"] .mgap,
+  html[data-mode="light"] .hit .hy,
+  html[data-mode="light"] .pnote,
+  html[data-mode="light"] .hnone,
+  html[data-mode="light"] .empty,
+  html[data-mode="light"] .loadwrap { color: #6B6B6B; }
+
+  /* 어두운 알약·상자들 */
+  html[data-mode="light"] .chipbtn,
+  html[data-mode="light"] .tinyb,
+  html[data-mode="light"] .hit,
+  html[data-mode="light"] .altrow button,
+  html[data-mode="light"] .info .acts a,
+  html[data-mode="light"] .info .acts button,
+  html[data-mode="light"] .tinfo a,
+  html[data-mode="light"] .more,
+  html[data-mode="light"] .mrow {
+    background: #EFEFEF; border-color: #DADADA; color: #373737;
+  }
+  html[data-mode="light"] .chipbtn:hover,
+  html[data-mode="light"] .tinyb:hover,
+  html[data-mode="light"] .more:hover,
+  html[data-mode="light"] .mrow:hover { background: #E5E5E5; color: #111111; }
+
+  /* 고른 것 — 어두운 바탕에 밝은 글씨로 대비를 줍니다. */
+  html[data-mode="light"] .chipbtn[aria-pressed="true"],
+  html[data-mode="light"] .mrow.on,
+  html[data-mode="light"] .it .plus.on,
+  html[data-mode="light"] .row .add.on {
+    background: #161616; border-color: #161616; color: #F5F5F5;
+  }
+  html[data-mode="light"] .mrow.on .mt,
+  html[data-mode="light"] .mrow.on .mm b { color: #F5F5F5; }
+  html[data-mode="light"] .mrow.on .mv { color: #B5B5B5; }
+  html[data-mode="light"] .mrow .mt { color: #141414; }
+
+  /* 빈 자리·불러오는 중 */
+  html[data-mode="light"] .it .cov,
+  html[data-mode="light"] .it .cov.wait { background: #E5E5E5; }
+  html[data-mode="light"] .it .ph { color: #8B8B8B; }
+  html[data-mode="light"] .it .plus { background: rgba(255,255,255,.9); color: #373737;
+    border: 1px solid #DADADA; }
+
+  /* 위쪽 알림 */
+  html[data-mode="light"] .toast { background: #FFFFFF; color: #161616; border-color: #DADADA; }
+  html[data-mode="light"] .toast span { color: #6B6B6B; }
+  html[data-mode="light"] .toast .tbar { background: #E5E5E5; }
+
+  /* 검색 결과 목록 */
+  html[data-mode="light"] .res,
+  html[data-mode="light"] .res button { background: #FFFFFF; color: #161616; }
+  html[data-mode="light"] .res button:hover { background: #E5E5E5; }
+
+  /* 구분선 */
+  html[data-mode="light"] .revhead,
+  html[data-mode="light"] .note,
+  html[data-mode="light"] .sechead { border-color: #DADADA; }
+
+  /* ── 라이트 모드 2차 ──
+     앞서 글자색만 뒤집는 바람에, 배경이 어두운 채로 남은 자리는
+     어두운 글씨 + 어두운 배경이 됐습니다. 배경까지 함께 뒤집습니다. */
+  html[data-mode="light"] .chip,
+  html[data-mode="light"] .chip .mv,
+  html[data-mode="light"] .chip .pst,
+  html[data-mode="light"] .row .add,
+  html[data-mode="light"] .gapchip,
+  html[data-mode="light"] .val,
+  html[data-mode="light"] .scr,
+  html[data-mode="light"] .lane,
+  html[data-mode="light"] .plan li,
+  html[data-mode="light"] .flash,
+  html[data-mode="light"] .crit span,
+  html[data-mode="light"] .a,
+  html[data-mode="light"] .grp {
+    background: #EFEFEF;
+    border-color: #DADADA;
+    color: #161616;
+  }
+  html[data-mode="light"] .chip b,
+  html[data-mode="light"] .chip span,
+  html[data-mode="light"] .scr b,
+  html[data-mode="light"] .plan li b { color: #111111; }
+  html[data-mode="light"] .chip .yr,
+  html[data-mode="light"] .scr small,
+  html[data-mode="light"] .plan li span { color: #6B6B6B; }
+
+  html[data-mode="light"] .chip.on,
+  html[data-mode="light"] .scr.on,
+  html[data-mode="light"] .lane.on {
+    background: #161616; border-color: #161616; color: #F5F5F5;
+  }
+  html[data-mode="light"] .chip.on b,
+  html[data-mode="light"] .chip.on span,
+  html[data-mode="light"] .scr.on b { color: #F5F5F5; }
+
+  html[data-mode="light"] .gapchip.far { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
+  html[data-mode="light"] .chip .rmv { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
+  html[data-mode="light"] .chip .rmv:hover { background: #A8564E; border-color: #A8564E; color: #fff; }
+  html[data-mode="light"] .chip .mv:hover,
+  html[data-mode="light"] .chip .pst:hover { background: #141414; border-color: #141414; color: #fff; }
+
+  /* 어두운 알약으로 남는 것들 */
+  html[data-mode="light"] .add,
+  html[data-mode="light"] .obtn,
+  html[data-mode="light"] .clr,
+  html[data-mode="light"] .plus:not(.on),
+  html[data-mode="light"] .warnbtn,
+  html[data-mode="light"] .pbtn {
+    background: #EFEFEF; border-color: #DADADA; color: #373737;
+  }
+  html[data-mode="light"] .warnbtn { background: #F6E3E0; border-color: #E0BDB8; color: #8A463E; }
+
+  /* 패널이 위로 붙게 하고, 옮길 때 부드럽게 그려지도록 합니다. */
+  .side{align-self:start}
+  .side #detail{will-change:transform}
+
+  /* ══ 모바일 가독성 · 터치 영역 개선 ══ */
+  @media (max-width:760px){
+    :root{--mut:#B4B4B4;--dim:#929292}
+    html[data-mode="light"]{--mut:#525252;--dim:#6E6E6E}
+    html,body{font-size:15px !important;line-height:1.68 !important;-webkit-text-size-adjust:100%}
+    .wrap,.room{padding:4px 6px 40px !important}
+    h1{font-size:21px !important;line-height:1.3 !important;margin-bottom:8px !important}
+    h2{font-size:16.5px !important;line-height:1.35 !important}
+    h3{font-size:14.5px !important}
+    .sub,.lead,.tnote,.note,.meta,.hint,.empty,.mnone{font-size:13px !important;line-height:1.65 !important}
+    button,.chip,.chipbtn,.tinyb,.primary,.ghost,.go,.more{min-height:40px;font-size:13.5px}
+    input,select,textarea{font-size:16px !important;min-height:42px}
+    .tabs,.houses,.pf{flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs > *,.houses > *,.pf > *{flex:none !important;white-space:nowrap !important}
+    .bar{flex-wrap:wrap !important;overflow-x:visible !important;gap:6px !important;align-items:center !important}
+    .bar > *{flex:none !important;white-space:nowrap !important}
+    .bar > .done,.bar > .stat,.bar > .count,.bar > .cnt{flex:1 0 100% !important;width:100% !important;margin:4px 0 0 !important;white-space:normal !important;word-break:keep-all !important;line-height:1.45 !important}
+    .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
+    .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
+  }
+</style>
+<script>
+var BIFF_SECTIONS = ["개막작", "경쟁", "갈라 프레젠테이션", "아이콘", "비전", "아시아영화의 창", "한국영화의 오늘", "월드 시네마", "플래시 포워드", "오픈 시네마"];
+var BIFF = [{"s":"개막작","ko":"낮과 밤은 서로에게","en":"The Table: Day and Night","d":"김종관","c":"Korea"},{"s":"경쟁","ko":"그날의 태주","en":"Beach Fictions","d":"임하연","c":"Korea"},{"s":"경쟁","ko":"긴긴밤","en":"Long Long Night","d":"염규복","c":"Korea"},{"s":"경쟁","ko":"디센던트","en":"Descendants","d":"천지원","c":"Korea"},{"s":"경쟁","ko":"마이 마더","en":"IBUKU","d":"에디 카효노","c":"Indonesia"},{"s":"경쟁","ko":"면도","en":"Shaving","d":"김정훈","c":"Korea"},{"s":"경쟁","ko":"바다에 새겨진 이름","en":"The Sea Speaks His Name","d":"요셉 양기 노엔","c":"Indonesia"},{"s":"경쟁","ko":"비트윈 투 러버스","en":"Between Two Lovers","d":"히로세 나나코","c":"Japan"},{"s":"경쟁","ko":"빵과 책","en":"Midday Meal","d":"마지드 마지디","c":"Iran"},{"s":"경쟁","ko":"사토코는 언제나","en":"Satoko Always","d":"오키타 슈이치","c":"Japan"},{"s":"경쟁","ko":"실버 익스프레스","en":"silver express","d":"다나카 미키","c":"Japan"},{"s":"경쟁","ko":"일요일 다음날","en":"The Day After Sunday","d":"가토 다쿠야","c":"Japan / France"},{"s":"경쟁","ko":"처음 만난 외로움","en":"The First Taste of Loneliness","d":"구유","c":""},{"s":"경쟁","ko":"평범하기 위하여","en":"To Be Ordinary","d":"리원찬","c":"Taiwan"},{"s":"경쟁","ko":"힐롤","en":"Hilol","d":"보티르 압두라흐마노프","c":"Uzbekistan"},{"s":"갈라 프레젠테이션","ko":"그 소녀의 기억","en":"A Girl′s Story","d":"주디트 고드레슈","c":"France"},{"s":"갈라 프레젠테이션","ko":"내일은 이름이 있다","en":"All About Corinne","d":"마르크 피투시","c":"France / Belgium"},{"s":"갈라 프레젠테이션","ko":"도라","en":"Dora","d":"정주리","c":"Korea / France / Luxembourg / Japan"},{"s":"갈라 프레젠테이션","ko":"룩백","en":"Look Back","d":"고레에다 히로카즈","c":"Japan"},{"s":"갈라 프레젠테이션","ko":"우리 할머니는 큐브왕","en":"It's My Time","d":"바이 슈에","c":"China"},{"s":"아이콘","ko":"가능한 사랑","en":"Possible Love","d":"이창동","c":"Korea"},{"s":"아이콘","ko":"갑자기 병세가 악화되다","en":"All of a Sudden","d":"하마구치 류스케","c":"France / Japan / Germany / Belgium"},{"s":"아이콘","ko":"겁쟁이","en":"Coward","d":"뤼카스 돈트","c":"Belgium / France / Netherlands"},{"s":"아이콘","ko":"긴 겨울","en":"A Long Winter","d":"앤드류 헤이그","c":"Canada / United Kingdom"},{"s":"아이콘","ko":"나기 노트","en":"Nagi Notes","d":"후카다 코지","c":"Japan"},{"s":"아이콘","ko":"내가 사랑하는 남자","en":"The Man I Love","d":"아이라 잭스","c":"United States"},{"s":"아이콘","ko":"눈 둘 데가 없네","en":"Nowhere to Lay My Eyes","d":"홍상수","c":"Korea"},{"s":"아이콘","ko":"더스트","en":"Dust","d":"차이밍량","c":"Taiwan / Spain"},{"s":"아이콘","ko":"라두 주데의 어느 하녀의 일기","en":"The Diary of a Chambermaid","d":"라두 주데","c":"France / Romania"},{"s":"아이콘","ko":"레이 건","en":"Ray Gunn","d":"브래드 버드","c":"United States"},{"s":"아이콘","ko":"로마 엘라스티카","en":"Roma Elastica","d":"베르트랑 만디코","c":"France / Italy"},{"s":"아이콘","ko":"마더 메리","en":"Mother Mary","d":"데이빗 로워리","c":"United States"},{"s":"아이콘","ko":"마키키란 포","en":"Let Us Through, Dear Ancestors","d":"라브 디아즈","c":"Philippines"},{"s":"아이콘","ko":"미노타우로스","en":"Minotaur","d":"안드레이 즈뱌긴체프","c":"France / Latvia / Germany"},{"s":"아이콘","ko":"백 투 부에노스 아이레스","en":"Back to Buenos Aires","d":"마르코 베키스","c":"Italy / Brazil"},{"s":"아이콘","ko":"버킹 패스타드","en":"Bucking Fastard","d":"베르너 헤어초크","c":"United States / Ireland"},{"s":"아이콘","ko":"붉은 바위에 아이들이 있다","en":"Red Rocks","d":"브루노 뒤몽","c":"Portugal / France / Italy / Spain / Qatar"},{"s":"아이콘","ko":"비터 크리스마스","en":"Bitter Christmas","d":"페드로 알모도바르","c":"Spain"},{"s":"아이콘","ko":"어느 날, 아내가 울었다","en":"My Wife Cries","d":"앙겔라 샤넬레크","c":"Germany / France"},{"s":"아이콘","ko":"언노운","en":"The Unknown","d":"아르튀르 아라리","c":"France"},{"s":"아이콘","ko":"에밀리아, 사랑을 기억하다","en":"The Beloved","d":"로드리고 소로고옌","c":"Spain / France"},{"s":"아이콘","ko":"에코 체임버","en":"The Echo Chamber","d":"안드레아 팔라오로","c":"Italy"},{"s":"아이콘","ko":"옐로우 레터스","en":"Yellow Letters","d":"일커 차탁","c":"Germany / France / Turkiye"},{"s":"아이콘","ko":"오늘 밤, 사랑은 일어난다","en":"It Will Happen Tonight","d":"난니 모레티","c":"Italy / France / Spain"},{"s":"아이콘","ko":"오렌지 맛 웨딩","en":"Orange-Flavoured Wedding","d":"크리스토프 오노레","c":"France"},{"s":"아이콘","ko":"와일드 호스 나인","en":"Wild Horse Nine","d":"마틴 맥도나","c":"United States / United Kingdom / Chile"},{"s":"아이콘","ko":"와줘서 고맙다는 거장의 인사","en":"Thanks for Coming","d":"알랭 카발리에","c":"France"},{"s":"아이콘","ko":"장 물랭","en":"Moulin","d":"라슬로 네메스","c":"France"},{"s":"아이콘","ko":"텐더 러빙 케어","en":"Tender Loving Care","d":"마이크 리","c":"United Kingdom"},{"s":"아이콘","ko":"파더랜드","en":"Fatherland","d":"파벨 파블리코프스키","c":"Poland / Germany / Italy / France"},{"s":"아이콘","ko":"패러렐 테일즈: 데칼로그","en":"Parallel Tales","d":"아스가르 파르하디","c":"France / Italy / Belgium / Saudi Arabia / United States"},{"s":"아이콘","ko":"페이퍼 타이거","en":"Paper Tiger","d":"제임스 그레이","c":"United States"},{"s":"아이콘","ko":"페터 춤토르 by 빔 벤더스, 3D","en":"From Inside Out - The Architecture of Peter Zumthor","d":"빔 벤더스","c":"Germany / Switzerland"},{"s":"아이콘","ko":"피오르","en":"Fjord","d":"크리스티안 문쥬","c":"Romania / France / Norway / Denmark / Finland / Sweden"},{"s":"아이콘","ko":"zi","en":"zi","d":"코고나다","c":"United States / Hong Kong"},{"s":"비전","ko":"1982","en":"1982","d":"응우옌호앙디엡","c":"Vietnam"},{"s":"비전","ko":"귀벌레","en":"Earbug","d":"김효미","c":"Korea"},{"s":"비전","ko":"극장에 두고 온 것들","en":"Things I Left at the Theater","d":"박근영","c":"Korea"},{"s":"비전","ko":"노래가 끝난 후","en":"After the Song","d":"구마모토 료헤이","c":"Japan"},{"s":"비전","ko":"다시 눈이 올 거야","en":"There Will Be Snow","d":"천젠잉","c":"China"},{"s":"비전","ko":"당신을 위한 것은 아닌","en":"Not for You","d":"신동민","c":"Korea"},{"s":"비전","ko":"데드 엔드","en":"Dead End","d":"이사벨라 람록힌","c":"Hong Kong, China"},{"s":"비전","ko":"리아","en":"Ria","d":"아빈 벨라르미노","c":"Philippines / Netherlands / Norway / Saudi Arabia / Japan"},{"s":"비전","ko":"멈춰서다","en":"Zogsool","d":"사히야 뱜바","c":"Mongolia / Germany"},{"s":"비전","ko":"모종의 탐정","en":"Some Detective","d":"김미영","c":"Korea"},{"s":"비전","ko":"미몽","en":"Slumber","d":"마니 모가담","c":"Iran"},{"s":"비전","ko":"베일러","en":"BALER","d":"오세현","c":"Korea"},{"s":"비전","ko":"부아","en":"Bua","d":"인티라 차른뿌라, 펜시리 끌랑수린","c":"Thailand"},{"s":"비전","ko":"사랑의 지평선 너머로","en":"Beyond Love′s Horizon","d":"박송열","c":"Korea"},{"s":"비전","ko":"새","en":"The Birds","d":"손현록","c":"Korea"},{"s":"비전","ko":"셀비","en":"Selvi","d":"사일레시 라트나쿠마르","c":"India / Saudi Arabia"},{"s":"비전","ko":"스페이스","en":"Space","d":"박홍민","c":"Korea"},{"s":"비전","ko":"아직 아무 일도 일어나지 않은","en":"Nothing Has Happened Yet","d":"신선","c":"Korea"},{"s":"비전","ko":"어둠 속의 새들","en":"Birds in the Dark","d":"샤샹크 왈리아","c":"India"},{"s":"비전","ko":"우주의 흔적","en":"Cosmic Trace","d":"장우진","c":"Korea"},{"s":"비전","ko":"탯줄","en":"The Cord","d":"다르한 툴레게노프","c":"Kazakhstan"},{"s":"비전","ko":"풀문","en":"FULL MOON","d":"정지혜","c":"Korea"},{"s":"비전","ko":"화곡사","en":"The Flower","d":"김시진","c":"Korea"},{"s":"비전","ko":"환상의 불빛","en":"Hinotama: Ball of Fire","d":"야자 다케노신","c":"Japan"},{"s":"아시아영화의 창","ko":"겨울 이야기","en":"In Winter","d":"예를란 누르무함베토프, 누르술탄 누스카베코프","c":"Kazakhstan","id":1759445},{"s":"아시아영화의 창","ko":"그대, 별처럼","en":"You, Like a Star","d":"후지이 미치히토","c":"Japan"},{"s":"아시아영화의 창","ko":"나의 사소하고도 큰 일들","en":"Big Little Things","d":"미셸 저우","c":"Hong Kong, China / United States"},{"s":"아시아영화의 창","ko":"내 친구로 남아줄래?","en":"Will You Still Be My Friend","d":"뤼포쉰","c":"Taiwan / Singapore"},{"s":"아시아영화의 창","ko":"눈에는 눈","en":"Head to Head","d":"가시데 골마카니","c":"Iran / Germany"},{"s":"아시아영화의 창","ko":"다라, 흘러감","en":"Dhara","d":"아누룻다 자야싱하","c":"Sri Lanka / Canada"},{"s":"아시아영화의 창","ko":"무명소녀","en":"A Girl Unknown","d":"쩌우징","c":"China / France"},{"s":"아시아영화의 창","ko":"미친 노인의 일기","en":"Diary of a Mad Old Man","d":"웨인 왕","c":"United States"},{"s":"아시아영화의 창","ko":"바이올리니스트","en":"The Violinist","d":"어빈 한, 라울 가르시아","c":"Singapore / Spain / Italy"},{"s":"아시아영화의 창","ko":"불타는 거인들","en":"The Burning Giants","d":"푸티퐁 아룬펭","c":"Thailand / Singapore / France / Netherlands"},{"s":"아시아영화의 창","ko":"블루 나이트의 연인들","en":"Lovers in the Blue Night","d":"아누파르나 로이","c":"India / United States"},{"s":"아시아영화의 창","ko":"빙판 위의 새들","en":"Birds on Ice","d":"사힐 H. 샤","c":"India"},{"s":"아시아영화의 창","ko":"사적인 일에 관하여","en":"About an Intimate Matter","d":"산디프 쿠마르 폴","c":"India / United States / United Kingdom"},{"s":"아시아영화의 창","ko":"살인의 문","en":"The Gate of Murder","d":"가나이 고","c":"Japan"},{"s":"아시아영화의 창","ko":"소울 위스퍼러","en":"The Soul Whisperer","d":"레오 타데우스","c":"Australia / India / France / Bangladesh"},{"s":"아시아영화의 창","ko":"수호전사: 황제의 마지막 비밀","en":"Spirit Guardians: The Last Secret Of The First Emperor","d":"응우옌판꽝빈","c":"Vietnam"},{"s":"아시아영화의 창","ko":"아버지의 방","en":"In My Father′s Room","d":"하라다 마하","c":"Japan"},{"s":"아시아영화의 창","ko":"안개 속의 코끼리","en":"Elephants in the Fog","d":"아비나시 비크람 샤","c":"Nepal / Germany / Brazil / France / Norway"},{"s":"아시아영화의 창","ko":"약속된 공간","en":"Promised Spaces","d":"이반 마르코비치","c":"France / Cambodia / Serbia / Germany"},{"s":"아시아영화의 창","ko":"영웅은 아니지만","en":"Not a Hero","d":"리마 다스","c":"India / Singapore"},{"s":"아시아영화의 창","ko":"오래오래 행복하게","en":"Happily Ever After","d":"펑이 피오나 롼","c":"Taiwan"},{"s":"아시아영화의 창","ko":"이야기, 이야기","en":"Gu Shi","d":"에이미 송","c":"United States / Hong Kong, China / Thailand"},{"s":"아시아영화의 창","ko":"자바의 사계절","en":"Four Seasons in Java","d":"카밀라 안디니","c":"Indonesia / France / Netherlands / Norway / Saudi Arabia / Poland"},{"s":"아시아영화의 창","ko":"조용히 귀 기울이면","en":"Hearing","d":"레바오","c":"Singapore / Vietnam / Norway / France / Indonesia / Saudi Arabia / Cambodia / Thailand / Taiwan"},{"s":"아시아영화의 창","ko":"좋은 남자는 없다","en":"No Good Men","d":"샤르바누 사다트","c":"Germany / France / Norway / Denmark / Afghanistan"},{"s":"아시아영화의 창","ko":"천국으로 가는 아홉 사원","en":"9 Temples to Heaven","d":"솜폿 칫께손퐁","c":"Thailand / Singapore / France / Norway / China / Hong Kong, China / Indonesia / Qatar"},{"s":"아시아영화의 창","ko":"코리야","en":"Khoriya","d":"비슈웬드라 싱","c":"India"},{"s":"아시아영화의 창","ko":"필리피냐나","en":"Filipi?ana","d":"라파엘 마누엘","c":"Singapore / United Kingdom / Philippines / France / Netherlands"},{"s":"한국영화의 오늘","ko":"사피엔스","en":"Sapiens","d":"이후빈","c":"Korea"},{"s":"한국영화의 오늘","ko":"세대유감","en":"The Sorry Generation","d":"김성윤","c":"Korea"},{"s":"한국영화의 오늘","ko":"수능, 출제의 비밀","en":"Ugly Duckling Ms. Maeng","d":"이용재","c":"Korea"},{"s":"한국영화의 오늘","ko":"여전히 찬란하게","en":"Still Shining","d":"송일곤","c":"Korea"},{"s":"한국영화의 오늘","ko":"자필","en":"SINNER","d":"홍성민","c":"Korea"},{"s":"한국영화의 오늘","ko":"정가네","en":"Cattle Run","d":"김지현","c":"Korea"},{"s":"한국영화의 오늘","ko":"첫세계","en":"The World Before","d":"윤단비","c":"Korea"},{"s":"한국영화의 오늘","ko":"최종면접","en":"Final Interview","d":"김정훈","c":"Korea / Japan"},{"s":"한국영화의 오늘","ko":"호프","en":"HOPE","d":"나홍진","c":"Korea"},{"s":"월드 시네마","ko":"15/18","en":"A Place to Heal","d":"세드리크 칸","c":"France"},{"s":"월드 시네마","ko":"가바초 챔피언","en":"Campe?n Gabacho","d":"호나스 쿠아론","c":"Mexico"},{"s":"월드 시네마","ko":"구원은 없다","en":"Salvation","d":"에민 알페르","c":"Turkiye / France / Netherlands / Greece / Sweden / Saudi Arabia"},{"s":"월드 시네마","ko":"굿바이, 이놈의 잔인한 세상","en":"Goodbye Cruel World","d":"펠릭스 드기브리","c":"France / Belgium"},{"s":"월드 시네마","ko":"그날 밤, 클라리사에게","en":"Clarissa","d":"아리 에시리, 추코 에시리","c":"Nigeria"},{"s":"월드 시네마","ko":"내가 사랑한 빌 에반스","en":"Everybody Digs Bill Evans","d":"그랜트 지","c":"Ireland / United Kingdom"},{"s":"월드 시네마","ko":"딥 블루","en":"Deep Blue","d":"에르네스토 마리아 첸소리","c":"Italy"},{"s":"월드 시네마","ko":"라 그라디바","en":"La Gradiva","d":"마린 아틀랑","c":"France"},{"s":"월드 시네마","ko":"라 페라","en":"La Perra","d":"도밍가 소토마요르","c":"Chile / Brazil"},{"s":"월드 시네마","ko":"로즈","en":"Rose","d":"마르쿠스 슐라인처","c":"Austria / Germany"},{"s":"월드 시네마","ko":"마리가 뭐 어때서","en":"Woman Unknown","d":"마이 엘투키","c":"Denmark / Latvia / Sweden"},{"s":"월드 시네마","ko":"메리 크리스마스, 엄마","en":"The Fire Within You","d":"에도아르도 데 안젤리스","c":"Italy"},{"s":"월드 시네마","ko":"모범 직원 카를라","en":"A Good Little Soldier","d":"스테판 브리제","c":"France"},{"s":"월드 시네마","ko":"바이 애니 민즈: 자비는 없다","en":"By Any Means","d":"엘러건스 브래턴","c":"United States"},{"s":"월드 시네마","ko":"베니마나","en":"Ben′imana","d":"마리클레망틴 두사베잠보","c":"Rwanda / Gabon / France / Norway / Ivory Coast"},{"s":"월드 시네마","ko":"비바 카르멘","en":"Viva Carmen","d":"세바스티앵 라우덴바흐","c":"France"},{"s":"월드 시네마","ko":"스킨타운","en":"Skintown","d":"키어런 J 월시","c":"Ireland / United Kingdom"},{"s":"월드 시네마","ko":"아이언 보이","en":"Iron Boy","d":"루이 클리시","c":"France / Belgium"},{"s":"월드 시네마","ko":"엄마의 바다","en":"Queen at Sea","d":"랜스 해머","c":"United Kingdom"},{"s":"월드 시네마","ko":"에브리타임","en":"Everytime","d":"산드라 볼너","c":"Germany / Austria"},{"s":"월드 시네마","ko":"올랴와 올레흐: 난 좀처럼 꿈에서 깨어나지 않지","en":"I Rarely Wake Up Dreaming","d":"이자벨 슈테버","c":"Germany / Ukraine"},{"s":"월드 시네마","ko":"우리, 파도처럼","en":"In Waves","d":"응우옌푸엉마이","c":"France / Belgium"},{"s":"월드 시네마","ko":"이성과 감성","en":"Sense and Sensibility","d":"조지아 오클리","c":"United Kingdom / United States"},{"s":"월드 시네마","ko":"젠틀 몬스터","en":"Gentle Monster","d":"마리 크로이처","c":"Austria / Germany / France"},{"s":"월드 시네마","ko":"짐 퀸","en":"Jim Queen","d":"마르코 응우옌, 니콜라 아타네","c":"France / Belgium"},{"s":"월드 시네마","ko":"짐승이 너무 많아","en":"Too Many Beasts","d":"세라 아놀드","c":"France"},{"s":"월드 시네마","ko":"초대받지 않은 손님","en":"The Guest","d":"마스 멩엘","c":"Denmark"},{"s":"월드 시네마","ko":"클럽 키드","en":"Club Kid","d":"조던 퍼스트먼","c":"United States"},{"s":"월드 시네마","ko":"프레셔","en":"Pressure","d":"앤서니 마라스","c":"United Kingdom / France"},{"s":"플래시 포워드","ko":"노트르 살뤼","en":"A Man of His Time","d":"에마뉘엘 마르","c":"France / Belgium"},{"s":"플래시 포워드","ko":"멜트다운","en":"The Meltdown","d":"마누엘라 마르텔리","c":"Chile / United States / Spain / Mexico"},{"s":"플래시 포워드","ko":"베드포드 파크","en":"Bedford Park","d":"스테파니 안","c":"United States"},{"s":"플래시 포워드","ko":"블랙 볼","en":"La Bola Negra","d":"하비에르 칼보, 하비에르 암브로시","c":"Spain / France"},{"s":"플래시 포워드","ko":"블랙 처치 베이","en":"Black Church Bay","d":"리스 마크 존스","c":"United Kingdom"},{"s":"플래시 포워드","ko":"새드 걸즈","en":"Sad Girlz","d":"페르난다 토바르","c":"Mexico / France / Spain"},{"s":"플래시 포워드","ko":"옛날 옛적, 미래에","en":"F?a - Once Upon A Future","d":"마르게리타 페라리","c":"Italy"},{"s":"플래시 포워드","ko":"오아시스","en":"Oasis","d":"야니스 렌츠","c":"Germany / Austria"},{"s":"플래시 포워드","ko":"이클립스","en":"Eklipse","d":"마누엘 베트셔","c":"Austria / Italy"},{"s":"플래시 포워드","ko":"조의 하루: 페드라 챕터","en":"A Day in the Life of Jo: Chapter Phaedra","d":"자클린 렌주","c":"Greece / Germany / France"},{"s":"플래시 포워드","ko":"타이타닉 오션","en":"Titanic Ocean","d":"콘스탄티나 코자마니","c":"Greece / Romania / Japan / Spain / France"},{"s":"플래시 포워드","ko":"타인에게 속한 것들","en":"What Belongs to Others","d":"그제고시 뎅보프스키","c":"Poland"},{"s":"오픈 시네마","ko":"그저 환상일 뿐","en":"Just an Illusion","d":"에리크 톨레다노, 올리비에 나카슈","c":"France"},{"s":"오픈 시네마","ko":"내일은 이름이 있다","en":"All About Corinne","d":"마르크 피투시","c":"France / Belgium"},{"s":"오픈 시네마","ko":"룩백","en":"Look Back","d":"고레에다 히로카즈","c":"Japan"},{"s":"오픈 시네마","ko":"세대유감","en":"The Sorry Generation","d":"김성윤","c":"Korea"},{"s":"오픈 시네마","ko":"손오공 라이즈","en":"Dasheng Rises","d":"바이이루","c":"China"},{"s":"오픈 시네마","ko":"스파이럴","en":"The Spiral","d":"파올로 스트리폴리","c":"Italy / France / Belgium"},{"s":"오픈 시네마","ko":"아름다운 초저녁달","en":"In the Clear Moonlit Dusk","d":"타케무라 켄타로","c":"Japan"},{"s":"오픈 시네마","ko":"인헤릿","en":"Inherit","d":"반종 피산다나쿤","c":"Thailand"}];
+
+</script>
+<script>
+/* 부모 창의 공유 저장소에 연결합니다. 단독으로 열었을 때도 동작하도록 대비합니다. */
+var APP = (function () {
+  try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; }
+  catch (e) {}
+  var recs = {}, subs = [];
+  return {
+    records: recs,
+    rec: function (id) {
+      return recs[id] || (recs[id] = { score: 0, status: "", comment: "", spoiler: false, at: "" });
+    },
+    score: function (id) { return recs[id] ? (recs[id].score || 0) : 0; },
+    setScore: function (id, v) { this.rec(id).score = v || 0; this.notify(); },
+    library: [],
+    clearLibrary: function () { this.library = []; this.notify(); return 0; },
+    canSearch: function () { return false; },
+    searchMovies: function () { return Promise.reject(new Error("연결 없음")); },
+    addByTmdbId: function () { return Promise.reject(new Error("연결 없음")); },
+    directorFilms: function () { return Promise.reject(new Error("연결 없음")); },
+    similarTo: function () { return Promise.reject(new Error("연결 없음")); },
+    crit: {},
+    critOf: function () { return null; },
+    critLoad: function () { return Promise.reject(new Error("연결 없음")); },
+    findByTmdb: function () { return null; },
+    dedupe: function () { return 0; },
+    removeFilm: function () {},
+    posters: function () { return Promise.reject(new Error("연결 없음")); },
+    setPoster: function () {},
+    savedCSV: { cinema: "", schedule: "" },
+    setCSV: function () {},
+    kobisKey: "",
+    setKobis: function () {},
+    preview: function () { return Promise.reject(new Error("연결 없음")); },
+    searchPeople: function () { return Promise.resolve([]); },
+    findByPerson: function () { return Promise.resolve(null); },
+    reviews: function () { return Promise.resolve([]); },
+    popular: function () { return Promise.reject(new Error("연결 없음")); },
+    director: function () { return Promise.resolve(""); },
+    releasedIn: function () { return Promise.reject(new Error("연결 없음")); },
+    keysBaked: false,
+    subscribe: function (name, fn) { subs.push({ name: name, fn: fn }); },
+    notify: function (from) {
+      subs.forEach(function (s) {
+        if (s.name === from) return;
+        try { s.fn(); } catch (e) {}
+      });
+    }
+  };
+})();
+
+/* 작품 목록은 부모 창의 서재에서 받습니다. 검색으로 추가하면 여기에 바로 반영됩니다. */
+/* 서재와 "같은 배열"을 가리켜야 합니다. 복사본을 쓰면 담아도 이 화면은 모릅니다. */
+var FILMS = APP.library || [];
+var FILM_BY_ID = {};
+FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
+function film(id) { return FILM_BY_ID[id]; }
+
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
+
+/* 메타스코어 · 로튼토마토 배지.
+   메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
+   로튼토마토는 60% 이상이 신선(빨강 토마토) 입니다. */
+function critHTML(f) {
+  var c = APP.critOf(f.id);
+  if (!c) return '<div class="crit" data-crit="' + f.id + '"></div>';
+  var out = [];
+  if (c.meta !== null && c.meta !== undefined) {
+    var mc = c.meta >= 61 ? "g" : (c.meta >= 40 ? "y" : "r");
+    out.push('<span class="cb ' + mc + '"><b>' + c.meta + '</b>메타스코어</span>');
+  }
+  if (c.rt !== null && c.rt !== undefined) {
+    out.push('<span class="cb ' + (c.rt >= 60 ? "fresh" : "rotten") + '"><b>' +
+             c.rt + '%</b>' + (c.rt >= 60 ? "신선" : "썩음") + '</span>');
+  }
+  if (!out.length) out.push('<span class="cnote">평론 점수 없음</span>');
+  return '<div class="crit">' + out.join("") + "</div>";
+}
+
+/* 아직 안 받아온 자리를 채웁니다. 꺼낼 때 그 작품만 한 번 요청합니다. */
+function critFill(root, redraw) {
+  var slots = (root || document).querySelectorAll("[data-crit]");
+  Array.prototype.forEach.call(slots, function (el) {
+    var id = el.getAttribute("data-crit");
+    el.removeAttribute("data-crit");
+    el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
+    }).catch(function (e) {
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
+    });
+  });
+}
+
+/* 예고편 · 스틸컷: TMDB 에서 받아온 것이 있으면 실물로, 없으면 자리 표시로 */
+function MED(f) {
+  try {
+    var m = (APP.media || {})[f.id];
+    if (m && m.poster) return m;
+    if (f && f.poster) return { id: f.id, tmdbId: f.tmdbId || null, poster: f.poster, stills: (m && m.stills) || [], trailer: (m && m.trailer) || null };
+    return m || null;
+  } catch (e) { return null; }
+}
+function canEmbed() {
+  /* 유튜브는 페이지 출처를 확인할 수 없으면 "동영상 플레이어 구성 오류 153" 을 냅니다.
+     내려받은 파일을 그냥 열면(file://) 출처가 없어 어떤 방법으로도 재생되지 않습니다.
+     주소가 http/https 일 때만 그 자리 재생을 시도합니다. */
+  try {
+    var p = (window.top && window.top.location && window.top.location.protocol) || location.protocol;
+    return p === "http:" || p === "https:";
+  } catch (e) { return location.protocol === "http:" || location.protocol === "https:"; }
+}
+
+function trailerHTML(f, cls) {
+  var md = MED(f);
+  var tag = (cls === "trailer") ? "tt" : "trailer-tag";
+  if (md && md.trailer) {
+    var thumb = (md.stills && md.stills[0]) || md.poster || "";
+    var embed = canEmbed();
+    return '<div class="' + cls + ' tw" data-key="' + md.trailer + '" data-embed="' + embed + '" ' +
+      'role="button" tabindex="0" aria-label="' + f.ko + ' 예고편" style="background:#000">' +
+      (thumb ? '<img src="' + thumb + '" alt="" style="position:absolute;inset:0;' +
+               'width:100%;height:100%;object-fit:cover;opacity:.5">' : "") +
+      '<span class="play"></span>' +
+      '<span class="' + tag + '">' +
+        (embed ? "눌러서 재생" : "눌러서 유튜브에서 보기") + "</span>" +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + md.trailer +
+        '" target="_blank" rel="noopener">유튜브</a>' +
+      (embed ? "" : '<span class="whyout">파일을 직접 열면 유튜브가 재생을 막습니다</span>') +
+      "</div>";
+  }
+  return '<div class="' + cls + '" role="button" tabindex="0" aria-label="예고편 자리">' +
+    '<span class="glow" style="background:radial-gradient(circle at 50% 50%,' +
+      f.fg + '55,' + f.bg + ' 70%)"></span><span class="play"></span>' +
+    '<span class="' + (cls === "trailer" ? "tt" : "trailer-tag") + '">' +
+    (md ? "예고편 없음" : "예고편 자리 — 위에서 TMDB 를 연결하세요") + '</span></div>';
+}
+function stillsHTML(f, n) {
+  var md = MED(f);
+  if (md && md.stills && md.stills.length) {
+    return md.stills.slice(0, n).map(function (u) {
+      return '<div data-zoom="' + u + '" role="button" tabindex="0" aria-label="스틸컷 확대" ' +
+             'style="background-image:url(' + u + ');background-size:cover;' +
+             'background-position:center;cursor:zoom-in"></div>';
+    }).join("");
+  }
+  return f.stills.slice(0, n).map(function (c) {
+    return '<div style="background:' + c + '"></div>';
+  }).join("");
+}
+
+/* 눌렀을 때의 동작을 문서 하나에 몰아 둡니다. 모듈마다 따로 붙이지 않아도 됩니다. */
+document.addEventListener("click", function (e) {
+  var t = e.target;
+
+  var out = t.closest && t.closest(".ytout");
+  if (out) return;                                  // 유튜브 링크는 그대로 열리게
+
+  var tw = t.closest && t.closest(".tw");
+  if (tw && tw.dataset.key) {
+    if (tw.dataset.embed !== "true") {
+      window.open("https://www.youtube.com/watch?v=" + tw.dataset.key, "_blank", "noopener");
+      return;
+    }
+    tw.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + tw.dataset.key +
+      '?autoplay=1&rel=0" title="예고편" allowfullscreen allow="autoplay; encrypted-media" ' +
+      'style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + tw.dataset.key +
+      '" target="_blank" rel="noopener">유튜브</a>';
+    tw.classList.remove("tw");
+    return;
+  }
+
+  var zm = t.closest && t.closest("[data-zoom]");
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
+});
+
+/* 스틸컷 확대 */
+function openZoom(src) {
+  var o = document.createElement("div");
+  o.className = "zoomwrap";
+  /* iframe 안에서는 fixed 가 화면 기준이 아니라 iframe 상자 기준입니다.
+     그래서 바깥 스크롤 위치를 받아 "지금 눈에 보이는 자리" 에 놓습니다. */
+  var vh = (OUTER && OUTER.vh) || window.innerHeight || 700;
+  var top = Math.max(0, (OUTER && OUTER.top) || 0);
+  o.style.position = "absolute";
+  o.style.top = top + "px";
+  o.style.left = "0";
+  o.style.right = "0";
+  o.style.height = vh + "px";
+  o.innerHTML = '<img src="' + src + '" alt="스틸컷 확대">' +
+                '<span class="zoomclose">닫기 · 아무 곳이나 누르세요</span>';
+  o.addEventListener("click", function () { o.remove(); });
+  document.addEventListener("keydown", function esc(ev) {
+    if (ev.key === "Escape") { o.remove(); document.removeEventListener("keydown", esc); }
+  });
+  document.body.appendChild(o);
+}
+
+var MODKEY = "biff";
+
+/* 화면 안쪽에서 바깥 페이지를 특정 위치로 스크롤시킵니다.
+   iframe 자체에는 스크롤이 없으므로 바깥에 부탁해야 합니다. */
+function askDownload(name, blob) {
+  try { parent.postMessage({ tag: "proto-download", name: name, blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+function askOpen(blob) {
+  try { parent.postMessage({ tag: "proto-open", blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+
+function askCapture(el, name, onResult) {
+  try {
+    var r = el.getBoundingClientRect();
+    var once = function (e) {
+      if (!e.data || e.data.tag !== "proto-capture-result") return;
+      window.removeEventListener("message", once);
+      onResult(e.data.ok, e.data.msg);
+    };
+    window.addEventListener("message", once);
+    parent.postMessage({
+      tag: "proto-capture",
+      name: name,
+      rect: { x: r.left, y: r.top, w: r.width, h: r.height }
+    }, "*");
+    return true;
+  } catch (e) { return false; }
+}
+
+function askScroll(y) {
+  try { parent.postMessage({ tag: "proto-scrollto", y: y }, "*"); } catch (e) {}
+}
+
+/* 바깥 스크롤 위치. 진열장 정보 패널이 이 값을 보고 따라 내려갑니다. */
+var OUTER = { top: 0, vh: 800 };
+var scrollSubs = [];
+function onOuterScroll(fn) { scrollSubs.push(fn); }
+window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (d && d.tag === "proto-mode") {
+    document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    return;
+  }
+  if (!d || d.tag !== "proto-scroll") return;
+  OUTER.top = d.top; OUTER.vh = d.vh;
+  scrollSubs.forEach(function (f) { try { f(OUTER); } catch (x) {} });
+});
+
+/* 내용 높이를 부모에게 알려, 안쪽에 또 스크롤바가 생기지 않게 합니다.
+   postMessage 는 file:// 로 열어도 막히지 않습니다. */
+(function () {
+  var KEY = MODKEY, last = 0;
+  function report() {
+    try {
+      /* body.scrollHeight 를 재면 안 됩니다. body 는 iframe 높이보다 작아질 수 없어서
+         부모가 iframe 을 키울 때마다 측정값도 같이 커지는 되먹임이 생깁니다.
+         내용이 담긴 .wrap 만 재면 iframe 높이와 무관한 값이 나옵니다. */
+      /* 진열장은 최상위 컨테이너 이름이 .room 입니다.
+         .wrap 만 찾으면 못 찾아 높이가 늘어나지 않고 화면이 잘립니다. */
+      var el = document.querySelector(".wrap, .room") || document.body.firstElementChild;
+      var h = el ? Math.ceil(el.offsetTop + el.offsetHeight + 24)
+                 : document.documentElement.scrollHeight;
+      if (Math.abs(h - last) < 8) return;
+      last = h;
+      parent.postMessage({ tag: "proto-height", k: KEY, h: h }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("load", report);
+  setInterval(report, 350);
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>부산국제영화제 상영작</h1>
+
+  <div class="findrow">
+    <input type="text" id="find" placeholder="제목 · 감독 · 국가로 찾기" autocomplete="off"
+           aria-label="상영작 찾기">
+    <button class="chipbtn" id="addAll">보이는 목록 전부 담기</button>
+    <button class="chipbtn" id="sync">시트에서 새로 받기</button>
+  </div>
+
+  <div class="bar" id="tabs"></div>
+  <div class="stage">
+    <div id="list"></div>
+  </div>
+
+  <p aria-live="polite" class="sr" id="live"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  function say(m) { $("live").textContent = m; }
+
+  var PIDX = "https://image.tmdb.org/t/p/w342";
+  var sect = "전체", findQ = "";
+  var POSTER = {}, TMDBID = {}, YEAR = {}, MISSED = {};
+  var pending = {}, Q = [], active = 0, WORKERS = 4;
+
+  function escH(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function norm(x) { return String(x || "").replace(/[\s·.,'":!?-]/g, "").toLowerCase(); }
+
+  function bkey(f) {
+    return ("biff2|" + (f.en || f.ko || "") + "|" + (f.d || "")).slice(0, 180);
+  }
+
+  function pathOf(url) {
+    return String(url || "").replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+  }
+
+  function visible() {
+    var q = findQ.toLowerCase();
+    return BIFF.filter(function (f) {
+      if (sect !== "전체" && f.s !== sect) return false;
+      if (!q) return true;
+      return (f.ko + " " + f.en + " " + f.d + " " + f.c).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function ownedFilm(f) {
+    try {
+      var tid = f.id || TMDBID[bkey(f)] || 0;
+      if (tid) {
+        var hit = APP.findByTmdb(tid);
+        if (hit) return hit;
+      }
+      return (APP.library || []).filter(function (x) {
+        return x.ko === f.ko || (f.en && x.en === f.en);
+      })[0] || null;
+    } catch (e) { return null; }
+  }
+  function inLib(f) { return !!ownedFilm(f); }
+
+  function renderTabs() {
+    var all = ["전체"].concat(BIFF_SECTIONS);
+    $("tabs").innerHTML = all.map(function (s) {
+      var n = s === "전체" ? BIFF.length
+                           : BIFF.filter(function (f) { return f.s === s; }).length;
+      return '<button class="chipbtn" data-s="' + escH(s) + '" aria-pressed="' +
+             (s === sect ? "true" : "false") + '">' + escH(s) +
+             ' <span style="opacity:.6">' + n + '</span></button>';
+    }).join("") + '<span class="loadnote" id="loadnote"></span><span class="count" id="cnt"></span>';
+
+    Array.prototype.forEach.call($("tabs").querySelectorAll("[data-s]"), function (b) {
+      b.addEventListener("click", function () {
+        sect = b.dataset.s;
+        renderTabs(); renderList();
+      });
+    });
+  }
+
+  function imgTag(url, title) {
+    return '<img src="' + escH(url) + '" alt="' + escH(title) + '" decoding="async" referrerpolicy="no-referrer" ' +
+      'onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(\'/w342/\',\'/w500/\');}else{this.style.display=\'none\';}">';
+  }
+
+  function phHTML(f, loading) {
+    var sub = [f.d, f.c].filter(Boolean).join(" · ");
+    return '<span class="ph"><b>' + escH(f.ko) + '</b>' +
+      (sub ? '<small>' + escH(sub) + '</small>' : '') +
+      (loading ? '<small style="opacity:.5">포스터 찾는 중…</small>' : '') +
+      '</span>';
+  }
+
+  function cardHTML(f, idx) {
+    var k = bkey(f);
+    var p = POSTER[k];
+    var have = inLib(f);
+    var sub = [f.d, f.c].filter(Boolean).join(" · ");
+    var waiting = !p && !MISSED[k];
+    return '<li class="it" data-idx="' + idx + '" data-cell="' + escH(k) + '">' +
+      '<div class="covwrap">' +
+        '<button type="button" class="cov' + (waiting ? ' wait' : '') + '" data-idx="' + idx + '" aria-label="' + escH(f.ko) + '">' +
+          (sect === "전체" && f.s ? '<span class="secbg">' + escH(f.s) + '</span>' : '') +
+          (p ? imgTag(p, f.ko) : phHTML(f, waiting)) +
+        '</button>' +
+        '<button type="button" class="plus' + (have ? ' on' : '') + '" data-toggle="' + idx +
+          '" aria-label="' + (have ? '서재에서 빼기' : '서재에 담기') + '">' + (have ? '✓' : '+') + '</button>' +
+      '</div>' +
+      '<span class="t" data-idx="' + idx + '">' + escH(f.ko) + '</span>' +
+      (sub ? '<span class="d" data-idx="' + idx + '">' + escH(sub) + '</span>' : '') +
+    '</li>';
+  }
+
+  function renderList(noLoad) {
+    var list = visible();
+    var c = $("cnt");
+    if (c) c.textContent = list.length + "편";
+
+    if (!list.length) {
+      $("list").innerHTML = '<p class="empty">해당하는 작품이 없습니다.</p>';
+      return;
+    }
+
+    var groups = {}, order = [];
+    list.forEach(function (f) {
+      if (!groups[f.s]) { groups[f.s] = []; order.push(f.s); }
+      groups[f.s].push(f);
+    });
+    order.sort(function (a, b) {
+      return BIFF_SECTIONS.indexOf(a) - BIFF_SECTIONS.indexOf(b);
+    });
+
+    $("list").innerHTML = order.map(function (s) {
+      return '<div class="sect"><h2>' + escH(s) + '</h2>' +
+        '<p class="n">' + groups[s].length + '편</p>' +
+        '<ul class="grid">' +
+        groups[s].map(function (f) {
+          return cardHTML(f, BIFF.indexOf(f));
+        }).join("") +
+        '</ul></div>';
+    }).join("");
+
+    if (!noLoad) loadPosters(list);
+  }
+
+  /* ── 클릭 위임: + 담기/빼기 또는 카드 전체 클릭 → 통합 모달(#mdetail) ── */
+  $("list").addEventListener("click", function (e) {
+    var tg = e.target.closest && e.target.closest("[data-toggle]");
+    if (tg) {
+      e.preventDefault(); e.stopPropagation();
+      var idxT = parseInt(tg.getAttribute("data-toggle"), 10);
+      var fT = BIFF[idxT];
+      if (!fT) return;
+      var ex = ownedFilm(fT);
+      if (ex) {
+        APP.removeFilm(ex.id);
+        renderTabs(); renderList(true);
+        say(fT.ko + " 을 서재에서 뺐습니다.");
+        return;
+      }
+      tg.disabled = true; tg.textContent = "…";
+      addOne(fT).then(function (added) {
+        tg.disabled = false;
+        if (added) {
+          tg.textContent = "✓"; tg.classList.add("on");
+          tg.setAttribute("aria-label", "서재에서 빼기");
+          renderTabs();
+        } else {
+          tg.textContent = "+";
+        }
+      }).catch(function () { tg.disabled = false; tg.textContent = "+"; });
+      return;
+    }
+
+    var card = e.target.closest && e.target.closest("[data-idx]");
+    if (!card) return;
+    e.preventDefault();
+    var idx = parseInt(card.getAttribute("data-idx"), 10);
+    if (!isNaN(idx) && BIFF[idx]) openBiffModal(BIFF[idx]);
+  });
+
+  /* ── 통합 작품 상세 모달(#mdetail) 호출 (홈 · 컬렉션 · 개봉 달력과 동일) ── */
+  function dispatchModal(f, tid) {
+    var k = bkey(f);
+    var fallbackOv = !tid
+      ? ([f.en ? ("원제: " + f.en) : "", f.d ? ("감독: " + f.d) : "", f.c ? ("제작국가: " + f.c) : "", "제31회 부산국제영화제 초청작입니다. 아직 TMDB에 정식 등록되지 않았거나 일치하는 작품 정보를 확인 중입니다."].filter(Boolean).join(" · "))
+      : "";
+    var payload = {
+      kind: "tmdb",
+      id: null,
+      tmdbId: tid || 0,
+      title: f.ko || f.en || "",
+      en: f.en || "",
+      dir: f.d || "",
+      year: String(YEAR[k] || (tid ? "" : "2026")),
+      poster: POSTER[k] || "",
+      overview: fallbackOv,
+      badge: "부산국제영화제" + (f.s ? (" · " + f.s) : "")
+    };
+    try { if (typeof APP.openDetail === "function") { APP.openDetail(payload); return; } } catch (e) {}
+    try { if (window.parent && typeof window.parent.__openMovieDetail === "function") { window.parent.__openMovieDetail(payload); return; } } catch (e) {}
+    try { if (window.parent && window.parent !== window) { window.parent.postMessage({ tag: "proto-detail", item: payload }, "*"); return; } } catch (e) {}
+    if (tid && typeof APP.openRecord === "function") APP.openRecord(tid);
+  }
+
+  function openBiffModal(f) {
+    var k = bkey(f);
+    var cachedId = f.id || TMDBID[k] || 0;
+    if (cachedId) {
+      dispatchModal(f, cachedId);
+      return;
+    }
+    if (!APP.canSearch()) {
+      dispatchModal(f, 0);
+      return;
+    }
+    var ln = $("loadnote");
+    var prev = ln ? ln.textContent : "";
+    if (ln) ln.textContent = f.ko + " 정보를 불러오는 중…";
+
+    resolveTmdb(f).then(function (hit) {
+      if (ln) ln.textContent = prev;
+      if (hit && hit.id) {
+        remember(f, hit.id, hit.poster || "", hit.year || 0);
+        dispatchModal(f, hit.id);
+      } else {
+        dispatchModal(f, 0);
+      }
+    }).catch(function () {
+      if (ln) ln.textContent = prev;
+      dispatchModal(f, 0);
+    });
+  }
+
+  /* ── TMDB 작품 매칭 (최근 영화제 출품작 우선 + 제목 일치) ── */
+  function pickBestHit(hits, f) {
+    if (!hits || !hits.length) return null;
+    var wantKo = norm(f.ko), wantEn = norm(f.en);
+    var scored = hits.map(function (h, i) {
+      var nt = norm(h.title), no = norm(h.original_title);
+      var exact = ((wantKo && (nt === wantKo || no === wantKo)) ||
+                   (wantEn && (nt === wantEn || no === wantEn))) ? 1000 : 0;
+      var yr = parseInt(String(h.release_date || "").slice(0, 4), 10) || 0;
+      var recent = yr >= 2024 ? 320 : (yr >= 2022 ? 140 : (yr > 0 && yr < 2015 ? -200 : 0));
+      var hasPoster = h.poster_path ? 60 : 0;
+      var pop = Math.min(80, Math.round(h.popularity || 0));
+      return { h: h, s: exact + recent + hasPoster + pop - i * 4 };
+    });
+    scored.sort(function (a, b) { return b.s - a.s; });
+    return scored[0].h;
+  }
+
+  function resolveTmdb(f) {
+    if (f.id) {
+      return (APP.posterOf || APP.preview)(f.id).then(function (d) {
+        return d ? { id: f.id, poster: d.poster || "", year: parseInt(d.year, 10) || 0 } : { id: f.id, poster: "", year: 0 };
+      });
+    }
+    if (typeof APP.matchBiffFilm === "function") {
+      return APP.matchBiffFilm(f);
+    }
+    return Promise.resolve(null);
+  }
+
+  /* ── 포스터 캐시 (브라우저 localStorage + 서버 /api/collection-posters 공용 공유) ── */
+  var saveTimer = 0, shareQ = [], shareTimer = 0, canShare = true;
+
+  function scheduleSave() { if (!saveTimer) saveTimer = setTimeout(saveLocal, 1500); }
+  function saveLocal() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    try {
+      window.localStorage.setItem("biff-posters-v2", JSON.stringify({ p: POSTER, t: TMDBID, y: YEAR }));
+    } catch (e) {}
+  }
+
+  function queueShare(k) {
+    if (!canShare || !POSTER[k]) return;
+    shareQ.push([k, TMDBID[k] || null, pathOf(POSTER[k]), YEAR[k] || null]);
+    if (shareQ.length >= 25) flushShare();
+    else { clearTimeout(shareTimer); shareTimer = setTimeout(flushShare, 2500); }
+  }
+
+  function flushShare(unloading) {
+    clearTimeout(shareTimer);
+    if (!canShare || !shareQ.length) return;
+    var items = shareQ.splice(0, 200);
+    try {
+      fetch("/api/collection-posters", {
+        method: "POST", credentials: "same-origin", keepalive: !!unloading,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: items, replace: false })
+      }).then(function (res) {
+        if (res.status === 401) { canShare = false; shareQ = []; }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  window.addEventListener("pagehide", function () { saveLocal(); flushShare(true); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") { saveLocal(); flushShare(true); }
+  });
+
+  var sharedReady = null;
+  function syncShared() {
+    var wait = new Promise(function (go) { setTimeout(function () { go(null); }, 4500); });
+    var got = fetch("/api/collection-posters", { credentials: "same-origin", cache: "no-cache" })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .catch(function () { return null; });
+    return Promise.race([got, wait]).then(function (srv) {
+      if (!srv) return false;
+      var changed = false;
+      Object.keys(srv).forEach(function (k) {
+        if (k.indexOf("biff2|") !== 0) return;
+        var v = srv[k];
+        if (!v || !v[1]) return;
+        var url = PIDX + v[1];
+        if (POSTER[k] !== url) { POSTER[k] = url; changed = true; }
+        if (v[0]) TMDBID[k] = v[0];
+        if (v[2]) YEAR[k] = v[2];
+      });
+      if (changed) scheduleSave();
+      return changed;
+    });
+  }
+
+  function remember(f, id, url, year) {
+    var k = bkey(f);
+    if (id) TMDBID[k] = id;
+    if (year) YEAR[k] = year;
+    if (url) {
+      POSTER[k] = url;
+      delete MISSED[k];
+      queueShare(k);
+    } else {
+      MISSED[k] = 1;
+    }
+    scheduleSave();
+    paintCard(f);
+  }
+
+  function paintCard(f) {
+    var k = bkey(f);
+    var li = $("list").querySelector('li[data-cell="' + k.replace(/"/g, '\\"') + '"]');
+    if (!li) return;
+    var btn = li.querySelector(".cov");
+    if (!btn) return;
+    btn.classList.remove("wait");
+    var p = POSTER[k];
+    if (p && !btn.querySelector("img")) {
+      var ph = btn.querySelector(".ph");
+      if (ph) ph.remove();
+      btn.insertAdjacentHTML("beforeend", imgTag(p, f.ko));
+    } else if (!p) {
+      var ph2 = btn.querySelector(".ph");
+      if (ph2) ph2.outerHTML = phHTML(f, false);
+    }
+  }
+
+  function tickNote() {
+    var el = $("loadnote");
+    if (!el) return;
+    var rem = active > 0 ? Q.length + active : 0;
+    el.textContent = rem > 0 ? ("포스터 불러오는 중… " + rem + "편 남음") : "";
+  }
+
+  function loadPosters(list) {
+    (sharedReady || Promise.resolve()).then(function () {
+      var todo = list.filter(function (f) {
+        var k = bkey(f);
+        return !POSTER[k] && !MISSED[k];
+      });
+      Q = todo;
+      if (todo.length && APP.canSearch()) {
+        var spawn = Math.min(WORKERS - active, Q.length);
+        for (var i = 0; i < spawn; i++) { active++; worker(); }
+      } else {
+        Q = [];
+      }
+      tickNote();
+    });
+  }
+
+  function worker() {
+    var f = null;
+    while (Q.length) {
+      var c = Q.shift();
+      var ck = bkey(c);
+      if (!POSTER[ck] && !MISSED[ck] && !pending[ck]) { f = c; break; }
+    }
+    if (!f) { active--; tickNote(); return; }
+    var fk = bkey(f);
+    pending[fk] = 1;
+    resolveTmdb(f).then(function (hit) {
+      if (hit) remember(f, hit.id, hit.poster || "", hit.year || 0);
+      else remember(f, 0, "", 0);
+    }).catch(function () {
+      MISSED[fk] = 1;
+      paintCard(f);
+    }).then(function () {
+      delete pending[fk];
+      tickNote();
+      setTimeout(worker, 50);
+    });
+  }
+
+  /* ── 서재에 담기 ── */
+  function addOne(f) {
+    if (!f) return Promise.resolve(null);
+    if (!APP.canSearch()) {
+      say("먼저 위쪽 TMDB 연결에서 키를 넣어주세요.");
+      return Promise.resolve(null);
+    }
+    var k = bkey(f);
+    var cachedId = f.id || TMDBID[k] || 0;
+    var pId = cachedId
+      ? Promise.resolve(cachedId)
+      : resolveTmdb(f).then(function (hit) {
+          if (hit && hit.id) { remember(f, hit.id, hit.poster || "", hit.year || 0); return hit.id; }
+          return 0;
+        });
+
+    return pId.then(function (tid) {
+      if (!tid) {
+        say(f.ko + " — TMDB에서 찾지 못했습니다.");
+        return null;
+      }
+      return APP.addByTmdbId(tid).then(function (film) {
+        say(f.ko + " 을 담았습니다.");
+        return film;
+      });
+    });
+  }
+
+  $("addAll").addEventListener("click", function () {
+    var list = visible().filter(function (f) { return !inLib(f); });
+    if (!list.length) { say("담을 작품이 없습니다."); return; }
+    if (!APP.canSearch()) { say("먼저 위쪽 TMDB 연결에서 키를 넣어주세요."); return; }
+
+    var btn = $("addAll");
+    btn.disabled = true;
+    var i = 0, ok = 0;
+
+    function step() {
+      if (i >= list.length) {
+        btn.disabled = false;
+        btn.textContent = "보이는 목록 전부 담기";
+        renderList(true);
+        say(ok + "편을 담았습니다.");
+        return;
+      }
+      var f = list[i++];
+      btn.textContent = "담는 중… " + i + " / " + list.length;
+      addOne(f).then(function (r) {
+        if (r) ok++;
+        setTimeout(step, 160);
+      }).catch(function () {
+        btn.disabled = false;
+        btn.textContent = "보이는 목록 전부 담기";
+      });
+    }
+    step();
+  });
+
+  $("find").addEventListener("input", function () {
+    findQ = this.value.trim();
+    renderList();
+  });
+
+  /* ── 공개 구글 시트에서 직접 새로 받기 ── */
+  var SHEET = "https://docs.google.com/spreadsheets/d/" +
+              "1uQ8a46P8RAYgCaVp2TumZ0o6DtdJd8Mt/export?format=csv&gid=1191184942";
+
+  function parseCSV(text){
+    text = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    var rows = [], row = [], cell = "", q = false;
+    for (var i = 0; i < text.length; i++){
+      var c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i+1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(cell); cell = ""; }
+      else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function(r){ return r.some(function(x){ return x.trim(); }); });
+  }
+
+  function sync(auto){
+    var btn = $("sync");
+    if (!auto) { btn.disabled = true; btn.textContent = "받는 중…"; }
+    return fetch(SHEET, { cache: "no-store" })
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function(txt){
+        var rows = parseCSV(txt);
+        var head = rows[0].map(function(x){ return x.trim(); });
+        var ix = {}; head.forEach(function(h, i){ ix[h] = i; });
+        var out = [];
+        rows.slice(1).forEach(function(r){
+          function g(k){ return (k in ix && r[ix[k]] !== undefined) ? String(r[ix[k]]).trim() : ""; }
+          var ko = g("한제"), en = g("영제");
+          if (!ko && !en) return;
+          out.push({ s: g("섹션"), ko: ko || en, en: en, d: g("감독"), c: g("국가") });
+        });
+        if (!out.length) throw new Error("읽은 작품이 없습니다");
+
+        BIFF.length = 0;
+        out.forEach(function(x){ BIFF.push(x); });
+        BIFF_SECTIONS.length = 0;
+        out.forEach(function(x){
+          if (x.s && BIFF_SECTIONS.indexOf(x.s) < 0) BIFF_SECTIONS.push(x.s);
+        });
+
+        btn.disabled = false; btn.textContent = "시트에서 새로 받기";
+        renderTabs(); renderList();
+        say(out.length + "편을 새로 받았습니다.");
+        return out.length;
+      })
+      .catch(function(e){
+        btn.disabled = false; btn.textContent = "다시 받기";
+        if (!auto) {
+          say("받지 못했습니다 — " + e.message);
+          $("list").insertAdjacentHTML("afterbegin",
+            '<p class="note" style="margin:0 0 14px;border:0;padding:0;color:#D4A8A2">' +
+            "시트를 받지 못했습니다 (" + e.message + ").</p>");
+        }
+      });
+  }
+
+  $("sync").addEventListener("click", function(){ sync(false); });
+
+  (function boot() {
+    try { window.localStorage.removeItem("biff-cache"); window.localStorage.removeItem("biff-posters-v1"); } catch(e){}
+    try {
+      var raw = window.localStorage.getItem("biff-posters-v2");
+      if (raw) {
+        var o = JSON.parse(raw);
+        POSTER = o.p || {}; TMDBID = o.t || {}; YEAR = o.y || {};
+      }
+    } catch (e) {}
+    sharedReady = syncShared();
+    renderTabs();
+    renderList();
+    sharedReady.then(function (changed) {
+      if (changed) renderList(true);
+    });
+  })();
+
+  try { APP.subscribe("biff", function () { renderTabs(); renderList(true); }); } catch (e) {}
+
+})();
+</script>
+</body>
+</html>

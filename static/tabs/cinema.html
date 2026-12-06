@@ -1,0 +1,1998 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>극장 상영작 · 시간표</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --room:transparent;
+    --panel:#141414; --panel2:#1C1C1C; --edge:#2A2A2A; --edge-hi:#424242;
+    --paper:#F3F3F3; --mut:#9E9E9E; --dim:#747474;
+    --inv-bg:#F2F2F2; --inv-fg:#111111;
+    --bad:#E08A82; --bad-bg:#241515; --few:#ECC38E;
+    --sans:"Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --room:transparent;
+    --panel:#FAFAFA; --panel2:#EFEFEF; --edge:#DCDCDC; --edge-hi:#B8B8B8;
+    --paper:#141414; --mut:#5E5E5E; --dim:#828282;
+    --inv-bg:#141414; --inv-fg:#FFFFFF;
+    --bad:#A3453E; --bad-bg:#F8ECEA; --few:#8A5218;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--room);color:var(--paper);font-family:var(--sans);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:4px 0 42px}
+  h1{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0 0 14px}
+
+  button{font-family:var(--sans);font-size:12.5px;font-weight:500;color:var(--paper);
+    background:var(--panel2);border:1px solid var(--edge);border-radius:5px;padding:6px 12px;
+    cursor:pointer;transition:background .14s,border-color .14s,color .14s}
+  button:hover{background:#282828;border-color:var(--edge-hi);color:#FFFFFF}
+  button[aria-pressed="true"]{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg);font-weight:700}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+  button:disabled{opacity:.45;cursor:default}
+
+  .tinyb{background:transparent;border:1px solid var(--edge);color:var(--mut);border-radius:5px;padding:4px 10px;font-size:12px}
+  .tinyb:hover{background:var(--panel2);border-color:var(--edge-hi);color:var(--paper)}
+  .favbtn{background:var(--inv-bg) !important;border-color:var(--inv-bg) !important;color:var(--inv-fg) !important;font-weight:700 !important}
+  .modebtn{background:transparent;border:1px solid var(--edge);color:var(--mut);border-radius:5px;padding:4px 10px;font-size:12px}
+  .modebtn:hover{background:var(--panel2);border-color:var(--edge-hi);color:var(--paper)}
+  .modebtn[aria-pressed="true"]{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg);font-weight:700}
+  .chip em{font-style:normal;font-size:10.5px;color:var(--mut);margin-left:4px;font-variant-numeric:tabular-nums}
+  .stact{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px;vertical-align:middle}
+  .stact button{font-size:11.5px;padding:2px 8px;border-radius:4px}
+  .nearbtn:hover,.favbtn:hover{opacity:.88}
+
+  .pick{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:12px 15px;margin:0 0 18px}
+  .pickhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pickhead b{font-size:13.5px;font-weight:700;color:var(--paper)}
+  .pickhead .pc{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+  .chip{display:inline-flex;align-items:center;font-size:12px;color:var(--paper);
+    background:var(--panel2);border:1px solid var(--edge);border-radius:5px;padding:2px 4px 2px 10px}
+  .chip button{border:0;background:none;padding:0 6px;min-height:0;min-width:22px;font-size:15px;line-height:1.3;color:var(--mut)}
+  .chip button:hover{color:var(--paper);background:none}
+  .pickbody{margin-top:12px;border-top:1px solid var(--edge);padding-top:12px}
+  .pickbody[hidden]{display:none}
+  .pf{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0}
+  .pf[hidden]{display:none}
+  .pf button{font-size:12px;padding:4px 10px;border-radius:5px;background:transparent;border:1px solid var(--edge);color:var(--mut)}
+  .pf button:hover{background:var(--panel2);color:var(--paper);border-color:var(--edge-hi)}
+  .pf button[aria-pressed="true"]{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg);font-weight:700}
+  .pf button i{font-style:normal;opacity:.65;margin-left:4px;font-size:10.5px;font-variant-numeric:tabular-nums}
+  .pickList{margin-top:10px;max-height:260px;overflow:auto;background:#0E0E0E;border:1px solid var(--edge);border-radius:5px;padding:2px 0}
+  .prow2{display:flex;align-items:center;gap:9px;padding:7px 11px;cursor:pointer;font-size:12.5px;border-bottom:1px solid rgba(255,255,255,.04)}
+  .prow2:last-child{border-bottom:0}
+  .prow2:hover{background:rgba(255,255,255,.04)}
+  .prow2 input{flex:none;accent-color:var(--inv-bg);width:16px;height:16px;margin:0}
+  .prow2 .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prow2 .pd{flex:none;font-size:11px;color:var(--dim)}
+  .pickList .tnote{padding:8px 10px;margin:0}
+  .pickact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .pickact select{background:var(--panel2);color:var(--paper);border:1px solid var(--edge);border-radius:5px;padding:5px 8px;font-family:var(--sans);font-size:12px;margin-left:4px}
+  .tnote{font-size:11.5px;color:var(--dim);line-height:1.55;margin:8px 0 0}
+  .tnote.bad{color:var(--bad)}
+
+  .tabs{display:flex;gap:2px;margin:0 0 12px;flex-wrap:wrap;border-bottom:1px solid var(--edge)}
+  .tabs button{background:transparent;border:0;border-radius:0;padding:8px 13px 10px;color:var(--mut);
+    font-size:13px;font-weight:500;position:relative;font-variant-numeric:tabular-nums}
+  .tabs button:hover{background:transparent;color:var(--paper)}
+  .tabs button[aria-pressed="true"]{background:transparent;border:0;color:var(--paper);font-weight:700}
+  .tabs button[aria-pressed="true"]::after{content:"";position:absolute;left:4px;right:4px;bottom:-1px;height:2px;background:var(--paper)}
+
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .fsearch{flex:1;min-width:180px;max-width:300px;height:36px;padding:0 12px;border-radius:6px;
+    border:1px solid var(--edge);background:var(--panel);color:var(--paper);font-family:var(--sans);font-size:13px}
+  .fsearch::placeholder{color:var(--dim)}
+  .houses{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+  .houses button{border-radius:5px;padding:5px 11px;font-size:12px;font-weight:500;
+    border:1px solid var(--edge);background:var(--panel);color:var(--mut);display:inline-flex;align-items:center;gap:5px}
+  .houses button i{font-style:normal;font-size:10.5px;opacity:.65;font-variant-numeric:tabular-nums}
+  .houses button:hover{border-color:var(--edge-hi);background:var(--panel2);color:var(--paper)}
+  .houses button[aria-pressed="true"]{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg);font-weight:700}
+
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:20px 14px}
+  .mcard{display:flex;flex-direction:column;text-align:left;padding:0;border:0;background:none;color:var(--paper);cursor:pointer;transition:transform .14s}
+  .mcard:hover{background:none;border:0;transform:translateY(-3px)}
+  .mpost{position:relative;width:100%;aspect-ratio:2/3;border-radius:7px;overflow:hidden;
+    background:var(--panel2);border:1px solid var(--edge)}
+  .mpost img{width:100%;height:100%;object-fit:cover;display:block}
+  .mpost-ph{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:12px 10px;background:linear-gradient(160deg,#232326,#111114);color:#F0F0F2}
+  .mpost-ph b{font-size:13px;font-weight:700;line-height:1.35;word-break:keep-all;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .mpost-ph span{font-size:10.5px;opacity:.65;margin-top:4px}
+  .mbadge{position:absolute;right:6px;bottom:6px;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;
+    padding:2px 7px;border-radius:4px;background:rgba(14,14,14,.84);color:#F3F3F3;backdrop-filter:blur(4px)}
+  .mcard .mt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    font-size:13.5px;font-weight:600;line-height:1.35;color:var(--paper);margin:8px 0 2px;word-break:keep-all}
+  .mcard .ms{font-size:11.5px;color:var(--mut);line-height:1.35;font-variant-numeric:tabular-nums}
+
+  .mview[hidden]{display:none}
+  .backbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;margin:0 0 14px;
+    background:var(--panel);border:1px solid var(--edge);border-radius:6px;color:var(--paper);font-size:13px;font-weight:600}
+  .backbtn:hover{background:var(--panel2);border-color:var(--edge-hi)}
+
+  .mhero{display:grid;grid-template-columns:156px minmax(0,1fr);gap:20px;align-items:start;
+    background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:18px;margin:0 0 18px}
+  .mhero-post{width:100%;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:var(--panel2);border:1px solid var(--edge)}
+  .mhero-post img{width:100%;height:100%;object-fit:cover;display:block}
+  .mhero-title{margin:0 0 4px;font-size:22px;font-weight:800;line-height:1.25;letter-spacing:-.02em;word-break:keep-all}
+  .mhero-sub{font-size:12.5px;color:var(--mut);line-height:1.55;margin:0 0 8px}
+  .mhero-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 11px}
+  .mhero-score{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;
+    background:var(--panel2);border:1px solid var(--edge-hi);color:var(--paper);font-variant-numeric:tabular-nums}
+  .mhero-rbadge{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;
+    border-radius:6px;font-size:11.5px;font-weight:700;line-height:1.2;
+    background:var(--panel2);border:1px solid var(--edge);color:var(--paper);text-decoration:none;
+  }
+  .mhero-rbadge b{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:26px;height:20px;padding:0 5px;border-radius:4px;
+    font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;
+  }
+  .mhero-rbadge.imdb b{background:#f5c518;color:#111111}
+  .mhero-rbadge.meta-g b{background:#6fb84a;color:#111111}
+  .mhero-rbadge.meta-y b{background:#e0c452;color:#111111}
+  .mhero-rbadge.meta-r b{background:#d4604e;color:#ffffff}
+  .mhero-rbadge.rt-f b{background:#e0472f;color:#ffffff}
+  .mhero-rbadge.rt-r b{background:#4e9a4e;color:#ffffff}
+  .mhero-rbadge.tmdb b{background:#01b4e4;color:#0d253f}
+  .mhero-rbadge.pred{background:rgba(255,47,110,.14);border-color:rgba(255,47,110,.32);color:#ff6b96}
+  .mhero-rbadge.pred b{background:#ff2f6e;color:#ffffff}
+  .mhero-rbadge.avg b{background:#3f3f46;color:#ffffff}
+  .mhero-rload{font-size:11.5px;color:var(--mut)}
+  .mhero-post{cursor:pointer}
+  html[data-mode="light"] .mhero-rbadge{background:#f0f0f3;border-color:#dcdce2;color:#1c1c20}
+  html[data-mode="light"] .mhero-rbadge.pred{background:#fff0f4;border-color:#ffc2d4;color:#d61f59}
+  html[data-mode="light"] .mhero-rbadge.avg b{background:#27272a;color:#ffffff}
+  .mhero-ov{font-size:13px;color:#CFCFCF;line-height:1.68;margin:0 0 10px;word-break:keep-all}
+  .mhero-crew{font-size:12px;color:var(--mut);line-height:1.6}
+  .mhero-crew b{color:var(--paper);font-weight:600;margin-right:5px}
+  .mhero-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+
+  .tgroups{display:flex;flex-direction:column;gap:12px}
+  .tbox{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:14px 16px}
+  .tbox-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--edge)}
+  .tbox-hd b{font-size:15px;font-weight:700;color:var(--paper)}
+  .tbox-hd span{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px}
+  .scard{display:flex;flex-direction:column;gap:3px;padding:10px 11px;border-radius:6px;
+    background:#0F0F0F;border:1px solid var(--edge);color:var(--paper)}
+  .scard-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+  .scard-tm{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:var(--paper)}
+  .scard-end{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .scard-hall{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .scard-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;font-size:11px}
+  .scard-fmt{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seat{font-style:normal;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;
+    padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.08);color:#B8C9AE;white-space:nowrap}
+  .seat.few{background:rgba(216,154,74,.20);color:var(--few)}
+  .seat.sold{background:rgba(186,84,74,.24);color:var(--bad)}
+
+  .loadwrap{padding:56px 20px;text-align:center;border:1px dashed var(--edge);border-radius:8px;color:var(--mut);font-size:13px;line-height:1.8}
+  .loadwrap b{display:block;font-size:17px;color:var(--paper);margin-bottom:4px}
+  .empty{padding:36px 8px;text-align:center;font-size:13.5px;color:var(--dim)}
+  .syncfoot{margin-top:18px;font-size:11.5px;color:var(--dim)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  html[data-mode="light"] button{background:var(--panel2);border-color:var(--edge);color:var(--paper)}
+  html[data-mode="light"] button:hover{background:#E5E5E5;border-color:var(--edge-hi);color:#111111}
+  html[data-mode="light"] button[aria-pressed="true"]{background:var(--inv-bg);border-color:var(--inv-bg);color:var(--inv-fg)}
+  html[data-mode="light"] .tabs button{background:transparent;border:0;color:var(--mut)}
+  html[data-mode="light"] .tabs button[aria-pressed="true"]{background:transparent;color:var(--paper)}
+  html[data-mode="light"] .pickList{background:#FFFFFF;border-color:var(--edge)}
+  html[data-mode="light"] .prow2{border-bottom-color:#EFEFEF}
+  html[data-mode="light"] .prow2:hover{background:#F5F5F5}
+  html[data-mode="light"] .mpost-ph{background:linear-gradient(160deg,#EBEBEE,#DCDCDE);color:#1A1A1E}
+  html[data-mode="light"] .mhero-ov{color:#353535}
+  html[data-mode="light"] .scard{background:#FFFFFF;border-color:#DCDCDC}
+  html[data-mode="light"] .seat{background:#ECECEC;color:#2E6A36}
+  html[data-mode="light"] .seat.few{background:#F5E5CF;color:#8A5218}
+  html[data-mode="light"] .seat.sold{background:#F4DDD9;color:#99362E}
+
+  @media (max-width:760px){
+    .wrap{padding:4px 4px 36px}
+    h1{font-size:21px;margin-bottom:10px}
+    .pick{padding:11px 12px;margin-bottom:14px}
+    .tabs,.houses,.pf{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+    .tabs::-webkit-scrollbar,.houses::-webkit-scrollbar,.pf::-webkit-scrollbar{display:none}
+    .tabs button,.houses button,.pf button{flex:none;white-space:nowrap}
+    .fsearch{max-width:none;width:100%;font-size:16px;height:42px}
+    .pickact select{font-size:16px;height:38px}
+    .mgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+    .mcard .mt{font-size:12.5px}
+    .mcard .ms{font-size:11px}
+    .mhero{grid-template-columns:104px minmax(0,1fr);gap:14px;padding:14px}
+    .mhero-title{font-size:17.5px}
+    .mhero-ov{font-size:12.5px}
+    .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .tbox{padding:12px}
+  }
+</style>
+<script>
+/* 부모 창의 공유 저장소에 연결합니다. 단독으로 열었을 때도 동작하도록 대비합니다. */
+var APP = (function () {
+  try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; }
+  catch (e) {}
+  var recs = {}, subs = [];
+  return {
+    records: recs,
+    rec: function (id) {
+      return recs[id] || (recs[id] = { score: 0, status: "", comment: "", spoiler: false, at: "" });
+    },
+    score: function (id) { return recs[id] ? (recs[id].score || 0) : 0; },
+    setScore: function (id, v) { this.rec(id).score = v || 0; this.notify(); },
+    library: [],
+    clearLibrary: function () { this.library = []; this.notify(); return 0; },
+    canSearch: function () { return false; },
+    searchMovies: function () { return Promise.reject(new Error("연결 없음")); },
+    addByTmdbId: function () { return Promise.reject(new Error("연결 없음")); },
+    directorFilms: function () { return Promise.reject(new Error("연결 없음")); },
+    similarTo: function () { return Promise.reject(new Error("연결 없음")); },
+    crit: {},
+    critOf: function () { return null; },
+    critLoad: function () { return Promise.reject(new Error("연결 없음")); },
+    findByTmdb: function () { return null; },
+    dedupe: function () { return 0; },
+    removeFilm: function () {},
+    posters: function () { return Promise.reject(new Error("연결 없음")); },
+    setPoster: function () {},
+    savedCSV: { cinema: "", schedule: "" },
+    setCSV: function () {},
+    kobisKey: "",
+    setKobis: function () {},
+    preview: function () { return Promise.reject(new Error("연결 없음")); },
+    searchPeople: function () { return Promise.resolve([]); },
+    findByPerson: function () { return Promise.resolve(null); },
+    reviews: function () { return Promise.resolve([]); },
+    popular: function () { return Promise.reject(new Error("연결 없음")); },
+    director: function () { return Promise.resolve(""); },
+    releasedIn: function () { return Promise.reject(new Error("연결 없음")); },
+    keysBaked: false,
+    subscribe: function (name, fn) { subs.push({ name: name, fn: fn }); },
+    notify: function (from) {
+      subs.forEach(function (s) {
+        if (s.name === from) return;
+        try { s.fn(); } catch (e) {}
+      });
+    }
+  };
+})();
+
+/* 작품 목록은 부모 창의 서재에서 받습니다. 검색으로 추가하면 여기에 바로 반영됩니다. */
+/* 서재와 "같은 배열"을 가리켜야 합니다. 복사본을 쓰면 담아도 이 화면은 모릅니다. */
+var FILMS = APP.library || [];
+var FILM_BY_ID = {};
+FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
+function film(id) { return FILM_BY_ID[id]; }
+
+var EMPTY_HTML = "<div class='emptybox'><b>서재가 비어 있습니다</b>위쪽 <b>검색창</b>에서 제목을 검색해 담아보세요.</div>";
+
+/* 메타스코어 · 로튼토마토 배지.
+   메타스코어는 61 이상 초록 · 40~60 노랑 · 그 아래 빨강 (메타크리틱 기준).
+   로튼토마토는 60% 이상이 신선(빨강 토마토) 입니다. */
+function critHTML(f) {
+  var c = APP.critOf(f.id);
+  if (!c) return '<div class="crit" data-crit="' + f.id + '"></div>';
+  var out = [];
+  if (c.meta !== null && c.meta !== undefined) {
+    var mc = c.meta >= 61 ? "g" : (c.meta >= 40 ? "y" : "r");
+    out.push('<span class="cb ' + mc + '"><b>' + c.meta + '</b>메타스코어</span>');
+  }
+  if (c.rt !== null && c.rt !== undefined) {
+    out.push('<span class="cb ' + (c.rt >= 60 ? "fresh" : "rotten") + '"><b>' +
+             c.rt + '%</b>' + (c.rt >= 60 ? "신선" : "썩음") + '</span>');
+  }
+  if (!out.length) out.push('<span class="cnote">평론 점수 없음</span>');
+  return '<div class="crit">' + out.join("") + "</div>";
+}
+
+/* 아직 안 받아온 자리를 채웁니다. 꺼낼 때 그 작품만 한 번 요청합니다. */
+function critFill(root, redraw) {
+  var slots = (root || document).querySelectorAll("[data-crit]");
+  Array.prototype.forEach.call(slots, function (el) {
+    var id = el.getAttribute("data-crit");
+    el.removeAttribute("data-crit");
+    el.innerHTML = '<span class="cnote">평론 점수 불러오는 중…</span>';
+    APP.critLoad(id).then(function (res) {
+      if (APP.critOf(id)) {
+        if (typeof redraw === "function") redraw();
+      } else {
+        el.innerHTML = '<span class="cnote">평론 점수 없음</span>';
+      }
+    }).catch(function (e) {
+      el.innerHTML = '<span class="cnote">' + (e && e.message ? e.message : "평론 점수 없음") + "</span>";
+    });
+  });
+}
+
+/* 예고편 · 스틸컷: TMDB 에서 받아온 것이 있으면 실물로, 없으면 자리 표시로 */
+function MED(f) {
+  try {
+    var m = (APP.media || {})[f.id];
+    if (m && m.poster) return m;
+    if (f && f.poster) return { id: f.id, tmdbId: f.tmdbId || null, poster: f.poster, stills: (m && m.stills) || [], trailer: (m && m.trailer) || null };
+    return m || null;
+  } catch (e) { return null; }
+}
+function canEmbed() {
+  /* 유튜브는 페이지 출처를 확인할 수 없으면 "동영상 플레이어 구성 오류 153" 을 냅니다.
+     내려받은 파일을 그냥 열면(file://) 출처가 없어 어떤 방법으로도 재생되지 않습니다.
+     주소가 http/https 일 때만 그 자리 재생을 시도합니다. */
+  try {
+    var p = (window.top && window.top.location && window.top.location.protocol) || location.protocol;
+    return p === "http:" || p === "https:";
+  } catch (e) { return location.protocol === "http:" || location.protocol === "https:"; }
+}
+
+function trailerHTML(f, cls) {
+  var md = MED(f);
+  var tag = (cls === "trailer") ? "tt" : "trailer-tag";
+  if (md && md.trailer) {
+    var thumb = (md.stills && md.stills[0]) || md.poster || "";
+    var embed = canEmbed();
+    return '<div class="' + cls + ' tw" data-key="' + md.trailer + '" data-embed="' + embed + '" ' +
+      'role="button" tabindex="0" aria-label="' + f.ko + ' 예고편" style="background:#000">' +
+      (thumb ? '<img src="' + thumb + '" alt="" style="position:absolute;inset:0;' +
+               'width:100%;height:100%;object-fit:cover;opacity:.5">' : "") +
+      '<span class="play"></span>' +
+      '<span class="' + tag + '">' +
+        (embed ? "눌러서 재생" : "눌러서 유튜브에서 보기") + "</span>" +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + md.trailer +
+        '" target="_blank" rel="noopener">유튜브</a>' +
+      (embed ? "" : '<span class="whyout">파일을 직접 열면 유튜브가 재생을 막습니다</span>') +
+      "</div>";
+  }
+  return '<div class="' + cls + '" role="button" tabindex="0" aria-label="예고편 자리">' +
+    '<span class="glow" style="background:radial-gradient(circle at 50% 50%,' +
+      f.fg + '55,' + f.bg + ' 70%)"></span><span class="play"></span>' +
+    '<span class="' + (cls === "trailer" ? "tt" : "trailer-tag") + '">' +
+    (md ? "예고편 없음" : "예고편 자리 — 위에서 TMDB 를 연결하세요") + '</span></div>';
+}
+function stillsHTML(f, n) {
+  var md = MED(f);
+  if (md && md.stills && md.stills.length) {
+    return md.stills.slice(0, n).map(function (u) {
+      return '<div data-zoom="' + u + '" role="button" tabindex="0" aria-label="스틸컷 확대" ' +
+             'style="background-image:url(' + u + ');background-size:cover;' +
+             'background-position:center;cursor:zoom-in"></div>';
+    }).join("");
+  }
+  return f.stills.slice(0, n).map(function (c) {
+    return '<div style="background:' + c + '"></div>';
+  }).join("");
+}
+
+/* 눌렀을 때의 동작을 문서 하나에 몰아 둡니다. 모듈마다 따로 붙이지 않아도 됩니다. */
+document.addEventListener("click", function (e) {
+  var t = e.target;
+
+  var out = t.closest && t.closest(".ytout");
+  if (out) return;                                  // 유튜브 링크는 그대로 열리게
+
+  var tw = t.closest && t.closest(".tw");
+  if (tw && tw.dataset.key) {
+    if (tw.dataset.embed !== "true") {
+      window.open("https://www.youtube.com/watch?v=" + tw.dataset.key, "_blank", "noopener");
+      return;
+    }
+    tw.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + tw.dataset.key +
+      '?autoplay=1&rel=0" title="예고편" allowfullscreen allow="autoplay; encrypted-media" ' +
+      'style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + tw.dataset.key +
+      '" target="_blank" rel="noopener">유튜브</a>';
+    tw.classList.remove("tw");
+    return;
+  }
+
+  var zm = t.closest && t.closest("[data-zoom]");
+  if (zm) {
+    var zSrc = zm.getAttribute("data-zoom");
+    var grp = zm.parentElement ? Array.prototype.map.call(zm.parentElement.querySelectorAll("[data-zoom]"), function (el) { return el.getAttribute("data-zoom"); }).filter(Boolean) : [zSrc];
+    var zIdx = Math.max(0, grp.indexOf(zSrc));
+    var hEl = document.querySelector(".title, h1, h2");
+    var zTitle = hEl ? (hEl.textContent || "").trim() : "";
+    try {
+      if (window.parent && window.parent !== window && window.parent.APP && typeof window.parent.APP.openStillViewer === "function") {
+        window.parent.APP.openStillViewer(grp.length ? grp : [zSrc], zIdx, zTitle);
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-still", urls: grp.length ? grp : [zSrc], idx: zIdx, title: zTitle }, "*");
+        return;
+      }
+    } catch (err) {}
+    openZoom(zSrc);
+    return;
+  }
+});
+
+/* 스틸컷 확대 */
+function openZoom(src) {
+  var o = document.createElement("div");
+  o.className = "zoomwrap";
+  /* iframe 안에서는 fixed 가 화면 기준이 아니라 iframe 상자 기준입니다.
+     그래서 바깥 스크롤 위치를 받아 "지금 눈에 보이는 자리" 에 놓습니다. */
+  var vh = (OUTER && OUTER.vh) || window.innerHeight || 700;
+  var top = Math.max(0, (OUTER && OUTER.top) || 0);
+  o.style.position = "absolute";
+  o.style.top = top + "px";
+  o.style.left = "0";
+  o.style.right = "0";
+  o.style.height = vh + "px";
+  o.innerHTML = '<img src="' + src + '" alt="스틸컷 확대">' +
+                '<span class="zoomclose">닫기 · 아무 곳이나 누르세요</span>';
+  o.addEventListener("click", function () { o.remove(); });
+  document.addEventListener("keydown", function esc(ev) {
+    if (ev.key === "Escape") { o.remove(); document.removeEventListener("keydown", esc); }
+  });
+  document.body.appendChild(o);
+}
+
+var MODKEY = "cinema";
+
+/* 화면 안쪽에서 바깥 페이지를 특정 위치로 스크롤시킵니다.
+   iframe 자체에는 스크롤이 없으므로 바깥에 부탁해야 합니다. */
+function askDownload(name, blob) {
+  try { parent.postMessage({ tag: "proto-download", name: name, blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+function askOpen(blob) {
+  try { parent.postMessage({ tag: "proto-open", blob: blob }, "*"); return true; }
+  catch (e) { return false; }
+}
+
+function askCapture(el, name, onResult) {
+  try {
+    var r = el.getBoundingClientRect();
+    var once = function (e) {
+      if (!e.data || e.data.tag !== "proto-capture-result") return;
+      window.removeEventListener("message", once);
+      onResult(e.data.ok, e.data.msg);
+    };
+    window.addEventListener("message", once);
+    parent.postMessage({
+      tag: "proto-capture",
+      name: name,
+      rect: { x: r.left, y: r.top, w: r.width, h: r.height }
+    }, "*");
+    return true;
+  } catch (e) { return false; }
+}
+
+function askScroll(y) {
+  try { parent.postMessage({ tag: "proto-scrollto", y: y }, "*"); } catch (e) {}
+}
+
+/* 바깥 스크롤 위치. 진열장 정보 패널이 이 값을 보고 따라 내려갑니다. */
+var OUTER = { top: 0, vh: 800 };
+var scrollSubs = [];
+function onOuterScroll(fn) { scrollSubs.push(fn); }
+window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (d && d.tag === "proto-mode") {
+    document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    return;
+  }
+  if (!d || d.tag !== "proto-scroll") return;
+  OUTER.top = d.top; OUTER.vh = d.vh;
+  scrollSubs.forEach(function (f) { try { f(OUTER); } catch (x) {} });
+});
+
+/* 내용 높이를 부모에게 알려, 안쪽에 또 스크롤바가 생기지 않게 합니다.
+   postMessage 는 file:// 로 열어도 막히지 않습니다. */
+(function () {
+  var KEY = MODKEY, last = 0;
+  function report() {
+    try {
+      /* body.scrollHeight 를 재면 안 됩니다. body 는 iframe 높이보다 작아질 수 없어서
+         부모가 iframe 을 키울 때마다 측정값도 같이 커지는 되먹임이 생깁니다.
+         내용이 담긴 .wrap 만 재면 iframe 높이와 무관한 값이 나옵니다. */
+      /* 진열장은 최상위 컨테이너 이름이 .room 입니다.
+         .wrap 만 찾으면 못 찾아 높이가 늘어나지 않고 화면이 잘립니다. */
+      var el = document.querySelector(".wrap, .room") || document.body.firstElementChild;
+      var h = el ? Math.ceil(el.offsetTop + el.offsetHeight + 24)
+                 : document.documentElement.scrollHeight;
+      if (Math.abs(h - last) < 8) return;
+      last = h;
+      parent.postMessage({ tag: "proto-height", k: KEY, h: h }, "*");
+    } catch (e) {}
+  }
+  window.addEventListener("load", report);
+  setInterval(report, 350);
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>극장 시간표</h1>
+
+  <section class="pick" id="pick" aria-label="극장 고르기">
+    <div class="pickhead">
+      <b>극장</b><span class="pc" id="pickCount"></span>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
+        <button type="button" class="modebtn" id="pickFavView" hidden aria-pressed="false">★ 즐겨찾기</button>
+        <button type="button" class="modebtn" id="pickNear" aria-pressed="false">📍 주변 극장</button>
+        <button type="button" class="tinyb" id="pickToggle" aria-expanded="false">지역 고르기</button>
+      </div>
+    </div>
+    <div class="chips" id="pickChips"></div>
+    <p class="tnote" id="pickStatus" hidden style="margin-top:8px"></p>
+    <div class="pickbody" id="pickBody" hidden>
+      <div class="pf" id="pickRegions" role="group" aria-label="지역"></div>
+      <div class="pf" id="pickDistricts" role="group" aria-label="구" hidden></div>
+      <div class="pickList" id="pickList" aria-live="polite"></div>
+      <div class="pickact">
+        <label class="tnote" style="margin:0">기간
+          <select id="pickDays" aria-label="받을 기간">
+            <option value="3">3일</option><option value="5">5일</option>
+            <option value="7" selected>7일</option><option value="10">10일</option>
+            <option value="14">14일</option>
+          </select></label>
+        <button type="button" class="tinyb" id="pickAreaAll">이 구 전체 선택</button>
+        <button type="button" class="tinyb favbtn" id="pickFavSave">★ 즐겨찾기 등록</button>
+        <button type="button" class="tinyb" id="pickFavClear" hidden>즐겨찾기 해제</button>
+        <button type="button" class="tinyb" id="pickClear">선택 비우기</button>
+      </div>
+      <p class="tnote" id="pickNote"></p>
+    </div>
+  </section>
+
+  <section id="listView" aria-label="상영 중인 영화 목록">
+    <div class="tabs" id="tabs"></div>
+    <div class="toolbar" id="toolbar" hidden>
+      <input type="text" class="fsearch" id="movieFilter" placeholder="영화 제목 검색…" autocomplete="off" aria-label="상영작 검색">
+      <div class="houses" id="houses" role="group" aria-label="극장 필터"></div>
+    </div>
+    <div id="movieGrid"></div>
+  </section>
+
+  <section id="movieView" class="mview" hidden aria-label="선택한 영화 시간표">
+    <button type="button" class="backbtn" id="backToList">← 상영작 목록으로</button>
+    <div id="movieHero"></div>
+    <div class="tabs" id="mvDates"></div>
+    <div id="mvTheaters" class="tgroups"></div>
+  </section>
+
+  <p class="syncfoot" id="syncLog"></p>
+  <textarea id="csv" spellcheck="false" style="display:none" aria-hidden="true" tabindex="-1"></textarea>
+  <p aria-live="polite" class="sr" id="live"></p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var $ = function(id){ return document.getElementById(id); };
+  var S = [], DAYS = [], day = null, filterHouse = "", filterQuery = "";
+  var selectedTitle = null, selectedDay = null;
+  var YWRAP = false;
+
+  /* ---------- 전국 극장 고르기 상태 (지역 무관 체크 · 즐겨찾기 · 주변 극장) ---------- */
+  var SELKEY = "cinema-picks", FAVKEY = "cinema-favs", CODESKEY = "cinema-codes", AREAKEY = "cinema-area";
+  var POSTER_CACHE_KEY = "cinema-poster-cache-v1";
+  var MAX_SEL = 40;
+  var NO_DIST = "-";
+
+  var FAV = (function () {
+    try {
+      var a = JSON.parse(window.localStorage.getItem(FAVKEY) || "[]");
+      return Array.isArray(a) ? a.filter(function (t) { return t && t.code && t.name; }).slice(0, MAX_SEL) : [];
+    } catch (e) { return []; }
+  })();
+  var SEL = (function () {
+    if (FAV.length) {
+      var cp = FAV.slice(0, MAX_SEL);
+      try { window.localStorage.setItem(SELKEY, JSON.stringify(cp)); } catch (e) {}
+      return cp;
+    }
+    try {
+      var a = JSON.parse(window.localStorage.getItem(SELKEY) || "[]");
+      return Array.isArray(a) ? a.filter(function (t) { return t && t.code && t.name; }).slice(0, MAX_SEL) : [];
+    } catch (e) { return []; }
+  })();
+  var ALL = null;
+  var PK = { region: "", district: "", days: 7 };
+  var nearMode = false, nearDistMap = {}, lastNearList = [];
+
+  function selCodesKey(list) {
+    return (list || SEL).map(function (t) { return t.code; }).slice().sort().join(",");
+  }
+  function saveSel() {
+    try { window.localStorage.setItem(SELKEY, JSON.stringify(SEL)); } catch (e) {}
+  }
+  function saveFav() {
+    try {
+      if (FAV.length) window.localStorage.setItem(FAVKEY, JSON.stringify(FAV));
+      else window.localStorage.removeItem(FAVKEY);
+    } catch (e) {}
+  }
+  function saveArea() {
+    try {
+      if (PK.region) window.localStorage.setItem(AREAKEY, JSON.stringify({ region: PK.region, district: PK.district }));
+      else window.localStorage.removeItem(AREAKEY);
+    } catch (e) {}
+  }
+  function updateFavUi() {
+    var clr = $("pickFavClear");
+    if (clr) clr.hidden = !FAV.length;
+    var fv = $("pickFavView");
+    if (fv) {
+      fv.hidden = !FAV.length;
+      fv.textContent = "★ 즐겨찾기 " + FAV.length;
+      fv.setAttribute("aria-pressed", String(!nearMode && isFavActive()));
+    }
+    var nb = $("pickNear");
+    if (nb) nb.setAttribute("aria-pressed", String(!!nearMode));
+  }
+  function isFavActive() {
+    return FAV.length > 0 && SEL.length === FAV.length &&
+      FAV.every(function (f) { return SEL.some(function (s) { return s.code === f.code; }); });
+  }
+  function distOf(t) { return t.district || NO_DIST; }
+  function distLabel(d) { return d === NO_DIST ? "기타" : d; }
+  function areaName() {
+    if (nearMode) return "📍 내 주변 극장";
+    if (isFavActive()) return "★ 즐겨찾기";
+    if (!PK.region) return "";
+    var same = SEL.length > 0 && SEL.every(function (t) {
+      return t.region === PK.region && (!PK.district || distOf(t) === PK.district);
+    });
+    if (!same) return "";
+    return PK.region + (PK.district && PK.district !== NO_DIST ? " " + PK.district : "");
+  }
+  function distKm(p, q) {
+    var rad = Math.PI / 180;
+    var dLat = (q.lat - p.lat) * rad, dLng = (q.lng - p.lng) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(p.lat * rad) * Math.cos(q.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function say(m) { var l = $("live"); if (l) l.textContent = m || ""; }
+  function syncNote(t) { var el = $("syncLog"); if (el) el.innerHTML = t || ""; }
+  function setStatus(t, bad) {
+    var st = $("pickStatus");
+    if (!st) return;
+    st.className = "tnote" + (bad ? " bad" : "");
+    st.innerHTML = t || "";
+    st.hidden = !t;
+  }
+  function pickMsg(t, bad) {
+    var el = $("pickNote");
+    if (el) {
+      el.className = "tnote" + (bad ? " bad" : "");
+      el.innerHTML = t || "";
+    }
+    if ($("pickBody") && $("pickBody").hidden) setStatus(t, bad);
+  }
+  function hhmm(m) {
+    var h = Math.floor(m / 60), n = m % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (n < 10 ? "0" : "") + n;
+  }
+  function endOf(s) { return s.start + s.runtime; }
+  function dkey(d) {
+    var m = parseInt(String(d).slice(0, 2), 10), dd = parseInt(String(d).slice(3, 5), 10);
+    if (YWRAP && m <= 3) m += 12;
+    return m * 100 + dd;
+  }
+  function todayKST() {
+    var k = new Date(Date.now() + 9 * 3600000);
+    return k.getUTCFullYear() + "-" +
+      String(k.getUTCMonth() + 1).padStart(2, "0") + "-" +
+      String(k.getUTCDate()).padStart(2, "0");
+  }
+  function kstClock(iso) {
+    var t = Date.parse(iso || "");
+    if (isNaN(t)) return "";
+    var k = new Date(t + 9 * 3600000);
+    return (k.getUTCMonth() + 1) + "/" + k.getUTCDate() + " " +
+      String(k.getUTCHours()).padStart(2, "0") + ":" + String(k.getUTCMinutes()).padStart(2, "0");
+  }
+  function apiOrigin() {
+    var o = "";
+    try { o = (window.parent && window.parent.location.origin) || location.origin; } catch (e) { o = location.origin; }
+    return (!o || o === "null") ? "" : o;
+  }
+  function webOK() {
+    var proto = location.protocol;
+    try { if (window.parent) proto = window.parent.location.protocol; } catch (e) {}
+    return proto === "http:" || proto === "https:";
+  }
+
+  /* ---------- CSV 파싱 ---------- */
+  var HOUSES = ["영화의전당", "CGV", "롯데시네마", "메가박스", "모퉁이극장"];
+  function houseOf(venue) {
+    var v = String(venue || "").trim();
+    for (var i = 0; i < HOUSES.length; i++) {
+      var h = HOUSES[i];
+      if (v.indexOf(h) !== 0) continue;
+      var rest = v.slice(h.length).trim().split(" ");
+      return (h === "영화의전당" || h === "모퉁이극장" || !rest[0]) ? h : (h + " " + rest[0]);
+    }
+    return v.split(" ").slice(0, 2).join(" ");
+  }
+  function houseOfS(s) { return s.theater || houseOf(s.venue); }
+  function hallOfS(s) {
+    var h = houseOfS(s), v = String(s.venue || "").trim();
+    if (h && v.indexOf(h) === 0) return v.slice(h.length).trim() || v;
+    return v;
+  }
+
+  function splitCSV(line) {
+    var out = [], cell = "", q = false;
+    for (var i = 0; i < line.length; i++) {
+      var c = line.charAt(i);
+      if (q) {
+        if (c === '"') {
+          if (line.charAt(i + 1) === '"') { cell += '"'; i++; }
+          else q = false;
+        } else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { out.push(cell); cell = ""; }
+      else cell += c;
+    }
+    out.push(cell);
+    return out;
+  }
+
+  function parse(text) {
+    if (!text || !text.trim()) return [];
+    var rows = text.trim().split(/\r?\n/).map(splitCSV);
+    var head = rows.shift().map(function (h) { return h.trim(); });
+    var ix = {};
+    head.forEach(function (h, i) { ix[h] = i; });
+    var out = [];
+    rows.forEach(function (r, n) {
+      if (r.length < 5) return;
+      if (!/^\d{2}-\d{2}$/.test((r[ix["date"]] || "").trim())) return;
+      var g = function (k) { return (r[ix[k]] || "").trim(); };
+      var hm = g("start").split(":");
+      out.push({
+        id: "s" + n,
+        title: g("title"),
+        venue: g("venue"),
+        date: g("date"),
+        start: parseInt(hm[0], 10) * 60 + parseInt(hm[1], 10),
+        runtime: parseInt(g("runtime"), 10) || 0,
+        left: g("seatsLeft") === "" ? null : parseInt(g("seatsLeft"), 10),
+        total: g("seatsTotal") === "" ? null : parseInt(g("seatsTotal"), 10),
+        theater: g("theater"),
+        code: g("code"),
+        fmt: g("fmt")
+      });
+    });
+    return out;
+  }
+
+  /* ---------- TMDB 포스터 · 상세 정보 캐시 ---------- */
+  var POSTERS = (function () {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(POSTER_CACHE_KEY) || "{}");
+      if (!raw || typeof raw !== "object") return {};
+      Object.keys(raw).forEach(function (k) {
+        if (!raw[k] || !raw[k].poster) delete raw[k];
+      });
+      return raw;
+    } catch (e) { return {}; }
+  })();
+  var posterSaveTimer = null;
+  function savePosterCache() {
+    clearTimeout(posterSaveTimer);
+    posterSaveTimer = setTimeout(function () {
+      try {
+        var clean = {};
+        var keys = Object.keys(POSTERS).filter(function (k) { return POSTERS[k] && POSTERS[k].poster; });
+        if (keys.length > 260) keys = keys.slice(keys.length - 220);
+        keys.forEach(function (k) { clean[k] = POSTERS[k]; });
+        window.localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(clean));
+      } catch (e) {}
+    }, 600);
+  }
+
+  var FILM_DETAIL = {};
+  var FILM_CRIT = {};
+  var FILM_HITS = {};
+  var posterQueue = [], posterActive = 0, posterQueued = {}, posterMissed = {};
+  var MAX_POSTER_WORKERS = 6;
+  var nowPlayingIndex = null, nowPlayingReady = null;
+
+  function getParentApp() {
+    try { return (typeof APP !== "undefined" && APP) || (window.parent && window.parent.APP) || null; } catch (e) { return null; }
+  }
+  function cleanMovieTitle(raw) {
+    return String(raw || "")
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\([^)]*(더빙|자막|4K|IMAX|돌비|Dolby|GV|무대인사|재개봉|디렉터스|확장판|특별판|2D|3D|리마스터|시사회|상영회|광음)[^)]*\)/gi, " ")
+      .replace(/\b(4K|IMAX|2D|3D|ATMOS|DOLBY|GV)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function normTitle(t) {
+    return String(t || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+  }
+  function pickBestHit(list, q) {
+    var target = normTitle(q);
+    var scored = list.map(function (m, idx) {
+      var nt = normTitle(m.title), no = normTitle(m.original_title);
+      var exact = (nt === target || no === target) ? 1000 : 0;
+      var yr = parseInt(String(m.release_date || "").slice(0, 4), 10) || 0;
+      var recent = yr >= 2022 ? 220 : (yr >= 2018 ? 80 : 0);
+      var pop = Math.min(120, Math.round(m.popularity || 0));
+      var poster = m.poster_path ? 30 : 0;
+      return { m: m, score: exact + recent + pop + poster - idx * 5 };
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.map(function (x) { return x.m; });
+  }
+  function searchWithFallbacks(parentApp, rawTitle) {
+    var q1 = cleanMovieTitle(rawTitle) || rawTitle;
+    var candidates = [q1];
+    var q2 = q1.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (q2 && candidates.indexOf(q2) < 0) candidates.push(q2);
+    var q3 = q2.replace(/^극장판\s*/, "").split(":")[0].trim();
+    if (q3 && candidates.indexOf(q3) < 0) candidates.push(q3);
+
+    var i = 0;
+    function step() {
+      if (i >= candidates.length) return Promise.resolve({ q: q1, list: [] });
+      var q = candidates[i++];
+      return parentApp.searchMovies(q).then(function (list) {
+        if (list && list.length) return { q: q, list: list };
+        return step();
+      });
+    }
+    return step();
+  }
+
+  /* 0ms 즉시 매칭 1: 내 서재(APP.library + APP.media)에 이미 있는 작품이면 바로 포스터 재사용 */
+  function matchFromLibrary(title) {
+    var parentApp = getParentApp();
+    if (!parentApp || !parentApp.library || !parentApp.media) return null;
+    var target = normTitle(cleanMovieTitle(title) || title);
+    if (!target) return null;
+    for (var i = 0; i < parentApp.library.length; i++) {
+      var f = parentApp.library[i];
+      if (!f) continue;
+      if (normTitle(f.ko) === target || normTitle(f.en) === target) {
+        var md = parentApp.media[f.id];
+        if (md && md.poster) {
+          return {
+            id: f.tmdbId || md.tmdbId || 0,
+            poster: md.poster,
+            year: f.year ? String(f.year) : "",
+            vote: f.imdb || 0
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  /* 0.25초 일괄 매칭 2: TMDB 한국 현재 상영작·개봉 예정작(약 80편) 인덱스 */
+  function ensureNowPlaying() {
+    if (nowPlayingReady) return nowPlayingReady;
+    var parentApp = getParentApp();
+    if (!parentApp || typeof parentApp.nowPlaying !== "function") {
+      nowPlayingIndex = {};
+      nowPlayingReady = Promise.resolve(nowPlayingIndex);
+      return nowPlayingReady;
+    }
+    nowPlayingReady = parentApp.nowPlaying().then(function (list) {
+      var idx = {};
+      (list || []).forEach(function (m) {
+        if (!m || !m.poster_path) return;
+        var entry = {
+          id: m.id,
+          poster: "https://image.tmdb.org/t/p/w342" + m.poster_path,
+          year: String(m.release_date || "").slice(0, 4),
+          vote: m.vote_average ? Math.round(m.vote_average * 10) / 10 : 0
+        };
+        var k1 = normTitle(m.title), k2 = normTitle(m.original_title);
+        if (k1 && !idx[k1]) idx[k1] = entry;
+        if (k2 && !idx[k2]) idx[k2] = entry;
+      });
+      nowPlayingIndex = idx;
+      return idx;
+    }).catch(function () {
+      nowPlayingIndex = {};
+      return nowPlayingIndex;
+    });
+    return nowPlayingReady;
+  }
+  ensureNowPlaying();
+
+  function matchFromNowPlaying(title) {
+    if (!nowPlayingIndex) return null;
+    var q1 = cleanMovieTitle(title) || title;
+    var k1 = normTitle(q1);
+    if (k1 && nowPlayingIndex[k1]) return nowPlayingIndex[k1];
+    var k2 = normTitle(q1.replace(/<[^>]*>/g, " "));
+    if (k2 && nowPlayingIndex[k2]) return nowPlayingIndex[k2];
+    var k3 = normTitle(q1.replace(/^극장판\s*/, "").split(":")[0]);
+    if (k3 && k3.length >= 2 && nowPlayingIndex[k3]) return nowPlayingIndex[k3];
+    return null;
+  }
+
+  function resolvePosterInstant(title) {
+    if (POSTERS[title] && POSTERS[title].poster) return POSTERS[title];
+    var hit = matchFromNowPlaying(title) || matchFromLibrary(title);
+    if (hit && hit.poster) {
+      POSTERS[title] = hit;
+      savePosterCache();
+      return hit;
+    }
+    return null;
+  }
+
+  function applyPosterToGrid(title, entry) {
+    if (!entry || !entry.poster) return;
+    var cards = $("movieGrid").querySelectorAll('[data-mtitle]');
+    Array.prototype.forEach.call(cards, function (card) {
+      if (card.getAttribute("data-mtitle") !== title) return;
+      var box = card.querySelector(".mpost");
+      if (!box || box.querySelector("img")) return;
+      var badge = box.querySelector(".mbadge");
+      var badgeHtml = badge ? badge.outerHTML : "";
+      box.innerHTML = '<img src="' + esc(entry.poster) + '" alt="' + esc(title) + '" loading="lazy">' + badgeHtml;
+    });
+  }
+
+  /* 병렬 6워커 풀: nowPlaying/캐시에서 못 찾은 나머지 작품만 동시에 빠르게 받습니다 */
+  function pumpPosters() {
+    var parentApp = getParentApp();
+    if (!parentApp || typeof parentApp.searchMovies !== "function") return;
+    while (posterActive < MAX_POSTER_WORKERS && posterQueue.length) {
+      var title = posterQueue.shift();
+      if (POSTERS[title] && POSTERS[title].poster) {
+        applyPosterToGrid(title, POSTERS[title]);
+        continue;
+      }
+      var fastHit = matchFromNowPlaying(title) || matchFromLibrary(title);
+      if (fastHit && fastHit.poster) {
+        POSTERS[title] = fastHit;
+        savePosterCache();
+        applyPosterToGrid(title, fastHit);
+        continue;
+      }
+      (function (t) {
+        posterActive++;
+        searchWithFallbacks(parentApp, t).then(function (res) {
+          if (res && res.list && res.list.length) {
+            var ranked = pickBestHit(res.list, res.q);
+            FILM_HITS[t] = ranked;
+            var hit = ranked[0];
+            var entry = {
+              id: hit.id,
+              poster: hit.poster_path ? "https://image.tmdb.org/t/p/w342" + hit.poster_path : "",
+              year: String(hit.release_date || "").slice(0, 4),
+              vote: hit.vote_average ? Math.round(hit.vote_average * 10) / 10 : 0
+            };
+            if (entry.poster) {
+              POSTERS[t] = entry;
+              savePosterCache();
+              applyPosterToGrid(t, entry);
+            } else {
+              posterMissed[t] = 1;
+            }
+          } else {
+            posterMissed[t] = 1;
+          }
+        }).catch(function () {
+          posterMissed[t] = 1;
+        }).then(function () {
+          posterActive--;
+          pumpPosters();
+        });
+      })(title);
+    }
+  }
+
+  function queuePostersBatch(titles) {
+    ensureNowPlaying().then(function () {
+      var changed = false;
+      titles.forEach(function (title) {
+        if (!title || (POSTERS[title] && POSTERS[title].poster) || posterMissed[title]) return;
+        var hit = matchFromNowPlaying(title) || matchFromLibrary(title);
+        if (hit && hit.poster) {
+          POSTERS[title] = hit;
+          applyPosterToGrid(title, hit);
+          changed = true;
+        } else if (!posterQueued[title]) {
+          posterQueued[title] = 1;
+          posterQueue.push(title);
+        }
+      });
+      if (changed) savePosterCache();
+      pumpPosters();
+    });
+  }
+
+  /* ---------- 서버 동기화 (/api/theaters, /api/cinema/nation) ---------- */
+  var nationBusy = false, nationPending = false;
+
+  function loadTheaters() {
+    if (ALL) return Promise.resolve(ALL);
+    return fetch(apiOrigin() + "/api/theaters")
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok || !j.ok) throw new Error(j.error || ("HTTP " + r.status));
+          return j;
+        });
+      })
+      .then(function (j) {
+        var rank = {};
+        j.regions.forEach(function (g, i) { rank[g.name] = i; });
+        j.byCode = {};
+        j.theaters.forEach(function (t) { j.byCode[t.code] = t; });
+        j.theaters.sort(function (a, b) {
+          return ((rank[a.region] == null ? 99 : rank[a.region]) - (rank[b.region] == null ? 99 : rank[b.region])) ||
+                 String(a.district).localeCompare(String(b.district), "ko") ||
+                 String(a.name).localeCompare(String(b.name), "ko");
+        });
+        ALL = j;
+        return j;
+      });
+  }
+
+  function showEmpty() {
+    S = []; DAYS = []; day = null; filterHouse = ""; selectedTitle = null; selectedDay = null;
+    $("csv").value = "";
+    $("listView").hidden = false;
+    $("movieView").hidden = true;
+    $("tabs").innerHTML = "";
+    $("toolbar").hidden = true;
+    $("movieGrid").innerHTML = '<p class="empty">' + (nationBusy
+      ? "상영작 시간표를 받아오는 중…"
+      : (SEL.length ? "받은 상영 정보가 없습니다." : "위에서 지역·구를 고르거나 📍 주변 극장을 눌러 극장을 선택해 보세요.")) + '</p>';
+    syncNote("");
+  }
+
+  function syncCinema() {
+    if (SEL.length) syncNation(); else showEmpty();
+  }
+
+  function syncNation() {
+    if (!SEL.length) return;
+    if (nationBusy) { nationPending = true; return; }
+    if (!webOK()) {
+      var m = "파일을 직접 열면 받을 수 없습니다. 웹에 올린 주소로 들어오세요.";
+      syncNote(m); pickMsg(m, true);
+      return;
+    }
+    nationBusy = true;
+    if (!S.length) {
+      $("movieGrid").innerHTML = '<div class="loadwrap"><b>' + esc(areaName() || ("극장 " + SEL.length + "곳")) +
+        ' 상영작을 불러오는 중</b><span>' + PK.days + '일치 상영 정보를 받고 있습니다…</span></div>';
+    }
+    syncNote((areaName() || "선택한 극장") + " " + SEL.length + "곳의 " + PK.days + "일치를 받는 중…");
+    pickMsg("");
+
+    var url = apiOrigin() + "/api/cinema/nation?format=json&days=" + PK.days +
+      "&codes=" + encodeURIComponent(SEL.map(function (t) { return t.code; }).join(","));
+
+    fetch(url, { cache: "no-store" })
+      .then(function (r) {
+        return r.json().then(
+          function (j) { return { ok: r.ok, j: j, status: r.status }; },
+          function () { return { ok: false, j: {}, status: r.status }; });
+      })
+      .then(function (x) {
+        var j = x.j || {};
+        if (!x.ok || !j.ok || !j.csv) {
+          var why = j.error || ("HTTP " + x.status);
+          if (j.failed && j.failed.length) why += " (" + j.failed.slice(0, 3).join(" / ") + ")";
+          throw new Error(why);
+        }
+        $("csv").value = j.csv;
+        boot(j.csv);
+        try { APP.setCSV(MODKEY, j.csv); } catch (e) {}
+        try {
+          window.localStorage.setItem("cinema-synced", String(Date.now()));
+          window.localStorage.setItem("cinema-day", todayKST());
+          window.localStorage.setItem(CODESKEY, selCodesKey(SEL));
+        } catch (e) {}
+
+        var n = Object.keys(j.byTheater || {}).length;
+        var when = kstClock(j.source && j.source.screenings);
+        syncNote((areaName() || "선택한 극장") + " " + n + "곳 · " + j.count + "회차" +
+                 (when ? " · 데이터 " + when + " 기준" : ""));
+        var bad = j.failed && j.failed.length;
+        pickMsg(bad ? "받지 못한 곳 " + j.failed.length + ": " + esc(j.failed.slice(0, 4).join(" / ")) : "", !!bad);
+        say(j.count + "회차를 받았습니다.");
+      })
+      .catch(function (e) {
+        syncNote("받기 실패 — " + esc(e.message));
+        pickMsg("받지 못했습니다 — " + esc(e.message), true);
+        if (!S.length) boot($("csv").value);
+      })
+      .then(function () {
+        nationBusy = false;
+        if (nationPending) { nationPending = false; if (SEL.length) syncNation(); }
+      });
+  }
+
+  var resyncTimer = null;
+  function resyncSoon() {
+    clearTimeout(resyncTimer);
+    resyncTimer = setTimeout(function () { syncCinema(); }, 350);
+  }
+
+  /* ---------- 극장 고르기 UI ---------- */
+  function renderPick() {
+    var label = "";
+    if (SEL.length) {
+      label = nearMode
+        ? "📍 주변 극장 " + SEL.length + "곳"
+        : (isFavActive()
+            ? "★ 즐겨찾기 " + SEL.length + "곳"
+            : (areaName() ? areaName() + " · " + SEL.length + "곳" : "선택한 극장 " + SEL.length + "곳"));
+    }
+    $("pickCount").textContent = label;
+    $("pickChips").innerHTML = SEL.length ? SEL.map(function (t) {
+      var km = nearMode && nearDistMap[t.code] != null ? '<em>' + nearDistMap[t.code].toFixed(1) + 'km</em>' : '';
+      return '<span class="chip">' + esc(t.name) + km +
+        '<button type="button" data-del="' + esc(t.code) + '" aria-label="' + esc(t.name) + ' 빼기">×</button></span>';
+    }).join("") :
+      '<span class="tnote" style="margin:0">지역·구를 열어 원하는 극장을 체크하거나 📍 주변 극장을 눌러 보세요.</span>';
+    updateFavUi();
+  }
+
+  function renderFilters() {
+    if (!ALL) return;
+    var f = function (list, cur, attr) {
+      return list.map(function (it) {
+        return '<button type="button" ' + attr + '="' + esc(it.v) + '" aria-pressed="' + (cur === it.v) + '">' +
+          esc(it.t) + (it.n != null ? "<i>" + it.n + "</i>" : "") + "</button>";
+      }).join("");
+    };
+    var regions = ALL.regions.map(function (g) { return { v: g.name, t: g.name, n: g.count }; });
+    $("pickRegions").innerHTML = f(regions, PK.region, "data-region");
+
+    var dh = $("pickDistricts");
+    if (!PK.region) { dh.hidden = true; dh.innerHTML = ""; return; }
+    var cnt = {}, order = [];
+    ALL.theaters.forEach(function (t) {
+      if (t.region !== PK.region) return;
+      var d = distOf(t);
+      if (!(d in cnt)) { cnt[d] = 0; order.push(d); }
+      cnt[d]++;
+    });
+    order.sort(function (x, y) {
+      if (x === NO_DIST) return 1;
+      if (y === NO_DIST) return -1;
+      return String(x).localeCompare(String(y), "ko");
+    });
+    dh.innerHTML = f(order.map(function (d) { return { v: d, t: distLabel(d), n: cnt[d] }; }),
+                     PK.district, "data-district");
+    dh.hidden = !order.length;
+  }
+
+  function areaTheaters() {
+    if (!ALL || !PK.region || !PK.district) return [];
+    return ALL.theaters.filter(function (t) {
+      return t.region === PK.region && distOf(t) === PK.district;
+    });
+  }
+
+  function renderPickList() {
+    var host = $("pickList");
+    if (!ALL) { host.innerHTML = '<p class="tnote">극장 목록을 받는 중…</p>'; return; }
+    if (!PK.region) { host.innerHTML = '<p class="tnote">지역을 고르세요.</p>'; return; }
+    if (!PK.district) { host.innerHTML = '<p class="tnote">구를 고르면 그 구의 극장이 나옵니다.</p>'; return; }
+    var has = {};
+    SEL.forEach(function (t) { has[t.code] = 1; });
+    var list = areaTheaters();
+    host.innerHTML = list.length ? list.map(function (t) {
+      var kind = t.brand === "기타" ? (t.kind || "기타") : t.brand;
+      return '<label class="prow2"><input type="checkbox" data-code="' + esc(t.code) + '"' +
+        (has[t.code] ? " checked" : "") + '><span class="pn">' + esc(t.name) + '</span>' +
+        '<span class="pd">' + esc(kind) + "</span></label>";
+    }).join("") : '<p class="tnote">이 구에는 극장이 없습니다.</p>';
+  }
+
+  function openPick(open) {
+    $("pickBody").hidden = !open;
+    $("pickToggle").setAttribute("aria-expanded", String(open));
+    $("pickToggle").textContent = open ? "닫기" : "지역 고르기";
+    if (!open) return;
+    if (!webOK()) {
+      pickMsg("파일을 직접 열면 극장 목록을 받을 수 없습니다.", true);
+      return;
+    }
+    renderPickList();
+    loadTheaters().then(function () {
+      pickMsg("");
+      renderFilters(); renderPickList();
+    }).catch(function (e) {
+      $("pickList").innerHTML = "";
+      pickMsg("극장 목록을 받지 못했습니다 — " + esc(e.message), true);
+    });
+  }
+
+  $("pickToggle").addEventListener("click", function () { openPick($("pickBody").hidden); });
+
+  function requestLocation() {
+    var parentApp = getParentApp();
+    if (parentApp && typeof parentApp.getLocation === "function") {
+      return parentApp.getLocation();
+    }
+    return new Promise(function (resolve, reject) {
+      var geo = null;
+      try { geo = (window.parent && window.parent.navigator && window.parent.navigator.geolocation) || navigator.geolocation; }
+      catch (e) { geo = navigator.geolocation; }
+      if (!geo) { reject(new Error("이 브라우저에서는 위치 기능을 지원하지 않습니다.")); return; }
+      geo.getCurrentPosition(
+        function (pos) { resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
+        function (err) {
+          reject(new Error(err && err.code === 1
+            ? "위치 권한이 거부되었습니다. 브라우저 설정에서 위치 허용을 켜 주세요."
+            : "현재 위치를 가져오지 못했습니다. 기기 위치(GPS)를 켜고 다시 시도해 주세요."));
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      );
+    });
+  }
+
+  $("pickNear").addEventListener("click", function () {
+    var btn = this;
+    btn.disabled = true;
+    var oldTxt = btn.textContent;
+    btn.textContent = "📍 위치 확인 중…";
+    setStatus("현재 위치를 확인하는 중… (브라우저 위치 권한 팝업이 뜨면 허용을 눌러 주세요)", false);
+
+    Promise.all([requestLocation(), loadTheaters()]).then(function (pair) {
+      var me = pair[0], data = pair[1];
+      var withDist = (data.theaters || []).filter(function (t) {
+        var la = parseFloat(t.lat), ln = parseFloat(t.lng);
+        return isFinite(la) && isFinite(ln) && la > 32 && la < 39.5 && ln > 124 && ln < 132;
+      }).map(function (t) {
+        return { t: t, km: distKm(me, { lat: parseFloat(t.lat), lng: parseFloat(t.lng) }) };
+      }).sort(function (a, b) { return a.km - b.km; });
+
+      var near = withDist.filter(function (x) { return x.km <= 7; }).slice(0, 6);
+      if (near.length < 3) near = withDist.slice(0, 5);
+      if (!near.length) throw new Error("좌표가 등록된 극장 데이터를 찾지 못했습니다.");
+
+      nearDistMap = {};
+      lastNearList = near.map(function (x) {
+        var t = x.t;
+        nearDistMap[t.code] = x.km;
+        return { code: t.code, name: t.name, region: t.region, district: t.district,
+                 brand: t.brand, lat: t.lat, lng: t.lng };
+      });
+      nearMode = true;
+      SEL = lastNearList.slice();
+      PK.region = ""; PK.district = "";
+      saveSel(); saveArea();
+      openPick(false);
+      renderPick(); renderFilters(); renderPickList();
+      if (FAV.length) {
+        var extraCount = lastNearList.filter(function (nt) {
+          return !FAV.some(function (f) { return f.code === nt.code; });
+        }).length;
+        setStatus(
+          "📍 내 주변 가까운 극장 " + near.length + "곳만 임시로 보는 중 (기존 즐겨찾기 " + FAV.length + "곳 유지됨)" +
+          '<span class="stact">' +
+            '<button type="button" data-stact="backfav">★ 즐겨찾기(' + FAV.length + ')로 돌아가기</button>' +
+            (extraCount ? '<button type="button" data-stact="mergefav">+ 즐겨찾기에 합치기</button>' : '') +
+          '</span>',
+          false
+        );
+      } else {
+        var summary = near.slice(0, 3).map(function (x) { return x.t.name + " (" + x.km.toFixed(1) + "km)"; }).join(" · ");
+        setStatus("📍 내 주변 가까운 극장 " + near.length + "곳: " + esc(summary), false);
+      }
+      syncNation();
+    }).catch(function (err) {
+      setStatus("📍 " + esc((err && err.message) || "주변 극장을 찾지 못했습니다."), true);
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = oldTxt;
+    });
+  });
+
+  $("pickRegions").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-region]");
+    if (!b) return;
+    var r = b.getAttribute("data-region");
+    if (r === PK.region) return;
+    PK.region = r; PK.district = "";
+    saveArea(); renderFilters(); renderPickList();
+    var ds = {};
+    ALL.theaters.forEach(function (t) { if (t.region === r) ds[distOf(t)] = 1; });
+    var keys = Object.keys(ds);
+    if (keys.length === 1 && keys[0] === NO_DIST) {
+      PK.district = NO_DIST;
+      saveArea(); renderFilters(); renderPickList();
+    }
+  });
+
+  $("pickDistricts").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-district]");
+    if (!b) return;
+    PK.district = b.getAttribute("data-district");
+    saveArea(); renderFilters(); renderPickList();
+  });
+
+  $("pickAreaAll").addEventListener("click", function () {
+    var list = areaTheaters();
+    if (!list.length) { pickMsg("먼저 지역과 구를 고르세요.", true); return; }
+    var added = 0, clipped = false;
+    list.forEach(function (t) {
+      if (SEL.some(function (x) { return x.code === t.code; })) return;
+      if (SEL.length >= MAX_SEL) { clipped = true; return; }
+      SEL.push({ code: t.code, name: t.name, region: t.region, district: t.district,
+                 brand: t.brand, lat: t.lat, lng: t.lng });
+      added++;
+    });
+    saveSel(); renderPick(); renderPickList();
+    if (clipped) pickMsg("최대 " + MAX_SEL + "곳까지만 고를 수 있어 일부만 추가했습니다.", true);
+    else pickMsg(added ? "이 구 극장 " + added + "곳을 추가했습니다." : "이 구의 극장이 이미 모두 체크되어 있습니다.");
+    if (SEL.length) resyncSoon();
+  });
+
+  function switchToFavorites() {
+    if (!FAV.length) return;
+    nearMode = false;
+    SEL = FAV.slice();
+    PK.region = ""; PK.district = "";
+    saveSel(); saveArea();
+    openPick(false);
+    renderPick(); renderFilters(); renderPickList();
+    setStatus("", false);
+    syncNation();
+  }
+
+  $("pickFavView").addEventListener("click", switchToFavorites);
+
+  $("pickStatus").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-stact]");
+    if (!b) return;
+    var act = b.getAttribute("data-stact");
+    if (act === "backfav") {
+      switchToFavorites();
+    } else if (act === "mergefav") {
+      var added = 0;
+      lastNearList.forEach(function (t) {
+        if (FAV.length >= MAX_SEL) return;
+        if (!FAV.some(function (f) { return f.code === t.code; })) {
+          FAV.push(t);
+          added++;
+        }
+      });
+      nearMode = false;
+      SEL = FAV.slice();
+      saveFav(); saveSel();
+      renderPick(); renderPickList();
+      setStatus("★ 기존 즐겨찾기에 주변 극장 " + added + "곳을 합쳤습니다 (총 " + FAV.length + "곳).", false);
+      syncNation();
+    }
+  });
+
+  $("pickFavSave").addEventListener("click", function () {
+    nearMode = false;
+    if (!SEL.length) { pickMsg("먼저 즐겨찾기할 극장을 하나 이상 체크하세요.", true); return; }
+    FAV = SEL.slice(0, MAX_SEL);
+    saveFav(); saveSel(); updateFavUi(); renderPick();
+    pickMsg("★ " + FAV.length + "곳을 즐겨찾기로 등록했습니다. 다음부터 이 극장들만 바로 뜹니다.");
+    syncNation();
+  });
+
+  $("pickFavClear").addEventListener("click", function () {
+    FAV = [];
+    saveFav(); updateFavUi(); renderPick();
+    pickMsg("즐겨찾기를 해제했습니다.");
+  });
+
+  $("pickList").addEventListener("change", function (e) {
+    var cb = e.target;
+    var code = cb && cb.getAttribute && cb.getAttribute("data-code");
+    if (!code || !ALL) return;
+    var t = ALL.byCode[code];
+    if (!t) return;
+    if (cb.checked) {
+      if (SEL.length >= MAX_SEL) {
+        cb.checked = false;
+        pickMsg("한 번에 " + MAX_SEL + "곳까지 고를 수 있습니다.", true);
+        return;
+      }
+      if (!SEL.some(function (x) { return x.code === code; })) {
+        SEL.push({ code: t.code, name: t.name, region: t.region, district: t.district,
+                   brand: t.brand, lat: t.lat, lng: t.lng });
+      }
+    } else {
+      SEL = SEL.filter(function (x) { return x.code !== code; });
+    }
+    pickMsg("");
+    saveSel(); renderPick(); resyncSoon();
+  });
+
+  $("pickChips").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-del]");
+    if (!b) return;
+    var code = b.getAttribute("data-del");
+    SEL = SEL.filter(function (x) { return x.code !== code; });
+    saveSel(); renderPick(); renderPickList(); resyncSoon();
+  });
+
+  $("pickDays").addEventListener("change", function () {
+    PK.days = parseInt(this.value, 10) || 7;
+    try { window.localStorage.setItem("cinema-days", String(PK.days)); } catch (e) {}
+    if (SEL.length) syncNation();
+  });
+
+  $("pickClear").addEventListener("click", function () {
+    nearMode = false; setStatus("", false); SEL = []; PK.district = ""; saveSel(); saveArea();
+    renderPick(); renderFilters(); renderPickList(); pickMsg("");
+    showEmpty();
+  });
+
+  /* ---------- 목록 화면: 날짜 탭 · 극장 필터 · 영화 포스터 그리드 ---------- */
+  function houseListForDay(d) {
+    var seen = {};
+    S.forEach(function (s) {
+      if (d && s.date !== d) return;
+      seen[houseOfS(s)] = (seen[houseOfS(s)] || 0) + 1;
+    });
+    var out = [];
+    SEL.forEach(function (t) {
+      if (seen[t.name]) { out.push({ name: t.name, count: seen[t.name] }); delete seen[t.name]; }
+    });
+    Object.keys(seen).sort().forEach(function (h) { out.push({ name: h, count: seen[h] }); });
+    return out;
+  }
+
+  function renderTabs() {
+    var host = $("tabs");
+    host.innerHTML = "";
+    DAYS.forEach(function (d) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = d.replace("-", "월 ") + "일";
+      b.setAttribute("aria-pressed", String(d === day));
+      b.addEventListener("click", function () {
+        day = d;
+        filterHouse = "";
+        renderTabs();
+        renderHouses();
+        renderMovieGrid();
+      });
+      host.appendChild(b);
+    });
+  }
+
+  function renderHouses() {
+    var el = $("houses");
+    var list = houseListForDay(day);
+    $("toolbar").hidden = !S.length;
+    if (list.length < 2) { el.innerHTML = ""; filterHouse = ""; return; }
+    if (filterHouse && !list.some(function (x) { return x.name === filterHouse; })) filterHouse = "";
+
+    var html = '<button type="button" data-house="" aria-pressed="' + (!filterHouse) + '">전체 극장<i>' + list.length + '</i></button>';
+    html += list.map(function (h) {
+      return '<button type="button" data-house="' + esc(h.name) + '" aria-pressed="' + (filterHouse === h.name) + '">' +
+        esc(h.name) + '<i>' + h.count + '</i></button>';
+    }).join("");
+    el.innerHTML = html;
+  }
+
+  $("houses").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-house]");
+    if (!b) return;
+    filterHouse = b.getAttribute("data-house") || "";
+    renderHouses();
+    renderMovieGrid();
+  });
+
+  $("movieFilter").addEventListener("input", function () {
+    filterQuery = (this.value || "").trim().toLowerCase();
+    renderMovieGrid();
+  });
+
+  function renderMovieGrid() {
+    var host = $("movieGrid");
+    if (!S.length) { showEmpty(); return; }
+
+    var rows = S.filter(function (s) {
+      if (day && s.date !== day) return false;
+      if (filterHouse && houseOfS(s) !== filterHouse) return false;
+      if (filterQuery && s.title.toLowerCase().indexOf(filterQuery) < 0) return false;
+      return true;
+    });
+
+    if (!rows.length) {
+      host.innerHTML = '<p class="empty">조건에 맞는 상영작이 없습니다.</p>';
+      return;
+    }
+
+    var map = {};
+    rows.forEach(function (s) {
+      var g = map[s.title];
+      if (!g) {
+        g = map[s.title] = { title: s.title, runtime: s.runtime, count: 0, theaters: {}, earliest: s.start };
+      }
+      g.count++;
+      g.theaters[houseOfS(s)] = 1;
+      if (s.start < g.earliest) g.earliest = s.start;
+    });
+
+    var movies = Object.keys(map).map(function (k) {
+      var g = map[k];
+      g.theaterCount = Object.keys(g.theaters).length;
+      return g;
+    });
+
+    movies.sort(function (a, b) {
+      return (b.theaterCount - a.theaterCount) || (b.count - a.count) || a.title.localeCompare(b.title, "ko");
+    });
+
+    host.innerHTML = '<div class="mgrid">' + movies.map(function (m) {
+      var cached = resolvePosterInstant(m.title);
+      var postHtml = (cached && cached.poster)
+        ? '<img src="' + esc(cached.poster) + '" alt="' + esc(m.title) + '" loading="lazy">'
+        : '<div class="mpost-ph"><b>' + esc(m.title) + '</b>' + (m.runtime ? '<span>' + m.runtime + '분</span>' : '') + '</div>';
+      var sub = '극장 ' + m.theaterCount + '곳 · ' + m.count + '회' + (m.runtime ? ' · ' + m.runtime + '분' : '');
+      return '<button type="button" class="mcard" data-mtitle="' + esc(m.title) + '">' +
+        '<div class="mpost">' + postHtml + '<span class="mbadge">' + m.count + '회</span></div>' +
+        '<span class="mt">' + esc(m.title) + '</span>' +
+        '<span class="ms">' + esc(sub) + '</span>' +
+      '</button>';
+    }).join("") + '</div>';
+
+    var need = movies.filter(function (m) { return !(POSTERS[m.title] && POSTERS[m.title].poster); })
+      .map(function (m) { return m.title; });
+    if (need.length) queuePostersBatch(need);
+  }
+
+  $("movieGrid").addEventListener("click", function (e) {
+    var card = e.target.closest && e.target.closest("[data-mtitle]");
+    if (!card) return;
+    openMovieSchedule(card.getAttribute("data-mtitle"));
+  });
+  var _cinHovT = null;
+  $("movieGrid").addEventListener("mouseover", function (e) {
+    var card = e.target && e.target.closest && e.target.closest("[data-mtitle]");
+    if (!card) return;
+    clearTimeout(_cinHovT);
+    _cinHovT = setTimeout(function () {
+      var tt = card.getAttribute("data-mtitle");
+      var pa = getParentApp(), c = POSTERS[tt];
+      if (pa && typeof pa.prefetchCrit === "function" && c && c.id) {
+        pa.prefetchCrit(c.id, "", c.year || "");
+      }
+    }, 120);
+  }, { passive: true });
+
+  /* ---------- 상세 화면: 클릭한 영화의 상세 정보 + 극장별 시간표 ---------- */
+  var detailReqSeq = 0;
+
+  function openMovieSchedule(title) {
+    if (!title) return;
+    var parentApp = getParentApp();
+    var showsForMovie = S.filter(function (s) { return s.title === title; }).map(function (s) {
+      return {
+        date: s.date, start: s.start, runtime: s.runtime,
+        house: houseOfS(s), hall: hallOfS(s), fmt: s.fmt || "",
+        left: s.left, total: s.total
+      };
+    });
+    var cached = POSTERS[title] || null;
+    var modalPayload = {
+      title: title,
+      day: day || "",
+      shows: showsForMovie,
+      selOrder: SEL.map(function (t) { return t.name; }),
+      tmdbId: (FILM_DETAIL[title] && FILM_DETAIL[title].tmdbId) || (cached && cached.id) || 0,
+      poster: (FILM_DETAIL[title] && FILM_DETAIL[title].poster) || (cached && cached.poster) || "",
+      year: (FILM_DETAIL[title] && FILM_DETAIL[title].year) || (cached && cached.year) || "",
+      vote: (cached && cached.vote) || 0,
+      detail: FILM_DETAIL[title] || null
+    };
+    if (parentApp && typeof parentApp.openCinemaModal === "function") {
+      parentApp.openCinemaModal(modalPayload);
+      say(title + " 상영 통합 모달을 열었습니다.");
+      return;
+    }
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-cinema-modal", payload: modalPayload }, "*");
+        return;
+      }
+    } catch (e) {}
+
+    selectedTitle = title;
+
+    var movieDays = S.filter(function (s) { return s.title === title; })
+      .map(function (s) { return s.date; })
+      .filter(function (d, i, a) { return a.indexOf(d) === i; })
+      .sort(function (a, b) { return dkey(a) - dkey(b); });
+
+    selectedDay = (day && movieDays.indexOf(day) >= 0) ? day : (movieDays[0] || day);
+
+    $("listView").hidden = true;
+    $("movieView").hidden = false;
+    renderMovieHero(title, FILM_DETAIL[title] || null);
+    renderMovieDates(title, movieDays);
+    renderMovieTheaters(title, selectedDay);
+    try { askScroll(0); } catch (e) {}
+    say(title + " 상영 시간표를 열었습니다.");
+
+    if (!FILM_DETAIL[title]) {
+      loadMovieDetail(title);
+    } else {
+      var dNow = FILM_DETAIL[title];
+      var tidNow = (dNow && dNow.tmdbId) || (POSTERS[title] && POSTERS[title].id) || 0;
+      if (tidNow && !(title in FILM_CRIT)) {
+        loadMovieCrit(title, tidNow, dNow && dNow.imdbId, detailReqSeq);
+      }
+    }
+  }
+
+  function closeMovieSchedule() {
+    selectedTitle = null;
+    $("movieView").hidden = true;
+    $("listView").hidden = false;
+  }
+
+  $("backToList").addEventListener("click", closeMovieSchedule);
+
+  function loadMovieDetail(title) {
+    var seq = ++detailReqSeq;
+    var parentApp = getParentApp();
+    if (!parentApp || typeof parentApp.preview !== "function") return;
+
+    var cached = POSTERS[title];
+    var idPromise = (cached && cached.id)
+      ? Promise.resolve(cached.id)
+      : searchWithFallbacks(parentApp, title).then(function (res) {
+          if (!res || !res.list || !res.list.length) return 0;
+          var ranked = pickBestHit(res.list, res.q);
+          FILM_HITS[title] = ranked;
+          var hit = ranked[0];
+          POSTERS[title] = {
+            id: hit.id,
+            poster: hit.poster_path ? "https://image.tmdb.org/t/p/w342" + hit.poster_path : "",
+            year: String(hit.release_date || "").slice(0, 4),
+            vote: hit.vote_average ? Math.round(hit.vote_average * 10) / 10 : 0
+          };
+          savePosterCache();
+          return hit.id;
+        });
+
+    idPromise.then(function (tid) {
+      if (!tid || seq !== detailReqSeq) return;
+      return parentApp.preview(tid).then(function (detail) {
+        if (!detail || seq !== detailReqSeq) return;
+        FILM_DETAIL[title] = detail;
+        if (detail.poster && (!POSTERS[title] || !POSTERS[title].poster)) {
+          POSTERS[title] = { id: tid, poster: detail.poster, year: detail.year || "", vote: detail.imdb || 0 };
+          savePosterCache();
+        }
+        if (selectedTitle === title) renderMovieHero(title, detail);
+        loadMovieCrit(title, tid, detail.imdbId || null, seq);
+      });
+    }).catch(function () {});
+  }
+
+  function loadMovieCrit(title, tid, imdbId, seq) {
+    var parentApp = getParentApp();
+    if (!parentApp || typeof parentApp.critByTmdb !== "function" || (!tid && !imdbId)) {
+      FILM_CRIT[title] = null;
+      if (selectedTitle === title) renderMovieHero(title, FILM_DETAIL[title] || null);
+      return;
+    }
+    var cachedCrit = (parentApp.crit && tid && parentApp.crit["t" + tid]) || null;
+    if (cachedCrit && cachedCrit._v === 2 && (cachedCrit.rt != null || cachedCrit.rtAudience != null || cachedCrit._checked)) {
+      FILM_CRIT[title] = cachedCrit;
+      if (selectedTitle === title) renderMovieHero(title, FILM_DETAIL[title] || null);
+      return;
+    }
+    var det = FILM_DETAIL[title] || null;
+    var hintObj = { en: (det && det.en) || "", year: (det && det.year) || (POSTERS[title] && POSTERS[title].year) || "" };
+    parentApp.critByTmdb(tid, imdbId || null, null, hintObj).then(function (c) {
+      FILM_CRIT[title] = c || null;
+      if (seq === detailReqSeq && selectedTitle === title) {
+        renderMovieHero(title, FILM_DETAIL[title] || null);
+      }
+    }).catch(function () {
+      FILM_CRIT[title] = null;
+      if (seq === detailReqSeq && selectedTitle === title) {
+        renderMovieHero(title, FILM_DETAIL[title] || null);
+      }
+    });
+  }
+
+  function renderMovieHero(title, info) {
+    var cached = POSTERS[title];
+    var sample = S.filter(function (s) { return s.title === title; })[0] || {};
+    var posterUrl = (info && info.poster) || (cached && cached.poster) || "";
+    var postHtml = posterUrl
+      ? '<img src="' + esc(posterUrl) + '" alt="' + esc(title) + '">'
+      : '<div class="mpost-ph"><b>' + esc(title) + '</b></div>';
+
+    var subParts = info ? [
+      info.en && info.en !== info.ko ? info.en : "",
+      info.year ? info.year + "년" : "",
+      (info.runtime || sample.runtime) ? (info.runtime || sample.runtime) + "분" : "",
+      info.genres
+    ].filter(Boolean) : [
+      cached && cached.year ? cached.year + "년" : "",
+      sample.runtime ? sample.runtime + "분" : ""
+    ].filter(Boolean);
+
+    var crewHtml = "";
+    if (info && ((info.crew && info.crew.length) || (info.cast && info.cast.length))) {
+      crewHtml = '<div class="mhero-crew">' +
+        (info.crew || []).slice(0, 2).map(function (c) {
+          return '<div><b>' + esc(c[0]) + '</b>' + esc(c[1]) + '</div>';
+        }).join("") +
+        (info.cast && info.cast.length
+          ? '<div><b>출연</b>' + esc(info.cast.slice(0, 4).map(function (c) { return c[0]; }).join(", ")) + '</div>'
+          : '') +
+      '</div>';
+    }
+
+    var tid = (info && info.tmdbId) || (cached && cached.id) || 0;
+    var tmdbVote = (info && (info.tmdbVote || info.imdb)) || (cached && cached.vote) || 0;
+    var parentApp = getParentApp();
+    var canOpenRec = !!(tid && parentApp && (typeof parentApp.openDetail === "function" || typeof parentApp.openRecord === "function"));
+
+    var critDone = (title in FILM_CRIT);
+    var rawCached = (parentApp && parentApp.crit && tid && parentApp.crit["t" + tid]) || null;
+    var validCached = (rawCached && rawCached._v === 2 && (rawCached.rt != null || rawCached.rtAudience != null || rawCached._checked)) ? rawCached : null;
+    var crit = critDone ? FILM_CRIT[title] : validCached;
+    if (crit && !critDone) {
+      FILM_CRIT[title] = crit;
+      critDone = true;
+    }
+    var imdbIdNow = (crit && crit.imdbId) || (info && info.imdbId) || null;
+
+    var pills = [];
+    if (parentApp && typeof parentApp.predictScore === "function" && (tid || tmdbVote)) {
+      var pr = parentApp.predictScore({
+        tmdbId: tid,
+        tmdbVote: tmdbVote,
+        year: (info && info.year) || (cached && cached.year) || "",
+        genres: (info && info.genres) || "",
+        crew: info && info.crew
+      });
+      if (pr && pr.score > 0) {
+        if (pr.isMine) {
+          pills.push('<span class="mhero-rbadge pred"><b>★ ' + pr.score.toFixed(1) + '</b>내 별점</span>');
+        } else if (pr.personalized) {
+          var pTip = pr.reasons && pr.reasons.length ? (' title="' + esc(pr.reasons.join(" · ")) + '"') : '';
+          pills.push('<span class="mhero-rbadge pred"' + pTip + '><b>★ ' + pr.score.toFixed(1) + '</b>예상 별점</span>');
+        } else {
+          pills.push('<span class="mhero-rbadge avg"><b>★ ' + pr.score.toFixed(1) + '</b>평균 별점</span>');
+        }
+      }
+    }
+    if (crit && crit.imdb != null) {
+      var imInner = '<b>' + crit.imdb.toFixed(1) + '</b>IMDb';
+      pills.push(imdbIdNow
+        ? '<a class="mhero-rbadge imdb" href="https://www.imdb.com/title/' + encodeURIComponent(imdbIdNow) + '/" target="_blank" rel="noopener">' + imInner + '</a>'
+        : '<span class="mhero-rbadge imdb">' + imInner + '</span>');
+    }
+    if (crit && crit.meta != null) {
+      var mcls = crit.meta >= 61 ? "meta-g" : (crit.meta >= 40 ? "meta-y" : "meta-r");
+      pills.push('<span class="mhero-rbadge ' + mcls + '"><b>' + crit.meta + '</b>메타크리틱</span>');
+    }
+    if (crit && crit.rt != null) {
+      var rcls = crit.rt >= 60 ? "rt-f" : "rt-r";
+      var rtTip = crit.rtAudience != null ? (' title="평론가 ' + crit.rt + '% · 관객 ' + crit.rtAudience + '%"') : '';
+      var rtIn = '<b>' + crit.rt + '%</b>' + (crit.rtCertified ? '로튼 신선인증' : '로튼토마토');
+      pills.push(crit.rtUrl
+        ? '<a class="mhero-rbadge ' + rcls + '" href="' + esc(crit.rtUrl) + '" target="_blank" rel="noopener"' + rtTip + '>' + rtIn + '</a>'
+        : '<span class="mhero-rbadge ' + rcls + '"' + rtTip + '>' + rtIn + '</span>');
+    } else if (crit && crit.rtAudience != null) {
+      var acls = crit.rtAudience >= 60 ? "rt-f" : "rt-r";
+      var aIn = '<b>' + crit.rtAudience + '%</b>로튼 관객';
+      pills.push(crit.rtUrl
+        ? '<a class="mhero-rbadge ' + acls + '" href="' + esc(crit.rtUrl) + '" target="_blank" rel="noopener">' + aIn + '</a>'
+        : '<span class="mhero-rbadge ' + acls + '">' + aIn + '</span>');
+    }
+
+    if (!critDone && (tid || !info)) {
+      pills.push('<span class="mhero-rload">IMDb · 메타크리틱 · 로튼토마토 불러오는 중…</span>');
+    }
+    var pillsHtml = pills.length ? '<div class="mhero-pills">' + pills.join("") + '</div>' : '';
+
+    $("movieHero").innerHTML =
+      '<div class="mhero">' +
+        '<div class="mhero-post" id="mheroPost">' + postHtml + '</div>' +
+        '<div>' +
+          '<h2 class="mhero-title">' + esc((info && info.ko) || title) + '</h2>' +
+          (subParts.length ? '<p class="mhero-sub">' + esc(subParts.join(" · ")) + '</p>' : '') +
+          pillsHtml +
+          (info && info.overview ? '<p class="mhero-ov">' + esc(info.overview) + '</p>' : '') +
+          crewHtml +
+          (canOpenRec ? '<div class="mhero-acts"><button type="button" class="tinyb" id="openInRec">작품 상세 · 별점 평가</button></div>' : '') +
+        '</div>' +
+      '</div>';
+
+    function openFullDetailModal() {
+      if (!tid) return;
+      var payload = {
+        kind: "tmdb",
+        id: null,
+        tmdbId: tid,
+        title: (info && info.ko) || title,
+        year: (info && info.year) || (cached && cached.year) || "",
+        poster: posterUrl
+      };
+      try { if (parentApp && typeof parentApp.openDetail === "function") { parentApp.openDetail(payload); return; } } catch (e) {}
+      try { if (window.parent && window.parent !== window) { window.parent.postMessage({ tag: "proto-detail", item: payload }, "*"); return; } } catch (e) {}
+      if (parentApp && typeof parentApp.openRecord === "function") parentApp.openRecord(tid);
+    }
+
+    var rb = $("openInRec");
+    if (rb && canOpenRec) rb.addEventListener("click", openFullDetailModal);
+    var mp = $("mheroPost");
+    if (mp && canOpenRec) mp.addEventListener("click", openFullDetailModal);
+  }
+
+  function renderMovieDates(title, movieDays) {
+    var host = $("mvDates");
+    host.innerHTML = "";
+    movieDays.forEach(function (d) {
+      var cnt = S.filter(function (s) { return s.title === title && s.date === d; }).length;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = d.replace("-", "월 ") + "일 (" + cnt + ")";
+      b.setAttribute("aria-pressed", String(d === selectedDay));
+      b.addEventListener("click", function () {
+        selectedDay = d;
+        renderMovieDates(title, movieDays);
+        renderMovieTheaters(title, selectedDay);
+      });
+      host.appendChild(b);
+    });
+  }
+
+  function seatBadge(s) {
+    if (s.left === null || isNaN(s.left)) return "";
+    if (s.left <= 0) return '<em class="seat sold">매진</em>';
+    var cls = s.left <= 10 ? " few" : "";
+    var tip = s.total ? s.left + "/" + s.total + "석" : s.left + "석";
+    return '<em class="seat' + cls + '" title="남은 좌석 ' + tip + '">' + s.left + '석</em>';
+  }
+
+  function renderMovieTheaters(title, d) {
+    var host = $("mvTheaters");
+    var shows = S.filter(function (s) { return s.title === title && s.date === d; })
+      .sort(function (a, b) { return a.start - b.start; });
+
+    if (!shows.length) {
+      host.innerHTML = '<p class="empty">선택한 날짜에는 상영 회차가 없습니다.</p>';
+      return;
+    }
+
+    var byHouse = {};
+    shows.forEach(function (s) {
+      var h = houseOfS(s);
+      (byHouse[h] = byHouse[h] || []).push(s);
+    });
+
+    var order = [];
+    SEL.forEach(function (t) {
+      if (byHouse[t.name]) { order.push(t.name); }
+    });
+    Object.keys(byHouse).sort().forEach(function (h) {
+      if (order.indexOf(h) < 0) order.push(h);
+    });
+
+    host.innerHTML = order.map(function (h) {
+      var list = byHouse[h];
+      var cards = list.map(function (s) {
+        return '<div class="scard">' +
+          '<div class="scard-top">' +
+            '<span class="scard-tm">' + hhmm(s.start) + '</span>' +
+            '<span class="scard-end">~' + hhmm(endOf(s)) + '</span>' +
+          '</div>' +
+          '<div class="scard-hall" title="' + esc(hallOfS(s)) + '">' + esc(hallOfS(s)) + '</div>' +
+          '<div class="scard-foot">' +
+            '<span class="scard-fmt">' + esc(s.fmt || (s.runtime ? s.runtime + "분" : "")) + '</span>' +
+            seatBadge(s) +
+          '</div>' +
+        '</div>';
+      }).join("");
+      return '<div class="tbox">' +
+        '<div class="tbox-hd"><b>' + esc(h) + '</b><span>' + list.length + '회 상영</span></div>' +
+        '<div class="sgrid">' + cards + '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  /* ---------- 부팅 및 자동 갱신 ---------- */
+  function boot(text) {
+    S = parse(text);
+    YWRAP = S.some(function (s) { return parseInt(s.date.slice(0, 2), 10) >= 11; }) &&
+            S.some(function (s) { return parseInt(s.date.slice(0, 2), 10) <= 2; });
+    DAYS = S.map(function (s) { return s.date; })
+      .filter(function (d, i, a) { return a.indexOf(d) === i; })
+      .sort(function (a, b) { return dkey(a) - dkey(b); });
+    if (DAYS.indexOf(day) < 0) day = DAYS[0] || null;
+    filterHouse = "";
+
+    if (!S.length) { showEmpty(); return; }
+    renderTabs();
+    renderHouses();
+    renderMovieGrid();
+
+    if (selectedTitle && S.some(function (s) { return s.title === selectedTitle; })) {
+      openMovieSchedule(selectedTitle);
+    } else {
+      closeMovieSchedule();
+    }
+  }
+
+  (function restore() {
+    try {
+      var d = parseInt(window.localStorage.getItem("cinema-days"), 10);
+      if (d >= 1 && d <= 14) { PK.days = d; $("pickDays").value = String(d); }
+      if (FAV.length) {
+        PK.region = ""; PK.district = "";
+      } else {
+        var ar = JSON.parse(window.localStorage.getItem(AREAKEY) || "null");
+        if (SEL.length && ar && ar.region) { PK.region = String(ar.region); PK.district = String(ar.district || ""); }
+      }
+    } catch (e) {}
+    updateFavUi();
+    renderPick();
+    if (!SEL.length) openPick(true);
+  })();
+
+  (function autoSync() {
+    setInterval(function () {
+      if (!SEL.length || nationBusy) return;
+      var d2 = "";
+      try { d2 = window.localStorage.getItem("cinema-day") || ""; } catch (e) {}
+      if (d2 !== todayKST()) syncNation();
+    }, 60000);
+
+    var startCSV = "";
+    try { startCSV = SEL.length ? ((APP.savedCSV && APP.savedCSV[MODKEY]) || "") : ""; } catch (e) {}
+    $("csv").value = startCSV;
+
+    var willSync = SEL.length && webOK() && (function () {
+      var last = 0, savedCodes = "", d0 = "";
+      try {
+        last = parseInt(window.localStorage.getItem("cinema-synced"), 10) || 0;
+        savedCodes = window.localStorage.getItem(CODESKEY) || "";
+        d0 = window.localStorage.getItem("cinema-day") || "";
+      } catch (e) {}
+      var cur = (startCSV || "").trim();
+      return d0 !== todayKST() || savedCodes !== selCodesKey(SEL) ||
+        (Date.now() - last) > 24 * 60 * 60 * 1000 || !cur || cur.split("\n").length < 3;
+    })();
+
+    if (willSync) {
+      $("movieGrid").innerHTML = '<div class="loadwrap"><b>' + esc(areaName() || ("극장 " + SEL.length + "곳")) +
+        ' 상영작을 불러오는 중</b><span>' + PK.days + '일치 상영 정보를 받고 있습니다…</span></div>';
+      setTimeout(syncNation, 250);
+    } else if (SEL.length) {
+      boot($("csv").value);
+      var last = 0;
+      try { last = parseInt(window.localStorage.getItem("cinema-synced"), 10) || 0; } catch (e) {}
+      var h = Math.round((Date.now() - last) / 3600000);
+      syncNote((areaName() || "선택한 극장 " + SEL.length + "곳") + " · " + (h < 1 ? "방금" : h + "시간 전") + " 갱신됨");
+    } else {
+      showEmpty();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
