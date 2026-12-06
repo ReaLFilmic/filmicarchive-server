@@ -124,6 +124,15 @@ export const THEMES = {
     curtain: 0x90a4b8, stage: 0xffffff, sconce: 0x90e0ff, light: 0xb8ecff,
     hemiSky: 0xd8f0ff, hemiGround: 0x3b4d62,
   },
+  starwars: {
+    name: "스타워즈 (우주 함대 함교 · 배틀프론트)",
+    swatch: "linear-gradient(135deg,#0c1828,#22c55e)",
+    starwars: true,
+    wall: 0x1a2028, wallAlt: 0x12161c, carpet: 0xffffff, carpetAcc: 0x38b6ff,
+    seat: 0x22262e, hover: 0x4fd1ff, accent: 0x46c2ff, ceiling: 0x0b0e14,
+    curtain: 0x141820, stage: 0xffffff, sconce: 0xbce6ff, light: 0xc8e8ff,
+    hemiSky: 0x8cc8ff, hemiGround: 0x101824,
+  },
   again2016: {
     name: "AGAIN 2016 (흐린 봄 오후 · 거리 중정)",
     swatch: "linear-gradient(135deg,#d8cfbe,#8e8674)",
@@ -157,6 +166,7 @@ const SEAT_MATERIAL_PROFILES = {
   classic:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x8f1c2e, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
   hk94:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.0,  sheen: 0.34, sheenRough: 0.72, clearcoat: 0.0,  nrmScale: 1.15, aoInt: 0.80, envInt: 0.44 },
   y2k_future: { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.2, 1.2], roughness: 0.34, metalness: 0.14, sheen: 0.12, sheenRough: 0.40, clearcoat: 0.48, nrmScale: 0.85, aoInt: 0.55, envInt: 1.35 },
+  starwars:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.2, 1.2], roughness: 0.38, metalness: 0.10, sheen: 0.08, sheenRough: 0.42, clearcoat: 0.36, nrmScale: 0.95, aoInt: 0.72, envInt: 1.32 },
   chanel:   { base: "/watchroom/textures/chanel/", prefix: "quilted_oxblood", normalPrefix: "quilted_leather", repeat: [0.92, 0.92], roughness: 0.40, metalness: 0.06, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.24, sheenRoughness: 0.56, sheenColor: 0x8c1f2e, normalScale: 1.72, aoIntensity: 0.88, envMapIntensity: 0.94 },
   imax:     { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.52, metalness: 0.04, clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.00, sheenRoughness: 0.76, sheenColor: 0x3b4860, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.68 },
   sphere:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.48, metalness: 0.05, clearcoat: 0.32, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.74, sheenColor: 0x455a7c, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.72 },
@@ -198,6 +208,13 @@ const LIGHTING_PROFILES = {
     glowOn: 54, glowOff: 175, sideOn: 28, sideOff: 84, ceilOn: 24, ceilOff: 92,
     screenC: 0xdcf2ff, screenL: 0x78d4ff, screenR: 0xa2dcff,
     fogColor: 0x0e1824, fogDensity: 0.0046, expOn: 1.12, expOff: 0.92,
+  },
+  starwars: {
+    ambOn: 0.24, ambOff: 0.012, hemiOn: 0.52, hemiOff: 0.020, keyOn: 1.35, keyOff: 0.05,
+    keyColor: 0xdcf0ff, sconceOn: 0, houseOn: 16, washOn: 0.0,
+    glowOn: 44, glowOff: 185, sideOn: 24, sideOff: 88, ceilOn: 18, ceilOff: 96,
+    screenC: 0xd8f0ff, screenL: 0x58c4ff, screenR: 0xff8844,
+    fogColor: 0x03060c, fogDensity: 0.0012, expOn: 1.16, expOff: 0.92,
   },
   imax: {
     ambOn: 0.26, ambOff: 0.015, hemiOn: 0.48, hemiOff: 0.022, keyOn: 1.18, keyOff: 0.06,
@@ -297,6 +314,7 @@ const SEAT_LAYOUTS = {
   wallgirl: { label: "9-0-9 부스 라운지 대통로", blocks: [9, 9],        pitch: 1.42, aisle: 3.00, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
   y2k:      { label: "3-6-6-3 4블록 Y2K 스튜디오", blocks: [3, 6, 6, 3],  pitch: 1.38, aisle: 1.95, rowPitch: 2.12, tier: 0.70, curve: 0.011, z15: 23.8 },
   y2k_future:{ label: "3-6-6-3 크롬 아트리움 스튜디오", blocks: [3, 6, 6, 3], pitch: 1.38, aisle: 1.95, rowPitch: 2.12, tier: 0.70, curve: 0.011, z15: 23.8 },
+  starwars:  { label: "4-10-4 우주 함교 전망 데크", blocks: [4, 10, 4], pitch: 1.42, aisle: 2.65, rowPitch: 2.15, tier: 0.72, curve: 0.014, z15: 23.6 },
   again2016:{ label: "4-10-4 북카페 아크 라운지", blocks: [4, 10, 4],    pitch: 1.44, aisle: 2.50, rowPitch: 2.15, tier: 0.68, curve: 0.017, z15: 23.6 },
   ivory:    { label: "0-14-4 아트하우스 비대칭",  blocks: [14, 4],       pitch: 1.40, aisle: 2.80, rowPitch: 2.08, tier: 0.66, curve: 0.000, z15: 23.8 },
 };
@@ -682,7 +700,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr236";
+const PBR_TEX_VER = "pbr237";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -877,6 +895,31 @@ function buildCinemaEnvMap(renderer, pal) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
     const rt = pmrem.fromScene(envScene, 0.016);
+    pmrem.dispose();
+    return rt;
+  }
+
+  if (pal && pal.starwars) {
+    envScene.background = new THREE.Color(0x03060c);
+    const sunPanel = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    sunPanel.color.multiplyScalar(6.5);
+    const sp = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), sunPanel);
+    sp.position.set(6.5, 6.8, -11.0); sp.lookAt(0, 0, 0);
+    envScene.add(sp);
+    const planetBounce = new THREE.Mesh(new THREE.PlaneGeometry(24, 6), new THREE.MeshBasicMaterial({ color: 0x2ca8ff, side: THREE.DoubleSide }));
+    planetBounce.material.color.multiplyScalar(2.4);
+    planetBounce.position.set(0, -2.5, -11.5);
+    envScene.add(planetBounce);
+    const impWall = new THREE.MeshBasicMaterial({ color: 0xdcf0ff, side: THREE.DoubleSide });
+    impWall.color.multiplyScalar(2.6);
+    for (const sx of [-1, 1]) {
+      const iw = new THREE.Mesh(new THREE.PlaneGeometry(22, 2.2), impWall);
+      iw.position.set(sx * 10.8, 0.6, 0); iw.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      envScene.add(iw);
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const rt = pmrem.fromScene(envScene, 0.014);
     pmrem.dispose();
     return rt;
   }
@@ -1293,12 +1336,13 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const isW = !!(pal && pal.wallgirl);
   const isH = !!(pal && pal.hk94);
   const isYF = !!(pal && pal.y2kFuture);
+  const isSW = !!(pal && pal.starwars);
 
   const CH = "/watchroom/textures/chanel/";
-  const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isN ? (W + "nc_checker_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : (C + "cinema_carpet_albedo.webp"), { repeat: [1, 1], color: true,  aniso }));
-  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : (C + "cinema_carpet_normal.webp"), { repeat: [1, 1], color: false, aniso }));
-  const carpetRough  = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : (C + "cinema_carpet_rough.webp"), { repeat: [1, 1], color: false, aniso }));
-  const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isW ? reg(loadPbrTex(W + "wg_tile_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_pavement_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isYF) ? null : reg(loadPbrTex(C + "cinema_carpet_ao.webp", { repeat: [1, 1], color: false, aniso })));
+  const carpetMap    = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isSW ? (W + "sw_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isN ? (W + "nc_checker_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : (C + "cinema_carpet_albedo.webp"), { repeat: [1, 1], color: true,  aniso }));
+  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isSW ? (W + "sw_floor_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : (C + "cinema_carpet_normal.webp"), { repeat: [1, 1], color: false, aniso }));
+  const carpetRough  = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isSW ? (W + "sw_floor_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : (C + "cinema_carpet_rough.webp"), { repeat: [1, 1], color: false, aniso }));
+  const carpetAo     = isF ? reg(loadPbrTex(W + "fa_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isW ? reg(loadPbrTex(W + "wg_tile_floor_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_pavement_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isYF || isSW) ? null : reg(loadPbrTex(C + "cinema_carpet_ao.webp", { repeat: [1, 1], color: false, aniso })));
 
   const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_room_wall_albedo.webp") : isYF ? (W + "y2kf_panel_albedo.webp") : isH ? (W + "hk_plaster_albedo.webp") : isW ? (W + "wg_base_acrylic.webp") : isA ? (W + "a16_ashlar_albedo.webp") : isF ? (W + "fa_wall_albedo.webp") : isD ? (W + "dc_plaster_albedo.webp") : (C + "plaster_wall_albedo.webp"),  { repeat: [1, 1], color: true,  aniso }));
   const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_wall_normal.webp") : isYF ? (W + "y2kf_panel_normal.webp") : isH ? (W + "hk_plaster_normal.webp") : isW ? (W + "fa_resin_normal.webp") : isA ? (W + "a16_ashlar_normal.webp") : isY ? (W + "y2k_room_wall_normal.webp") : isN ? (W + "nc_drywall_normal.webp") : isD ? (W + "dc_plaster_normal.webp") : (C + "plaster_wall_normal.webp"), { repeat: [1, 1], color: false, aniso }));
@@ -1316,9 +1360,9 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.webp",   { repeat: [9, 13],  color: false, aniso }));
   const ceilAo       = reg(loadPbrTex(C + "ceiling_grid_ao.webp",      { repeat: [9, 13],  color: false, aniso }));
 
-  const stageMap     = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : isN ? (W + "nc_checker_albedo.webp") : (C + "dark_wood_albedo.webp"), { repeat: [10, 2], color: true, aniso }));
-  const stageNormal  = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : isY ? (C + "cinema_carpet_normal.webp") : (C + "dark_wood_normal.webp"), { repeat: [10, 2], color: false, aniso }));
-  const stageRough   = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : isY ? (C + "cinema_carpet_rough.webp") : (C + "dark_wood_rough.webp"), { repeat: [10, 2], color: false, aniso }));
+  const stageMap     = reg(loadPbrTex(isF ? (W + "fa_floor_albedo.webp") : isSW ? (W + "sw_floor_albedo.webp") : isYF ? (W + "y2kf_floor_albedo.webp") : isH ? (W + "hk_floor_albedo.webp") : isW ? (W + "wg_tile_floor_albedo.webp") : isA ? (W + "a16_pavement_albedo.webp") : isY ? (W + "y2k_carpet_albedo.webp") : isD ? (W + "dc_meadow_grass.webp") : isN ? (W + "nc_checker_albedo.webp") : (C + "dark_wood_albedo.webp"), { repeat: [10, 2], color: true, aniso }));
+  const stageNormal  = reg(loadPbrTex(isF ? (W + "fa_resin_normal.webp") : isSW ? (W + "sw_floor_normal.webp") : isYF ? (W + "y2kf_floor_normal.webp") : isH ? (W + "hk_floor_normal.webp") : isW ? (W + "wg_tile_floor_normal.webp") : isA ? (W + "a16_pavement_normal.webp") : isN ? (W + "nc_checker_normal.webp") : isD ? (W + "dc_meadow_grass_nrm.webp") : isY ? (C + "cinema_carpet_normal.webp") : (C + "dark_wood_normal.webp"), { repeat: [10, 2], color: false, aniso }));
+  const stageRough   = isD ? null : reg(loadPbrTex(isF ? (W + "fa_resin_rough.webp") : isSW ? (W + "sw_floor_rough.webp") : isYF ? (W + "y2kf_floor_rough.webp") : isH ? (W + "hk_floor_rough.webp") : isW ? (W + "wg_tile_floor_rough.webp") : isA ? (W + "a16_pavement_rough.webp") : isN ? (W + "nc_checker_rough.webp") : isY ? (C + "cinema_carpet_rough.webp") : (C + "dark_wood_rough.webp"), { repeat: [10, 2], color: false, aniso }));
   const stageAo      = (isF || isD) ? null : reg(loadPbrTex((isY || isN) ? (C + "cinema_carpet_ao.webp") : (C + "dark_wood_ao.webp"), { repeat: [10, 2], color: false, aniso }));
 
   const curtainMap    = reg(loadPbrTex(C + "velvet_seat_albedo.webp",  { repeat: [4, 4],   color: true,  aniso }));
@@ -1984,6 +2028,11 @@ export class Theater {
     this.hk94Fans = [];
     this.y2kFutureGroup = null;
     this.y2kFutureOrbs = [];
+    this.y2kFutureRings = [];
+    this.starwarsGroup = null;
+    this.swFighters = [];
+    this.swLasers = [];
+    this.swBursts = [];
     this.wonderLights = [];
     this.wonderFadeMats = [];
     this.frutigerGroup = null;
@@ -3291,11 +3340,12 @@ export class Theater {
     const isWallGirl  = !!(this.pal && this.pal.wallgirl);
     const isHk94      = !!(this.pal && this.pal.hk94);
     const isY2kFuture = !!(this.pal && this.pal.y2kFuture);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture;
+    const isStarWars  = !!(this.pal && this.pal.starwars);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars;
     const darkHide = !!this._darkCulled;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
-    const isOpenAir = isFrutiger || isDreamcore || isAgain2016;
+    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars;
     if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isSphere && !isWonder;
@@ -3306,6 +3356,7 @@ export class Theater {
     if (this.dreamcoreGroup) this.dreamcoreGroup.visible = !darkHide && isDreamcore;
     if (this.y2kGroup) this.y2kGroup.visible = !darkHide && isY2k;
     if (this.y2kFutureGroup) this.y2kFutureGroup.visible = !darkHide && isY2kFuture;
+    if (this.starwarsGroup) this.starwarsGroup.visible = !darkHide && isStarWars;
     if (this.again2016Group) this.again2016Group.visible = !darkHide && isAgain2016;
     if (this.wallgirlGroup) this.wallgirlGroup.visible = !darkHide && isWallGirl;
     this._syncVipSeatVisibility();
@@ -3468,6 +3519,8 @@ export class Theater {
       this._buildHk94Architecture();
     } else if (pal.y2kFuture && !this.y2kFutureGroup) {
       this._buildY2kFutureArchitecture();
+    } else if (pal.starwars && !this.starwarsGroup) {
+      this._buildStarWarsArchitecture();
     } else if (pal.sphere && !this.sphereGroup) {
       this._buildSphereArchitecture();
       if (this.sphereScreen && this.vtex) {
@@ -3679,6 +3732,17 @@ export class Theater {
       this.matWall.envMapIntensity = 1.48;
       this.matWall.normalScale.set(0.75, 0.75);
       this.matWall.aoMapIntensity = 0.45;
+    } else if (pal.starwars) {
+      this.matCarpet.color.setHex(0xb8c8dc);
+      this.matCarpet.roughness = 0.16;
+      this.matCarpet.metalness = 0.34;
+      this.matCarpet.envMapIntensity = 1.65;
+      this.matCarpet.normalScale.set(0.65, 0.65);
+      this.matCarpet.aoMapIntensity = 0.45;
+      this.matStage.color.setHex(0xb8c8dc);
+      this.matStage.roughness = 0.16;
+      this.matStage.metalness = 0.34;
+      this.matStage.envMapIntensity = 1.65;
 
       this.matCeil.color.setHex(0x16221e);
       this.matCeil.roughness = 0.90;
@@ -6205,7 +6269,7 @@ export class Theater {
     this.hk94Group = g;
   }
 
-  /* ── 신 맵 7: Y2K 퓨처리즘 (1999~2001 크롬 · 아이스 블루 · 메탈하트 아트리움) ── */
+  /* ── 신 맵 7: Y2K 퓨처리즘 (1999~2001 크롬 · iMac G3 · 오비탈 링 · 메탈하트 스튜디오) ── */
   _buildY2kFutureArchitecture() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
@@ -6216,28 +6280,30 @@ export class Theater {
     const ceilY = ROOM.yMax;
     const aoMat = this._getAoStripMat();
 
-    const chromeMat = new THREE.MeshStandardMaterial({
-      color: 0xeaf4ff, roughness: 0.06, metalness: 0.98, envMapIntensity: 1.85,
-    });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xeef6ff, roughness: 0.05, metalness: 0.99, envMapIntensity: 1.95 });
     const titaniumMat = new THREE.MeshStandardMaterial({
-      color: 0xc8d8ea,
+      color: 0xcbd9ea,
       map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [2, 2], color: true, aniso }),
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [2, 2], color: false, aniso }),
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: loadPbrTex(C + "brushed_metal_rough.webp", { repeat: [2, 2], color: false, aniso }),
-      roughness: 0.24, metalness: 0.86, envMapIntensity: 1.48,
+      roughness: 0.22, metalness: 0.86, envMapIntensity: 1.52,
     });
-    const bondiAcrylicMat = new THREE.MeshPhysicalMaterial({
-      color: 0x32a8f0, emissive: 0x1668b8, emissiveIntensity: 0.22,
-      roughness: 0.12, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06,
-      transparent: true, opacity: 0.42, envMapIntensity: 1.55,
-    });
-    const cyanLedMat = new THREE.MeshBasicMaterial({ color: 0x8ce2ff, transparent: true, opacity: 0.95 });
-    const whiteLedMat = new THREE.MeshBasicMaterial({ color: 0xf0faff, transparent: true, opacity: 0.96 });
+    const glossyWhiteMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f8fc, roughness: 0.14, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.35 });
+    const darkCoreMat = new THREE.MeshStandardMaterial({ color: 0x162230, roughness: 0.35, metalness: 0.72, envMapIntensity: 1.10 });
+    const bondiAcrylicMat = new THREE.MeshPhysicalMaterial({ color: 0x26a8f5, emissive: 0x1266b8, emissiveIntensity: 0.26, roughness: 0.10, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.05, transparent: true, opacity: 0.48, envMapIntensity: 1.65 });
+    const tangerineAcrylicMat = new THREE.MeshPhysicalMaterial({ color: 0xff6e2e, emissive: 0xd44010, emissiveIntensity: 0.24, roughness: 0.10, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.05, transparent: true, opacity: 0.52, envMapIntensity: 1.55 });
+    const berryAcrylicMat = new THREE.MeshPhysicalMaterial({ color: 0xe83b98, emissive: 0xa81668, emissiveIntensity: 0.24, roughness: 0.10, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.05, transparent: true, opacity: 0.50, envMapIntensity: 1.55 });
+    const cyanLedMat = new THREE.MeshBasicMaterial({ color: 0x8ae6ff, transparent: true, opacity: 0.96 });
+    const whiteLedMat = new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.96 });
+    const crtGlowMat = new THREE.MeshBasicMaterial({ color: 0x9ceeff, transparent: true, opacity: 0.92 });
     this.wonderFadeMats.push(
-      { m: bondiAcrylicMat, base: 0.42, baseEmissive: 0.22, kind: "y2kFuture" },
-      { m: cyanLedMat,      base: 0.95, kind: "y2kFuture" },
-      { m: whiteLedMat,     base: 0.96, kind: "y2kFuture" },
+      { m: bondiAcrylicMat,     base: 0.48, baseEmissive: 0.26, kind: "y2kFuture" },
+      { m: tangerineAcrylicMat, base: 0.52, baseEmissive: 0.24, kind: "y2kFuture" },
+      { m: berryAcrylicMat,     base: 0.50, baseEmissive: 0.24, kind: "y2kFuture" },
+      { m: cyanLedMat,          base: 0.96, kind: "y2kFuture" },
+      { m: whiteLedMat,         base: 0.96, kind: "y2kFuture" },
+      { m: crtGlowMat,          base: 0.92, kind: "y2kFuture" },
     );
 
     const ribZs = [-16.5, -8.5, -0.5, 7.5, 15.5, 23.0];
@@ -6245,7 +6311,7 @@ export class Theater {
     ribZs.forEach((rz) => {
       const topBar = new THREE.Mesh(new THREE.BoxGeometry(wallW - 3.6, 0.44, 0.56), titaniumMat);
       topBar.position.set(0, ceilY - 0.34, rz);
-      const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(wallW - 4.2, 0.06, 0.12), cyanLedMat);
+      const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(wallW - 4.2, 0.06, 0.14), cyanLedMat);
       ledStrip.position.set(0, ceilY - 0.58, rz);
       g.add(topBar, ledStrip);
       for (const sx of [-1, 1]) {
@@ -6253,32 +6319,49 @@ export class Theater {
         const pH = ceilY - (yF - 0.30);
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, pH, 0.56), titaniumMat);
         col.position.set(sx * halfW, (yF - 0.30) + pH / 2, rz);
-        const chromePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, pH, 10), chromeMat);
+        const chromePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, pH, 10), chromeMat);
         chromePipe.position.set(sx * (halfW - 0.32), (yF - 0.30) + pH / 2, rz);
-        const brace = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.36, 0.48), titaniumMat);
-        brace.position.set(sx * (halfW - 1.05), ceilY - 1.15, rz);
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.36, 0.48), titaniumMat);
+        brace.position.set(sx * (halfW - 1.10), ceilY - 1.18, rz);
         brace.rotation.z = sx * 0.62;
         g.add(col, chromePipe, brace);
       }
     });
 
+    for (const [cz, cr, cy] of [[-11.5, 5.4, ceilY - 1.35], [2.5, 6.2, ceilY - 1.50], [16.0, 4.8, ceilY - 1.30]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(cr, 0.14, 12, 48), chromeMat);
+      ring.rotation.x = Math.PI / 2; ring.position.set(0, cy, cz);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(cr - 0.24, 0.045, 8, 48), cyanLedMat);
+      halo.rotation.x = Math.PI / 2; halo.position.set(0, cy - 0.06, cz);
+      g.add(ring, halo);
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const rodH = ceilY - cy;
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, rodH, 6), chromeMat);
+        rod.position.set(Math.cos(ang) * cr, cy + rodH / 2, cz + Math.sin(ang) * cr);
+        g.add(rod);
+      }
+    }
+
     const lbTex = loadPbrTex(W + "y2kf_lightbox.webp", { repeat: [1, 1], color: true, aniso: Math.min(8, this._gpuMaxAniso || 4) });
     lbTex.wrapS = lbTex.wrapT = THREE.ClampToEdgeWrapping;
     const lbMat = new THREE.MeshPhysicalMaterial({
-      map: lbTex, color: 0x3b4d60,
-      emissive: 0xdcf4ff, emissiveMap: lbTex, emissiveIntensity: 0.72,
-      roughness: 0.10, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.48,
+      map: lbTex, color: 0x425870, emissive: 0xdcf4ff, emissiveMap: lbTex, emissiveIntensity: 0.78,
+      roughness: 0.10, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.50,
       transparent: false, depthWrite: true,
     });
-    this.wonderFadeMats.push({ m: lbMat, base: 1.0, baseEmissive: 0.72, kind: "y2kFuture" });
+    this.wonderFadeMats.push({ m: lbMat, base: 1.0, baseEmissive: 0.78, kind: "y2kFuture" });
+
+    const cdTex = loadPbrTex(W + "y2k_cd_albedo.webp", { repeat: [1, 1], color: true, aniso });
+    const cdMat = new THREE.MeshPhysicalMaterial({ map: cdTex, color: 0xe6f4ff, roughness: 0.10, metalness: 0.92, clearcoat: 1.0, envMapIntensity: 1.85 });
 
     const bayCenters = [-12.5, 3.5, 19.2];
     const bayW = 6.8;
     for (const sx of [-1, 1]) {
       bayCenters.forEach((bz, bi) => {
         const yFloor = groundY(bz, sx * (ROOM.xMax - 1.0));
-        const yBot = Math.max(yFloor + 2.1, 3.8 + bi * 2.8);
-        const yTop = ceilY - 2.4;
+        const yBot = Math.max(yFloor + 2.2, 3.8 + bi * 2.8);
+        const yTop = ceilY - 2.3;
         const bH = Math.max(5.0, yTop - yBot);
         const yMid = (yBot + yTop) / 2;
         const wx = sx * (ROOM.xMax - 0.14);
@@ -6293,17 +6376,44 @@ export class Theater {
         lbMesh.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
         lbMesh.position.set(wx - sx * 0.06, yMid, bz);
 
-        const fT = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, bayW + 0.24), chromeMat);
+        const fT = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, bayW + 0.28), chromeMat);
         fT.position.set(wx - sx * 0.10, yTop + 0.07, bz);
-        const fB = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, bayW + 0.24), chromeMat);
+        const fB = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, bayW + 0.28), chromeMat);
         fB.position.set(wx - sx * 0.10, yBot - 0.07, bz);
         g.add(lbMesh, fT, fB);
         for (const cs of [-1, 1]) {
-          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.42, bH + 0.4, 0.10), bondiAcrylicMat);
-          fin.position.set(wx - sx * 0.26, yMid, bz + cs * (bayW / 2 + 0.18));
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.48, bH + 0.45, 0.10), bondiAcrylicMat);
+          fin.position.set(wx - sx * 0.28, yMid, bz + cs * (bayW / 2 + 0.18));
           g.add(fin);
         }
+
+        const shelfY = yBot - 0.72;
+        if (shelfY > yFloor + 0.85) {
+          const sh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 4.6), chromeMat);
+          sh.position.set(wx - sx * 0.18, shelfY, bz);
+          g.add(sh);
+          for (let di = -2; di <= 2; di++) {
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.02, 20), cdMat);
+            disc.rotation.z = Math.PI / 2;
+            disc.position.set(wx - sx * 0.22, shelfY + 0.34, bz + di * 0.86);
+            g.add(disc);
+          }
+        }
       });
+
+      for (const [pz, pMat] of [[-4.5, bondiAcrylicMat], [11.5, sx < 0 ? tangerineAcrylicMat : berryAcrylicMat]]) {
+        const yF = groundY(pz, sx * (ROOM.xMax - 1.0));
+        const py = Math.max(yF + 4.8, 10.5);
+        const wx = sx * (ROOM.xMax - 0.12);
+        const pRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.14, 12, 32), chromeMat);
+        pRing.rotation.y = Math.PI / 2; pRing.position.set(wx - sx * 0.12, py, pz);
+        const pGlow = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.04, 8, 32), cyanLedMat);
+        pGlow.rotation.y = Math.PI / 2; pGlow.position.set(wx - sx * 0.14, py, pz);
+        const pDome = new THREE.Mesh(new THREE.SphereGeometry(1.35, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.45), pMat);
+        pDome.rotation.z = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
+        pDome.position.set(wx - sx * 0.02, py, pz);
+        g.add(pRing, pGlow, pDome);
+      }
 
       const yfSp = SEAT_LAYOUTS.y2k_future || SEAT_LAYOUTS.y2k;
       const yfRows = yfSp.rows || SEAT_ROWS;
@@ -6312,14 +6422,16 @@ export class Theater {
       const yfZShift = yfSp.curve ? -(yfOuterX * yfOuterX * yfSp.curve) : 0;
       const addKick = (z0, z1, yF, yB) => {
         const len = Math.max(0.2, z1 - z0);
-        const h = Math.max(0.28, (yF + 0.42) - yB);
+        const h = Math.max(0.28, (yF + 0.44) - yB);
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, h, len + 0.02), titaniumMat);
         m.position.set(sx * (ROOM.xMax - 0.12), yB + h / 2, (z0 + z1) / 2);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, len), cyanLedMat);
+        led.position.set(sx * (ROOM.xMax - 0.25), yF + 0.42, (z0 + z1) / 2);
         const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(0.90, len), aoMat);
         aoFl.rotation.x = -Math.PI / 2;
         if (sx > 0) aoFl.rotation.z = Math.PI;
         aoFl.position.set(sx * (ROOM.xMax - 0.65), yF + 0.015, (z0 + z1) / 2);
-        g.add(m, aoFl);
+        g.add(m, led, aoFl);
       };
       const r1Front = rowBaseZ(yfSp, 1) - yfPitch / 2 + yfZShift;
       addKick(ROOM.zMin + 0.2, r1Front, 0, -0.22);
@@ -6331,24 +6443,69 @@ export class Theater {
     }
 
     for (const sx of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.16, ceilY - 1.2, 2.2), bondiAcrylicMat);
-      wing.position.set(sx * 16.8, (ceilY - 1.2) / 2, ROOM.zMin + 1.2);
-      wing.rotation.y = sx * 0.26;
-      const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, ceilY - 1.0, 10), chromeMat);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.16, ceilY - 1.2, 2.3), bondiAcrylicMat);
+      wing.position.set(sx * 16.9, (ceilY - 1.2) / 2, ROOM.zMin + 1.2); wing.rotation.y = sx * 0.26;
+      const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, ceilY - 1.0, 10), chromeMat);
       edge.position.set(sx * 16.2, (ceilY - 1.0) / 2, ROOM.zMin + 0.52);
       g.add(wing, edge);
+
+      const kx = sx * 15.6, kz = -19.8;
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.92, 24), glossyWhiteMat);
+      deck.position.set(kx, 0.46, kz);
+      const deckRim = new THREE.Mesh(new THREE.TorusGeometry(1.68, 0.04, 8, 32), cyanLedMat);
+      deckRim.rotation.x = Math.PI / 2; deckRim.position.set(kx, 0.92, kz);
+      const imacGrp = new THREE.Group();
+      imacGrp.position.set(kx, 1.52, kz); imacGrp.rotation.y = -sx * 0.42;
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.64, 20, 16), sx < 0 ? bondiAcrylicMat : tangerineAcrylicMat);
+      shell.scale.set(1.02, 0.96, 1.15);
+      const innerCore = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), darkCoreMat);
+      innerCore.position.z = -0.05;
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.96, 0.16), glossyWhiteMat);
+      bezel.position.set(0, -0.02, 0.54);
+      const crt = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.64), crtGlowMat);
+      crt.position.set(0, 0.03, 0.63);
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.18, 18), glossyWhiteMat);
+      stand.position.set(0, -0.54, 0.08);
+      imacGrp.add(shell, innerCore, bezel, crt, stand);
+      g.add(deck, deckRim, imacGrp);
+
+      const spX = sx * 17.8, spZ = -21.2;
+      const spBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 3.4, 0.62), titaniumMat);
+      spBody.position.set(spX, 1.7, spZ); spBody.rotation.y = -sx * 0.35;
+      g.add(spBody);
+      for (const cyOff of [0.95, 1.75, 2.55]) {
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.08, 16), chromeMat);
+        cone.rotation.x = Math.PI / 2; cone.position.set(spX - sx * 0.11, cyOff, spZ + 0.30); cone.rotation.z = sx * 0.35;
+        g.add(cone);
+      }
+
+      const pcX = sx * 16.5, pcZ = -15.5;
+      const podFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.68, 0.36, 18), chromeMat);
+      podFoot.position.set(pcX, 0.18, pcZ);
+      const podShell = new THREE.Mesh(new THREE.SphereGeometry(1.12, 22, 16, 0, Math.PI * 1.45), glossyWhiteMat);
+      podShell.position.set(pcX, 1.38, pcZ); podShell.rotation.y = sx < 0 ? -0.35 : (Math.PI + 0.35);
+      const podCush = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.74, 0.22, 18), sx < 0 ? bondiAcrylicMat : berryAcrylicMat);
+      podCush.position.set(pcX, 0.88, pcZ);
+      g.add(podFoot, podShell, podCush);
     }
 
     this.y2kFutureOrbs = [];
+    this.y2kFutureRings = [];
     const orbSpecs = [
-      [-15.2, 6.2, -16.8, 1.05, 0.0], [-13.8, 7.6, -15.6, 0.58, 1.4], [-15.6, 8.2, -15.2, 0.42, 2.8],
-      [ 15.2, 6.4, -16.8, 1.05, 0.9], [ 13.8, 7.8, -15.5, 0.56, 2.3], [ 15.5, 8.4, -15.1, 0.40, 3.7],
+      [-15.2, 6.2, -16.8, 1.05, 0.0], [-13.6, 7.8, -15.6, 0.56, 1.4], [-15.8, 8.4, -15.2, 0.42, 2.8],
+      [ 15.2, 6.4, -16.8, 1.05, 0.9], [ 13.6, 8.0, -15.5, 0.56, 2.3], [ 15.8, 8.6, -15.1, 0.42, 3.7],
     ];
-    orbSpecs.forEach(([ox, oy, oz, rad, ph]) => {
+    orbSpecs.forEach(([ox, oy, oz, rad, ph], idx) => {
       const orb = new THREE.Mesh(new THREE.SphereGeometry(rad, 28, 22), chromeMat);
       orb.position.set(ox, oy, oz);
       g.add(orb);
       this.y2kFutureOrbs.push({ mesh: orb, baseY: oy, phase: ph });
+      if (idx === 0 || idx === 3) {
+        const gRing = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.58, 0.045, 10, 36), chromeMat);
+        gRing.position.set(ox, oy, oz); gRing.rotation.set(0.65, 0.3, idx === 0 ? 0.4 : -0.4);
+        g.add(gRing);
+        this.y2kFutureRings.push({ mesh: gRing, baseY: oy, phase: ph, spd: idx === 0 ? 0.55 : -0.55 });
+      }
     });
 
     for (const sx of [-1, 1]) {
@@ -6356,23 +6513,329 @@ export class Theater {
       lBar.position.set(sx * 6.8, ceilY - 0.18, midZ - 1.5);
       g.add(lBar);
     }
-    const yfL1 = new THREE.PointLight(0xdaf4ff, 44, 52, 1.35);
-    yfL1.position.set(0, ceilY - 1.8, -8.0);
-    const yfL2 = new THREE.PointLight(0x52c8ff, 38, 48, 1.40);
-    yfL2.position.set(-11.5, ceilY - 2.6, 7.5);
-    const yfL3 = new THREE.PointLight(0x52c8ff, 38, 48, 1.40);
-    yfL3.position.set( 11.5, ceilY - 2.6, 7.5);
+    const yfL1 = new THREE.PointLight(0xdaf4ff, 46, 54, 1.35); yfL1.position.set(0, ceilY - 1.8, -8.0);
+    const yfL2 = new THREE.PointLight(0x52c8ff, 42, 50, 1.40); yfL2.position.set(-11.5, ceilY - 2.6, 7.5);
+    const yfL3 = new THREE.PointLight(0x52c8ff, 42, 50, 1.40); yfL3.position.set( 11.5, ceilY - 2.6, 7.5);
     g.add(yfL1, yfL2, yfL3);
     this.wonderLights.push(
-      { l: yfL1, base: 44, kind: "y2kFuture" },
-      { l: yfL2, base: 38, kind: "y2kFuture" },
-      { l: yfL3, base: 38, kind: "y2kFuture" },
+      { l: yfL1, base: 46, kind: "y2kFuture" },
+      { l: yfL2, base: 42, kind: "y2kFuture" },
+      { l: yfL3, base: 42, kind: "y2kFuture" },
     );
 
     g.visible = !!(this.pal && this.pal.y2kFuture);
-    batchStaticGroup(g, this.y2kFutureOrbs.map((o) => o.mesh));
+    batchStaticGroup(g, [...this.y2kFutureOrbs.map((o) => o.mesh), ...this.y2kFutureRings.map((r) => r.mesh)]);
     this.scene.add(g);
     this.y2kFutureGroup = g;
+  }
+
+  /* ── 신 맵 8: 스타워즈 (배틀프론트 II 우주 함대 함교 전망 돔 — 안은 제국 함교, 밖은 360° 실시간 함대 우주전!) ── */
+  _buildStarWarsArchitecture() {
+    const g = new THREE.Group();
+    const aniso = this.maxAniso;
+    const W = "/watchroom/textures/wonder/";
+    const C = "/watchroom/textures/cinema/";
+    const wallW = ROOM.xMax - ROOM.xMin;
+
+    const skyTex = loadPbrTex(W + "sw_space_360.webp", { repeat: [1, 1], color: true, aniso });
+    skyTex.wrapS = THREE.RepeatWrapping; skyTex.wrapT = THREE.ClampToEdgeWrapping;
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, color: 0xffffff, side: THREE.BackSide, fog: false, depthWrite: false });
+    this.dimFixedMats.push({ m: skyMat, base: new THREE.Color(0xffffff) });
+    this.wonderFadeMats.push({ m: skyMat, base: 1.0, kind: "starwars" });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(210, 48, 32), skyMat);
+    skyDome.rotation.y = Math.PI / 2;
+    skyDome.position.set(0, 6.0, 2.0);
+    g.add(skyDome);
+
+    const gunmetalMat = new THREE.MeshStandardMaterial({
+      color: 0x262d36,
+      map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [2, 2], color: true, aniso }),
+      normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [2, 2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: loadPbrTex(C + "brushed_metal_rough.webp", { repeat: [2, 2], color: false, aniso }),
+      roughness: 0.28, metalness: 0.88, envMapIntensity: 1.65,
+    });
+    const darkArmorMat = new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.34, metalness: 0.84, envMapIntensity: 1.40 });
+    const hullMat = new THREE.MeshStandardMaterial({
+      color: 0xd8e0ea,
+      map: loadPbrTex(W + "sw_hull_albedo.webp", { repeat: [4, 4], color: true, aniso }),
+      normalMap: loadPbrTex(W + "sw_hull_normal.webp", { repeat: [4, 4], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.15, 1.15), roughness: 0.42, metalness: 0.62, envMapIntensity: 1.35, fog: false,
+    });
+    const rebelHullMat = new THREE.MeshStandardMaterial({
+      color: 0xbac4ce,
+      map: loadPbrTex(W + "sw_hull_albedo.webp", { repeat: [3, 3], color: true, aniso }),
+      normalMap: loadPbrTex(W + "sw_hull_normal.webp", { repeat: [3, 3], color: false, aniso }),
+      roughness: 0.48, metalness: 0.50, envMapIntensity: 1.25, fog: false,
+    });
+    const viewportGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9cd4ff, roughness: 0.05, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.04,
+      transparent: true, opacity: 0.09, envMapIntensity: 1.55, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const lightWallTex = loadPbrTex(W + "sw_lightwall.webp", { repeat: [2, 1], color: true, aniso });
+    const lightWallMat = new THREE.MeshStandardMaterial({
+      map: lightWallTex, color: 0x262e38, emissive: 0xdcf4ff, emissiveMap: lightWallTex, emissiveIntensity: 0.92,
+      roughness: 0.24, metalness: 0.45, envMapIntensity: 1.25,
+    });
+    const consoleTex = loadPbrTex(W + "sw_console.webp", { repeat: [1, 1], color: true, aniso });
+    const consoleScreenMat = new THREE.MeshBasicMaterial({ map: consoleTex, color: 0xffffff, transparent: true, opacity: 0.95 });
+    const engineCyanMat = new THREE.MeshBasicMaterial({ color: 0x80e8ff, fog: false });
+    const enginePinkMat = new THREE.MeshBasicMaterial({ color: 0xff427a, fog: false });
+    const stripCyanMat  = new THREE.MeshBasicMaterial({ color: 0x62d8ff, transparent: true, opacity: 0.92 });
+    const stripAmberMat = new THREE.MeshBasicMaterial({ color: 0xff9238, transparent: true, opacity: 0.90 });
+    this.wonderFadeMats.push(
+      { m: lightWallMat,     base: 1.0, baseEmissive: 0.92, kind: "starwars" },
+      { m: consoleScreenMat, base: 0.95, kind: "starwars" },
+      { m: viewportGlassMat, base: 0.09, kind: "starwars" },
+      { m: stripCyanMat,     base: 0.92, kind: "starwars" },
+      { m: stripAmberMat,    base: 0.90, kind: "starwars" },
+    );
+
+    const bridgeZs = [-19.5, -10.0, -0.5, 9.0, 18.5, 27.6];
+    const spanX = ROOM.xMax + 0.55;
+    const peakY = 25.8;
+    const ribProfile = [
+      [-spanX, 0.0], [-spanX, 11.2], [-spanX * 0.62, 22.8], [0, peakY],
+      [ spanX * 0.62, 22.8], [ spanX, 11.2], [ spanX, 0.0],
+    ];
+    bridgeZs.forEach((bz) => {
+      for (let i = 0; i < ribProfile.length - 1; i++) {
+        const [x0, y0] = ribProfile[i], [x1, y1] = ribProfile[i + 1];
+        const segL = Math.hypot(x1 - x0, y1 - y0);
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.42, 0.62, 0.72), gunmetalMat);
+        beam.position.set((x0 + x1) / 2, (y0 + y1) / 2, bz); beam.rotation.z = ang;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.25, 0.14, 0.90), darkArmorMat);
+        trim.position.set((x0 + x1) / 2, (y0 + y1) / 2, bz); trim.rotation.z = ang;
+        g.add(beam, trim);
+      }
+    });
+    const totalDepth = bridgeZs[bridgeZs.length - 1] - bridgeZs[0];
+    const midBridgeZ = (bridgeZs[0] + bridgeZs[bridgeZs.length - 1]) / 2;
+    for (let i = 1; i < ribProfile.length - 1; i++) {
+      const [px, py] = ribProfile[i];
+      const purlin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, totalDepth + 0.4), gunmetalMat);
+      purlin.position.set(px, py, midBridgeZ);
+      g.add(purlin);
+      if (i === 2 || i === 4) {
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, totalDepth - 0.6), stripCyanMat);
+        led.position.set(px * 0.97, py - 0.24, midBridgeZ);
+        g.add(led);
+      }
+    }
+    for (let i = 1; i < ribProfile.length - 2; i++) {
+      const [x0, y0] = ribProfile[i], [x1, y1] = ribProfile[i + 1];
+      const segL = Math.hypot(x1 - x0, y1 - y0);
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(segL, totalDepth), viewportGlassMat);
+      gl.rotation.order = "ZXY"; gl.rotation.x = Math.PI / 2; gl.rotation.z = ang;
+      gl.position.set((x0 + x1) / 2, (y0 + y1) / 2, midBridgeZ);
+      g.add(gl);
+    }
+
+    const swSp = SEAT_LAYOUTS.starwars || SEAT_LAYOUTS.classic;
+    const swRows = swSp.rows || SEAT_ROWS;
+    const swPitch = swSp.rowPitch || 2.15;
+    const swOuterX = ROOM.xMin + 0.5 * (wallW / 7);
+    const swZShift = swSp.curve ? -(swOuterX * swOuterX * swSp.curve) : 0;
+    const addBulkhead = (sx, z0, z1, yF, yB) => {
+      const len = Math.max(0.25, z1 - z0);
+      const cz = (z0 + z1) / 2;
+      const topY = yF + 2.35;
+      const h = Math.max(0.5, topY - yB);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, len + 0.04), lightWallMat);
+      wall.position.set(sx * (ROOM.xMax + 0.10), yB + h / 2, cz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.20, len + 0.06), gunmetalMat);
+      cap.position.set(sx * (ROOM.xMax + 0.02), topY + 0.10, cz);
+      g.add(wall, cap);
+    };
+    for (const sx of [-1, 1]) {
+      const r1Front = rowBaseZ(swSp, 1) - swPitch / 2 + swZShift;
+      addBulkhead(sx, ROOM.zMin + 0.2, r1Front, 0, -0.30);
+      for (let r = 1; r < swRows; r++) {
+        const zA = rowBaseZ(swSp, r) - swPitch / 2 + swZShift;
+        const zB = (r === swRows - 1) ? (ROOM.zMax - 0.1) : (zA + swPitch);
+        addBulkhead(sx, zA, zB, rowBaseY(swSp, r), rowBaseY(swSp, r - 1) - 0.12);
+      }
+
+      const py = new THREE.Mesh(new THREE.BoxGeometry(0.54, 21.4, 0.62), gunmetalMat);
+      py.position.set(sx * 16.4, 10.5, ROOM.zMin + 0.55);
+      const pyLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 18.8, 0.08), stripCyanMat);
+      pyLed.position.set(sx * 16.08, 10.5, ROOM.zMin + 0.88);
+      g.add(py, pyLed);
+
+      const cx = sx * 15.6, cz = -19.2;
+      const cBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 1.45), darkArmorMat);
+      cBase.position.set(cx, 0.525, cz); cBase.rotation.y = -sx * 0.42;
+      const cTop = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 0.96), consoleScreenMat);
+      cTop.position.set(cx, 1.10, cz); cTop.rotation.order = "YXZ"; cTop.rotation.y = -sx * 0.42; cTop.rotation.x = -0.95;
+      const cStatus = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.06), stripAmberMat);
+      cStatus.position.set(cx, 1.08, cz); cStatus.rotation.y = -sx * 0.42;
+      g.add(cBase, cTop, cStatus);
+    }
+    const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 1.4, 0.52, 1.15), gunmetalMat);
+    rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.30, ROOM.zMax + 0.25);
+    g.add(rearCap);
+
+    const makeStarDestroyer = (scale = 1.0) => {
+      const sd = new THREE.Group();
+      const wGeo = new THREE.ConeGeometry(16, 46, 4);
+      wGeo.rotateY(Math.PI / 4); wGeo.scale(1.0, 1.0, 0.22); wGeo.rotateX(Math.PI / 2);
+      const hull1 = new THREE.Mesh(wGeo, hullMat);
+      const hull2 = new THREE.Mesh(wGeo, hullMat);
+      hull2.scale.set(0.68, 0.62, 0.55); hull2.position.set(0, 2.2, -5.5);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 5.2, 4.2), hullMat);
+      neck.position.set(0, 5.8, -14.5);
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.2, 2.6), hullMat);
+      bridge.position.set(0, 8.8, -14.8);
+      for (const sx of [-1, 1]) {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), hullMat);
+        dome.position.set(sx * 3.1, 10.6, -14.8);
+        sd.add(dome);
+      }
+      for (const ex of [-4.6, 0, 4.6]) {
+        const eng = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 1.6, 12), engineCyanMat);
+        eng.rotation.x = Math.PI / 2; eng.position.set(ex, 0.0, -23.0);
+        sd.add(eng);
+      }
+      sd.add(hull1, hull2, neck, bridge);
+      sd.scale.setScalar(scale);
+      return sd;
+    };
+    const makeRebelCruiser = (scale = 1.0) => {
+      const rc = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(9.5, 18, 12), rebelHullMat);
+      body.scale.set(0.75, 0.42, 2.6);
+      const podL = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 10), rebelHullMat);
+      podL.scale.set(0.85, 0.55, 1.9); podL.position.set(-5.8, -0.4, -2.0);
+      const podR = podL.clone(); podR.position.x = 5.8;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.2, 8.5), rebelHullMat);
+      fin.position.set(0, 3.6, -4.0);
+      for (const [ex, ey] of [[-2.4, 0.6], [2.4, 0.6], [0, -0.8]]) {
+        const eng = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 1.2, 10), engineCyanMat);
+        eng.rotation.x = Math.PI / 2; eng.position.set(ex, ey, -23.5);
+        rc.add(eng);
+      }
+      rc.add(body, podL, podR, fin);
+      rc.scale.setScalar(scale);
+      return rc;
+    };
+
+    const sd1 = makeStarDestroyer(1.55); sd1.position.set(-66, 32, -88); sd1.rotation.set(0.14, 0.62, -0.18);
+    const sd2 = makeStarDestroyer(1.15); sd2.position.set(-96, 18,  12); sd2.rotation.set(0.08, 1.32,  0.12);
+    const rc1 = makeRebelCruiser(1.42);  rc1.position.set( 74, 28, -94); rc1.rotation.set(-0.08, -0.78, 0.14);
+    const rc2 = makeRebelCruiser(1.05);  rc2.position.set( 92, 22,  18); rc2.rotation.set(0.06, -1.48, -0.10);
+    g.add(sd1, sd2, rc1, rc2);
+
+    const dynamicSwObjs = [];
+    this.swFighters = [];
+    this.swLasers = [];
+    this.swBursts = [];
+
+    const xwingBodyMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f6, roughness: 0.34, metalness: 0.45, fog: false });
+    const xwingRedMat  = new THREE.MeshStandardMaterial({ color: 0xcc2828, roughness: 0.42, metalness: 0.25, fog: false });
+    const tieDarkMat   = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.26, metalness: 0.78, fog: false });
+    const tieFrameMat  = new THREE.MeshStandardMaterial({ color: 0x9aa8b8, roughness: 0.32, metalness: 0.82, fog: false });
+
+    const makeXWing = () => {
+      const f = new THREE.Group();
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.45, 4.4, 6), xwingBodyMat);
+      nose.rotation.x = Math.PI / 2; nose.position.z = 0.6;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.65, 2.2), xwingBodyMat);
+      body.position.z = -1.4;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.22, 1.4), xwingRedMat);
+      stripe.position.set(0, 0.08, -0.6);
+      f.add(nose, body, stripe);
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.09, 1.05), xwingBodyMat);
+          wing.position.set(sx * 1.45, sy * 0.48, -1.35); wing.rotation.z = sx * sy * 0.28;
+          const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 0.55, 8), enginePinkMat);
+          eng.rotation.x = Math.PI / 2; eng.position.set(sx * 0.56, sy * 0.32, -2.55);
+          f.add(wing, eng);
+        }
+      }
+      f.scale.setScalar(1.35);
+      return f;
+    };
+    const makeTieFighter = () => {
+      const f = new THREE.Group();
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10), tieFrameMat);
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.0, 8), tieFrameMat);
+      strut.rotation.z = Math.PI / 2;
+      f.add(pod, strut);
+      const wingGeo = new THREE.CylinderGeometry(1.85, 1.85, 0.10, 6); wingGeo.rotateZ(Math.PI / 2);
+      const rimGeo  = new THREE.CylinderGeometry(1.94, 1.94, 0.06, 6); rimGeo.rotateZ(Math.PI / 2);
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(wingGeo, tieDarkMat); w.position.x = sx * 1.55;
+        const rim = new THREE.Mesh(rimGeo, tieFrameMat); rim.position.x = sx * 1.55;
+        f.add(w, rim);
+      }
+      f.scale.setScalar(1.25);
+      return f;
+    };
+
+    const fighterRoutes = [
+      { type: "xwing", rx: 52, rz: 48, cx: -6, cz: -38, cy: 26, ay: 6.5, spd:  0.28, ph: 0.0 },
+      { type: "xwing", rx: 58, rz: 54, cx:  8, cz: -34, cy: 32, ay: 7.0, spd:  0.24, ph: 1.9 },
+      { type: "xwing", rx: 46, rz: 42, cx: -4, cz: -28, cy: 36, ay: 5.0, spd: -0.31, ph: 3.4 },
+      { type: "xwing", rx: 66, rz: 56, cx:  0, cz: -14, cy: 29, ay: 8.0, spd:  0.22, ph: 4.8 },
+      { type: "xwing", rx: 48, rz: 50, cx:  2, cz: -22, cy: 40, ay: 5.5, spd: -0.26, ph: 0.9 },
+      { type: "xwing", rx: 62, rz: 46, cx: -10, cz: -26, cy: 24, ay: 6.0, spd:  0.27, ph: 2.7 },
+      { type: "tie",   rx: 52, rz: 48, cx: -6, cz: -38, cy: 26.5, ay: 6.5, spd:  0.28, ph: -0.24 },
+      { type: "tie",   rx: 58, rz: 54, cx:  8, cz: -34, cy: 32.5, ay: 7.0, spd:  0.24, ph: 1.66 },
+      { type: "tie",   rx: 46, rz: 42, cx: -4, cz: -28, cy: 36.4, ay: 5.0, spd: -0.31, ph: 3.64 },
+      { type: "tie",   rx: 66, rz: 56, cx:  0, cz: -14, cy: 29.5, ay: 8.0, spd:  0.22, ph: 4.58 },
+      { type: "tie",   rx: 50, rz: 44, cx:  4, cz: -18, cy: 34, ay: 6.0, spd:  0.30, ph: 5.4 },
+      { type: "tie",   rx: 60, rz: 58, cx: -8, cz: -10, cy: 27, ay: 7.5, spd: -0.23, ph: 1.2 },
+      { type: "tie",   rx: 44, rz: 46, cx:  0, cz: -24, cy: 43, ay: 4.5, spd:  0.33, ph: 2.3 },
+      { type: "tie",   rx: 70, rz: 52, cx:  6, cz: -20, cy: 22, ay: 6.0, spd: -0.25, ph: 4.1 },
+    ];
+    fighterRoutes.forEach((rt) => {
+      const m = rt.type === "xwing" ? makeXWing() : makeTieFighter();
+      g.add(m); dynamicSwObjs.push(m); this.swFighters.push({ grp: m, ...rt });
+    });
+
+    const greenLaserMat = new THREE.MeshBasicMaterial({ color: 0x52ff72, fog: false });
+    const redLaserMat   = new THREE.MeshBasicMaterial({ color: 0xff3b3b, fog: false });
+    const laserGeo = new THREE.CylinderGeometry(0.16, 0.16, 9.5, 6); laserGeo.rotateX(Math.PI / 2);
+    for (let li = 0; li < 18; li++) {
+      const isGreen = (li % 2 === 0);
+      const bolt = new THREE.Mesh(laserGeo, isGreen ? greenLaserMat : redLaserMat);
+      const p0 = isGreen
+        ? new THREE.Vector3(-56 + (li % 5) * 6, 20 + (li % 4) * 6, -84 + (li % 3) * 14)
+        : new THREE.Vector3( 62 - (li % 5) * 6, 18 + (li % 4) * 6, -86 + (li % 3) * 14);
+      const p1 = isGreen
+        ? new THREE.Vector3( 66 - (li % 4) * 8, 22 + ((li + 2) % 4) * 5, -90 + (li % 4) * 18)
+        : new THREE.Vector3(-60 + (li % 4) * 8, 24 + ((li + 1) % 4) * 5, -82 + (li % 4) * 18);
+      bolt.lookAt(p1); g.add(bolt); dynamicSwObjs.push(bolt);
+      this.swLasers.push({ mesh: bolt, p0, p1, t: li / 18, spd: 0.42 + (li % 4) * 0.11 });
+    }
+
+    for (const [bx, by, bz, ph] of [[-52, 29, -78, 0.0], [60, 26, -84, 1.7], [-82, 22, 6, 3.2], [78, 24, 10, 4.9]]) {
+      const bMat = new THREE.SpriteMaterial({
+        map: this.glowSpriteTex, color: 0xff7b28, transparent: true, opacity: 0.0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+      });
+      const sp = new THREE.Sprite(bMat); sp.position.set(bx, by, bz); sp.scale.set(16, 16, 1);
+      g.add(sp); dynamicSwObjs.push(sp);
+      this.swBursts.push({ sprite: sp, mat: bMat, phase: ph });
+    }
+
+    const swL1 = new THREE.PointLight(0xd8eeff, 38, 52, 1.35); swL1.position.set(0, 18.5, -10.0);
+    const swL2 = new THREE.PointLight(0x52c4ff, 32, 46, 1.40); swL2.position.set(-13.5, 11.0, 8.0);
+    const swL3 = new THREE.PointLight(0x52c4ff, 32, 46, 1.40); swL3.position.set( 13.5, 11.0, 8.0);
+    g.add(swL1, swL2, swL3);
+    this.wonderLights.push(
+      { l: swL1, base: 38, kind: "starwars" },
+      { l: swL2, base: 32, kind: "starwars" },
+      { l: swL3, base: 32, kind: "starwars" },
+    );
+
+    g.visible = !!(this.pal && this.pal.starwars);
+    batchStaticGroup(g, dynamicSwObjs);
+    this.scene.add(g);
+    this.starwarsGroup = g;
   }
 
   _rebuildSteps() {
@@ -8537,8 +9000,9 @@ export class Theater {
     const isWallGirl  = !!(this.pal && this.pal.wallgirl);
     const isHk94      = !!(this.pal && this.pal.hk94);
     const isY2kFuture = !!(this.pal && this.pal.y2kFuture);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture;
-    const isOpenAir = isFrutiger || isDreamcore || isAgain2016;
+    const isStarWars  = !!(this.pal && this.pal.starwars);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars;
+    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars;
     if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isSphere && !isWonder;
@@ -8550,6 +9014,7 @@ export class Theater {
     if (this.dreamcoreGroup) this.dreamcoreGroup.visible = !hide && isDreamcore;
     if (this.y2kGroup) this.y2kGroup.visible = !hide && isY2k;
     if (this.y2kFutureGroup) this.y2kFutureGroup.visible = !hide && isY2kFuture;
+    if (this.starwarsGroup) this.starwarsGroup.visible = !hide && isStarWars;
     if (this.again2016Group) this.again2016Group.visible = !hide && isAgain2016;
     if (this.wallgirlGroup) this.wallgirlGroup.visible = !hide && isWallGirl;
     this._syncVipSeatVisibility();
@@ -9158,6 +9623,43 @@ export class Theater {
           const o = this.y2kFutureOrbs[i];
           o.mesh.position.y = o.baseY + Math.sin(tt * 0.85 + o.phase) * 0.24;
           o.mesh.rotation.y += dt * 0.22;
+        }
+        if (this.y2kFutureRings) {
+          for (let i = 0; i < this.y2kFutureRings.length; i++) {
+            const r = this.y2kFutureRings[i];
+            r.mesh.position.y = r.baseY + Math.sin(tt * 0.85 + r.phase) * 0.24;
+            r.mesh.rotation.z += dt * r.spd;
+            r.mesh.rotation.y += dt * (r.spd * 0.6);
+          }
+        }
+      } else if (this.starwarsGroup && this.starwarsGroup.visible) {
+        const tt = this._elapsed || 0;
+        if (this.swFighters && this.swFighters.length) {
+          for (let i = 0; i < this.swFighters.length; i++) {
+            const f = this.swFighters[i];
+            const a = tt * f.spd + f.ph;
+            const a2 = a + (f.spd > 0 ? 0.06 : -0.06);
+            const x1 = f.cx + Math.cos(a) * f.rx, z1 = f.cz + Math.sin(a) * f.rz, y1 = f.cy + Math.sin(a * 2.0) * f.ay;
+            const x2 = f.cx + Math.cos(a2) * f.rx, z2 = f.cz + Math.sin(a2) * f.rz, y2 = f.cy + Math.sin(a2 * 2.0) * f.ay;
+            f.grp.position.set(x1, y1, z1); f.grp.lookAt(x2, y2, z2); f.grp.rotateZ(f.spd > 0 ? -0.42 : 0.42);
+          }
+        }
+        if (this.swLasers && this.swLasers.length) {
+          for (let i = 0; i < this.swLasers.length; i++) {
+            const l = this.swLasers[i];
+            l.t = (l.t + dt * l.spd) % 1.0;
+            l.mesh.position.lerpVectors(l.p0, l.p1, l.t); l.mesh.lookAt(l.p1);
+          }
+        }
+        if (this.swBursts && this.swBursts.length) {
+          for (let i = 0; i < this.swBursts.length; i++) {
+            const b = this.swBursts[i];
+            const cyc = (tt * 0.55 + b.phase) % 4.6;
+            if (cyc < 0.75) {
+              const p = cyc / 0.75; b.mat.opacity = Math.sin(p * Math.PI) * 0.88;
+              const sc = 10 + p * 20; b.sprite.scale.set(sc, sc, 1);
+            } else { b.mat.opacity = 0.0; }
+          }
         }
       }
     }

@@ -81,6 +81,9 @@ body[data-wr-theme="y2k_future"] #cinemaLens{
     radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 56%, rgba(10,24,42,.18) 88%, rgba(6,14,26,.42) 100%);
 }
 body[data-wr-theme="y2k_future"] #cinemaLens::after{opacity:.034}
+body[data-wr-theme="starwars"]:not(.dark-theater) #gl{filter:contrast(1.10) saturate(1.14);}
+body[data-wr-theme="starwars"] #cinemaLens{background:radial-gradient(ellipse 84% 72% at 50% 44%, rgba(0,0,0,0) 58%, rgba(4,12,26,.22) 86%, rgba(2,5,12,.48) 100%);}
+body[data-wr-theme="starwars"] #cinemaLens::after{opacity:.026}
 
 /* ══ v236: 모바일 채팅 UI 통일 & 하단 버튼·조이스틱 겹침 완전 해결 ══ */
 @media (pointer:coarse),(max-width:760px){
