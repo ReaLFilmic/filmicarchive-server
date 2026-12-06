@@ -43,7 +43,7 @@
     --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
-  html{color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) #000000}
+  html{color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) #000000;scrollbar-gutter:stable}
   html[data-mode="light"]{color-scheme:light;scrollbar-color:rgba(0,0,0,.22) #f5f5f7}
   html,body{margin:0;background:var(--page)}
   html::-webkit-scrollbar,body::-webkit-scrollbar{width:8px;height:8px}
@@ -744,6 +744,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     /* 1. 상단 카테고리 바 (왓챠피디아: 책 | 영화 | TV | 웹툰 스타일) */
     .mtop{
       display:flex;align-items:center;position:sticky;top:0;z-index:80;
+      min-height:calc(55px + env(safe-area-inset-top));box-sizing:border-box;
       background:var(--m-bg);border-bottom:1px solid var(--m-line);
       padding:calc(10px + env(safe-area-inset-top)) 12px 10px 16px;gap:4px;
     }
@@ -815,7 +816,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     }
 
     /* 4. 왓챠피디아 스타일 모바일 홈 피드 (#mhome) */
-    .mhome{display:block;padding:18px 0 12px;background:var(--m-bg)}
+    .mhome{display:block;padding:18px 0 12px;background:var(--m-bg);min-height:86dvh;overflow-x:clip}
     .mhome[hidden]{display:none !important}
     .msect{margin:0 0 28px}
     .msect-hd{
@@ -856,12 +857,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .mpost-ph span{font-size:10px;opacity:.68;margin-top:3px}
     .mtitle{
       display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-      font-size:13.5px;font-weight:600;line-height:1.32;color:var(--m-ink);
+      font-size:13.5px;font-weight:600;line-height:1.32;min-height:2.64em;color:var(--m-ink);
       margin:7px 0 2px;word-break:keep-all;letter-spacing:-.01em;
     }
     .mrate{
       display:block;font-size:12.5px;font-weight:600;color:var(--m-rose);
-      font-variant-numeric:tabular-nums;line-height:1.3;
+      font-variant-numeric:tabular-nums;line-height:1.3;min-height:1.3em;
     }
     .mrate.dim{color:var(--m-sub);font-weight:500}
 
@@ -1501,12 +1502,12 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .mpost-ph span{font-size:11px;opacity:.68;margin-top:4px}
     .mtitle{
       display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-      font-size:14px;font-weight:700;line-height:1.34;color:var(--h-ink);
+      font-size:14px;font-weight:700;line-height:1.34;min-height:2.68em;color:var(--h-ink);
       margin:9px 0 3px;word-break:keep-all;letter-spacing:-.015em;
     }
     .mrate{
       display:block;font-size:12.5px;font-weight:700;color:var(--h-rose);
-      font-variant-numeric:tabular-nums;line-height:1.3;
+      font-variant-numeric:tabular-nums;line-height:1.3;min-height:1.3em;
     }
     .mrate.dim{color:var(--h-sub);font-weight:500}
 
@@ -2390,10 +2391,10 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     background-size:220% 100%;animation:mSkelShimmer 1.35s ease-in-out infinite;
   }
   .mcard-skel .sk-l1,.mcard-skel .sk-l2{
-    height:12px;border-radius:4px;margin-top:8px;width:82%;
+    height:15px;border-radius:4px;margin-top:9px;width:82%;
     background:rgba(255,255,255,.06);
   }
-  .mcard-skel .sk-l2{height:10px;width:48%;margin-top:5px;background:rgba(255,255,255,.04)}
+  .mcard-skel .sk-l2{height:14px;width:52%;margin-top:21px;margin-bottom:2px;background:rgba(255,255,255,.04)}
   html[data-mode="light"] .mcard-skel .sk-post{
     background:linear-gradient(90deg,#ececf0 25%,#e2e2e8 50%,#ececf0 75%);background-size:220% 100%;
   }
@@ -2486,7 +2487,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
 <div class="shell">
 
   <nav class="mtop" id="mtop" aria-label="모바일 주 메뉴">
-    <div class="mtop-tabs" id="mtopTabs"></div>
+    <div class="mtop-tabs" id="mtopTabs"><button type="button" data-mmenu="home" aria-current="true">홈</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="log" aria-current="false">기록</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="show" aria-current="false">상영</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="coll" aria-current="false">컬렉션</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="board" aria-current="false">게시판</button></div>
     <div class="mtop-acts">
       <button type="button" class="mtop-search" id="mSearchBtn" aria-label="검색" aria-pressed="false">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -11228,9 +11229,10 @@ window.addEventListener("message", function (e) {
     background:transparent;color:var(--gold);font-size:11.5px;font-weight:700}
 
   .stagebox{position:relative;border-radius:12px;overflow:hidden;background:#08080a;
-    border:1px solid var(--edge);display:flex;align-items:center;justify-content:center}
+    border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;min-height:420px}
   html[data-mode="light"] .stagebox{background:#eaeaf0}
-  #cv{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+  /* iframe 안에서 vh 단위를 쓰면 자동 높이 조절(report)과 무한 피드백 루프가 생기므로 고정 픽셀 상한 사용 */
+  #cv{display:block;max-width:100%;max-height:680px;width:auto;height:auto;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
   .stage-hint{margin:10px 0 0;font-size:12px;color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 
   /* 우측 설정 패널 */
@@ -11366,18 +11368,33 @@ window.addEventListener("message", function (e) {
   }
 });
 (function () {
-  var KEY = MODKEY, last = 0;
-  function report() {
+  var KEY = MODKEY, last = 0, rafId = 0;
+  function reportNow() {
+    rafId = 0;
     try {
       var el = document.querySelector(".wrap") || document.body.firstElementChild;
       var h = el ? Math.ceil(el.offsetTop + el.offsetHeight + 36) : document.documentElement.scrollHeight;
-      if (Math.abs(h - last) < 8) return;
+      if (Math.abs(h - last) < 6) return;
       last = h;
       parent.postMessage({ tag: "proto-height", k: KEY, h: h }, "*");
     } catch (e) {}
   }
+  function report() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(reportNow);
+  }
+  window.__reportHeight = report;
+  window.addEventListener("DOMContentLoaded", report);
   window.addEventListener("load", report);
-  setInterval(report, 350);
+  window.addEventListener("resize", report);
+  if (typeof ResizeObserver === "function") {
+    window.addEventListener("DOMContentLoaded", function () {
+      var el = document.querySelector(".wrap") || document.body;
+      if (el) try { new ResizeObserver(report).observe(el); } catch (e) {}
+    });
+  } else {
+    setInterval(report, 500);
+  }
 })();
 <\/script>
 </head>
@@ -31298,7 +31315,24 @@ function film(id) { return FILM_BY_ID[id]; }
     return APP.predictScore(m, P);
   }
 
-  function renderMobileHome() {
+  var _mhomeRaf = 0;
+  var _mhomeSecSigs = {};
+  function renderMobileHome(immediate) {
+    var host = document.getElementById("mhome");
+    if (!host || host.hidden) return;
+    if (!immediate && host.firstElementChild) {
+      if (_mhomeRaf) return;
+      _mhomeRaf = requestAnimationFrame(function () {
+        _mhomeRaf = 0;
+        _renderMobileHomeNow();
+      });
+      return;
+    }
+    if (_mhomeRaf) { cancelAnimationFrame(_mhomeRaf); _mhomeRaf = 0; }
+    _renderMobileHomeNow();
+  }
+
+  function _renderMobileHomeNow() {
     var host = document.getElementById("mhome");
     if (!host || host.hidden) return;
     mHomeRows = {};
@@ -31583,6 +31617,12 @@ function film(id) { return FILM_BY_ID[id]; }
           items: predItems
         });
         markUsed(predItems.slice(0, 10));
+      } else if (mHomeLoading || mPredLoading) {
+        sections.push({
+          id: "pred", title: profile.n > 0 ? "예상 별점이 높은 작품" : "평균 별점이 높은 작품",
+          tag: profile.n > 0 ? "취향 예측" : "추천", tagCls: profile.n > 0 ? "pers" : "",
+          loading: true, items: []
+        });
       }
     }
 
@@ -31684,6 +31724,12 @@ function film(id) { return FILM_BY_ID[id]; }
           tmdbOpts: { sort: "popularity.desc", minVotes: 150 }, page: 1,
           items: dedupeItems(mTrendingCache.map(function (m) { return fromTmdb(m); }), 8)
         });
+      } else if (mHomeLoading || (trDeck.id === "tr_now" && Array.isArray(mNowPlayingCache) && !mNowPlayingCache.length)) {
+        sections.push({
+          id: trDeck.id, title: trDeck.title,
+          tag: trDeck.tag, tagCls: "",
+          loading: true, items: []
+        });
       }
     }
 
@@ -31739,23 +31785,64 @@ function film(id) { return FILM_BY_ID[id]; }
         '</div>' +
       '</div>';
 
-    var out = barHtml + moodBarHtml + sections.map(function (sec) {
-      mHomeRows[sec.id] = sec.items;
-      mSectionMeta[sec.id] = sec;
+    var promoHtml =
+      '<div class="mpromo-list">' +
+        '<button type="button" class="mpromo" data-mact="openTalkHub">' +
+          '<div><b>이슈 영화 실시간 톡</b><span>최근 화제작과 개봉작을 두고 다른 관객들과 실시간으로 감상을 나눠 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mact="openSocialHub">' +
+          '<div><b>시네필 팔로우 · 취향 궁합 분석</b><span>다른 회원과 나란히 별점을 비교하고, 나와 취향이 잘 맞는 시네필을 팔로우해 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mgo="cinema">' +
+          '<div><b>내 주변 극장 시간표 · 좌석 시야</b><span>위치 허용으로 가까운 극장 시간표와 IMAX 명당을 바로 확인해 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mgo="together">' +
+          '<div><b>온라인 시네마 · 재즈 라운지</b><span>프리미엄 3D 상영관과 보이스 라운지에서 친구들과 함께 감상해 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mgo="quiz">' +
+          '<div><b>영화 스틸컷 퀴즈</b><span>장면 한 컷만 보고 영화 제목을 맞혀 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+      '</div>';
+
+    /* 1) 상단 버튼 바 + 기분 검색창 + 하단 프로모 껍데기는 최초 1회만 생성 (리렌더 시 깜빡임/흔들림 0%) */
+    var secsBox = document.getElementById("mhomeSecs");
+    if (!secsBox) {
+      host.innerHTML =
+        '<div id="mhomeHead">' + barHtml + moodBarHtml + '</div>' +
+        '<div id="mhomeSecs"></div>' +
+        '<div id="mhomePromo">' + promoHtml + '</div>';
+      _mhomeSecSigs = {};
+      secsBox = document.getElementById("mhomeSecs");
+      var mf = document.getElementById("homeMoodForm");
+      if (mf) mf.onsubmit = function (ev) {
+        ev.preventDefault();
+        var inp = document.getElementById("homeMoodIn");
+        var val = inp ? inp.value.trim() : "";
+        if (val.length < 2) { if (inp) inp.focus(); return; }
+        if (typeof window.__openMoodModal === "function") window.__openMoodModal(val);
+      };
+    } else {
+      var shufBtn = host.querySelector(".mhome-shuffle");
+      if (shufBtn) shufBtn.classList.toggle("spinning", !!mHomeShuffling);
+    }
+
+    function buildSecInner(sec) {
       if (sec.loading && !sec.items.length) {
         var skels = '';
         for (var si = 0; si < 7; si++) {
           skels += '<div class="mcard-skel" aria-hidden="true"><div class="sk-post"></div><div class="sk-l1"></div><div class="sk-l2"></div></div>';
         }
-        return '<div class="msect">' +
-          '<div class="msect-hd">' +
+        return '<div class="msect-hd">' +
             '<div class="msect-title-wrap"><h3>' + mEsc(sec.title) + '</h3></div>' +
           '</div>' +
-          '<div class="mrail-wrap"><div class="mrail">' + skels + '</div></div>' +
-        '</div>';
+          '<div class="mrail-wrap"><div class="mrail">' + skels + '</div></div>';
       }
-      return '<div class="msect">' +
-        '<div class="msect-hd">' +
+      return '<div class="msect-hd">' +
           '<div class="msect-title-wrap"><h3>' + mEsc(sec.title) + '</h3></div>' +
           '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' +
@@ -31763,49 +31850,66 @@ function film(id) { return FILM_BY_ID[id]; }
           '<button type="button" class="mrail-nav prev" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>' +
           '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id); }).join("") + '</div>' +
           '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
-        '</div>' +
-      '</div>';
-    }).join("");
-
-    if (!sections.length) {
-      out = '<div class="msect"><div class="msect-hd"><h3>' +
-        (mHomeLoading ? '작품을 불러오는 중…' : '작품 목록을 불러오지 못했습니다') + '</h3>' +
-        (mHomeLoading ? '' : '<button type="button" class="msect-more" data-mact="retryHome">다시 시도</button>') +
-      '</div></div>';
+        '</div>';
     }
 
-    out += '<div class="mpromo-list">' +
-      '<button type="button" class="mpromo" data-mact="openTalkHub">' +
-        '<div><b>이슈 영화 실시간 톡</b><span>최근 화제작과 개봉작을 두고 다른 관객들과 실시간으로 감상을 나눠 보세요.</span></div>' +
-        '<i>›</i>' +
-      '</button>' +
-      '<button type="button" class="mpromo" data-mact="openSocialHub">' +
-        '<div><b>시네필 팔로우 · 취향 궁합 분석</b><span>다른 회원과 나란히 별점을 비교하고, 나와 취향이 잘 맞는 시네필을 팔로우해 보세요.</span></div>' +
-        '<i>›</i>' +
-      '</button>' +
-      '<button type="button" class="mpromo" data-mgo="cinema">' +
-        '<div><b>내 주변 극장 시간표 · 좌석 시야</b><span>위치 허용으로 가까운 극장 시간표와 IMAX 명당을 바로 확인해 보세요.</span></div>' +
-        '<i>›</i>' +
-      '</button>' +
-      '<button type="button" class="mpromo" data-mgo="together">' +
-        '<div><b>온라인 시네마 · 재즈 라운지</b><span>프리미엄 3D 상영관과 보이스 라운지에서 친구들과 함께 감상해 보세요.</span></div>' +
-        '<i>›</i>' +
-      '</button>' +
-      '<button type="button" class="mpromo" data-mgo="quiz">' +
-        '<div><b>영화 스틸컷 퀴즈</b><span>장면 한 컷만 보고 영화 제목을 맞혀 보세요.</span></div>' +
-        '<i>›</i>' +
-      '</button>' +
-    '</div>';
+    function secSigOf(sec) {
+      if (sec.loading && !sec.items.length) return "L|" + sec.title;
+      return "R|" + sec.title + "|" + sec.items.slice(0, 18).map(function (it) {
+        return (it.tmdbId || it.id || "") + ":" + (it.poster ? 1 : 0) + ":" + (it.rateText || "");
+      }).join(",");
+    }
 
-    host.innerHTML = out;
-    var mf = document.getElementById("homeMoodForm");
-    if (mf) mf.onsubmit = function (ev) {
-      ev.preventDefault();
-      var inp = document.getElementById("homeMoodIn");
-      var val = inp ? inp.value.trim() : "";
-      if (val.length < 2) { if (inp) inp.focus(); return; }
-      if (typeof window.__openMoodModal === "function") window.__openMoodModal(val);
-    };
+    /* 2) 변경된 섹션만 제자리에서 패치 — 이미 로드된 섹션·포스터·가로 스크롤 100% 보존! */
+    if (!sections.length) {
+      var emptyKey = mHomeLoading ? "empty-load" : "empty-err";
+      if (_mhomeSecSigs.__empty !== emptyKey) {
+        _mhomeSecSigs = { __empty: emptyKey };
+        secsBox.innerHTML = '<div class="msect" data-sec-id="__empty"><div class="msect-hd"><h3>' +
+          (mHomeLoading ? '작품을 불러오는 중…' : '작품 목록을 불러오지 못했습니다') + '</h3>' +
+          (mHomeLoading ? '' : '<button type="button" class="msect-more" data-mact="retryHome">다시 시도</button>') +
+        '</div></div>';
+      }
+    } else {
+      var existingNodes = {};
+      Array.prototype.forEach.call(secsBox.children, function (nd) {
+        var sid = nd.getAttribute("data-sec-id");
+        if (sid) existingNodes[sid] = nd;
+      });
+      var wantIds = {};
+      var nextSigs = {};
+      sections.forEach(function (sec, idxPos) {
+        mHomeRows[sec.id] = sec.items;
+        mSectionMeta[sec.id] = sec;
+        wantIds[sec.id] = 1;
+        var sig = secSigOf(sec);
+        nextSigs[sec.id] = sig;
+        var node = existingNodes[sec.id];
+        if (!node) {
+          node = document.createElement("div");
+          node.className = "msect";
+          node.setAttribute("data-sec-id", sec.id);
+          node.innerHTML = buildSecInner(sec);
+        } else if (_mhomeSecSigs[sec.id] !== sig) {
+          var prevRail = node.querySelector(".mrail");
+          var prevScroll = prevRail ? prevRail.scrollLeft : 0;
+          node.innerHTML = buildSecInner(sec);
+          if (prevScroll > 0) {
+            var newRail = node.querySelector(".mrail");
+            if (newRail) newRail.scrollLeft = prevScroll;
+          }
+        }
+        var curAtPos = secsBox.children[idxPos];
+        if (curAtPos !== node) {
+          secsBox.insertBefore(node, curAtPos || null);
+        }
+      });
+      Array.prototype.slice.call(secsBox.children).forEach(function (nd) {
+        var sid = nd.getAttribute("data-sec-id");
+        if (!wantIds[sid]) secsBox.removeChild(nd);
+      });
+      _mhomeSecSigs = nextSigs;
+    }
     var missVis = [], missSeen = {};
     sections.forEach(function (sec) {
       (sec.items || []).slice(0, 18).forEach(function (it) {
@@ -35535,7 +35639,7 @@ function film(id) { return FILM_BY_ID[id]; }
     }
     frame.hidden = isMHome || finding || needLogin;
     document.getElementById("searchview").hidden = !finding;
-    if (isMHome) renderMobileHome();
+    if (isMHome) renderMobileHome(true);
     if (k === "collection" && typeof APP.prewarmQuizRandom === "function") {
       try { APP.prewarmQuizRandom(); } catch (e) {}
     }
