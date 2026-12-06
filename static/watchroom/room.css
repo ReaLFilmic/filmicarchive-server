@@ -21,11 +21,21 @@ input,select{user-select:text;-webkit-user-select:text}
     radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 54%, rgba(0,0,0,.22) 82%, rgba(0,0,0,.52) 100%);
   transition:opacity .4s ease;
 }
+#cinemaLens{overflow:hidden}
 #cinemaLens::after{
-  content:"";position:absolute;inset:0;opacity:.048;mix-blend-mode:overlay;
+  content:"";position:absolute;inset:-10%;opacity:.048;mix-blend-mode:overlay;will-change:transform;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size:140px 140px;
 }
+@keyframes faAnalogGrain{
+  0%{transform:translate3d(0,0,0)}
+  20%{transform:translate3d(-3%,2%,0)}
+  40%{transform:translate3d(2%,-3%,0)}
+  60%{transform:translate3d(-2%,-2%,0)}
+  80%{transform:translate3d(3%,3%,0)}
+  100%{transform:translate3d(0,0,0)}
+}
+body.dark-theater #cinemaLens::after,body.dark-theater #cinemaLens::before{animation:none !important;opacity:0 !important}
 /* 신 맵 3종 전용 실사 카메라 광학 보정 (재생 암전 시 dark-theater 로 즉시 0% 소거) */
 body[data-wr-theme="nostalgia"]:not(.dark-theater) #gl{
   filter:contrast(1.07) saturate(0.88) sepia(0.09) hue-rotate(-2deg);
@@ -114,22 +124,40 @@ body[data-wr-theme="poolcore"] #cinemaLens{
     radial-gradient(ellipse 80% 78% at 50% 50%, rgba(0,0,0,0) 34%, rgba(3,16,18,.36) 74%, rgba(1,7,9,.72) 100%);
 }
 body[data-wr-theme="poolcore"] #cinemaLens::after{opacity:.132}
+/* 1989 KTV 문화영화 35mm 코닥 아날로그 필름 그레인 (실시간 미세 입자 진동 + 따뜻한 형광 할레이션) */
 body[data-wr-theme="kdept89"]:not(.dark-theater) #gl{
-  filter:contrast(1.06) saturate(0.90) sepia(0.06);
+  filter:contrast(1.08) saturate(0.86) sepia(0.09) hue-rotate(-2deg);
 }
 body[data-wr-theme="kdept89"] #cinemaLens{
   background:
-    radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 50%, rgba(18,22,18,.18) 84%, rgba(10,12,10,.42) 100%);
+    radial-gradient(ellipse 78% 44% at 50% 6%, rgba(242,246,226,.08) 0%, rgba(242,246,226,0) 64%),
+    radial-gradient(ellipse 84% 82% at 50% 50%, rgba(0,0,0,0) 44%, rgba(20,24,19,.24) 80%, rgba(8,10,8,.52) 100%);
 }
-body[data-wr-theme="kdept89"] #cinemaLens::after{opacity:.096}
+body[data-wr-theme="kdept89"] #cinemaLens::after{
+  opacity:.138;
+  animation:faAnalogGrain .28s steps(5) infinite;
+}
+/* 1995 KBS 옛날티비 베타캠/VHS 캠코더 그레인 + 초미세 수평 주사선 */
 body[data-wr-theme="kmart90"]:not(.dark-theater) #gl{
-  filter:contrast(1.06) saturate(0.92) sepia(0.04);
+  filter:contrast(1.09) saturate(0.90) sepia(0.05) brightness(0.99);
 }
 body[data-wr-theme="kmart90"] #cinemaLens{
   background:
-    radial-gradient(ellipse 86% 84% at 50% 50%, rgba(0,0,0,0) 52%, rgba(16,20,18,.18) 84%, rgba(8,10,9,.40) 100%);
+    radial-gradient(ellipse 82% 44% at 50% 8%, rgba(232,244,234,.08) 0%, rgba(232,244,234,0) 62%),
+    radial-gradient(ellipse 84% 82% at 50% 50%, rgba(0,0,0,0) 46%, rgba(16,20,18,.24) 82%, rgba(7,10,8,.50) 100%);
 }
-body[data-wr-theme="kmart90"] #cinemaLens::after{opacity:.102}
+body[data-wr-theme="kmart90"] #cinemaLens::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.055;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0px,rgba(0,0,0,.35) 1px,transparent 1px,transparent 3px);
+}
+body[data-wr-theme="kmart90"] #cinemaLens::after{
+  opacity:.148;
+  background-size:112px 112px;
+  animation:faAnalogGrain .22s steps(5) infinite;
+}
+body[data-wr-theme="poolcore"] #cinemaLens::after{
+  animation:faAnalogGrain .32s steps(5) infinite;
+}
 
 /* ══ v243: 18 HALLS 상영관 내부 테마 카테고리 탭 & 모바일 스크롤 피커 ══ */
 .style-hd-row{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
