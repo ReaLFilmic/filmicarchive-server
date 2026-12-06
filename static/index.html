@@ -23086,7 +23086,6 @@ pickPreset(initHall);
 <script type="text/html" id="src-board">
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --room:transparent; --panel:#141416; --panel2:#1C1C20; --edge:rgba(255,255,255,.09);
@@ -23344,6 +23343,19 @@ pickPreset(initHall);
     border-radius:999px;background:rgba(20,20,24,.85);border:1px solid rgba(255,255,255,.22);
     color:#fff;font-size:16px}
 
+  /* 즉시 표시되는 스켈레톤 & 오류 재시도 */
+  @keyframes skShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .sk-row{display:flex;gap:14px;align-items:center;padding:15px 2px;border-bottom:1px solid var(--edge)}
+  .sk-col{flex:1;display:flex;flex-direction:column;gap:8px}
+  .sk-bar{height:14px;border-radius:6px;background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.04) 75%);background-size:220% 100%;animation:skShimmer 1.25s ease-in-out infinite}
+  html[data-mode="light"] .sk-bar{background:linear-gradient(90deg,#ececf0 25%,#e1e1e8 50%,#ececf0 75%);background-size:220% 100%}
+  .sk-bar.sm{height:11px;width:42%}
+  .sk-bar.md{width:76%}
+  .sk-th{width:60px;height:60px;border-radius:8px;flex:none}
+  .err-box{padding:42px 8px;text-align:center;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:12px}
+  .err-box p{margin:0;font-size:13.5px}
+  .post-err{font-size:12.5px;color:#D98A80;margin:8px 0 0}
+
   .pager{display:flex;gap:6px;justify-content:center;margin-top:18px}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
@@ -23382,17 +23394,32 @@ pickPreset(initHall);
 <script>
 var reportHeight = function(){};
 (function(){
-  var KEY = "board";
-  function report(){
+  var KEY = "board", lastH = 0, rafId = 0;
+  function measureNow(){
+    rafId = 0;
     try{
       var el = document.querySelector(".wrap");
-      var h = Math.max(el ? el.scrollHeight : 0, 240) + 28;
+      var h = Math.max(el ? Math.ceil(el.offsetTop + el.offsetHeight) : 0, 260) + 28;
+      if (Math.abs(h - lastH) < 4) return;
+      lastH = h;
       parent.postMessage({ tag:"proto-height", k:KEY, h:h }, "*");
     }catch(e){}
   }
+  function report(force){
+    if (force) lastH = 0;
+    if (rafId) return;
+    rafId = requestAnimationFrame(measureNow);
+  }
   reportHeight = report;
-  window.addEventListener("load", report);
-  setInterval(report, 350);
+  window.addEventListener("DOMContentLoaded", function(){
+    report(true);
+    var el = document.querySelector(".wrap");
+    if (el && typeof ResizeObserver === "function") {
+      try { new ResizeObserver(function(){ report(false); }).observe(el); } catch(e){}
+    }
+  });
+  window.addEventListener("load", function(){ report(true); });
+  window.addEventListener("resize", function(){ report(false); });
   window.addEventListener("message", function(e){
     var d = e.data;
     if (d && d.tag === "proto-mode")
@@ -23416,12 +23443,14 @@ var reportHeight = function(){};
   function when(iso){
     try{
       var d = new Date(iso), now = new Date();
+      if (isNaN(d.getTime())) return "";
       var mm = String(d.getMonth()+1).padStart(2,"0");
       var dd = String(d.getDate()).padStart(2,"0");
       var hh = String(d.getHours()).padStart(2,"0");
       var mi = String(d.getMinutes()).padStart(2,"0");
-      return d.toDateString() === now.toDateString()
-        ? hh + ":" + mi : mm + "/" + dd;
+      if (d.toDateString() === now.toDateString()) return hh + ":" + mi;
+      if (d.getFullYear() !== now.getFullYear()) return String(d.getFullYear()).slice(2) + "." + mm + "." + dd;
+      return mm + "/" + dd;
     }catch(e){ return ""; }
   }
 
@@ -23468,11 +23497,32 @@ var reportHeight = function(){};
   var ICO_IMG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
   var ICO_FILM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/></svg>';
 
+  // 부모 창에서 이미 확인된 로그인 상태를 즉시 재사용 (/me 선행 왕복 제거!)
   var me = null;
+  try {
+    var pMe = window.parent && window.parent.APP && window.parent.APP.me;
+    if (pMe && pMe.logged_in) me = pMe;
+  } catch(e){}
+
   var page = 1;
   var curPost = null;
   var cdTimer = null;
+  var reqSeq = 0;
+  var cmtBusy = false;
+  var likeBusy = false;
+  var listCache = {};     // page -> data
+  var postCache = {};     // pid -> { ts, data }
   var MAX_IMGS = 4;
+  var CACHE_SS_KEY = "fa_board_p1_v2";
+
+  function goLogin(){
+    var url = "/login?next=/board";
+    try { window.top.location.href = url; } catch(e) { location.href = url; }
+  }
+
+  function scrollBoardTop(instant){
+    try { parent.postMessage({ tag:"proto-scrollto", y:0, instant:!!instant }, "*"); } catch(e){}
+  }
 
   function api(path, opt){
     opt = opt || {};
@@ -23480,10 +23530,39 @@ var reportHeight = function(){};
     if (opt.body && !(opt.body instanceof FormData)) {
       opt.headers = Object.assign({ "Content-Type":"application/json" }, opt.headers || {});
     }
+    var ms = opt.timeoutMs || 12000;
+    var ac = (typeof AbortController === "function") ? new AbortController() : null;
+    var timer = ac ? setTimeout(function(){ try { ac.abort(); } catch(e){} }, ms) : null;
+    if (ac) opt.signal = ac.signal;
     return fetch(path, opt).then(function(r){
+      if (timer) clearTimeout(timer);
       return r.json().catch(function(){ return {}; })
         .then(function(d){ return { ok:r.ok, status:r.status, d:d }; });
+    }).catch(function(err){
+      if (timer) clearTimeout(timer);
+      var msg = (err && err.name === "AbortError")
+        ? "서버 응답이 지연되고 있습니다. 다시 시도해 주세요."
+        : "네트워크 연결을 확인해 주세요.";
+      return { ok:false, status:0, d:{ error: msg } };
     });
+  }
+
+  function readSessionCache(){
+    try {
+      var raw = sessionStorage.getItem(CACHE_SS_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (o && o.ts && (Date.now() - o.ts < 120000) && o.d && Array.isArray(o.d.items)) return o.d;
+    } catch(e){}
+    return null;
+  }
+  function writeSessionCache(d){
+    try { sessionStorage.setItem(CACHE_SS_KEY, JSON.stringify({ ts: Date.now(), d: d })); } catch(e){}
+  }
+  function clearLocalCaches(){
+    listCache = {};
+    postCache = {};
+    try { sessionStorage.removeItem(CACHE_SS_KEY); } catch(e){}
   }
 
   function compressImage(file){
@@ -23516,11 +23595,18 @@ var reportHeight = function(){};
       var fd = new FormData();
       var ext = blob.type === "image/png" ? "png" : (blob.type === "image/gif" ? "gif" : "jpg");
       fd.append("file", blob, "photo." + ext);
-      return api("/api/posts/images", { method:"POST", body:fd });
+      return api("/api/posts/images", { method:"POST", body:fd, timeoutMs:25000 });
     });
   }
 
   function openZoom(url){
+    // 부모 뷰포트 정중앙 라이트박스로 전달 (긴 iframe 안에서 화면 밖에 뜨는 버그 해결)
+    try {
+      if (window.parent && window.parent !== window) {
+        parent.postMessage({ tag:"proto-zoom", url:url }, "*");
+        return;
+      }
+    } catch(e){}
     var old = document.getElementById("zoomOv");
     if (old) old.remove();
     var ov = document.createElement("div");
@@ -23543,67 +23629,115 @@ var reportHeight = function(){};
     catch(e) { location.href = "/watch/" + code; }
   }
 
-  /* ── 목록 ── */
-  function showList(){
+  function renderListSkeleton(){
+    var rows = "";
+    for (var i = 0; i < 6; i++) {
+      rows += '<div class="sk-row"><div class="sk-col">' +
+        '<div class="sk-bar md"></div>' +
+        '<div class="sk-bar sm"></div>' +
+      '</div>' + (i % 2 === 0 ? '<div class="sk-bar sk-th"></div>' : '') + '</div>';
+    }
+    $("view").innerHTML =
+      '<div class="bar"><span class="n">불러오는 중…</span>' +
+      (me ? '<button class="go" id="new">글쓰기</button>'
+          : '<button id="needlogin">로그인하고 글쓰기</button>') +
+      '</div><div class="list">' + rows + '</div>';
+    reportHeight(true);
+  }
+
+  function paintList(d){
+    if (d && d.me) me = d.me.logged_in ? d.me : null;
+    var items = (d && d.items) || [];
+    var pages = Math.max(1, Math.ceil(((d && d.total) || 0) / ((d && d.size) || 20)));
+    if (page > pages) page = pages;
+
+    var html =
+      '<div class="bar"><span class="n">' + ((d && d.total) || 0) + '개의 글</span>' +
+      (me ? '<button class="go" id="new">글쓰기</button>'
+          : '<button id="needlogin">로그인하고 글쓰기</button>') +
+      '</div>';
+
+    if (!items.length) {
+      html += '<p class="empty">아직 글이 없습니다. 첫 글을 남겨보세요.</p>';
+    } else {
+      html += '<div class="list">' + items.map(function(p){
+        var scr = p.screening;
+        var scrPill = '';
+        if (scr && scr.code) {
+          var nowS = Date.now() / 1000;
+          var rem = (scr.start_ts || 0) - nowS;
+          var isLive = scr.live || (scr.started && rem > -4 * 3600);
+          var pillTxt = isLive
+            ? ('상영 중' + (scr.count ? ' · ' + scr.count + '명' : ''))
+            : (rem > 0 ? ('상영회 · ' + fmtScrTime(scr.start_at)) : '상영회 종료');
+          scrPill = '<span class="scr-pill' + (isLive ? ' live' : '') + '"><span class="dot"></span>' + esc(pillTxt) + '</span>';
+        }
+        var thumbHtml = p.thumb
+          ? '<div class="thumb-wrap"><img src="' + esc(p.thumb) + '" alt="" loading="lazy" decoding="async">' +
+              (p.image_count > 1 ? '<span class="thumb-cnt">+' + p.image_count + '</span>' : '') +
+            '</div>'
+          : '';
+        return '<div class="row' + (p.mine ? " mine" : "") + '" data-open="' + p.id + '">' +
+          '<div class="main">' +
+            '<div class="ti-line">' + scrPill + '<span class="ti-t">' + esc(p.title) + '</span></div>' +
+            (p.preview ? '<span class="pv">' + esc(p.preview) + '</span>' : '') +
+            '<div class="sub">' +
+              '<span>' + esc(p.who) + '</span>' +
+              '<span class="at">' + when(p.at) + '</span>' +
+              '<span class="stat' + (p.liked ? ' liked' : '') + '">' + (p.liked ? ICO_HEART_ON : ICO_HEART) + (p.likes || 0) + '</span>' +
+              '<span class="stat">' + ICO_CMT + (p.comments || 0) + '</span>' +
+            '</div>' +
+          '</div>' +
+          thumbHtml +
+        '</div>';
+      }).join("") + '</div>';
+
+      if (pages > 1) {
+        var winStart = Math.max(1, page - 3);
+        var winEnd = Math.min(pages, winStart + 6);
+        winStart = Math.max(1, winEnd - 6);
+        html += '<div class="pager">';
+        if (page > 1) html += '<button data-page="' + (page - 1) + '" aria-label="이전 페이지">‹</button>';
+        if (winStart > 1) html += '<button data-page="1">1</button>';
+        for (var i = winStart; i <= winEnd; i++)
+          html += '<button data-page="' + i + '"' + (i === page ? ' class="go"' : "") + '>' + i + '</button>';
+        if (winEnd < pages) html += '<button data-page="' + pages + '">' + pages + '</button>';
+        if (page < pages) html += '<button data-page="' + (page + 1) + '" aria-label="다음 페이지">›</button>';
+        html += '</div>';
+      }
+    }
+    $("view").innerHTML = html;
+    reportHeight(true);
+  }
+
+  /* ── 목록 (0ms 캐시 즉시 표시 + 백그라운드 최신화) ── */
+  function showList(opts){
+    opts = opts || {};
     clearInterval(cdTimer); cdTimer = null;
     curPost = null;
+    var seq = ++reqSeq;
+    var cached = listCache[page] || (page === 1 ? readSessionCache() : null);
+    if (cached && !opts.force) {
+      paintList(cached);
+    } else {
+      renderListSkeleton();
+    }
+    if (opts.scroll) scrollBoardTop(false);
+
     api("/api/posts?page=" + page).then(function(res){
-      if (!res.ok) { $("view").innerHTML =
-        '<p class="empty">목록을 불러오지 못했습니다.</p>'; return; }
-      var d = res.d, items = d.items || [];
-      var pages = Math.max(1, Math.ceil((d.total||0) / (d.size||20)));
-
-      var html =
-        '<div class="bar"><span class="n">' + (d.total||0) + '개의 글</span>' +
-        (me ? '<button class="go" id="new">글쓰기</button>'
-            : '<button id="needlogin">로그인하고 글쓰기</button>') +
-        "</div>";
-
-      if (!items.length) {
-        html += '<p class="empty">아직 글이 없습니다. 첫 글을 남겨보세요.</p>';
-      } else {
-        html += '<div class="list">' + items.map(function(p){
-          var scr = p.screening;
-          var scrPill = '';
-          if (scr && scr.code) {
-            var nowS = Date.now() / 1000;
-            var rem = (scr.start_ts || 0) - nowS;
-            var isLive = scr.live || (scr.started && rem > -4 * 3600);
-            var pillTxt = isLive
-              ? ('상영 중' + (scr.count ? ' · ' + scr.count + '명' : ''))
-              : (rem > 0 ? ('상영회 · ' + fmtScrTime(scr.start_at)) : '상영회 종료');
-            scrPill = '<span class="scr-pill' + (isLive ? ' live' : '') + '"><span class="dot"></span>' + esc(pillTxt) + '</span>';
-          }
-          var thumbHtml = p.thumb
-            ? '<div class="thumb-wrap"><img src="' + esc(p.thumb) + '" alt="" loading="lazy">' +
-                (p.image_count > 1 ? '<span class="thumb-cnt">+' + p.image_count + '</span>' : '') +
-              '</div>'
-            : '';
-          return '<div class="row' + (p.mine ? " mine" : "") + '" data-open="' + p.id + '">' +
-            '<div class="main">' +
-              '<div class="ti-line">' + scrPill + '<span class="ti-t">' + esc(p.title) + '</span></div>' +
-              (p.preview ? '<span class="pv">' + esc(p.preview) + '</span>' : '') +
-              '<div class="sub">' +
-                '<span>' + esc(p.who) + '</span>' +
-                '<span class="at">' + when(p.at) + '</span>' +
-                '<span class="stat' + (p.liked ? ' liked' : '') + '">' + (p.liked ? ICO_HEART_ON : ICO_HEART) + (p.likes || 0) + '</span>' +
-                '<span class="stat">' + ICO_CMT + (p.comments || 0) + '</span>' +
-              '</div>' +
-            '</div>' +
-            thumbHtml +
-          "</div>";
-        }).join("") + "</div>";
-
-        if (pages > 1) {
-          html += '<div class="pager">';
-          for (var i = 1; i <= pages && i <= 12; i++)
-            html += '<button data-page="' + i + '"' +
-              (i === page ? ' class="go"' : "") + ">" + i + "</button>";
-          html += "</div>";
+      if (seq !== reqSeq) return;
+      if (!res.ok) {
+        if (!cached) {
+          $("view").innerHTML =
+            '<div class="err-box"><p>' + esc((res.d && res.d.error) || "목록을 불러오지 못했습니다.") + '</p>' +
+            '<button type="button" id="retryList">다시 불러오기</button></div>';
+          reportHeight(true);
         }
+        return;
       }
-      $("view").innerHTML = html;
-      reportHeight();
+      listCache[page] = res.d;
+      if (page === 1) writeSessionCache(res.d);
+      paintList(res.d);
     });
   }
 
@@ -23634,6 +23768,33 @@ var reportHeight = function(){};
     '</div>';
   }
 
+  function buildCommentsHtml(cmts){
+    if (!cmts || !cmts.length) {
+      return '<p class="cmt-empty">아직 댓글이 없습니다. 첫 댓글을 남겨보세요.</p>';
+    }
+    return '<div class="cmt-list">' + cmts.map(function(c){
+      return '<div class="cmt-it" data-cid="' + c.id + '">' +
+        '<div class="cmt-top">' +
+          '<span class="cmt-who">' + esc(c.who) + '</span>' +
+          (c.is_author ? '<span class="cmt-author">글쓴이</span>' : '') +
+          '<span class="cmt-at">' + when(c.at) + '</span>' +
+          (c.mine ? '<button type="button" class="cmt-del" data-cdel="' + c.id + '">삭제</button>' : '') +
+        '</div>' +
+        '<div class="cmt-body">' + esc(c.body) + '</div>' +
+      '</div>';
+    }).join("") + '</div>';
+  }
+
+  function updateCommentsDom(){
+    if (!curPost) return;
+    var cmts = curPost.comments || [];
+    var hd = $("cmtCount");
+    if (hd) hd.textContent = String(cmts.length);
+    var wrap = $("cmtListWrap");
+    if (wrap) wrap.innerHTML = buildCommentsHtml(cmts);
+    reportHeight(true);
+  }
+
   function paintPost(p){
     clearInterval(cdTimer); cdTimer = null;
     curPost = p;
@@ -23643,27 +23804,13 @@ var reportHeight = function(){};
       ? '<div class="post-imgs n' + Math.min(4, imgs.length) + '">' +
           imgs.map(function(im){
             return '<button type="button" class="post-img-btn" data-zoom="' + esc(im.url) + '" aria-label="사진 크게 보기">' +
-              '<img src="' + esc(im.url) + '" alt="첨부 사진" loading="lazy">' +
+              '<img src="' + esc(im.url) + '" alt="첨부 사진" loading="lazy" decoding="async">' +
             '</button>';
           }).join("") +
         '</div>'
       : '';
 
     var cmts = p.comments || [];
-    var cmtsListHtml = cmts.length
-      ? '<div class="cmt-list">' + cmts.map(function(c){
-          return '<div class="cmt-it" data-cid="' + c.id + '">' +
-            '<div class="cmt-top">' +
-              '<span class="cmt-who">' + esc(c.who) + '</span>' +
-              (c.is_author ? '<span class="cmt-author">글쓴이</span>' : '') +
-              '<span class="cmt-at">' + when(c.at) + '</span>' +
-              (c.mine ? '<button type="button" class="cmt-del" data-cdel="' + c.id + '">삭제</button>' : '') +
-            '</div>' +
-            '<div class="cmt-body">' + esc(c.body) + '</div>' +
-          '</div>';
-        }).join("") + '</div>'
-      : '<p class="cmt-empty">아직 댓글이 없습니다. 첫 댓글을 남겨보세요.</p>';
-
     var cmtFormHtml = me
       ? '<div class="cmt-composer">' +
           '<textarea id="cmtIn" maxlength="1000" placeholder="댓글을 남겨주세요"></textarea>' +
@@ -23693,12 +23840,17 @@ var reportHeight = function(){};
             '<button data-edit="' + p.id + '">수정</button>' +
             '<button data-del="' + p.id + '">삭제</button></div>' : '') +
         '</div>' +
+        '<div class="post-err" id="postErr" hidden></div>' +
         '<section class="cmts">' +
-          '<h3 class="cmts-hd">댓글 <span>' + cmts.length + '</span></h3>' +
-          cmtsListHtml +
+          '<h3 class="cmts-hd">댓글 <span id="cmtCount">' + cmts.length + '</span></h3>' +
+          '<div id="cmtListWrap">' + buildCommentsHtml(cmts) + '</div>' +
           cmtFormHtml +
         '</section>' +
       '</div>';
+
+    Array.prototype.forEach.call($("view").querySelectorAll(".post-imgs img"), function(im){
+      im.addEventListener("load", function(){ reportHeight(true); });
+    });
 
     if (p.screening && !p.screening.started && p.screening.start_ts) {
       cdTimer = setInterval(function(){
@@ -23719,7 +23871,7 @@ var reportHeight = function(){};
       cmtIn.addEventListener("input", function(){
         cmtIn.style.height = "auto";
         cmtIn.style.height = Math.max(74, Math.min(240, cmtIn.scrollHeight)) + "px";
-        reportHeight();
+        reportHeight(false);
       });
       cmtIn.addEventListener("keydown", function(ev){
         if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
@@ -23728,29 +23880,57 @@ var reportHeight = function(){};
         }
       });
     }
-    reportHeight();
+    reportHeight(true);
   }
 
-  function showPost(pid){
+  function showPost(pid, opts){
+    opts = opts || {};
+    var seq = ++reqSeq;
+    scrollBoardTop(false);
+    var pc = postCache[pid];
+    if (pc && !opts.force && (Date.now() - pc.ts < 30000)) {
+      paintPost(pc.data);
+    } else {
+      $("view").innerHTML =
+        '<div class="bar"><button id="back">' + ICO_BACK + '<span>목록</span></button></div>' +
+        '<div class="sk-row" style="border:0"><div class="sk-col">' +
+          '<div class="sk-bar md" style="height:22px"></div>' +
+          '<div class="sk-bar sm" style="width:32%"></div>' +
+          '<div class="sk-bar" style="height:120px;margin-top:12px"></div>' +
+        '</div></div>';
+      reportHeight(true);
+    }
     api("/api/posts/" + pid).then(function(res){
-      if (!res.ok) { $("view").innerHTML =
-        '<p class="empty">없는 글입니다.</p>'; showTimer(); return; }
+      if (seq !== reqSeq) return;
+      if (!res.ok) {
+        $("view").innerHTML =
+          '<div class="bar"><button id="back">' + ICO_BACK + '<span>목록</span></button></div>' +
+          '<div class="err-box"><p>' + esc((res.d && res.d.error) || "없는 글입니다.") + '</p>' +
+          '<button type="button" id="back">목록으로 돌아가기</button></div>';
+        reportHeight(true);
+        return;
+      }
+      postCache[pid] = { ts: Date.now(), data: res.d };
       paintPost(res.d);
       say(res.d.title + " 글을 열었습니다.");
     });
   }
-  function showTimer(){ setTimeout(showList, 900); }
 
   function toggleLike(){
-    if (!curPost) return;
-    if (!me) { parent.location.href = "/login"; return; }
+    if (!curPost || likeBusy) return;
+    if (!me) { goLogin(); return; }
+    var pid = curPost.id;
     var btn = $("likeBtn");
+    likeBusy = true;
     if (btn) btn.disabled = true;
-    api("/api/posts/" + curPost.id + "/like", { method:"POST" }).then(function(res){
+    api("/api/posts/" + pid + "/like", { method:"POST" }).then(function(res){
+      likeBusy = false;
       if (btn) btn.disabled = false;
-      if (!res.ok) return;
+      if (!res.ok || !curPost || curPost.id !== pid) return;
       curPost.liked = !!res.d.liked;
       curPost.likes = res.d.likes || 0;
+      postCache[pid] = { ts: Date.now(), data: curPost };
+      clearLocalCaches();
       if (btn) {
         btn.classList.toggle("on", curPost.liked);
         btn.setAttribute("aria-pressed", String(curPost.liked));
@@ -23762,7 +23942,8 @@ var reportHeight = function(){};
   }
 
   function submitComment(){
-    if (!curPost || !me) return;
+    if (!curPost || !me || cmtBusy) return;
+    var pid = curPost.id;
     var inp = $("cmtIn"), msg = $("cmtMsg"), hint = $("cmtHint"), btn = $("cmtSend");
     if (!inp) return;
     var txt = inp.value.trim();
@@ -23772,20 +23953,30 @@ var reportHeight = function(){};
       inp.focus();
       return;
     }
+    cmtBusy = true;
     if (btn) btn.disabled = true;
     if (msg) msg.textContent = "";
-    api("/api/posts/" + curPost.id + "/comments", {
+    api("/api/posts/" + pid + "/comments", {
       method:"POST",
       body: JSON.stringify({ body: txt })
     }).then(function(res){
+      cmtBusy = false;
       if (btn) btn.disabled = false;
+      if (!curPost || curPost.id !== pid) return;
       if (!res.ok) {
         if (hint) hint.hidden = true;
         if (msg) msg.textContent = (res.d && res.d.error) || "댓글을 등록하지 못했습니다";
         return;
       }
       curPost.comments = (curPost.comments || []).concat([res.d.comment]);
-      paintPost(curPost);
+      postCache[pid] = { ts: Date.now(), data: curPost };
+      listCache = {};
+      try { sessionStorage.removeItem(CACHE_SS_KEY); } catch(e){}
+      inp.value = "";
+      inp.style.height = "74px";
+      if (hint) hint.hidden = false;
+      if (msg) msg.textContent = "";
+      updateCommentsDom();
       say("댓글을 등록했습니다.");
     });
   }
@@ -23793,9 +23984,11 @@ var reportHeight = function(){};
   /* ── 글쓰기 · 수정 (통합 미니멀 에디터 + 사진 + 상영회 예약) ── */
   function showForm(pid, title, body, initImages, initScr){
     clearInterval(cdTimer); cdTimer = null;
+    reqSeq++;
     curPost = null;
+    scrollBoardTop(false);
     var photos = (initImages || []).map(function(im){
-      return { id: im.id, url: im.url, busy: false };
+      return { id: im.id, url: im.url, busy: false, removed: false };
     });
     var scrOn = !!(initScr && initScr.code);
     var initDt = (initScr && initScr.start_at) ? toLocalInputVal(new Date(initScr.start_at)) : toLocalInputVal(defaultScreeningDate());
@@ -23873,7 +24066,7 @@ var reportHeight = function(){};
     function autoGrow(){
       bo.style.height = "auto";
       bo.style.height = Math.max(220, bo.scrollHeight) + "px";
-      reportHeight();
+      reportHeight(false);
     }
     function tick(){ cnt.textContent = bo.value.length + " / 4000"; autoGrow(); }
     bo.addEventListener("input", tick); tick();
@@ -23883,7 +24076,7 @@ var reportHeight = function(){};
       scrPanel.hidden = !scrOn;
       scrBtn.classList.toggle("on", scrOn);
       scrBtn.setAttribute("aria-pressed", String(scrOn));
-      reportHeight();
+      reportHeight(true);
     });
 
     var scrQuick = $("scrQuick");
@@ -23903,10 +24096,9 @@ var reportHeight = function(){};
     if (autoLpBtn) autoLpBtn.addEventListener("click", function(){
       autoLpBtn.disabled = true;
       autoLpBtn.textContent = "찾는 중…";
-      fetch("/api/watch/ytsearch?q=" + encodeURIComponent("jazz bar lounge music playlist"))
-        .then(function(r){ return r.json(); })
-        .then(function(j){
-          var it = j && j.items && j.items[0];
+      api("/api/watch/ytsearch?q=" + encodeURIComponent("jazz bar lounge music playlist"))
+        .then(function(res){
+          var it = res.ok && res.d && res.d.items && res.d.items[0];
           if (it && it.id) {
             $("scrLp").value = "https://www.youtube.com/watch?v=" + it.id;
             scrLpTitle = it.title || "라운지 재즈 LP";
@@ -23914,11 +24106,6 @@ var reportHeight = function(){};
           } else if ($("scrLpNote")) {
             $("scrLpNote").textContent = "자동 선곡에 실패했어요. 유튜브 링크를 직접 붙여넣어 주세요.";
           }
-        })
-        .catch(function(){
-          if ($("scrLpNote")) $("scrLpNote").textContent = "자동 선곡에 실패했어요. 유튜브 링크를 직접 붙여넣어 주세요.";
-        })
-        .then(function(){
           autoLpBtn.disabled = false;
           autoLpBtn.textContent = "재즈 LP 자동 선곡";
         });
@@ -23934,7 +24121,7 @@ var reportHeight = function(){};
           '<button type="button" class="rm" data-rmimg="' + i + '" aria-label="사진 빼기">✕</button>' +
         '</div>';
       }).join("");
-      reportHeight();
+      reportHeight(true);
     }
     paintPhotos();
 
@@ -23948,14 +24135,16 @@ var reportHeight = function(){};
       if (room <= 0) { msg.textContent = "사진은 최대 " + MAX_IMGS + "장까지 첨부할 수 있어요"; return; }
       files.slice(0, room).forEach(function(file){
         var tmpUrl = URL.createObjectURL(file);
-        var slot = { id: null, url: tmpUrl, busy: true };
+        var slot = { id: null, url: tmpUrl, tmpUrl: tmpUrl, busy: true, removed: false };
         photos.push(slot);
         paintPhotos();
         uploadOneImage(file).then(function(res){
-          URL.revokeObjectURL(tmpUrl);
+          try { URL.revokeObjectURL(tmpUrl); } catch(e){}
+          slot.tmpUrl = null;
+          if (slot.removed) return;
           if (!res.ok || !res.d || !res.d.id) {
-            var idx = photos.indexOf(slot);
-            if (idx >= 0) photos.splice(idx, 1);
+            var idx2 = photos.indexOf(slot);
+            if (idx2 >= 0) photos.splice(idx2, 1);
             msg.className = "msg";
             msg.textContent = (res.d && res.d.error) || "사진을 올리지 못했습니다";
             paintPhotos();
@@ -23972,8 +24161,13 @@ var reportHeight = function(){};
     imgGrid.addEventListener("click", function(ev){
       var rm = ev.target.closest && ev.target.closest("[data-rmimg]");
       if (!rm) return;
-      var idx = parseInt(rm.getAttribute("data-rmimg"), 10);
-      if (!isNaN(idx) && photos[idx]) { photos.splice(idx, 1); paintPhotos(); }
+      var idx2 = parseInt(rm.getAttribute("data-rmimg"), 10);
+      if (!isNaN(idx2) && photos[idx2]) {
+        photos[idx2].removed = true;
+        if (photos[idx2].tmpUrl) { try { URL.revokeObjectURL(photos[idx2].tmpUrl); } catch(e){} }
+        photos.splice(idx2, 1);
+        paintPhotos();
+      }
     });
 
     var dragDepth = 0;
@@ -24039,17 +24233,22 @@ var reportHeight = function(){};
         if (res.d && res.d.screening && res.d.screening.code && res.d.screening.host_key) {
           try { localStorage.setItem("wr_host_" + res.d.screening.code, res.d.screening.host_key); } catch(e){}
         }
+        clearLocalCaches();
         msg.className = "msg ok"; msg.textContent = pid ? "수정했습니다" : "올렸습니다";
         say(pid ? "글을 수정했습니다." : "글을 올렸습니다.");
-        if (pid) setTimeout(function(){ showPost(pid); }, 300);
-        else { page = 1; setTimeout(function(){ showPost(res.d.id); }, 300); }
+        var nextId = pid || (res.d && res.d.id);
+        if (!pid) page = 1;
+        setTimeout(function(){ if (nextId) showPost(nextId, { force:true }); else showList({ force:true }); }, 220);
       });
     });
-    reportHeight();
+    reportHeight(true);
   }
 
   $("view").addEventListener("click", function(e){
     var t = e.target;
+
+    var rl = t.closest && t.closest("#retryList");
+    if (rl) { showList({ force:true }); return; }
 
     var wt = t.closest && t.closest("[data-watch]");
     if (wt) { goWatch(wt.getAttribute("data-watch")); return; }
@@ -24074,27 +24273,39 @@ var reportHeight = function(){};
         return;
       }
       var cid = parseInt(cdel.getAttribute("data-cdel"), 10);
-      api("/api/posts/" + curPost.id + "/comments/" + cid, { method:"DELETE" }).then(function(res){
-        if (!res.ok) return;
+      var pidC = curPost.id;
+      cdel.disabled = true;
+      api("/api/posts/" + pidC + "/comments/" + cid, { method:"DELETE" }).then(function(res){
+        if (!res.ok) { cdel.disabled = false; return; }
+        if (!curPost || curPost.id !== pidC) return;
         curPost.comments = (curPost.comments || []).filter(function(c){ return c.id !== cid; });
-        paintPost(curPost);
+        postCache[pidC] = { ts: Date.now(), data: curPost };
+        listCache = {};
+        try { sessionStorage.removeItem(CACHE_SS_KEY); } catch(e){}
+        updateCommentsDom();
         say("댓글을 삭제했습니다.");
       });
       return;
     }
 
     var open = t.closest && t.closest("[data-open]");
-    if (open) { showPost(parseInt(open.dataset.open,10)); return; }
+    if (open) { showPost(parseInt(open.dataset.open, 10)); return; }
 
     var pg = t.closest && t.closest("[data-page]");
-    if (pg) { page = parseInt(pg.dataset.page,10); showList(); return; }
+    if (pg) { page = parseInt(pg.dataset.page, 10); showList({ scroll:true }); return; }
 
     var ed = t.closest && t.closest("[data-edit]");
     if (ed) {
-      var pid = parseInt(ed.dataset.edit,10);
-      api("/api/posts/" + pid).then(function(res){
-        if (res.ok) showForm(pid, res.d.title, res.d.body, res.d.images || [], res.d.screening || null);
-      });
+      var pidE = parseInt(ed.dataset.edit, 10);
+      if (curPost && curPost.id === pidE) {
+        showForm(pidE, curPost.title, curPost.body, curPost.images || [], curPost.screening || null);
+      } else {
+        ed.disabled = true;
+        api("/api/posts/" + pidE).then(function(res){
+          ed.disabled = false;
+          if (res.ok) showForm(pidE, res.d.title, res.d.body, res.d.images || [], res.d.screening || null);
+        });
+      }
       return;
     }
 
@@ -24108,25 +24319,36 @@ var reportHeight = function(){};
         }, 3000);
         return;
       }
-      api("/api/posts/" + del.dataset.del, { method:"DELETE" })
-        .then(function(){ say("글을 삭제했습니다."); page = 1; showList(); });
+      del.disabled = true;
+      api("/api/posts/" + del.dataset.del, { method:"DELETE" }).then(function(res){
+        if (!res.ok) {
+          del.disabled = false;
+          del.dataset.armed = "0";
+          del.textContent = "삭제";
+          var pe = $("postErr");
+          if (pe) { pe.hidden = false; pe.textContent = (res.d && res.d.error) || "글을 삭제하지 못했습니다."; }
+          return;
+        }
+        clearLocalCaches();
+        say("글을 삭제했습니다.");
+        page = 1;
+        showList({ force:true, scroll:true });
+      });
       return;
     }
 
     var bk = t.closest && t.closest("#back");
-    if (bk) { showList(); return; }
+    if (bk) { showList({ scroll:true }); return; }
 
     var nw = t.closest && t.closest("#new");
     if (nw) { showForm(null); return; }
 
     var nl = t.closest && t.closest("#needlogin");
-    if (nl) { parent.location.href = "/login"; return; }
+    if (nl) { goLogin(); return; }
   });
 
-  fetch("/me", { credentials:"same-origin" })
-    .then(function(r){ return r.ok ? r.json() : { logged_in:false }; })
-    .catch(function(){ return { logged_in:false }; })
-    .then(function(d){ me = d.logged_in ? d : null; showList(); });
+  // 즉시 목록 시작 (/me 별도 대기 없이 단 1회 API 호출 + 캐시 즉시 표시!)
+  showList();
 })();
 <\/script>
 </body></html>
@@ -29246,7 +29468,36 @@ function film(id) { return FILM_BY_ID[id]; }
     var f = made[current];
     if (!f) return;
     var top = f.getBoundingClientRect().top + window.scrollY + (d.y || 0) - 16;
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    window.scrollTo({ top: Math.max(0, top), behavior: d.instant ? "auto" : "smooth" });
+  });
+
+  /* 자유게시판 등 iframe 내부 사진 확대를 부모 뷰포트 정중앙 라이트박스로 띄웁니다. */
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (!d || d.tag !== "proto-zoom" || !d.url) return;
+    var u = String(d.url);
+    if (!(u.indexOf("/api/posts/images/") === 0 || u.indexOf("https://") === 0 || u.indexOf("http://") === 0)) return;
+    var old = document.getElementById("faProtoZoom");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "faProtoZoom";
+    ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.90);display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;backdrop-filter:blur(4px)";
+    var img = document.createElement("img");
+    img.src = u;
+    img.alt = "첨부 사진 확대";
+    img.style.cssText = "max-width:100%;max-height:90vh;border-radius:10px;box-shadow:0 24px 64px rgba(0,0,0,.78);object-fit:contain";
+    var cls = document.createElement("button");
+    cls.type = "button";
+    cls.setAttribute("aria-label", "닫기");
+    cls.textContent = "✕";
+    cls.style.cssText = "position:fixed;top:16px;right:16px;width:40px;height:40px;border-radius:999px;border:1px solid rgba(255,255,255,.24);background:rgba(20,20,24,.88);color:#fff;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center";
+    ov.appendChild(img);
+    ov.appendChild(cls);
+    function close() { document.removeEventListener("keydown", onKey); ov.remove(); }
+    function onKey(ev) { if (ev.key === "Escape") close(); }
+    ov.addEventListener("click", function (ev) { if (ev.target === ov || ev.target === cls) close(); });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(ov);
   });
 
   /* 자식이 알려준 높이로 iframe 을 늘립니다. */

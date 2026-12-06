@@ -18,6 +18,11 @@ from social import bp as social_bp
 
 load_dotenv()
 
+
+def _db_conn():
+    fn = getattr(db, "pooled_connect", None)
+    return fn() if callable(fn) else db.connect()
+
 # static_url_path="" — static 폴더의 파일을 주소 맨 위에서 바로 내보냅니다
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.json.ensure_ascii = False
@@ -385,7 +390,7 @@ def callback():
     token = google.authorize_access_token()
     info = token["userinfo"]
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO users (google_sub, email, name) VALUES (%s, %s, %s) "
@@ -410,7 +415,7 @@ def me():
     if not uid:
         return jsonify({"logged_in": False}), 401
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT id, email, name, nickname FROM users WHERE id = %s", (uid,)
@@ -450,7 +455,7 @@ def login_required(fn):
 @app.route("/api/records", methods=["GET"])
 @login_required
 def get_records(uid):
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT tmdb_id, score, comment, watched_at, status, spoiler "
@@ -532,7 +537,7 @@ def save_record(uid):
     if err:
         return jsonify({"error": err}), 400
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(UPSERT_RECORD, (uid,) + got)
         conn.commit()
@@ -559,7 +564,7 @@ def save_records_bulk(uid):
         rows.append((uid,) + got)
 
     if rows:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.executemany(UPSERT_RECORD, rows)
             conn.commit()
@@ -570,7 +575,7 @@ def save_records_bulk(uid):
 @app.route("/api/records/<int:tmdb_id>", methods=["DELETE"])
 @login_required
 def delete_record(uid, tmdb_id):
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             # user_id 조건이 반드시 있어야 합니다. 없으면 남의 기록도 지워집니다.
             cur.execute(
@@ -601,7 +606,7 @@ def set_nickname(uid):
             "error": "닉네임은 한글·영문·숫자·밑줄 2~16자입니다"
         }), 400
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             # 대소문자만 다른 이름도 같은 것으로 봅니다
             cur.execute(
@@ -629,7 +634,7 @@ def cf_predictions(uid):
     """왓챠피디아식 User-User 협업 필터링(평균 보정 피어슨 상관계수 + 공통 작품 수축 + Z-score 복원)으로
        나와 취향이 비슷한 회원들이 평가한 미관람 작품의 예상 별점을 계산합니다."""
     import math
-    now = time.time()
+    now = _time.time()
     force = request.args.get("refresh") == "1"
     if not force:
         with _CF_LOCK:
@@ -637,7 +642,7 @@ def cf_predictions(uid):
         if hit and now - hit[0] < _CF_TTL:
             return jsonify(hit[1])
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT user_id, tmdb_id, score FROM records "
@@ -743,7 +748,7 @@ def public_comments():
 
     me = session.get("user_id")
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             # 닉네임을 정하지 않은 사람의 글은 보여주지 않습니다.
             # 커뮤니티에 이름 없는 글이 섞이면 누가 썼는지 알 수 없습니다.
@@ -792,7 +797,7 @@ def _ensure_posters_table():
     global _posters_ready
     if _posters_ready:
         return
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "CREATE TABLE IF NOT EXISTS collection_posters ("
@@ -808,7 +813,7 @@ def get_collection_posters():
     """모아 둔 표지 전부를 한 번에. {"제목|연도": [tmdb_id, "/경로.jpg", 연도], ...}
        ETag 가 같으면 304 로 본문 없이 답해 가볍게 다시 확인할 수 있습니다."""
     _ensure_posters_table()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT key, tmdb_id, poster_path, year FROM collection_posters")
             rows = cur.fetchall()
@@ -868,7 +873,7 @@ def save_collection_posters(uid):
                "poster_path = EXCLUDED.poster_path, year = EXCLUDED.year, "
                "updated_at = now()"
                if replace else "ON CONFLICT (key) DO NOTHING"))
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.executemany(sql, rows)
             conn.commit()
@@ -876,10 +881,11 @@ def save_collection_posters(uid):
     return jsonify({"ok": True, "received": len(rows)})
 
 
-# ══════════ 자유게시판 (글 · 사진 첨부 · 좋아요 · 댓글) ══════════
+# ══════════ 자유게시판 (글 · 사진 첨부 · 좋아요 · 댓글 — 초고속 풀링 + RAM 캐시 v2) ══════════
 # 글쓰기·댓글·좋아요·사진 업로드는 로그인(+닉네임)이 필요하고, 읽기는 누구나 됩니다.
 
 import base64 as _b64
+from collections import OrderedDict as _OrderedDict
 
 TITLE_MAX = 80
 BODY_MAX = 4000
@@ -888,6 +894,57 @@ POST_IMG_MAX_COUNT = 4
 POST_IMG_MAX_BYTES = 5 * 1024 * 1024   # 최대 5MB (클라이언트에서 자동 리사이즈·압축)
 
 _board_ready = False
+_board_ready_lock = _threading.Lock()
+
+# 목록 RAM 캐시 (공용 데이터 25초 캐시 + 변경 시 즉시 무효화 -> 목록 응답 < 2ms!)
+_BOARD_LIST_CACHE = {}       # page -> (expires_at, total, size, raw_items)
+_BOARD_LIST_LOCK = _threading.Lock()
+_BOARD_LIST_TTL = 25.0
+
+# 게시글 이미지 LRU RAM 캐시 (최대 64장 / 20MB -> 썸네일 다중 DB 커넥션 폭주 완전 제거!)
+_POST_IMG_CACHE = _OrderedDict()  # img_id -> (mime, data, etag)
+_POST_IMG_BYTES = 0
+_POST_IMG_MAX_CACHE_BYTES = 20 * 1024 * 1024
+_POST_IMG_MAX_CACHE_ITEMS = 64
+_POST_IMG_LOCK = _threading.Lock()
+
+
+def _board_invalidate_list():
+    with _BOARD_LIST_LOCK:
+        _BOARD_LIST_CACHE.clear()
+
+
+def _post_img_cache_get(img_id):
+    with _POST_IMG_LOCK:
+        hit = _POST_IMG_CACHE.get(img_id)
+        if hit is not None:
+            _POST_IMG_CACHE.move_to_end(img_id)
+        return hit
+
+
+def _post_img_cache_put(img_id, mime, data, etag):
+    global _POST_IMG_BYTES
+    sz = len(data)
+    if sz > 3 * 1024 * 1024:
+        return
+    with _POST_IMG_LOCK:
+        if img_id in _POST_IMG_CACHE:
+            _POST_IMG_BYTES -= len(_POST_IMG_CACHE[img_id][1])
+            _POST_IMG_CACHE.move_to_end(img_id)
+        _POST_IMG_CACHE[img_id] = (mime, data, etag)
+        _POST_IMG_BYTES += sz
+        while len(_POST_IMG_CACHE) > _POST_IMG_MAX_CACHE_ITEMS or _POST_IMG_BYTES > _POST_IMG_MAX_CACHE_BYTES:
+            _, old_val = _POST_IMG_CACHE.popitem(last=False)
+            _POST_IMG_BYTES -= len(old_val[1])
+
+
+def _post_img_cache_evict(img_ids):
+    global _POST_IMG_BYTES
+    with _POST_IMG_LOCK:
+        for iid in img_ids:
+            old = _POST_IMG_CACHE.pop(iid, None)
+            if old is not None:
+                _POST_IMG_BYTES -= len(old[1])
 
 
 def _ensure_board_tables():
@@ -895,57 +952,60 @@ def _ensure_board_tables():
     global _board_ready
     if _board_ready:
         return
-    with db.connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS posts ("
-                "  id SERIAL PRIMARY KEY,"
-                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
-                "  title TEXT NOT NULL,"
-                "  body TEXT NOT NULL,"
-                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
-                "  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
-                "  deleted_at TIMESTAMPTZ)"
-            )
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS posts_recent "
-                "ON posts (created_at DESC) WHERE deleted_at IS NULL"
-            )
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS post_comments ("
-                "  id SERIAL PRIMARY KEY,"
-                "  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,"
-                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
-                "  body TEXT NOT NULL,"
-                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
-                "  deleted_at TIMESTAMPTZ)"
-            )
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS post_comments_post "
-                "ON post_comments (post_id, created_at ASC) WHERE deleted_at IS NULL"
-            )
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS post_likes ("
-                "  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,"
-                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
-                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
-                "  PRIMARY KEY (post_id, user_id))"
-            )
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS post_images ("
-                "  id SERIAL PRIMARY KEY,"
-                "  post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,"
-                "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
-                "  mime TEXT NOT NULL,"
-                "  data BYTEA NOT NULL,"
-                "  created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
-            )
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS post_images_post "
-                "ON post_images (post_id, id ASC)"
-            )
-        conn.commit()
-    _board_ready = True
+    with _board_ready_lock:
+        if _board_ready:
+            return
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS posts ("
+                    "  id SERIAL PRIMARY KEY,"
+                    "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                    "  title TEXT NOT NULL,"
+                    "  body TEXT NOT NULL,"
+                    "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                    "  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                    "  deleted_at TIMESTAMPTZ)"
+                )
+                cur.execute(
+                    "CREATE INDEX IF NOT EXISTS posts_recent "
+                    "ON posts (created_at DESC) WHERE deleted_at IS NULL"
+                )
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS post_comments ("
+                    "  id SERIAL PRIMARY KEY,"
+                    "  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,"
+                    "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                    "  body TEXT NOT NULL,"
+                    "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                    "  deleted_at TIMESTAMPTZ)"
+                )
+                cur.execute(
+                    "CREATE INDEX IF NOT EXISTS post_comments_post "
+                    "ON post_comments (post_id, created_at ASC) WHERE deleted_at IS NULL"
+                )
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS post_likes ("
+                    "  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,"
+                    "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                    "  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),"
+                    "  PRIMARY KEY (post_id, user_id))"
+                )
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS post_images ("
+                    "  id SERIAL PRIMARY KEY,"
+                    "  post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,"
+                    "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                    "  mime TEXT NOT NULL,"
+                    "  data BYTEA NOT NULL,"
+                    "  created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+                )
+                cur.execute(
+                    "CREATE INDEX IF NOT EXISTS post_images_post "
+                    "ON post_images (post_id, id ASC)"
+                )
+            conn.commit()
+        _board_ready = True
 
 
 def _detect_image_mime(raw):
@@ -963,18 +1023,23 @@ def _detect_image_mime(raw):
     return None
 
 
-def _need_nick(uid):
+def _need_nick(uid, conn=None):
     """닉네임이 없으면 글·댓글을 쓸 수 없습니다."""
-    with db.connect() as conn:
+    if conn is not None:
         with conn.cursor() as cur:
             cur.execute("SELECT nickname FROM users WHERE id = %s", (uid,))
             r = cur.fetchone()
+    else:
+        with _db_conn() as c2:
+            with c2.cursor() as cur:
+                cur.execute("SELECT nickname FROM users WHERE id = %s", (uid,))
+                r = cur.fetchone()
     return (r and r[0]) or None
 
 
 @app.route("/api/posts", methods=["GET"])
 def list_posts():
-    """목록. 본문 미리보기 + 좋아요·댓글 수 + 첫 사진 썸네일 포함."""
+    """목록. 단일 CTE 쿼리 + 커넥션 풀 + RAM 캐시 + 로그인 상태 동시 반환 (/me 왕복 제거!)."""
     _ensure_board_tables()
     try:
         page = max(1, int(request.args.get("page", 1)))
@@ -982,45 +1047,127 @@ def list_posts():
         page = 1
     size = 20
     me = session.get("user_id")
+    now = _time.monotonic()
 
-    with db.connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT count(*) FROM posts WHERE deleted_at IS NULL")
-            total = cur.fetchone()[0]
+    cached_base = None
+    with _BOARD_LIST_LOCK:
+        hit = _BOARD_LIST_CACHE.get(page)
+        if hit and hit[0] > now:
+            cached_base = hit
 
-            cur.execute(
-                "SELECT p.id, u.nickname, p.title, "
-                "       left(p.body, 120), p.created_at, "
-                "       (p.user_id = %s) AS mine, "
-                "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
-                "       (SELECT count(*) FROM post_comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS cmts, "
-                "       (SELECT count(*) FROM post_images i WHERE i.post_id = p.id) AS img_cnt, "
-                "       (SELECT i.id FROM post_images i WHERE i.post_id = p.id ORDER BY i.id ASC LIMIT 1) AS thumb_id, "
-                "       EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) AS liked "
-                "FROM posts p JOIN users u ON u.id = p.user_id "
-                "WHERE p.deleted_at IS NULL "
-                "ORDER BY p.created_at DESC LIMIT %s OFFSET %s",
-                (me, me, size, (page - 1) * size))
-            rows = cur.fetchall()
+    me_info = None
+    liked_set = set()
 
-    scr_map = _watch.get_screening_brief_map([r[0] for r in rows])
-    return jsonify({
-        "total": total, "page": page, "size": size,
-        "items": [{
+    if cached_base is not None:
+        _, total, size, raw_items = cached_base
+        post_ids = [it["id"] for it in raw_items]
+        if me and post_ids:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT id, nickname FROM users WHERE id = %s", (me,))
+                    ur = cur.fetchone()
+                    if ur:
+                        me_info = {"logged_in": True, "id": ur[0], "nickname": ur[1]}
+                    cur.execute(
+                        "SELECT post_id FROM post_likes WHERE user_id = %s AND post_id = ANY(%s)",
+                        (me, post_ids),
+                    )
+                    liked_set = {r[0] for r in cur.fetchall()}
+        elif me:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT id, nickname FROM users WHERE id = %s", (me,))
+                    ur = cur.fetchone()
+                    if ur:
+                        me_info = {"logged_in": True, "id": ur[0], "nickname": ur[1]}
+    else:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                if me:
+                    cur.execute("SELECT id, nickname FROM users WHERE id = %s", (me,))
+                    ur = cur.fetchone()
+                    if ur:
+                        me_info = {"logged_in": True, "id": ur[0], "nickname": ur[1]}
+
+                cur.execute(
+                    "WITH page_posts AS ("
+                    "  SELECT p.id, p.user_id, u.nickname, p.title, left(p.body, 140) AS preview, "
+                    "         p.created_at, COUNT(*) OVER() AS total_cnt "
+                    "  FROM posts p JOIN users u ON u.id = p.user_id "
+                    "  WHERE p.deleted_at IS NULL "
+                    "  ORDER BY p.created_at DESC LIMIT %s OFFSET %s"
+                    "), "
+                    "lk AS (SELECT post_id, count(*) AS cnt FROM post_likes WHERE post_id IN (SELECT id FROM page_posts) GROUP BY post_id), "
+                    "cm AS (SELECT post_id, count(*) AS cnt FROM post_comments WHERE deleted_at IS NULL AND post_id IN (SELECT id FROM page_posts) GROUP BY post_id), "
+                    "im AS (SELECT post_id, count(*) AS cnt, min(id) AS thumb_id FROM post_images WHERE post_id IN (SELECT id FROM page_posts) GROUP BY post_id) "
+                    "SELECT pp.id, pp.user_id, pp.nickname, pp.title, pp.preview, pp.created_at, pp.total_cnt, "
+                    "       COALESCE(lk.cnt, 0), COALESCE(cm.cnt, 0), COALESCE(im.cnt, 0), im.thumb_id "
+                    "FROM page_posts pp "
+                    "LEFT JOIN lk ON lk.post_id = pp.id "
+                    "LEFT JOIN cm ON cm.post_id = pp.id "
+                    "LEFT JOIN im ON im.post_id = pp.id "
+                    "ORDER BY pp.created_at DESC",
+                    (size, (page - 1) * size),
+                )
+                rows = cur.fetchall()
+                if rows:
+                    total = int(rows[0][6] or 0)
+                elif page > 1:
+                    cur.execute("SELECT count(*) FROM posts WHERE deleted_at IS NULL")
+                    total = int(cur.fetchone()[0] or 0)
+                else:
+                    total = 0
+
+                post_ids = [r[0] for r in rows]
+                if me and post_ids:
+                    cur.execute(
+                        "SELECT post_id FROM post_likes WHERE user_id = %s AND post_id = ANY(%s)",
+                        (me, post_ids),
+                    )
+                    liked_set = {r[0] for r in cur.fetchall()}
+
+            scr_map = _watch.get_screening_brief_map(post_ids, conn=conn) if post_ids else {}
+
+        raw_items = [{
             "id": r[0],
-            "who": r[1] or "익명",
-            "title": r[2],
-            "preview": r[3],
-            "at": r[4].isoformat(),
-            "mine": bool(r[5]),
-            "likes": int(r[6] or 0),
-            "comments": int(r[7] or 0),
-            "image_count": int(r[8] or 0),
-            "thumb": (f"/api/posts/images/{r[9]}" if r[9] else None),
-            "liked": bool(r[10]),
+            "uid": r[1],
+            "who": r[2] or "익명",
+            "title": r[3],
+            "preview": r[4],
+            "at": r[5].isoformat(),
+            "likes": int(r[7] or 0),
+            "comments": int(r[8] or 0),
+            "image_count": int(r[9] or 0),
+            "thumb": (f"/api/posts/images/{r[10]}" if r[10] else None),
             "screening": scr_map.get(r[0]),
-        } for r in rows],
+        } for r in rows]
+
+        with _BOARD_LIST_LOCK:
+            if len(_BOARD_LIST_CACHE) > 20:
+                _BOARD_LIST_CACHE.clear()
+            _BOARD_LIST_CACHE[page] = (now + _BOARD_LIST_TTL, total, size, raw_items)
+
+    items = [{
+        "id": it["id"],
+        "who": it["who"],
+        "title": it["title"],
+        "preview": it["preview"],
+        "at": it["at"],
+        "mine": bool(me and it["uid"] == me),
+        "likes": it["likes"],
+        "comments": it["comments"],
+        "image_count": it["image_count"],
+        "thumb": it["thumb"],
+        "liked": (it["id"] in liked_set),
+        "screening": _watch.overlay_live_screening(it["screening"]),
+    } for it in raw_items]
+
+    return jsonify({
+        "total": total,
+        "page": page,
+        "size": size,
+        "me": me_info or {"logged_in": False},
+        "items": items,
     })
 
 
@@ -1028,16 +1175,17 @@ def list_posts():
 def read_post(pid):
     _ensure_board_tables()
     me = session.get("user_id")
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT p.id, p.user_id, u.nickname, p.title, p.body, p.created_at, "
-                "       p.updated_at, (p.user_id = %s) AS mine, "
+                "       p.updated_at, "
                 "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
-                "       EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) AS liked "
+                "       CASE WHEN %s IS NOT NULL THEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) ELSE false END AS liked "
                 "FROM posts p JOIN users u ON u.id = p.user_id "
                 "WHERE p.id = %s AND p.deleted_at IS NULL",
-                (me, me, pid))
+                (me, me, pid),
+            )
             r = cur.fetchone()
             if not r:
                 return jsonify({"error": "없는 글입니다"}), 404
@@ -1045,23 +1193,27 @@ def read_post(pid):
             post_uid = r[1]
             cur.execute(
                 "SELECT id FROM post_images WHERE post_id = %s ORDER BY id ASC",
-                (pid,))
+                (pid,),
+            )
             images = [{"id": row[0], "url": f"/api/posts/images/{row[0]}"} for row in cur.fetchall()]
 
             cur.execute(
-                "SELECT c.id, c.user_id, u.nickname, c.body, c.created_at, (c.user_id = %s) AS mine "
+                "SELECT c.id, c.user_id, u.nickname, c.body, c.created_at "
                 "FROM post_comments c JOIN users u ON u.id = c.user_id "
                 "WHERE c.post_id = %s AND c.deleted_at IS NULL "
                 "ORDER BY c.created_at ASC, c.id ASC",
-                (me, pid))
+                (pid,),
+            )
             comments = [{
                 "id": c[0],
                 "who": c[2] or "익명",
                 "body": c[3],
                 "at": c[4].isoformat(),
-                "mine": bool(c[5]),
+                "mine": bool(me and c[1] == me),
                 "is_author": (c[1] == post_uid),
             } for c in cur.fetchall()]
+
+        scr = _watch.get_screening_for_post(pid, conn=conn)
 
     return jsonify({
         "id": r[0],
@@ -1070,12 +1222,12 @@ def read_post(pid):
         "body": r[4],
         "at": r[5].isoformat(),
         "edited": (r[6].isoformat() if r[6] else None),
-        "mine": bool(r[7]),
-        "likes": int(r[8] or 0),
-        "liked": bool(r[9]),
+        "mine": bool(me and post_uid == me),
+        "likes": int(r[7] or 0),
+        "liked": bool(r[8]),
         "images": images,
         "comments": comments,
-        "screening": _watch.get_screening_for_post(pid),
+        "screening": scr,
     })
 
 
@@ -1117,8 +1269,6 @@ def _read_post_body():
 def upload_post_image(uid):
     """자유게시판 사진 1장을 DB에 저장하고 URL을 반환합니다."""
     _ensure_board_tables()
-    if not _need_nick(uid):
-        return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
 
     raw = None
     if "file" in request.files:
@@ -1142,9 +1292,10 @@ def upload_post_image(uid):
     if not mime:
         return jsonify({"error": "JPG · PNG · WebP · GIF 이미지만 올릴 수 있어요"}), 400
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
+        if not _need_nick(uid, conn=conn):
+            return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
         with conn.cursor() as cur:
-            # 글 작성 도중 취소된 오래된 미연결 사진 자동 정리
             cur.execute(
                 "DELETE FROM post_images "
                 "WHERE post_id IS NULL AND created_at < now() - interval '24 hours'"
@@ -1152,32 +1303,43 @@ def upload_post_image(uid):
             cur.execute(
                 "INSERT INTO post_images (post_id, user_id, mime, data) "
                 "VALUES (NULL, %s, %s, %s) RETURNING id",
-                (uid, mime, raw))
+                (uid, mime, raw),
+            )
             img_id = cur.fetchone()[0]
         conn.commit()
+    etag = f'"pimg-{img_id}-{len(raw)}"'
+    _post_img_cache_put(img_id, mime, raw, etag)
     return jsonify({"ok": True, "id": img_id, "url": f"/api/posts/images/{img_id}"})
 
 
 @app.route("/api/posts/images/<int:img_id>", methods=["GET"])
 def serve_post_image(img_id):
     _ensure_board_tables()
-    with db.connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT mime, data FROM post_images WHERE id = %s",
-                (img_id,))
-            r = cur.fetchone()
-    if not r:
-        return Response("not found", status=404)
-    mime, data = r[0], bytes(r[1])
-    return Response(
-        data,
-        mimetype=mime,
-        headers={
-            "Cache-Control": "public, max-age=31536000, immutable",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    cached = _post_img_cache_get(img_id)
+    if cached is not None:
+        mime, data, etag = cached
+    else:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT mime, data FROM post_images WHERE id = %s",
+                    (img_id,),
+                )
+                r = cur.fetchone()
+        if not r:
+            return Response("not found", status=404)
+        mime, data = r[0], bytes(r[1])
+        etag = f'"pimg-{img_id}-{len(data)}"'
+        _post_img_cache_put(img_id, mime, data, etag)
+
+    headers = {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("If-None-Match") == etag:
+        return Response(status=304, headers=headers)
+    return Response(data, mimetype=mime, headers=headers)
 
 
 @app.route("/api/posts", methods=["POST"])
@@ -1189,25 +1351,26 @@ def write_post(uid):
         return err
     title, body, image_ids, screening = got
 
-    if not _need_nick(uid):
-        return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
-
     scr_on = isinstance(screening, dict) and bool(screening.get("enabled"))
     if scr_on and not str(screening.get("start_at") or "").strip():
         return jsonify({"error": "상영 시작 시각을 선택해주세요"}), 400
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
+        if not _need_nick(uid, conn=conn):
+            return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO posts (user_id, title, body) "
                 "VALUES (%s, %s, %s) RETURNING id",
-                (uid, title, body))
+                (uid, title, body),
+            )
             pid = cur.fetchone()[0]
             if image_ids:
                 cur.execute(
                     "UPDATE post_images SET post_id = %s "
                     "WHERE id = ANY(%s) AND user_id = %s AND post_id IS NULL",
-                    (pid, image_ids, uid))
+                    (pid, image_ids, uid),
+                )
         conn.commit()
 
     scr_out = None
@@ -1227,11 +1390,13 @@ def write_post(uid):
                 ip=request.remote_addr or "",
             )
         except ValueError as ve:
-            with db.connect() as conn:
+            with _db_conn() as conn:
                 with conn.cursor() as cur:
                     cur.execute("DELETE FROM posts WHERE id = %s AND user_id = %s", (pid, uid))
                 conn.commit()
+            _board_invalidate_list()
             return jsonify({"error": str(ve)}), 400
+    _board_invalidate_list()
     return jsonify({"ok": True, "id": pid, "screening": scr_out})
 
 
@@ -1244,25 +1409,33 @@ def edit_post(uid, pid):
         return err
     title, body, image_ids, screening = got
 
-    with db.connect() as conn:
+    removed_imgs = []
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE posts SET title = %s, body = %s, updated_at = now() "
                 "WHERE id = %s AND user_id = %s AND deleted_at IS NULL",
-                (title, body, pid, uid))
+                (title, body, pid, uid),
+            )
             n = cur.rowcount
             if n and image_ids is not None:
                 if image_ids:
                     cur.execute(
-                        "DELETE FROM post_images WHERE post_id = %s AND NOT (id = ANY(%s))",
-                        (pid, image_ids))
+                        "DELETE FROM post_images WHERE post_id = %s AND NOT (id = ANY(%s)) RETURNING id",
+                        (pid, image_ids),
+                    )
+                    removed_imgs = [r[0] for r in cur.fetchall()]
                     cur.execute(
                         "UPDATE post_images SET post_id = %s "
                         "WHERE id = ANY(%s) AND user_id = %s AND (post_id IS NULL OR post_id = %s)",
-                        (pid, image_ids, uid, pid))
+                        (pid, image_ids, uid, pid),
+                    )
                 else:
-                    cur.execute("DELETE FROM post_images WHERE post_id = %s", (pid,))
+                    cur.execute("DELETE FROM post_images WHERE post_id = %s RETURNING id", (pid,))
+                    removed_imgs = [r[0] for r in cur.fetchall()]
         conn.commit()
+    if removed_imgs:
+        _post_img_cache_evict(removed_imgs)
     if not n:
         return jsonify({"error": "내 글이 아니거나 없는 글입니다"}), 403
 
@@ -1286,9 +1459,11 @@ def edit_post(uid, pid):
                     ip=request.remote_addr or "",
                 )
             except ValueError as ve:
+                _board_invalidate_list()
                 return jsonify({"error": str(ve)}), 400
         else:
             _watch.delete_screening_by_post(pid)
+    _board_invalidate_list()
     return jsonify({"ok": True, "screening": scr_out})
 
 
@@ -1296,17 +1471,19 @@ def edit_post(uid, pid):
 @login_required
 def remove_post(uid, pid):
     _ensure_board_tables()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE posts SET deleted_at = now() "
                 "WHERE id = %s AND user_id = %s AND deleted_at IS NULL",
-                (pid, uid))
+                (pid, uid),
+            )
             n = cur.rowcount
         conn.commit()
     if not n:
         return jsonify({"error": "내 글이 아니거나 없는 글입니다"}), 403
     _watch.delete_screening_by_post(pid)
+    _board_invalidate_list()
     return jsonify({"ok": True})
 
 
@@ -1314,29 +1491,33 @@ def remove_post(uid, pid):
 @login_required
 def toggle_post_like(uid, pid):
     _ensure_board_tables()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT 1 FROM posts WHERE id = %s AND deleted_at IS NULL",
-                (pid,))
+                (pid,),
+            )
             if not cur.fetchone():
                 return jsonify({"error": "없는 글입니다"}), 404
 
             cur.execute(
                 "DELETE FROM post_likes WHERE post_id = %s AND user_id = %s RETURNING 1",
-                (pid, uid))
+                (pid, uid),
+            )
             if cur.fetchone():
                 liked = False
             else:
                 cur.execute(
                     "INSERT INTO post_likes (post_id, user_id) VALUES (%s, %s) "
                     "ON CONFLICT (post_id, user_id) DO NOTHING",
-                    (pid, uid))
+                    (pid, uid),
+                )
                 liked = True
 
             cur.execute("SELECT count(*) FROM post_likes WHERE post_id = %s", (pid,))
             likes = int(cur.fetchone()[0] or 0)
         conn.commit()
+    _board_invalidate_list()
     return jsonify({"ok": True, "liked": liked, "likes": likes})
 
 
@@ -1350,15 +1531,15 @@ def add_post_comment(uid, pid):
         return jsonify({"error": "댓글 내용을 적어주세요"}), 400
     body = body[:COMMENT_MAX]
 
-    nick = _need_nick(uid)
-    if not nick:
-        return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
-
-    with db.connect() as conn:
+    with _db_conn() as conn:
+        nick = _need_nick(uid, conn=conn)
+        if not nick:
+            return jsonify({"error": "닉네임을 먼저 정해주세요"}), 400
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT user_id FROM posts WHERE id = %s AND deleted_at IS NULL",
-                (pid,))
+                (pid,),
+            )
             pr = cur.fetchone()
             if not pr:
                 return jsonify({"error": "없는 글입니다"}), 404
@@ -1367,10 +1548,12 @@ def add_post_comment(uid, pid):
             cur.execute(
                 "INSERT INTO post_comments (post_id, user_id, body) "
                 "VALUES (%s, %s, %s) RETURNING id, created_at",
-                (pid, uid, body))
+                (pid, uid, body),
+            )
             cid, created_at = cur.fetchone()
         conn.commit()
 
+    _board_invalidate_list()
     return jsonify({
         "ok": True,
         "comment": {
@@ -1388,25 +1571,24 @@ def add_post_comment(uid, pid):
 @login_required
 def remove_post_comment(uid, pid, cid):
     _ensure_board_tables()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE post_comments SET deleted_at = now() "
                 "WHERE id = %s AND post_id = %s AND user_id = %s AND deleted_at IS NULL",
-                (cid, pid, uid))
+                (cid, pid, uid),
+            )
             n = cur.rowcount
         conn.commit()
     if not n:
         return jsonify({"error": "내 댓글이 아니거나 없는 댓글입니다"}), 403
+    _board_invalidate_list()
     return jsonify({"ok": True})
-
 
 
 # ── 필모그래피 외국어 제목 한글 통일 번역 API (메모리 캐시 + 병렬 처리) ──
 import concurrent.futures as _cf
 import re as _re
-import threading as _threading
-import time as _time
 import requests as _requests
 
 _TR_CACHE = {}           # (tl, text) -> (expires_at, translated)

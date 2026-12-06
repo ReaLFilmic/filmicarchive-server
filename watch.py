@@ -321,12 +321,17 @@ def parse_youtube_url(raw):
     return None
 
 
+def _wp_db_conn():
+    fn = getattr(db, "pooled_connect", None)
+    return fn() if callable(fn) else db.connect()
+
+
 def _ensure_screenings_table():
     global _screenings_ready
     if _screenings_ready:
         return True
     try:
-        with db.connect() as conn:
+        with _wp_db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "CREATE TABLE IF NOT EXISTS screenings ("
@@ -687,26 +692,46 @@ def _screening_row_to_public(row):
     }
 
 
-def get_screening_brief_map(post_ids):
+def get_screening_brief_map(post_ids, conn=None):
     if not post_ids or not _ensure_screenings_table():
         return {}
     try:
-        with db.connect() as conn:
+        sql = (
+            "SELECT room_code, post_id, title, theme, control, max_people, "
+            "       start_at, media_json, lp_json, started "
+            "FROM screenings WHERE post_id = ANY(%s)"
+        )
+        if conn is not None:
             with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT room_code, post_id, title, theme, control, max_people, "
-                    "       start_at, media_json, lp_json, started "
-                    "FROM screenings WHERE post_id = ANY(%s)",
-                    (list(post_ids),),
-                )
+                cur.execute(sql, (list(post_ids),))
                 rows = cur.fetchall()
+        else:
+            with _wp_db_conn() as c2:
+                with c2.cursor() as cur:
+                    cur.execute(sql, (list(post_ids),))
+                    rows = cur.fetchall()
     except Exception:
         return {}
     return {r[1]: _screening_row_to_public(r) for r in rows}
 
 
-def get_screening_for_post(post_id):
-    return get_screening_brief_map([post_id]).get(post_id)
+def get_screening_for_post(post_id, conn=None):
+    return get_screening_brief_map([post_id], conn=conn).get(post_id)
+
+
+def overlay_live_screening(scr):
+    """캐시된 상영회 정보에 실시간 인원수·재생 상태를 RAM에서 0ms로 갱신합니다."""
+    if not isinstance(scr, dict) or not scr.get("code"):
+        return scr
+    room = ROOMS.get(scr["code"])
+    if not room:
+        return scr
+    out = dict(scr)
+    out["count"] = len(room.members)
+    out["live"] = bool(room.play.get("playing"))
+    if room.schedule and room.schedule.get("started"):
+        out["started"] = True
+    return out
 
 
 def delete_screening_by_post(post_id):
@@ -714,7 +739,7 @@ def delete_screening_by_post(post_id):
         return
     codes = []
     try:
-        with db.connect() as conn:
+        with _wp_db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM screenings WHERE post_id = %s RETURNING room_code", (post_id,))
                 codes = [r[0] for r in cur.fetchall()]
