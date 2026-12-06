@@ -1524,10 +1524,12 @@ class PhotorealShelf3D {
   }
 
   setTheme(theme) {
-    const t = String(theme || (this.isLight ? "light" : "dark"));
+    let t = String(theme || (this.isLight ? "light" : "dark"));
+    if (t === "liquid") t = "light";
+    else if (t === "liquid_dark") t = "navy";
     if (this.themeName === t) return;
     this.themeName = t;
-    const nextLight = (t === "light" || t === "liquid");
+    const nextLight = (t === "light");
     if (this.isLight !== nextLight) {
       this.setLightMode(nextLight);
       return;
@@ -1538,9 +1540,12 @@ class PhotorealShelf3D {
 
   _applyThemeBg() {
     const bgMap = {
-      dark: 0x050506, light: 0xf2f2f4,
-      liquid: 0xdceefb, liquid_dark: 0x071329,
-      burgundy: 0x12070a, forest: 0x07100c,
+      dark: 0x06070b,
+      light: 0xdceefb,
+      burgundy: 0x16070c,
+      navy: 0x061124,
+      forest: 0x06130e,
+      espresso: 0x140d09,
     };
     const hex = bgMap[this.themeName] != null ? bgMap[this.themeName] : (this.isLight ? 0xf2f2f4 : 0x050506);
     if (this.scene && this.scene.background) this.scene.background.setHex(hex);

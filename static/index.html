@@ -7,7 +7,7 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <meta name="theme-color" content="#000000">
-<script>(function(){try{var L={light:1,liquid:1};var C={dark:"#000000",light:"#f5f5f7",liquid:"#b9e0fa",liquid_dark:"#061124",burgundy:"#14080b",forest:"#07110d"};var t=localStorage.getItem("fa-color-theme")||"";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",L[t]?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
+<script>(function(){try{var C={dark:"#06070b",light:"#c5e4fb",burgundy:"#17070c",navy:"#061124",forest:"#06130e",espresso:"#140d09"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",t==="light"?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
 
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
@@ -2562,154 +2562,277 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     }
   }
 
-  /* ── 애플 리퀴드 글래스 & 순수 컬러 팔레트 (마크·폰트 변경 없음, 투명 유리 질감 & 색감 전환) ── */
-  html[data-theme="dark"]{ --th-dot:#F5F5F7; }
-  html[data-theme="light"]{ --th-dot:#141416; }
+  /* ══════════════════════════════════════════════════════════════════════════
+     전 테마 통합 Apple Liquid Glass 디자인 시스템
+     (마크·서체·레이아웃은 유지하고, 모든 컬러 테마에 리퀴드 글래스 질감·광택·색감 적용)
+     ══════════════════════════════════════════════════════════════════════════ */
 
-  /* 1) 애플 리퀴드 글래스 (WWDC25 스카이 블루 · 아쿠아 글래스 라이트) */
-  html[data-theme="liquid"]{
-    --th-dot:#0A84FF;
-    --page:#C8E6FB; --card:rgba(244,250,255,.60); --ink:#0B1B30; --mut:#385678; --dim:#57779B; --line:rgba(255,255,255,.55);
-    --m-bg:rgba(236,247,255,.62); --m-surf:rgba(255,255,255,.56); --m-line:rgba(255,255,255,.65);
-    --m-ink:#0B1B30; --m-sub:#2E4B6C; --m-mut:#557496; --m-rose:#0071E3;
+  /* 1) 다크 — 옵시디언 리퀴드 글래스 */
+  html[data-theme="dark"], html:not([data-theme]){
+    --th-dot:#D8DDE8;
+    --page:#06070B; --line:rgba(255,255,255,.13); --mut:#98A0B0; --dim:#6B7280;
+    --m-bg:#06070B; --m-surf:rgba(24,26,34,.58); --m-line:rgba(255,255,255,.14);
+    --m-ink:#F5F6FA; --m-sub:#A3AAB8; --m-mut:#707786; --m-rose:#FF4D7D;
+    --lg-bg:
+      radial-gradient(1080px 580px at 14% -12%, rgba(92,118,178,.22), transparent 64%),
+      radial-gradient(900px 520px at 88% 6%, rgba(140,162,214,.14), transparent 64%),
+      radial-gradient(880px 560px at 50% 104%, rgba(68,84,128,.16), transparent 68%),
+      linear-gradient(155deg, #06070B 0%, #0D1018 48%, #07080D 100%);
+    --lg-glass:rgba(22,24,32,.56);
+    --lg-glass-hi:rgba(34,37,48,.66);
+    --lg-input:rgba(8,10,16,.50);
+    --lg-border:rgba(255,255,255,.16);
+    --lg-spec:rgba(255,255,255,.22);
+    --lg-shadow:0 14px 36px rgba(0,0,0,.44);
+    --lg-accent:#F5F6FA;
+    --lg-accent-fg:#0B0C10;
+    --lg-accent-glow:rgba(255,255,255,.20);
+    --lg-hover-border:rgba(255,255,255,.42);
+    --lg-hover-shadow:0 16px 34px -10px rgba(0,0,0,.72);
+    --lg-modal:rgba(12,14,20,.88);
+    --lg-hd:rgba(14,16,24,.78);
+    --lg-menu:rgba(20,22,30,.84);
   }
-  html[data-theme="liquid"] body{
-    color:#0B1B30;
-    background:
-      radial-gradient(1100px 620px at 12% -10%, rgba(16,104,235,.42), transparent 64%),
-      radial-gradient(960px 560px at 88% 4%, rgba(114,220,255,.58), transparent 64%),
-      radial-gradient(920px 620px at 52% 96%, rgba(40,126,245,.34), transparent 68%),
-      linear-gradient(148deg, #B5DCFA 0%, #D9EFFD 42%, #9DD5FA 74%, #C7E8FC 100%) !important;
+
+  /* 2) 라이트 — 스카이 아이스 리퀴드 글래스 (WWDC25 라이트 글래스 톤) */
+  html[data-theme="light"]{
+    --th-dot:#0A84FF;
+    --page:#C8E6FB; --card:rgba(244,250,255,.60); --ink:#0B1B30; --mut:#385678; --dim:#57779B; --line:rgba(255,255,255,.62);
+    --m-bg:rgba(236,247,255,.66); --m-surf:rgba(255,255,255,.58); --m-line:rgba(255,255,255,.72);
+    --m-ink:#0B1B30; --m-sub:#2E4B6C; --m-mut:#557496; --m-rose:#0071E3;
+    --lg-bg:
+      radial-gradient(1120px 620px at 12% -10%, rgba(16,104,235,.40), transparent 64%),
+      radial-gradient(960px 560px at 88% 4%, rgba(114,220,255,.56), transparent 64%),
+      radial-gradient(920px 620px at 52% 96%, rgba(40,126,245,.32), transparent 68%),
+      linear-gradient(148deg, #B5DCFA 0%, #D9EFFD 42%, #9DD5FA 74%, #C7E8FC 100%);
+    --lg-glass:rgba(246,251,255,.56);
+    --lg-glass-hi:rgba(255,255,255,.74);
+    --lg-input:rgba(255,255,255,.62);
+    --lg-border:rgba(255,255,255,.76);
+    --lg-spec:rgba(255,255,255,.96);
+    --lg-shadow:0 12px 32px rgba(10,64,148,.12);
+    --lg-accent:#0071E3;
+    --lg-accent-fg:#FFFFFF;
+    --lg-accent-glow:rgba(0,113,227,.30);
+    --lg-hover-border:#FFFFFF;
+    --lg-hover-shadow:0 16px 34px -10px rgba(0,113,227,.32);
+    --lg-modal:rgba(235,246,255,.86);
+    --lg-hd:rgba(242,250,255,.78);
+    --lg-menu:rgba(246,251,255,.86);
+  }
+
+  /* 3) 버건디 레드 — 루비 벨벳 리퀴드 글래스 */
+  html[data-theme="burgundy"]{
+    --th-dot:#E05A72;
+    --page:#17070C; --line:rgba(255,172,190,.18); --mut:#C69EA8; --dim:#8F6872;
+    --m-bg:#17070C; --m-surf:rgba(46,16,25,.58); --m-line:rgba(255,172,190,.20);
+    --m-ink:#FCF2F4; --m-sub:#CBA3AD; --m-mut:#946D77; --m-rose:#FF6B86;
+    --lg-bg:
+      radial-gradient(1080px 580px at 14% -10%, rgba(214,46,84,.36), transparent 64%),
+      radial-gradient(940px 540px at 88% 6%, rgba(255,126,154,.22), transparent 64%),
+      radial-gradient(880px 560px at 52% 102%, rgba(146,22,52,.34), transparent 68%),
+      linear-gradient(150deg, #16060B 0%, #2B0D17 48%, #18070D 100%);
+    --lg-glass:rgba(44,15,24,.54);
+    --lg-glass-hi:rgba(64,22,35,.66);
+    --lg-input:rgba(20,6,11,.54);
+    --lg-border:rgba(255,180,198,.22);
+    --lg-spec:rgba(255,212,222,.28);
+    --lg-shadow:0 14px 36px rgba(24,2,10,.48);
+    --lg-accent:#E04E69;
+    --lg-accent-fg:#FFFFFF;
+    --lg-accent-glow:rgba(224,78,105,.38);
+    --lg-hover-border:rgba(255,148,172,.58);
+    --lg-hover-shadow:0 16px 34px -10px rgba(214,46,84,.42);
+    --lg-modal:rgba(24,8,13,.88);
+    --lg-hd:rgba(32,11,18,.80);
+    --lg-menu:rgba(40,14,22,.86);
+  }
+
+  /* 4) 미드나잇 블루 — 사파이어 오션 리퀴드 글래스 */
+  html[data-theme="navy"]{
+    --th-dot:#5AC8FA;
+    --page:#061124; --line:rgba(138,204,255,.20); --mut:#94B6DC; --dim:#6486AE;
+    --m-bg:#061124; --m-surf:rgba(15,34,68,.58); --m-line:rgba(138,204,255,.22);
+    --m-ink:#F0F7FF; --m-sub:#9DC0E6; --m-mut:#6B8DB5; --m-rose:#5AC8FA;
+    --lg-bg:
+      radial-gradient(1100px 580px at 14% -10%, rgba(24,118,248,.38), transparent 64%),
+      radial-gradient(920px 540px at 88% 6%, rgba(90,204,255,.24), transparent 64%),
+      radial-gradient(900px 560px at 52% 102%, rgba(20,82,196,.30), transparent 68%),
+      linear-gradient(150deg, #050E20 0%, #0C2046 48%, #061024 100%);
+    --lg-glass:rgba(14,32,66,.54);
+    --lg-glass-hi:rgba(22,48,94,.66);
+    --lg-input:rgba(5,14,32,.54);
+    --lg-border:rgba(148,212,255,.24);
+    --lg-spec:rgba(204,236,255,.28);
+    --lg-shadow:0 14px 36px rgba(0,8,26,.48);
+    --lg-accent:#2F9BFF;
+    --lg-accent-fg:#FFFFFF;
+    --lg-accent-glow:rgba(47,155,255,.38);
+    --lg-hover-border:rgba(130,210,255,.58);
+    --lg-hover-shadow:0 16px 34px -10px rgba(24,118,248,.42);
+    --lg-modal:rgba(7,19,41,.88);
+    --lg-hd:rgba(10,24,52,.80);
+    --lg-menu:rgba(14,30,62,.86);
+  }
+
+  /* 5) 포레스트 그린 — 에메랄드 미스트 리퀴드 글래스 */
+  html[data-theme="forest"]{
+    --th-dot:#52D196;
+    --page:#06130E; --line:rgba(136,232,188,.18); --mut:#90B8A6; --dim:#628A78;
+    --m-bg:#06130E; --m-surf:rgba(14,38,28,.58); --m-line:rgba(136,232,188,.20);
+    --m-ink:#EFFAF5; --m-sub:#98C0AE; --m-mut:#68907E; --m-rose:#52D196;
+    --lg-bg:
+      radial-gradient(1080px 580px at 14% -10%, rgba(28,168,112,.34), transparent 64%),
+      radial-gradient(920px 540px at 88% 6%, rgba(102,232,182,.20), transparent 64%),
+      radial-gradient(880px 560px at 52% 102%, rgba(16,112,76,.30), transparent 68%),
+      linear-gradient(150deg, #05110C 0%, #0C281D 48%, #06130E 100%);
+    --lg-glass:rgba(13,36,26,.54);
+    --lg-glass-hi:rgba(20,52,38,.66);
+    --lg-input:rgba(4,16,11,.54);
+    --lg-border:rgba(142,235,192,.22);
+    --lg-spec:rgba(196,248,224,.26);
+    --lg-shadow:0 14px 36px rgba(0,16,10,.48);
+    --lg-accent:#34B87E;
+    --lg-accent-fg:#041A10;
+    --lg-accent-glow:rgba(52,184,126,.36);
+    --lg-hover-border:rgba(116,232,180,.55);
+    --lg-hover-shadow:0 16px 34px -10px rgba(28,168,112,.40);
+    --lg-modal:rgba(7,20,15,.88);
+    --lg-hd:rgba(10,28,21,.80);
+    --lg-menu:rgba(13,34,25,.86);
+  }
+
+  /* 6) 에스프레소 — 웜 앰버 리퀴드 글래스 */
+  html[data-theme="espresso"]{
+    --th-dot:#E0AE75;
+    --page:#140D09; --line:rgba(240,198,152,.18); --mut:#BEA794; --dim:#8A7463;
+    --m-bg:#140D09; --m-surf:rgba(38,26,18,.58); --m-line:rgba(240,198,152,.20);
+    --m-ink:#FAF4EE; --m-sub:#C6B09D; --m-mut:#907A68; --m-rose:#E5B278;
+    --lg-bg:
+      radial-gradient(1080px 580px at 14% -10%, rgba(196,124,58,.34), transparent 64%),
+      radial-gradient(920px 540px at 88% 6%, rgba(242,190,126,.20), transparent 64%),
+      radial-gradient(880px 560px at 52% 102%, rgba(134,76,34,.28), transparent 68%),
+      linear-gradient(150deg, #130C08 0%, #261810 48%, #140D09 100%);
+    --lg-glass:rgba(36,24,17,.54);
+    --lg-glass-hi:rgba(52,35,25,.66);
+    --lg-input:rgba(16,10,6,.54);
+    --lg-border:rgba(244,202,158,.22);
+    --lg-spec:rgba(255,228,196,.26);
+    --lg-shadow:0 14px 36px rgba(18,8,2,.48);
+    --lg-accent:#D99F61;
+    --lg-accent-fg:#180E08;
+    --lg-accent-glow:rgba(217,159,97,.36);
+    --lg-hover-border:rgba(242,196,144,.56);
+    --lg-hover-shadow:0 16px 34px -10px rgba(196,124,58,.40);
+    --lg-modal:rgba(22,14,10,.88);
+    --lg-hd:rgba(28,19,13,.80);
+    --lg-menu:rgba(34,23,16,.86);
+  }
+
+  /* ── 공통 Apple Liquid Glass 표면 레이어 (6개 전 테마 일괄 적용) ── */
+  html[data-theme] body{
+    background:var(--lg-bg) !important;
     background-attachment:fixed;
   }
-  html[data-theme="liquid"] .topbar{
-    background:rgba(244,250,255,.56);
-    -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
-    border:1px solid rgba(255,255,255,.68);border-radius:20px;padding:12px 20px;margin-bottom:8px;
-    box-shadow:0 12px 34px rgba(10,64,148,.12), inset 0 1px 0 rgba(255,255,255,.92);
-  }
-  html[data-theme="liquid"] .mtop{
-    background:rgba(238,248,255,.66);
-    -webkit-backdrop-filter:blur(24px) saturate(195%);backdrop-filter:blur(24px) saturate(195%);
-    border-bottom:1px solid rgba(255,255,255,.72);
-    box-shadow:0 4px 20px rgba(10,64,148,.08);
-  }
-  html[data-theme="liquid"] .msub,
-  html[data-theme="liquid"] .mmybar{
-    background:rgba(240,249,255,.54);
-    -webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);
-    border-bottom-color:rgba(255,255,255,.65);
-  }
-  html[data-theme="liquid"] .mhome{
-    --h-ink:#0B1B30; --h-sub:#2E4B6C; --h-mut:#537396;
-    --h-surf:rgba(246,251,255,.58); --h-line:rgba(255,255,255,.72); --h-rose:#0071E3;
+  html[data-theme] .mhome{
+    --h-ink:var(--m-ink); --h-sub:var(--m-sub); --h-mut:var(--m-mut);
+    --h-surf:var(--lg-glass); --h-line:var(--lg-border); --h-rose:var(--m-rose);
     background:transparent !important;
   }
-  html[data-theme="liquid"] .mood-box,
-  html[data-theme="liquid"] .mpromo,
-  html[data-theme="liquid"] .mhome-bar-acts > button,
-  html[data-theme="liquid"] .wx-city-pill{
-    background:rgba(246,251,255,.56) !important;
+  html[data-theme] .topbar{
+    background:var(--lg-glass);
+    -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
+    border:1px solid var(--lg-border);border-radius:20px;padding:12px 20px;margin-bottom:8px;
+    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
+  }
+  html[data-theme] .gbar{
+    background:var(--lg-input) !important;
+    border-color:var(--lg-border) !important;
+    box-shadow:inset 0 1px 0 var(--lg-spec);
+  }
+  html[data-theme] .sugg{
+    background:var(--lg-menu);
+    -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
+    border-color:var(--lg-border);
+    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
+  }
+  html[data-theme] .mtop{
+    background:var(--lg-hd);
     -webkit-backdrop-filter:blur(24px) saturate(195%);backdrop-filter:blur(24px) saturate(195%);
-    border:1px solid rgba(255,255,255,.74) !important;
-    box-shadow:0 10px 28px rgba(11,64,148,.10), inset 0 1px 0 rgba(255,255,255,.92);
+    border-bottom:1px solid var(--lg-border);
+    box-shadow:0 4px 20px rgba(0,0,0,.10);
   }
-  html[data-theme="liquid"] .mood-chip{
-    background:rgba(255,255,255,.54) !important;border-color:rgba(255,255,255,.78) !important;color:#15365C !important;
+  html[data-theme] .msub,
+  html[data-theme] .mmybar{
+    background:var(--lg-glass);
+    -webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);
+    border-bottom-color:var(--lg-border);
   }
-  html[data-theme="liquid"] .mood-go,
-  html[data-theme="liquid"] .wx-city-pill[aria-pressed="true"]{
-    background:#0071E3 !important;border-color:#0071E3 !important;color:#FFFFFF !important;
-    box-shadow:0 6px 18px rgba(0,113,227,.30), inset 0 1px 0 rgba(255,255,255,.45);
+  html[data-theme] .mnav{
+    background:var(--lg-hd);
+    -webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);
+    border-top-color:var(--lg-border);
   }
-  html[data-theme="liquid"] .mpost{
-    border-color:rgba(255,255,255,.72);
-    box-shadow:0 10px 26px -10px rgba(10,56,134,.24);
+  html[data-theme] .mood-box,
+  html[data-theme] .mpromo,
+  html[data-theme] .mhome-bar-acts > button,
+  html[data-theme] .wx-badge,
+  html[data-theme] .wx-city-pill{
+    background:var(--lg-glass) !important;
+    -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+    border:1px solid var(--lg-border) !important;
+    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
   }
-  html[data-theme="liquid"] .mcard:hover .mpost{
-    border-color:#FFFFFF;box-shadow:0 16px 34px -10px rgba(0,113,227,.34);
+  html[data-theme] .mhome-bar-acts > button:hover,
+  html[data-theme] .mpromo:hover,
+  html[data-theme] .wx-city-pill:hover{
+    background:var(--lg-glass-hi) !important;
   }
-  html[data-theme="liquid"] .mover,
-  html[data-theme="liquid"] #cinemaModal .cm-shell{
-    background:rgba(235,246,255,.84);color:#0B1B30;
+  html[data-theme] .mood-in{
+    background:var(--lg-input) !important;
+    border-color:var(--lg-border) !important;
+  }
+  html[data-theme] .mood-chip{
+    background:var(--lg-glass-hi) !important;
+    border-color:var(--lg-border) !important;
+    color:var(--m-ink) !important;
+  }
+  html[data-theme] .mood-go,
+  html[data-theme] .wx-city-pill[aria-pressed="true"]{
+    background:var(--lg-accent) !important;
+    border-color:var(--lg-accent) !important;
+    color:var(--lg-accent-fg) !important;
+    box-shadow:0 6px 18px var(--lg-accent-glow), inset 0 1px 0 rgba(255,255,255,.42) !important;
+  }
+  html[data-theme] .mpost{
+    border-color:var(--lg-border);
+    box-shadow:0 10px 26px -10px rgba(0,0,0,.32);
+  }
+  html[data-theme] .mcard:hover .mpost{
+    border-color:var(--lg-hover-border);
+    box-shadow:var(--lg-hover-shadow);
+  }
+  html[data-theme] .mover,
+  html[data-theme] #cinemaModal .cm-shell{
+    background:var(--lg-modal);
+    color:var(--m-ink);
     -webkit-backdrop-filter:blur(30px) saturate(195%);backdrop-filter:blur(30px) saturate(195%);
   }
-  html[data-theme="liquid"] .mover-hd{
-    background:rgba(242,250,255,.78);border-bottom-color:rgba(255,255,255,.75);
+  html[data-theme] .mover-hd{
+    background:var(--lg-hd);
+    border-bottom-color:var(--lg-border);
+    -webkit-backdrop-filter:blur(24px) saturate(195%);backdrop-filter:blur(24px) saturate(195%);
   }
-  html[data-theme="liquid"] .acctmenu{
-    background:rgba(246,251,255,.82);border-color:rgba(255,255,255,.80);
-    -webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);
+  html[data-theme] .acctmenu,
+  html[data-theme] .theme-pop{
+    background:var(--lg-menu);
+    border-color:var(--lg-border);
+    -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
+    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
   }
-
-  /* 2) 리퀴드 다크 (미드나잇 사파이어 글래스) */
-  html[data-theme="liquid_dark"]{
-    --th-dot:#5AC8FA;
-    --page:#061124; --line:rgba(130,198,255,.20); --mut:#8FB0D6; --dim:#6284AC;
-    --m-bg:#061124; --m-surf:rgba(16,34,68,.58); --m-line:rgba(130,198,255,.22);
-    --m-ink:#F0F7FF; --m-sub:#9DC0E6; --m-mut:#6B8DB5; --m-rose:#5AC8FA;
+  html[data-theme] .th-sw{
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.48), 0 4px 12px rgba(0,0,0,.22);
   }
-  html[data-theme="liquid_dark"] body{
-    color:#F0F7FF;
-    background:
-      radial-gradient(1000px 520px at 15% -12%, rgba(28,118,245,.28), transparent 64%),
-      radial-gradient(880px 520px at 88% 8%, rgba(90,200,250,.18), transparent 64%),
-      linear-gradient(155deg, #050D1E 0%, #091834 55%, #061024 100%) !important;
-    background-attachment:fixed;
-  }
-  html[data-theme="liquid_dark"] .topbar{
-    background:rgba(14,30,60,.52);
-    -webkit-backdrop-filter:blur(26px) saturate(185%);backdrop-filter:blur(26px) saturate(185%);
-    border:1px solid rgba(145,210,255,.22);border-radius:20px;padding:12px 20px;margin-bottom:8px;
-    box-shadow:0 14px 36px rgba(0,8,24,.42), inset 0 1px 0 rgba(190,230,255,.18);
-  }
-  html[data-theme="liquid_dark"] .mhome{
-    --h-ink:#F0F7FF; --h-sub:#9DC0E6; --h-mut:#6B8DB5;
-    --h-surf:rgba(16,34,68,.56); --h-line:rgba(138,204,255,.22); --h-rose:#5AC8FA;
-  }
-  html[data-theme="liquid_dark"] .mood-box,
-  html[data-theme="liquid_dark"] .mpromo{
-    background:rgba(14,30,62,.52) !important;
-    -webkit-backdrop-filter:blur(24px) saturate(185%);backdrop-filter:blur(24px) saturate(185%);
-    border-color:rgba(145,210,255,.22) !important;
-    box-shadow:0 12px 30px rgba(0,10,30,.36), inset 0 1px 0 rgba(190,230,255,.15);
-  }
-  html[data-theme="liquid_dark"] .mover,
-  html[data-theme="liquid_dark"] #cinemaModal .cm-shell{background:#071329;color:#F0F7FF}
-  html[data-theme="liquid_dark"] .mover-hd{background:rgba(7,19,41,.90);border-bottom-color:rgba(138,204,255,.20)}
-  html[data-theme="liquid_dark"] .acctmenu{background:rgba(12,26,54,.86);border-color:rgba(145,210,255,.24);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
-
-  /* 3) 버건디 레드 */
-  html[data-theme="burgundy"]{
-    --th-dot:#C94A60;
-    --page:#14080B; --line:#2E161D; --mut:#AD8E96; --dim:#83666E;
-    --m-bg:#14080B; --m-surf:#1F0D12; --m-line:#2F171E;
-    --m-ink:#F7EFF1; --m-sub:#B899A1; --m-mut:#886B73; --m-rose:#E05A72;
-  }
-  html[data-theme="burgundy"] .mhome{
-    --h-ink:#F7EFF1; --h-sub:#B6979F; --h-mut:#84676F;
-    --h-surf:#1F0D12; --h-line:#321920; --h-rose:#E05A72;
-  }
-  html[data-theme="burgundy"] .mover,
-  html[data-theme="burgundy"] #cinemaModal .cm-shell{background:#14080B;color:#F7EFF1}
-  html[data-theme="burgundy"] .mover-hd{background:rgba(20,8,11,.94);border-bottom-color:#2E161D}
-  html[data-theme="burgundy"] .acctmenu{background:#1F0D12;border-color:#381C24}
-
-  /* 4) 포레스트 그린 */
-  html[data-theme="forest"]{
-    --th-dot:#52B788;
-    --page:#07110D; --line:#183025; --mut:#8CA89A; --dim:#627E70;
-    --m-bg:#07110D; --m-surf:#0F1E17; --m-line:#1A3327;
-    --m-ink:#EFF7F3; --m-sub:#95B0A2; --m-mut:#688476; --m-rose:#52B788;
-  }
-  html[data-theme="forest"] .mhome{
-    --h-ink:#EFF7F3; --h-sub:#95B0A2; --h-mut:#688476;
-    --h-surf:#0F1E17; --h-line:#1C372A; --h-rose:#52B788;
-  }
-  html[data-theme="forest"] .mover,
-  html[data-theme="forest"] #cinemaModal .cm-shell{background:#07110D;color:#EFF7F3}
-  html[data-theme="forest"] .mover-hd{background:rgba(7,17,13,.94);border-bottom-color:#183025}
-  html[data-theme="forest"] .acctmenu{background:#0F1E17;border-color:#213E30}
 
   /* ── 한국 실시간 날씨 맞춤 추천 헤더 배지 & 도시 전환 ── */
   .wx-meta-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -4966,7 +5089,7 @@ window.addEventListener("message", function (e) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=189">
+<link rel="modulepreload" href="/shelf3d.js?v=192">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -7489,7 +7612,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=189" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
+<script type="module" src="/shelf3d.js?v=192" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
 </head>
 <body>
 <div class="room">
@@ -29433,12 +29556,12 @@ function film(id) { return FILM_BY_ID[id]; }
 
   /* ── 순수 컬러 테마 (마크·폰트 변경 없음, 색감만 전환) ── */
   var COLOR_THEMES = [
-    { id: "dark",        name: "다크",          mode: "dark",  bg: "#0B0B0D", dot: "#F5F5F7", bar: "#000000" },
-    { id: "light",       name: "라이트",        mode: "light", bg: "#F4F4F6", dot: "#141416", bar: "#f5f5f7" },
-    { id: "liquid",      name: "리퀴드 글래스", mode: "light", bg: "linear-gradient(135deg,#2F9BFF,#AEE4FE)", dot: "#FFFFFF", bar: "#b9e0fa" },
-    { id: "liquid_dark", name: "리퀴드 다크",   mode: "dark",  bg: "linear-gradient(135deg,#071633,#1A56B8)", dot: "#5AC8FA", bar: "#061124" },
-    { id: "burgundy",    name: "버건디 레드",   mode: "dark",  bg: "#1A0A0E", dot: "#C94A60", bar: "#14080b" },
-    { id: "forest",      name: "포레스트",      mode: "dark",  bg: "#0B1B14", dot: "#52B788", bar: "#07110d" }
+    { id: "dark",     name: "다크",       mode: "dark",  bg: "linear-gradient(135deg,#0A0C12,#262C3D)", dot: "#F5F6FA", bar: "#06070b" },
+    { id: "light",    name: "라이트",     mode: "light", bg: "linear-gradient(135deg,#2F9BFF,#BEE6FE)", dot: "#FFFFFF", bar: "#c5e4fb" },
+    { id: "burgundy", name: "버건디 레드", mode: "dark",  bg: "linear-gradient(135deg,#220810,#7A1D36)", dot: "#FF6B86", bar: "#17070c" },
+    { id: "navy",     name: "미드나잇",   mode: "dark",  bg: "linear-gradient(135deg,#071633,#1C5AC4)", dot: "#5AC8FA", bar: "#061124" },
+    { id: "forest",   name: "포레스트",   mode: "dark",  bg: "linear-gradient(135deg,#071D14,#1B6E4B)", dot: "#52D196", bar: "#06130e" },
+    { id: "espresso", name: "에스프레소", mode: "dark",  bg: "linear-gradient(135deg,#1C110B,#6E4326)", dot: "#E5B278", bar: "#140d09" }
   ];
   var COLOR_THEME_MAP = {};
   COLOR_THEMES.forEach(function (t) { COLOR_THEME_MAP[t.id] = t; });
@@ -29452,6 +29575,8 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   function applyTheme(tid, quiet) {
+    if (tid === "liquid") tid = "light";
+    else if (tid === "liquid_dark") tid = "navy";
     var spec = COLOR_THEME_MAP[tid] || COLOR_THEME_MAP.dark;
     THEME = spec.id;
     MODE = spec.mode;
@@ -29591,10 +29716,12 @@ function film(id) { return FILM_BY_ID[id]; }
     "button:focus:not(:focus-visible){outline:none;}" +
     "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
     "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
-    "html[data-theme=\"liquid\"]{--panel:rgba(246,251,255,.62) !important;--panel2:rgba(232,245,255,.68) !important;--panel3:rgba(218,238,255,.72) !important;--edge:rgba(255,255,255,.72) !important;--edge-hi:rgba(0,113,227,.55) !important;--lamp:#0071E3 !important;--lamp-deep:#0052A8 !important;--paper:#0B1B30 !important;--ink:#0B1B30 !important;--mut:#345375 !important;--dim:#557599 !important;--gold:#0071E3 !important;--rose:#0071E3 !important;--dd-bg:rgba(246,251,255,.88) !important;--dd-menu:rgba(246,251,255,.94) !important;--dd-border:rgba(255,255,255,.78) !important;}" +
-    "html[data-theme=\"liquid_dark\"]{--panel:rgba(14,32,66,.58) !important;--panel2:rgba(20,44,88,.64) !important;--panel3:rgba(26,56,110,.68) !important;--edge:rgba(140,206,255,.22) !important;--edge-hi:rgba(90,200,250,.55) !important;--lamp:#5AC8FA !important;--lamp-deep:#0A84FF !important;--paper:#F0F7FF !important;--mut:#9BC0E6 !important;--dim:#6A8DB5 !important;--gold:#5AC8FA !important;--rose:#5AC8FA !important;--dd-bg:#0C1E3E !important;--dd-menu:#0C1E3E !important;--dd-border:rgba(140,206,255,.26) !important;}" +
-    "html[data-theme=\"burgundy\"]{--panel:#1F0D12 !important;--panel2:#2A131A !important;--panel3:#361922 !important;--edge:#351A22 !important;--edge-hi:rgba(224,90,114,.48) !important;--lamp:#E05A72 !important;--lamp-deep:#A6384D !important;--paper:#F7EFF1 !important;--mut:#B6979F !important;--dim:#84676F !important;--rose:#E05A72 !important;--dd-bg:#1F0D12 !important;--dd-menu:#1F0D12 !important;--dd-border:#3A1D26 !important;}" +
-    "html[data-theme=\"forest\"]{--panel:#0F1E17 !important;--panel2:#162B21 !important;--panel3:#1D382B !important;--edge:#1C372A !important;--edge-hi:rgba(82,183,136,.46) !important;--lamp:#52B788 !important;--lamp-deep:#338760 !important;--paper:#EFF7F3 !important;--mut:#95B0A2 !important;--dim:#688476 !important;--rose:#52B788 !important;--dd-bg:#0F1E17 !important;--dd-menu:#0F1E17 !important;--dd-border:#224132 !important;}" +
+    "html[data-theme=\"dark\"]{--panel:rgba(22,24,32,.58) !important;--panel2:rgba(32,35,46,.66) !important;--panel3:rgba(42,46,60,.72) !important;--edge:rgba(255,255,255,.15) !important;--edge-hi:rgba(255,255,255,.32) !important;--dd-bg:rgba(20,22,30,.86) !important;--dd-menu:rgba(20,22,30,.92) !important;--dd-border:rgba(255,255,255,.18) !important;}" +
+    "html[data-theme=\"light\"]{--panel:rgba(246,251,255,.62) !important;--panel2:rgba(232,245,255,.68) !important;--panel3:rgba(218,238,255,.72) !important;--edge:rgba(255,255,255,.74) !important;--edge-hi:rgba(0,113,227,.55) !important;--lamp:#0071E3 !important;--lamp-deep:#0052A8 !important;--paper:#0B1B30 !important;--ink:#0B1B30 !important;--mut:#345375 !important;--dim:#557599 !important;--gold:#0071E3 !important;--rose:#0071E3 !important;--dd-bg:rgba(246,251,255,.88) !important;--dd-menu:rgba(246,251,255,.94) !important;--dd-border:rgba(255,255,255,.78) !important;}" +
+    "html[data-theme=\"burgundy\"]{--panel:rgba(44,15,24,.56) !important;--panel2:rgba(60,21,33,.64) !important;--panel3:rgba(76,27,42,.70) !important;--edge:rgba(255,180,198,.22) !important;--edge-hi:rgba(255,107,134,.55) !important;--lamp:#FF6B86 !important;--lamp-deep:#B8354E !important;--paper:#FCF2F4 !important;--mut:#CBA3AD !important;--dim:#946D77 !important;--gold:#FF8FA3 !important;--rose:#FF6B86 !important;--dd-bg:rgba(40,14,22,.88) !important;--dd-menu:rgba(40,14,22,.94) !important;--dd-border:rgba(255,180,198,.26) !important;}" +
+    "html[data-theme=\"navy\"]{--panel:rgba(14,32,66,.56) !important;--panel2:rgba(20,44,88,.64) !important;--panel3:rgba(26,56,110,.70) !important;--edge:rgba(148,212,255,.24) !important;--edge-hi:rgba(90,200,250,.55) !important;--lamp:#5AC8FA !important;--lamp-deep:#0A84FF !important;--paper:#F0F7FF !important;--mut:#9BC0E6 !important;--dim:#6A8DB5 !important;--gold:#5AC8FA !important;--rose:#5AC8FA !important;--dd-bg:rgba(12,28,58,.88) !important;--dd-menu:rgba(12,28,58,.94) !important;--dd-border:rgba(148,212,255,.28) !important;}" +
+    "html[data-theme=\"forest\"]{--panel:rgba(13,36,26,.56) !important;--panel2:rgba(19,50,36,.64) !important;--panel3:rgba(25,64,46,.70) !important;--edge:rgba(142,235,192,.22) !important;--edge-hi:rgba(82,209,150,.55) !important;--lamp:#52D196 !important;--lamp-deep:#2A9967 !important;--paper:#EFFAF5 !important;--mut:#98C0AE !important;--dim:#68907E !important;--gold:#52D196 !important;--rose:#52D196 !important;--dd-bg:rgba(12,32,23,.88) !important;--dd-menu:rgba(12,32,23,.94) !important;--dd-border:rgba(142,235,192,.26) !important;}" +
+    "html[data-theme=\"espresso\"]{--panel:rgba(36,24,17,.56) !important;--panel2:rgba(50,34,24,.64) !important;--panel3:rgba(64,43,30,.70) !important;--edge:rgba(244,202,158,.22) !important;--edge-hi:rgba(229,178,120,.55) !important;--lamp:#E5B278 !important;--lamp-deep:#A67442 !important;--paper:#FAF4EE !important;--mut:#C6B09D !important;--dim:#907A68 !important;--gold:#E5B278 !important;--rose:#E5B278 !important;--dd-bg:rgba(32,21,15,.88) !important;--dd-menu:rgba(32,21,15,.94) !important;--dd-border:rgba(244,202,158,.26) !important;}" +
     "</style>" +
     "<script>(function(){var p=null,sx=0,sy=0,st=0,pid=null,didClick=false;" +
     "document.addEventListener('click',function(){didClick=true;},true);" +
