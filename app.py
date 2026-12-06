@@ -651,7 +651,7 @@ _CITY_PROFILES = {
 # 날씨 상태별 정밀 영화 풀 (눈은 실제 강설 시에만, 비/흐림/안개/쌀쌀/맑음 엄격 분리!)
 _WEATHER_DECKS = {
     "snow": {
-        "tpl": "눈 내리는 {city}, 하얀 계절의 여운이 남는 영화",
+        "tpl": "눈 내리는 {city}, 겨울 영화",
         "tag": "눈 내리는 날",
         "list": [
             [1995, "러브레터", "Love Letter", 0, "ja"],
@@ -673,7 +673,7 @@ _WEATHER_DECKS = {
         ],
     },
     "rain_heavy": {
-        "tpl": "빗줄기가 굵은 {city}, 빗소리에 잠겨 보는 영화",
+        "tpl": "비 쏟아지는 {city}, 빗소리 영화",
         "tag": "강한 비",
         "list": [
             [2003, "살인의 추억", "Memories of Murder", 11423, "ko"],
@@ -695,7 +695,7 @@ _WEATHER_DECKS = {
         ],
     },
     "rain": {
-        "tpl": "비 오는 {city}, 촉촉한 공기와 어울리는 영화",
+        "tpl": "비 오는 {city}, 어울리는 영화",
         "tag": "비 오는 날",
         "list": [
             [2000, "화양연화", "In the Mood for Love", 843, "cn"],
@@ -717,7 +717,7 @@ _WEATHER_DECKS = {
         ],
     },
     "fog": {
-        "tpl": "안개 낀 {city}, 몽환적인 분위기 속으로 빠져드는 영화",
+        "tpl": "안개 낀 {city}, 몽환적인 영화",
         "tag": "안개 · 박무",
         "list": [
             [2022, "헤어질 결심", "Decision to Leave", 705996, "ko"],
@@ -739,7 +739,7 @@ _WEATHER_DECKS = {
         ],
     },
     "overcast_cold": {
-        "tpl": "흐리고 쌀쌀한 {city}, 차분히 여운에 잠기는 영화",
+        "tpl": "흐리고 쌀쌀한 {city}, 여운 영화",
         "tag": "흐림 · 쌀쌀",
         "list": [
             [2023, "추락의 해부", "Anatomy of a Fall", 0, "fr"],
@@ -761,7 +761,7 @@ _WEATHER_DECKS = {
         ],
     },
     "overcast": {
-        "tpl": "흐리고 구름 낀 {city}, 깊이 빠져드는 사색 영화",
+        "tpl": "흐린 {city}, 사색에 잠기는 영화",
         "tag": "흐림",
         "list": [
             [2016, "컨택트", "Arrival", 329865, ""],
@@ -783,7 +783,7 @@ _WEATHER_DECKS = {
         ],
     },
     "partly_cloudy": {
-        "tpl": "구름이 머무는 {city}, 여유롭게 꺼내 보기 좋은 영화",
+        "tpl": "구름 낀 {city}, 여유로운 영화",
         "tag": "구름 많음",
         "list": [
             [2023, "퍼펙트 데이즈", "Perfect Days", 0, "ja"],
@@ -805,7 +805,7 @@ _WEATHER_DECKS = {
         ],
     },
     "cold_clear": {
-        "tpl": "맑고 공기가 차가운 {city}, 시린 계절에 어울리는 영화",
+        "tpl": "맑고 쌀쌀한 {city}, 추천 영화",
         "tag": "맑음 · 쌀쌀",
         "list": [
             [2004, "이터널 선샤인", "Eternal Sunshine of the Spotless Mind", 38, ""],
@@ -827,7 +827,7 @@ _WEATHER_DECKS = {
         ],
     },
     "clear_day": {
-        "tpl": "맑고 청명한 {city}, 기분 좋게 빛나는 영화",
+        "tpl": "맑은 {city}, 기분 좋은 영화",
         "tag": "맑음",
         "list": [
             [2018, "리틀 포레스트", "Little Forest", 0, "ko"],
@@ -849,7 +849,7 @@ _WEATHER_DECKS = {
         ],
     },
     "clear_night": {
-        "tpl": "고요한 {city}의 밤, 불 끄고 보기 좋은 심야 영화",
+        "tpl": "고요한 {city}의 밤, 심야 영화",
         "tag": "맑은 밤",
         "list": [
             [2000, "화양연화", "In the Mood for Love", 843, "cn"],
@@ -871,7 +871,7 @@ _WEATHER_DECKS = {
         ],
     },
     "hot": {
-        "tpl": "무더운 {city}, 서늘한 긴장감과 여름의 열기",
+        "tpl": "무더운 {city}, 여름의 영화",
         "tag": "무더위",
         "list": [
             [2017, "콜 미 바이 유어 네임", "Call Me by Your Name", 0, ""],
@@ -893,7 +893,7 @@ _WEATHER_DECKS = {
         ],
     },
     "neutral": {
-        "tpl": "{city}의 오늘, 지금 꺼내 보기 좋은 영화",
+        "tpl": "{city}의 오늘, 추천 영화",
         "tag": "오늘의 추천",
         "list": [
             [2023, "퍼펙트 데이즈", "Perfect Days", 0, "ja"],

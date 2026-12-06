@@ -1540,8 +1540,8 @@ class PhotorealShelf3D {
 
   _applyThemeBg() {
     const bgMap = {
-      dark: 0x06070b,
-      light: 0xdceefb,
+      dark: 0x050506,
+      light: 0xf2f2f4,
       burgundy: 0x16070c,
       navy: 0x061124,
       forest: 0x06130e,

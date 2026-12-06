@@ -7,7 +7,7 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <meta name="theme-color" content="#000000">
-<script>(function(){try{var C={dark:"#06070b",light:"#c5e4fb",burgundy:"#17070c",navy:"#061124",forest:"#06130e",espresso:"#140d09"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",t==="light"?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
+<script>(function(){try{var C={dark:"#000000",light:"#f5f5f7",burgundy:"#17070c",navy:"#061124",forest:"#06130e",espresso:"#140d09"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",t==="light"?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
 
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
@@ -959,7 +959,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   .mover-back svg{width:18px;height:18px;display:block;flex:none;pointer-events:none}
   html[data-mode="light"] .mover-back{border-color:#dcdce0;background:#f4f4f6}
-  .mover-hd h2{margin:0;font-size:16.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .mover-hd h2{margin:0;font-size:15.5px;font-weight:800;line-height:1.28;letter-spacing:-.02em;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1;min-width:0}
   .mover-cnt{font-size:12px;color:#8e8e98;flex:none;font-variant-numeric:tabular-nums}
 
   .msect-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:16px 10px;padding:16px 14px 12px}
@@ -2520,7 +2520,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .mtop-theme .theme-dot{width:13px;height:13px;box-shadow:0 0 0 1.5px var(--m-line)}
 
   .theme-pop{
-    position:fixed;z-index:1350;width:264px;padding:10px;border-radius:16px;
+    position:fixed;z-index:1350;width:288px;padding:10px;border-radius:16px;
     background:rgba(20,20,24,.86);color:#F5F5F7;
     -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
     border:1px solid rgba(255,255,255,.13);
@@ -2563,65 +2563,13 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
 
   /* ══════════════════════════════════════════════════════════════════════════
-     전 테마 통합 Apple Liquid Glass 디자인 시스템
-     (마크·서체·레이아웃은 유지하고, 모든 컬러 테마에 리퀴드 글래스 질감·광택·색감 적용)
+     컬러 테마 전용 Apple Liquid Glass 디자인 시스템
+     (다크 · 라이트 기본 모드는 100% 순정 유지, 리퀴드 레드·블루·에메랄드·앰버에만 적용)
      ══════════════════════════════════════════════════════════════════════════ */
+  html[data-theme="dark"], html:not([data-theme]){ --th-dot:#F5F5F7; }
+  html[data-theme="light"]{ --th-dot:#141416; }
 
-  /* 1) 다크 — 옵시디언 리퀴드 글래스 */
-  html[data-theme="dark"], html:not([data-theme]){
-    --th-dot:#D8DDE8;
-    --page:#06070B; --line:rgba(255,255,255,.13); --mut:#98A0B0; --dim:#6B7280;
-    --m-bg:#06070B; --m-surf:rgba(24,26,34,.58); --m-line:rgba(255,255,255,.14);
-    --m-ink:#F5F6FA; --m-sub:#A3AAB8; --m-mut:#707786; --m-rose:#FF4D7D;
-    --lg-bg:
-      radial-gradient(1080px 580px at 14% -12%, rgba(92,118,178,.22), transparent 64%),
-      radial-gradient(900px 520px at 88% 6%, rgba(140,162,214,.14), transparent 64%),
-      radial-gradient(880px 560px at 50% 104%, rgba(68,84,128,.16), transparent 68%),
-      linear-gradient(155deg, #06070B 0%, #0D1018 48%, #07080D 100%);
-    --lg-glass:rgba(22,24,32,.56);
-    --lg-glass-hi:rgba(34,37,48,.66);
-    --lg-input:rgba(8,10,16,.50);
-    --lg-border:rgba(255,255,255,.16);
-    --lg-spec:rgba(255,255,255,.22);
-    --lg-shadow:0 14px 36px rgba(0,0,0,.44);
-    --lg-accent:#F5F6FA;
-    --lg-accent-fg:#0B0C10;
-    --lg-accent-glow:rgba(255,255,255,.20);
-    --lg-hover-border:rgba(255,255,255,.42);
-    --lg-hover-shadow:0 16px 34px -10px rgba(0,0,0,.72);
-    --lg-modal:rgba(12,14,20,.88);
-    --lg-hd:rgba(14,16,24,.78);
-    --lg-menu:rgba(20,22,30,.84);
-  }
-
-  /* 2) 라이트 — 스카이 아이스 리퀴드 글래스 (WWDC25 라이트 글래스 톤) */
-  html[data-theme="light"]{
-    --th-dot:#0A84FF;
-    --page:#C8E6FB; --card:rgba(244,250,255,.60); --ink:#0B1B30; --mut:#385678; --dim:#57779B; --line:rgba(255,255,255,.62);
-    --m-bg:rgba(236,247,255,.66); --m-surf:rgba(255,255,255,.58); --m-line:rgba(255,255,255,.72);
-    --m-ink:#0B1B30; --m-sub:#2E4B6C; --m-mut:#557496; --m-rose:#0071E3;
-    --lg-bg:
-      radial-gradient(1120px 620px at 12% -10%, rgba(16,104,235,.40), transparent 64%),
-      radial-gradient(960px 560px at 88% 4%, rgba(114,220,255,.56), transparent 64%),
-      radial-gradient(920px 620px at 52% 96%, rgba(40,126,245,.32), transparent 68%),
-      linear-gradient(148deg, #B5DCFA 0%, #D9EFFD 42%, #9DD5FA 74%, #C7E8FC 100%);
-    --lg-glass:rgba(246,251,255,.56);
-    --lg-glass-hi:rgba(255,255,255,.74);
-    --lg-input:rgba(255,255,255,.62);
-    --lg-border:rgba(255,255,255,.76);
-    --lg-spec:rgba(255,255,255,.96);
-    --lg-shadow:0 12px 32px rgba(10,64,148,.12);
-    --lg-accent:#0071E3;
-    --lg-accent-fg:#FFFFFF;
-    --lg-accent-glow:rgba(0,113,227,.30);
-    --lg-hover-border:#FFFFFF;
-    --lg-hover-shadow:0 16px 34px -10px rgba(0,113,227,.32);
-    --lg-modal:rgba(235,246,255,.86);
-    --lg-hd:rgba(242,250,255,.78);
-    --lg-menu:rgba(246,251,255,.86);
-  }
-
-  /* 3) 버건디 레드 — 루비 벨벳 리퀴드 글래스 */
+  /* 1) 리퀴드 레드 */
   html[data-theme="burgundy"]{
     --th-dot:#E05A72;
     --page:#17070C; --line:rgba(255,172,190,.18); --mut:#C69EA8; --dim:#8F6872;
@@ -2648,7 +2596,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     --lg-menu:rgba(40,14,22,.86);
   }
 
-  /* 4) 미드나잇 블루 — 사파이어 오션 리퀴드 글래스 */
+  /* 2) 리퀴드 블루 */
   html[data-theme="navy"]{
     --th-dot:#5AC8FA;
     --page:#061124; --line:rgba(138,204,255,.20); --mut:#94B6DC; --dim:#6486AE;
@@ -2675,7 +2623,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     --lg-menu:rgba(14,30,62,.86);
   }
 
-  /* 5) 포레스트 그린 — 에메랄드 미스트 리퀴드 글래스 */
+  /* 3) 리퀴드 에메랄드 */
   html[data-theme="forest"]{
     --th-dot:#52D196;
     --page:#06130E; --line:rgba(136,232,188,.18); --mut:#90B8A6; --dim:#628A78;
@@ -2702,7 +2650,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     --lg-menu:rgba(13,34,25,.86);
   }
 
-  /* 6) 에스프레소 — 웜 앰버 리퀴드 글래스 */
+  /* 4) 리퀴드 앰버 */
   html[data-theme="espresso"]{
     --th-dot:#E0AE75;
     --page:#140D09; --line:rgba(240,198,152,.18); --mut:#BEA794; --dim:#8A7463;
@@ -2729,109 +2677,109 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     --lg-menu:rgba(34,23,16,.86);
   }
 
-  /* ── 공통 Apple Liquid Glass 표면 레이어 (6개 전 테마 일괄 적용) ── */
-  html[data-theme] body{
+  /* ── 리퀴드 컬러 4종 전용 유리 표면 레이어 (다크·라이트 기본 모드는 미적용!) ── */
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) body{
     background:var(--lg-bg) !important;
     background-attachment:fixed;
   }
-  html[data-theme] .mhome{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome{
     --h-ink:var(--m-ink); --h-sub:var(--m-sub); --h-mut:var(--m-mut);
     --h-surf:var(--lg-glass); --h-line:var(--lg-border); --h-rose:var(--m-rose);
     background:transparent !important;
   }
-  html[data-theme] .topbar{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .topbar{
     background:var(--lg-glass);
     -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
     border:1px solid var(--lg-border);border-radius:20px;padding:12px 20px;margin-bottom:8px;
     box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
   }
-  html[data-theme] .gbar{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .gbar{
     background:var(--lg-input) !important;
     border-color:var(--lg-border) !important;
     box-shadow:inset 0 1px 0 var(--lg-spec);
   }
-  html[data-theme] .sugg{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .sugg{
     background:var(--lg-menu);
     -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
     border-color:var(--lg-border);
     box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
   }
-  html[data-theme] .mtop{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mtop{
     background:var(--lg-hd);
     -webkit-backdrop-filter:blur(24px) saturate(195%);backdrop-filter:blur(24px) saturate(195%);
     border-bottom:1px solid var(--lg-border);
     box-shadow:0 4px 20px rgba(0,0,0,.10);
   }
-  html[data-theme] .msub,
-  html[data-theme] .mmybar{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .msub,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mmybar{
     background:var(--lg-glass);
     -webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);
     border-bottom-color:var(--lg-border);
   }
-  html[data-theme] .mnav{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mnav{
     background:var(--lg-hd);
     -webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);
     border-top-color:var(--lg-border);
   }
-  html[data-theme] .mood-box,
-  html[data-theme] .mpromo,
-  html[data-theme] .mhome-bar-acts > button,
-  html[data-theme] .wx-badge,
-  html[data-theme] .wx-city-pill{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-box,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpromo,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-bar-acts > button,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-badge,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill{
     background:var(--lg-glass) !important;
     -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
     border:1px solid var(--lg-border) !important;
     box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
   }
-  html[data-theme] .mhome-bar-acts > button:hover,
-  html[data-theme] .mpromo:hover,
-  html[data-theme] .wx-city-pill:hover{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-bar-acts > button:hover,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpromo:hover,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill:hover{
     background:var(--lg-glass-hi) !important;
   }
-  html[data-theme] .mood-in{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-in{
     background:var(--lg-input) !important;
     border-color:var(--lg-border) !important;
   }
-  html[data-theme] .mood-chip{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-chip{
     background:var(--lg-glass-hi) !important;
     border-color:var(--lg-border) !important;
     color:var(--m-ink) !important;
   }
-  html[data-theme] .mood-go,
-  html[data-theme] .wx-city-pill[aria-pressed="true"]{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-go,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill[aria-pressed="true"]{
     background:var(--lg-accent) !important;
     border-color:var(--lg-accent) !important;
     color:var(--lg-accent-fg) !important;
     box-shadow:0 6px 18px var(--lg-accent-glow), inset 0 1px 0 rgba(255,255,255,.42) !important;
   }
-  html[data-theme] .mpost{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpost{
     border-color:var(--lg-border);
     box-shadow:0 10px 26px -10px rgba(0,0,0,.32);
   }
-  html[data-theme] .mcard:hover .mpost{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mcard:hover .mpost{
     border-color:var(--lg-hover-border);
     box-shadow:var(--lg-hover-shadow);
   }
-  html[data-theme] .mover,
-  html[data-theme] #cinemaModal .cm-shell{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mover,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #cinemaModal .cm-shell{
     background:var(--lg-modal);
     color:var(--m-ink);
     -webkit-backdrop-filter:blur(30px) saturate(195%);backdrop-filter:blur(30px) saturate(195%);
   }
-  html[data-theme] .mover-hd{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mover-hd{
     background:var(--lg-hd);
     border-bottom-color:var(--lg-border);
     -webkit-backdrop-filter:blur(24px) saturate(195%);backdrop-filter:blur(24px) saturate(195%);
   }
-  html[data-theme] .acctmenu,
-  html[data-theme] .theme-pop{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .acctmenu,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .theme-pop{
     background:var(--lg-menu);
     border-color:var(--lg-border);
     -webkit-backdrop-filter:blur(28px) saturate(195%);backdrop-filter:blur(28px) saturate(195%);
     box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
   }
-  html[data-theme] .th-sw{
-    box-shadow:inset 0 1px 1px rgba(255,255,255,.48), 0 4px 12px rgba(0,0,0,.22);
+  .th-sw{
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.42), 0 4px 12px rgba(0,0,0,.20);
   }
 
   /* ── 한국 실시간 날씨 맞춤 추천 헤더 배지 & 도시 전환 ── */
@@ -5089,7 +5037,7 @@ window.addEventListener("message", function (e) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=192">
+<link rel="modulepreload" href="/shelf3d.js?v=193">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -7612,7 +7560,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=192" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
+<script type="module" src="/shelf3d.js?v=193" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
 </head>
 <body>
 <div class="room">
@@ -29556,12 +29504,12 @@ function film(id) { return FILM_BY_ID[id]; }
 
   /* ── 순수 컬러 테마 (마크·폰트 변경 없음, 색감만 전환) ── */
   var COLOR_THEMES = [
-    { id: "dark",     name: "다크",       mode: "dark",  bg: "linear-gradient(135deg,#0A0C12,#262C3D)", dot: "#F5F6FA", bar: "#06070b" },
-    { id: "light",    name: "라이트",     mode: "light", bg: "linear-gradient(135deg,#2F9BFF,#BEE6FE)", dot: "#FFFFFF", bar: "#c5e4fb" },
-    { id: "burgundy", name: "버건디 레드", mode: "dark",  bg: "linear-gradient(135deg,#220810,#7A1D36)", dot: "#FF6B86", bar: "#17070c" },
-    { id: "navy",     name: "미드나잇",   mode: "dark",  bg: "linear-gradient(135deg,#071633,#1C5AC4)", dot: "#5AC8FA", bar: "#061124" },
-    { id: "forest",   name: "포레스트",   mode: "dark",  bg: "linear-gradient(135deg,#071D14,#1B6E4B)", dot: "#52D196", bar: "#06130e" },
-    { id: "espresso", name: "에스프레소", mode: "dark",  bg: "linear-gradient(135deg,#1C110B,#6E4326)", dot: "#E5B278", bar: "#140d09" }
+    { id: "dark",     name: "다크",           mode: "dark",  bg: "#0B0B0D",                                 dot: "#F5F5F7", bar: "#000000" },
+    { id: "light",    name: "라이트",         mode: "light", bg: "#F4F4F6",                                 dot: "#141416", bar: "#f5f5f7" },
+    { id: "burgundy", name: "리퀴드 레드",     mode: "dark",  bg: "linear-gradient(135deg,#220810,#8A1F3C)", dot: "#FF6B86", bar: "#17070c" },
+    { id: "navy",     name: "리퀴드 블루",     mode: "dark",  bg: "linear-gradient(135deg,#071633,#1D62D6)", dot: "#5AC8FA", bar: "#061124" },
+    { id: "forest",   name: "리퀴드 에메랄드", mode: "dark",  bg: "linear-gradient(135deg,#071D14,#1C7A52)", dot: "#52D196", bar: "#06130e" },
+    { id: "espresso", name: "리퀴드 앰버",     mode: "dark",  bg: "linear-gradient(135deg,#1C110B,#7E4D29)", dot: "#E5B278", bar: "#140d09" }
   ];
   var COLOR_THEME_MAP = {};
   COLOR_THEMES.forEach(function (t) { COLOR_THEME_MAP[t.id] = t; });
@@ -29651,7 +29599,7 @@ function film(id) { return FILM_BY_ID[id]; }
       if (!pop.hidden) { closeThemePop(); return; }
       if (window.innerWidth > 760 && anchor) {
         var r = anchor.getBoundingClientRect();
-        var left = Math.min(window.innerWidth - 280, Math.max(12, r.right - 264));
+        var left = Math.min(window.innerWidth - 304, Math.max(12, r.right - 288));
         pop.style.top = Math.round(r.bottom + 10) + "px";
         pop.style.left = Math.round(left) + "px";
         pop.style.right = "auto";
@@ -29716,8 +29664,6 @@ function film(id) { return FILM_BY_ID[id]; }
     "button:focus:not(:focus-visible){outline:none;}" +
     "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
     "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
-    "html[data-theme=\"dark\"]{--panel:rgba(22,24,32,.58) !important;--panel2:rgba(32,35,46,.66) !important;--panel3:rgba(42,46,60,.72) !important;--edge:rgba(255,255,255,.15) !important;--edge-hi:rgba(255,255,255,.32) !important;--dd-bg:rgba(20,22,30,.86) !important;--dd-menu:rgba(20,22,30,.92) !important;--dd-border:rgba(255,255,255,.18) !important;}" +
-    "html[data-theme=\"light\"]{--panel:rgba(246,251,255,.62) !important;--panel2:rgba(232,245,255,.68) !important;--panel3:rgba(218,238,255,.72) !important;--edge:rgba(255,255,255,.74) !important;--edge-hi:rgba(0,113,227,.55) !important;--lamp:#0071E3 !important;--lamp-deep:#0052A8 !important;--paper:#0B1B30 !important;--ink:#0B1B30 !important;--mut:#345375 !important;--dim:#557599 !important;--gold:#0071E3 !important;--rose:#0071E3 !important;--dd-bg:rgba(246,251,255,.88) !important;--dd-menu:rgba(246,251,255,.94) !important;--dd-border:rgba(255,255,255,.78) !important;}" +
     "html[data-theme=\"burgundy\"]{--panel:rgba(44,15,24,.56) !important;--panel2:rgba(60,21,33,.64) !important;--panel3:rgba(76,27,42,.70) !important;--edge:rgba(255,180,198,.22) !important;--edge-hi:rgba(255,107,134,.55) !important;--lamp:#FF6B86 !important;--lamp-deep:#B8354E !important;--paper:#FCF2F4 !important;--mut:#CBA3AD !important;--dim:#946D77 !important;--gold:#FF8FA3 !important;--rose:#FF6B86 !important;--dd-bg:rgba(40,14,22,.88) !important;--dd-menu:rgba(40,14,22,.94) !important;--dd-border:rgba(255,180,198,.26) !important;}" +
     "html[data-theme=\"navy\"]{--panel:rgba(14,32,66,.56) !important;--panel2:rgba(20,44,88,.64) !important;--panel3:rgba(26,56,110,.70) !important;--edge:rgba(148,212,255,.24) !important;--edge-hi:rgba(90,200,250,.55) !important;--lamp:#5AC8FA !important;--lamp-deep:#0A84FF !important;--paper:#F0F7FF !important;--mut:#9BC0E6 !important;--dim:#6A8DB5 !important;--gold:#5AC8FA !important;--rose:#5AC8FA !important;--dd-bg:rgba(12,28,58,.88) !important;--dd-menu:rgba(12,28,58,.94) !important;--dd-border:rgba(148,212,255,.28) !important;}" +
     "html[data-theme=\"forest\"]{--panel:rgba(13,36,26,.56) !important;--panel2:rgba(19,50,36,.64) !important;--panel3:rgba(25,64,46,.70) !important;--edge:rgba(142,235,192,.22) !important;--edge-hi:rgba(82,209,150,.55) !important;--lamp:#52D196 !important;--lamp-deep:#2A9967 !important;--paper:#EFFAF5 !important;--mut:#98C0AE !important;--dim:#68907E !important;--gold:#52D196 !important;--rose:#52D196 !important;--dd-bg:rgba(12,32,23,.88) !important;--dd-menu:rgba(12,32,23,.94) !important;--dd-border:rgba(142,235,192,.26) !important;}" +
@@ -32606,8 +32552,9 @@ function film(id) { return FILM_BY_ID[id]; }
     if (!window.__wxV1Cleaned) {
       window.__wxV1Cleaned = true;
       try {
-        ["seoul","busan","incheon","daegu","daejeon","gwangju","jeju"].forEach(function (k) {
+        ["seoul","busan","incheon","daegu","daejeon","gwangju","ulsan","gangneung","jeonju","jeju"].forEach(function (k) {
           localStorage.removeItem("fa_wx_v1_" + k);
+          localStorage.removeItem("fa_wx_v2_" + k);
         });
       } catch (e) {}
     }
@@ -32621,7 +32568,7 @@ function film(id) { return FILM_BY_ID[id]; }
       var c = cityId || "seoul";
       if (!window.__wxCache[c]) {
         try {
-          var rawW = JSON.parse(localStorage.getItem("fa_wx_v2_" + c) || "null");
+          var rawW = JSON.parse(localStorage.getItem("fa_wx_v3_" + c) || "null");
           if (rawW && rawW._ts && (Date.now() - rawW._ts < 10 * 60 * 1000) && Array.isArray(rawW.items) && rawW.items.length) {
             window.__wxCache[c] = rawW;
           }
@@ -32637,7 +32584,7 @@ function film(id) { return FILM_BY_ID[id]; }
           if (d && d.ok && Array.isArray(d.items) && d.items.length) {
             d._ts = Date.now();
             window.__wxCache[c] = d;
-            try { localStorage.setItem("fa_wx_v2_" + c, JSON.stringify(d)); } catch (e) {}
+            try { localStorage.setItem("fa_wx_v3_" + c, JSON.stringify(d)); } catch (e) {}
             renderMobileHome();
           }
         })
