@@ -1360,19 +1360,30 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   @media (min-width:761px){
     .md-rec-nav{
       display:flex;align-items:center;justify-content:center;
-      position:absolute;top:72px;z-index:5;width:32px;height:32px;border-radius:50%;
-      border:1px solid rgba(255,255,255,.16);background:rgba(16,16,20,.9);color:#f2f2f5;
-      cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.48);opacity:0;
-      transition:opacity .18s ease,transform .15s ease,background .15s ease;
+      position:absolute;top:68px;z-index:5;width:30px;height:30px;padding:0;border-radius:50%;
+      border:0;background:rgba(36,36,40,.58);color:rgba(255,255,255,.86);
+      -webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+      box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 0 0 .5px rgba(255,255,255,.14);
+      cursor:pointer;opacity:0;
+      transition:opacity .2s ease,transform .2s cubic-bezier(.22,1,.36,1),background .18s ease,color .18s ease,box-shadow .18s ease;
     }
-    .md-rec-nav svg{width:15px;height:15px;display:block;pointer-events:none}
-    .md-rec-wrap:hover .md-rec-nav{opacity:1}
-    .md-rec-nav:hover{transform:scale(1.06);background:#25252b}
-    .md-rec-nav.prev{left:-10px}
-    .md-rec-nav.next{right:-10px}
+    .md-rec-nav svg{width:14px;height:14px;display:block;flex:none;pointer-events:none}
+    .md-rec-wrap:hover .md-rec-nav:not(.is-edge){opacity:1}
+    .md-rec-nav.is-edge{opacity:0 !important;pointer-events:none}
+    .md-rec-nav:hover{
+      background:rgba(56,56,62,.78);color:#FFFFFF;transform:scale(1.04);
+      box-shadow:0 6px 18px rgba(0,0,0,.38),inset 0 0 0 .5px rgba(255,255,255,.24);
+    }
+    .md-rec-nav:active{transform:scale(.95)}
+    .md-rec-nav.prev{left:-8px}
+    .md-rec-nav.next{right:-8px}
     html[data-mode="light"] .md-rec-nav{
-      background:rgba(255,255,255,.94);color:#141418;border-color:rgba(0,0,0,.14);
-      box-shadow:0 4px 14px rgba(0,0,0,.14);
+      background:rgba(255,255,255,.72);color:rgba(20,20,22,.78);
+      box-shadow:0 4px 14px rgba(0,0,0,.09),inset 0 0 0 .5px rgba(0,0,0,.08);
+    }
+    html[data-mode="light"] .md-rec-nav:hover{
+      background:rgba(255,255,255,.92);color:#141416;
+      box-shadow:0 6px 18px rgba(0,0,0,.14),inset 0 0 0 .5px rgba(0,0,0,.12);
     }
   }
   .md-rec-card{
@@ -1460,22 +1471,32 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     }
     .mrail::-webkit-scrollbar{display:none}
     .mrail-nav{
-      display:inline-flex;align-items:center;justify-content:center;position:absolute;top:114px;z-index:12;
-      width:38px;height:38px;padding:0;border-radius:50%;
-      border:1px solid rgba(255,255,255,.18);background:rgba(14,14,17,.86);
-      color:#F5F5F7;line-height:1;cursor:pointer;
-      box-shadow:0 8px 24px rgba(0,0,0,.45);
-      opacity:0;transition:opacity .16s,transform .16s,background .16s;
+      display:inline-flex;align-items:center;justify-content:center;position:absolute;top:109px;z-index:12;
+      width:36px;height:36px;padding:0;border-radius:50%;
+      border:0;background:rgba(36,36,40,.56);color:rgba(255,255,255,.86);line-height:1;cursor:pointer;
+      -webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+      box-shadow:0 4px 16px rgba(0,0,0,.30),inset 0 0 0 .5px rgba(255,255,255,.14);
+      opacity:0;
+      transition:opacity .2s ease,transform .2s cubic-bezier(.22,1,.36,1),background .18s ease,color .18s ease,box-shadow .18s ease;
     }
-    .mrail-nav svg{width:18px;height:18px;display:block;flex:none;pointer-events:none}
+    .mrail-nav svg{width:16px;height:16px;display:block;flex:none;pointer-events:none}
     html[data-mode="light"] .mrail-nav{
-      border-color:#D8D8DE;background:rgba(255,255,255,.94);color:#141416;
-      box-shadow:0 8px 24px rgba(0,0,0,.14);
+      background:rgba(255,255,255,.72);color:rgba(20,20,22,.78);
+      box-shadow:0 4px 16px rgba(0,0,0,.09),inset 0 0 0 .5px rgba(0,0,0,.08);
     }
-    .mrail-wrap:hover .mrail-nav{opacity:1}
-    .mrail-nav:hover{transform:scale(1.06)}
-    .mrail-nav.prev{left:-14px}
-    .mrail-nav.next{right:-14px}
+    .mrail-wrap:hover .mrail-nav:not(.is-edge){opacity:1}
+    .mrail-nav.is-edge{opacity:0 !important;pointer-events:none}
+    .mrail-nav:hover{
+      background:rgba(56,56,62,.78);color:#FFFFFF;transform:scale(1.04);
+      box-shadow:0 6px 20px rgba(0,0,0,.40),inset 0 0 0 .5px rgba(255,255,255,.24);
+    }
+    html[data-mode="light"] .mrail-nav:hover{
+      background:rgba(255,255,255,.92);color:#141416;
+      box-shadow:0 6px 20px rgba(0,0,0,.14),inset 0 0 0 .5px rgba(0,0,0,.12);
+    }
+    .mrail-nav:active{transform:scale(.95)}
+    .mrail-nav.prev{left:-12px}
+    .mrail-nav.next{right:-12px}
 
     .mcard{
       display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
@@ -32146,9 +32167,9 @@ function film(id) { return FILM_BY_ID[id]; }
           '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' +
         '<div class="mrail-wrap">' +
-          '<button type="button" class="mrail-nav prev" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>' +
+          '<button type="button" class="mrail-nav prev is-edge" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.25 6.25L8.5 12l5.75 5.75"/></svg></button>' +
           '<div class="mrail">' + sec.items.slice(0, 18).map(function (it, i) { return mCardHtml(it, i, sec.id); }).join("") + '</div>' +
-          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
+          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.75 6.25L15.5 12l-5.75 5.75"/></svg></button>' +
         '</div>';
     }
 
@@ -33003,7 +33024,7 @@ function film(id) { return FILM_BY_ID[id]; }
             recsHtml = '<div class="md-card"><h3>관련 작품</h3><p class="md-ov" style="color:#8e8e98;font-size:12.5px">관련 작품을 불러오는 중…</p></div>';
           } else if (curRecs.length) {
             recsHtml = '<div class="md-card"><h3>관련 작품</h3><div class="md-rec-wrap">' +
-              '<button type="button" class="md-rec-nav prev" data-mdscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>' +
+              '<button type="button" class="md-rec-nav prev is-edge" data-mdscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.25 6.25L8.5 12l5.75 5.75"/></svg></button>' +
               '<div class="md-rec-rail">' +
               curRecs.slice(0, 12).map(function (r, idx) {
                 var rPr = APP.predictScore({ tmdbId: r.tmdbId, pub: r.pub, genres: r.genres, year: r.year });
@@ -33018,7 +33039,7 @@ function film(id) { return FILM_BY_ID[id]; }
                 '</button>';
               }).join("") +
               '</div>' +
-              '<button type="button" class="md-rec-nav next" data-mdscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>' +
+              '<button type="button" class="md-rec-nav next" data-mdscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.75 6.25L15.5 12l-5.75 5.75"/></svg></button>' +
             '</div></div>';
           }
         }
@@ -35771,6 +35792,28 @@ function film(id) { return FILM_BY_ID[id]; }
       var enHint = (it.rawTmdb && it.rawTmdb.original_title) || it.en || "";
       APP.critByTmdb(it.tmdbId, null, it.id || null, { en: enHint, year: it.year || "" });
     }, { passive: true });
+    function syncRailNavEdges(rail) {
+      if (!rail) return;
+      var wrap = rail.parentElement;
+      if (!wrap) return;
+      var prev = wrap.querySelector(".mrail-nav.prev, .md-rec-nav.prev");
+      var next = wrap.querySelector(".mrail-nav.next, .md-rec-nav.next");
+      var maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+      if (prev) prev.classList.toggle("is-edge", rail.scrollLeft <= 4);
+      if (next) next.classList.toggle("is-edge", maxScroll <= 4 || rail.scrollLeft >= maxScroll - 4);
+    }
+    document.addEventListener("scroll", function (ev) {
+      var t = ev.target;
+      if (t && t.classList && (t.classList.contains("mrail") || t.classList.contains("md-rec-rail"))) {
+        syncRailNavEdges(t);
+      }
+    }, true);
+    document.addEventListener("pointerenter", function (ev) {
+      var t = ev.target;
+      if (t && t.classList && (t.classList.contains("mrail-wrap") || t.classList.contains("md-rec-wrap"))) {
+        syncRailNavEdges(t.querySelector(".mrail, .md-rec-rail"));
+      }
+    }, true);
     if (mhome) mhome.addEventListener("click", function (e) {
       var scBtn = e.target.closest && e.target.closest("[data-mscroll]");
       if (scBtn) {
