@@ -235,8 +235,8 @@
   .diff-card:hover{border-color:var(--edge-hi);background:rgba(255,255,255,.06)}
   .diff-card b{display:block;font-size:14px;font-weight:800;margin-bottom:3px}
   .diff-card span{display:block;font-size:11px;color:var(--mut);line-height:1.35}
-  .diff-card.locked{opacity:.42;cursor:not-allowed;filter:grayscale(.5)}
-  .diff-card.locked:hover{border-color:var(--edge);background:rgba(255,255,255,.035)}
+  .diff-card.cleared{position:relative}
+  .diff-card.cleared::after{content:"✓";position:absolute;top:5px;right:7px;font-size:10.5px;font-weight:900;color:#4ade80}
   .diff-card[aria-pressed="true"][data-tier="normal"]{border-color:#60a5fa;background:rgba(58,130,246,.16)}
   .diff-card[aria-pressed="true"][data-tier="normal"] b{color:#93c5fd}
   .diff-card[aria-pressed="true"][data-tier="hard"]{border-color:#f0be62;background:rgba(240,190,98,.16)}
@@ -309,7 +309,7 @@
 <header class="topbar">
   <div class="top-left">
     <button type="button" class="pill-btn" id="btnBack">← 영화 게임</button>
-    <div class="brand-chip"><span class="brand-dot"></span>3D BLU-RAY · 60 TITLES</div>
+    <div class="brand-chip"><span class="brand-dot"></span>3D BLU-RAY · 360 ARCHIVE</div>
     <div class="brand-chip" id="posterProg" style="display:none;border-color:rgba(240,190,98,.35);color:#f6d591">포스터 0/60</div>
     <button type="button" class="diff-chip" id="diffChip" title="클릭해 난이도 변경">보통 · 1.0×</button>
   </div>
@@ -392,38 +392,38 @@
   <div class="modal" id="modalBox">
     <div class="modal-kicker">FILM ARCHIVE · 3D BLU-RAY BOUTIQUE</div>
     <h1 id="modalTitle">블루레이 가게 오픈</h1>
-    <p id="modalDesc">1단계부터 6단계까지 올라갈수록 시간은 짧아지고, 2편 세트·VIP 러시·장면 블라인드 추리가 등장합니다. 기준 평점을 넘겨 다음 단계를 해금하세요.</p>
+    <p id="modalDesc">1단계부터 6단계까지 매 단계 완전히 다른 60편(총 360편, 0편 중복)이 진열됩니다. 단계가 올라갈수록 난이도와 영화사 깊이가 한층 높아집니다.</p>
     <div class="modal-grid" id="modalStats" style="display:none">
       <div class="mstat"><b id="msMoney">₩0</b><span>오늘 매출</span></div>
       <div class="mstat"><b id="msAcc">100%</b><span>추천 정확도</span></div>
       <div class="mstat"><b id="msStreak">0</b><span>최고 연속</span></div>
     </div>
 
-    <div class="diff-lbl">단계 선택 (클리어 시 다음 단계 해금)</div>
+    <div class="diff-lbl">단계 선택 (각 단계 전용 60편 · 총 360편)</div>
     <div class="diff-grid" id="diffGrid" role="group" aria-label="단계 선택">
       <button type="button" class="diff-card" data-diff="s1" data-tier="normal" aria-pressed="true">
-        <b>1단계 · 오픈</b>
-        <span>48초 · 5명<br>기회 3회</span>
+        <b>1단계 · 대중</b>
+        <span>48초 · 5명<br>흥행작 60편</span>
       </button>
       <button type="button" class="diff-card" data-diff="s2" data-tier="normal" aria-pressed="false">
-        <b>2단계 · 단골</b>
-        <span>40초 · 6명<br>2편 세트 등장</span>
+        <b>2단계 · 비평</b>
+        <span>42초 · 6명<br>장르·비평 60편</span>
       </button>
       <button type="button" class="diff-card" data-diff="s3" data-tier="hard" aria-pressed="false">
-        <b>3단계 · 비평관</b>
-        <span>38초 · 7명<br>신규 60편</span>
+        <b>3단계 · 거장</b>
+        <span>38초 · 7명<br>시네필 입문 60편</span>
       </button>
       <button type="button" class="diff-card" data-diff="s4" data-tier="hard" aria-pressed="false">
-        <b>4단계 · 러시</b>
-        <span>32초 · 8명<br>VIP · 블라인드</span>
+        <b>4단계 · 뉴웨이브</b>
+        <span>34초 · 8명<br>아트하우스 60편</span>
       </button>
       <button type="button" class="diff-card" data-diff="s5" data-tier="cinephile" aria-pressed="false">
-        <b>5단계 · 시네필</b>
-        <span>30초 · 8명<br>거장 60편 · 단판</span>
+        <b>5단계 · 슬로우</b>
+        <span>30초 · 단판<br>모더니즘 60편</span>
       </button>
       <button type="button" class="diff-card" data-diff="s6" data-tier="cinephile" aria-pressed="false">
         <b>6단계 · 마스터</b>
-        <span>26초 · 10명<br>전 메타 숨김</span>
+        <span>26초 · 전 숨김<br>시네마테크 60편</span>
       </button>
     </div>
     <div class="diff-note" id="diffNote"></div>
@@ -435,7 +435,7 @@
   </div>
 </div>
 
-<script type="module" src="/watchroom/shop3d.js?v=168"></script>
+<script type="module" src="/watchroom/shop3d.js?v=170"></script>
 <script>
 (function () {
   var bar = document.querySelector(".topbar");

@@ -1844,7 +1844,16 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
   .mhome-bar-lbl{
     font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--m-mut,#7d7d88);
-    display:inline-flex;align-items:center;gap:6px;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;
+  }
+  @media (max-width:760px){
+    .mhome-bar{padding:2px 12px 12px}
+    .mhome-bar-lbl{display:none}
+    .mhome-bar-acts{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    .mhome-bar-acts > button{
+      width:100%;justify-content:center;height:35px;padding:0 8px;
+      font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
   }
   .mhome-shuffle{
     display:inline-flex;align-items:center;gap:6px;
@@ -2955,33 +2964,42 @@ window.addEventListener("message", function (e) {
       <h1>3D 블루레이 가게</h1>
       <p class="sub">매장 안을 직접 걸어 다니며 손님의 취향 요청에 맞는 블루레이를 진열대에서 꺼내 건네주는 3D 인터랙티브 게임입니다.</p>
     </div>
-    <span class="sh-badge"><span class="sh-dot"></span>180 TITLES · 60 × 3 DIFFICULTIES</span>
+    <span class="sh-badge"><span class="sh-dot"></span>360 TITLES · 60 × 6 STAGES</span>
   </div>
 
   <section class="hero">
     <div>
       <div class="hero-kicker">3D INTERACTIVE BLU-RAY BOUTIQUE</div>
       <h2>손님이 문을 열고 들어옵니다.<br>진열대에서 딱 맞는 블루레이를 꺼내주세요.</h2>
-      <p>보통·어려움·시네필 난이도마다 60편씩, 총 180편의 서로 다른 블루레이가 5개 구역 진열대에 채워집니다. 손님의 요청을 듣고 정확한 작품을 꺼내 건네주세요.</p>
+      <p>1단계 대중 명작부터 6단계 시네마테크 아카이브까지 매 단계 완전히 다른 60편(총 360편, 0편 중복)이 진열됩니다. 단계가 올라갈수록 장면·소품 블라인드 추리와 2편 세트 주문이 등장합니다.</p>
       <div class="spec-chips">
         <span class="spec-chip">PC · WASD &amp; 더블클릭 FPS 시점</span>
         <span class="spec-chip">모바일 · 조이스틱 &amp; 터치 회전</span>
         <span class="spec-chip">전체화면(F) 지원</span>
-        <span class="spec-chip">42종 취향 요청</span>
+        <span class="spec-chip">100종+ 장면 추리 · 2편 세트</span>
       </div>
     </div>
 
     <div class="launch-box">
-      <div class="lb-lbl">난이도 선택</div>
-      <div class="diff-grid" id="diffGrid" role="group" aria-label="난이도 선택">
-        <button type="button" class="dcard" data-diff="normal" aria-pressed="true">
-          <b>보통</b><span>75초 · 무료 힌트<br>보상 1.0×</span>
+      <div class="lb-lbl">단계 선택 (각 단계 전용 60편 · 총 360편)</div>
+      <div class="diff-grid" id="diffGrid" role="group" aria-label="단계 선택">
+        <button type="button" class="dcard" data-diff="s1" aria-pressed="true">
+          <b>1단계 · 대중</b><span>48초 · 5명<br>흥행작 60편</span>
         </button>
-        <button type="button" class="dcard" data-diff="hard" aria-pressed="false">
-          <b>어려움</b><span>48초 · 유료 힌트<br>2회 오답 퇴장</span>
+        <button type="button" class="dcard" data-diff="s2" aria-pressed="false">
+          <b>2단계 · 비평</b><span>42초 · 6명<br>장르·비평 60편</span>
         </button>
-        <button type="button" class="dcard" data-diff="cinephile" aria-pressed="false">
-          <b>시네필</b><span>34초 · 힌트 없음<br>1회 오답 퇴장</span>
+        <button type="button" class="dcard" data-diff="s3" aria-pressed="false">
+          <b>3단계 · 거장</b><span>38초 · 7명<br>시네필 입문 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s4" aria-pressed="false">
+          <b>4단계 · 뉴웨이브</b><span>34초 · 8명<br>아트하우스 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s5" aria-pressed="false">
+          <b>5단계 · 슬로우</b><span>30초 · 단판<br>모더니즘 60편</span>
+        </button>
+        <button type="button" class="dcard" data-diff="s6" aria-pressed="false">
+          <b>6단계 · 마스터</b><span>26초 · 전 숨김<br>시네마테크 60편</span>
         </button>
       </div>
       <div class="dnote" id="dnote">75초 여유 시간 · 무료 힌트 · 호버 시 감독/연도 표시 · 손님 6명</div>
@@ -3008,43 +3026,76 @@ window.addEventListener("message", function (e) {
 <script>
 (function(){
   var DIFF = {
-    normal: {
-      label:"보통", cnt:6,
-      note:"대중 명작·흥행작 60편 · 75초 여유 · 무료 힌트 · 호버 시 감독/연도 표시 · 손님 6명",
+    s1: {
+      label:"1단계 · 대중", cnt:5,
+      note:"대중 명작·블록버스터 60편 · 48초 · 기회 3회 · 유료 힌트 · 호버 메타 숨김 · 평점 ★3.0+ 클리어",
       aisles: [
-        ["SF · 블록버스터", "인터스텔라, 인셉션, 다크 나이트, 매트릭스, 아바타, 듄, 쥬라기 공원, 백 투 더 퓨처 등"],
+        ["SF · 블록버스터", "인터스텔라, 인셉션, 다크 나이트, 매트릭스, 아바타, 마션, 듄, 백 투 더 퓨처 등"],
         ["액션 · 판타지", "반지의 제왕, 해리 포터, 글래디에이터, 1917, 탑건: 매버릭, 매드맥스, 겟 아웃 등"],
-        ["한국 흥행 · 범죄", "기생충, 살인의 추억, 올드보이, 부산행, 극한직업, 베테랑, 서울의 봄, 파묘, 신세계 등"],
-        ["현대 명작 · 드라마", "쇼생크 탈출, 포레스트 검프, 타이타닉, 트루먼 쇼, 그린 북, 오펜하이머, 보헤미안 랩소디 등"],
-        ["로맨스 · 음악 · 애니", "라라랜드, 어바웃 타임, 비긴 어게인, 센과 치히로, 너의 이름은., 토이 스토리, 코코, 소울 등"]
+        ["한국 흥행 · 범죄", "기생충, 살인의 추억, 올드보이, 부산행, 극한직업, 베테랑, 서울의 봄, 파묘, 타짜 등"],
+        ["현대 명작 · 드라마", "쇼생크 탈출, 포레스트 검프, 타이타닉, 트루먼 쇼, 그린 북, 오펜하이머, 월터의 상상 등"],
+        ["로맨스 · 음악 · 애니", "라라랜드, 어바웃 타임, 센과 치히로, 너의 이름은., 토이 스토리, 인사이드 아웃, 코코, 소울 등"]
       ]
     },
-    hard: {
-      label:"어려움", cnt:8,
-      note:"비평 걸작·누아르·SF 60편(보통과 0편 중복) · 48초 · 유료 힌트 · 2회 오답 퇴장 · 1.4배",
+    s2: {
+      label:"2단계 · 비평", cnt:6,
+      note:"비평 걸작·누아르·SF 60편(전용) · 42초 · 기회 2회 · 2편 세트·VIP 등장 · 평점 ★3.2+ 클리어",
       aisles: [
-        ["SF · 디스토피아", "블레이드 러너(1982/2049), 컨택트, 2001 스페이스 오디세이, 에이리언, 칠드런 오브 멘, 엑스 마키나 등"],
-        ["서스펜스 · 호러", "싸이코, 샤이닝, 양들의 침묵, 미드소마, 유전, 엑소시스트, 괴물(1982), 블랙 스완, 나를 찾아줘 등"],
-        ["한국 누아르 · 범죄", "헤어질 결심, 아가씨, 곡성, 추격자, 마더, 대부 1·2, 좋은 친구들, 펄프 픽션, 세븐, 택시 드라이버 등"],
+        ["SF · 디스토피아", "블레이드 러너(1982/2049), 컨택트, 2001 스페이스 오디세이, 칠드런 오브 멘, 엑스 마키나 등"],
+        ["서스펜스 · 호러", "싸이코, 샤이닝, 양들의 침묵, 미드소마, 유전, 괴물(1982), 블랙 스완, 나이트크롤러 등"],
+        ["한국 누아르 · 범죄", "헤어질 결심, 아가씨, 곡성, 추격자, 대부 1·2, 펄프 픽션, 세븐, 택시 드라이버, 노인을 위한 나라는 없다 등"],
         ["거장 · 비평 걸작", "위플래쉬, 파이트 클럽, 조디악, 데어 윌 비 블러드, 버드맨, 그랜드 부다페스트 호텔, 시네마 천국 등"],
-        ["감성 · 재패니메이션", "비포 선라이즈, 이터널 선샤인, 그녀, 캐롤, 문라이트, 모노노케 히메, 아키라, 공각기동대, 퍼펙트 블루 등"]
+        ["감성 · 재패니메이션", "비포 선라이즈, 이터널 선샤인, 그녀, 캐롤, 문라이트, 아키라, 공각기동대, 퍼펙트 블루 등"]
       ]
     },
-    cinephile: {
-      label:"시네필", cnt:10,
-      note:"거장·고전·슬로우시네마 60편(완전 독립) · 34초 · 힌트 금지 · 1회 오답 퇴장 · 2.0배",
+    s3: {
+      label:"3단계 · 거장", cnt:7,
+      note:"시네필 입문·영화사 거장 60편(전용) · 38초 · 기회 2회 · 오답 -10초 · 평점 ★3.3+ 클리어",
       aisles: [
-        ["모더니즘 SF · 컬트", "스토커, 솔라리스, 시계태엽 오렌지, 브라질, 닥터 스트레인지러브, 메트로폴리스, 라 제테, 홀리 모터스 등"],
-        ["고전 서스펜스 · 린치", "현기증, 이창, 로즈메리의 아기, 시민 케인, 멀홀랜드 드라이브, 블루 벨벳, 서스페리아, 퍼니 게임, M 등"],
-        ["한국 작가 · 누아르", "버닝, 오아시스, 박하사탕, 시, 봄날은 간다, 8월의 크리스마스, 하녀(1960), 제3의 사나이, 한밤의 암살자 등"],
-        ["슬로우 시네마 · 유럽", "거울, 희생, 노스탤지아, 콜드 워, 이다, 페르소나, 제7의 봉인, 8과 1/2, 400번의 구타, 파리 텍사스 등"],
-        ["아시아 거장 · 아트", "화양연화, 중경삼림, 해피 투게더, 하나 그리고 둘, 동경 이야기, 7인의 사무라이, 어느 가족, 애프터썬 등"]
+        ["모더니즘 SF · 컬트", "스토커, 솔라리스, 시계태엽 오렌지, 브라질, 메트로폴리스, 라 제테, 홀리 모터스, 비디오드롬 등"],
+        ["고전 서스펜스 · 린치", "현기증, 이창, 로즈메리의 아기, 시민 케인, 멀홀랜드 드라이브, 서스페리아, 지금 보면 안 돼, M 등"],
+        ["한국 작가 · 누아르", "버닝, 오아시스, 박하사탕, 시, 봄날은 간다, 하녀(1960), 제3의 사나이, 한밤의 암살자 등"],
+        ["슬로우 시네마 · 유럽", "거울, 희생, 노스탤지아, 콜드 워, 페르소나, 제7의 봉인, 8과 1/2, 400번의 구타, 파리 텍사스 등"],
+        ["아시아 거장 · 아트", "화양연화, 중경삼림, 하나 그리고 둘, 고령가 소년 살인사건, 동경 이야기, 7인의 사무라이, 애프터썬 등"]
+      ]
+    },
+    s4: {
+      label:"4단계 · 뉴웨이브", cnt:8,
+      note:"누벨바그·국제영화제 60편(전용) · 34초 · 장르 숨김 · VIP·2편 세트 · 평점 ★3.4+ 클리어",
+      aisles: [
+        ["누벨바그 · 모던", "알파빌, 지난해 마리앙바드에서, 5시부터 7시까지의 클레오, 쉘부르의 우산, 플레이타임, 정사, 붉은 사막 등"],
+        ["서스펜스 · 필름 누아르", "필사의 추적, 공포의 보수, 디아볼릭, 사냥꾼의 밤, 이중 배상, 차이나타운, 컨버세이션, 큐어, 히든 등"],
+        ["한국 모더니즘", "휴일(1968), 오발탄, 바보들의 행진, 서편제, 돼지가 우물에 빠진 날, 강원도의 힘, 고양이를 부탁해, 벌새 등"],
+        ["유럽 거장전", "소매치기, 사형수 탈옥하다, 녹색 광선, 베로니카의 이중생활, 세 가지 색 블루·레드, 화니와 알렉산더 등"],
+        ["이란 · 아시아 거장", "클로즈업, 체리 향기, 비정성시, 밀레니엄 맘보, 애정만세, 우게츠 이야기, 할복, 만춘, 이키루 등"]
+      ]
+    },
+    s5: {
+      label:"5단계 · 슬로우", cnt:8,
+      note:"슬로우 시네마·모더니즘 심화 60편(전용) · 30초 · 힌트 금지 · 단판 승부 · 평점 ★3.6+ 클리어",
+      aisles: [
+        ["전위 · 아방가르드", "셀린느와 줄리 배 타러 가다, 히로시마 내 사랑, 테오레마, 천국과 지옥, 모래의 여자, 괴담, 도그빌 등"],
+        ["기괴 · 컬트 · 호러", "패션 위험한 열정, 바디 더블, 피핑 톰, 뱀파이어(1932), 이레이저헤드, 크래쉬(1996), 회로, 오디션 등"],
+        ["한국영화사 심화", "화녀, 이어도, 삼포가는 길, 귀로, 지옥화, 만다라, 달마가 동쪽으로 간 까닭은?, 인정사정 볼 것 없다 등"],
+        ["슬로우 시네마 거장", "사탄탱고, 베크마이스터 하모니즈, 토리노의 말, 안개 속의 풍경, 영원과 하루, 잔느 딜망, 오데트, 러시아 방주 등"],
+        ["동남아 · 중화 심화", "엉클 분미, 열대병, 징후와 세기, 타이페이 스토리, 공포분자, 안녕 용문객잔, 스틸 라이프, 지구 최후의 밤 등"]
+      ]
+    },
+    s6: {
+      label:"6단계 · 마스터", cnt:10,
+      note:"시네마테크 마스터 60편(전용) · 26초 · 힌트 금지 · 단판 · 감독/연도/장르 전부 숨김 · 평점 ★3.8+ 클리어",
+      aisles: [
+        ["무성 · 초기 혁명", "선라이즈, 카메라를 든 사나이, 셜록 주니어, 전함 포템킨, 탐욕, 안달루시아의 개, 라탈랑트, 품행제로 등"],
+        ["고전 작가 · 누아르", "수색자, 리오 브라보, 오명, 악의 손길, 캣 피플, 과거로부터, 로라, 고독한 영혼, 미지의 여인에게서 온 편지 등"],
+        ["동시대 전위 · 독립", "비탈리나 바렐라, 반다의 방, 타부(2012), 자마, 고요한 빛, 메모리아, 퍼스트 카우, 4개월 3주 그리고 2일 등"],
+        ["시네마테크 유럽", "게임의 규칙, 위대한 환상, 이탈리아 여행, 무방비 도시, 레오파드, 엄마와 창녀, 비밀의 아이, 불안은 영혼을 잠식한다 등"],
+        ["동유럽 · 딥컷", "석류의 빛깔, 마르케타 라자로바, 사라고사 매뉴스크립트, 붉은 시편, 컴 앤 씨, 안드레이 루블료프, 부운, 해상화, 에로스+학살 등"]
       ]
     }
   };
-  var cur = "normal";
+  var cur = "s1";
   function pick(k){
-    cur = DIFF[k] ? k : "normal";
+    cur = DIFF[k] ? k : "s1";
     Array.prototype.forEach.call(document.querySelectorAll(".dcard"), function(b){
       b.setAttribute("aria-pressed", String(b.getAttribute("data-diff") === cur));
     });
@@ -3069,7 +3120,7 @@ window.addEventListener("message", function (e) {
   });
   document.getElementById("btnDaily").addEventListener("click", function(){ launch("daily"); });
   document.getElementById("btnEndless").addEventListener("click", function(){ launch("endless"); });
-  pick("normal");
+  pick("s1");
 })();
 <\/script>
 </body>
@@ -26310,7 +26361,7 @@ function film(id) { return FILM_BY_ID[id]; }
           .then(function (r) { if (to) clearTimeout(to); return r; })
           .catch(function (err) { if (to) clearTimeout(to); throw err; });
       }
-      var job = fetchWithTo("/api/critics?" + baseQs.join("&") + "&fast=1", 3800)
+      var job = fetchWithTo("/api/critics?" + baseQs.join("&") + "&fast=1", 2400)
         .then(function (r) { if (!r.ok) throw new Error("server " + r.status); return r.json(); })
         .then(function (d) {
           if (!d || d.error) return fallbackOmdbClient();
@@ -26326,7 +26377,7 @@ function film(id) { return FILM_BY_ID[id]; }
           // 2단계: 서버 백그라운드 보강(RT · Meta · IMDb) 결과 수령 (최대 4.5초)
           var rtQs = baseQs.slice();
           if (fastObj.imdbId && !resolvedIid) rtQs.push("imdb_id=" + encodeURIComponent(fastObj.imdbId));
-          return fetchWithTo("/api/critics?" + rtQs.join("&") + "&rt_only=1", 4500)
+          return fetchWithTo("/api/critics?" + rtQs.join("&") + "&rt_only=1", 3000)
             .then(function (r2) { return r2.ok ? r2.json() : null; })
             .then(function (d2) {
               var isFull = !!(d2 && !d2.error && d2.complete !== false);
@@ -34337,154 +34388,168 @@ function film(id) { return FILM_BY_ID[id]; }
       var sh = ensureShell(tm, "talk-shell");
 
       if (talkState.view === "hub") {
-        var q = (talkState.hubFilter || "").trim().toLowerCase();
-        var roomByTid = {};
-        talkState.hubRooms.forEach(function (r) { roomByTid[r.tmdb_id] = r; });
+        function renderTalkHubResults() {
+          var resEl = document.getElementById("talkHubResults");
+          var cntEl = document.getElementById("talkHubLiveCnt");
+          if (cntEl) cntEl.textContent = talkState.onlineTotal > 0 ? (talkState.onlineTotal + "명 참여 중") : "LIVE";
+          if (!resEl) return;
 
-        var activeFiltered = talkState.hubRooms.filter(function (r) {
-          return !q || String(r.title || "").toLowerCase().indexOf(q) >= 0 || String(r.last_body || "").toLowerCase().indexOf(q) >= 0;
-        });
+          var q = (talkState.hubFilter || "").trim().toLowerCase();
+          var roomByTid = {};
+          talkState.hubRooms.forEach(function (r) { roomByTid[r.tmdb_id] = r; });
 
-        var issueList = getIssueMovieList().filter(function (m) {
-          return !q || String(m.title || "").toLowerCase().indexOf(q) >= 0;
-        });
+          var activeFiltered = talkState.hubRooms.filter(function (r) {
+            return !q || String(r.title || "").toLowerCase().indexOf(q) >= 0 || String(r.last_body || "").toLowerCase().indexOf(q) >= 0;
+          });
+          var issueList = getIssueMovieList().filter(function (m) {
+            return !q || String(m.title || "").toLowerCase().indexOf(q) >= 0;
+          });
 
-        var activeHtml = "";
-        if (activeFiltered.length) {
-          activeHtml =
-            '<div>' +
-              '<div class="talk-sec-hd"><h3>지금 대화가 오가는 톡방</h3><span>' + activeFiltered.length + '개 방</span></div>' +
-              '<div class="talk-active-list">' +
-                activeFiltered.slice(0, 12).map(function (r, idx) {
-                  var pUrl = talkPosterUrl(r.poster_path);
-                  return '<button type="button" class="talk-room-row" data-tactive="' + idx + '">' +
-                    (pUrl ? '<img class="talk-room-post" src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '<span class="talk-room-post"></span>') +
-                    '<div class="talk-room-info">' +
-                      '<div class="talk-room-top">' +
-                        '<b>' + mEsc(r.title || ("영화 #" + r.tmdb_id)) + '</b>' +
-                        (r.online > 0 ? '<span class="talk-live-pill"><span class="live-dot" style="width:5px;height:5px"></span>' + r.online + '명</span>' : '') +
-                      '</div>' +
-                      (r.last_body
-                        ? '<div class="talk-room-prev">' + mEsc((r.last_nick ? r.last_nick + ": " : "") + r.last_body) + '</div>'
-                        : '<div class="talk-room-prev">지금 입장해 첫 대화를 시작해 보세요</div>') +
-                      '<div class="talk-room-sub">메시지 ' + (r.msg_count || 0) + '개' + (r.last_at ? ' · ' + talkRelTime(r.last_at) : '') + '</div>' +
-                    '</div>' +
-                  '</button>';
-                }).join("") +
-              '</div>' +
-            '</div>';
-        }
-
-        var searchHitsHtml = "";
-        if (talkState.hubSearching) {
-          searchHitsHtml = '<p class="md-ov" style="color:#8e8e9c;font-size:12.5px">TMDB에서 영화를 찾는 중…</p>';
-        } else if (Array.isArray(talkState.hubSearchHits) && talkState.hubSearchHits.length) {
-          searchHitsHtml =
-            '<div>' +
-              '<div class="talk-sec-hd"><h3>검색된 영화 톡방 바로 열기</h3><span>' + talkState.hubSearchHits.length + '편</span></div>' +
-              '<div class="talk-issue-grid">' +
-                talkState.hubSearchHits.slice(0, 9).map(function (m, idx) {
-                  var pUrl = talkPosterUrl(m.poster_path);
-                  var meta = roomByTid[m.id];
-                  return '<button type="button" class="talk-issue-card" data-tsearch="' + idx + '">' +
-                    (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '<img src="" alt="" style="visibility:hidden">') +
-                    '<div class="talk-issue-meta">' +
-                      '<b>' + mEsc(m.title || m.original_title || "") + '</b>' +
-                      '<span>' + (meta && meta.msg_count ? ("톡 " + meta.msg_count + "개") : (String(m.release_date || "").slice(0, 4) || "톡방 열기")) + '</span>' +
-                    '</div>' +
-                  '</button>';
-                }).join("") +
-              '</div>' +
-            '</div>';
-        }
-
-        var issueHtml =
-          '<div>' +
-            '<div class="talk-sec-hd"><h3>최근 이슈 · 극장 화제작</h3><span>눌러서 실시간 톡 입장</span></div>' +
-            (issueList.length
-              ? '<div class="talk-issue-grid">' +
-                  issueList.map(function (m, idx) {
-                    var pUrl = talkPosterUrl(m.poster_path);
-                    var meta = roomByTid[m.tmdbId];
-                    var subTxt = meta && meta.online > 0
-                      ? ("실시간 " + meta.online + "명 · 톡 " + (meta.msg_count || 0))
-                      : (meta && meta.msg_count > 0 ? ("톡 " + meta.msg_count + "개") : (m.year ? m.year + "년 · 톡 열기" : "톡 열기"));
-                    return '<button type="button" class="talk-issue-card" data-tissue="' + idx + '">' +
-                      (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '') +
-                      '<div class="talk-issue-meta">' +
-                        '<b>' + mEsc(m.title) + '</b>' +
-                        '<span>' + mEsc(subTxt) + '</span>' +
+          var activeHtml = "";
+          if (activeFiltered.length) {
+            activeHtml =
+              '<div>' +
+                '<div class="talk-sec-hd"><h3>지금 대화가 오가는 톡방</h3><span>' + activeFiltered.length + '개 방</span></div>' +
+                '<div class="talk-active-list">' +
+                  activeFiltered.slice(0, 12).map(function (r, idx) {
+                    var pUrl = talkPosterUrl(r.poster_path);
+                    return '<button type="button" class="talk-room-row" data-tactive="' + idx + '">' +
+                      (pUrl ? '<img class="talk-room-post" src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '<span class="talk-room-post"></span>') +
+                      '<div class="talk-room-info">' +
+                        '<div class="talk-room-top">' +
+                          '<b>' + mEsc(r.title || ("영화 #" + r.tmdb_id)) + '</b>' +
+                          (r.online > 0 ? '<span class="talk-live-pill"><span class="live-dot" style="width:5px;height:5px"></span>' + r.online + '명</span>' : '') +
+                        '</div>' +
+                        (r.last_body
+                          ? '<div class="talk-room-prev">' + mEsc((r.last_nick ? r.last_nick + ": " : "") + r.last_body) + '</div>'
+                          : '<div class="talk-room-prev">지금 입장해 첫 대화를 시작해 보세요</div>') +
+                        '<div class="talk-room-sub">메시지 ' + (r.msg_count || 0) + '개' + (r.last_at ? ' · ' + talkRelTime(r.last_at) : '') + '</div>' +
                       '</div>' +
                     '</button>';
                   }).join("") +
-                '</div>'
-              : '<p class="md-ov" style="color:#8e8e9c;font-size:13px">일치하는 화제작이 없습니다. 위 검색창에서 찾기 버튼을 눌러 원하는 영화 톡방을 바로 열어 보세요.</p>') +
-          '</div>';
+                '</div>' +
+              '</div>';
+          }
+
+          var searchHitsHtml = "";
+          if (talkState.hubSearching) {
+            searchHitsHtml = '<p class="md-ov" style="color:#8e8e9c;font-size:12.5px">TMDB에서 영화를 찾는 중…</p>';
+          } else if (Array.isArray(talkState.hubSearchHits) && talkState.hubSearchHits.length) {
+            searchHitsHtml =
+              '<div>' +
+                '<div class="talk-sec-hd"><h3>검색된 영화 톡방 바로 열기</h3><span>' + talkState.hubSearchHits.length + '편</span></div>' +
+                '<div class="talk-issue-grid">' +
+                  talkState.hubSearchHits.slice(0, 9).map(function (m, idx) {
+                    var pUrl = talkPosterUrl(m.poster_path);
+                    var meta = roomByTid[m.id];
+                    return '<button type="button" class="talk-issue-card" data-tsearch="' + idx + '">' +
+                      (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '<img src="" alt="" style="visibility:hidden">') +
+                      '<div class="talk-issue-meta">' +
+                        '<b>' + mEsc(m.title || m.original_title || "") + '</b>' +
+                        '<span>' + (meta && meta.msg_count ? ("톡 " + meta.msg_count + "개") : (String(m.release_date || "").slice(0, 4) || "톡방 열기")) + '</span>' +
+                      '</div>' +
+                    '</button>';
+                  }).join("") +
+                '</div>' +
+              '</div>';
+          } else if (Array.isArray(talkState.hubSearchHits) && !talkState.hubSearchHits.length) {
+            searchHitsHtml = '<p class="md-ov" style="color:#8e8e9c;font-size:12.5px">일치하는 영화를 찾지 못했습니다. 다른 제목으로 검색해 보세요.</p>';
+          }
+
+          var issueHtml =
+            '<div>' +
+              '<div class="talk-sec-hd"><h3>최근 이슈 · 극장 화제작</h3><span>눌러서 실시간 톡 입장</span></div>' +
+              (issueList.length
+                ? '<div class="talk-issue-grid">' +
+                    issueList.map(function (m, idx) {
+                      var pUrl = talkPosterUrl(m.poster_path);
+                      var meta = roomByTid[m.tmdbId];
+                      var subTxt = meta && meta.online > 0
+                        ? ("실시간 " + meta.online + "명 · 톡 " + (meta.msg_count || 0))
+                        : (meta && meta.msg_count > 0 ? ("톡 " + meta.msg_count + "개") : (m.year ? m.year + "년 · 톡 열기" : "톡 열기"));
+                      return '<button type="button" class="talk-issue-card" data-tissue="' + idx + '">' +
+                        (pUrl ? '<img src="' + mEsc(pUrl) + '" alt="" loading="lazy">' : '') +
+                        '<div class="talk-issue-meta">' +
+                          '<b>' + mEsc(m.title) + '</b>' +
+                          '<span>' + mEsc(subTxt) + '</span>' +
+                        '</div>' +
+                      '</button>';
+                    }).join("") +
+                  '</div>'
+                : '<p class="md-ov" style="color:#8e8e9c;font-size:13px">일치하는 화제작이 없습니다. 위 검색창에서 찾기 버튼을 눌러 원하는 영화 톡방을 바로 열어 보세요.</p>') +
+            '</div>';
+
+          resEl.innerHTML = searchHitsHtml + activeHtml + issueHtml;
+
+          Array.prototype.forEach.call(resEl.querySelectorAll("[data-tactive]"), function (b) {
+            b.onclick = function () {
+              var r = activeFiltered[parseInt(b.getAttribute("data-tactive"), 10)];
+              if (r) openTalkRoom({ tmdbId: r.tmdb_id, title: r.title, poster_path: r.poster_path, year: "" });
+            };
+          });
+          Array.prototype.forEach.call(resEl.querySelectorAll("[data-tissue]"), function (b) {
+            b.onclick = function () {
+              var m = issueList[parseInt(b.getAttribute("data-tissue"), 10)];
+              if (m) openTalkRoom(m);
+            };
+          });
+          Array.prototype.forEach.call(resEl.querySelectorAll("[data-tsearch]"), function (b) {
+            b.onclick = function () {
+              var h = (talkState.hubSearchHits || [])[parseInt(b.getAttribute("data-tsearch"), 10)];
+              if (h) openTalkRoom({ tmdbId: h.id, title: h.title || h.original_title || "", poster_path: h.poster_path || "", year: String(h.release_date || "").slice(0, 4) });
+            };
+          });
+        }
+
+        if (document.getElementById("talkHubIn") && document.getElementById("talkHubResults")) {
+          renderTalkHubResults();
+          return;
+        }
 
         sh.innerHTML =
           '<div class="mover-hd">' +
             '<button type="button" class="mover-back" id="talkHubBack" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>' +
             '<h2>이슈 영화 실시간 톡</h2>' +
-            '<span class="mover-cnt">' + (talkState.onlineTotal > 0 ? (talkState.onlineTotal + '명 참여 중') : 'LIVE') + '</span>' +
+            '<span class="mover-cnt" id="talkHubLiveCnt">' + (talkState.onlineTotal > 0 ? (talkState.onlineTotal + '명 참여 중') : 'LIVE') + '</span>' +
           '</div>' +
           '<div class="talk-hub-body">' +
             '<form class="mood-row" id="talkHubForm">' +
               '<input type="text" class="mood-in" id="talkHubIn" maxlength="80" autocomplete="off" value="' + mEsc(talkState.hubFilter) + '" placeholder="얘기하고 싶은 영화 제목 검색 (화제작 · 원하는 영화 바로 열기)">' +
               '<button type="submit" class="mood-go">찾기</button>' +
             '</form>' +
-            searchHitsHtml +
-            activeHtml +
-            issueHtml +
+            '<div id="talkHubResults" style="display:flex;flex-direction:column;gap:18px"></div>' +
           '</div>';
 
         var bk = document.getElementById("talkHubBack");
         if (bk) bk.onclick = closeTalkModal;
 
         var tin = document.getElementById("talkHubIn");
-        if (tin) tin.oninput = function () {
+        if (tin) tin.addEventListener("input", function () {
           talkState.hubFilter = tin.value;
           if (!tin.value.trim()) talkState.hubSearchHits = null;
-          renderTalkModal();
-          var el = document.getElementById("talkHubIn");
-          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
-        };
+          renderTalkHubResults();
+        });
 
         var tf = document.getElementById("talkHubForm");
         if (tf) tf.onsubmit = function (ev) {
           ev.preventDefault();
-          var v = (talkState.hubFilter || "").trim();
+          var v = (tin ? tin.value : talkState.hubFilter || "").trim();
+          talkState.hubFilter = v;
           if (v.length < 1 || typeof APP.searchMovies !== "function") return;
           talkState.hubSearching = true;
-          renderTalkModal();
+          renderTalkHubResults();
           APP.searchMovies(v).then(function (hits) {
             talkState.hubSearching = false;
             talkState.hubSearchHits = (hits || []).filter(function (h) { return h && h.id; });
-            renderTalkModal();
+            renderTalkHubResults();
           }).catch(function () {
             talkState.hubSearching = false;
             talkState.hubSearchHits = [];
-            renderTalkModal();
+            renderTalkHubResults();
           });
         };
 
-        Array.prototype.forEach.call(sh.querySelectorAll("[data-tactive]"), function (b) {
-          b.onclick = function () {
-            var r = activeFiltered[parseInt(b.getAttribute("data-tactive"), 10)];
-            if (r) openTalkRoom({ tmdbId: r.tmdb_id, title: r.title, poster_path: r.poster_path, year: "" });
-          };
-        });
-        Array.prototype.forEach.call(sh.querySelectorAll("[data-tissue]"), function (b) {
-          b.onclick = function () {
-            var m = issueList[parseInt(b.getAttribute("data-tissue"), 10)];
-            if (m) openTalkRoom(m);
-          };
-        });
-        Array.prototype.forEach.call(sh.querySelectorAll("[data-tsearch]"), function (b) {
-          b.onclick = function () {
-            var h = (talkState.hubSearchHits || [])[parseInt(b.getAttribute("data-tsearch"), 10)];
-            if (h) openTalkRoom({ tmdbId: h.id, title: h.title || h.original_title || "", poster_path: h.poster_path || "", year: String(h.release_date || "").slice(0, 4) });
-          };
-        });
+        renderTalkHubResults();
         return;
       }
 
