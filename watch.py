@@ -44,7 +44,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "opera", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "again2016", "wallgirl", "ivory")
+THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "again2016", "wallgirl", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -480,10 +480,9 @@ def _trigger_screening_start(room, now=None):
 
     # 2) 라운지 대기 인원 및 서 있는 관객을 상영관 명당 좌석부터 자동 착석
     is_vip = (room.theme == "chanel")
-    is_op = (room.theme == "opera")
-    cap = 30 if is_vip else (36 if is_op else THEATER_SEAT_COUNT)
-    cols = 6 if is_vip else (12 if is_op else SEAT_COLS)
-    mid_r = 2 if is_vip else (1 if is_op else 7)
+    cap = 30 if is_vip else THEATER_SEAT_COUNT
+    cols = 6 if is_vip else SEAT_COLS
+    mid_r = 2 if is_vip else 7
     taken = {m.seat for m in room.members.values() if 0 <= m.seat < cap}
     free = [s for s in range(cap) if s not in taken]
     free.sort(key=lambda s: (abs((s // cols) - mid_r), abs((s % cols) - (cols - 1) / 2.0)))
@@ -3948,10 +3947,9 @@ def _a_seatall(room, m, b):
         return bad
     taken = set(room.seat_map())
     is_vip = (room.theme == "chanel")
-    is_op = (room.theme == "opera")
-    cap = 30 if is_vip else (36 if is_op else THEATER_SEAT_COUNT)
-    cols = 6 if is_vip else (12 if is_op else SEAT_COLS)
-    mid_r = 2 if is_vip else (1 if is_op else 7)
+    cap = 30 if is_vip else THEATER_SEAT_COUNT
+    cols = 6 if is_vip else SEAT_COLS
+    mid_r = 2 if is_vip else 7
     free = [s for s in range(cap) if s not in taken]
     # 명당 구역(중앙 열·중앙 좌석)부터 먼저 채우도록 정렬
     free.sort(key=lambda s: (abs((s // cols) - mid_r), abs((s % cols) - (cols - 1) / 2.0)))
