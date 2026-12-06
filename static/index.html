@@ -2721,6 +2721,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     -webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);
     border-top-color:var(--lg-border);
   }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-welcome,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-box,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpromo,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-bar-acts > button,
@@ -2781,6 +2782,170 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .th-sw{
     box-shadow:inset 0 1px 1px rgba(255,255,255,.42), 0 4px 12px rgba(0,0,0,.20);
   }
+
+
+  /* ── 첫 방문자 전용 슬림 웰컴 카드 (기록 0편·미닫기 시에만 노출) ── */
+  .mhome-welcome{
+    position:relative;margin:0 16px 16px;padding:18px 18px 16px;border-radius:16px;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.11);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  html[data-mode="light"] .mhome-welcome{background:#F7F7FA;border-color:#E2E2EA}
+  .mw-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .mw-kicker{
+    display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;
+    color:var(--m-rose,#FF4D7D);margin-bottom:5px;
+  }
+  .mw-title{
+    margin:0;font-size:17px;font-weight:800;letter-spacing:-.025em;line-height:1.35;
+    color:var(--h-ink,var(--m-ink,#F5F5F7));word-break:keep-all;
+  }
+  .mw-sub{
+    margin:5px 0 0;font-size:12.5px;line-height:1.55;
+    color:var(--h-sub,var(--m-sub,#9B9BA6));word-break:keep-all;
+  }
+  .mw-close{
+    flex:none;width:28px;height:28px;border-radius:999px;border:0;
+    background:rgba(255,255,255,.07);color:var(--h-sub,var(--m-sub,#9B9BA6));
+    font-size:14px;cursor:pointer;display:grid;place-items:center;padding:0;
+  }
+  .mw-close:hover{background:rgba(255,255,255,.14);color:var(--h-ink,var(--m-ink,#fff))}
+  html[data-mode="light"] .mw-close{background:rgba(0,0,0,.06)}
+  html[data-mode="light"] .mw-close:hover{background:rgba(0,0,0,.12)}
+  .mw-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .mw-btn{
+    height:36px;padding:0 14px;border-radius:999px;font-family:var(--sans);
+    font-size:12.5px;font-weight:700;letter-spacing:-.015em;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+    color:var(--h-ink,var(--m-ink,#F5F5F7));white-space:nowrap;
+    transition:background .15s,border-color .15s,transform .14s;
+  }
+  .mw-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26)}
+  html[data-mode="light"] .mw-btn{border-color:#DCDCE4;background:#FFFFFF;color:#141416}
+  html[data-mode="light"] .mw-btn:hover{background:#EFEFF4}
+  .mw-btn.pri{
+    background:var(--h-ink,var(--m-ink,#F5F5F7));border-color:transparent;
+    color:var(--page,#000000);
+  }
+  .mw-btn.pri:hover{opacity:.9}
+  @media (min-width:761px){
+    .mhome-welcome{margin:0 0 22px;padding:20px 22px 18px}
+    .mw-title{font-size:19px}
+  }
+
+  /* ── 10초 취향 퀵 스타트 모달 (#onboardModal) ── */
+  .onb-wrap{
+    position:fixed;inset:0;z-index:1260;background:rgba(0,0,0,.72);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    display:flex;align-items:center;justify-content:center;padding:16px;
+  }
+  .onb-wrap[hidden]{display:none !important}
+  .onb-box{
+    width:100%;max-width:680px;max-height:min(88dvh,780px);
+    display:flex;flex-direction:column;border-radius:20px;overflow:hidden;
+    background:#131317;color:#F5F5F7;border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 28px 72px rgba(0,0,0,.68);
+  }
+  html[data-mode="light"] .onb-box{
+    background:#FFFFFF;color:#141416;border-color:#E0E0E8;
+    box-shadow:0 24px 60px rgba(0,0,0,.20);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .onb-box{
+    background:var(--lg-modal);color:var(--m-ink);border-color:var(--lg-border);
+    -webkit-backdrop-filter:blur(30px) saturate(195%);backdrop-filter:blur(30px) saturate(195%);
+    box-shadow:var(--lg-shadow),inset 0 1px 0 var(--lg-spec);
+  }
+  .onb-hd{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+    padding:18px 20px 14px;border-bottom:1px solid rgba(255,255,255,.09);flex:none;
+  }
+  html[data-mode="light"] .onb-hd{border-bottom-color:#EBEBF0}
+  .onb-hd h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.025em}
+  .onb-hd p{margin:4px 0 0;font-size:12.5px;opacity:.68;line-height:1.45}
+  .onb-x{
+    flex:none;width:32px;height:32px;border-radius:999px;border:0;
+    background:rgba(255,255,255,.08);color:inherit;font-size:15px;cursor:pointer;
+    display:grid;place-items:center;
+  }
+  html[data-mode="light"] .onb-x{background:#F0F0F5}
+  .onb-body{padding:14px 20px 18px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+  .onb-imp-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    padding:11px 14px;border-radius:12px;margin-bottom:14px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);
+  }
+  html[data-mode="light"] .onb-imp-bar{background:#F5F5F9;border-color:#E4E4EC}
+  .onb-imp-bar span{font-size:12.5px;opacity:.85}
+  .onb-imp-btn{
+    height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.08);color:inherit;font-family:var(--sans);
+    font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  html[data-mode="light"] .onb-imp-btn{border-color:#D4D4DE;background:#FFFFFF}
+  .onb-prog-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .onb-prog-txt{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+  .onb-prog-bar{flex:1;height:5px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+  html[data-mode="light"] .onb-prog-bar{background:#E8E8EE}
+  .onb-prog-bar i{display:block;height:100%;width:0%;border-radius:999px;background:var(--m-rose,#FF4D7D);transition:width .22s ease}
+  .onb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px}
+  @media (max-width:600px){
+    .onb-wrap{padding:10px;align-items:flex-end}
+    .onb-box{max-height:90dvh;border-radius:20px 20px 14px 14px}
+    .onb-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+    .onb-hd{padding:15px 16px 12px}
+    .onb-body{padding:12px 16px 14px}
+  }
+  .onb-card{
+    display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:11px;
+    border:1px solid transparent;background:rgba(255,255,255,.03);
+    transition:border-color .16s,background .16s;
+  }
+  html[data-mode="light"] .onb-card{background:#F7F7FA}
+  .onb-card.rated{
+    border-color:var(--m-rose,#FF4D7D);background:rgba(255,77,125,.09);
+  }
+  .onb-post{
+    position:relative;width:100%;aspect-ratio:2/3;border-radius:7px;overflow:hidden;
+    background:#1B1B20;border:1px solid rgba(255,255,255,.08);
+  }
+  .onb-post img{width:100%;height:100%;object-fit:cover;display:block}
+  .onb-post .onb-sc{
+    position:absolute;right:5px;top:5px;padding:2px 6px;border-radius:999px;
+    background:rgba(0,0,0,.78);color:#FFD449;font-size:10.5px;font-weight:800;
+    font-variant-numeric:tabular-nums;
+  }
+  .onb-ti{
+    font-size:11.5px;font-weight:700;line-height:1.25;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;text-align:center;
+  }
+  .onb-stars{display:flex;align-items:center;justify-content:center;gap:1px}
+  .onb-st{
+    width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer;
+    color:rgba(255,255,255,.24);font-size:15px;line-height:1;
+    display:grid;place-items:center;transition:transform .12s,color .12s;
+  }
+  html[data-mode="light"] .onb-st{color:rgba(0,0,0,.18)}
+  .onb-st.on{color:#F5C518}
+  .onb-st:hover{transform:scale(1.18)}
+  .onb-ft{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 20px calc(14px + env(safe-area-inset-bottom));
+    border-top:1px solid rgba(255,255,255,.09);flex:none;
+  }
+  html[data-mode="light"] .onb-ft{border-top-color:#EBEBF0}
+  .onb-skip{
+    height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    background:none;color:inherit;opacity:.75;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;
+  }
+  html[data-mode="light"] .onb-skip{border-color:#DCDCE4}
+  .onb-go{
+    flex:1;max-width:340px;height:40px;padding:0 18px;border-radius:999px;border:0;
+    background:#F5F5F7;color:#111114;font-family:var(--sans);font-size:13.5px;font-weight:800;
+    cursor:pointer;transition:opacity .15s,transform .14s;
+  }
+  html[data-mode="light"] .onb-go{background:#141416;color:#FFFFFF}
+  .onb-go:disabled{opacity:.42;cursor:default}
+  .onb-status{font-size:12px;text-align:center;margin-top:8px;min-height:16px;opacity:.8}
 
   /* ── 한국 실시간 날씨 맞춤 추천 헤더 배지 & 도시 전환 ── */
   .wx-meta-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -3101,6 +3266,35 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       <span class="vtxt">KO</span>
     </aside>
   </div>
+
+
+<div class="onb-wrap" id="onboardModal" hidden role="dialog" aria-modal="true" aria-label="10초 취향 시작">
+  <div class="onb-box">
+    <div class="onb-hd">
+      <div>
+        <h3>10초 만에 내 취향 · 3D 진열장 시작하기</h3>
+        <p>본 영화 3편만 별점을 매기면 예상 별점과 나만의 3D 서재가 바로 열립니다.</p>
+      </div>
+      <button type="button" class="onb-x" id="onbClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="onb-body">
+      <div class="onb-imp-bar">
+        <span>이미 <b>왓챠피디아 · 레터박스</b> 기록이 있으신가요?</span>
+        <button type="button" class="onb-imp-btn" id="onbGoImport">CSV 한 번에 가져오기 →</button>
+      </div>
+      <div class="onb-prog-row">
+        <span class="onb-prog-txt" id="onbProgTxt">0 / 3편 선택됨</span>
+        <span class="onb-prog-bar"><i id="onbProgBar"></i></span>
+      </div>
+      <div class="onb-grid" id="onbGrid"></div>
+      <div class="onb-status" id="onbStatus"></div>
+    </div>
+    <div class="onb-ft">
+      <button type="button" class="onb-skip" id="onbSkip">나중에 하기</button>
+      <button type="button" class="onb-go" id="onbSubmit" disabled>1편 이상 별점을 눌러 주세요</button>
+    </div>
+  </div>
+</div>
 
 <div class="nickwrap" id="nickwrap" hidden>
   <div class="nickbox">
@@ -6681,6 +6875,35 @@ window.addEventListener("message", function (e) {
     .spine { width: 23px; }
   }
 
+  .demo-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    margin:0 0 12px;padding:11px 14px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+    font-size:12.5px;color:var(--ink,#F2F2F4);
+  }
+  html[data-mode="light"] .demo-bar{background:#F4F4F8;border-color:#DCDCE6;color:#141416}
+  .demo-bar[hidden]{display:none !important}
+  .demo-bar-txt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.45}
+  .demo-tag{
+    font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;
+    background:rgba(255,77,125,.16);color:#FF6B93;letter-spacing:.02em;
+  }
+  html[data-mode="light"] .demo-tag{background:rgba(224,49,101,.12);color:#D6285C}
+  .demo-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .demo-btn{
+    height:31px;padding:0 12px;border-radius:999px;font-family:var(--sans);
+    font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+    border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:inherit;
+  }
+  .demo-btn.pri{background:#F5F5F7;border-color:#F5F5F7;color:#111114}
+  html[data-mode="light"] .demo-btn{border-color:#D4D4DE;background:#FFFFFF}
+  html[data-mode="light"] .demo-btn.pri{background:#141416;border-color:#141416;color:#FFFFFF}
+  .demo-sleeve-cta{
+    margin-top:12px;padding:12px;border-radius:10px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+    display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--ink-soft,#A8A8B0);
+  }
+  html[data-mode="light"] .demo-sleeve-cta{background:#F5F5F9;border-color:#E0E0E8;color:#555}
 </style>
 
 <script>
@@ -7597,6 +7820,16 @@ window.addEventListener("message", function (e) {
     <span class="count"><b id="n">0</b>편 진열 중</span>
   </div>
 
+  <div class="demo-bar" id="shelfDemoBar" hidden>
+    <div class="demo-bar-txt">
+      <span class="demo-tag">샘플 체험</span>
+      <span>케이스를 눌러 3D로 꺼내 보고, 상단에서 <b>클리어 · 블루레이 · DVD</b>를 바꿔 보세요.</span>
+    </div>
+    <div class="demo-acts">
+      <button type="button" class="demo-btn pri" id="demoStartBtn">10초 만에 내 서재 만들기</button>
+      <button type="button" class="demo-btn" id="demoImpBtn">기록 가져오기</button>
+    </div>
+  </div>
   <div class="stage">
     <div>
     <div class="cabinet is-3d">
@@ -7898,12 +8131,43 @@ window.addEventListener("message", function (e) {
   var hint    = document.getElementById("hint");
   var live    = document.getElementById("live");
   var mode    = "added";
+  var DEMO_FILMS = [
+    { id: "demo_496243", tmdbId: 496243, rank: 1,  ko: "기생충",             en: "Parasite",                     year: 2019, dir: "봉준호",       runtime: 132, imdb: 8.5, genre: "드라마 · 스릴러",     bg: "#161d17", poster: "/api/watch/poster/496243?lang=ko&sz=w500" },
+    { id: "demo_705996", tmdbId: 705996, rank: 2,  ko: "헤어질 결심",         en: "Decision to Leave",            year: 2022, dir: "박찬욱",       runtime: 138, imdb: 7.8, genre: "미스터리 · 로맨스",   bg: "#111b22", poster: "/api/watch/poster/705996?lang=ko&sz=w500" },
+    { id: "demo_843",    tmdbId: 843,    rank: 3,  ko: "화양연화",           en: "In the Mood for Love",         year: 2000, dir: "왕가위",       runtime: 98,  imdb: 8.1, genre: "로맨스 · 드라마",     bg: "#261214", poster: "/api/watch/poster/843?lang=ko&sz=w500" },
+    { id: "demo_531428", tmdbId: 531428, rank: 4,  ko: "타오르는 여인의 초상", en: "Portrait of a Lady on Fire",   year: 2019, dir: "셀린 시아마",   runtime: 122, imdb: 8.1, genre: "드라마 · 로맨스",     bg: "#1e1615", poster: "/api/watch/poster/531428?lang=ko&sz=w500" },
+    { id: "demo_157336", tmdbId: 157336, rank: 5,  ko: "인터스텔라",         en: "Interstellar",                 year: 2014, dir: "크리스토퍼 놀란", runtime: 169, imdb: 8.7, genre: "SF · 드라마",       bg: "#0e1520", poster: "/api/watch/poster/157336?lang=ko&sz=w500" },
+    { id: "demo_313369", tmdbId: 313369, rank: 6,  ko: "라라랜드",           en: "La La Land",                   year: 2016, dir: "데이미언 셔젤", runtime: 128, imdb: 8.0, genre: "뮤지컬 · 로맨스",     bg: "#181529", poster: "/api/watch/poster/313369?lang=ko&sz=w500" },
+    { id: "demo_670",    tmdbId: 670,    rank: 7,  ko: "올드보이",           en: "Oldboy",                       year: 2003, dir: "박찬욱",       runtime: 120, imdb: 8.3, genre: "스릴러 · 미스터리",   bg: "#1b1412", poster: "/api/watch/poster/670?lang=ko&sz=w500" },
+    { id: "demo_758866", tmdbId: 758866, rank: 8,  ko: "드라이브 마이 카",   en: "Drive My Car",                 year: 2021, dir: "하마구치 류스케", runtime: 179, imdb: 7.5, genre: "드라마",           bg: "#211214", poster: "/api/watch/poster/758866?lang=ko&sz=w500" },
+    { id: "demo_155",    tmdbId: 155,    rank: 9,  ko: "다크 나이트",        en: "The Dark Knight",              year: 2008, dir: "크리스토퍼 놀란", runtime: 152, imdb: 9.0, genre: "액션 · 범죄",       bg: "#0f141c", poster: "/api/watch/poster/155?lang=ko&sz=w500" },
+    { id: "demo_129",    tmdbId: 129,    rank: 10, ko: "센과 치히로의 행방불명", en: "Spirited Away",             year: 2001, dir: "미야자키 하야오", runtime: 125, imdb: 8.6, genre: "애니메이션 · 판타지", bg: "#1c1518", poster: "/api/watch/poster/129?lang=ko&sz=w500" },
+    { id: "demo_120467", tmdbId: 120467, rank: 11, ko: "그랜드 부다페스트 호텔", en: "The Grand Budapest Hotel",  year: 2014, dir: "웨스 앤더슨",   runtime: 99,  imdb: 8.1, genre: "코미디 · 드라마",     bg: "#26171d", poster: "/api/watch/poster/120467?lang=ko&sz=w500" },
+    { id: "demo_38",     tmdbId: 38,     rank: 12, ko: "이터널 선샤인",       en: "Eternal Sunshine of the Spotless Mind", year: 2004, dir: "미셸 공드리", runtime: 108, imdb: 8.3, genre: "로맨스 · SF", bg: "#131c24", poster: "/api/watch/poster/38?lang=ko&sz=w500" }
+  ];
+  function isDemo() { return !FILMS || FILMS.length === 0; }
+  function activeFilms() { return isDemo() ? DEMO_FILMS : FILMS; }
+  function syncDemoUi() {
+    var dm = isDemo();
+    var bar = document.getElementById("shelfDemoBar");
+    if (bar) bar.hidden = !dm;
+    var rst = document.getElementById("reset");
+    if (rst) rst.hidden = dm;
+    var clr = document.getElementById("clearAll");
+    if (clr && dm) clr.hidden = true;
+    if (!dm && selected && String(selected).indexOf("demo_") === 0) selected = null;
+  }
   var myScore = {};                                  // 부모 창 별점의 로컬 사본
   function pull(){
     myScore = {};
-    FILMS.forEach(function (f) { var v = APP.score(f.id); if (v) myScore[f.id] = v; });
+    activeFilms().forEach(function (f) {
+      if (isDemo()) { myScore[f.id] = 4.5; return; }
+      var v = APP.score(f.id);
+      if (v) myScore[f.id] = v;
+    });
+    syncDemoUi();
   }
-  var order   = FILMS.map(function (f) { return f.id; });   // 내 배치 순서
+  var order   = activeFilms().map(function (f) { return f.id; });   // 내 배치 순서
   var selected = null;
   var dragId  = null;
 
@@ -7961,8 +8225,9 @@ window.addEventListener("message", function (e) {
     return APP.score(f.id) > 0 || (r && (r.status === "봤어요" || r.comment));
   }
   function sorted() {
-    var list = FILMS.slice();
-    if (filt === "seen") list = list.filter(seen);
+    var src = activeFilms();
+    var list = src.slice();
+    if (filt === "seen" && !isDemo()) list = list.filter(seen);
     if (mode === "custom") {
       list.sort(function (a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
     } else if (mode === "added") {
@@ -8206,7 +8471,7 @@ window.addEventListener("message", function (e) {
       shelf3d = window.Shelf3D.mount(s3dHost, {
       getScore: function (id) { return myScore[id] || 0; },
       onPick: function (id) {
-        if (window.pickMode === "remove") {
+        if (window.pickMode === "remove" && !isDemo()) {
           var fm = byId(id);
           order = order.filter(function (x) { return x !== id; });
           APP.removeFilm(id);
@@ -8359,7 +8624,7 @@ window.addEventListener("message", function (e) {
   }
 
   function byId(id) {
-    return FILMS.filter(function (f) { return f.id === id; })[0];
+    return activeFilms().filter(function (f) { return f.id === id; })[0];
   }
 
   // ---------- 꺼내기 ----------
@@ -8519,7 +8784,9 @@ window.addEventListener("message", function (e) {
           "<h2>" + f.ko + "</h2>" +
           '<p class="orig">' + metaParts.join(" · ") + "</p>" +
           (genresArr.length ? '<div class="sh-tags">' + genresArr.slice(0, 4).map(function(g){ return '<span>' + g + '</span>'; }).join("") + '</div>' : '') +
-          '<div class="sh-rate-row">' + starsHTML(f) + '</div>' +
+          (isDemo()
+            ? '<div class="demo-sleeve-cta"><span>샘플 진열장 작품입니다. 내 취향 3편만 고르면 나만의 3D 서재가 채워집니다.</span><button type="button" class="demo-btn pri" id="demoSleeveGo">10초 만에 내 서재 만들기</button></div>'
+            : '<div class="sh-rate-row">' + starsHTML(f) + '</div>') +
           '<div class="sh-badges">' +
             (f.imdb ? '<span class="cb imdb"><b>' + Number(f.imdb).toFixed(1) + '</b>IMDb</span>' : '') +
             (f.pub ? '<span class="cb pub"><b>' + Number(f.pub).toFixed(1) + '</b>5점 환산</span>' : '') +
@@ -8813,7 +9080,24 @@ window.addEventListener("message", function (e) {
 
   window.addEventListener("resize", function () { renderShelf(); });
 
-  APP.subscribe("shelf", function () { pull(); renderShelf(); renderSleeve(); });
+  var dStart = document.getElementById("demoStartBtn");
+  if (dStart) dStart.addEventListener("click", function () {
+    try { parent.postMessage({ tag: "proto-onboard" }, "*"); } catch (e) {}
+  });
+  var dImp = document.getElementById("demoImpBtn");
+  if (dImp) dImp.addEventListener("click", function () {
+    try { parent.postMessage({ tag: "proto-import" }, "*"); } catch (e) {}
+  });
+  sleeve.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest("#demoSleeveGo");
+    if (b) {
+      try { parent.postMessage({ tag: "proto-onboard" }, "*"); } catch (e) {}
+    }
+  });
+  APP.subscribe("shelf", function () {
+    if (!isDemo()) order = FILMS.map(function (f) { return f.id; });
+    pull(); renderShelf(); renderSleeve();
+  });
 
   Promise.resolve(loadOrder()).then(function () {
     pull();
@@ -29771,6 +30055,14 @@ function film(id) { return FILM_BY_ID[id]; }
       try { show(d.k); window.scrollTo(0, 0); } catch (e) {}
       return;
     }
+    if (d && d.tag === "proto-onboard") {
+      if (typeof window.__openOnboardModal === "function") window.__openOnboardModal();
+      return;
+    }
+    if (d && d.tag === "proto-import") {
+      if (typeof window.__openQuickImport === "function") window.__openQuickImport();
+      return;
+    }
     if (d && d.tag === "proto-still" && (d.src || d.urls)) {
       var list = Array.isArray(d.urls) && d.urls.length ? d.urls : [d.src];
       if (typeof APP.openStillViewer === "function") APP.openStillViewer(list, d.idx || 0, d.title || "");
@@ -32708,10 +33000,32 @@ function film(id) { return FILM_BY_ID[id]; }
       '</div>';
 
     /* 1) 상단 버튼 바 + 기분 검색창 + 하단 프로모 껍데기는 최초 1회만 생성 (리렌더 시 깜빡임/흔들림 0%) */
+    var wantWelcome = false;
+    try {
+      wantWelcome = (APP.me !== null) && lib.length === 0 && rated.length === 0 && !localStorage.getItem("fa_onb_dismiss_v1");
+    } catch (e) {}
+    var welcomeHtml = wantWelcome
+      ? '<div class="mhome-welcome" id="mhomeWelcome">' +
+          '<div class="mw-top">' +
+            '<div>' +
+              '<span class="mw-kicker">FILM ARCHIVE</span>' +
+              '<h2 class="mw-title">영화를 기록하고, 3D로 진열하고, 함께 보는 시네필 아카이브</h2>' +
+              '<p class="mw-sub">본 영화 3편만 평가하면 취향별 예상 별점과 나만의 3D 블루레이 진열장이 바로 열립니다.</p>' +
+            '</div>' +
+            '<button type="button" class="mw-close" data-mact="dismissWelcome" aria-label="안내 닫기">✕</button>' +
+          '</div>' +
+          '<div class="mw-acts">' +
+            '<button type="button" class="mw-btn pri" data-mact="openOnboard">10초 만에 내 취향 세팅</button>' +
+            '<button type="button" class="mw-btn" data-mgo="shelf">3D 진열장 체험하기</button>' +
+            '<button type="button" class="mw-btn" data-mgo="together">온라인 상영관 구경</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+
     var secsBox = document.getElementById("mhomeSecs");
     if (!secsBox) {
       host.innerHTML =
-        '<div id="mhomeHead">' + barHtml + moodBarHtml + '</div>' +
+        '<div id="mhomeHead"><div id="mhomeWelcomeSlot">' + welcomeHtml + '</div>' + barHtml + moodBarHtml + '</div>' +
         '<div id="mhomeSecs"></div>' +
         '<div id="mhomePromo">' + promoHtml + '</div>';
       _mhomeSecSigs = {};
@@ -32725,6 +33039,12 @@ function film(id) { return FILM_BY_ID[id]; }
         if (typeof window.__openMoodModal === "function") window.__openMoodModal(val);
       };
     } else {
+      var wSlot = document.getElementById("mhomeWelcomeSlot");
+      if (wSlot) {
+        var hasW = !!wSlot.firstElementChild;
+        if (wantWelcome && !hasW) wSlot.innerHTML = welcomeHtml;
+        else if (!wantWelcome && hasW) wSlot.innerHTML = "";
+      }
       var shufBtn = host.querySelector(".mhome-shuffle");
       if (shufBtn) shufBtn.classList.toggle("spinning", !!mHomeShuffling);
     }
@@ -36448,6 +36768,16 @@ function film(id) { return FILM_BY_ID[id]; }
         return;
       }
       var act = e.target.closest && e.target.closest("[data-mact]");
+      if (act && act.getAttribute("data-mact") === "openOnboard") {
+        if (typeof window.__openOnboardModal === "function") window.__openOnboardModal();
+        return;
+      }
+      if (act && act.getAttribute("data-mact") === "dismissWelcome") {
+        try { localStorage.setItem("fa_onb_dismiss_v1", "1"); } catch (ex) {}
+        var ws = document.getElementById("mhomeWelcomeSlot");
+        if (ws) ws.innerHTML = "";
+        return;
+      }
       if (act && act.getAttribute("data-mact") === "openTalkHub") {
         if (typeof window.__openTalkHub === "function") window.__openTalkHub();
         return;
@@ -36514,7 +36844,6 @@ function film(id) { return FILM_BY_ID[id]; }
   })();
 
   var AUTH_ONLY_TABS = {
-    shelf: "진열장",
     record: "기록",
     collage: "콜라주",
     taste: "취향 분석",
@@ -36535,7 +36864,7 @@ function film(id) { return FILM_BY_ID[id]; }
     ag.innerHTML =
       '<span class="ag-badge">회원 전용 서재</span>' +
       '<h3>로그인 후 ' + label + '을 이용해 보세요</h3>' +
-      '<p>진열장 · 기록 · 콜라주 · 취향 분석 · 마이페이지는 내 계정에 안전하게 저장되며, 로그인한 상태에서만 이용할 수 있습니다.</p>' +
+      '<p>기록 · 콜라주 · 취향 분석 · 마이페이지는 내 계정에 안전하게 저장되며, 로그인한 상태에서만 이용할 수 있습니다. (3D 진열장은 로그인 없이도 체험할 수 있어요!)</p>' +
       '<button type="button" class="ag-btn" id="agLoginBtn">Google 계정으로 로그인</button>';
     var btn = document.getElementById("agLoginBtn");
     if (btn) btn.onclick = function () { location.href = "/login?next=" + encodeURIComponent(pathOf(k)); };
@@ -36786,7 +37115,7 @@ function film(id) { return FILM_BY_ID[id]; }
         msg.className = "nickmsg ok";
         msg.textContent = "정했습니다";
         paintAcct();
-        setTimeout(function () { wrap.hidden = true; }, 500);
+        setTimeout(function () { wrap.hidden = true; if (!cur) _maybeRunPostLoginOnboard(); }, 500);
       }).catch(function () {
         msg.className = "nickmsg";
         msg.textContent = "서버에 닿지 못했습니다";
@@ -36814,6 +37143,211 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   })();
 
+
+  /* ── 10초 취향 퀵 스타트 모달 & 신규 유저 온보딩 컨트롤러 ── */
+  var ONBOARD_FILMS = [
+    { tid: 496243, ko: "기생충", year: 2019 },
+    { tid: 157336, ko: "인터스텔라", year: 2014 },
+    { tid: 155,    ko: "다크 나이트", year: 2008 },
+    { tid: 313369, ko: "라라랜드", year: 2016 },
+    { tid: 705996, ko: "헤어질 결심", year: 2022 },
+    { tid: 670,    ko: "올드보이", year: 2003 },
+    { tid: 129,    ko: "센과 치히로의 행방불명", year: 2001 },
+    { tid: 278,    ko: "쇼생크 탈출", year: 1994 },
+    { tid: 27205,  ko: "인셉션", year: 2010 },
+    { tid: 244786, ko: "위플래쉬", year: 2014 },
+    { tid: 843,    ko: "화양연화", year: 2000 },
+    { tid: 120467, ko: "그랜드 부다페스트 호텔", year: 2014 }
+  ];
+  var _onbPicks = {};  // tid -> score (1..5)
+  var _onbBusy = false;
+
+  function _markOnbDone() {
+    try {
+      if (APP.me && APP.me.id) localStorage.setItem("fa_onb_done_" + APP.me.id, "1");
+    } catch (e) {}
+  }
+
+  window.__openQuickImport = function () {
+    var modal = document.getElementById("onboardModal");
+    if (modal) modal.hidden = true;
+    if (!(APP.me && APP.me.logged_in)) {
+      location.href = "/login?next=" + encodeURIComponent("/mypage");
+      return;
+    }
+    show("mypage");
+    setTimeout(function () {
+      var d = document.getElementById("imp");
+      if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth" }); }
+    }, 90);
+  };
+
+  function _paintOnbModal() {
+    var grid = document.getElementById("onbGrid");
+    var txt = document.getElementById("onbProgTxt");
+    var bar = document.getElementById("onbProgBar");
+    var btn = document.getElementById("onbSubmit");
+    if (!grid) return;
+
+    var pickedTids = Object.keys(_onbPicks).filter(function (k) { return _onbPicks[k] > 0; });
+    var cnt = pickedTids.length;
+    var pct = Math.min(100, Math.round((cnt / 3) * 100));
+    if (txt) txt.textContent = cnt >= 3 ? (cnt + "편 선택 완료 · 바로 시작할 수 있어요!") : (cnt + " / 3편 선택됨");
+    if (bar) bar.style.width = pct + "%";
+
+    var loggedIn = !!(APP.me && APP.me.logged_in);
+    if (btn && !_onbBusy) {
+      btn.disabled = cnt === 0;
+      if (cnt === 0) btn.textContent = "1편 이상 별점을 눌러 주세요";
+      else if (loggedIn) btn.textContent = cnt + "편 저장하고 3D 진열장 열기 →";
+      else btn.textContent = "Google 로그인하고 " + cnt + "편 바로 저장 →";
+    }
+
+    grid.innerHTML = ONBOARD_FILMS.map(function (m) {
+      var sc = _onbPicks[m.tid] || 0;
+      var stars = [1, 2, 3, 4, 5].map(function (n) {
+        return '<button type="button" class="onb-st' + (sc >= n ? ' on' : '') + '" data-otid="' + m.tid + '" data-ov="' + n + '" aria-label="' + m.ko + ' ' + n + '점">★</button>';
+      }).join("");
+      return '<div class="onb-card' + (sc ? ' rated' : '') + '">' +
+        '<div class="onb-post">' +
+          '<img src="/api/watch/poster/' + m.tid + '?lang=ko&sz=w342" alt="' + m.ko + '" loading="lazy" decoding="async">' +
+          (sc ? '<span class="onb-sc">★ ' + sc.toFixed(1) + '</span>' : '') +
+        '</div>' +
+        '<span class="onb-ti">' + m.ko + '</span>' +
+        '<div class="onb-stars">' + stars + '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  function _saveOnbPicksToAccount(picksMap) {
+    var entries = Object.keys(picksMap || {}).map(function (k) {
+      return { tid: parseInt(k, 10), sc: Number(picksMap[k]) || 0 };
+    }).filter(function (x) { return x.tid > 0 && x.sc > 0; });
+    if (!entries.length) return Promise.resolve(0);
+    var saved = 0;
+    return Promise.all(entries.map(function (item) {
+      return APP.addByTmdbId(item.tid).then(function (f) {
+        if (f && f.id) {
+          APP.setScore(f.id, item.sc);
+          saved++;
+        }
+      }).catch(function () {});
+    })).then(function () { return saved; });
+  }
+
+  window.__openOnboardModal = function () {
+    var modal = document.getElementById("onboardModal");
+    if (!modal) return;
+    _onbBusy = false;
+    var st = document.getElementById("onbStatus");
+    if (st) st.textContent = "";
+    _paintOnbModal();
+    modal.hidden = false;
+  };
+
+  (function bindOnboardModal() {
+    var modal = document.getElementById("onboardModal");
+    if (!modal) return;
+    var grid = document.getElementById("onbGrid");
+    var closeBtn = document.getElementById("onbClose");
+    var skipBtn = document.getElementById("onbSkip");
+    var impBtn = document.getElementById("onbGoImport");
+    var subBtn = document.getElementById("onbSubmit");
+    var stEl = document.getElementById("onbStatus");
+
+    function closeModal() {
+      if (_onbBusy) return;
+      modal.hidden = true;
+      _markOnbDone();
+    }
+    if (closeBtn) closeBtn.onclick = closeModal;
+    if (skipBtn) skipBtn.onclick = closeModal;
+    if (impBtn) impBtn.onclick = function () { _markOnbDone(); window.__openQuickImport(); };
+    modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && !modal.hidden) closeModal();
+    });
+
+    if (grid) grid.addEventListener("click", function (ev) {
+      if (_onbBusy) return;
+      var st = ev.target.closest && ev.target.closest(".onb-st");
+      if (!st) return;
+      var tid = parseInt(st.getAttribute("data-otid"), 10);
+      var v = parseInt(st.getAttribute("data-ov"), 10);
+      if (!tid || !v) return;
+      _onbPicks[tid] = (_onbPicks[tid] === v) ? 0 : v;
+      _paintOnbModal();
+    });
+
+    if (subBtn) subBtn.onclick = function () {
+      if (_onbBusy) return;
+      var picked = {};
+      var cnt = 0;
+      Object.keys(_onbPicks).forEach(function (k) {
+        if (_onbPicks[k] > 0) { picked[k] = _onbPicks[k]; cnt++; }
+      });
+      if (!cnt) return;
+
+      if (!(APP.me && APP.me.logged_in)) {
+        try { localStorage.setItem("fa_onb_pending_v1", JSON.stringify(picked)); } catch (e) {}
+        location.href = "/login?next=" + encodeURIComponent("/shelf");
+        return;
+      }
+
+      _onbBusy = true;
+      subBtn.disabled = true;
+      subBtn.textContent = "내 서재와 3D 진열장 구성 중…";
+      if (stEl) stEl.textContent = cnt + "편의 영화 정보를 불러와 저장하고 있습니다…";
+      _saveOnbPicksToAccount(picked).then(function (n) {
+        _onbBusy = false;
+        _onbPicks = {};
+        _markOnbDone();
+        try { localStorage.setItem("fa_onb_dismiss_v1", "1"); } catch (e) {}
+        modal.hidden = true;
+        try { renderMobileHome(true); } catch (e) {}
+        show("shelf");
+        window.scrollTo(0, 0);
+      }).catch(function () {
+        _onbBusy = false;
+        _paintOnbModal();
+        if (stEl) stEl.textContent = "저장 중 일시 오류가 발생했습니다. 다시 눌러 주세요.";
+      });
+    };
+  })();
+
+  function _maybeRunPostLoginOnboard() {
+    if (!(APP.me && APP.me.logged_in)) return;
+    // 1) 비로그인 상태에서 고른 퀵 스타트 별점이 있다면 로그인 직후 자동 저장!
+    var pendingRaw = null;
+    try { pendingRaw = localStorage.getItem("fa_onb_pending_v1"); } catch (e) {}
+    if (pendingRaw) {
+      try { localStorage.removeItem("fa_onb_pending_v1"); } catch (e) {}
+      try {
+        var parsed = JSON.parse(pendingRaw);
+        if (parsed && typeof parsed === "object" && Object.keys(parsed).length) {
+          _markOnbDone();
+          _saveOnbPicksToAccount(parsed).then(function () {
+            try { localStorage.setItem("fa_onb_dismiss_v1", "1"); } catch (e) {}
+            try { renderMobileHome(true); } catch (e) {}
+            if (current === "shelf" && made.shelf) rebuild("shelf");
+          });
+          return;
+        }
+      } catch (e) {}
+    }
+    // 2) 기록 0편 신규 회원이면 최초 1회만 10초 퀵 스타트 모달 자동 표시!
+    if ((APP.library || []).length > 0) return;
+    var doneKey = "fa_onb_done_" + (APP.me.id || "0");
+    var already = false;
+    try { already = !!localStorage.getItem(doneKey); } catch (e) {}
+    if (already) return;
+    setTimeout(function () {
+      if ((APP.library || []).length === 0 && typeof window.__openOnboardModal === "function") {
+        window.__openOnboardModal();
+      }
+    }, 350);
+  }
+
   /* 시작 즉시 로그인 상태를 확인하고, 로그인된 계정의 서재와 기록만 불러옵니다. */
   APP.boot().then(function () {
     paintAcct();
@@ -36829,6 +37363,7 @@ function film(id) { return FILM_BY_ID[id]; }
       renderMobileChrome(current);
     } catch (e) {}
     if (APP.me && !APP.me.nickname) askNick("");
+    else if (APP.me) _maybeRunPostLoginOnboard();
   }).catch(function () {
     try { paintAcct(); } catch (e) {}
   });
