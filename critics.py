@@ -33,8 +33,11 @@ import db
 
 bp = Blueprint("critics", __name__)
 
-DEFAULT_OMDB_KEY = os.environ.get("OMDB_API_KEY") or "b81b71a0"
-DEFAULT_TMDB_KEY = os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a"
+DEFAULT_MDBLIST_KEY = (os.environ.get("MDBLIST_API_KEY") or "gzjskss5fuhraqfqvhr81p5y6").strip()
+DEFAULT_RAPIDAPI_KEY = (os.environ.get("RAPIDAPI_KEY") or "dbc33dfe62msh531744d18463ea8p143760jsndfde79618a3c").strip()
+DEFAULT_RAPIDAPI_HOST = (os.environ.get("RAPIDAPI_HOST") or "movies-ratings2.p.rapidapi.com").strip()
+DEFAULT_OMDB_KEY = (os.environ.get("OMDB_API_KEY") or "b81b71a0").strip()
+DEFAULT_TMDB_KEY = (os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a").strip()
 
 _CACHE_VER = "v3"
 _IMDB_BIN_PATH = "/tmp/fa_imdb_ratings_v1.bin"
@@ -95,6 +98,11 @@ _DB_READY_LOCK = threading.Lock()
 # 외부 소스 서킷 브레이커
 _OMDB_DEAD = {}
 _OMDB_DEAD_LOCK = threading.Lock()
+_MDBLIST_DEAD_UNTIL = 0.0
+_MDBLIST_FAIL_STREAK = 0
+_MDBLIST_REMAINING = None   # X-RateLimit-Remaining 헤더 추적 (시더 쿼터 보호)
+_RAPID_DEAD_UNTIL = 0.0
+_RAPID_FAIL_STREAK = 0
 _GQL_DEAD_UNTIL = 0.0
 _GQL_FAIL_STREAK = 0
 _MC_DEAD_UNTIL = 0.0
@@ -123,6 +131,48 @@ def _bump_snap_ver():
     global _SNAP_VER
     with _SNAP_LOCK:
         _SNAP_VER += 1
+
+
+def _is_mdblist_dead():
+    if not DEFAULT_MDBLIST_KEY:
+        return True
+    with _CB_LOCK:
+        return time.time() < _MDBLIST_DEAD_UNTIL
+
+
+def _mdblist_report(ok, hard_block=False, remaining=None):
+    global _MDBLIST_DEAD_UNTIL, _MDBLIST_FAIL_STREAK, _MDBLIST_REMAINING
+    with _CB_LOCK:
+        if remaining is not None:
+            _MDBLIST_REMAINING = remaining
+        if ok:
+            _MDBLIST_FAIL_STREAK = 0
+            _MDBLIST_DEAD_UNTIL = 0.0
+        else:
+            _MDBLIST_FAIL_STREAK += (4 if hard_block else 1)
+            if _MDBLIST_FAIL_STREAK >= 4:
+                _MDBLIST_DEAD_UNTIL = time.time() + (1800 if hard_block else 300)
+                _MDBLIST_FAIL_STREAK = 0
+
+
+def _is_rapid_dead():
+    if not DEFAULT_RAPIDAPI_KEY or not DEFAULT_RAPIDAPI_HOST:
+        return True
+    with _CB_LOCK:
+        return time.time() < _RAPID_DEAD_UNTIL
+
+
+def _rapid_report(ok, hard_block=False):
+    global _RAPID_DEAD_UNTIL, _RAPID_FAIL_STREAK
+    with _CB_LOCK:
+        if ok:
+            _RAPID_FAIL_STREAK = 0
+            _RAPID_DEAD_UNTIL = 0.0
+        else:
+            _RAPID_FAIL_STREAK += (4 if hard_block else 1)
+            if _RAPID_FAIL_STREAK >= 4:
+                _RAPID_DEAD_UNTIL = time.time() + (1800 if hard_block else 300)
+                _RAPID_FAIL_STREAK = 0
 
 
 def _is_gql_dead():
@@ -609,6 +659,344 @@ def _fetch_imdb_graphql(imdb_id, timeout=1.8):
         return out
     except Exception:
         _gql_report(False)
+        return {}
+
+
+def _parse_mdblist_item(d):
+    """MDBList v2/v1 응답 객체에서 IMDb · 메타크리틱 · 로튼토마토(평론/관객) · IMDb ID를 추출합니다."""
+    if not isinstance(d, dict):
+        return {}
+    if d.get("response") is False or d.get("error"):
+        return {}
+    ids_obj = d.get("ids") if isinstance(d.get("ids"), dict) else {}
+    iid = str(d.get("imdbid") or ids_obj.get("imdb") or "").strip()
+    if iid and not re.match(r"^tt\d+$", iid):
+        iid = ""
+    tid = d.get("tmdbid") or ids_obj.get("tmdb") or d.get("tmdb_id") or 0
+    try:
+        tid = int(tid) if tid else 0
+    except Exception:
+        tid = 0
+
+    imdb = None
+    meta = None
+    rt = None
+    rt_aud = None
+    rt_url = ""
+
+    ratings = d.get("ratings")
+    if isinstance(ratings, list):
+        for r in ratings:
+            if not isinstance(r, dict):
+                continue
+            src = str(r.get("source") or "").strip().lower().replace(" ", "").replace("_", "")
+            raw_v = r.get("value")
+            raw_s = r.get("score")
+            if src == "imdb":
+                v = _safe_float(raw_v)
+                if v is None and raw_s is not None:
+                    sv = _safe_float(raw_s, 0.0, 100.0)
+                    if sv is not None:
+                        v = round(sv / 10.0, 1) if sv > 10.0 else sv
+                if v is not None and v > 0:
+                    imdb = v
+            elif src in ("metacritic", "metascore"):
+                v = _safe_int(raw_v if raw_v is not None else raw_s)
+                if v is not None and v > 0:
+                    meta = v
+            elif src in ("tomatoes", "rottentomatoes", "tomatometer"):
+                v = _safe_int(raw_v if raw_v is not None else raw_s)
+                if v is not None and v > 0:
+                    rt = v
+                u = str(r.get("url") or "").strip()
+                if u.startswith("http"):
+                    rt_url = u
+                elif u.startswith("/m/"):
+                    rt_url = "https://www.rottentomatoes.com" + u
+            elif src in ("popcorn", "tomatoesaudience", "rottentomatoesaudience", "audience"):
+                v = _safe_int(raw_v if raw_v is not None else raw_s)
+                if v is not None and v > 0:
+                    rt_aud = v
+
+    if imdb is None and d.get("imdb_rating") is not None:
+        imdb = _safe_float(d.get("imdb_rating"))
+    if meta is None and d.get("metascore") is not None:
+        meta = _safe_int(d.get("metascore"))
+
+    if not rt_url:
+        tu = str(d.get("tomatoes_url") or d.get("rt_url") or "").strip()
+        if tu.startswith("http"):
+            rt_url = tu
+
+    yr = str(d.get("year") or "")[:4]
+    en_t = str(d.get("title") or "").strip()
+    if imdb is None and meta is None and rt is None and rt_aud is None and not iid:
+        return {}
+    return {
+        "tmdb_id": tid,
+        "imdb_id": iid,
+        "en_title": en_t,
+        "year": yr if yr.isdigit() else "",
+        "imdb": imdb,
+        "meta": meta,
+        "rt": rt,
+        "rt_audience": rt_aud,
+        "rt_url": rt_url,
+    }
+
+
+def _read_rem_header(resp):
+    for hk in ("X-RateLimit-Remaining", "x-ratelimit-remaining", "X-Rate-Limit-Remaining"):
+        v = resp.headers.get(hk)
+        if v is not None and str(v).strip().isdigit():
+            return int(str(v).strip())
+    return None
+
+
+def _fetch_mdblist(tmdb_id="", imdb_id="", timeout=1.9):
+    """MDBList 공식 API 초고속 단일 조회 (TMDB ID 직통 지원 -> IMDb·메타·로튼 1회 JSON 완성)."""
+    key = DEFAULT_MDBLIST_KEY
+    if not key or _is_mdblist_dead():
+        return {}
+    urls = []
+    if tmdb_id and str(tmdb_id).isdigit():
+        urls.append(f"https://api.mdblist.com/tmdb/movie/{tmdb_id}")
+    if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
+        urls.append(f"https://api.mdblist.com/imdb/{imdb_id}")
+    if not urls:
+        return {}
+
+    headers = {"User-Agent": _UA, "Accept": "application/json"}
+    for u in urls[:1]:
+        try:
+            r = _SESSION.get(u, params={"apikey": key}, headers=headers, timeout=timeout)
+            rem = _read_rem_header(r)
+            if r.status_code in (401, 403, 429):
+                _mdblist_report(False, hard_block=True, remaining=rem)
+                return {}
+            if r.status_code == 404:
+                _mdblist_report(True, remaining=rem)
+                return {}
+            if not r.ok:
+                _mdblist_report(False, remaining=rem)
+                continue
+            d = r.json()
+            if isinstance(d, dict) and (d.get("error") and "limit" in str(d.get("error")).lower()):
+                _mdblist_report(False, hard_block=True, remaining=0)
+                return {}
+            _mdblist_report(True, remaining=rem)
+            parsed = _parse_mdblist_item(d)
+            if parsed:
+                return parsed
+        except Exception:
+            _mdblist_report(False)
+            continue
+
+    # v2에서 실패했고 imdb_id가 있다면 v1 엔드포인트 1회 폴백
+    try:
+        p = {"apikey": key}
+        if tmdb_id and str(tmdb_id).isdigit():
+            p["tm"] = str(tmdb_id)
+            p["m"] = "movie"
+        elif imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
+            p["i"] = str(imdb_id)
+        else:
+            return {}
+        r2 = _SESSION.get("https://mdblist.com/api/", params=p, headers=headers, timeout=timeout)
+        rem2 = _read_rem_header(r2)
+        if r2.status_code in (401, 403, 429):
+            _mdblist_report(False, hard_block=True, remaining=rem2)
+            return {}
+        if r2.ok:
+            _mdblist_report(True, remaining=rem2)
+            return _parse_mdblist_item(r2.json())
+    except Exception:
+        pass
+    return {}
+
+
+def _fetch_mdblist_batch(tmdb_ids, timeout=4.0):
+    """MDBList 배치 POST 엔드포인트로 최대 25~50편의 IMDb·메타·로튼 점수를 1회 요청으로 일괄 조회합니다."""
+    key = DEFAULT_MDBLIST_KEY
+    if not key or _is_mdblist_dead() or not tmdb_ids:
+        return {}
+    clean_ids = []
+    for x in tmdb_ids:
+        s = str(x).strip()
+        if s.isdigit():
+            clean_ids.append(int(s))
+    if not clean_ids:
+        return {}
+    try:
+        r = _SESSION.post(
+            "https://api.mdblist.com/tmdb/movie",
+            params={"apikey": key},
+            json={"ids": clean_ids[:50]},
+            headers={"User-Agent": _UA, "Accept": "application/json", "Content-Type": "application/json"},
+            timeout=timeout,
+        )
+        rem = _read_rem_header(r)
+        if r.status_code in (401, 403, 429):
+            _mdblist_report(False, hard_block=True, remaining=rem)
+            return {}
+        if not r.ok:
+            _mdblist_report(False, remaining=rem)
+            return {}
+        _mdblist_report(True, remaining=rem)
+        data = r.json()
+        rows = data if isinstance(data, list) else (data.get("results") or data.get("items") or []) if isinstance(data, dict) else []
+        out = {}
+        for row in rows:
+            parsed = _parse_mdblist_item(row)
+            tid = parsed.get("tmdb_id")
+            if tid:
+                out[str(tid)] = parsed
+        return out
+    except Exception:
+        _mdblist_report(False)
+        return {}
+
+
+def _parse_rapidapi_ratings(d):
+    """RapidAPI (movies-ratings2.p.rapidapi.com 등) 다양한 JSON 스키마에서 IMDb·메타·로튼 점수를 안전하게 추출합니다."""
+    if not isinstance(d, dict):
+        return {}
+    # 중첩 컨테이너 풀기
+    root = d
+    for k in ("data", "result", "movie"):
+        if isinstance(root.get(k), dict):
+            root = root[k]
+            break
+
+    imdb = None
+    meta = None
+    rt = None
+    rt_aud = None
+    rt_url = ""
+
+    def _extract_num_from(obj, keys, is_float=False):
+        if isinstance(obj, (int, float, str)):
+            return _safe_float(obj) if is_float else _safe_int(obj)
+        if isinstance(obj, dict):
+            for kk in keys:
+                if obj.get(kk) is not None:
+                    v = _safe_float(obj.get(kk)) if is_float else _safe_int(obj.get(kk))
+                    if v is not None:
+                        return v
+        return None
+
+    # 1) ratings 가 리스트인 경우 ([{"source": "IMDb", "value": ...}, ...])
+    rat_node = root.get("ratings") if root.get("ratings") is not None else root.get("scores")
+    if isinstance(rat_node, list):
+        for r in rat_node:
+            if not isinstance(r, dict):
+                continue
+            src = str(r.get("source") or r.get("name") or r.get("provider") or "").lower().replace(" ", "").replace("_", "")
+            val = r.get("value") if r.get("value") is not None else (r.get("rating") if r.get("rating") is not None else r.get("score"))
+            if "imdb" in src and imdb is None:
+                imdb = _safe_float(val)
+            elif "meta" in src and meta is None:
+                meta = _safe_int(val)
+            elif ("audience" in src or "popcorn" in src) and rt_aud is None:
+                rt_aud = _safe_int(val)
+            elif ("rotten" in src or "tomato" in src) and rt is None:
+                rt = _safe_int(val)
+                u = str(r.get("url") or "").strip()
+                if u.startswith("http"):
+                    rt_url = u
+
+    # 2) ratings 가 딕셔너리인 경우 ({"imdb": {...}, "metacritic": {...}, "rotten_tomatoes": {...}})
+    containers = [root]
+    if isinstance(rat_node, dict):
+        containers.insert(0, rat_node)
+
+    for c in containers:
+        if not isinstance(c, dict):
+            continue
+        if imdb is None:
+            for k in ("imdb", "IMDb", "imdbRating", "imdb_rating", "imdb_score"):
+                if c.get(k) is not None:
+                    v = _extract_num_from(c[k], ("rating", "score", "value", "imdb_rating", "average"), is_float=True)
+                    if v is not None and v > 0:
+                        imdb = v
+                        break
+        if meta is None:
+            for k in ("metacritic", "Metacritic", "metascore", "Metascore", "metacritic_score"):
+                if c.get(k) is not None:
+                    v = _extract_num_from(c[k], ("metascore", "score", "rating", "value", "critic_score", "critics"), is_float=False)
+                    if v is not None and v > 0:
+                        meta = v
+                        break
+        if rt is None:
+            for k in ("rotten_tomatoes", "rottenTomatoes", "rottentomatoes", "tomatoes", "tomatometer", "rt", "rt_score"):
+                if c.get(k) is not None:
+                    node = c[k]
+                    v = _extract_num_from(node, ("tomatometer", "critic_score", "critics_score", "critics", "score", "rating", "value", "meter"), is_float=False)
+                    if v is not None and v > 0:
+                        rt = v
+                    if isinstance(node, dict):
+                        if rt_aud is None:
+                            av = _extract_num_from(node, ("audience_score", "audience", "popcornmeter", "user_score", "users"), is_float=False)
+                            if av is not None and av > 0:
+                                rt_aud = av
+                        u = str(node.get("url") or "").strip()
+                        if u.startswith("http") and not rt_url:
+                            rt_url = u
+                    if rt is not None:
+                        break
+        if rt_aud is None:
+            for k in ("rotten_tomatoes_audience", "rt_audience", "tomatoUserMeter", "popcornmeter", "audience_score"):
+                if c.get(k) is not None:
+                    av = _extract_num_from(c[k], ("score", "rating", "value"), is_float=False)
+                    if av is not None and av > 0:
+                        rt_aud = av
+                        break
+
+    out = {}
+    if imdb is not None:
+        out["imdb"] = imdb
+    if meta is not None:
+        out["meta"] = meta
+    if rt is not None:
+        out["rt"] = rt
+    if rt_aud is not None:
+        out["rt_audience"] = rt_aud
+    if rt_url:
+        out["rt_url"] = rt_url
+    return out
+
+
+def _fetch_rapidapi_ratings(imdb_id, timeout=2.0):
+    """RapidAPI (movies-ratings2.p.rapidapi.com) 고속 평점 조회 (IMDb ID 기반)."""
+    if not imdb_id or not re.match(r"^tt\d+$", str(imdb_id)) or _is_rapid_dead():
+        return {}
+    headers = {
+        "x-rapidapi-key": DEFAULT_RAPIDAPI_KEY,
+        "x-rapidapi-host": DEFAULT_RAPIDAPI_HOST,
+        "User-Agent": _UA,
+        "Accept": "application/json",
+    }
+    try:
+        r = _SESSION.get(
+            f"https://{DEFAULT_RAPIDAPI_HOST}/ratings",
+            params={"id": str(imdb_id)},
+            headers=headers,
+            timeout=timeout,
+        )
+        if r.status_code in (401, 403, 429):
+            _rapid_report(False, hard_block=True)
+            return {}
+        if r.status_code == 404:
+            _rapid_report(True)
+            return {}
+        if not r.ok:
+            _rapid_report(False)
+            return {}
+        d = r.json()
+        _rapid_report(True)
+        return _parse_rapidapi_ratings(d)
+    except Exception:
+        _rapid_report(False)
         return {}
 
 
@@ -1213,12 +1601,14 @@ def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, 
     return out
 
 
-def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, fast_budget=1.15, skip_omdb=False):
-    """진정한 1-Pass 병렬 레이스:
-       t=0에 TMDB + OMDb + GraphQL + RT + MC를 동시 발사!
-       - 3종 모두 모이거나 fast_budget(1.15s)에 도달하면 즉시 반환
-       - 아직 진행 중인 RT/MC 퓨처는 재시작 없이 그대로 _RT_BG_EVENTS 백그라운드 마무리로 인계!"""
+def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, fast_budget=1.15, skip_omdb=False, skip_paid_apis=False):
+    """초고속 1-Pass 병렬 레이스 (v6):
+       t=0에 MDBList(TMDB ID 직통!) + RapidAPI(movies-ratings2) + IMDb 데이터셋 + TMDB + OMDb + GraphQL 동시 발사!
+       - MDBList 단 1회 호출로 IMDb·메타·로튼 3종이 ~0.2초 만에 완성되면 HTML 스크래핑 없이 즉시 종료!
+       - 누락된 점수가 있을 때만 RapidAPI · OMDb · GraphQL · 직접 RT/MC 스크래핑이 자동 보강."""
     has_ascii_en = bool(en_title and re.search(r"[A-Za-z]", en_title))
+    use_mdblist = (not skip_paid_apis) and (not _is_mdblist_dead())
+    use_rapid = (not skip_paid_apis) and (not _is_rapid_dead())
     use_omdb = (not skip_omdb) and (not _is_omdb_dead(omdb_key))
 
     out = {
@@ -1242,30 +1632,93 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
     started_mc = False
     started_om_iid = False
     started_gql = False
+    started_rapid = False
+
+    # 1순위(t=0): MDBList 공식 API — TMDB ID만으로 3종 평점 + IMDb ID를 단 1회 JSON으로 직통 조회!
+    if use_mdblist and (tmdb_id or imdb_id):
+        futs["mdb"] = _POOL.submit(_fetch_mdblist, tmdb_id, imdb_id, 1.9)
 
     if tmdb_id and tmdb_key and (not imdb_id or not has_ascii_en):
         futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.5)
     if imdb_id:
+        if use_rapid:
+            futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, imdb_id, 2.0)
+            started_rapid = True
         if use_omdb:
             futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 2.2)
             started_om_iid = True
-        if not _is_gql_dead():
+        if not _is_gql_dead() and not use_mdblist:
             futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 1.8)
             started_gql = True
-    elif has_ascii_en and use_omdb:
+    elif has_ascii_en and use_omdb and not use_mdblist:
         futs["om_t"] = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 2.0)
 
-    if has_ascii_en:
+    # MDBList가 살아있을 때는 초기 스크래핑 스레드를 아끼고, MDBList가 죽었거나 미지원일 때만 즉시 HTML 병렬 발사
+    if has_ascii_en and not use_mdblist:
         futs["rt"] = _POOL.submit(_fetch_rt_direct, en_title, year, "", "")
         started_rt = True
         futs["mc"] = _POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, "", out["imdb"] is None)
         started_mc = True
 
-    def _apply_result(tag, val):
-        nonlocal started_rt, started_mc, started_om_iid, started_gql
-        if not val:
+    def _spawn_missing_fallbacks():
+        nonlocal started_rt, started_mc, started_om_iid, started_gql, started_rapid
+        if out["imdb"] is not None and out["meta"] is not None and out["rt"] is not None:
             return
-        if tag == "tm" and isinstance(val, dict):
+        iid = out.get("imdbId") or ""
+        if iid:
+            if use_rapid and not started_rapid:
+                futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
+                started_rapid = True
+            if use_omdb and not started_om_iid:
+                futs["om"] = _POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.2)
+                started_om_iid = True
+            if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
+                futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.8)
+                started_gql = True
+        if not started_rt and out["rt"] is None and (out["_en"] or out["_orig"] or out.get("rtUrl")):
+            futs["rt"] = _POOL.submit(_fetch_rt_direct, out["_en"], out["_year"], out.get("rtUrl") or "", out["_orig"])
+            started_rt = True
+        if not started_mc and (out["meta"] is None or out["imdb"] is None) and (iid or out["_en"] or out["_orig"]):
+            futs["mc"] = _POOL.submit(_fetch_meta_direct, iid, out["_en"], out["_year"], out["_orig"], out["imdb"] is None)
+            started_mc = True
+
+    def _apply_result(tag, val):
+        if not val:
+            if tag == "mdb":
+                _spawn_missing_fallbacks()
+            return
+        if tag == "mdb" and isinstance(val, dict):
+            if val.get("imdb_id") and not out.get("imdbId"):
+                out["imdbId"] = val["imdb_id"]
+                _hydrate_imdb_from_ds(out)
+            if val.get("en_title") and not out.get("_en"):
+                out["_en"] = val["en_title"]
+            if val.get("year") and not out.get("_year"):
+                out["_year"] = val["year"]
+            if val.get("imdb") is not None and out["imdb"] is None:
+                out["imdb"] = val["imdb"]
+            if val.get("meta") is not None and out["meta"] is None:
+                out["meta"] = val["meta"]
+            if val.get("rt") is not None and out["rt"] is None:
+                out["rt"] = val["rt"]
+            if val.get("rt_audience") is not None and out["rtAudience"] is None:
+                out["rtAudience"] = val["rt_audience"]
+            if val.get("rt_url") and not out.get("rtUrl"):
+                out["rtUrl"] = val["rt_url"]
+            # MDBList 응답에 빠진 점수가 있으면 즉시 RapidAPI · OMDb · RT/MC 보조 발사!
+            _spawn_missing_fallbacks()
+        elif tag == "rapid" and isinstance(val, dict):
+            if val.get("imdb") is not None and out["imdb"] is None:
+                out["imdb"] = val["imdb"]
+            if val.get("meta") is not None and out["meta"] is None:
+                out["meta"] = val["meta"]
+            if val.get("rt") is not None and out["rt"] is None:
+                out["rt"] = val["rt"]
+            if val.get("rt_audience") is not None and out["rtAudience"] is None:
+                out["rtAudience"] = val["rt_audience"]
+            if val.get("rt_url") and not out.get("rtUrl"):
+                out["rtUrl"] = val["rt_url"]
+        elif tag == "tm" and isinstance(val, dict):
             if val.get("imdb_id"):
                 out["imdbId"] = val["imdb_id"]
                 _hydrate_imdb_from_ds(out)
@@ -1275,20 +1728,14 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
                 out["_orig"] = val["orig_title"]
             if val.get("year") and not out["_year"]:
                 out["_year"] = val["year"]
-            iid = out.get("imdbId") or ""
-            if iid:
-                if use_omdb and not started_om_iid and (out["meta"] is None or out["rt"] is None or out["imdb"] is None):
-                    futs["om"] = _POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.2)
-                    started_om_iid = True
-                if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
-                    futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.8)
-                    started_gql = True
-            if not started_rt and out["rt"] is None and (out["_en"] or out["_orig"]):
-                futs["rt"] = _POOL.submit(_fetch_rt_direct, out["_en"], out["_year"], out.get("rtUrl") or "", out["_orig"])
-                started_rt = True
-            if not started_mc and (out["meta"] is None or out["imdb"] is None) and (iid or out["_en"] or out["_orig"]):
-                futs["mc"] = _POOL.submit(_fetch_meta_direct, iid, out["_en"], out["_year"], out["_orig"], out["imdb"] is None)
-                started_mc = True
+            # MDBList가 아직 안 끝났고 rapid만 먼저 쏠 수 있다면 imdb_id 확보 즉시 RapidAPI 발사!
+            if "mdb" in futs and "mdb" not in consumed:
+                iid = out.get("imdbId") or ""
+                if iid and use_rapid and not started_rapid:
+                    futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
+                    started_rapid = True
+            else:
+                _spawn_missing_fallbacks()
         elif tag in ("om", "om_t") and isinstance(val, dict):
             if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
                 return
@@ -1405,6 +1852,8 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                 except Exception:
                     pass
 
+            if "rapid" not in futs and not _is_rapid_dead() and out.get("imdbId") and (out.get("rt") is None or out.get("meta") is None or out.get("imdb") is None):
+                futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, out["imdbId"], 2.0)
             if not started_rt and out.get("rt") is None and (out.get("_en") or out.get("_orig") or out.get("rtUrl")):
                 futs["rt"] = _POOL.submit(_fetch_rt_direct, out.get("_en") or "", out.get("_year") or "", out.get("rtUrl") or "", out.get("_orig") or "")
                 started_rt_local = True
@@ -1432,7 +1881,21 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                         val = None
                     if not val:
                         continue
-                    if tag in ("om", "om_t") and isinstance(val, dict):
+                    if tag in ("mdb", "rapid") and isinstance(val, dict):
+                        if val.get("imdb_id") and not out.get("imdbId"):
+                            out["imdbId"] = val["imdb_id"]
+                            _hydrate_imdb_from_ds(out)
+                        if val.get("imdb") is not None and out.get("imdb") is None:
+                            out["imdb"] = val["imdb"]
+                        if val.get("meta") is not None and out.get("meta") is None:
+                            out["meta"] = val["meta"]
+                        if val.get("rt") is not None and out.get("rt") is None:
+                            out["rt"] = val["rt"]
+                        if val.get("rt_audience") is not None and out.get("rtAudience") is None:
+                            out["rtAudience"] = val["rt_audience"]
+                        if val.get("rt_url") and not out.get("rtUrl"):
+                            out["rtUrl"] = val["rt_url"]
+                    elif tag in ("om", "om_t") and isinstance(val, dict):
                         if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
                             continue
                         if val.get("imdb") is not None and out.get("imdb") is None:
@@ -1638,8 +2101,67 @@ def _resolve_curated_tmdb_id(ko, en, yr, lang, tmdb_key, col_map):
     return 0
 
 
+def _mdblist_has_seeder_budget():
+    if _is_mdblist_dead():
+        return False
+    with _CB_LOCK:
+        rem = _MDBLIST_REMAINING
+    # 실시간 사용자 클릭용 쿼터(최소 250회)는 항상 남겨둡니다.
+    return rem is None or rem > 250
+
+
+def _seed_batch_via_mdblist(tids):
+    """MDBList 배치 POST로 최대 25편의 평점을 1회 요청으로 즉시 DB+RAM에 저장합니다."""
+    if not tids or not _mdblist_has_seeder_budget():
+        return 0
+    todo = []
+    for tid in tids:
+        if not tid:
+            continue
+        ckey = f"{_CACHE_VER}:t:{tid}"
+        hit = _ram_get(ckey)
+        if hit is not None and hit.get("_complete"):
+            continue
+        todo.append(int(tid))
+    if not todo:
+        return 0
+    saved = 0
+    for i in range(0, len(todo), 25):
+        if not _mdblist_has_seeder_budget():
+            break
+        while time.time() - _LAST_USER_REQ < 3.0:
+            time.sleep(1.0)
+        chunk = todo[i:i + 25]
+        res_map = _fetch_mdblist_batch(chunk, timeout=4.5)
+        for tid_s, p in res_map.items():
+            if not p or (p.get("imdb") is None and p.get("meta") is None and p.get("rt") is None):
+                continue
+            ckey = f"{_CACHE_VER}:t:{tid_s}"
+            out = {
+                "imdbId": p.get("imdb_id") or None,
+                "imdb": p.get("imdb"),
+                "meta": p.get("meta"),
+                "rt": p.get("rt"),
+                "rtAudience": p.get("rt_audience"),
+                "rtCertified": False,
+                "rtUrl": p.get("rt_url") or None,
+                "_en": p.get("en_title") or "",
+                "_orig": "",
+                "_year": p.get("year") or "",
+            }
+            _hydrate_imdb_from_ds(out)
+            has_all = (out["imdb"] is not None and out["meta"] is not None and out["rt"] is not None)
+            out["_rtDone"] = out["rt"] is not None
+            out["_metaDone"] = out["meta"] is not None
+            out["_complete"] = bool(has_all or (out["imdb"] is not None and (out["meta"] is not None or out["rt"] is not None)))
+            _cache_set(ckey, out, ram_ttl=86400, db_ttl=86400 * (30 if has_all else 10))
+            saved += 1
+        time.sleep(1.2)
+    return saved
+
+
 def _seed_one_film(tid, en_t, yr):
-    """단일 작품을 OMDb 쿼터 0 소모로 시딩하고 DB에 영구 저장합니다."""
+    """단일 작품을 무료 소스(IMDb 데이터셋·GraphQL·RT·MC)로 시딩하고 DB에 영구 저장합니다."""
     if not tid:
         return False
     ckey = f"{_CACHE_VER}:t:{tid}"
@@ -1650,7 +2172,7 @@ def _seed_one_film(tid, en_t, yr):
         time.sleep(1.5)
     out, pending = _parallel_race(
         ckey, str(tid), "", en_t, str(yr) if yr else "", "", DEFAULT_TMDB_KEY,
-        fast_budget=1.4, skip_omdb=True
+        fast_budget=1.4, skip_omdb=True, skip_paid_apis=True
     )
     if pending:
         with _RT_BG_LOCK:
@@ -1675,6 +2197,25 @@ def _boot_and_idle_seed_loop():
     live_items = _fetch_home_live_seed_tids(DEFAULT_TMDB_KEY)
 
     seeded_tids = set()
+
+    # 초고속 0단계: MDBList 배치 POST로 records + 실시간 홈 레일 + TMDB ID가 확보된 핵심 큐레이션작을 단 수 초 만에 일괄 적재!
+    if _mdblist_has_seeder_budget():
+        fast_tids = []
+        seen_f = set()
+        for t in rec_tids:
+            if t and t not in seen_f:
+                seen_f.add(t); fast_tids.append(t)
+        for tid, _, _, _, _ in live_items:
+            if tid and tid not in seen_f:
+                seen_f.add(tid); fast_tids.append(tid)
+        for tid, ko, en_t, yr, lg in _CURATED_SEED_LIST:
+            rtid = tid or (col_map.get(f"{ko}|{yr}") if (col_map and ko and yr) else 0)
+            if rtid and rtid not in seen_f:
+                seen_f.add(rtid); fast_tids.append(rtid)
+        try:
+            _seed_batch_via_mdblist(fast_tids[:250])
+        except Exception:
+            pass
 
     # 1순위: 실제 사용자 서재(records)에서 자주 기록된 작품
     for tid in rec_tids:
@@ -1737,12 +2278,18 @@ def critics_status():
         ds_loading = _IMDB_DS_LOADING
     with _CACHE_LOCK:
         ram_cnt = len(_CACHE)
+    with _CB_LOCK:
+        mdb_rem = _MDBLIST_REMAINING
     return jsonify({
         "ok": True,
         "ver": _CACHE_VER,
         "dsCount": ds_cnt,
         "dsReady": ds_cnt > 10000,
         "dsLoading": ds_loading,
+        "mdblistAlive": not _is_mdblist_dead(),
+        "mdblistRemaining": mdb_rem,
+        "rapidapiAlive": not _is_rapid_dead(),
+        "rapidapiHost": DEFAULT_RAPIDAPI_HOST,
         "omdbAlive": not _is_omdb_dead(DEFAULT_OMDB_KEY),
         "gqlAlive": not _is_gql_dead(),
         "mcAlive": not _is_mc_dead(),
@@ -1829,12 +2376,14 @@ def get_critics():
 
     if force_mode:
         # 수동 재시도(force=1): RAM 빈 캐시 제거 + GQL/MC 서킷 브레이커 해제 후 처음부터 정밀 조회
-        global _GQL_DEAD_UNTIL, _MC_DEAD_UNTIL
+        global _GQL_DEAD_UNTIL, _MC_DEAD_UNTIL, _MDBLIST_DEAD_UNTIL, _RAPID_DEAD_UNTIL
         with _CACHE_LOCK:
             _CACHE.pop(ckey, None)
         with _CB_LOCK:
             _GQL_DEAD_UNTIL = 0.0
             _MC_DEAD_UNTIL = 0.0
+            _MDBLIST_DEAD_UNTIL = 0.0
+            _RAPID_DEAD_UNTIL = 0.0
 
     if rt_only:
         with _RT_BG_LOCK:

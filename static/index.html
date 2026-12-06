@@ -26256,7 +26256,7 @@ function film(id) { return FILM_BY_ID[id]; }
   /* 메타스코어 · 로튼토마토는 TMDB 에 없습니다. OMDb 에 IMDb 번호로 물어봅니다.
      한 번 받은 값은 저장해 두고 다시 요청하지 않습니다. */
   APP.crit = {};
-  var CRIT_VER = 7;
+  var CRIT_VER = 8;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
     return (c && c._v === CRIT_VER) ? c : null;
