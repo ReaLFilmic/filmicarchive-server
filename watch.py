@@ -44,7 +44,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "opera", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "noir", "emerald", "ivory")
+THEMES = ("classic", "chanel", "opera", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "again2016", "noir", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10

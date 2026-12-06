@@ -50,6 +50,14 @@ body[data-wr-theme="y2k"] #cinemaLens{
     radial-gradient(ellipse 82% 78% at 50% 48%, rgba(255,215,240,0) 48%, rgba(42,16,44,.22) 82%, rgba(12,6,18,.54) 100%);
 }
 body[data-wr-theme="y2k"] #cinemaLens::after{opacity:.062}
+body[data-wr-theme="again2016"]:not(.dark-theater) #gl{
+  filter:contrast(1.03) saturate(0.90) sepia(0.14);
+}
+body[data-wr-theme="again2016"] #cinemaLens{
+  background:
+    radial-gradient(ellipse 84% 80% at 50% 48%, rgba(255,242,216,0) 48%, rgba(72,54,36,.18) 82%, rgba(24,18,12,.48) 100%);
+}
+body[data-wr-theme="again2016"] #cinemaLens::after{opacity:.068}
 body.dark-theater #cinemaLens{opacity:0 !important}
 
 
