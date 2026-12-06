@@ -7,6 +7,7 @@
 <link rel="shortcut icon" href="/favicon.ico?v=114">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <meta name="theme-color" content="#000000">
+<script>(function(){try{var C={dark:"#000000",light:"#f5f5f7",burgundy:"#14080b",navy:"#070d19",forest:"#07110d",espresso:"#120d0a"};var t=localStorage.getItem("fa-color-theme")||"";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",t==="light"?"light":"dark");var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);}catch(e){}})();</script>
 
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
@@ -2500,6 +2501,133 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .topbar .topright .pill.solid{font-size:13.5px !important;padding:4px 0 6px !important}
   }
 
+
+  /* ── 미니멀 컬러 테마 선택기 (마크·폰트·레이아웃 변경 없음, 순수 색감만 전환) ── */
+  .theme-btn{display:inline-flex !important;align-items:center;gap:6px}
+  .theme-dot{
+    width:9px;height:9px;border-radius:50%;flex:none;
+    background:var(--th-dot,#F5F5F7);
+    box-shadow:0 0 0 1px rgba(128,128,140,.38);
+    transition:background .18s ease;
+  }
+  .mtop-theme{
+    flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--m-line);
+    background:var(--m-surf);color:var(--m-ink);
+    display:grid;place-items:center;cursor:pointer;padding:0;
+  }
+  .mtop-theme .theme-dot{width:13px;height:13px;box-shadow:0 0 0 1.5px var(--m-line)}
+
+  .theme-pop{
+    position:fixed;z-index:1350;width:264px;padding:10px;border-radius:16px;
+    background:rgba(20,20,24,.86);color:#F5F5F7;
+    -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+    border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 20px 54px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
+    animation:thPopIn .15s cubic-bezier(.22,1,.36,1);
+  }
+  .theme-pop[hidden]{display:none !important}
+  html[data-mode="light"] .theme-pop{
+    background:rgba(255,255,255,.90);color:#141416;border-color:rgba(0,0,0,.10);
+    box-shadow:0 20px 48px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  @keyframes thPopIn{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:none}}
+  .theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .th-opt{
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    padding:9px 6px 8px;border-radius:11px;cursor:pointer;text-align:center;
+    border:1px solid transparent;background:rgba(255,255,255,.04);
+    color:inherit;font-family:var(--sans);
+    transition:border-color .14s ease,background .14s ease,transform .14s ease;
+  }
+  html[data-mode="light"] .th-opt{background:rgba(0,0,0,.03)}
+  .th-opt:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.18)}
+  html[data-mode="light"] .th-opt:hover{background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.14)}
+  .th-opt[aria-checked="true"]{
+    border-color:var(--th-dot,#FFFFFF);
+    background:rgba(255,255,255,.10);
+  }
+  html[data-mode="light"] .th-opt[aria-checked="true"]{background:rgba(0,0,0,.07)}
+  .th-sw{
+    width:26px;height:26px;border-radius:50%;position:relative;
+    border:1px solid rgba(128,128,140,.32);display:grid;place-items:center;
+  }
+  .th-sw i{width:9px;height:9px;border-radius:50%;display:block}
+  .th-opt strong{font-size:11.5px;font-weight:600;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+  @media (max-width:760px){
+    .theme-pop{
+      left:12px !important;right:12px !important;top:auto !important;bottom:calc(16px + env(safe-area-inset-bottom)) !important;
+      width:auto;max-width:360px;margin:0 auto;border-radius:18px;padding:12px;
+    }
+  }
+
+  /* ── 순수 컬러 전용 팔레트 (마크·폰트·모양 100% 그대로 유지) ── */
+  html[data-theme="dark"]{ --th-dot:#F5F5F7; }
+  html[data-theme="light"]{ --th-dot:#141416; }
+
+  /* 버건디 레드 */
+  html[data-theme="burgundy"]{
+    --th-dot:#C94A60;
+    --page:#14080B; --line:#2E161D; --mut:#AD8E96; --dim:#83666E;
+    --m-bg:#14080B; --m-surf:#1F0D12; --m-line:#2F171E;
+    --m-ink:#F7EFF1; --m-sub:#B899A1; --m-mut:#886B73; --m-rose:#E05A72;
+  }
+  html[data-theme="burgundy"] .mhome{
+    --h-ink:#F7EFF1; --h-sub:#B6979F; --h-mut:#84676F;
+    --h-surf:#1F0D12; --h-line:#321920; --h-rose:#E05A72;
+  }
+  html[data-theme="burgundy"] .mover,
+  html[data-theme="burgundy"] #cinemaModal .cm-shell{background:#14080B;color:#F7EFF1}
+  html[data-theme="burgundy"] .mover-hd{background:rgba(20,8,11,.94);border-bottom-color:#2E161D}
+  html[data-theme="burgundy"] .acctmenu{background:#1F0D12;border-color:#381C24}
+
+  /* 미드나잇 블루 */
+  html[data-theme="navy"]{
+    --th-dot:#6EA8FE;
+    --page:#070D19; --line:#1A2842; --mut:#8C9EB8; --dim:#627594;
+    --m-bg:#070D19; --m-surf:#0F182B; --m-line:#1C2B46;
+    --m-ink:#F0F4FA; --m-sub:#96A8C4; --m-mut:#687B9A; --m-rose:#6EA8FE;
+  }
+  html[data-theme="navy"] .mhome{
+    --h-ink:#F0F4FA; --h-sub:#96A8C4; --h-mut:#687B9A;
+    --h-surf:#0F182B; --h-line:#1E2E4A; --h-rose:#6EA8FE;
+  }
+  html[data-theme="navy"] .mover,
+  html[data-theme="navy"] #cinemaModal .cm-shell{background:#070D19;color:#F0F4FA}
+  html[data-theme="navy"] .mover-hd{background:rgba(7,13,25,.94);border-bottom-color:#1A2842}
+  html[data-theme="navy"] .acctmenu{background:#0F182B;border-color:#223454}
+
+  /* 포레스트 그린 */
+  html[data-theme="forest"]{
+    --th-dot:#52B788;
+    --page:#07110D; --line:#183025; --mut:#8CA89A; --dim:#627E70;
+    --m-bg:#07110D; --m-surf:#0F1E17; --m-line:#1A3327;
+    --m-ink:#EFF7F3; --m-sub:#95B0A2; --m-mut:#688476; --m-rose:#52B788;
+  }
+  html[data-theme="forest"] .mhome{
+    --h-ink:#EFF7F3; --h-sub:#95B0A2; --h-mut:#688476;
+    --h-surf:#0F1E17; --h-line:#1C372A; --h-rose:#52B788;
+  }
+  html[data-theme="forest"] .mover,
+  html[data-theme="forest"] #cinemaModal .cm-shell{background:#07110D;color:#EFF7F3}
+  html[data-theme="forest"] .mover-hd{background:rgba(7,17,13,.94);border-bottom-color:#183025}
+  html[data-theme="forest"] .acctmenu{background:#0F1E17;border-color:#213E30}
+
+  /* 에스프레소 브라운 */
+  html[data-theme="espresso"]{
+    --th-dot:#D4A373;
+    --page:#120D0A; --line:#2B2019; --mut:#AC9B8E; --dim:#807064;
+    --m-bg:#120D0A; --m-surf:#1D1511; --m-line:#2E221B;
+    --m-ink:#F6F1EC; --m-sub:#B6A598; --m-mut:#867669; --m-rose:#D4A373;
+  }
+  html[data-theme="espresso"] .mhome{
+    --h-ink:#F6F1EC; --h-sub:#B6A598; --h-mut:#867669;
+    --h-surf:#1D1511; --h-line:#31251D; --h-rose:#D4A373;
+  }
+  html[data-theme="espresso"] .mover,
+  html[data-theme="espresso"] #cinemaModal .cm-shell{background:#120D0A;color:#F6F1EC}
+  html[data-theme="espresso"] .mover-hd{background:rgba(18,13,10,.94);border-bottom-color:#2B2019}
+  html[data-theme="espresso"] .acctmenu{background:#1D1511;border-color:#382A21}
+
 </style>
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
@@ -2510,6 +2638,9 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <nav class="mtop" id="mtop" aria-label="모바일 주 메뉴">
     <div class="mtop-tabs" id="mtopTabs"><button type="button" data-mmenu="home" aria-current="true">홈</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="log" aria-current="false">기록</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="show" aria-current="false">상영</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="coll" aria-current="false">컬렉션</button><span class="mtop-sep" aria-hidden="true"></span><button type="button" data-mmenu="board" aria-current="false">게시판</button></div>
     <div class="mtop-acts">
+      <button type="button" class="mtop-theme" id="mThemeBtn" aria-label="색상 테마" aria-haspopup="true" aria-expanded="false">
+        <span class="theme-dot" aria-hidden="true"></span>
+      </button>
       <button type="button" class="mtop-search" id="mSearchBtn" aria-label="검색" aria-pressed="false">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
@@ -2541,6 +2672,9 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     </div>
 
     <div class="topright">
+      <button class="pill theme-btn" id="themeBtn" aria-haspopup="true" aria-expanded="false" title="색상 테마">
+        <span class="theme-dot" aria-hidden="true"></span><span id="themeBtnLbl">테마</span>
+      </button>
       <button class="pill" id="openImp">가져오기</button>
       <button class="pill ring" id="openMy">마이페이지</button>
       <span class="acctwrap">
@@ -2556,6 +2690,9 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       <button class="pill solid" id="openHook">TMDB 연결</button>
     </div>
   </header>
+  <div class="theme-pop" id="themePop" hidden role="dialog" aria-label="색상 테마 선택">
+    <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="색상 테마"></div>
+  </div>
 
   <div class="head">
     <h2 id="secTitle"></h2>
@@ -4723,7 +4860,7 @@ window.addEventListener("message", function (e) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=177">
+<link rel="modulepreload" href="/shelf3d.js?v=187">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -7246,7 +7383,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=177" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
+<script type="module" src="/shelf3d.js?v=187" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"><\/script>
 </head>
 <body>
 <div class="room">
@@ -7794,6 +7931,7 @@ window.addEventListener("message", function (e) {
         removeMode: window.pickMode === "remove",
         items: payload,
         isLight: document.documentElement.getAttribute("data-mode") === "light",
+        theme: document.documentElement.getAttribute("data-theme") || (document.documentElement.getAttribute("data-mode") === "light" ? "light" : "dark"),
       });
       if (pg) pg.hidden = (pages <= 1);
       renderPager(all.length, pages, PER);
@@ -7922,7 +8060,8 @@ window.addEventListener("message", function (e) {
   };
   window.addEventListener("message", function (e) {
     if (e.data && e.data.tag === "proto-mode" && shelf3d) {
-      shelf3d.setLightMode(e.data.mode === "light");
+      if (e.data.theme && typeof shelf3d.setTheme === "function") shelf3d.setTheme(e.data.theme);
+      else shelf3d.setLightMode(e.data.mode === "light");
     }
   });
 
@@ -29186,27 +29325,60 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   })();
 
-  /* ── 다크 / 라이트 ──
-     화면들이 iframe 안에 있어서, 바뀔 때마다 각 화면에도 알려줘야 합니다. */
-  var MODE = "dark";
+  /* ── 순수 컬러 테마 (마크·폰트 변경 없음, 색감만 전환) ── */
+  var COLOR_THEMES = [
+    { id: "dark",     name: "다크",       mode: "dark",  bg: "#0B0B0D", dot: "#F5F5F7", bar: "#000000" },
+    { id: "light",    name: "라이트",     mode: "light", bg: "#F4F4F6", dot: "#141416", bar: "#f5f5f7" },
+    { id: "burgundy", name: "버건디 레드", mode: "dark",  bg: "#1A0A0E", dot: "#C94A60", bar: "#14080b" },
+    { id: "navy",     name: "미드나잇",   mode: "dark",  bg: "#0B1426", dot: "#6EA8FE", bar: "#070d19" },
+    { id: "forest",   name: "포레스트",   mode: "dark",  bg: "#0B1B14", dot: "#52B788", bar: "#07110d" },
+    { id: "espresso", name: "에스프레소", mode: "dark",  bg: "#19120D", dot: "#D4A373", bar: "#120d0a" }
+  ];
+  var COLOR_THEME_MAP = {};
+  COLOR_THEMES.forEach(function (t) { COLOR_THEME_MAP[t.id] = t; });
+
+  var THEME = document.documentElement.getAttribute("data-theme") || "dark";
+  if (!COLOR_THEME_MAP[THEME]) THEME = "dark";
+  var MODE = COLOR_THEME_MAP[THEME].mode;
 
   function tellMode(f) {
-    try { f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE }, "*"); } catch (e) {}
+    try { f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE, theme: THEME }, "*"); } catch (e) {}
   }
 
-  function applyMode(m, quiet) {
-    MODE = (m === "light") ? "light" : "dark";
+  function applyTheme(tid, quiet) {
+    var spec = COLOR_THEME_MAP[tid] || COLOR_THEME_MAP.dark;
+    THEME = spec.id;
+    MODE = spec.mode;
+    document.documentElement.setAttribute("data-theme", THEME);
     document.documentElement.setAttribute("data-mode", MODE);
+    try {
+      var mt = document.querySelector('meta[name="theme-color"]');
+      if (mt) mt.setAttribute("content", spec.bar);
+    } catch (e) {}
     var b = document.getElementById("modeToggle");
     if (b) {
-      /* 세로 막대에 있는 작은 단추라 글자 대신 기호를 씁니다.
-         설명은 title 속성으로 남겨 마우스를 올리면 보입니다. */
       b.textContent = (MODE === "light") ? "\u25d1" : "\u25d0";
       b.title = (MODE === "light") ? "다크 모드로" : "라이트 모드로";
       b.dataset.open = (MODE === "light") ? "1" : "0";
     }
+    var lbl = document.getElementById("themeBtnLbl");
+    if (lbl) lbl.textContent = (THEME === "dark" || THEME === "light") ? "테마" : spec.name;
+    var grid = document.getElementById("themeGrid");
+    if (grid) {
+      Array.prototype.forEach.call(grid.querySelectorAll(".th-opt"), function (el) {
+        el.setAttribute("aria-checked", el.getAttribute("data-th") === THEME ? "true" : "false");
+      });
+    }
     KEYS.forEach(function (k) { if (made[k]) tellMode(made[k]); });
-    if (!quiet) Store.set("mode", MODE);
+    if (!quiet) {
+      try { localStorage.setItem("fa-color-theme", THEME); } catch (e) {}
+      Store.set("fa-color-theme", THEME);
+      Store.set("mode", MODE);
+    }
+  }
+
+  function applyMode(m, quiet) {
+    applyTheme(m === "light" ? "light" : "dark", quiet);
   }
 
   (function () {
@@ -29214,17 +29386,68 @@ function film(id) { return FILM_BY_ID[id]; }
     if (b) b.addEventListener("click", function () {
       applyMode(MODE === "light" ? "dark" : "light");
     });
-    /* 저장된 값이 없으면 다크입니다. html 태그에 미리 박아 두어
-       저장소를 읽는 동안 밝은 화면이 스쳐 보이지 않습니다. */
-    try {
-      var _oldTh = localStorage.getItem("fa-theme");
-      if (_oldTh) {
-        localStorage.removeItem("fa-theme");
-        if (_oldTh !== "light" && _oldTh !== "dark") localStorage.setItem("mode", "dark");
+
+    var pop = document.getElementById("themePop");
+    var grid = document.getElementById("themeGrid");
+    var btnPc = document.getElementById("themeBtn");
+    var btnMob = document.getElementById("mThemeBtn");
+
+    if (grid) {
+      grid.innerHTML = COLOR_THEMES.map(function (t) {
+        return '<button type="button" class="th-opt" role="radio" data-th="' + t.id + '" aria-checked="' + (t.id === THEME ? 'true' : 'false') + '">' +
+          '<span class="th-sw" style="background:' + t.bg + '"><i style="background:' + t.dot + '"></i></span>' +
+          '<strong>' + t.name + '</strong>' +
+        '</button>';
+      }).join("");
+      grid.addEventListener("click", function (ev) {
+        var x = ev.target.closest && ev.target.closest("[data-th]");
+        if (!x) return;
+        applyTheme(x.getAttribute("data-th"), false);
+        closeThemePop();
+      });
+    }
+
+    function setExpanded(on) {
+      if (btnPc) btnPc.setAttribute("aria-expanded", on ? "true" : "false");
+      if (btnMob) btnMob.setAttribute("aria-expanded", on ? "true" : "false");
+    }
+    function closeThemePop() {
+      if (pop) pop.hidden = true;
+      setExpanded(false);
+    }
+    function toggleThemePop(anchor) {
+      if (!pop) return;
+      if (!pop.hidden) { closeThemePop(); return; }
+      if (window.innerWidth > 760 && anchor) {
+        var r = anchor.getBoundingClientRect();
+        var left = Math.min(window.innerWidth - 280, Math.max(12, r.right - 264));
+        pop.style.top = Math.round(r.bottom + 10) + "px";
+        pop.style.left = Math.round(left) + "px";
+        pop.style.right = "auto";
+        pop.style.bottom = "auto";
+      } else {
+        pop.style.top = ""; pop.style.left = ""; pop.style.right = ""; pop.style.bottom = "";
       }
-    } catch (e) {}
-    Store.get("mode").then(function (m) { applyMode(m === "light" ? "light" : "dark", true); })
-      .catch(function () { applyMode("dark", true); });
+      pop.hidden = false;
+      setExpanded(true);
+    }
+
+    if (btnPc) btnPc.addEventListener("click", function (ev) { ev.stopPropagation(); toggleThemePop(btnPc); });
+    if (btnMob) btnMob.addEventListener("click", function (ev) { ev.stopPropagation(); toggleThemePop(btnMob); });
+    document.addEventListener("click", function (ev) {
+      if (!pop || pop.hidden) return;
+      if (pop.contains(ev.target) || (btnPc && btnPc.contains(ev.target)) || (btnMob && btnMob.contains(ev.target))) return;
+      closeThemePop();
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && pop && !pop.hidden) closeThemePop();
+    });
+
+    try { localStorage.removeItem("fa-theme"); } catch (e) {}
+    Store.get("fa-color-theme").then(function (t) {
+      if (t && COLOR_THEME_MAP[t]) { applyTheme(t, true); return; }
+      return Store.get("mode").then(function (m) { applyTheme(m === "light" ? "light" : "dark", true); });
+    }).catch(function () { applyTheme(THEME, true); });
   })();
 
   /* 어느 판을 보고 있는지 알 수 있게 빌드 시각을 남깁니다. */
@@ -29262,6 +29485,10 @@ function film(id) { return FILM_BY_ID[id]; }
     "button:focus:not(:focus-visible){outline:none;}" +
     "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
     "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
+    "html[data-theme=\"burgundy\"]{--panel:#1F0D12 !important;--panel2:#2A131A !important;--panel3:#361922 !important;--edge:#351A22 !important;--edge-hi:rgba(224,90,114,.48) !important;--lamp:#E05A72 !important;--lamp-deep:#A6384D !important;--paper:#F7EFF1 !important;--mut:#B6979F !important;--dim:#84676F !important;--rose:#E05A72 !important;--dd-bg:#1F0D12 !important;--dd-menu:#1F0D12 !important;--dd-border:#3A1D26 !important;}" +
+    "html[data-theme=\"navy\"]{--panel:#0F182B !important;--panel2:#16233D !important;--panel3:#1E2E4F !important;--edge:#1E2E4A !important;--edge-hi:rgba(110,168,254,.46) !important;--lamp:#6EA8FE !important;--lamp-deep:#3F7AD6 !important;--paper:#F0F4FA !important;--mut:#96A8C4 !important;--dim:#687B9A !important;--rose:#6EA8FE !important;--dd-bg:#0F182B !important;--dd-menu:#0F182B !important;--dd-border:#233556 !important;}" +
+    "html[data-theme=\"forest\"]{--panel:#0F1E17 !important;--panel2:#162B21 !important;--panel3:#1D382B !important;--edge:#1C372A !important;--edge-hi:rgba(82,183,136,.46) !important;--lamp:#52B788 !important;--lamp-deep:#338760 !important;--paper:#EFF7F3 !important;--mut:#95B0A2 !important;--dim:#688476 !important;--rose:#52B788 !important;--dd-bg:#0F1E17 !important;--dd-menu:#0F1E17 !important;--dd-border:#224132 !important;}" +
+    "html[data-theme=\"espresso\"]{--panel:#1D1511 !important;--panel2:#281E18 !important;--panel3:#34271F !important;--edge:#31251D !important;--edge-hi:rgba(212,163,115,.46) !important;--lamp:#D4A373 !important;--lamp-deep:#9C724A !important;--paper:#F6F1EC !important;--mut:#B6A598 !important;--dim:#867669 !important;--rose:#D4A373 !important;--dd-bg:#1D1511 !important;--dd-menu:#1D1511 !important;--dd-border:#3A2C23 !important;}" +
     "</style>" +
     "<script>(function(){var p=null,sx=0,sy=0,st=0,pid=null,didClick=false;" +
     "document.addEventListener('click',function(){didClick=true;},true);" +
@@ -29295,13 +29522,14 @@ function film(id) { return FILM_BY_ID[id]; }
     "document.addEventListener('dragstart',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!(t.closest&&t.closest('[draggable=true]'))){e.preventDefault();}},true);" +
     "document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==='f12'||(c&&s&&(k==='i'||k==='j'||k==='c'||k==='k'))||(c&&a&&(k==='i'||k==='j'||k==='u'||k==='c'))||(c&&!s&&(k==='u'||k==='s'))){e.preventDefault();e.stopPropagation();return false;}},true);" +
     "window.addEventListener('blur',drop,{passive:true});" +
+    "window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.tag==='proto-mode'){if(d.mode)document.documentElement.setAttribute('data-mode',d.mode);if(d.theme)document.documentElement.setAttribute('data-theme',d.theme);}});" +
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
   function build(k) {
     var doc = document.getElementById("src-" + k).textContent
                 .replace(/<\\\/script>/g, "<\/script>");
-    doc = doc.replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '"');
+    doc = doc.replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '" data-theme="' + THEME + '"');
     if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", IFRAME_IOS_INJECT + "</head>");
     var f = document.createElement("iframe");
     f.title = k;
@@ -31054,9 +31282,10 @@ function film(id) { return FILM_BY_ID[id]; }
   pickHomeRotation();
 
   var mHomeCuratedLimit = {};
-  function resolveCuratedDeck(deck, quiet, reqLimit) {
+  function resolveCuratedDeck(deck, quiet, reqLimit, isTopPriority) {
     if (!deck || !deck.list) return;
-    var targetLim = Math.min(deck.list.length, reqLimit || Math.max(mHomeCuratedLimit[deck.id] || 0, 24));
+    var defLim = isTopPriority ? 14 : 18;
+    var targetLim = Math.min(deck.list.length, reqLimit || Math.max(mHomeCuratedLimit[deck.id] || 0, defLim));
     if (mHomeCuratedCache[deck.id] && (mHomeCuratedLimit[deck.id] || 0) >= targetLim && !mHomeCuratedLoading[deck.id]) return;
     if (mHomeCuratedLoading[deck.id]) return;
     mHomeCuratedLimit[deck.id] = targetLim;
@@ -31154,7 +31383,8 @@ function film(id) { return FILM_BY_ID[id]; }
     }
     mHomeCuratedLoading[deck.id] = true;
 
-    var colWait = needColMap ? loadColPostersOnce(550) : Promise.resolve({});
+    var canBatchSrv = (location.protocol === "http:" || location.protocol === "https:");
+    var colWait = (needColMap && !canBatchSrv) ? loadColPostersOnce(350) : Promise.resolve(mColPostersMap || {});
     colWait.then(function (colMap) {
       var todo = needVoteFill.slice();
       var colHits = 0;
@@ -31169,7 +31399,6 @@ function film(id) { return FILM_BY_ID[id]; }
             poster_path: srv[1], vote_average: sVote, genre_ids: [], overview: ""
           };
           colHits++;
-          // 포스터는 즉시 보여주되, 평점(vote_average)·장르가 비어 있으면 TMDB 단건 조회로 백그라운드 보강!
           if (!(sVote > 0)) {
             todo.push({ idx: item.idx, yr: srv[2] || item.yr, ko: item.ko, en: item.en, fixedTid: srv[0], wantLang: item.wantLang, isDoc: item.isDoc, ck: item.ck, keepPoster: srv[1] });
           }
@@ -31194,18 +31423,58 @@ function film(id) { return FILM_BY_ID[id]; }
         pubTimer = setTimeout(function () {
           pubTimer = null;
           var clean = results.filter(Boolean);
-          if (clean.length >= 4) {
+          if (clean.length >= 2) {
             mHomeCuratedCache[deck.id] = clean;
             renderMobileHome();
           }
-        }, 160);
+        }, 65);
       }
 
       if (!todo.length) {
         publish(true);
         return;
       }
-      if (colHits && results.filter(Boolean).length >= 4) publish(false);
+      if (colHits && results.filter(Boolean).length >= 3) publish(false);
+
+      /* 고속 경로: 서버 1회 배치 요청(/api/home/curated-resolve)으로 12병렬 TMDB + 서버 RAM 캐시 즉시 수령! */
+      if (canBatchSrv && todo.length >= 2) {
+        var reqItems = todo.map(function (it) {
+          return [it.yr, it.ko, it.en || "", it.fixedTid || 0, it.wantLang || "", it.isDoc ? 1 : 0];
+        });
+        fetch("/api/home/curated-resolve", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: reqItems })
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !Array.isArray(j.items)) return false;
+            var gotAny = false, dirtySrv = false;
+            j.items.forEach(function (m, i) {
+              var it = todo[i];
+              if (!it || !m || !m.id || !m.poster_path) return;
+              results[it.idx] = m;
+              mHomeCurStore[it.ck] = Object.assign({ _ts: Date.now() }, m);
+              gotAny = true;
+              dirtySrv = true;
+            });
+            if (dirtySrv) saveHomeCurStore();
+            if (gotAny) {
+              publish(true);
+              return true;
+            }
+            return false;
+          })
+          .catch(function () { return false; })
+          .then(function (handled) {
+            if (handled) return;
+            runClientFallback();
+          });
+        return;
+      }
+      runClientFallback();
+      function runClientFallback() {
 
       function lookupOne(item) {
         if (item.fixedTid) {
@@ -31329,6 +31598,7 @@ function film(id) { return FILM_BY_ID[id]; }
         if (dirty) saveHomeCurStore();
         publish(true);
       });
+      }
     });
   }
 
@@ -31838,12 +32108,28 @@ function film(id) { return FILM_BY_ID[id]; }
 
     // 로테이션 슬롯 비동기 로드 예약 (총 62종 큐레이션 풀에서 현재 화면 슬롯 전부 병렬 로드)
     var wantSlots = plan.slotOrder || ["fest1", "pred", "cine1", "exp", "pers", "cine2", "trend"];
-    if (wantSlots.indexOf("fest1") >= 0) resolveCuratedDeck(plan.festival);
-    if (wantSlots.indexOf("fest2") >= 0 && plan.festival2) resolveCuratedDeck(plan.festival2);
-    if (wantSlots.indexOf("cine1") >= 0) resolveCuratedDeck(plan.cinephile);
-    if (wantSlots.indexOf("cine2") >= 0 && plan.cinephile2) resolveCuratedDeck(plan.cinephile2);
-    if (wantSlots.indexOf("exp") >= 0) ensureExploreDeck(plan.explore, plan.explorePage);
-    if (wantSlots.indexOf("exp2") >= 0 && plan.explore2) ensureExploreDeck(plan.explore2, plan.explore2Page);
+    var topSlotId = wantSlots[0];
+    function launchSlotDeck(slotKey, isTop) {
+      if (slotKey === "fest1") resolveCuratedDeck(plan.festival, false, 0, isTop);
+      else if (slotKey === "fest2" && plan.festival2) resolveCuratedDeck(plan.festival2, false, 0, isTop);
+      else if (slotKey === "cine1") resolveCuratedDeck(plan.cinephile, false, 0, isTop);
+      else if (slotKey === "cine2" && plan.cinephile2) resolveCuratedDeck(plan.cinephile2, false, 0, isTop);
+      else if (slotKey === "exp") ensureExploreDeck(plan.explore, plan.explorePage);
+      else if (slotKey === "exp2" && plan.explore2) ensureExploreDeck(plan.explore2, plan.explore2Page);
+    }
+    // 맨 위 1번 큐레이션 슬롯을 0ms 최우선 단독 발사!
+    launchSlotDeck(topSlotId, true);
+    var lowerSlots = wantSlots.slice(1).filter(function (s) {
+      return s === "fest1" || s === "fest2" || s === "cine1" || s === "cine2" || s === "exp" || s === "exp2";
+    });
+    if (lowerSlots.length) {
+      if (!window.__mLowerLaunchTimer) {
+        window.__mLowerLaunchTimer = setTimeout(function () {
+          window.__mLowerLaunchTimer = 0;
+          lowerSlots.forEach(function (sk) { launchSlotDeck(sk, false); });
+        }, 120);
+      }
+    }
     if (plan.trend) {
       if (plan.trend.kind === "nowPlaying" && !mNowPlayingCache && typeof APP.nowPlaying === "function") {
         mNowPlayingCache = [];

@@ -278,6 +278,208 @@ def tmdb_proxy(subpath):
     except Exception:
         return jsonify({"error": "TMDB 서버 연결에 실패했습니다"}), 502
 
+# ── 홈 상단 큐레이션 1-요청 초고속 일괄 리졸버 (서버 RAM 캐시 + 12병렬 TMDB 조회) ──
+import math as _cur_math
+import concurrent.futures as _cur_cf
+
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=12, thread_name_prefix="cur-resolve")
+_CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
+_CUR_RESOLVE_LOCK = _threading.Lock()
+_CUR_NORM_RE = re.compile(r"[\s·.,'\":!?\-–—()\[\]]+")
+
+
+def _cur_norm(s):
+    return _CUR_NORM_RE.sub("", str(s or "").replace("′", "'").replace("’", "'").replace("‘", "'").replace("`", "'")).lower()
+
+
+def _cur_lang_ok(actual, want):
+    if not want or not actual:
+        return True
+    if want == actual:
+        return True
+    if want in ("zh", "cn") and actual in ("zh", "cn", "yue"):
+        return True
+    if want == "no" and actual in ("no", "nb", "nn"):
+        return True
+    return False
+
+
+def _cur_tmdb_get(subpath, params, key, timeout=3.2):
+    headers = {"User-Agent": "FILM-ARCHIVE/1.0", "Accept": "application/json"}
+    p = dict(params or {})
+    if len(key) > 80 or key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        p["api_key"] = key
+    try:
+        r = _TMDB_PROXY_SESSION.get(
+            f"https://api.themoviedb.org/3/{subpath.lstrip('/')}",
+            params=p, headers=headers, timeout=timeout,
+        )
+        return r.json() if r.ok else None
+    except Exception:
+        return None
+
+
+def _cur_resolve_one(entry, key):
+    try:
+        yr = int(entry[0] or 0)
+    except Exception:
+        yr = 0
+    ko = str(entry[1] or "").strip()
+    en = str(entry[2] or "").strip() if len(entry) > 2 else ""
+    try:
+        fixed_tid = int(entry[3] or 0) if len(entry) > 3 else 0
+    except Exception:
+        fixed_tid = 0
+    want_lang = str(entry[4] or "").strip() if len(entry) > 4 else ""
+    is_doc = bool(entry[5]) if len(entry) > 5 else False
+
+    ck = f"{ko}|{yr}|{want_lang}|{fixed_tid}"
+    now = _time.monotonic()
+    with _CUR_RESOLVE_LOCK:
+        hit = _CUR_RESOLVE_CACHE.get(ck)
+        if hit and hit[0] > now:
+            return hit[1]
+
+    m = None
+    if fixed_tid > 0:
+        d = _cur_tmdb_get(f"movie/{fixed_tid}", {"language": "ko-KR"}, key, timeout=2.8)
+        if isinstance(d, dict) and d.get("id") and d.get("poster_path"):
+            m = d
+    else:
+        want_ko = _cur_norm(ko)
+        want_en = _cur_norm(en)
+        is_multi_en = " " in en
+
+        def score_list(lst):
+            if not isinstance(lst, list) or not lst:
+                return None
+            best, best_sc, best_exact = None, -1.0, False
+            for cand in lst:
+                if not isinstance(cand, dict) or not cand.get("id") or not cand.get("poster_path"):
+                    continue
+                rd = str(cand.get("release_date") or "")
+                my = int(rd[:4]) if len(rd) >= 4 and rd[:4].isdigit() else 0
+                yd = abs(my - yr) if (my and yr) else 9
+                if my and yr and yd > 2:
+                    continue
+                mt = _cur_norm(cand.get("title"))
+                mo = _cur_norm(cand.get("original_title"))
+                exact_ko = bool(want_ko and (mt == want_ko or mo == want_ko))
+                exact_en = bool(want_en and (mo == want_en or mt == want_en))
+                partial_ko = (not exact_ko) and len(want_ko) >= 3 and (want_ko in mt or want_ko in mo)
+                partial_en = (not exact_en) and is_multi_en and len(want_en) >= 7 and (want_en in mo or want_en in mt)
+                if not (exact_ko or exact_en or partial_ko or partial_en):
+                    continue
+                vc = float(cand.get("vote_count") or 0)
+                va = float(cand.get("vote_average") or 0)
+                sc = 95.0 if yd == 0 else (65.0 if yd == 1 else 35.0)
+                if exact_ko:
+                    sc += 130.0
+                elif exact_en:
+                    sc += 115.0
+                elif partial_ko:
+                    sc += 25.0
+                elif partial_en:
+                    sc += 16.0
+                if want_lang:
+                    sc += 145.0 if _cur_lang_ok(cand.get("original_language"), want_lang) else -280.0
+                gids = cand.get("genre_ids") or []
+                if (not is_doc) and 99 in gids:
+                    sc -= 110.0
+                if 10770 in gids:
+                    sc -= 100.0
+                if vc < 5 and yr >= 1970:
+                    sc -= 115.0
+                elif vc < 15 and yr >= 1985:
+                    sc -= 55.0
+                if 0 < va < 4.8 and vc >= 2:
+                    sc -= 80.0
+                sc += min(44.0, _cur_math.log(vc + 1.0) * 6.5)
+                if sc > best_sc:
+                    best_sc = sc
+                    best = cand
+                    best_exact = exact_ko or exact_en
+            if not best or best_sc < 125.0:
+                return None
+            return (best, best_exact)
+
+        def search_q(q, use_yr):
+            if not q:
+                return []
+            cq = q.replace("′", "'").replace("’", "'").replace("‘", "'").strip()
+            p = {"language": "ko-KR", "query": cq, "include_adult": "false"}
+            if use_yr and yr:
+                p["primary_release_year"] = str(yr)
+            d = _cur_tmdb_get("search/movie", p, key, timeout=2.8)
+            return (d.get("results") or []) if isinstance(d, dict) else []
+
+        primary_q = ko if (want_lang == "ko" or not en) else en
+        alt_q = en if primary_q == ko else ko
+        res1 = search_q(primary_q, True)
+        hit1 = score_list(res1)
+        min_v = 8 if (yr and yr < 1970) else 25
+        if hit1 and hit1[1] and (hit1[0].get("vote_count") or 0) >= min_v and (not (hit1[0].get("vote_average") or 0) or (hit1[0].get("vote_average") or 0) >= 5.2):
+            m = hit1[0]
+        else:
+            merged = list(res1)
+            seen_ids = {x.get("id") for x in merged if isinstance(x, dict)}
+            for extra_q in [primary_q] + ([alt_q] if alt_q and alt_q != primary_q else []):
+                for x in search_q(extra_q, False):
+                    if isinstance(x, dict) and x.get("id") and x["id"] not in seen_ids:
+                        seen_ids.add(x["id"])
+                        merged.append(x)
+            hit2 = score_list(merged)
+            if hit2:
+                m = hit2[0]
+
+    if not m or not m.get("id") or not m.get("poster_path"):
+        return None
+
+    title_raw = str(m.get("title") or "")
+    has_ko = bool(re.search(r"[가-힣]", title_raw))
+    gids = m.get("genre_ids")
+    if not isinstance(gids, list):
+        gids = [g.get("id") for g in (m.get("genres") or []) if isinstance(g, dict) and g.get("id")]
+    norm = {
+        "id": int(m["id"]),
+        "title": title_raw if has_ko else (ko or title_raw or str(m.get("original_title") or "")),
+        "original_title": str(m.get("original_title") or en or ""),
+        "release_date": str(m.get("release_date") or (f"{yr}-01-01" if yr else "")),
+        "poster_path": str(m["poster_path"]),
+        "vote_average": float(m.get("vote_average") or 0),
+        "genre_ids": gids[:6],
+        "overview": str(m.get("overview") or "")[:360],
+    }
+    with _CUR_RESOLVE_LOCK:
+        if len(_CUR_RESOLVE_CACHE) >= 2600:
+            for k in list(_CUR_RESOLVE_CACHE.keys())[:400]:
+                _CUR_RESOLVE_CACHE.pop(k, None)
+        _CUR_RESOLVE_CACHE[ck] = (now + 7 * 86400.0, norm)
+    return norm
+
+
+@app.route("/api/home/curated-resolve", methods=["POST"])
+def curated_resolve_batch():
+    body = request.get_json(silent=True) or {}
+    items = body.get("items")
+    if not isinstance(items, list) or not items:
+        return jsonify({"ok": True, "items": []})
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "items": []}), 500
+    batch = [x for x in items[:24] if isinstance(x, list) and len(x) >= 2]
+    futs = [_CUR_RESOLVE_POOL.submit(_cur_resolve_one, e, key) for e in batch]
+    out = []
+    for f in futs:
+        try:
+            out.append(f.result(timeout=4.5))
+        except Exception:
+            out.append(None)
+    return jsonify({"ok": True, "items": out})
+
+
 
 @app.after_request
 def _optimize_response(resp):

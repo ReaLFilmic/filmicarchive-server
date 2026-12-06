@@ -969,6 +969,7 @@ class PhotorealShelf3D {
     this.selectedId = null;
     this.removeMode = false;
     this.isLight = false;
+    this.themeName = "dark";
     this.disposed = false;
     this.inViewport = true;
     this.docVisible = !document.hidden;
@@ -1522,11 +1523,33 @@ class PhotorealShelf3D {
     return this.spineRedrawQueue.length > 0;
   }
 
+  setTheme(theme) {
+    const t = String(theme || (this.isLight ? "light" : "dark"));
+    if (this.themeName === t) return;
+    this.themeName = t;
+    const nextLight = (t === "light");
+    if (this.isLight !== nextLight) {
+      this.setLightMode(nextLight);
+      return;
+    }
+    this._applyThemeBg();
+    this._wake(true);
+  }
+
+  _applyThemeBg() {
+    const bgMap = {
+      dark: 0x050506, light: 0xf2f2f4,
+      burgundy: 0x12070a, navy: 0x070c17, forest: 0x07100c, espresso: 0x110c09,
+    };
+    const hex = bgMap[this.themeName] != null ? bgMap[this.themeName] : (this.isLight ? 0xf2f2f4 : 0x050506);
+    if (this.scene && this.scene.background) this.scene.background.setHex(hex);
+  }
+
   setLightMode(isLight) {
     const next = !!isLight;
     if (this.isLight === next) return;
     this.isLight = next;
-    this.scene.background.setHex(next ? 0xf2f2f4 : 0x050506);
+    this._applyThemeBg();
     if (this.envRT) this.envRT.dispose();
     this.envRT = buildCleanGalleryEnv(this.renderer, next, this.isMobile);
     this.scene.environment = this.envRT.texture;
@@ -2269,7 +2292,8 @@ class PhotorealShelf3D {
     const sig = `${nextView}|${nextStyle}|${isMob ? 1 : 0}|${Math.round(hostW / 24)}|` +
       nextItems.map((it) => `${it.film && it.film.id}:${it.poster || ""}`).join(",");
 
-    this.setLightMode(!!opts.isLight);
+    if (opts.theme) this.setTheme(opts.theme);
+    else this.setLightMode(!!opts.isLight);
 
     if (this._layoutSig === sig && this.cases.length === nextItems.length) {
       this.selectedId = nextSel;
