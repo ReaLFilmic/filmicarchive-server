@@ -718,7 +718,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr237";
+const PBR_TEX_VER = "pbr238";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -6079,7 +6079,7 @@ export class Theater {
     const wallW = ROOM.xMax - ROOM.xMin;
     const roomD = ROOM.zMax - ROOM.zMin;
     const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
-    const ceilY = ROOM.yMax;
+    const ceilY = ROOM.h;
     const aoMat = this._getAoStripMat();
 
     const hkTileMat = new THREE.MeshStandardMaterial({
@@ -6338,73 +6338,78 @@ export class Theater {
     const C = "/watchroom/textures/cinema/";
     const wallW = ROOM.xMax - ROOM.xMin;
     const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
-    const ceilY = ROOM.yMax;
+    const ceilY = ROOM.h;
     const aoMat = this._getAoStripMat();
 
     const chromeMat = new THREE.MeshStandardMaterial({
-      color: 0xeaf4ff, roughness: 0.06, metalness: 0.98, envMapIntensity: 1.85,
+      color: 0xeef6ff, roughness: 0.05, metalness: 0.98, envMapIntensity: 1.95,
     });
     const titaniumMat = new THREE.MeshStandardMaterial({
-      color: 0xc8d8ea,
+      color: 0xcbdcf0,
       map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [2, 2], color: true, aniso }),
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [2, 2], color: false, aniso }),
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: loadPbrTex(C + "brushed_metal_rough.webp", { repeat: [2, 2], color: false, aniso }),
-      roughness: 0.24, metalness: 0.86, envMapIntensity: 1.48,
+      roughness: 0.22, metalness: 0.86, envMapIntensity: 1.52,
     });
     const bondiAcrylicMat = new THREE.MeshPhysicalMaterial({
-      color: 0x32a8f0, emissive: 0x1668b8, emissiveIntensity: 0.22,
-      roughness: 0.12, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06,
-      transparent: true, opacity: 0.42, envMapIntensity: 1.55,
+      color: 0x32a8f0, emissive: 0x1668b8, emissiveIntensity: 0.24,
+      roughness: 0.10, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.05,
+      transparent: true, opacity: 0.44, envMapIntensity: 1.60,
     });
     const cyanLedMat = new THREE.MeshBasicMaterial({ color: 0x8ce2ff, transparent: true, opacity: 0.95 });
     const whiteLedMat = new THREE.MeshBasicMaterial({ color: 0xf0faff, transparent: true, opacity: 0.96 });
     this.wonderFadeMats.push(
-      { m: bondiAcrylicMat, base: 0.42, baseEmissive: 0.22, kind: "y2kFuture" },
+      { m: bondiAcrylicMat, base: 0.44, baseEmissive: 0.24, kind: "y2kFuture" },
       { m: cyanLedMat,      base: 0.95, kind: "y2kFuture" },
       { m: whiteLedMat,     base: 0.96, kind: "y2kFuture" },
     );
 
+    // 1. 유선형 브러시드 티타늄 아치 리브 6기 + 콜드 캐소드 아이스블루 LED 띠 + 폴리시드 크롬 파이프
     const ribZs = [-16.5, -8.5, -0.5, 7.5, 15.5, 23.0];
     const halfW = ROOM.xMax - 0.25;
     ribZs.forEach((rz) => {
       const topBar = new THREE.Mesh(new THREE.BoxGeometry(wallW - 3.6, 0.44, 0.56), titaniumMat);
       topBar.position.set(0, ceilY - 0.34, rz);
-      const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(wallW - 4.2, 0.06, 0.12), cyanLedMat);
-      ledStrip.position.set(0, ceilY - 0.58, rz);
-      g.add(topBar, ledStrip);
+      const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(wallW - 4.2, 0.07, 0.14), cyanLedMat);
+      ledStrip.position.set(0, ceilY - 0.59, rz);
+      // 천장 중앙 반투명 본다이 블루 아크릴 루버 배플
+      const baffle = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.55, 0.12), bondiAcrylicMat);
+      baffle.position.set(0, ceilY - 0.92, rz);
+      g.add(topBar, ledStrip, baffle);
       for (const sx of [-1, 1]) {
         const yF = groundY(rz, sx * (ROOM.xMax - 1.0));
         const pH = ceilY - (yF - 0.30);
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, pH, 0.56), titaniumMat);
         col.position.set(sx * halfW, (yF - 0.30) + pH / 2, rz);
-        const chromePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, pH, 10), chromeMat);
-        chromePipe.position.set(sx * (halfW - 0.32), (yF - 0.30) + pH / 2, rz);
-        const brace = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.36, 0.48), titaniumMat);
-        brace.position.set(sx * (halfW - 1.05), ceilY - 1.15, rz);
+        const chromePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, pH, 10), chromeMat);
+        chromePipe.position.set(sx * (halfW - 0.34), (yF - 0.30) + pH / 2, rz);
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.38, 0.48), titaniumMat);
+        brace.position.set(sx * (halfW - 1.25), ceilY - 1.35, rz);
         brace.rotation.z = sx * 0.62;
         g.add(col, chromePipe, brace);
       }
     });
 
+    // 2. 좌·우 3연 뮤지엄 백라이트 아이스블루 & 크롬 라이트박스 (3베이 비반복 UV · 균형 잡힌 비율!)
     const lbTex = loadPbrTex(W + "y2kf_lightbox.webp", { repeat: [1, 1], color: true, aniso: Math.min(8, this._gpuMaxAniso || 4) });
     lbTex.wrapS = lbTex.wrapT = THREE.ClampToEdgeWrapping;
     const lbMat = new THREE.MeshPhysicalMaterial({
       map: lbTex, color: 0x3b4d60,
-      emissive: 0xdcf4ff, emissiveMap: lbTex, emissiveIntensity: 0.72,
-      roughness: 0.10, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.48,
+      emissive: 0xdcf4ff, emissiveMap: lbTex, emissiveIntensity: 0.78,
+      roughness: 0.09, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.52,
       transparent: false, depthWrite: true,
     });
-    this.wonderFadeMats.push({ m: lbMat, base: 1.0, baseEmissive: 0.72, kind: "y2kFuture" });
+    this.wonderFadeMats.push({ m: lbMat, base: 1.0, baseEmissive: 0.78, kind: "y2kFuture" });
 
     const bayCenters = [-12.5, 3.5, 19.2];
     const bayW = 6.8;
     for (const sx of [-1, 1]) {
       bayCenters.forEach((bz, bi) => {
         const yFloor = groundY(bz, sx * (ROOM.xMax - 1.0));
-        const yBot = Math.max(yFloor + 2.1, 3.8 + bi * 2.8);
-        const yTop = ceilY - 2.4;
-        const bH = Math.max(5.0, yTop - yBot);
+        const yBot = Math.max(yFloor + 2.2, 4.2 + bi * 2.8);
+        const yTop = Math.min(ceilY - 3.2, yBot + 10.8);
+        const bH = Math.max(5.2, yTop - yBot);
         const yMid = (yBot + yTop) / 2;
         const wx = sx * (ROOM.xMax - 0.14);
 
@@ -6424,12 +6429,13 @@ export class Theater {
         fB.position.set(wx - sx * 0.10, yBot - 0.07, bz);
         g.add(lbMesh, fT, fB);
         for (const cs of [-1, 1]) {
-          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.42, bH + 0.4, 0.10), bondiAcrylicMat);
-          fin.position.set(wx - sx * 0.26, yMid, bz + cs * (bayW / 2 + 0.18));
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.46, bH + 0.4, 0.10), bondiAcrylicMat);
+          fin.position.set(wx - sx * 0.28, yMid, bz + cs * (bayW / 2 + 0.18));
           g.add(fin);
         }
       });
 
+      // 하단 단차 밀착 티타늄 걸레받이 (7분할 곡면 계단 외곽 정합)
       const yfSp = SEAT_LAYOUTS.y2k_future || SEAT_LAYOUTS.y2k;
       const yfRows = yfSp.rows || SEAT_ROWS;
       const yfPitch = yfSp.rowPitch || 2.12;
@@ -6455,43 +6461,53 @@ export class Theater {
       }
     }
 
+    // 3. 스크린 좌·우 반투명 아이스블루 아크릴 윙 + 크롬 에지 기둥
     for (const sx of [-1, 1]) {
       const wing = new THREE.Mesh(new THREE.BoxGeometry(0.16, ceilY - 1.2, 2.2), bondiAcrylicMat);
       wing.position.set(sx * 16.8, (ceilY - 1.2) / 2, ROOM.zMin + 1.2);
       wing.rotation.y = sx * 0.26;
-      const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, ceilY - 1.0, 10), chromeMat);
+      const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, ceilY - 1.0, 10), chromeMat);
       edge.position.set(sx * 16.2, (ceilY - 1.0) / 2, ROOM.zMin + 0.52);
       g.add(wing, edge);
     }
 
+    // 4. 무중력 리퀴드 크롬 메타볼 오브 & 오비탈 링 클러스터 (동적 부유 — batchStaticGroup 제외!)
     this.y2kFutureOrbs = [];
     const orbSpecs = [
-      [-15.2, 6.2, -16.8, 1.05, 0.0], [-13.8, 7.6, -15.6, 0.58, 1.4], [-15.6, 8.2, -15.2, 0.42, 2.8],
-      [ 15.2, 6.4, -16.8, 1.05, 0.9], [ 13.8, 7.8, -15.5, 0.56, 2.3], [ 15.5, 8.4, -15.1, 0.40, 3.7],
+      [-15.2, 6.4, -16.8, 1.15, 0.0, true],  [-13.7, 7.9, -15.5, 0.60, 1.4, false], [-15.6, 8.6, -15.1, 0.42, 2.8, false],
+      [ 15.2, 6.6, -16.8, 1.15, 0.9, true],  [ 13.7, 8.1, -15.5, 0.58, 2.3, false], [ 15.6, 8.8, -15.1, 0.40, 3.7, false],
     ];
-    orbSpecs.forEach(([ox, oy, oz, rad, ph]) => {
+    orbSpecs.forEach(([ox, oy, oz, rad, ph, hasRing]) => {
+      const og = new THREE.Group();
       const orb = new THREE.Mesh(new THREE.SphereGeometry(rad, 28, 22), chromeMat);
-      orb.position.set(ox, oy, oz);
-      g.add(orb);
-      this.y2kFutureOrbs.push({ mesh: orb, baseY: oy, phase: ph });
+      og.add(orb);
+      if (hasRing) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.48, 0.036, 10, 42), chromeMat);
+        ring.rotation.set(1.12, 0.35, 0.25);
+        og.add(ring);
+      }
+      og.position.set(ox, oy, oz);
+      g.add(og);
+      this.y2kFutureOrbs.push({ mesh: og, baseY: oy, phase: ph });
     });
 
+    // 5. 천장 스튜디오 화이트 LED 라이트 바 2열 + 차가운 사이버 블루 포인트 조명 3기
     for (const sx of [-1, 1]) {
       const lBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 38.0), whiteLedMat);
       lBar.position.set(sx * 6.8, ceilY - 0.18, midZ - 1.5);
       g.add(lBar);
     }
-    const yfL1 = new THREE.PointLight(0xdaf4ff, 44, 52, 1.35);
-    yfL1.position.set(0, ceilY - 1.8, -8.0);
-    const yfL2 = new THREE.PointLight(0x52c8ff, 38, 48, 1.40);
-    yfL2.position.set(-11.5, ceilY - 2.6, 7.5);
-    const yfL3 = new THREE.PointLight(0x52c8ff, 38, 48, 1.40);
-    yfL3.position.set( 11.5, ceilY - 2.6, 7.5);
+    const yfL1 = new THREE.PointLight(0xdaf4ff, 48, 54, 1.35);
+    yfL1.position.set(0, ceilY - 2.0, -8.0);
+    const yfL2 = new THREE.PointLight(0x52c8ff, 42, 50, 1.38);
+    yfL2.position.set(-11.5, ceilY - 2.8, 7.5);
+    const yfL3 = new THREE.PointLight(0x52c8ff, 42, 50, 1.38);
+    yfL3.position.set( 11.5, ceilY - 2.8, 7.5);
     g.add(yfL1, yfL2, yfL3);
     this.wonderLights.push(
-      { l: yfL1, base: 44, kind: "y2kFuture" },
-      { l: yfL2, base: 38, kind: "y2kFuture" },
-      { l: yfL3, base: 38, kind: "y2kFuture" },
+      { l: yfL1, base: 48, kind: "y2kFuture" },
+      { l: yfL2, base: 42, kind: "y2kFuture" },
+      { l: yfL3, base: 42, kind: "y2kFuture" },
     );
 
     g.visible = !!(this.pal && this.pal.y2kFuture);
@@ -6500,7 +6516,7 @@ export class Theater {
     this.y2kFutureGroup = g;
   }
 
-  /* ── 신 맵 8: 스타워즈 (제국 오비탈 함교 + Battlefront II 실사 우주전 360° 파노라마 외부!) ── */
+  /* ── 신 맵 8: 스타워즈 (제국 오비탈 함교 + 실사 PBR 함선 텍스처 우주전!) ── */
   _buildStarWarsArchitecture() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
@@ -6509,9 +6525,9 @@ export class Theater {
     const wallW = ROOM.xMax - ROOM.xMin;
     const roomD = ROOM.zMax - ROOM.zMin;
     const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
-    const ceilY = ROOM.yMax;
+    const ceilY = ROOM.h;
 
-    // 1. 4K 실사 오비탈 우주전 360° 스카이 돔 (Battlefront II 스타 디스트로이어 · 데스스타 · X-윙 · 타이파이터 · 행성 대기권!)
+    // 1. 우주 별빛 + 정면(-Z) 청록 궤도 행성 대기권 360° 스카이 돔 (+Math.PI/2 회전으로 정면 -Z에 행성 정확 정렬!)
     const spaceTex = loadPbrTex(W + "sw_space_dome_360.webp", { repeat: [1, 1], color: true, aniso });
     spaceTex.wrapS = THREE.RepeatWrapping;
     spaceTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -6520,34 +6536,34 @@ export class Theater {
     });
     this.dimFixedMats.push({ m: spaceMat, base: new THREE.Color(0xffffff) });
     this.wonderFadeMats.push({ m: spaceMat, base: 1.0, kind: "starwars" });
-    const spaceDome = new THREE.Mesh(new THREE.SphereGeometry(210, 56, 36), spaceMat);
+    const spaceDome = new THREE.Mesh(new THREE.SphereGeometry(220, 56, 36), spaceMat);
     spaceDome.position.set(0, 4.0, 2.0);
-    spaceDome.rotation.y = -Math.PI / 2; // 정면(-Z)에 핵심 행성·전투기 파노라마 정중앙 정렬!
+    spaceDome.rotation.y = Math.PI / 2;
     g.add(spaceDome);
 
-    // 2. 제국 함교 실내 공용 재질 (무광 흑철 장갑 · 브러시드 티타늄 창틀 · 시그니처 백색 수직 라이트 슬릿 벽체)
+    // 2. 제국 함교 실내 공용 재질 (무광 흑철 장갑 · 브러시드 티타늄 창틀 · 백색 수직 라이트 슬릿 벽체)
     const hullMat = new THREE.MeshStandardMaterial({
-      color: 0x1a202a,
+      color: 0x1c2430,
       map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [2, 2], color: true, aniso }),
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [2, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.42, 0.42),
+      normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: loadPbrTex(C + "brushed_metal_rough.webp", { repeat: [2, 2], color: false, aniso }),
-      roughness: 0.34, metalness: 0.84, envMapIntensity: 1.35,
+      roughness: 0.34, metalness: 0.84, envMapIntensity: 1.40,
     });
     const darkArmorMat = new THREE.MeshStandardMaterial({
-      color: 0x0e131b, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.45,
+      color: 0x101620, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.48,
     });
     const slitAlb = loadPbrTex(W + "sw_wall_slit_albedo.webp", { repeat: [1, 1], color: true, aniso });
     const slitEm  = loadPbrTex(W + "sw_wall_slit_emissive.webp", { repeat: [1, 1], color: true, aniso });
     const slitNrm = loadPbrTex(W + "sw_wall_slit_normal.webp", { repeat: [1, 1], color: false, aniso });
     const imperialWallMat = new THREE.MeshStandardMaterial({
       map: slitAlb, normalMap: slitNrm, normalScale: new THREE.Vector2(0.85, 0.85),
-      emissive: 0xdff2ff, emissiveMap: slitEm, emissiveIntensity: 1.35,
+      emissive: 0xdff2ff, emissiveMap: slitEm, emissiveIntensity: 1.32,
       color: 0xffffff, roughness: 0.34, metalness: 0.72, envMapIntensity: 1.15,
     });
-    this.wonderFadeMats.push({ m: imperialWallMat, base: 1.0, baseEmissive: 1.35, kind: "starwars" });
+    this.wonderFadeMats.push({ m: imperialWallMat, base: 1.0, baseEmissive: 1.32, kind: "starwars" });
 
-    // 3. 계단 단차에 밀착된 좌·우 제국 함교 라이트 슬릿 허리벽 (공중 부유 0% · 정적 배칭 1드로우콜!)
+    // 3. 계단 단차에 밀착된 좌·우 제국 함교 라이트 슬릿 허리벽
     const swSpec = SEAT_LAYOUTS.starwars || SEAT_LAYOUTS.classic;
     const swRows = swSpec.rows || SEAT_ROWS;
     const swPitch = swSpec.rowPitch || 2.18;
@@ -6577,47 +6593,42 @@ export class Theater {
     }
 
     // 4. 스타 디스트로이어 함교 사다리꼴 경사 유리창 프레임 리브 6기 + 상부 중앙 장갑 천장 스파인
-    const spineW = 15.2;
+    const spineW = 14.4;
     const ceilSpine = new THREE.Mesh(new THREE.BoxGeometry(spineW, 0.65, roomD + 1.0), darkArmorMat);
-    ceilSpine.position.set(0, ceilY + 0.15, midZ);
+    ceilSpine.position.set(0, ceilY - 0.15, midZ);
     g.add(ceilSpine);
 
-    // 스크린 상단 및 좌·우 수평 사다리꼴 전망창 주프레임 빔
-    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(wallW - 1.5, 0.52, 0.62), hullMat);
-    frontHeader.position.set(0, ceilY - 0.35, ROOM.zMin + 0.45);
+    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(wallW - 2.0, 0.52, 0.62), hullMat);
+    frontHeader.position.set(0, ceilY - 0.45, ROOM.zMin + 0.45);
     const rearHeader = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.8, 0.68, 0.90), darkArmorMat);
-    rearHeader.position.set(0, ceilY - 0.20, ROOM.zMax + 0.15);
+    rearHeader.position.set(0, ceilY - 0.30, ROOM.zMax + 0.15);
     g.add(frontHeader, rearHeader);
 
     const strutZs = [-22.5, -13.5, -4.5, 4.5, 13.5, 22.5];
     for (const sx of [-1, 1]) {
-      // 측벽 수평 윈도우 씰 레일 & 상부 코너 종방향 빔
       const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, roomD + 0.6), hullMat);
-      topRail.position.set(sx * (spineW / 2 + 0.15), ceilY - 0.25, midZ);
-      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, roomD + 0.4), hullMat);
-      midRail.position.set(sx * (ROOM.xMax - 3.6), ceilY - 4.8, midZ);
+      topRail.position.set(sx * (spineW / 2 + 0.15), ceilY - 0.35, midZ);
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, roomD + 0.4), hullMat);
+      midRail.position.set(sx * (ROOM.xMax - 4.4), ceilY - 6.8, midZ);
       g.add(topRail, midRail);
 
-      // 사다리꼴 경사 창틀 기둥 (하단 외벽 -> 상단 천장 스파인으로 안쪽 경사 연결!)
       strutZs.forEach((sz) => {
         const yBot = groundY(sz, sx * (ROOM.xMax - 1.0)) + 2.2;
         const p1 = new THREE.Vector3(sx * (ROOM.xMax - 0.18), yBot, sz);
-        const p2 = new THREE.Vector3(sx * (spineW / 2 + 0.15), ceilY - 0.25, sz);
+        const p2 = new THREE.Vector3(sx * (spineW / 2 + 0.15), ceilY - 0.35, sz);
         const dir = new THREE.Vector3().subVectors(p2, p1);
         const len = dir.length();
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.44, len, 0.52), hullMat);
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.48, len, 0.56), hullMat);
         strut.position.copy(p1).addScaledVector(dir, 0.5);
         strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
         g.add(strut);
       });
 
-      // 스크린 좌·우 슬림 장갑 필러
       const sPil = new THREE.Mesh(new THREE.BoxGeometry(0.38, 19.6, 0.48), darkArmorMat);
       sPil.position.set(sx * 16.0, 9.6, ROOM.zMin + 0.50);
       g.add(sPil);
     }
 
-    // 전방 스크린 하단 함교 전술 콘솔 LED 라인 (미세한 사이안/레드 포인트)
     const cyanLineMat = new THREE.MeshBasicMaterial({ color: 0x56c8ff, transparent: true, opacity: 0.85 });
     const redLineMat  = new THREE.MeshBasicMaterial({ color: 0xff4c38, transparent: true, opacity: 0.82 });
     this.wonderFadeMats.push(
@@ -6634,10 +6645,162 @@ export class Theater {
     rStripR.position.set( 10.8, 0.54, ROOM.zMin + 1.84);
     g.add(consoleDeck, cStrip, rStripL, rStripR);
 
-    // 5. 원경 궤도 전투 레이저 볼트 8발 (동적 비행 — 실사 배경 위에서 생동감만 더하고, 저폴리 장난감 함선은 0개!)
+    // 5. ★ 실사 PBR 장갑 텍스처를 입힌 3D 스타워즈 함대 (스타 디스트로이어 · 데스스타 · X-윙 · 타이파이터!)
+    const grAlb = loadPbrTex(W + "sw_hull_greeble_albedo.webp",   { repeat: [3, 3], color: true,  aniso });
+    const grNrm = loadPbrTex(W + "sw_hull_greeble_normal.webp",   { repeat: [3, 3], color: false, aniso });
+    const grRgh = loadPbrTex(W + "sw_hull_greeble_rough.webp",    { repeat: [3, 3], color: false, aniso });
+    const grEm  = loadPbrTex(W + "sw_hull_greeble_emissive.webp", { repeat: [3, 3], color: true,  aniso });
+    const sdHullMat = new THREE.MeshStandardMaterial({
+      map: grAlb, normalMap: grNrm, normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: grRgh, emissive: 0xdff2ff, emissiveMap: grEm, emissiveIntensity: 1.35,
+      color: 0xd0d8e4, roughness: 0.54, metalness: 0.52, envMapIntensity: 1.25, fog: false,
+    });
+    const dsHullMat = new THREE.MeshStandardMaterial({
+      map: loadPbrTex(W + "sw_hull_greeble_albedo.webp", { repeat: [5, 3], color: true, aniso }),
+      normalMap: loadPbrTex(W + "sw_hull_greeble_normal.webp", { repeat: [5, 3], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      emissive: 0x9ec4e8, emissiveMap: loadPbrTex(W + "sw_hull_greeble_emissive.webp", { repeat: [5, 3], color: true, aniso }),
+      emissiveIntensity: 0.62, color: 0x8a94a2, roughness: 0.66, metalness: 0.42, envMapIntensity: 0.95, fog: false,
+    });
+    const xwHullMat = new THREE.MeshStandardMaterial({
+      map: loadPbrTex(W + "sw_xwing_albedo.webp", { repeat: [1, 1], color: true, aniso }),
+      normalMap: grNrm, normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0xe6e4de, roughness: 0.48, metalness: 0.45, envMapIntensity: 1.20, fog: false,
+    });
+    const tieSolarMat = new THREE.MeshStandardMaterial({
+      map: loadPbrTex(W + "sw_tie_solar_albedo.webp", { repeat: [1, 1], color: true, aniso }),
+      normalMap: loadPbrTex(W + "sw_tie_solar_normal.webp", { repeat: [1, 1], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.30, 1.30),
+      color: 0xffffff, roughness: 0.28, metalness: 0.72, envMapIntensity: 1.55, fog: false,
+    });
+    const cockpitGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x101824, roughness: 0.08, metalness: 0.2, clearcoat: 1.0, envMapIntensity: 1.8, fog: false,
+    });
+    const ionBlueMat = new THREE.MeshBasicMaterial({ color: 0x76d8ff, fog: false });
+    const ionPinkMat = new THREE.MeshBasicMaterial({ color: 0xff6b82, fog: false });
+    this.wonderFadeMats.push(
+      { m: sdHullMat, base: 1.0, baseEmissive: 1.35, kind: "starwars" },
+      { m: dsHullMat, base: 1.0, baseEmissive: 0.62, kind: "starwars" },
+    );
+
+    // 외부 우주 함선 전용 태양 직사광
+    const spaceSun = new THREE.DirectionalLight(0xdcf0ff, 2.2);
+    spaceSun.position.set(-45, 55, -20);
+    g.add(spaceSun);
+    this.wonderLights.push({ l: spaceSun, base: 2.2, kind: "starwars" });
+
+    const makeStarDestroyer = (sc = 1.0) => {
+      const sg = new THREE.Group();
+      const hullGeo = new THREE.ConeGeometry(10.5, 30.0, 4);
+      hullGeo.rotateY(Math.PI / 4);
+      hullGeo.scale(1.18, 1.0, 0.26);
+      hullGeo.rotateX(-Math.PI / 2);
+      const hull = new THREE.Mesh(hullGeo, sdHullMat);
+      const deck1 = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.55, 13.5), sdHullMat);
+      deck1.position.set(0, 1.55, 4.8);
+      const deck2 = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.35, 8.6), sdHullMat);
+      deck2.position.set(0, 2.85, 6.8);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.6, 2.4), sdHullMat);
+      neck.position.set(0, 4.8, 8.4);
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.45, 2.0), sdHullMat);
+      bridge.position.set(0, 6.7, 8.6);
+      const domL = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), sdHullMat);
+      domL.position.set(-2.2, 7.8, 8.6);
+      const domR = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), sdHullMat);
+      domR.position.set( 2.2, 7.8, 8.6);
+      sg.add(hull, deck1, deck2, neck, bridge, domL, domR);
+      for (const ex of [-3.4, 0, 3.4]) {
+        const eng = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, 1.2, 12), ionBlueMat);
+        eng.rotation.x = Math.PI / 2;
+        eng.position.set(ex, 0.2, 14.8);
+        sg.add(eng);
+      }
+      sg.scale.setScalar(sc);
+      return sg;
+    };
+
+    const makeXWing = (sc = 1.0) => {
+      const xg = new THREE.Group();
+      const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.52, 5.2, 6), xwHullMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.z = -1.2;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 2.8), xwHullMat);
+      body.position.z = 1.6;
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 1.8), cockpitGlassMat);
+      canopy.position.set(0, 0.46, 0.5);
+      xg.add(nose, body, canopy);
+      for (const [sy, sx] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.09, 1.15), xwHullMat);
+        wing.position.set(sx * 2.15, sy * 0.52, 1.9);
+        wing.rotation.z = sx * sy * 0.25;
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.8, 6), darkArmorMat);
+        can.rotation.x = Math.PI / 2;
+        can.position.set(sx * 3.95, sy * 0.96, 1.0);
+        const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.9, 8), darkArmorMat);
+        eng.rotation.x = Math.PI / 2;
+        eng.position.set(sx * 0.78, sy * 0.34, 2.85);
+        const glow = new THREE.Mesh(new THREE.CircleGeometry(0.21, 10), ionPinkMat);
+        glow.position.set(sx * 0.78, sy * 0.34, 3.32);
+        xg.add(wing, can, eng, glow);
+      }
+      xg.scale.setScalar(sc);
+      return xg;
+    };
+
+    const makeTieFighter = (sc = 1.0) => {
+      const tg = new THREE.Group();
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), sdHullMat);
+      const view = new THREE.Mesh(new THREE.CircleGeometry(0.46, 8), cockpitGlassMat);
+      view.position.set(0, 0.08, -0.84);
+      view.rotation.y = Math.PI;
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.3, 8), sdHullMat);
+      pylon.rotation.z = Math.PI / 2;
+      tg.add(pod, view, pylon);
+      const wingGeo = new THREE.CylinderGeometry(2.15, 2.15, 0.09, 6);
+      wingGeo.rotateZ(Math.PI / 2);
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(wingGeo, tieSolarMat);
+        w.position.x = sx * 1.68;
+        tg.add(w);
+      }
+      tg.scale.setScalar(sc);
+      return tg;
+    };
+
+    const sdMain = makeStarDestroyer(1.55);
+    sdMain.position.set(-46, 36, -78);
+    sdMain.rotation.set(0.12, 0.56, -0.06);
+    g.add(sdMain);
+
+    const sdFlank = makeStarDestroyer(1.05);
+    sdFlank.position.set(62, 26, -98);
+    sdFlank.rotation.set(-0.08, -0.78, 0.05);
+    g.add(sdFlank);
+
+    const dsGrp = new THREE.Group();
+    const dsSphere = new THREE.Mesh(new THREE.SphereGeometry(22.0, 36, 28), dsHullMat);
+    const dsTrench = new THREE.Mesh(new THREE.TorusGeometry(22.05, 0.45, 8, 48), darkArmorMat);
+    dsTrench.rotation.x = Math.PI / 2;
+    const dsDish = new THREE.Mesh(new THREE.SphereGeometry(5.6, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.45), darkArmorMat);
+    dsDish.position.set(-8.2, 8.6, 17.5);
+    dsDish.lookAt(-26, 26, 48);
+    dsGrp.add(dsSphere, dsTrench, dsDish);
+    dsGrp.position.set(44, 42, -135);
+    g.add(dsGrp);
+
+    const xw1 = makeXWing(1.15); xw1.position.set(-24, 30, -52); xw1.rotation.set(0.18, -0.58, -0.34); g.add(xw1);
+    const xw2 = makeXWing(0.95); xw2.position.set(-34, 24, -64); xw2.rotation.set(0.14, -0.52, -0.28); g.add(xw2);
+    const xw3 = makeXWing(1.05); xw3.position.set( 32, 34, -66); xw3.rotation.set(-0.16, 0.72,  0.38); g.add(xw3);
+
+    const tie1 = makeTieFighter(1.05); tie1.position.set(-14, 29, -56); tie1.rotation.set(0.12, -0.45, -0.22); g.add(tie1);
+    const tie2 = makeTieFighter(0.95); tie2.position.set( 24, 27, -58); tie2.rotation.set(-0.10, 0.55,  0.18); g.add(tie2);
+    const tie3 = makeTieFighter(0.90); tie3.position.set(-48, 22, -24); tie3.rotation.set(0.08,  1.20, -0.15); g.add(tie3);
+    const tie4 = makeTieFighter(0.90); tie4.position.set( 48, 25, -28); tie4.rotation.set(-0.08,-1.15,  0.14); g.add(tie4);
+
+    // 6. 원경 터보레이저 볼트 8발 (동적 비행)
     this.swBolts = [];
-    const boltRedMat   = new THREE.MeshBasicMaterial({ color: 0xff4433, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
-    const boltGreenMat = new THREE.MeshBasicMaterial({ color: 0x4dff6e, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const boltRedMat   = new THREE.MeshBasicMaterial({ color: 0xff4433, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const boltGreenMat = new THREE.MeshBasicMaterial({ color: 0x4dff6e, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.wonderFadeMats.push(
       { m: boltRedMat,   base: 0.92, kind: "starwars" },
       { m: boltGreenMat, base: 0.92, kind: "starwars" },
@@ -6645,14 +6808,10 @@ export class Theater {
     const boltGeo = new THREE.CylinderGeometry(0.11, 0.11, 14.0, 6);
     boltGeo.rotateZ(Math.PI / 2);
     const boltDefs = [
-      [-65, 34, -85,  1, 68, 0.14, true],
-      [ 70, 28, -92, -1, 74, -0.18, false],
-      [-55, 22, -78,  1, 62, -0.10, false],
-      [ 62, 38, -88, -1, 78, 0.12, true],
-      [-74, 26, -35,  1, 64, 0.08, true],
-      [ 74, 32, -40, -1, 70, -0.14, false],
-      [-68, 24,  15,  1, 58, -0.06, false],
-      [ 68, 30,  10, -1, 66, 0.10, true],
+      [-65, 34, -85,  1, 68, 0.14, true],  [ 70, 28, -92, -1, 74, -0.18, false],
+      [-55, 22, -78,  1, 62, -0.10, false],[ 62, 38, -88, -1, 78, 0.12, true],
+      [-74, 26, -35,  1, 64, 0.08, true],  [ 74, 32, -40, -1, 70, -0.14, false],
+      [-68, 24,  15,  1, 58, -0.06, false],[ 68, 30,  10, -1, 66, 0.10, true],
     ];
     boltDefs.forEach(([bx, by, bz, dir, spd, pitch, isRed], idx) => {
       const bm = new THREE.Mesh(boltGeo, isRed ? boltRedMat : boltGreenMat);
@@ -6663,18 +6822,17 @@ export class Theater {
       this.swBolts.push({ mesh: bm, baseX: bx, baseY: by, baseZ: bz, dir, spd, span: 150, phase: idx * 23.0 });
     });
 
-    // 6. 함교 내부 궤도 반사광 포인트 라이트 3기
-    const swL1 = new THREE.PointLight(0x66c2ff, 34, 52, 1.42);
-    swL1.position.set(0, ceilY - 2.6, -12.0);
-    const swL2 = new THREE.PointLight(0xd8ecff, 26, 44, 1.48);
+    const swL1 = new THREE.PointLight(0x66c2ff, 38, 54, 1.40);
+    swL1.position.set(0, ceilY - 3.2, -12.0);
+    const swL2 = new THREE.PointLight(0xd8ecff, 28, 46, 1.46);
     swL2.position.set(-13.5, 7.5, 6.0);
-    const swL3 = new THREE.PointLight(0xd8ecff, 26, 44, 1.48);
+    const swL3 = new THREE.PointLight(0xd8ecff, 28, 46, 1.46);
     swL3.position.set( 13.5, 7.5, 6.0);
     g.add(swL1, swL2, swL3);
     this.wonderLights.push(
-      { l: swL1, base: 34, kind: "starwars" },
-      { l: swL2, base: 26, kind: "starwars" },
-      { l: swL3, base: 26, kind: "starwars" },
+      { l: swL1, base: 38, kind: "starwars" },
+      { l: swL2, base: 28, kind: "starwars" },
+      { l: swL3, base: 28, kind: "starwars" },
     );
 
     g.visible = !!(this.pal && this.pal.starwars);
@@ -6683,7 +6841,7 @@ export class Theater {
     this.starwarsGroup = g;
   }
 
-  /* ── 신 맵 9: 안녕, 용문객잔 (不散 · 복화대희원 福和大戲院 2003 — 차이밍량 비 오는 노후 대만 대극장) ── */
+  /* ── 신 맵 9: 안녕, 용문객잔 (不散 · 복화대희원 福和大戲院 2003 — 실사 3D 출구·입구 건축!) ── */
   _buildDragonInnArchitecture() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
@@ -6691,12 +6849,9 @@ export class Theater {
     const C = "/watchroom/textures/cinema/";
     const L = "/watchroom/textures/lounge/";
     const wallW = ROOM.xMax - ROOM.xMin;
-    const roomD = ROOM.zMax - ROOM.zMin;
-    const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
-    const ceilY = ROOM.yMax;
+    const ceilY = ROOM.h;
     const aoMat = this._getAoStripMat();
 
-    // 1. 복화대희원 실사 PBR 재질 (에이징 청록 유성페인트 허리벽 · 낡은 원목 몰딩 · 습기 찬 회색 콘크리트 보)
     const dadoMat = new THREE.MeshStandardMaterial({
       color: 0xd0e2e0,
       map: loadPbrTex(W + "di_dado_albedo.webp", { repeat: [1.4, 1.0], color: true, aniso }),
@@ -6706,24 +6861,43 @@ export class Theater {
       roughness: 0.62, metalness: 0.02, envMapIntensity: 0.64,
     });
     const oldWoodMat = new THREE.MeshStandardMaterial({
-      color: 0x4c3a2d,
+      color: 0x4e3a2c,
       map: loadPbrTex(L + "walnut_albedo.webp", { repeat: [1, 3], color: true, aniso }),
       normalMap: loadPbrTex(L + "walnut_normal.webp", { repeat: [1, 3], color: false, aniso }),
-      roughness: 0.78, metalness: 0.02, envMapIntensity: 0.28,
+      roughness: 0.74, metalness: 0.02, envMapIntensity: 0.30,
+    });
+    const doorLeafMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: loadPbrTex(W + "di_door_albedo.webp", { repeat: [1, 1], color: true, aniso }),
+      normalMap: loadPbrTex(W + "di_door_normal.webp", { repeat: [1, 1], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: loadPbrTex(W + "di_door_rough.webp", { repeat: [1, 1], color: false, aniso }),
+      roughness: 0.68, metalness: 0.06, envMapIntensity: 0.55,
     });
     const darkMetalMat = new THREE.MeshStandardMaterial({
       color: 0x1c2424,
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 3], color: false, aniso }),
-      roughness: 0.54, metalness: 0.65, envMapIntensity: 0.45,
+      roughness: 0.52, metalness: 0.68, envMapIntensity: 0.50,
+    });
+    const agedBrassMat = new THREE.MeshStandardMaterial({
+      color: 0x9c824c,
+      normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 2], color: false, aniso }),
+      roughness: 0.34, metalness: 0.86, envMapIntensity: 1.15,
+    });
+    const redVelvetMat = new THREE.MeshStandardMaterial({
+      color: 0x5c181a,
+      map: loadPbrTex(C + "velvet_seat_albedo.webp", { repeat: [1, 3], color: true, aniso }),
+      normalMap: loadPbrTex(C + "velvet_seat_normal.webp", { repeat: [1, 3], color: false, aniso }),
+      roughness: 0.92, metalness: 0.0, envMapIntensity: 0.20,
     });
     const beamMat = new THREE.MeshStandardMaterial({
-      color: 0x161c1c,
+      color: 0x182020,
       map: loadPbrTex(C + "plaster_wall_albedo.webp", { repeat: [4, 1], color: true, aniso }),
       normalMap: loadPbrTex(C + "plaster_wall_normal.webp", { repeat: [4, 1], color: false, aniso }),
-      roughness: 0.94, metalness: 0.0, envMapIntensity: 0.18,
+      roughness: 0.92, metalness: 0.0, envMapIntensity: 0.22,
     });
 
-    // 2. 좌·우 복화대희원 시그니처 낡은 청록색 페인트 허리벽 (전방 평지 + 16계단 단차 + 후방 통로 전구간 완벽 밀착!)
+    // 1. 좌·우 복화대희원 낡은 청록 유성페인트 허리벽 (16계단 전구간 밀착)
     const diSpec = SEAT_LAYOUTS.dragoninn || SEAT_LAYOUTS.classic;
     const diRows = diSpec.rows || SEAT_ROWS;
     const diPitch = diSpec.rowPitch || 2.20;
@@ -6756,49 +6930,144 @@ export class Theater {
       addFuhoDado(sx, zLast, ROOM.zMax - 0.1, LOUNGE_FLOOR_Y, LOUNGE_FLOOR_Y - 0.16);
     }
 
-    // 3. 상징적 연출 ① — 스크린 좌·우측 낡은 출입문 & 따뜻한 텅스텐 복도 (영화 스틸컷 2021030608394844 & 복도 오마주!)
-    const corrTex = loadPbrTex(W + "di_corridor_depth.webp", { repeat: [1, 1], color: true, aniso });
-    const corrMat = new THREE.MeshBasicMaterial({ map: corrTex, color: 0xe6d6bc, transparent: true, opacity: 0.94 });
+    // 2. ★ 실사 3D 전방 비상 출구 2곳 (양개형 목재 방화문 PBR · 황동 푸시바 · 철망 유리창 · 경첩 · 전선관 · 安全門!)
     const exitTex = loadPbrTex(W + "di_exit_sign.webp", { repeat: [1, 1], color: true, aniso });
     const exitMat = new THREE.MeshStandardMaterial({
-      map: exitTex, color: 0x385042, emissive: 0x9ef5be, emissiveMap: exitTex, emissiveIntensity: 1.38,
-      roughness: 0.25, metalness: 0.04,
+      map: exitTex, color: 0x2e4a3b, emissive: 0x9ef5be, emissiveMap: exitTex, emissiveIntensity: 1.32,
+      roughness: 0.24, metalness: 0.04,
+    });
+    const wiredGlassTex = loadPbrTex(W + "nc_wired_glass.webp", { repeat: [1, 1], color: true, aniso });
+    const warmPortholeMat = new THREE.MeshStandardMaterial({
+      map: wiredGlassTex, color: 0x5c462e, emissive: 0xe6a858, emissiveMap: wiredGlassTex, emissiveIntensity: 1.15,
+      roughness: 0.22, metalness: 0.04,
+    });
+    const tealPortholeMat = new THREE.MeshStandardMaterial({
+      map: wiredGlassTex, color: 0x264648, emissive: 0x54b8b2, emissiveMap: wiredGlassTex, emissiveIntensity: 0.95,
+      roughness: 0.22, metalness: 0.04,
     });
     const rainStTex = loadPbrTex(W + "di_rain_street.webp", { repeat: [1, 1], color: true, aniso });
     const rainStMat = new THREE.MeshPhysicalMaterial({
-      map: rainStTex, color: 0x2a3c3c, emissive: 0x76d6cc, emissiveMap: rainStTex, emissiveIntensity: 0.48,
+      map: rainStTex, color: 0x2a3c3c, emissive: 0x76d6cc, emissiveMap: rainStTex, emissiveIntensity: 0.52,
       roughness: 0.18, metalness: 0.04, clearcoat: 0.85, transparent: false, depthWrite: true,
     });
-    const warmDoorMat = new THREE.MeshBasicMaterial({ color: 0xe8b472, transparent: true, opacity: 0.86 });
     this.wonderFadeMats.push(
-      { m: corrMat,     base: 0.94, kind: "dragoninn" },
-      { m: exitMat,     base: 1.0,  baseEmissive: 1.38, kind: "dragoninn" },
-      { m: rainStMat,   base: 1.0,  baseEmissive: 0.48, kind: "dragoninn" },
-      { m: warmDoorMat, base: 0.86, kind: "dragoninn" },
+      { m: exitMat,         base: 1.0, baseEmissive: 1.32, kind: "dragoninn" },
+      { m: warmPortholeMat, base: 1.0, baseEmissive: 1.15, kind: "dragoninn" },
+      { m: tealPortholeMat, base: 1.0, baseEmissive: 0.95, kind: "dragoninn" },
+      { m: rainStMat,       base: 1.0, baseEmissive: 0.52, kind: "dragoninn" },
     );
 
-    // 전방 스크린 왼쪽·오른쪽 끝 낡은 목재 출구 문 + 녹색 "安全門 EXIT" 라이트박스
-    for (const sx of [-1, 1]) {
-      const doorX = sx * 17.6;
-      const doorZ = ROOM.zMin + 0.26;
-      const dW = 2.45, dH = 4.65;
-      // 왼쪽은 영화 속 매표원 여인이 서 있던 따뜻한 회반죽 출구, 오른쪽은 짙은 청록 복도 깊이
-      const doorBack = new THREE.Mesh(new THREE.PlaneGeometry(dW, dH), sx < 0 ? warmDoorMat : corrMat);
-      doorBack.position.set(doorX, dH / 2, doorZ);
-      const jL = new THREE.Mesh(new THREE.BoxGeometry(0.18, dH + 0.16, 0.28), oldWoodMat);
-      jL.position.set(doorX - dW / 2 - 0.08, dH / 2, doorZ + 0.04);
-      const jR = new THREE.Mesh(new THREE.BoxGeometry(0.18, dH + 0.16, 0.28), oldWoodMat);
-      jR.position.set(doorX + dW / 2 + 0.08, dH / 2, doorZ + 0.04);
-      const jT = new THREE.Mesh(new THREE.BoxGeometry(dW + 0.34, 0.22, 0.30), oldWoodMat);
-      jT.position.set(doorX, dH + 0.10, doorZ + 0.04);
-      // 녹색 安全門 비상구 라이트박스
-      const exBox = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 0.18), darkMetalMat);
-      exBox.position.set(doorX, dH + 0.68, doorZ + 0.08);
-      const exFace = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.44), exitMat);
-      exFace.position.set(doorX, dH + 0.68, doorZ + 0.18);
-      g.add(doorBack, jL, jR, jT, exBox, exFace);
+    const buildRealTheaterExitDoor = (doorX, doorZ, isWarmLeft) => {
+      const dg = new THREE.Group();
+      const dW = 2.15, dH = 3.55;
+      const recessBack = new THREE.Mesh(new THREE.BoxGeometry(dW + 0.04, dH + 0.04, 0.12), darkMetalMat);
+      recessBack.position.set(0, dH / 2, 0.04);
+      const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.20, dH + 0.24, 0.36), oldWoodMat);
+      jambL.position.set(-dW / 2 - 0.10, (dH + 0.24) / 2, 0.14);
+      const jambR = new THREE.Mesh(new THREE.BoxGeometry(0.20, dH + 0.24, 0.36), oldWoodMat);
+      jambR.position.set( dW / 2 + 0.10, (dH + 0.24) / 2, 0.14);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(dW + 0.44, 0.24, 0.38), oldWoodMat);
+      lintel.position.set(0, dH + 0.12, 0.15);
+      const thresh = new THREE.Mesh(new THREE.BoxGeometry(dW + 0.16, 0.045, 0.36), agedBrassMat);
+      thresh.position.set(0, 0.022, 0.16);
+      dg.add(recessBack, jambL, jambR, lintel, thresh);
 
-      // 측벽 낡은 음향 기둥 4본 + 비 오는 타이베이 밤거리 좁은 고측창 3기
+      const leafW = dW / 2 - 0.025;
+      for (const ls of [-1, 1]) {
+        const lx = ls * (leafW / 2 + 0.012);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, dH - 0.05, 0.09), doorLeafMat);
+        leaf.position.set(lx, dH / 2 + 0.01, 0.16);
+        const pFrm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.12), darkMetalMat);
+        pFrm.position.set(lx, 2.38, 0.17);
+        const pGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.62), isWarmLeft ? warmPortholeMat : tealPortholeMat);
+        pGlass.position.set(lx, 2.38, 0.236);
+        const pBar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, leafW * 0.74, 8), agedBrassMat);
+        pBar.rotation.z = Math.PI / 2;
+        pBar.position.set(lx, 1.18, 0.28);
+        for (const bs of [-1, 1]) {
+          const brk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.10), darkMetalMat);
+          brk.position.set(lx + bs * (leafW * 0.34), 1.18, 0.23);
+          dg.add(brk);
+        }
+        for (const hy of [0.55, 1.78, 3.00]) {
+          const hng = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), darkMetalMat);
+          hng.position.set(ls * (dW / 2 - 0.01), hy, 0.22);
+          dg.add(hng);
+        }
+        dg.add(leaf, pFrm, pGlass, pBar);
+      }
+
+      const cond = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.2, 6), darkMetalMat);
+      cond.position.set(0, dH + 1.85, 0.08);
+      const exBox = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.48, 0.18), darkMetalMat);
+      exBox.position.set(0, dH + 0.62, 0.12);
+      const exFace = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.40), exitMat);
+      exFace.position.set(0, dH + 0.62, 0.215);
+      dg.add(cond, exBox, exFace);
+
+      dg.position.set(doorX, 0, doorZ);
+      return dg;
+    };
+
+    g.add(buildRealTheaterExitDoor(-17.5, ROOM.zMin + 0.04, true));
+    g.add(buildRealTheaterExitDoor( 17.5, ROOM.zMin + 0.04, false));
+
+    // 3. ★ 실사 3D 후방 주 출입구 (라운지 통로 x=±8.5 원목 포털 + 황동봉 + 진홍 벨벳 차광 커튼 + 安全門 + 福和大戲院!)
+    for (const dx of DOOR_XS) {
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, DOOR_H + 0.22, 0.66), oldWoodMat);
+      pL.position.set(dx - DOOR_HALF_W - 0.10, LOUNGE_FLOOR_Y + (DOOR_H + 0.22) / 2, ROOM.zMax + 0.05);
+      const pR = new THREE.Mesh(new THREE.BoxGeometry(0.24, DOOR_H + 0.22, 0.66), oldWoodMat);
+      pR.position.set(dx + DOOR_HALF_W + 0.10, LOUNGE_FLOOR_Y + (DOOR_H + 0.22) / 2, ROOM.zMax + 0.05);
+      const pT = new THREE.Mesh(new THREE.BoxGeometry(DOOR_HALF_W * 2 + 0.48, 0.26, 0.72), oldWoodMat);
+      pT.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H + 0.13, ROOM.zMax + 0.05);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, DOOR_HALF_W * 2 + 0.7, 8), agedBrassMat);
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H - 0.06, ROOM.zMax - 0.26);
+      g.add(pL, pR, pT, rod);
+
+      for (const cs of [-1, 1]) {
+        for (let fi = 0; fi < 3; fi++) {
+          const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, DOOR_H - 0.08, 8), redVelvetMat);
+          drape.position.set(dx + cs * (DOOR_HALF_W - 0.10 - fi * 0.14), LOUNGE_FLOOR_Y + (DOOR_H - 0.08) / 2, ROOM.zMax - 0.28 + (fi % 2) * 0.05);
+          g.add(drape);
+        }
+      }
+      const rExB = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.44, 0.18), darkMetalMat);
+      rExB.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H + 0.56, ROOM.zMax - 0.22);
+      const rExF = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.36), exitMat);
+      rExF.rotation.y = Math.PI;
+      rExF.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H + 0.56, ROOM.zMax - 0.32);
+      g.add(rExB, rExF);
+    }
+
+    const fuhoTex = loadPbrTex(W + "di_fuho_sign.webp", { repeat: [1, 1], color: true, aniso });
+    const fuhoMat = new THREE.MeshStandardMaterial({
+      map: fuhoTex, color: 0x54221a, emissive: 0xff6b42, emissiveMap: fuhoTex, emissiveIntensity: 1.32,
+      roughness: 0.28, metalness: 0.04,
+    });
+    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffcf78, transparent: true, opacity: 0.90 });
+    this.wonderFadeMats.push(
+      { m: fuhoMat,    base: 1.0,  baseEmissive: 1.32, kind: "dragoninn" },
+      { m: lanternMat, base: 0.90, kind: "dragoninn" },
+    );
+    const signY = LOUNGE_FLOOR_Y + DOOR_H + 1.55;
+    const signBox = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.05, 0.38), darkMetalMat);
+    signBox.position.set(0, signY, ROOM.zMax - 0.22);
+    const signFace = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 1.85), fuhoMat);
+    signFace.rotation.y = Math.PI;
+    signFace.position.set(0, signY, ROOM.zMax - 0.42);
+    g.add(signBox, signFace);
+    for (const lx of [-3.4, 3.4]) {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 6), darkMetalMat);
+      cord.position.set(lx, signY - 1.45, ROOM.zMax - 0.55);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), lanternMat);
+      orb.scale.set(1.0, 0.85, 1.0);
+      orb.position.set(lx, signY - 1.98, ROOM.zMax - 0.55);
+      g.add(cord, orb);
+    }
+
+    // 4. 측벽 낡은 음향 기둥 4본 + 비 오는 타이베이 밤거리 좁은 고측창 3기 + 측벽 비상구 사인
+    for (const sx of [-1, 1]) {
       for (const pz of [-15.5, -2.5, 10.5, 22.5]) {
         const yF = groundY(pz, sx * (ROOM.xMax - 1.0));
         const pH = ceilY - (yF - 0.25);
@@ -6807,7 +7076,7 @@ export class Theater {
         g.add(pil);
       }
       for (const wz of [-9.0, 4.0, 16.5]) {
-        const yTop = ceilY - 2.2;
+        const yTop = ceilY - 2.4;
         const wH = 2.6, wW = 7.4;
         const winPl = new THREE.Mesh(new THREE.PlaneGeometry(wW, wH), rainStMat);
         winPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -6818,8 +7087,6 @@ export class Theater {
         frB.position.set(sx * (ROOM.xMax - 0.16), yTop - wH - 0.06, wz);
         g.add(winPl, frT, frB);
       }
-
-      // 측벽 중간 높이 녹색 비상구 사인 (복화대희원 긴 경사로 오마주)
       const sideExZ = 4.0;
       const sideExY = groundY(sideExZ, sx * (ROOM.xMax - 1.0)) + 4.4;
       const sExB = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 1.24), darkMetalMat);
@@ -6830,36 +7097,7 @@ export class Theater {
       g.add(sExB, sExF);
     }
 
-    // 4. 상징적 연출 ② — 후방 출입구 상단 붉은 "福和大戲院" 간판 & 낡은 노란 홍등 2기 (images (24).jpg 오마주!)
-    const fuhoTex = loadPbrTex(W + "di_fuho_sign.webp", { repeat: [1, 1], color: true, aniso });
-    const fuhoMat = new THREE.MeshStandardMaterial({
-      map: fuhoTex, color: 0x54221a, emissive: 0xff6b42, emissiveMap: fuhoTex, emissiveIntensity: 1.30,
-      roughness: 0.28, metalness: 0.04,
-    });
-    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffcf78, transparent: true, opacity: 0.90 });
-    this.wonderFadeMats.push(
-      { m: fuhoMat,    base: 1.0,  baseEmissive: 1.30, kind: "dragoninn" },
-      { m: lanternMat, base: 0.90, kind: "dragoninn" },
-    );
-    const signY = LOUNGE_FLOOR_Y + DOOR_H + 1.35;
-    const signBox = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.05, 0.36), darkMetalMat);
-    signBox.position.set(0, signY, ROOM.zMax - 0.22);
-    const signFace = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 1.85), fuhoMat);
-    signFace.rotation.y = Math.PI; // 객석(정면) 쪽을 향해 붉게 빛남
-    signFace.position.set(0, signY, ROOM.zMax - 0.42);
-    g.add(signBox, signFace);
-
-    // 붉은 간판 아래 양옆으로 매달린 낡은 노란 대만 등롱 2기
-    for (const lx of [-3.4, 3.4]) {
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 6), darkMetalMat);
-      cord.position.set(lx, signY - 1.45, ROOM.zMax - 0.55);
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), lanternMat);
-      orb.scale.set(1.0, 0.85, 1.0);
-      orb.position.set(lx, signY - 1.98, ROOM.zMax - 0.55);
-      g.add(cord, orb);
-    }
-
-    // 5. 천장 노후 콘크리트 대들보 6본 + 희미한 형광 천장 슬릿
+    // 5. 천장 노후 콘크리트 대들보 6본 + 희미한 형광 슬릿
     const fluoMat = new THREE.MeshBasicMaterial({ color: 0xaad8d2, transparent: true, opacity: 0.78 });
     this.wonderFadeMats.push({ m: fluoMat, base: 0.78, kind: "dragoninn" });
     for (const bz of [-16.5, -8.5, -0.5, 7.5, 15.5, 23.5]) {
@@ -6875,21 +7113,20 @@ export class Theater {
       }
     }
 
-    // 6. 복화대희원 감성 3축 조명 (좌측 따뜻한 출구 스필 + 중앙 습한 청록 확산광 + 후방 붉은 간판 반사광)
-    const diWarm = new THREE.PointLight(0xe8a458, 38, 34, 1.45);
-    diWarm.position.set(-15.8, 3.4, ROOM.zMin + 2.6);
-    const diTeal1 = new THREE.PointLight(0x66b8b2, 42, 48, 1.42);
-    diTeal1.position.set(0, ceilY - 2.6, -2.0);
-    const diTeal2 = new THREE.PointLight(0x5ea8a4, 38, 46, 1.45);
-    diTeal2.position.set(0, ceilY - 2.8, 14.0);
-    const diRed = new THREE.PointLight(0xe85636, 36, 36, 1.50);
+    const diWarm = new THREE.PointLight(0xe8a458, 36, 32, 1.45);
+    diWarm.position.set(-16.0, 3.2, ROOM.zMin + 2.4);
+    const diTeal1 = new THREE.PointLight(0x66b8b2, 46, 50, 1.40);
+    diTeal1.position.set(0, ceilY - 3.0, -2.0);
+    const diTeal2 = new THREE.PointLight(0x5ea8a4, 42, 48, 1.42);
+    diTeal2.position.set(0, ceilY - 3.2, 14.0);
+    const diRed = new THREE.PointLight(0xe85636, 38, 36, 1.48);
     diRed.position.set(0, signY - 0.8, ROOM.zMax - 2.2);
     g.add(diWarm, diTeal1, diTeal2, diRed);
     this.wonderLights.push(
-      { l: diWarm,  base: 38, kind: "dragoninn" },
-      { l: diTeal1, base: 42, kind: "dragoninn" },
-      { l: diTeal2, base: 38, kind: "dragoninn" },
-      { l: diRed,   base: 36, kind: "dragoninn" },
+      { l: diWarm,  base: 36, kind: "dragoninn" },
+      { l: diTeal1, base: 46, kind: "dragoninn" },
+      { l: diTeal2, base: 42, kind: "dragoninn" },
+      { l: diRed,   base: 38, kind: "dragoninn" },
     );
 
     g.visible = !!(this.pal && this.pal.dragoninn);
