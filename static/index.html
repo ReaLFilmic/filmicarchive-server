@@ -122,24 +122,9 @@
     left:0;right:0;bottom:-3px;height:1.5px;background:var(--ink)}
   .secnav button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
-  /* ══ 오른쪽 세로 막대 ══
-     밝기·화면폭 같은 설정은 늘 쓰는 것이 아니라 본문 흐름에서 빼냅니다. */
-  .stage{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:0}
-  .rail{display:flex;flex-direction:column;align-items:center;gap:14px;
-    padding-top:8px;border-left:1px solid var(--line)}
-  .rail .vtxt{writing-mode:vertical-rl;font-size:10.5px;letter-spacing:.16em;
-    color:var(--dim);margin-bottom:2px}
-  .rail button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);
-    background:none;color:var(--mut);cursor:pointer;font-size:12.5px;line-height:1;
-    display:grid;place-items:center;transition:border-color .16s,color .16s}
-  .rail button:hover{border-color:var(--ink);color:var(--ink)}
-  .rail button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-  .rail .rule{flex:1;width:1px;background:transparent;min-height:24px}
-
-  /* ══ 본문 판 ══
-     검은 카드를 없앱니다. 모듈이 지면 위에 바로 놓이고, 왼쪽 세로선 하나로만
-     영역을 표시합니다. 카드로 감싸면 지면 전체가 하나의 상자가 되어 답답합니다. */
-  .stagebody{padding:0 30px 10px 0;min-width:0}
+  /* ══ 본문 판 ══ */
+  .stage{display:block}
+  .stagebody{padding:0 0 10px 0;min-width:0}
 
   /* 도구 줄 — 영화 추가·가져오기처럼 가끔 쓰는 것 */
   .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
@@ -165,10 +150,6 @@
     .mark{flex:none}
     .stage{grid-template-columns:1fr}
     .stagebody{padding:0}
-    /* 좁은 화면에서는 세로 막대를 가로로 눕혀 아래에 둡니다 */
-    .rail{flex-direction:row;justify-content:center;border-left:0;
-      border-top:1px solid var(--line);padding:12px 0 0;margin-top:14px}
-    .rail .vtxt,.rail .rule{display:none}
     .secnav{gap:4px 16px;overflow-x:auto;flex-wrap:nowrap;
       scrollbar-width:none;padding-bottom:4px}
     .secnav::-webkit-scrollbar{display:none}
@@ -205,7 +186,6 @@
   html[data-mode="dark"] .head h2{color:#FFFFFF}
   html[data-mode="dark"] .menu button[aria-current="true"]::after,
   html[data-mode="dark"] .secnav button[aria-pressed="true"]::after{background:#FFFFFF}
-  html[data-mode="dark"] .rail button:hover{border-color:#F0F0F0;color:#F0F0F0}
 
   /* ══ 닉네임 정하기 ══
      로그인은 됐지만 닉네임이 없으면 이 창이 뜹니다.
@@ -465,7 +445,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
 
     /* 버튼은 작게, 화면 폭 전환은 감춥니다(이미 모바일이므로) */
     .cpill{padding:6px 12px;font-size:12px}
-    #viewToggle{display:none}
 
     .frame{padding:2px 4px 8px}
     .panels{padding:0 6px}
@@ -690,8 +669,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .secnav button{font-size:14.5px;padding:7px 2px 9px}
     .tools{gap:8px;padding:0 0 12px}
     .tools .pill{font-size:13px;padding:8px 13px;min-height:38px}
-    .rail{gap:14px;padding:14px 0 4px}
-    .rail button{width:38px;height:38px;font-size:15px}
     .sview .qr{padding:12px 0;gap:12px}
     .sview .qr .m b{font-size:15px}
     .sview .qr button,.sview .more,.sview .who,.sview .mini{font-size:13.5px;padding:8px 14px;min-height:40px}
@@ -733,7 +710,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     }
     body.m-searching .gbar input{color:var(--m-ink) !important;font-size:15px !important;min-height:42px !important}
 
-    .head,.rail{display:none !important}
+    .head{display:none !important}
     .stage{display:block !important}
     .stagebody{padding:0 !important}
     .stagebody .frame{padding:4px 12px 10px !important}
@@ -1784,7 +1761,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   button:not(.md-st),.pill,.mcard,.mpromo,.mtop-search,.mtop-login,
   .mtop-tabs button,.msub button,.mmybar button,.mnav button,
   .mover-back,.md-stbtn,.md-shelf-btn,.md-pchip,.md-save,
-  .md-rec-card,.msect-morebtn,.authgate .ag-btn,.menu button,.secnav button,.rail button{
+  .md-rec-card,.msect-morebtn,.authgate .ag-btn,.menu button,.secnav button{
     transition:
       transform .22s cubic-bezier(.22,1,.36,1),
       opacity .16s ease,
@@ -3274,13 +3251,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   </section>
     </div>
 
-    <aside class="rail" aria-label="화면 설정">
-      <span class="vtxt">VIEW</span>
-      <button id="modeToggle" title="화면 밝기">◐</button>
-      <button id="viewToggle" title="화면 폭 전환">▭</button>
-      <span class="rule"></span>
-      <span class="vtxt">KO</span>
-    </aside>
   </div>
 
 
@@ -3370,7 +3340,6 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   <i class="tbar"><em id="toastB"></em></i></div>
 
 <div class="foot">
-  <span style="float:right;opacity:.55" id="buildStamp"></span>
   <b>DATA CREDITS</b>
   <img src="/tmdb.svg" alt="TMDB" class="tmdblogo">
   <span class="credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
@@ -8202,18 +8171,6 @@ function film(id) { return FILM_BY_ID[id]; }
     });
   });
 
-  (function () {
-    var b = document.getElementById("viewToggle");
-    var card = document.querySelector(".card");
-    if (!b || !card) return;
-    b.addEventListener("click", function () {
-      var on = card.classList.toggle("mobile");
-      b.textContent = WIDE ? "\u25ad" : "\u25af";
-      b.title = WIDE ? "모바일 폭으로" : "넓은 폭으로";
-      b.dataset.open = on ? "1" : "0";
-    });
-  })();
-
   /* ── 순수 컬러 테마 (마크·폰트 변경 없음, 색감만 전환) ── */
   var COLOR_THEMES = [
     { id: "dark",     name: "다크",           mode: "dark",  bg: "#0B0B0D",                                 dot: "#F5F5F7", bar: "#000000" },
@@ -8246,12 +8203,6 @@ function film(id) { return FILM_BY_ID[id]; }
       var mt = document.querySelector('meta[name="theme-color"]');
       if (mt) mt.setAttribute("content", spec.bar);
     } catch (e) {}
-    var b = document.getElementById("modeToggle");
-    if (b) {
-      b.textContent = (MODE === "light") ? "\u25d1" : "\u25d0";
-      b.title = (MODE === "light") ? "다크 모드로" : "라이트 모드로";
-      b.dataset.open = (MODE === "light") ? "1" : "0";
-    }
     var lbl = document.getElementById("themeBtnLbl");
     if (lbl) lbl.textContent = (THEME === "dark" || THEME === "light") ? "테마" : spec.name;
     var grid = document.getElementById("themeGrid");
@@ -8273,11 +8224,6 @@ function film(id) { return FILM_BY_ID[id]; }
   }
 
   (function () {
-    var b = document.getElementById("modeToggle");
-    if (b) b.addEventListener("click", function () {
-      applyMode(MODE === "light" ? "dark" : "light");
-    });
-
     var pop = document.getElementById("themePop");
     var grid = document.getElementById("themeGrid");
     var btnPc = document.getElementById("themeBtn");
@@ -8340,10 +8286,6 @@ function film(id) { return FILM_BY_ID[id]; }
       return Store.get("mode").then(function (m) { applyTheme(m === "light" ? "light" : "dark", true); });
     }).catch(function () { applyTheme(THEME, true); });
   })();
-
-  /* 어느 판을 보고 있는지 알 수 있게 빌드 시각을 남깁니다. */
-  var BUILD = "0906-1004";
-  (function(){ var e=document.getElementById("buildStamp"); if(e) e.textContent = "build " + BUILD; })();
 
   var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "collection", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
