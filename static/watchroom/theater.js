@@ -107,6 +107,15 @@ export const THEMES = {
     curtain: 0x8e99ad, stage: 0xd4dce6, sconce: 0xe4edff, light: 0xc9ddff,
     hemiSky: 0xc4dcff, hemiGround: 0x3a4a5e,
   },
+  y2k: {
+    name: "Y2K (크롬 · 펄 홀로그램)",
+    swatch: "linear-gradient(135deg,#ff66c4,#93c5fd)",
+    y2k: true,
+    wall: 0xf4edf6, wallAlt: 0xe6dff0, carpet: 0xf0eaf4, carpetAcc: 0xf9a8d4,
+    seat: 0xc8c0df, hover: 0xff66c4, accent: 0xf472b6, ceiling: 0xe8e2f2,
+    curtain: 0xdccce8, stage: 0xede6f4, sconce: 0xffd6f0, light: 0xf8b4e4,
+    hemiSky: 0xfce7f3, hemiGround: 0x5c4a72,
+  },
   noir: {
     name: "누아르 (모노크롬)",
     swatch: "#26262a",
@@ -114,14 +123,6 @@ export const THEMES = {
     seat: 0x36363e, hover: 0x868696, accent: 0xe8e8ec, ceiling: 0x0b0b0d,
     curtain: 0x222228, stage: 0x141417, sconce: 0xf0f2f7, light: 0xdce4f5,
     hemiSky: 0xd8e0f0, hemiGround: 0x18181c,
-  },
-  midnight: {
-    name: "미드나잇 (딥 블루)",
-    swatch: "#1b3668",
-    wall: 0x101b33, wallAlt: 0x0a1122, carpet: 0x132242, carpetAcc: 0x213a6e,
-    seat: 0x294c8e, hover: 0x6798f0, accent: 0x94c4ff, ceiling: 0x070d1b,
-    curtain: 0x172b54, stage: 0x111722, sconce: 0xcbe2ff, light: 0x9ac6ff,
-    hemiSky: 0xbcd4ff, hemiGround: 0x111d36,
   },
   emerald: {
     name: "에메랄드 (벨벳 그린)",
@@ -151,8 +152,8 @@ const SEAT_MATERIAL_PROFILES = {
   frutiger:  { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.26, metalness: 0.03, clearcoat: 0.62, clearcoatRoughness: 0.16, sheen: 0.20, sheenRoughness: 0.40, sheenColor: 0xe6f8fc, normalScale: 0.82, aoIntensity: 0.65, envMapIntensity: 1.18 },
   nostalgia: { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.92, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.60, sheen: 0.58, sheenRoughness: 0.80, sheenColor: 0x6b5888, normalScale: 1.12, aoIntensity: 0.88, envMapIntensity: 0.22 },
   dreamcore: { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.44, metalness: 0.06, clearcoat: 0.28, clearcoatRoughness: 0.28, sheen: 0.32, sheenRoughness: 0.55, sheenColor: 0xdbeaff, normalScale: 0.90, aoIntensity: 0.76, envMapIntensity: 0.78 },
+  y2k:       { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.12, 1.12], roughness: 0.28, metalness: 0.14, clearcoat: 0.72, clearcoatRoughness: 0.14, sheen: 0.52, sheenRoughness: 0.38, sheenColor: 0xffb8e6, normalScale: 0.85, aoIntensity: 0.64, envMapIntensity: 1.32 },
   noir:     { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.48, metalness: 0.04, clearcoat: 0.30, clearcoatRoughness: 0.36, sheen: 0.00, sheenRoughness: 0.75, sheenColor: 0x484b54, normalScale: 1.30, aoIntensity: 0.72, envMapIntensity: 0.68 },
-  midnight: { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.46, sheenRoughness: 0.68, sheenColor: 0x2c56a6, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
   emerald:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x206e50, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
   ivory:    { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.1, 1.1], roughness: 0.94, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.45, sheen: 0.30, sheenRoughness: 0.82, sheenColor: 0x6c7582, normalScale: 1.40, aoIntensity: 0.78, envMapIntensity: 0.30 },
 };
@@ -215,19 +216,19 @@ const LIGHTING_PROFILES = {
     screenC: 0xdff2ff, screenL: 0x7ce4f2, screenR: 0xf0a6d4,
     fogColor: 0x2c3448, fogDensity: 0.0066, expOn: 1.02, expOff: 0.92,
   },
+  y2k: {
+    ambOn: 0.24, ambOff: 0.014, hemiOn: 0.50, hemiOff: 0.022, keyOn: 1.48, keyOff: 0.06,
+    keyColor: 0xfff0fa, sconceOn: 28, houseOn: 88, washOn: 0.20,
+    glowOn: 138, glowOff: 178, sideOn: 66, sideOff: 86, ceilOn: 74, ceilOff: 94,
+    screenC: 0xf4ebff, screenL: 0xff80cc, screenR: 0x80d4ff,
+    fogColor: 0x423654, fogDensity: 0.0044, expOn: 1.03, expOff: 0.92,
+  },
   noir: {
     ambOn: 0.28, ambOff: 0.016, hemiOn: 0.50, hemiOff: 0.025, keyOn: 1.28, keyOff: 0.07,
     keyColor: 0xf2f5fc, sconceOn: 62, houseOn: 84, washOn: 0.58,
     glowOn: 155, glowOff: 178, sideOn: 66, sideOff: 84, ceilOn: 76, ceilOff: 96,
     screenC: 0xe8edf5, screenL: 0xd4dceb, screenR: 0xe2e7f0,
     fogColor: 0x060608, fogDensity: 0.0056, expOn: 1.16, expOff: 0.91,
-  },
-  midnight: {
-    ambOn: 0.28, ambOff: 0.018, hemiOn: 0.52, hemiOff: 0.028, keyOn: 1.22, keyOff: 0.07,
-    keyColor: 0xdcebff, sconceOn: 64, houseOn: 86, washOn: 0.58,
-    glowOn: 152, glowOff: 176, sideOn: 68, sideOff: 86, ceilOn: 76, ceilOff: 96,
-    screenC: 0xcfe4ff, screenL: 0x9ecaff, screenR: 0xc8e0ff,
-    fogColor: 0x040812, fogDensity: 0.0054, expOn: 1.16, expOff: 0.92,
   },
   emerald: {
     ambOn: 0.30, ambOff: 0.020, hemiOn: 0.54, hemiOff: 0.028, keyOn: 1.24, keyOff: 0.07,
@@ -276,7 +277,7 @@ const SEAT_LAYOUTS = {
   imax:     { label: "0-18-0 IMAX 급경사 무통로", blocks: [18],          pitch: 1.44, aisle: 0.00, rowPitch: 1.92, tier: 0.78, curve: 0.000, z15: 25.4 },
   sphere:   { label: "6-6-6 원형 돔 급경사 아레나", blocks: [6, 6, 6],   pitch: 1.40, aisle: 2.35, rowPitch: 1.62, tier: 0.84, curve: 0.022, z15: 25.4, sphere: true },
   noir:     { label: "9-0-9 중앙 대통로",        blocks: [9, 9],        pitch: 1.42, aisle: 3.00, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
-  midnight: { label: "3-6-6-3 4블록 부티크",     blocks: [3, 6, 6, 3],  pitch: 1.38, aisle: 1.95, rowPitch: 2.12, tier: 0.70, curve: 0.011, z15: 23.8 },
+  y2k:      { label: "3-6-6-3 4블록 Y2K 스튜디오", blocks: [3, 6, 6, 3],  pitch: 1.38, aisle: 1.95, rowPitch: 2.12, tier: 0.70, curve: 0.011, z15: 23.8 },
   emerald:  { label: "4-10-4 오케스트라 아크",    blocks: [4, 10, 4],    pitch: 1.44, aisle: 2.50, rowPitch: 2.15, tier: 0.68, curve: 0.017, z15: 23.6 },
   ivory:    { label: "0-14-4 아트하우스 비대칭",  blocks: [14, 4],       pitch: 1.40, aisle: 2.80, rowPitch: 2.08, tier: 0.66, curve: 0.000, z15: 23.8 },
 };
@@ -657,6 +658,45 @@ function buildCinemaEnvMap(renderer, pal) {
   const envScene = new THREE.Scene();
 
   // 실사 건축 환경맵 (프루티거 에어로 · 노스탤지어코어 · 드림코어 전용 광학 HDRI)
+  // Y2K 전용 홀로그램 펄 & 리퀴드 크롬 스튜디오 HDRI
+  if (pal && pal.y2k) {
+    envScene.background = new THREE.Color(0x524468);
+    const topMat = new THREE.MeshBasicMaterial({ color: 0xfef2ff, side: THREE.DoubleSide });
+    topMat.color.multiplyScalar(2.35);
+    const topPl = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), topMat);
+    topPl.position.set(0, 10.0, 0); topPl.rotation.x = Math.PI / 2;
+    envScene.add(topPl);
+
+    const sideL = new THREE.MeshBasicMaterial({ color: 0xff5cbe, side: THREE.DoubleSide });
+    sideL.color.multiplyScalar(2.20);
+    const sideR = new THREE.MeshBasicMaterial({ color: 0x62d2ff, side: THREE.DoubleSide });
+    sideR.color.multiplyScalar(2.20);
+    const pL = new THREE.Mesh(new THREE.PlaneGeometry(22, 8.5), sideL);
+    pL.position.set(-10.5, 2.5, 0); pL.rotation.y = Math.PI / 2;
+    const pR = new THREE.Mesh(new THREE.PlaneGeometry(22, 8.5), sideR);
+    pR.position.set(10.5, 2.5, 0); pR.rotation.y = -Math.PI / 2;
+    envScene.add(pL, pR);
+
+    const softMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    softMat.color.multiplyScalar(3.0);
+    const sr1 = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.16, 8, 32), softMat);
+    sr1.rotation.x = Math.PI / 2; sr1.position.set(0, 8.8, -2.0);
+    const mintBand = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.5), new THREE.MeshBasicMaterial({ color: 0x8ef2dc, side: THREE.DoubleSide }));
+    mintBand.material.color.multiplyScalar(1.65);
+    mintBand.position.set(0, 4.5, 10.5);
+    envScene.add(sr1, mintBand);
+
+    const flMat = new THREE.MeshBasicMaterial({ color: 0xd8cce6, side: THREE.DoubleSide });
+    flMat.color.multiplyScalar(0.95);
+    const flPl = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), flMat);
+    flPl.position.set(0, -6.0, 0); flPl.rotation.x = -Math.PI / 2;
+    envScene.add(flPl);
+
+    const rt = pmrem.fromScene(envScene, 0.025);
+    pmrem.dispose();
+    return rt;
+  }
+
   if (pal && (pal.frutiger || pal.nostalgia || pal.dreamcore)) {
     const isF = !!pal.frutiger;
     const isN = !!pal.nostalgia;
@@ -1052,16 +1092,17 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const isF = !!(pal && pal.frutiger);
   const isN = !!(pal && pal.nostalgia);
   const isD = !!(pal && pal.dreamcore);
+  const isY = !!(pal && pal.y2k);
 
-  const carpetMap    = reg(loadPbrTex(isF ? (L + "marble_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : (C + "cinema_carpet_albedo.jpg"), { repeat: [1, 1], color: true,  aniso }));
-  const carpetNormal = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (C + "cinema_carpet_normal.jpg"), { repeat: [1, 1], color: false, aniso }));
-  const carpetRough  = reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg")  : isD ? (W + "dc_subway_tile_rough.jpg")  : (C + "cinema_carpet_rough.jpg"),  { repeat: [1, 1], color: false, aniso }));
-  const carpetAo     = reg(loadPbrTex(isF ? (L + "marble_ao.jpg") : (C + "cinema_carpet_ao.jpg"), { repeat: [1, 1], color: false, aniso }));
+  const carpetMap    = reg(loadPbrTex((isF || isY) ? (L + "marble_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : (C + "cinema_carpet_albedo.jpg"), { repeat: [1, 1], color: true,  aniso }));
+  const carpetNormal = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (C + "cinema_carpet_normal.jpg"), { repeat: [1, 1], color: false, aniso }));
+  const carpetRough  = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_rough.jpg")  : isD ? (W + "dc_subway_tile_rough.jpg")  : (C + "cinema_carpet_rough.jpg"),  { repeat: [1, 1], color: false, aniso }));
+  const carpetAo     = reg(loadPbrTex((isF || isY) ? (L + "marble_ao.jpg") : (C + "cinema_carpet_ao.jpg"), { repeat: [1, 1], color: false, aniso }));
 
-  const wallMap      = reg(loadPbrTex(isF ? (L + "marble_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : (C + "plaster_wall_albedo.jpg?v=189"),  { repeat: [1, 1], color: true,  aniso }));
-  const wallNormal   = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (C + "plaster_wall_normal.jpg?v=189"), { repeat: [1, 1], color: false, aniso }));
-  const wallRough    = reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg")  : isD ? (W + "dc_subway_tile_rough.jpg")  : (C + "plaster_wall_rough.jpg?v=189"),  { repeat: [1, 1], color: false, aniso }));
-  const wallAo       = reg(loadPbrTex(isF ? (L + "marble_ao.jpg") : (C + "plaster_wall_ao.jpg?v=189"),      { repeat: [1, 1], color: false, aniso }));
+  const wallMap      = reg(loadPbrTex(isY ? (W + "y2k_holo_wall.jpg") : isF ? (L + "marble_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : (C + "plaster_wall_albedo.jpg?v=189"),  { repeat: [1, 1], color: true,  aniso }));
+  const wallNormal   = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : (C + "plaster_wall_normal.jpg?v=189"), { repeat: [1, 1], color: false, aniso }));
+  const wallRough    = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_rough.jpg")  : isD ? (W + "dc_subway_tile_rough.jpg")  : (C + "plaster_wall_rough.jpg?v=189"),  { repeat: [1, 1], color: false, aniso }));
+  const wallAo       = reg(loadPbrTex((isF || isY) ? (L + "marble_ao.jpg") : (C + "plaster_wall_ao.jpg?v=189"),      { repeat: [1, 1], color: false, aniso }));
 
   // 관별 시그니처 좌석 재질 (벨벳 / 퍼포레이티드 나파 / 풀그레인 가죽 / 헤링본 울)
   const seatMap      = reg(loadPbrTex(sBase + sPre + "_albedo.jpg",    { repeat: sRep, color: true,  aniso }));
@@ -1074,10 +1115,10 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.jpg",   { repeat: [9, 13],  color: false, aniso }));
   const ceilAo       = reg(loadPbrTex(C + "ceiling_grid_ao.jpg",      { repeat: [9, 13],  color: false, aniso }));
 
-  const stageMap     = reg(loadPbrTex(isF ? (L + "marble_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : (C + "dark_wood_albedo.jpg"), { repeat: [10, 2], color: true, aniso }));
-  const stageNormal  = reg(loadPbrTex(isF ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : isN ? (C + "cinema_carpet_normal.jpg") : (C + "dark_wood_normal.jpg"), { repeat: [10, 2], color: false, aniso }));
-  const stageRough   = reg(loadPbrTex(isF ? (W + "fa_resin_rough.jpg") : isD ? (W + "dc_subway_tile_rough.jpg") : isN ? (C + "cinema_carpet_rough.jpg") : (C + "dark_wood_rough.jpg"), { repeat: [10, 2], color: false, aniso }));
-  const stageAo      = reg(loadPbrTex(isF ? (L + "marble_ao.jpg") : (C + "dark_wood_ao.jpg"), { repeat: [10, 2], color: false, aniso }));
+  const stageMap     = reg(loadPbrTex((isF || isY) ? (L + "marble_albedo.jpg") : isD ? (W + "dc_subway_tile_albedo.jpg") : isN ? (W + "nc_carpet_albedo.jpg") : (C + "dark_wood_albedo.jpg"), { repeat: [10, 2], color: true, aniso }));
+  const stageNormal  = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_normal.jpg") : isD ? (W + "dc_subway_tile_normal.jpg") : isN ? (C + "cinema_carpet_normal.jpg") : (C + "dark_wood_normal.jpg"), { repeat: [10, 2], color: false, aniso }));
+  const stageRough   = reg(loadPbrTex((isF || isY) ? (W + "fa_resin_rough.jpg") : isD ? (W + "dc_subway_tile_rough.jpg") : isN ? (C + "cinema_carpet_rough.jpg") : (C + "dark_wood_rough.jpg"), { repeat: [10, 2], color: false, aniso }));
+  const stageAo      = reg(loadPbrTex((isF || isY) ? (L + "marble_ao.jpg") : (C + "dark_wood_ao.jpg"), { repeat: [10, 2], color: false, aniso }));
 
   const curtainMap    = reg(loadPbrTex(C + "velvet_seat_albedo.jpg",  { repeat: [4, 4],   color: true,  aniso }));
   const curtainNormal = reg(loadPbrTex(C + "velvet_seat_normal.jpg",  { repeat: [4, 4],   color: false, aniso }));
@@ -1606,11 +1647,13 @@ export class Theater {
     this.frutigerGroup = null;
     this.nostalgiaGroup = null;
     this.dreamcoreGroup = null;
+    this.y2kGroup = null;
     this.frutigerBubbles = [];
     this.frutigerFish = [];
     this.frutigerCausticTex = null;
     this.nostalgiaFlicker = [];
     this.dreamcoreIrTex = null;
+    this.y2kDiscs = [];
     this._wonderClock = 0;
     this.posterFrames = new Map();
     this.posterMeshes = [];
@@ -2892,7 +2935,8 @@ export class Theater {
     const isFrutiger  = !!(this.pal && this.pal.frutiger);
     const isNostalgia = !!(this.pal && this.pal.nostalgia);
     const isDreamcore = !!(this.pal && this.pal.dreamcore);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore;
+    const isY2k       = !!(this.pal && this.pal.y2k);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k;
     const darkHide = !!this._darkCulled;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isOpera && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isOpera && !isSphere && !isWonder;
@@ -2903,6 +2947,7 @@ export class Theater {
     if (this.frutigerGroup) this.frutigerGroup.visible = !darkHide && isFrutiger;
     if (this.nostalgiaGroup) this.nostalgiaGroup.visible = !darkHide && isNostalgia;
     if (this.dreamcoreGroup) this.dreamcoreGroup.visible = !darkHide && isDreamcore;
+    if (this.y2kGroup) this.y2kGroup.visible = !darkHide && isY2k;
     this._syncVipSeatVisibility();
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.sphereGroup) this.sphereGroup.visible = isSphere;
@@ -3075,6 +3120,8 @@ export class Theater {
       this._buildNostalgiaArchitecture();
     } else if (pal.dreamcore && !this.dreamcoreGroup) {
       this._buildDreamcoreArchitecture();
+    } else if (pal.y2k && !this.y2kGroup) {
+      this._buildY2kArchitecture();
     }
   }
 
@@ -3171,6 +3218,35 @@ export class Theater {
       this.matStage.roughness = 0.14;
       this.matStage.metalness = 0.04;
       this.matStage.envMapIntensity = 1.68;
+    } else if (pal.y2k) {
+      // Y2K 스튜디오 펄 화이트 에폭시 바닥 + 실사 파스텔 홀로그램 사이클로라마 벽체
+      this.matCarpet.color.setHex(0xf3edf7);
+      this.matCarpet.roughness = 0.13;
+      this.matCarpet.metalness = 0.05;
+      this.matCarpet.envMapIntensity = 1.82;
+      this.matCarpet.normalScale.set(0.24, 0.24);
+      this.matCarpet.aoMapIntensity = 0.48;
+
+      this.matWall.color.setHex(0xffffff);
+      this.matWall.roughness = 0.22;
+      this.matWall.metalness = 0.04;
+      this.matWall.clearcoat = 0.85;
+      this.matWall.clearcoatRoughness = 0.14;
+      this.matWall.sheen = 0.12;
+      this.matWall.envMapIntensity = 1.48;
+      this.matWall.normalScale.set(0.18, 0.18);
+      this.matWall.aoMapIntensity = 0.42;
+
+      this.matCeil.color.setHex(0xede7f4);
+      this.matCeil.roughness = 0.20;
+      this.matCeil.metalness = 0.06;
+      this.matCeil.envMapIntensity = 1.42;
+      this.matCeil.normalScale.set(0.20, 0.20);
+
+      this.matStage.color.setHex(0xf2ebf7);
+      this.matStage.roughness = 0.12;
+      this.matStage.metalness = 0.05;
+      this.matStage.envMapIntensity = 1.80;
     } else {
       this.matCarpet.color.setHex(isCh ? 0xffffff : pal.carpet);
       this.matCarpet.roughness = 0.94;
@@ -3954,6 +4030,212 @@ export class Theater {
     g.visible = !!(this.pal && this.pal.dreamcore);
     this.scene.add(g);
     this.dreamcoreGroup = g;
+  }
+
+  /* ── 신 맵 4: Y2K — 실사 2000s 리퀴드 크롬 · 파스텔 홀로그램 스튜디오 · 핑크 글리터 · 회전 홀로그램 CD ── */
+  _buildY2kArchitecture() {
+    const g = new THREE.Group();
+    const aniso = this.maxAniso;
+    const W = "/watchroom/textures/wonder/";
+    const C = "/watchroom/textures/cinema/";
+    const wallW = ROOM.xMax - ROOM.xMin;
+    const ceilY = 26.2;
+    const midZ = (ROOM.zMax + ROOM.zMin) / 2;
+    const aoMat = this._getAoStripMat();
+
+    const liquidChromeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f7fc,
+      normalMap: loadPbrTex(C + "brushed_metal_normal.jpg", { repeat: [2, 2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      roughness: 0.07, metalness: 0.96, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 2.05,
+    });
+
+    const holoWallTex = loadPbrTex(W + "y2k_holo_wall.jpg", { repeat: [1, 1], color: true, aniso });
+    const holoWallMat = new THREE.MeshStandardMaterial({
+      map: holoWallTex, color: 0xffffff, emissive: 0xfceeff, emissiveMap: holoWallTex, emissiveIntensity: 0.42,
+      roughness: 0.24, metalness: 0.04, envMapIntensity: 1.25, transparent: true, opacity: 1.0,
+    });
+    this.wonderFadeMats.push({ m: holoWallMat, base: 1.0, baseEmissive: 0.42, kind: "y2k" });
+
+    for (const sx of [-1, 1]) {
+      const cyc = new THREE.Mesh(new THREE.PlaneGeometry(51.6, 17.5), holoWallMat);
+      cyc.position.set(sx * (ROOM.xMax - 0.14), 13.0, midZ);
+      cyc.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.add(cyc);
+
+      const kick = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 51.4), liquidChromeMat);
+      kick.position.set(sx * (ROOM.xMax - 0.18), groundY(0, sx * (ROOM.xMax - 1.0)) + 0.18, midZ);
+      g.add(kick);
+    }
+
+    const glitterMat = new THREE.MeshPhysicalMaterial({
+      map: loadPbrTex(W + "y2k_glitter_albedo.jpg", { repeat: [2, 3], color: true, aniso }),
+      normalMap: loadPbrTex(W + "y2k_glitter_normal.jpg", { repeat: [2, 3], color: false, aniso }),
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: loadPbrTex(W + "y2k_glitter_rough.jpg", { repeat: [2, 3], color: false, aniso }),
+      roughness: 0.26, metalness: 0.32, clearcoat: 0.92, clearcoatRoughness: 0.12,
+      iridescence: 0.62, iridescenceIOR: 1.38, envMapIntensity: 1.75,
+    });
+    const acrylicPinkMat = new THREE.MeshPhysicalMaterial({
+      color: 0xff6ec7, emissive: 0xff4cb8, emissiveIntensity: 0.32,
+      roughness: 0.08, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.04,
+      iridescence: 0.78, iridescenceIOR: 1.35, envMapIntensity: 1.85, transparent: true, opacity: 0.56,
+    });
+    const acrylicSkyMat = new THREE.MeshPhysicalMaterial({
+      color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.28,
+      roughness: 0.08, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.04,
+      iridescence: 0.78, iridescenceIOR: 1.35, envMapIntensity: 1.85, transparent: true, opacity: 0.54,
+    });
+    this.wonderFadeMats.push(
+      { m: acrylicPinkMat, base: 0.56, baseEmissive: 0.32, kind: "y2k" },
+      { m: acrylicSkyMat,  base: 0.54, baseEmissive: 0.28, kind: "y2k" },
+    );
+
+    const postATex = loadPbrTex(W + "y2k_poster_a.jpg", { repeat: [1, 1], color: true, aniso });
+    const postBTex = loadPbrTex(W + "y2k_poster_b.jpg", { repeat: [1, 1], color: true, aniso });
+    const postAMat = new THREE.MeshStandardMaterial({
+      map: postATex, color: 0xffffff, emissive: 0xe6d8ff, emissiveMap: postATex,
+      emissiveIntensity: 0.78, roughness: 0.14, metalness: 0.08, transparent: true, opacity: 1.0,
+    });
+    const postBMat = new THREE.MeshStandardMaterial({
+      map: postBTex, color: 0xffffff, emissive: 0xffdef2, emissiveMap: postBTex,
+      emissiveIntensity: 0.72, roughness: 0.16, metalness: 0.06, transparent: true, opacity: 1.0,
+    });
+    this.wonderFadeMats.push(
+      { m: postAMat, base: 1.0, baseEmissive: 0.78, kind: "y2k" },
+      { m: postBMat, base: 1.0, baseEmissive: 0.72, kind: "y2k" },
+    );
+
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const bz = -11.5 + i * 10.6;
+        const by = groundY(bz, sx * (ROOM.xMax - 1.2));
+        const cy = by + 5.8;
+
+        const gPanel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.4, 3.8), glitterMat);
+        gPanel.position.set(sx * (ROOM.xMax - 0.24), cy, bz - 2.3);
+        const fTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 4.04), liquidChromeMat);
+        fTop.position.set(sx * (ROOM.xMax - 0.26), cy + 3.74, bz - 2.3);
+        const fBot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 4.04), liquidChromeMat);
+        fBot.position.set(sx * (ROOM.xMax - 0.26), cy - 3.74, bz - 2.3);
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 7.6, 0.08), (i + (sx > 0 ? 1 : 0)) % 2 === 0 ? acrylicPinkMat : acrylicSkyMat);
+        fin.position.set(sx * (ROOM.xMax - 0.36), cy, bz - 0.22);
+        g.add(gPanel, fTop, fBot, fin);
+
+        const pBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.6, 3.1), liquidChromeMat);
+        pBox.position.set(sx * (ROOM.xMax - 0.26), cy - 0.3, bz + 2.5);
+        const pArt = new THREE.Mesh(new THREE.PlaneGeometry(2.86, 4.34), (i % 2 === 0) ? postAMat : postBMat);
+        pArt.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+        pArt.position.set(sx * (ROOM.xMax - 0.39), cy - 0.3, bz + 2.5);
+        g.add(pBox, pArt);
+      }
+    }
+
+    const cdTex = loadPbrTex(W + "y2k_cd_albedo.jpg", { repeat: [1, 1], color: true, aniso });
+    const cdMat = new THREE.MeshPhysicalMaterial({
+      map: cdTex, color: 0xffffff, roughness: 0.10, metalness: 0.90,
+      clearcoat: 1.0, clearcoatRoughness: 0.04, iridescence: 1.0, iridescenceIOR: 1.42,
+      envMapIntensity: 2.15, side: THREE.DoubleSide,
+    });
+    const cdRingGeo = new THREE.RingGeometry(0.28, 1.28, 48);
+    const cdHubGeo  = new THREE.RingGeometry(0.16, 0.28, 32);
+    const cdRimGeo  = new THREE.TorusGeometry(1.29, 0.028, 10, 48);
+    this.y2kDiscs = [];
+
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const dz = -6.2 + i * 11.4;
+        const by = groundY(dz, sx * (ROOM.xMax - 1.4));
+        const discGrp = new THREE.Group();
+        const disc = new THREE.Mesh(cdRingGeo, cdMat);
+        const hub  = new THREE.Mesh(cdHubGeo, acrylicSkyMat);
+        const rim  = new THREE.Mesh(cdRimGeo, liquidChromeMat);
+        discGrp.add(disc, hub, rim);
+        discGrp.position.set(sx * (ROOM.xMax - 0.68), by + 11.8, dz);
+        discGrp.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+        g.add(discGrp);
+        this.y2kDiscs.push({ grp: discGrp, speed: (i % 2 === 0 ? 0.38 : -0.32) * sx });
+      }
+    }
+
+    const archRibGeo = new THREE.TorusGeometry(wallW * 0.50, 0.16, 12, 56, Math.PI);
+    for (let i = 0; i < 6; i++) {
+      const rz = -15.0 + i * 8.0;
+      const rib = new THREE.Mesh(archRibGeo, liquidChromeMat);
+      rib.position.set(0, ceilY - 5.1, rz);
+      rib.scale.set(1.0, 0.27, 1.0);
+      g.add(rib);
+    }
+
+    const neonPinkTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xffd0ee, emissive: 0xff48b8, emissiveIntensity: 1.55, roughness: 0.14, metalness: 0.20, transparent: true, opacity: 0.98,
+    });
+    const neonBlueTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xdcf4ff, emissive: 0x38bdf8, emissiveIntensity: 1.45, roughness: 0.14, metalness: 0.20, transparent: true, opacity: 0.98,
+    });
+    const neonWhiteTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, emissive: 0xf4eeff, emissiveIntensity: 1.35, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.98,
+    });
+    this.wonderFadeMats.push(
+      { m: neonPinkTubeMat,  base: 0.98, baseEmissive: 1.55, kind: "y2k" },
+      { m: neonBlueTubeMat,  base: 0.98, baseEmissive: 1.45, kind: "y2k" },
+      { m: neonWhiteTubeMat, base: 0.98, baseEmissive: 1.35, kind: "y2k" },
+    );
+
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0x8a92a4, roughness: 0.3, metalness: 0.85 });
+    [
+      { cx: -6.8, cz: -3.5, ry: 22.8, rx: 2.6, rz: 1.4, tilt:  0.14, mat: neonPinkTubeMat },
+      { cx:  6.8, cz:  4.5, ry: 22.6, rx: 2.6, rz: 1.4, tilt: -0.14, mat: neonBlueTubeMat },
+      { cx:  0.0, cz: 15.2, ry: 22.4, rx: 3.4, rz: 1.8, tilt:  0.08, mat: neonWhiteTubeMat },
+    ].forEach((ov) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.042, 12, 64), ov.mat);
+      ring.scale.set(ov.rx, ov.rz, 1.0);
+      ring.rotation.x = Math.PI / 2 + ov.tilt;
+      ring.rotation.z = ov.tilt * 1.4;
+      ring.position.set(ov.cx, ov.ry, ov.cz);
+      const innerChrome = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.028, 10, 48), liquidChromeMat);
+      innerChrome.scale.set(ov.rx, ov.rz, 1.0);
+      innerChrome.rotation.x = Math.PI / 2 - ov.tilt * 0.6;
+      innerChrome.position.set(ov.cx, ov.ry - 0.32, ov.cz);
+      g.add(ring, innerChrome);
+      const wLen = ceilY - ov.ry;
+      for (const sx of [-1, 1]) {
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, wLen, 5), wireMat);
+        wire.position.set(ov.cx + sx * ov.rx * 0.82, ov.ry + wLen / 2, ov.cz);
+        g.add(wire);
+      }
+    });
+
+    const y2kSign = this._makeNeonSign("Y2K · CINEMA 2000", { w: 3.4, h: 0.56, bg: "#180b1e", fg: "#ff66c4", glow: "#ff2ea8" });
+    y2kSign.mesh.rotation.y = Math.PI;
+    y2kSign.mesh.position.set(0, LOUNGE_FLOOR_Y + 4.55, ROOM.zMax - 0.26);
+    g.add(y2kSign.mesh);
+    this.wonderFadeMats.push({ m: y2kSign.mat, base: 1.0, baseEmissive: 1.45, kind: "y2k" });
+
+    const stageChrome = new THREE.Mesh(new THREE.BoxGeometry(wallW - 1.2, 0.14, 0.24), liquidChromeMat);
+    stageChrome.position.set(0, groundY(-15.0) + 0.08, -12.0);
+    const aoFront = new THREE.Mesh(new THREE.PlaneGeometry(1.1, wallW - 1.2), aoMat);
+    aoFront.rotation.x = -Math.PI / 2;
+    aoFront.rotation.z = Math.PI / 2;
+    aoFront.position.set(0, groundY(-15.0) + 0.02, -11.4);
+    g.add(stageChrome, aoFront);
+
+    const ylPink = new THREE.PointLight(0xff72c6, 118, 60, 1.30);
+    ylPink.position.set(-13.5, 14.5, 1.0);
+    const ylBlue = new THREE.PointLight(0x72d4ff, 114, 60, 1.30);
+    ylBlue.position.set(13.5, 14.5, 6.0);
+    const ylPearl = new THREE.PointLight(0xfff4ff, 102, 66, 1.22);
+    ylPearl.position.set(0, 22.8, 10.0);
+    g.add(ylPink, ylBlue, ylPearl);
+    this.wonderLights.push(
+      { l: ylPink,  base: 118, kind: "y2k" },
+      { l: ylBlue,  base: 114, kind: "y2k" },
+      { l: ylPearl, base: 102, kind: "y2k" },
+    );
+
+    g.visible = !!(this.pal && this.pal.y2k);
+    this.scene.add(g);
+    this.y2kGroup = g;
   }
 
   _buildChanelArchitecture() {
@@ -6648,7 +6930,8 @@ export class Theater {
     const isFrutiger  = !!(this.pal && this.pal.frutiger);
     const isNostalgia = !!(this.pal && this.pal.nostalgia);
     const isDreamcore = !!(this.pal && this.pal.dreamcore);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore;
+    const isY2k       = !!(this.pal && this.pal.y2k);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k;
     if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere;
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isOpera && !isSphere && !isWonder;
     if (this.stdArchGroup) this.stdArchGroup.visible = !hide && !isChanel && !isOpera && !isSphere && !isWonder;
@@ -6657,6 +6940,7 @@ export class Theater {
     if (this.frutigerGroup) this.frutigerGroup.visible = !hide && isFrutiger;
     if (this.nostalgiaGroup) this.nostalgiaGroup.visible = !hide && isNostalgia;
     if (this.dreamcoreGroup) this.dreamcoreGroup.visible = !hide && isDreamcore;
+    if (this.y2kGroup) this.y2kGroup.visible = !hide && isY2k;
     this._syncVipSeatVisibility();
     if (this.stepGroup) this.stepGroup.visible = !hide;
     if (typeof document !== "undefined" && document.body) {
@@ -7248,6 +7532,10 @@ export class Theater {
       } else if (this.dreamcoreGroup && this.dreamcoreGroup.visible && this.dreamcoreIrTex) {
         this.dreamcoreIrTex.offset.x = (wt * 0.011) % 1;
         this.dreamcoreIrTex.offset.y = Math.sin(wt * 0.16) * 0.05;
+      } else if (this.y2kGroup && this.y2kGroup.visible && this.y2kDiscs.length) {
+        for (let i = 0; i < this.y2kDiscs.length; i++) {
+          this.y2kDiscs[i].grp.rotation.z += dt * this.y2kDiscs[i].speed;
+        }
       }
     }
 
