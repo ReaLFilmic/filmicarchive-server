@@ -3698,8 +3698,8 @@ def _a_move(room, m, b):
             m.zone = "lounge" if (m.z > 28.8 and abs(m.x) <= 22) else "theater"
         elif room.theme == "allianz":
             m.x = _num(b.get("x"), -150, 150, m.x)
-            m.z = _num(b.get("z"), -105, 365, m.z)
-            m.zone = "lounge" if m.z > 105.0 else "theater"
+            m.z = _num(b.get("z"), -105, 385, m.z)
+            m.zone = "lounge" if m.z >= 100.0 else "theater"
         else:
             m.x = _num(b.get("x"), -22, 22, m.x)
             m.z = _num(b.get("z"), -24, 54, m.z)

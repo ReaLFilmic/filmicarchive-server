@@ -2131,15 +2131,14 @@ body[data-wr-theme="allianz"]:not(.allianz-playing) #idle{
   pointer-events:none !important;
 }
 body[data-wr-theme="allianz"]:not(.dark-theater) #gl{
-  filter:contrast(1.10) saturate(0.96) brightness(0.99);
+  filter:contrast(1.06) saturate(1.02) brightness(1.01);
 }
 body[data-wr-theme="allianz"] #cinemaLens{
-  background:radial-gradient(ellipse 82% 78% at 50% 48%, rgba(0,0,0,0) 50%, rgba(10,12,16,.20) 84%, rgba(4,6,10,.50) 100%);
+  background:radial-gradient(ellipse 86% 82% at 50% 48%, rgba(0,0,0,0) 60%, rgba(8,10,16,.14) 88%, rgba(4,6,10,.36) 100%);
 }
 body[data-wr-theme="allianz"] #cinemaLens::after{
-  background-image:url("/watchroom/textures/wonder/analog_grain_256.webp");
-  background-size:256px 256px;
-  mix-blend-mode:soft-light;
-  opacity:.24;
-  animation:faAnalogGrain .26s steps(2) infinite;
+  opacity:.036;
+  mix-blend-mode:overlay;
+  background-size:140px 140px;
+  animation:none;
 }
