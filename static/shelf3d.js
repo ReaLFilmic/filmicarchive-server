@@ -964,7 +964,7 @@ class PhotorealShelf3D {
     this.cb = callbacks || {};
     this.isMobile = window.matchMedia("(max-width: 760px)").matches || ("ontouchstart" in window && navigator.maxTouchPoints > 0 && window.innerWidth <= 900);
     this.view = "face";
-    this.caseStyle = "clear";
+    this.caseStyle = "bluray";
     this.items = [];
     this.selectedId = null;
     this.removeMode = false;
@@ -1733,7 +1733,7 @@ class PhotorealShelf3D {
     const isDvd = style === "dvd";
     const isClear = style === "clear";
     const isMob = this.isMobile;
-    const spec = this.caseGeos[style] || this.caseGeos.clear;
+    const spec = this.caseGeos[style] || this.caseGeos.bluray;
     const { W, H, D, outerGeo, coreGeo, artGeo, frameGeo, sideSpineGeo, aoGeo, seamGeo, notchGeo, hitGeo, winSpec } = spec;
     const frontZ = D / 2;
 
@@ -1874,7 +1874,7 @@ class PhotorealShelf3D {
   _buildSpineCase(film, style, posterUrl, tmdbId, hJitter, slotIdx, sideExposed = false) {
     const isDvd = style === "dvd";
     const isClear = style === "clear";
-    const sg = this.spineGeos[style] || this.spineGeos.clear;
+    const sg = this.spineGeos[style] || this.spineGeos.bluray;
     const scaleY = (sg.baseH + hJitter) / sg.baseH;
 
     const g = new THREE.Group();
@@ -2273,7 +2273,7 @@ class PhotorealShelf3D {
   update(opts) {
     if (this.disposed) return;
     const nextView = opts.view === "spine" ? "spine" : "face";
-    const nextStyle = opts.caseStyle || "clear";
+    const nextStyle = opts.caseStyle || "bluray";
     const nextSel = opts.selectedId || null;
     const nextRm = !!opts.removeMode;
     const nextItems = Array.isArray(opts.items) ? opts.items : [];
@@ -2357,7 +2357,7 @@ class PhotorealShelf3D {
       const arch = this._buildCabinetArchitecture(rows, cabW, rowH, bayDepth);
       const startX = -cabW / 2 + 0.34;
 
-      const sg = this.spineGeos[this.caseStyle] || this.spineGeos.clear;
+      const sg = this.spineGeos[this.caseStyle] || this.spineGeos.bluray;
       const shellMat = this.caseStyle === "dvd" ? this.matDvdOuter
                      : (this.caseStyle === "clear" ? this.matClearInner : this.matBluSpineShell);
       const inst = new THREE.InstancedMesh(sg.bodyGeo, shellMat, Math.max(1, n));

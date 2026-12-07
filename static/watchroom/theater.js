@@ -6483,34 +6483,34 @@ export class Theater {
     });
     this.wonderFadeMats.push({ m: milkyWinMat, base: 1.0, baseEmissive: 0.88, kind: "again2016" });
 
-    // 3. 거리 중정 바깥까지 자연스럽게 이어지는 넓은 회색 보도블록 광장 (하늘 아래 공허하고 텅 빈 거리 느낌!)
+    // 3. 거리 중정 바깥까지 자연스럽게 이어지는 넓은 회색 보도블록 광장 (중정 바닥 10.20m보다 0.08m 낮게 이격해 Z-fighting 0%!)
+    const yOutA16 = LOUNGE_FLOOR_Y - 0.08;
     const outerPlaza = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), pavementMat);
     outerPlaza.rotation.x = -Math.PI / 2;
-    outerPlaza.position.set(0, -0.24, -12.0);
+    outerPlaza.position.set(0, yOutA16, -12.0);
     outerPlaza.receiveShadow = true;
     g.add(outerPlaza);
 
     // 4. 좌·우 2층 높이 바랜 베이지 석재 거리 파사드 (상단 하늘은 100% 개방! 보아 Only One + 파주/가로수길 거리 중정)
-    const facadeTopY = 16.4; // 뒷열 바닥(10.2m) 기준 위쪽으로 약 6.2m 솟아 봄 하늘과 큰 가로수가 자연스럽게 트임!
+    const facadeTopY = 18.2; // 평면 테라스(10.2m) 위로 8.0m 솟아 창문 인방·처마 겹침 0%!
     const facadeDepth = 55.0;
     const facadeCenterZ = midZ - 1.5;
 
     for (const sx of [-1, 1]) {
       const fX = sx * (ROOM.xMax + 0.55);
       // 4-A) 주 석재 외벽 본체
-      const mainFacade = new THREE.Mesh(new THREE.BoxGeometry(1.10, facadeTopY + 1.0, facadeDepth), ashlarWallMat);
-      mainFacade.position.set(fX, (facadeTopY - 1.0) / 2, facadeCenterZ);
+      const mainFacade = new THREE.Mesh(new THREE.BoxGeometry(1.10, facadeTopY - LOUNGE_FLOOR_Y + 1.6, facadeDepth), ashlarWallMat);
+      mainFacade.position.set(fX, (facadeTopY + LOUNGE_FLOOR_Y - 1.6) / 2, facadeCenterZ);
       mainFacade.receiveShadow = true;
       g.add(mainFacade);
 
-      // 4-B) 상단 2단 클래식 석재 코니스 + 덴틸(Dentil) 장식 블록 띠 (보아 Only One 1번 스샷 석재 처마!)
+      // 4-B) 상단 2단 클래식 석재 코니스 + 덴틸(Dentil) 장식 블록 띠
       const cornice1 = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.36, facadeDepth + 0.4), stoneTrimMat);
       cornice1.position.set(sx * (ROOM.xMax + 0.36), facadeTopY - 0.18, facadeCenterZ);
       const cornice2 = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.24, facadeDepth + 0.2), stoneTrimMat);
       cornice2.position.set(sx * (ROOM.xMax + 0.44), facadeTopY - 0.52, facadeCenterZ);
       g.add(cornice1, cornice2);
 
-      // 처마 아래 일정 간격 석재 치형 블록(Dentils)
       for (let dz = -26.0; dz <= 26.0; dz += 1.45) {
         const dent = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.48), stoneTrimMat);
         dent.position.set(sx * (ROOM.xMax - 0.08), facadeTopY - 0.78, dz);
@@ -6520,122 +6520,100 @@ export class Theater {
       // 4-C) 수직 석재 필라스터 기둥 5기 + 하단 보도블록 연석(Curb)
       const pierZs = [-21.5, -10.5, 0.5, 11.5, 22.5];
       pierZs.forEach((pz) => {
-        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.56, facadeTopY - 0.5, 1.55), ashlarPierMat);
-        pier.position.set(sx * (ROOM.xMax - 0.14), (facadeTopY - 0.5) / 2, pz);
+        const pH = facadeTopY - LOUNGE_FLOOR_Y + 0.4;
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.56, pH, 1.55), ashlarPierMat);
+        pier.position.set(sx * (ROOM.xMax - 0.14), LOUNGE_FLOOR_Y - 0.6 + pH / 2, pz);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.28, 1.78), stoneTrimMat);
         cap.position.set(sx * (ROOM.xMax - 0.18), facadeTopY - 0.72, pz);
         g.add(pier, cap);
       });
 
-      // 4-D) 필라스터 사이 4개 베이의 대형 리세스 격자 백화 창문 (4×4 격자 살 · 뽀얗게 날아간 우윳빛 유리!)
+      // 4-D) 필라스터 사이 4개 베이의 대형 리세스 격자 백화 창문 (벽면에서 0.12m 확실히 이격해 깜빡임 0%!)
       for (let bi = 0; bi < 4; bi++) {
         const wz = (pierZs[bi] + pierZs[bi + 1]) / 2;
-        const by = groundY(wz, sx * (ROOM.xMax - 1.0));
+        const by = LOUNGE_FLOOR_Y;
         const ww = 6.8;
-        const wh = Math.min(8.6, Math.max(4.8, facadeTopY - by - 2.3));
+        const wh = 4.9;
         const wy = by + 1.05 + wh / 2;
 
-        // 백화 유리면 (벽면 안쪽 살짝 리세스 배치)
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), milkyWinMat);
         glass.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-        glass.position.set(sx * (ROOM.xMax - 0.04), wy, wz);
+        glass.position.set(sx * (ROOM.xMax - 0.12), wy, wz);
         g.add(glass);
 
-        // 석재 창대(Sill) & 상단 인방(Lintel)
         const sill = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.20, ww + 0.48), stoneTrimMat);
-        sill.position.set(sx * (ROOM.xMax - 0.22), wy - wh / 2 - 0.10, wz);
+        sill.position.set(sx * (ROOM.xMax - 0.24), wy - wh / 2 - 0.10, wz);
         const lint = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, ww + 0.44), stoneTrimMat);
-        lint.position.set(sx * (ROOM.xMax - 0.18), wy + wh / 2 + 0.13, wz);
+        lint.position.set(sx * (ROOM.xMax - 0.20), wy + wh / 2 + 0.13, wz);
         g.add(sill, lint);
 
-        // 3D 외곽 철제 프레임 + 4×4 격자 창살 (보아 Only One · 신사의 품격 시그니처 격자창!)
         for (let ci = 0; ci <= 4; ci++) {
           const mz = -ww / 2 + (ci / 4) * ww;
           const isEdge = (ci === 0 || ci === 4);
-          const vbar = new THREE.Mesh(new THREE.BoxGeometry(isEdge ? 0.26 : 0.12, wh + 0.08, isEdge ? 0.16 : 0.065), darkMullionMat);
-          vbar.position.set(sx * (ROOM.xMax - 0.12), wy, wz + mz);
+          const vbar = new THREE.Mesh(new THREE.BoxGeometry(isEdge ? 0.24 : 0.12, wh + 0.08, isEdge ? 0.16 : 0.065), darkMullionMat);
+          vbar.position.set(sx * (ROOM.xMax - 0.18), wy, wz + mz);
           g.add(vbar);
         }
-        const hRows = wh > 6.5 ? 4 : 3;
+        const hRows = 3;
         for (let ri = 0; ri <= hRows; ri++) {
           const my = -wh / 2 + (ri / hRows) * wh;
           const isEdge = (ri === 0 || ri === hRows);
-          const hbar = new THREE.Mesh(new THREE.BoxGeometry(isEdge ? 0.26 : 0.12, isEdge ? 0.16 : 0.065, ww + 0.08), darkMullionMat);
-          hbar.position.set(sx * (ROOM.xMax - 0.12), wy + my, wz);
+          const hbar = new THREE.Mesh(new THREE.BoxGeometry(isEdge ? 0.24 : 0.12, isEdge ? 0.16 : 0.065, ww + 0.08), darkMullionMat);
+          hbar.position.set(sx * (ROOM.xMax - 0.18), wy + my, wz);
           g.add(hbar);
         }
-
       }
 
-      // 4-E) 벽-보도블록 접촉 보도 연석 & 바닥 AO 음영 띠 (7분할 곡면 계단 외곽 세그먼트 단차별 완벽 밀착 → 공중 부유 텍스처 0%!)
-      const a16Sp = SEAT_LAYOUTS.again2016 || SEAT_LAYOUTS.classic;
-      const a16Rows = a16Sp.rows || SEAT_ROWS;
-      const a16Pitch = a16Sp.rowPitch || 2.15;
-      const a16SegW = wallW / 7;
-      const a16OuterX = ROOM.xMin + 0.5 * a16SegW;
-      const a16ZShift = a16Sp.curve ? -(a16OuterX * a16OuterX * a16Sp.curve) : 0;
-      const addA16CurbSeg = (z0, z1, yFloor, yBot) => {
-        const len = Math.max(0.25, z1 - z0);
-        const cz = (z0 + z1) / 2;
-        const topY = yFloor + 0.16;
-        const h = Math.max(0.20, topY - yBot);
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.46, h, len + 0.02), stoneTrimMat);
-        curb.position.set(sx * (ROOM.xMax - 0.26), yBot + h / 2, cz);
-        const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(1.10, len), aoMat);
-        aoFl.rotation.x = -Math.PI / 2;
-        if (sx > 0) aoFl.rotation.z = Math.PI;
-        aoFl.position.set(sx * (ROOM.xMax - 0.90), yFloor + 0.015, cz);
-        g.add(curb, aoFl);
-      };
-      // 전방 평지 구간 (스크린 앞 ~ 1열 라이저 앞)
-      const a16Row1Front = rowBaseZ(a16Sp, 1) - a16Pitch / 2 + a16ZShift;
-      addA16CurbSeg(ROOM.zMin + 0.2, a16Row1Front, 0, -0.26);
-      // 1~15열 계단 단차별 밀착 연석 + 바닥 AO 스트립
-      for (let r = 1; r < a16Rows; r++) {
-        const zA = rowBaseZ(a16Sp, r) - a16Pitch / 2 + a16ZShift;
-        const zB = (r === a16Rows - 1) ? (ROOM.zMax - 0.1) : (zA + a16Pitch);
-        const yF = rowBaseY(a16Sp, r);
-        const yPrev = rowBaseY(a16Sp, r - 1) - 0.10;
-        addA16CurbSeg(zA, zB, yF, yPrev);
-      }
+      // 4-E) 평면 테라스 전체 구간 단일 연속 보도 연석 & 바닥 AO 음영 띠 (겹침·깜빡임 0%!)
+      const curbLen = (ROOM.zMax - 0.1) - (ROOM.zMin + 0.2);
+      const curbCz  = ((ROOM.zMax - 0.1) + (ROOM.zMin + 0.2)) * 0.5;
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, curbLen), stoneTrimMat);
+      curb.position.set(sx * (ROOM.xMax - 0.26), LOUNGE_FLOOR_Y + 0.05, curbCz);
+      const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(1.10, curbLen), aoMat);
+      aoFl.rotation.x = -Math.PI / 2;
+      if (sx > 0) aoFl.rotation.z = Math.PI;
+      aoFl.position.set(sx * (ROOM.xMax - 0.90), LOUNGE_FLOOR_Y + 0.025, curbCz);
+      g.add(curb, aoFl);
     }
 
-    // 5. 전방 스크린 너머 맞은편 2013 가로수길·파주 카페거리 건물 파사드 & 캔버스 어닝 (공허함 제거 · 거리 원근감!)
+    // 5. 전방 스크린 너머 맞은편 2013 가로수길·파주 카페거리 건물 파사드 & 캔버스 어닝
+    //    ★ v287 Z-fighting 완전 제거: uWin/gWin(acrossZ+0.18)을 uFrame 전면(acrossZ+0.08) 및 건물 전면(acrossZ)보다 충분히 앞쪽 이격! ★
     const awningOliveMat = new THREE.MeshStandardMaterial({ color: 0x5c5b49, roughness: 0.90, side: THREE.DoubleSide });
     const awningCreamMat = new THREE.MeshStandardMaterial({ color: 0xd6ccb6, roughness: 0.88, side: THREE.DoubleSide });
     const acrossZ = -48.0;
     const acrossW = 86.0;
-    const acrossH = 19.2;
+    const acrossH = 15.6;
     const acrossBldg = new THREE.Mesh(new THREE.BoxGeometry(acrossW, acrossH, 14.0), ashlarWallMat);
-    acrossBldg.position.set(0, acrossH / 2 - 0.24, acrossZ - 7.0);
+    acrossBldg.position.set(0, yOutA16 + acrossH / 2, acrossZ - 7.0);
     const acrossCap = new THREE.Mesh(new THREE.BoxGeometry(acrossW + 0.6, 0.42, 14.6), stoneTrimMat);
-    acrossCap.position.set(0, acrossH - 0.06, acrossZ - 7.0);
-    // 맞은편 건물 앞 보도 연석
+    acrossCap.position.set(0, yOutA16 + acrossH + 0.18, acrossZ - 7.0);
     const acrossCurb = new THREE.Mesh(new THREE.BoxGeometry(acrossW, 0.22, 3.6), stoneTrimMat);
-    acrossCurb.position.set(0, -0.13, acrossZ + 1.8);
+    acrossCurb.position.set(0, yOutA16 + 0.11, acrossZ + 1.8);
     g.add(acrossBldg, acrossCap, acrossCurb);
 
-    // 맞은편 상가 1층·2층 격자 창문 + 경사 캔버스 어닝 7베이
+    // 맞은편 상가 1층·2층 격자 창문 + 경사 캔버스 어닝 7베이 (원거리 깊이 버퍼 정밀도 보장을 위해 최소 0.10m 이상 분리!)
     for (let bi = -3; bi <= 3; bi++) {
       const bx = bi * 11.4;
-      // 1층 쇼윈도 & 경사 어닝
-      const gWin = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.4), milkyWinMat);
-      gWin.position.set(bx, 2.7, acrossZ + 0.04);
+      // 1층 쇼윈도 & 프레임 & 경사 어닝
+      const gFrame = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.7, 0.16), darkMullionMat);
+      gFrame.position.set(bx, yOutA16 + 2.7, acrossZ + 0.02); // 전면 acrossZ + 0.10
+      const gWin = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 4.3), milkyWinMat);
+      gWin.position.set(bx, yOutA16 + 2.7, acrossZ + 0.20);   // 프레임 전면보다 +0.10m 앞 (Z-fighting 0%!)
       const awn = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.10, 1.85), (Math.abs(bi) % 2 === 0) ? awningOliveMat : awningCreamMat);
-      awn.position.set(bx, 5.15, acrossZ + 0.85);
+      awn.position.set(bx, yOutA16 + 5.25, acrossZ + 0.95);
       awn.rotation.x = 0.36;
-      // 2층 창문
-      const uWin = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.2), milkyWinMat);
-      uWin.position.set(bx, 11.4, acrossZ + 0.04);
-      const uFrame = new THREE.Mesh(new THREE.BoxGeometry(6.6, 4.4, 0.12), darkMullionMat);
-      uFrame.position.set(bx, 11.4, acrossZ - 0.02);
-      g.add(gWin, awn, uWin, uFrame);
+      // 2층 창문 & 프레임
+      const uFrame = new THREE.Mesh(new THREE.BoxGeometry(6.7, 4.5, 0.16), darkMullionMat);
+      uFrame.position.set(bx, yOutA16 + 10.6, acrossZ + 0.02); // 전면 acrossZ + 0.10
+      const uWin = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 4.1), milkyWinMat);
+      uWin.position.set(bx, yOutA16 + 10.6, acrossZ + 0.20);   // 프레임 전면보다 +0.10m 앞 (Z-fighting 0%!)
+      g.add(gFrame, gWin, awn, uFrame, uWin);
     }
 
     // 6. 스크린 양옆 슬림 무광 철골 지지 기둥 + 후면 출입구 상단 석재 코니스 마감
     for (const sx of [-1, 1]) {
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 20.2, 0.34), darkMullionMat);
-      pylon.position.set(sx * 16.0, 9.9, ROOM.zMin + 0.50);
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 15.6, 0.34), darkMullionMat);
+      pylon.position.set(sx * 16.0, LOUNGE_FLOOR_Y + 7.8, ROOM.zMin + 0.50);
       g.add(pylon);
     }
     const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 1.2, 0.34, 1.05), stoneTrimMat);
@@ -6684,10 +6662,10 @@ export class Theater {
     // 7-B) 좌·우 석재 파사드 바깥쪽(x=±32.8m, 반지름 11.4m -> 안쪽 끝 ±21.4m > ±20.7m 벽 외면!)
     //      벽과 바닥을 단 1mm도 뚫지 않고 처마(y=16.4m) 너머로 풍성한 실사 느티나무 수관만 자연스럽게 솟아오름!
     [
-      [-32.8,  -5.5, 24.0, 0.75, 2.2],
-      [ 32.8,   1.5, 24.2, 1.85, 2.4],
-      [-33.0,  14.5, 23.8, 2.35, 3.2],
-      [ 33.0,  18.0, 24.0, 0.30, 3.4],
+      [-32.8,  -5.5, 20.0, 0.75, yOutA16],
+      [ 32.8,   1.5, 20.2, 1.85, yOutA16],
+      [-33.0,  14.5, 19.8, 2.35, yOutA16],
+      [ 33.0,  18.0, 20.0, 0.30, yOutA16],
     ].forEach(([tx, tz, hm, yw, yBase]) => {
       const trM = makeBotanicalStreetTree(hm, yw, false);
       trM.position.set(tx, yBase, tz);
@@ -6696,13 +6674,13 @@ export class Theater {
 
     // 7-C) 전방 거리·맞은편 상가 앞 보도 가로수 4그루 (스크린 너머 거리 원근 완성, 중정 벽면 z=-25m 과 안전 이격!)
     [
-      [-23.5, -34.5, 20.5, 0.5],
-      [ 23.5, -35.5, 21.0, 1.4],
-      [-31.0, -43.0, 19.0, 2.1],
-      [ 31.0, -43.0, 19.2, 0.9],
+      [-23.5, -34.5, 16.5, 0.5],
+      [ 23.5, -35.5, 17.0, 1.4],
+      [-31.0, -43.0, 15.5, 2.1],
+      [ 31.0, -43.0, 15.8, 0.9],
     ].forEach(([tx, tz, hm, yw]) => {
       const trM = makeBotanicalStreetTree(hm, yw, false);
-      trM.position.set(tx, -0.24, tz);
+      trM.position.set(tx, yOutA16, tz);
       g.add(trM);
     });
 

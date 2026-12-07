@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진열장</title>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/shelf3d.js?v=285">
+<link rel="modulepreload" href="/shelf3d.js?v=286">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -2561,7 +2561,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=285" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"></script>
+<script type="module" src="/shelf3d.js?v=286" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"></script>
 </head>
 <body>
 <div class="room">
@@ -2578,8 +2578,8 @@ window.addEventListener("message", function (e) {
     <span class="fold" id="fold">
       <span style="width:1px;height:20px;background:#2E2E2E;margin:0 4px"></span>
       <span class="bar-label">케이스</span>
-      <button data-case="clear" aria-pressed="true" onclick="setCaseStyle('clear')">클리어</button>
-      <button data-case="bluray" aria-pressed="false" onclick="setCaseStyle('bluray')">블루레이</button>
+      <button data-case="bluray" aria-pressed="true" onclick="setCaseStyle('bluray')">블루레이</button>
+      <button data-case="clear" aria-pressed="false" onclick="setCaseStyle('clear')">클리어</button>
       <button data-case="dvd" aria-pressed="false" onclick="setCaseStyle('dvd')">DVD</button>
       <span style="width:1px;height:20px;background:#2E2E2E;margin:0 4px"></span>
       <span class="bar-label">정렬</span>
@@ -2601,7 +2601,7 @@ window.addEventListener("message", function (e) {
   <div class="demo-bar" id="shelfDemoBar" hidden>
     <div class="demo-bar-txt">
       <span class="demo-tag">샘플 체험</span>
-      <span>케이스를 눌러 3D로 꺼내 보고, 상단에서 <b>클리어 · 블루레이 · DVD</b>를 바꿔 보세요.</span>
+      <span>케이스를 눌러 3D로 꺼내 보고, 상단에서 <b>블루레이 · 클리어 · DVD</b>를 바꿔 보세요.</span>
     </div>
     <div class="demo-acts">
       <button type="button" class="demo-btn pri" id="demoStartBtn">10초 만에 내 서재 만들기</button>
@@ -2973,9 +2973,9 @@ window.addEventListener("message", function (e) {
     } catch (e) { return Promise.resolve(); }
   }
 
-  var caseStyle = "clear";
+  var caseStyle = "bluray";
   try {
-    var _savedCase = localStorage.getItem("wr_shelf_case");
+    var _savedCase = localStorage.getItem("wr_shelf_case_v2");
     if (_savedCase === "bluray" || _savedCase === "clear" || _savedCase === "dvd") caseStyle = _savedCase;
   } catch (e) {}
   var cabEl = document.querySelector(".cabinet");
@@ -3765,10 +3765,10 @@ window.addEventListener("message", function (e) {
     });
   }
   window.setCaseStyle = function (st) {
-    var next = (st === "bluray" || st === "dvd") ? st : "clear";
+    var next = (st === "clear" || st === "dvd") ? st : "bluray";
     if (next === caseStyle) return;
     caseStyle = next;
-    try { localStorage.setItem("wr_shelf_case", caseStyle); } catch (e) {}
+    try { localStorage.setItem("wr_shelf_case_v2", caseStyle); } catch (e) {}
     syncCaseButtons();
     renderShelf();
     var lbl = caseStyle === "dvd" ? "DVD 케이스" : (caseStyle === "clear" ? "클리어 에디션" : "블루레이 케이스");
