@@ -4968,7 +4968,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "292";
+  var TAB_VER = "293";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -8253,16 +8253,6 @@
       '<div class="mhome-bar">' +
         '<span class="mhome-bar-lbl">시네마 큐레이션 · ' + (HOME_FESTIVAL_DECKS.length + HOME_CINEPHILE_DECKS.length + HOME_EXPLORE_DECKS.length + HOME_TREND_DECKS.length) + '개 컬렉션</span>' +
         '<div class="mhome-bar-acts">' +
-          '<button type="button" class="mhome-talk-btn" data-mact="openTalkHub" title="이슈 영화 실시간 톡 열기">' +
-            '<span class="live-dot" aria-hidden="true"></span>' +
-            '<span>실시간 톡</span>' +
-          '</button>' +
-          '<button type="button" class="mhome-list-btn" data-mact="openListHub" title="유저 커스텀 영화 리스트 만들기 · 탐색">' +
-            '<span>유저 리스트</span>' +
-          '</button>' +
-          '<button type="button" class="mhome-soc-btn" data-mact="openSocialHub" title="시네필 팔로우 및 취향 궁합 분석">' +
-            '<span>팔로우 · 궁합</span>' +
-          '</button>' +
           '<button type="button" class="mhome-shuffle' + (mHomeShuffling ? ' spinning' : '') + '" data-mact="shuffleHome" title="다른 영화제 · 테마 큐레이션으로 새로 구성">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
               '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>' +
