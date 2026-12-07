@@ -7699,6 +7699,105 @@ export class Theater {
     lowerWall.position.set(0, 0, CZ);
     gInt.add(lowerWall);
 
+    // ★ 실제 2018~현대 알리안츠 아레나 공식 3단 좌석 컬러 & 모자이크 패턴 엔진 ★
+    // - 1층: 실버-그레이 좌석 + 동/서 스탠드 레드 레터링("MIA SAN MIA" / "FC BAYERN")
+    // - 2층: 선명한 바이에른 레드 좌석 + 동측 화이트 대형 "FC BAYERN" 레터링
+    // - 3층: 실버-그레이 좌석
+    // - 북측 골대 뒤 중앙(1~3층 관통): 초대형 원형 FC BAYERN MÜNCHEN 엠블럼(바이에른 블루/화이트 마름모 + 레드 링)!
+    const SEAT_FONT = {
+      A: ["01110","10001","10001","11111","10001","10001","10001"],
+      B: ["11110","10001","10001","11110","10001","10001","11110"],
+      C: ["01110","10001","10000","10000","10000","10001","01110"],
+      E: ["11111","10000","10000","11110","10000","10000","11111"],
+      F: ["11111","10000","10000","11110","10000","10000","10000"],
+      I: ["11111","00100","00100","00100","00100","00100","11111"],
+      M: ["10001","11011","10101","10101","10001","10001","10001"],
+      N: ["10001","11001","10101","10011","10001","10001","10001"],
+      R: ["11110","10001","10001","11110","10100","10010","10001"],
+      S: ["01111","10000","10000","01110","00001","00001","11110"],
+      Y: ["10001","10001","01010","00100","00100","00100","00100"],
+      " ": ["00","00","00","00","00","00","00"],
+    };
+    const buildTextMask = (str) => {
+      const rows = ["", "", "", "", "", "", ""];
+      for (let i = 0; i < str.length; i++) {
+        const g5 = SEAT_FONT[str[i]] || SEAT_FONT[" "];
+        for (let rr = 0; rr < 7; rr++) rows[rr] += g5[rr] + (i < str.length - 1 ? "0" : "");
+      }
+      return { rows, w: rows[0].length };
+    };
+    const MASK_BAYERN = buildTextMask("FC BAYERN");
+    const MASK_MIA    = buildTextMask("MIA SAN MIA");
+    const hitMask = (mk, u01, v01) => {
+      if (u01 < 0 || u01 >= 1 || v01 < 0 || v01 >= 1) return false;
+      const cx = Math.min(mk.w - 1, Math.max(0, Math.floor(u01 * mk.w)));
+      const cy = Math.min(6, Math.max(0, Math.floor((1.0 - v01) * 7)));
+      return mk.rows[cy][cx] === "1";
+    };
+
+    const classifyAllianzSeat = (tierIdx, r, totalRows, px, pz, yTop) => {
+      // 1) 북측 골대 뒤 중앙(pz < -36, |px| < 26): 초대형 FC BAYERN MÜNCHEN 원형 엠블럼 모자이크!
+      if (pz < -36.0 && Math.abs(px) < 25.0) {
+        // 엠블럼 중심 (x=0, y=17.4m), 가로 반경 15.8m / 세로 반경 13.6m (원근 보정해 정원으로 보이게!)
+        const dx = px / 15.8;
+        const dy = (yTop - 17.4) / 13.4;
+        const rad = Math.hypot(dx, dy);
+        if (rad <= 1.0) {
+          if (rad >= 0.90) return "white";     // 외곽 순백 링
+          if (rad >= 0.58) {
+            // 레드 링 내부에 "FC BAYERN" (상단 아크) / "MÜNCHEN" (하단 아크) 흰색 레터링 포인트
+            const ang = Math.atan2(dy, dx);    // -PI..PI
+            const midBand = rad >= 0.66 && rad <= 0.82;
+            if (midBand) {
+              if (dy > 0.14 && Math.abs(Math.sin(ang * 14.0)) > 0.45) return "white";
+              if (dy < -0.14 && Math.abs(Math.sin(ang * 13.0)) > 0.45) return "white";
+            }
+            return "red";
+          }
+          if (rad >= 0.51) return "white";     // 내부 화이트 링
+          // 중앙 바이에른 블루 & 화이트 사선 마름모 체크 (공식 30° 회전 바이에른 깃발 패턴!)
+          const ca = Math.cos(0.54), sa = Math.sin(0.54);
+          const rx = (px * ca - (yTop - 17.4) * sa) / 2.95;
+          const ry = (px * sa + (yTop - 17.4) * ca) / 2.35;
+          const chk = ((Math.floor(rx) + Math.floor(ry)) & 1) === 0;
+          return chk ? "blue" : "white";
+        }
+      }
+
+      // 2) 동측 스탠드(오른쪽, px > 28) & 서측 스탠드(왼쪽, px < -28)
+      const isEast = px > 28.0 && Math.abs(pz) < 35.0;
+      const isWest = px < -28.0 && Math.abs(pz) < 35.0;
+
+      if (tierIdx === 2) {
+        // 2층: 전 구역 선명한 바이에른 레드! 동측 스탠드에는 초대형 화이트 "FC BAYERN" 레터링!
+        if (isEast && r >= 2 && r <= 8) {
+          // 북(-32) -> 남(+32) 방향으로 왼쪽에서 오른쪽으로 "FC BAYERN" 읽기!
+          const uT = (pz + 32.0) / 64.0;
+          const vT = (r - 2 + 0.5) / 7.0;
+          if (hitMask(MASK_BAYERN, uT, vT)) return "white";
+        }
+        return "red";
+      }
+
+      if (tierIdx === 1) {
+        // 1층: 실버-그레이 베이스 + 동/서 스탠드에 굵은 바이에른 레드 레터링!
+        if (isEast && r >= 3 && r <= 9) {
+          const uT = (pz + 30.0) / 60.0;
+          const vT = (r - 3 + 0.5) / 7.0;
+          if (hitMask(MASK_MIA, uT, vT)) return "red";
+        }
+        if (isWest && r >= 3 && r <= 9) {
+          const uT = (30.0 - pz) / 60.0;
+          const vT = (r - 3 + 0.5) / 7.0;
+          if (hitMask(MASK_BAYERN, uT, vT)) return "red";
+        }
+        return "gray1";
+      }
+
+      // 3층: 차분한 실버-그레이 좌석 (상단 지붕 아래 프레임 완성)
+      return "gray3";
+    };
+
     const seatTransforms = [];
     const buildSteppedTier = (cfg) => {
       const rings = [];
@@ -7723,8 +7822,8 @@ export class Theater {
           if (cfg.skipSouthCenter && p.z > 0 && Math.abs(p.x) < 3.8) continue;
           const yaw = Math.atan2(-p.nx, -p.nz);
           const hash = ((r * 73 + si * 137) % 19) / 19.0;
-          const isWhiteAccent = (cfg.tierIdx === 2) && (r >= 3 && r <= 6) && (Math.abs(p.x) > 48 && Math.abs(p.z) < 22) && ((Math.floor((p.z + 22) / 3.8) + r) % 3 === 0);
-          seatTransforms.push({ x: p.x, y: yTop, z: CZ + p.z, yaw, shade: 0.78 + hash * 0.24, isWhite: isWhiteAccent });
+          const tone = classifyAllianzSeat(cfg.tierIdx, r, cfg.rows, p.x, p.z, yTop);
+          seatTransforms.push({ x: p.x, y: yTop, z: CZ + p.z, yaw, shade: 0.86 + hash * 0.18, tone });
         }
       }
       // uRepeat = 48~72 -> 300m 둘레에 콘크리트 텍스처가 4.5m 실측 간격으로 정밀 타일링!
@@ -7793,8 +7892,11 @@ export class Theater {
       dum.scale.set(1, 1, 1);
       dum.updateMatrix();
       bowlBucketInst.setMatrixAt(i, dum.matrix);
-      if (st.isWhite) tmpCol.setRGB(0.68 * st.shade, 0.68 * st.shade, 0.70 * st.shade);
-      else            tmpCol.setRGB(0.46 * st.shade, 0.032 * st.shade, 0.042 * st.shade);
+      if (st.tone === "white")      tmpCol.setRGB(0.76 * st.shade, 0.76 * st.shade, 0.78 * st.shade);
+      else if (st.tone === "blue")  tmpCol.setRGB(0.038 * st.shade, 0.145 * st.shade, 0.42 * st.shade);
+      else if (st.tone === "gray1") tmpCol.setRGB(0.32 * st.shade, 0.33 * st.shade, 0.35 * st.shade);
+      else if (st.tone === "gray3") tmpCol.setRGB(0.24 * st.shade, 0.25 * st.shade, 0.27 * st.shade);
+      else                          tmpCol.setRGB(0.56 * st.shade, 0.052 * st.shade, 0.040 * st.shade);
       bowlBucketInst.setColorAt(i, tmpCol);
 
       dum.position.set(st.x, st.y + 0.17, st.z);
