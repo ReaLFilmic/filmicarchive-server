@@ -28,8 +28,16 @@ def _db_conn():
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.json.ensure_ascii = False
 
+# Render 리버스 프록시(HTTPS) 뒤에서 url_for(..., _external=True)가 항상 https:// 로 생성되도록 보정
+from werkzeug.middleware.proxy_fix import ProxyFix as _ProxyFix
+app.wsgi_app = _ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
 # 쿠키에 서명하는 데 쓰는 열쇠. 이게 없으면 session 을 쓸 수 없습니다.
 app.secret_key = os.environ["FLASK_SECRET"]
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+if os.environ.get("RENDER") or os.environ.get("RENDER_EXTERNAL_URL"):
+    app.config["SESSION_COOKIE_SECURE"] = True
 
 app.register_blueprint(cinema_bp)
 app.register_blueprint(nationwide_bp)
@@ -1985,36 +1993,80 @@ def healthz():
     return "ok", 200, {"Cache-Control": "no-store"}
 
 
+def _clear_stale_oauth_state():
+    for k in [k for k in list(session.keys()) if str(k).startswith("_state_google")]:
+        session.pop(k, None)
+
+
+def _callback_redirect_uri():
+    is_https = request.is_secure or (request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower() == "https")
+    if is_https:
+        return url_for("callback", _external=True, _scheme="https")
+    return url_for("callback", _external=True)
+
+
 @app.route("/login")
 def login():
     # 로그인 직전 보던 SPA 경로(?next=/collage 등)가 유효하면 기억해 로그인 후 복귀합니다.
     nxt = (request.args.get("next") or "").strip()
     if nxt in _SPA_PATHS and nxt != "/":
         session["login_next"] = nxt.rstrip("/") or "/"
-    else:
+    elif not request.args.get("retry"):
         session.pop("login_next", None)
+    if not request.args.get("retry"):
+        session.pop("_oauth_retried", None)
+    _clear_stale_oauth_state()
     # 구글 로그인 화면으로 보냅니다. 돌아올 주소를 함께 알려줍니다.
-    return google.authorize_redirect(url_for("callback", _external=True))
+    return google.authorize_redirect(_callback_redirect_uri())
 
 
 @app.route("/callback")
 def callback():
-    # 임시 코드를 사용자 정보로 바꿉니다. Authlib 이 교환을 대신 해줍니다.
-    token = google.authorize_access_token()
-    info = token["userinfo"]
+    # 사용자가 구글 로그인을 취소했거나 OAuth 에러 파라미터가 온 경우 500 대신 홈으로 복귀
+    if request.args.get("error"):
+        _clear_stale_oauth_state()
+        session.pop("_oauth_retried", None)
+        return redirect("/")
 
-    with _db_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO users (google_sub, email, name) VALUES (%s, %s, %s) "
-                "ON CONFLICT (google_sub) DO UPDATE "
-                "SET email = EXCLUDED.email, name = EXCLUDED.name "
-                "RETURNING id",
-                (info["sub"], info.get("email"), info.get("name")),
-            )
-            uid = cur.fetchone()[0]
-        conn.commit()
+    # 임시 코드를 사용자 정보로 바꿉니다. state 불일치·네트워크 지연 시 1회 자동 재시도합니다.
+    try:
+        token = google.authorize_access_token()
+        info = (token.get("userinfo") if isinstance(token, dict) else None) or google.userinfo(token=token)
+        if not info or not info.get("sub"):
+            raise ValueError("Google userinfo missing sub")
+    except Exception as e:
+        print("[oauth callback] token/state error:", repr(e), flush=True)
+        _clear_stale_oauth_state()
+        if not session.get("_oauth_retried"):
+            session["_oauth_retried"] = 1
+            return redirect(url_for("login", retry="1"))
+        session.pop("_oauth_retried", None)
+        return redirect("/")
 
+    uid = None
+    last_db_err = None
+    for _attempt in range(2):
+        try:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO users (google_sub, email, name) VALUES (%s, %s, %s) "
+                        "ON CONFLICT (google_sub) DO UPDATE "
+                        "SET email = EXCLUDED.email, name = EXCLUDED.name "
+                        "RETURNING id",
+                        (info["sub"], info.get("email"), info.get("name")),
+                    )
+                    uid = cur.fetchone()[0]
+                conn.commit()
+            last_db_err = None
+            break
+        except Exception as e:
+            last_db_err = e
+            print(f"[oauth callback] db upsert retry ({_attempt + 1}/2):", repr(e), flush=True)
+    if last_db_err is not None or uid is None:
+        raise last_db_err or RuntimeError("Failed to upsert user")
+
+    session.pop("_oauth_retried", None)
     session["user_id"] = uid          # 번호표 발급
     nxt = session.pop("login_next", None)
     if nxt not in _SPA_PATHS:

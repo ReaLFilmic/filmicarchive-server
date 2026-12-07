@@ -12,23 +12,61 @@ URL = os.environ.get("DATABASE_URL")
 import contextlib
 import queue as _queue
 import threading as _threading
+import time as _time
 
 _DB_POOL = _queue.LifoQueue(maxsize=8)
+_DB_IDLE_MAX_SEC = 90.0
+_DB_PING_AFTER_SEC = 10.0
+
+
+def _open_conn(autocommit=False):
+    if not URL:
+        raise RuntimeError(".env 에 DATABASE_URL 이 없습니다")
+    try:
+        return psycopg.connect(
+            URL,
+            autocommit=autocommit,
+            connect_timeout=10,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
+        )
+    except (TypeError, psycopg.ProgrammingError):
+        return psycopg.connect(URL, autocommit=autocommit)
+
+
+def _is_conn_usable(cand, last_ts):
+    if cand is None or cand.closed or getattr(cand, "broken", False):
+        return False
+    idle = _time.monotonic() - last_ts
+    if idle > _DB_IDLE_MAX_SEC:
+        return False
+    if idle > _DB_PING_AFTER_SEC:
+        try:
+            with cand.cursor() as cur:
+                cur.execute("SELECT 1")
+                cur.fetchone()
+            cand.rollback()
+        except Exception:
+            return False
+    return True
 
 
 @contextlib.contextmanager
 def pooled_connect():
-    """PostgreSQL SSL 재연결 오버헤드(~250ms)를 없애는 경량 커넥션 풀 (장애 시 자동 재연결)."""
+    """PostgreSQL SSL 재연결 오버헤드(~250ms)를 없애는 경량 커넥션 풀 (유휴 단절 사전 검증 + 자동 재연결)."""
     if not URL:
         raise RuntimeError(".env 에 DATABASE_URL 이 없습니다")
     conn = None
     while True:
         try:
-            cand = _DB_POOL.get_nowait()
+            item = _DB_POOL.get_nowait()
         except _queue.Empty:
             break
+        cand, last_ts = item if isinstance(item, tuple) else (item, 0.0)
         try:
-            if not cand.closed:
+            if _is_conn_usable(cand, last_ts):
                 conn = cand
                 break
         except Exception:
@@ -38,7 +76,7 @@ def pooled_connect():
         except Exception:
             pass
     if conn is None:
-        conn = psycopg.connect(URL, autocommit=False)
+        conn = _open_conn(autocommit=False)
     broken = False
     try:
         yield conn
@@ -51,19 +89,19 @@ def pooled_connect():
             pass
         raise
     finally:
-        if broken:
+        if broken or conn.closed or getattr(conn, "broken", False):
             try:
                 conn.close()
             except Exception:
                 pass
         else:
             try:
-                if not conn.closed:
-                    try:
-                        conn.rollback()
-                    except Exception:
-                        pass
-                    _DB_POOL.put_nowait(conn)
+                try:
+                    conn.rollback()
+                except Exception:
+                    conn.close()
+                    raise
+                _DB_POOL.put_nowait((conn, _time.monotonic()))
             except _queue.Full:
                 try:
                     conn.close()
@@ -76,9 +114,7 @@ def pooled_connect():
                     pass
 
 def connect():
-    if not URL:
-        raise RuntimeError(".env 에 DATABASE_URL 이 없습니다")
-    return psycopg.connect(URL)
+    return _open_conn(autocommit=False)
 
 
 # 표 두 개를 만듭니다. 이미 있으면 그냥 넘어갑니다.
