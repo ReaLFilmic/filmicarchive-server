@@ -10,9 +10,9 @@ const BD_FRAME_PNG = "/shelf-bd-frame.png?v=112";
 const DVD_FRAME_PC = "/shelf-dvd-frame.webp?v=112";
 const DVD_FRAME_MOB = "/shelf-dvd-frame-m.webp?v=112";
 const DVD_FRAME_PNG = "/shelf-dvd-frame.png?v=112";
-const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=283";
-const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=283";
-const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=283";
+const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=284";
+const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=284";
+const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=284";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

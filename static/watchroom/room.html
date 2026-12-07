@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b08">
+<title>온라인 시네마 · FILM ARCHIVE</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=114">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=114">
+<link rel="shortcut icon" href="/favicon.ico?v=114">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" as="style" href="/watchroom/room.css?v=284">
+<link rel="stylesheet" href="/watchroom/room.css?v=284">
+<link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
+<link rel="modulepreload" href="/watchroom/theater.js?v=284">
+<link rel="modulepreload" href="/watchroom/room.js?v=284">
+<link rel="modulepreload" href="/watchroom/net.js">
+<script type="importmap">
+{ "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
+</script>
+<script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
+</head>
+<body>
+
+<!-- 3D 극장: 뒤쪽 층(CSS3D, 스크린 영상)과 앞쪽 층(WebGL, 극장·사람) -->
+<div id="css3d"></div>
+<canvas id="gl"></canvas>
+<div id="cinemaLens" aria-hidden="true"></div>
+
+<!-- 스크린 안에 들어갈 것들 (CSS3D 가 극장 안으로 옮겨 놓습니다. 여기엔 눌러야 하는 단추를 두지 않습니다) -->
+<div id="screen">
+  <div id="yt"></div>
+  <video id="vid" playsinline preload="auto"></video>
+  <audio id="ytAud" preload="auto" playsinline style="display:none"></audio>
+  <video id="live" playsinline autoplay></video>
+  <div id="pres"></div>
+  <div id="idle">
+    <div class="idle-frame" aria-hidden="true"></div>
+    <div class="mark">PROJECTION STANDBY</div>
+    <div class="big" id="idleTitle">상영 대기 중</div>
+    <div class="idle-rule" aria-hidden="true"></div>
+    <div class="sm" id="idleSub">영상을 선택하면 상영이 시작됩니다</div>
+  </div>
+</div>
+
+<!-- 라운지 LP 바 전용 숨김 유튜브 오디오 플레이어 (상영관에서는 완전 음소거·정지) -->
+<div id="lpYtMount" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <header id="roomBar" class="fade">
+    <button id="btnLeave" class="ib icon-sq" title="나가기" aria-label="나가기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+    <div class="rt">
+      <b id="roomTitle"></b>
+      <span id="roomMeta"></span>
+    </div>
+    <div class="rb-dock" role="toolbar" aria-label="상영관 메뉴">
+      <button id="btnMobChat" class="chip mob-only" title="채팅 열기/닫기" aria-pressed="false">채팅</button>
+      <button id="btnPeople" class="chip" title="사람들 보기">인원 <span id="peopleCount">0</span></button>
+      <button id="btnZone" class="chip" title="라운지 나가기 / 상영관 들어가기">라운지</button>
+      <button id="btnAlTime" class="chip" hidden title="알리안츠 아레나 낮 / 밤 전환">밤</button>
+      <button id="btnAlFacade" class="chip" hidden title="외부 유리 외벽 색상 전환 (레드 / 실버)">레드 외벽</button>
+      <button id="btnVoice" class="chip" title="보이스 마이크 켜기/끄기 (V)">보이스</button>
+      <button id="btnAudio" class="chip" title="시네마 음향 · 서라운드 · EQ 설정">음향</button>
+      <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">스타일</button>
+      <button id="btnInvite" class="chip" title="초대 링크 복사">초대</button>
+      <button id="btnUiLock" class="chip" title="모든 버튼 완전히 숨기기 (L 또는 ESC로 해제)" aria-label="화면 잠금" aria-pressed="false">잠금</button>
+      <button id="btnSettings" class="chip" title="설정" aria-label="설정">설정</button>
+    </div>
+    <button id="btnFull" class="ib icon-sq" title="전체 화면" aria-label="전체 화면"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+  </header>
+
+  <div id="subs" aria-live="off"></div>
+  <div id="voiceBar" hidden>
+    <span class="vdot" id="voiceDot"></span>
+    <span id="voiceText">보이스</span>
+    <span id="voiceSpeakers" class="vspeakers"></span>
+    <button id="vMicBtn" class="chip">마이크 켜기 (V)</button>
+    <input id="vVol" type="range" min="0" max="300" step="5" value="120" aria-label="보이스 음량" title="보이스 음량 (최대 300%)">
+    <button id="btnLpBar" class="chip" hidden title="라운지 LP 바 배경 음악">LP 바</button>
+  </div>
+  <div id="schedBar" class="sched-bar" hidden>
+    <span class="sdot"></span>
+    <span id="schedText">상영회 대기 중</span>
+    <b id="schedCount" class="scnt">00:00</b>
+    <button type="button" id="btnSchedLounge" class="chip" hidden>라운지에서 대기</button>
+    <button type="button" id="btnSchedStartNow" class="chip gold" hidden>지금 바로 시작</button>
+  </div>
+  <div id="curtainCue" class="curtain-cue" hidden>
+    <div class="cc-in"><b id="ccTitle">상영이 시작됩니다</b><span id="ccSub">극장 조명이 서서히 꺼집니다</span></div>
+  </div>
+  <div id="hint" class="fade"></div>
+  <div id="toast" role="status"></div>
+  <div id="floats"></div>
+
+  <section id="notice" hidden>
+    <div class="card">
+      <h3 id="noticeTitle"></h3>
+      <p id="noticeBody"></p>
+      <div class="row" id="noticeBtns"></div>
+    </div>
+  </section>
+
+  <aside id="chat" class="fade">
+    <div id="chatLog"></div>
+    <div id="reacts"></div>
+    <form id="chatForm" autocomplete="off">
+      <input id="chatIn" maxlength="200" placeholder="Enter 로 채팅" aria-label="채팅">
+      <button class="chip" type="submit">보내기</button>
+    </form>
+  </aside>
+
+  <div id="presNotes" class="pres-notes fade" hidden>
+    <div class="pn-hd"><b>발표자 노트</b><button type="button" id="pNotesClose" class="ib icon-sq" aria-label="노트 닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div id="presNotesBody" class="pn-body"></div>
+  </div>
+
+  <div id="lightPop" class="light-pop fade" role="dialog" aria-label="극장 조명 밝기 조절" hidden>
+    <div class="lp-pop-hd"><b>극장 조명</b><span id="pLightVal">100%</span></div>
+    <input id="pLightRange" type="range" min="0" max="100" step="1" value="100" aria-label="극장 조명 밝기 (0~100%)">
+    <div class="lp-presets" id="lightPresets">
+      <button type="button" class="chip" data-light-preset="0">암전 0%</button>
+      <button type="button" class="chip" data-light-preset="5">5%</button>
+      <button type="button" class="chip" data-light-preset="25">25%</button>
+      <button type="button" class="chip" data-light-preset="50">50%</button>
+      <button type="button" class="chip" data-light-preset="100">100%</button>
+    </div>
+  </div>
+
+  <div id="ccPop" class="cc-pop fade" role="dialog" aria-label="자막 세부 설정" hidden>
+    <div class="cc-pop-hd">
+      <b>자막 설정</b>
+      <button type="button" id="ccToggleBtn" class="chip cc-onoff" aria-pressed="true">켜짐</button>
+    </div>
+
+    <div id="ccYtSec" class="cc-sec">
+      <div class="cc-row">
+        <span class="cc-lbl">유튜브 자막 언어</span>
+        <button type="button" id="ccYtRefresh" class="cc-mini" title="자막 목록 다시 불러오기">새로고침</button>
+      </div>
+      <select id="ccYtTrack" aria-label="유튜브 자막 언어 선택"><option value="auto">자동 (한국어 우선)</option></select>
+
+      <div class="cc-row"><span class="cc-lbl">자동 번역</span></div>
+      <div class="cc-chips cc-chips-3" id="ccYtTrans">
+        <button type="button" class="chip on" data-yt-trans="">원본</button>
+        <button type="button" class="chip" data-yt-trans="ko">한국어</button>
+        <button type="button" class="chip" data-yt-trans="en">English</button>
+      </div>
+
+      <div class="cc-row"><span class="cc-lbl">유튜브 자막 크기</span></div>
+      <div class="cc-chips cc-chips-5" id="ccYtFsize">
+        <button type="button" class="chip" data-yt-fsize="-1">최소</button>
+        <button type="button" class="chip on" data-yt-fsize="0">작게</button>
+        <button type="button" class="chip" data-yt-fsize="1">보통</button>
+        <button type="button" class="chip" data-yt-fsize="2">크게</button>
+        <button type="button" class="chip" data-yt-fsize="3">최대</button>
+      </div>
+      <p id="ccYtNote" class="cc-note"></p>
+    </div>
+
+    <div id="ccSubSec" class="cc-sec">
+      <div class="cc-row">
+        <span class="cc-lbl" id="ccFileLabel">외부 자막 (.srt · .vtt)</span>
+        <button type="button" id="ccOpenFileBtn" class="cc-mini">파일 열기</button>
+      </div>
+      <div id="ccSubControls">
+        <div class="cc-chips cc-chips-2" id="ccPosChips">
+          <button type="button" class="chip on" data-cc-pos="screen">스크린 투사</button>
+          <button type="button" class="chip" data-cc-pos="hud">화면 하단</button>
+        </div>
+        <div class="cc-row" style="margin-top:6px">
+          <span class="cc-lbl">글자 크기</span>
+          <span id="ccSubSizeVal" class="cc-val">24px</span>
+        </div>
+        <input id="ccSubSize" type="range" min="14" max="44" step="1" value="24" aria-label="외부 자막 글자 크기">
+        <div class="cc-row" style="margin-top:4px">
+          <span class="cc-lbl">자막 싱크</span>
+          <div class="cc-sync">
+            <button type="button" class="chip" id="ccSyncMinus">−0.5s</button>
+            <button type="button" class="chip" id="ccSyncReset" title="싱크 0초로 초기화">0.0s</button>
+            <button type="button" class="chip" id="ccSyncPlus">+0.5s</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer id="player" class="fade">
+    <div class="p-seek-row">
+      <span id="pCur" class="tm">0:00</span>
+      <input id="pSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="재생 위치">
+      <span id="pDur" class="tm">0:00</span>
+    </div>
+    <div class="p-ctrl-row">
+      <div class="p-left">
+        <button id="pPlay" class="ib big icon-sq" aria-label="재생/일시정지" title="재생 / 일시정지"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8.5 5.6c0-.9 1-1.45 1.78-.98l10.2 6.4c.72.45.72 1.51 0 1.96l-10.2 6.4c-.78.47-1.78-.08-1.78-.98V5.6z"/></svg></button>
+        <button id="pBack" class="ib p-skip" aria-label="10초 뒤로" title="10초 뒤로"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="Archivo,sans-serif">10</text></svg></button>
+        <button id="pFwd" class="ib p-skip" aria-label="10초 앞으로" title="10초 앞으로"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="Archivo,sans-serif">10</text></svg></button>
+        <span class="p-sep p-sep-vol" aria-hidden="true"></span>
+        <div class="p-vol-wrap">
+          <button id="pVolBtn" class="chip p-ico-chip" aria-label="소리" title="소리"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>100%</span></button>
+          <input id="pVol" type="range" min="0" max="300" step="5" value="200" aria-label="볼륨 (최대 300% 증폭)" title="음량 (최대 300% 증폭)">
+        </div>
+        <select id="pRate" aria-label="배속" title="재생 배속"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+      </div>
+      <div class="p-right">
+        <select id="pQual" aria-label="화질" title="영상 화질" hidden></select>
+        <button id="pCC" class="chip" title="자막 세부 설정 (언어 · 번역 · 크기 · 파일)" aria-expanded="false">CC</button>
+        <button id="pNotes" class="chip" title="발표자 노트 보기" hidden>노트</button>
+        <button id="pClosePres" class="chip danger" title="현재 발표 종료" hidden>발표 종료</button>
+        <button id="pExitLocal" class="chip danger" title="개인 파일 4K 재생 종료" hidden>개인 재생 종료</button>
+        <span class="p-sep" aria-hidden="true"></span>
+        <button id="pLights" class="chip p-ico-chip" title="극장 조명 밝기 조절 (0~100%)" aria-label="극장 조명 밝기 조절" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>100%</span></button>
+        <button id="pLock" class="ib icon-sq" title="모든 버튼 완전히 숨기기 (L 또는 ESC로 해제)" aria-label="화면 잠금" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+        <button id="pOpen" class="chip gold" title="영상 · 발표 자료 · 자막 열기">영상 · 발표</button>
+        <button id="pFocus" class="ib icon-sq" title="화면 맞추기 (F)" aria-label="화면 맞추기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="8 9 8 15 16 15"/></svg></button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="joy" aria-hidden="true"><div class="knob"></div></div>
+  <div id="mobActs" class="mob-acts" aria-label="모바일 이동 조작">
+    <button id="btnMobSit" type="button" class="chip gold">앉기</button>
+    <button id="btnMobJump" type="button" class="chip">점프</button>
+  </div>
+  <button id="btnStand" class="chip gold fade" hidden>일어나기</button>
+  <button id="btnUiUnlock" type="button" class="chip ui-unlock-btn" hidden title="화면 잠금 해제 (L 또는 ESC)" aria-label="화면 잠금 해제"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></svg><span>잠금 해제</span></button>
+</div>
+
+<!-- 영상 · 자막 열기 -->
+<dialog id="openDlg">
+  <form method="dialog" class="dhead"><h2>영상 · 발표 자료 · 자막</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="yt" role="tab">유튜브 검색</button>
+    <button class="tab" data-tab="link" role="tab">주소 붙여넣기</button>
+    <button class="tab" data-tab="file" role="tab">영상 파일</button>
+    <button class="tab" data-tab="pres" role="tab">발표 자료</button>
+    <button class="tab" data-tab="sub" role="tab">자막</button>
+  </div>
+
+  <section class="pane on" id="paneYt">
+    <p class="sub">보고 싶은 영화 예고편 · 음악 · 영상 제목을 검색해서 바로 틀 수 있어요.</p>
+    <div class="row">
+      <input id="ytSearchIn" placeholder="유튜브 검색어 입력 (예: 베로니카의 이중생활)…" autocomplete="off" spellcheck="false">
+      <button id="ytSearchGo" class="chip gold">검색</button>
+    </div>
+    <p class="err" id="ytSearchErr"></p>
+    <div id="ytResults" class="yt-results" hidden></div>
+  </section>
+
+  <section class="pane" id="paneLink">
+    <p class="sub">유튜브 링크(<code>youtu.be</code>, <code>shorts</code>, 시작시각 <code>t=</code>) 또는 <code>.mp4 .webm .mkv</code> 영상 주소를 붙여넣으세요.</p>
+    <div class="row">
+      <input id="linkIn" type="url" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false">
+      <button id="linkGo" class="chip gold">틀기</button>
+    </div>
+    <p class="err" id="linkErr"></p>
+  </section>
+
+  <section class="pane" id="paneFile">
+    <div class="file-mode-seg" id="fileModeSeg" role="tablist" aria-label="파일 재생 방식">
+      <button type="button" class="fm-btn on" data-fmode="broadcast" role="tab" aria-selected="true">
+        <b>송출 모드</b>
+        <span>방 참여자에게 실시간 송출 (최대 1080p)</span>
+      </button>
+      <button type="button" class="fm-btn" data-fmode="local" role="tab" aria-selected="false">
+        <b>개인 파일 재생 (최대 4K)</b>
+        <span>송출 없이 내 화면에만 4K UHD 원본 재생</span>
+      </button>
+    </div>
+    <label class="drop" id="drop">
+      <input type="file" id="fileIn" accept="video/*,.mkv,.mp4,.m4v,.webm,.mov" hidden>
+      <b id="fileDropTitle">송출할 영상 파일을 끌어다 놓거나 눌러서 고르기</b>
+      <span id="fileDropSub">mp4 · mkv · webm · mov — 방 모두와 실시간 공유</span>
+    </label>
+    <div class="row between" id="localFileStatusRow" hidden>
+      <span id="localFileBadge" class="sub"></span>
+      <button type="button" class="chip danger" id="btnStopLocalInDlg">개인 재생 종료</button>
+    </div>
+    <ul class="notes" id="fileNotesBroadcast">
+      <li><b>송출 모드</b>는 파일을 서버에 올리지 않고 <b>P2P 스웜 · WebRTC</b>로 방 참여자에게 실시간 전송해요 (송출 화질 최대 1080p).</li>
+      <li>송출 중에는 <b>이 탭을 닫지 마세요.</b> 같은 파일을 가진 사람은 직접 골라 트래픽 없이 동기화할 수 있어요.</li>
+      <li>mkv 는 Chrome · Edge 에서 H.264/AAC 파일이 가장 잘 돼요. HEVC · AC3 · DTS 는 안 나올 수 있어요.</li>
+      <li>mkv 안에 글자 자막(SRT · ASS)이 들어 있으면 <b>자막 탭</b>에서 바로 불러올 수 있어요.</li>
+    </ul>
+    <ul class="notes" id="fileNotesLocal" hidden>
+      <li><b>개인 파일 재생</b>은 송출·캡처(WebRTC)를 완전히 끄고 내 기기 하드웨어 디코더로 <b>최대 4K UHD (3840×2160)</b> 원본 화질을 그대로 재생해요.</li>
+      <li>다른 참여자의 화면이나 방 상태에 영향을 주지 않으며, 재생·탐색·배속·자막·시네마 음향(DSP)을 내 화면에서 즉시 조작해요.</li>
+      <li>4K HEVC(H.265) · VP9 · AV1 · H.264 파일은 브라우저/GPU 하드웨어 디코더 지원 시 원본 해상도로 선명하게 출력돼요.</li>
+      <li>mkv 내장 글자 자막(SRT · ASS)도 <b>자막 탭</b>에서 불러와 3D 스크린에 띄울 수 있어요.</li>
+    </ul>
+    <p class="err" id="fileErr"></p>
+  </section>
+
+  <section class="pane" id="panePres">
+    <label class="drop" id="presDrop">
+      <input type="file" id="presIn" multiple accept=".pptx,.pdf,.hwp,.hwpx,.jpg,.jpeg,.png,.webp,.gif,image/*,application/pdf" hidden>
+      <b>발표 자료 파일을 끌어다 놓거나 눌러서 고르기</b>
+      <span>PPTX · PDF · HWP · HWPX · JPG · PNG (이미지 여러 장 동시 선택 가능 · 최대 35 MB)</span>
+    </label>
+    <div class="mkvbar" id="presBar" hidden><i></i></div>
+    <p class="sub" id="presStatus"></p>
+    <ul class="notes">
+      <li><b>PPTX · PDF · HWP · HWPX · JPG · PNG</b> 파일을 3D 극장 대형 스크린에 띄워 방 참여자 모두와 실시간으로 슬라이드를 동기화해 발표할 수 있어요.</li>
+      <li>이미지를 여러 장 한 번에 선택하면 파일명 순서대로 슬라이드 덱으로 묶어 보여 줍니다.</li>
+      <li>발표 중에는 하단 버튼 또는 <b>PageUp / PageDown</b>, <b>좌석 착석 시 ← / →</b> 키로 슬라이드를 넘길 수 있어요.</li>
+    </ul>
+    <p class="err" id="presErr"></p>
+  </section>
+
+  <section class="pane" id="paneSub">
+    <label class="drop small" id="subDrop">
+      <input type="file" id="subIn" accept=".srt,.vtt,.smi,.sami,.ass,.ssa,text/*" hidden>
+      <b>자막 파일 고르기</b>
+      <span>srt · smi · vtt · ass · ssa (한글 인코딩 자동 인식)</span>
+    </label>
+    <div id="mkvBox" hidden>
+      <h3>mkv 안에 들어 있는 자막</h3>
+      <div class="row"><select id="mkvTrack" aria-label="내장 자막 고르기"></select><button class="chip gold" id="mkvLoad">불러오기</button></div>
+      <div class="mkvbar" id="mkvBar" hidden><i></i></div>
+      <p class="sub" id="mkvNote"></p>
+    </div>
+    <label class="chk"><input type="checkbox" id="subShare" checked> 방 모두에게 공유 <small id="subShareNote"></small></label>
+    <div class="row between">
+      <span id="subName" class="sub">불러온 자막 없음</span>
+      <span class="row"><button class="chip" id="subOff">끄기</button></span>
+    </div>
+    <div class="row">
+      <span class="sub">싱크</span>
+      <button class="chip" id="subMinus">−0.5초</button>
+      <b id="subOffVal">0.0초</b>
+      <button class="chip" id="subPlus">+0.5초</button>
+      <small class="sub">(+ = 자막을 늦춤)</small>
+    </div>
+    <div class="row"><span class="sub">자막 위치</span><select id="subMode" aria-label="자막 표시 위치"><option value="screen" selected>스크린에 투사 (극장처럼)</option><option value="hud">화면 하단 고정</option></select></div>
+    <div class="row"><span class="sub">글자 크기</span><input type="range" id="subSize" min="14" max="44" value="24"></div>
+    <p class="err" id="subErr"></p>
+  </section>
+</dialog>
+
+
+<!-- 라운지 LP 바 (유튜브 배경 음악 — 라운지에서만 재생, 상영관 완전 차단) -->
+<dialog id="lpDlg">
+  <form method="dialog" class="dhead"><h2>라운지 LP 바</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
+  <p class="sub" style="margin:0 0 10px">라운지에서만 잔잔하게 흐르는 유튜브 배경 음악을 틀 수 있어요. 상영관 안에서는 절대 들리지 않습니다.</p>
+
+  <div class="lp-now" id="lpNowBox">
+    <div class="lp-disc" id="lpDiscIcon" aria-hidden="true"></div>
+    <div class="lp-meta">
+      <b id="lpNowTitle">재생 중인 곡 없음</b>
+      <span id="lpNowSub">아래에서 재즈·음악을 검색하거나 유튜브 링크를 넣어 보세요</span>
+    </div>
+    <div class="lp-ctrls">
+      <button type="button" id="lpPlayBtn" class="chip gold" disabled>재생</button>
+      <button type="button" id="lpStopBtn" class="chip danger" hidden>끄기</button>
+    </div>
+  </div>
+
+  <div class="lp-vol-row">
+    <span class="sub" id="lpVolLbl">배경 음량 (18%)</span>
+    <input id="lpVol" type="range" min="0" max="100" step="1" value="18" aria-label="라운지 LP 배경 음량">
+  </div>
+
+  <div class="row" style="margin-top:10px">
+    <input id="lpSearchIn" placeholder="유튜브 음악 검색 또는 링크 붙여넣기 (예: 재즈 바 플레이리스트)…" autocomplete="off" spellcheck="false">
+    <button type="button" id="lpSearchGo" class="chip gold">검색</button>
+  </div>
+  <p class="err" id="lpErr"></p>
+  <div id="lpResults" class="yt-results" hidden></div>
+</dialog>
+
+<!-- 포스터 액자 영화 교체 (샤넬 시네마 4개 · 라운지 2개 실시간 동기화) -->
+<dialog id="posterDlg">
+  <form method="dialog" class="dhead"><h2 id="posterDlgTitle">포스터 액자 교체</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
+  <p class="sub" id="posterDlgSub" style="margin:0 0 10px">원하는 영화 제목을 검색해 액자 포스터를 교체할 수 있어요. 방의 모든 사람에게 동시에 바뀝니다.</p>
+  <div class="row">
+    <input id="posterSearchIn" placeholder="영화 제목 검색 (예: 기생충, 화양연화, 인터스텔라)…" autocomplete="off" spellcheck="false">
+    <button type="button" id="posterSearchGo" class="chip gold">검색</button>
+    <button type="button" id="posterResetBtn" class="chip">기본 복원</button>
+  </div>
+  <p class="err" id="posterErr"></p>
+  <div id="posterGrid" class="poster-pick-grid"></div>
+</dialog>
+
+<!-- 사람 -->
+<dialog id="peopleDlg">
+  <form method="dialog" class="dhead"><h2>이 방 사람들</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
+  <ul id="peopleList"></ul>
+  <div id="hostTools" hidden>
+    <h3>방장 도구</h3>
+    <label class="chk"><input type="checkbox" id="optHostOnly"> 재생 · 영상 · 자막 조작을 방장만</label>
+    <div class="row"><button class="chip" id="btnSeatAll">모두 자리에 앉히기</button><button class="chip danger" id="btnDelete">방 삭제</button></div>
+  </div>
+</dialog>
+
+<!-- 시네마 음향 설정 (cinemaplay 스타일) -->
+<dialog id="audioDlg" class="audio-dlg">
+  <form method="dialog" class="dhead">
+    <h2>시네마 음향 설정</h2>
+    <button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </form>
+
+  <div class="au-wrap">
+    <p id="aYtNote" class="au-notice" hidden></p>
+
+    <div id="aYtExtCard" class="au-ext-card" hidden>
+      <div class="au-ext-top">
+        <b>유튜브 시네마 음향은 전용 확장 프로그램이 필요해요</b>
+        <span>유튜브 영상에 시네마 음향 프로세싱(HRTF 7.1 · EQ · 잔향)을 적용하려면 전용 확장 프로그램을 설치해 주세요. 설치하지 않아도 유튜브 기본 사운드는 그대로 재생됩니다.</span>
+      </div>
+      <div class="au-ext-acts">
+        <a id="aYtExtDl" class="au-ext-dl" href="/watchroom/filmic-cinema-audio-ext.zip" download="filmic-cinema-audio-ext.zip">확장 프로그램 다운로드 (.zip)</a>
+        <button type="button" id="aYtExtCopy" class="au-ext-copy">chrome://extensions 복사</button>
+      </div>
+      <details id="aYtExtGuide" class="au-ext-guide">
+        <summary>3단계 설치 방법 보기</summary>
+        <ol>
+          <li>내려받은 <code>filmic-cinema-audio-ext.zip</code> 파일의 압축을 풀어요.</li>
+          <li>새 탭 주소창에 <code id="aYtExtAddr">chrome://extensions</code>를 붙여넣고 우측 상단 <b>개발자 모드</b>를 켜요.</li>
+          <li><b>압축해제된 확장 프로그램을 로드합니다</b>에서 푼 폴더를 선택한 뒤, 브라우저 툴바의 <b>Film Archive</b> 아이콘을 한 번 누르면 바로 적용돼요.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="au-master-card">
+      <div>
+        <b>시네마 음향 프로세싱</b>
+        <span>멀티채널 공간 음향 · 저음 관리 · 6밴드 EQ</span>
+      </div>
+      <label class="au-switch"><input type="checkbox" id="aEnabled" checked><i></i></label>
+    </div>
+
+    <div class="au-sec-hd">
+      <span>시네마 음향 프리셋</span>
+      <button type="button" id="aReset" class="au-link">기본값 초기화</button>
+    </div>
+    <div id="aPresets" class="au-preset-grid"></div>
+    <p id="aTagline" class="au-tagline"></p>
+
+    <div id="aGrandBadge" class="au-grand" hidden>
+      <div class="au-grand-hd">900석 대형 상영관 전용 DSP</div>
+      <div class="au-grand-grid">
+        <div><b>+6.0 dB @ 80 Hz</b><span>스크린 혼 서브우퍼</span></div>
+        <div><b>10.8 kHz LPF</b><span>12 dB/oct 공기 감쇠</span></div>
+        <div><b>2.8초 RT60</b><span>35 ms 후벽 반사</span></div>
+        <div><b>잔향 35% / 원음 65%</b><span>순수 홀 음향</span></div>
+      </div>
+    </div>
+
+    <div class="au-unfold">
+      <div class="au-unfold-top">
+        <div>
+          <b>돌비 애트모스 7.1 "언폴드"</b>
+          <span>전면 집중 → 스크린 LCR → 벽면 반사 → 천장 높이 → 7.1 서브우퍼</span>
+        </div>
+        <button type="button" id="aUnfoldBtn" class="au-unfold-btn">언폴드 시연</button>
+      </div>
+      <div id="aUnfoldBox" class="au-unfold-prog" hidden>
+        <div class="au-unfold-meta"><span id="aUnfoldLabel"></span><b id="aUnfoldPct">0%</b></div>
+        <div class="au-bar"><i id="aUnfoldBar" style="width:0%"></i></div>
+        <div class="au-phases" id="aUnfoldPhases">
+          <span data-ph="1">1. 전면</span>
+          <span data-ph="2">2. LCR</span>
+          <span data-ph="3">3. 벽면</span>
+          <span data-ph="4">4. 천장</span>
+          <span data-ph="5">5. 7.1 저음</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="au-div"></div>
+
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aMasterLbl">마스터 음량 (200%)</b>
+        <span>100% 이상 올리면 시네마 리미터로 왜곡 없이 최대 300%까지 증폭합니다.</span>
+      </div>
+      <input type="range" id="aMaster" class="au-range" min="0" max="3" step="0.05" value="2">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aMovieLbl">영화 음량 증폭 (125%)</b>
+        <span>소리가 작은 영화·MKV 파일의 기본 입력 게인을 최대 300%까지 높입니다.</span>
+      </div>
+      <input type="range" id="aMovie" class="au-range" min="0" max="3" step="0.05" value="1.25">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b>가상 서라운드 (HRTF)</b>
+        <span>스테레오를 전면 · 측면 · 천장 · 서브우퍼 채널로 입체 공간화합니다.</span>
+      </div>
+      <label class="au-switch"><input type="checkbox" id="aVirtual" checked><i></i></label>
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aSurroundLbl">서라운드 강도 (85%)</b>
+        <span>상영관 음장 폭과 후면 서라운드 에너지를 조절합니다.</span>
+      </div>
+      <input type="range" id="aSurround" class="au-range" min="0" max="1.5" step="0.05" value="0.85">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aReflLbl">상영관 벽면 반사음 (65%)</b>
+        <span>벽면과 천장의 물리적 초기 반사음을 자연스럽게 감싸 줍니다.</span>
+      </div>
+      <input type="range" id="aReflections" class="au-range" min="0" max="1.5" step="0.05" value="0.65">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aBassLbl">시네마 저음 임팩트 (60%)</b>
+        <span>대사 왜곡 없이 80 Hz 크로스오버 서브우퍼 저음을 보강합니다.</span>
+      </div>
+      <input type="range" id="aBass" class="au-range" min="0" max="1.5" step="0.05" value="0.6">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aDlgLbl">대사 및 중음역 명료도 (65%)</b>
+        <span>3단계 매트릭스: 140 Hz 정리 · 380 Hz 먹먹함 제거 · 2.4 kHz 대사 강조 · 4.5 kHz 자음 선명도</span>
+      </div>
+      <input type="range" id="aDialogue" class="au-range" min="0" max="1.5" step="0.05" value="0.65">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b id="aTrebLbl">고음역 및 공기감 (50%)</b>
+        <span>공기 감쇠 · 벽면 흡음 · 시네마 X-커브 고역 롤오프를 조절합니다.</span>
+      </div>
+      <input type="range" id="aTreble" class="au-range" min="0" max="1.5" step="0.05" value="0.5">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b>상영관 홀 잔향</b>
+        <span>대형 상영관 홀 잔향 특성(2.8초 RT60)을 반영한 컨볼루션 리버브</span>
+      </div>
+      <input type="range" id="aReverb" class="au-range" min="0" max="0.5" step="0.01" value="0.16">
+    </div>
+    <div class="au-row">
+      <div class="au-lbl">
+        <b>상영관 룸 톤 (공기음)</b>
+        <span>미세한 상영관 공간음으로, 영화 재생 중에는 자동으로 낮아집니다.</span>
+      </div>
+      <label class="au-switch"><input type="checkbox" id="aAmbience" checked><i></i></label>
+    </div>
+
+    <div class="au-row au-row-col">
+      <div class="au-row-top">
+        <div class="au-lbl">
+          <b id="aCheerLbl">관객 환호성 음량 (100%)</b>
+          <span>상영관에서 C 키를 누르면 관객 박수·환호 효과가 재생됩니다.</span>
+        </div>
+        <input type="range" id="aCheerVol" class="au-range" min="0.2" max="2.0" step="0.05" value="1.0">
+      </div>
+      <div class="au-cheer-btns">
+        <button type="button" id="aCheerUp" class="au-pill-red">+ 음량 (100%)</button>
+        <button type="button" id="aCheerDown" class="au-pill-dim">- 음량</button>
+        <button type="button" id="aCheerTest" class="au-pill-dim" style="margin-left:auto">환호성 테스트 (C)</button>
+      </div>
+    </div>
+
+    <div class="au-eq-wrap">
+      <button type="button" id="aEqToggle" class="au-eq-btn" aria-expanded="false">
+        <span>고급 시네마 EQ (6밴드 파라메트릭)</span>
+        <i id="aEqChev">▾</i>
+      </button>
+      <div id="aEqBody" class="au-eq-body" hidden>
+        <div class="au-eq-hd">
+          <span>EQ 커브 세부 조절</span>
+          <button type="button" id="aEqFlat" class="au-link">플랫 초기화 (0 dB)</button>
+        </div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqSubL">초저음 (50 Hz) +2.0 dB</b></div><input type="range" id="aEqSub" class="au-range" min="-6" max="8" step="0.5" value="2"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqBassL">저음 (130 Hz) +1.0 dB</b></div><input type="range" id="aEqBass" class="au-range" min="-6" max="6" step="0.5" value="1"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqLowMidL">중저음 (420 Hz) -0.8 dB</b><span>상영관 특유의 먹먹한 공명을 줄입니다.</span></div><input type="range" id="aEqLowMid" class="au-range" min="-6" max="6" step="0.5" value="-0.8"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqPresL">프레즌스 (2.5 kHz) +2.6 dB</b><span>대사 전달력과 자음 명료도를 높입니다.</span></div><input type="range" id="aEqPres" class="au-range" min="-6" max="8" step="0.5" value="2.6"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqHighMidL">중고음 (5.0 kHz) +1.2 dB</b></div><input type="range" id="aEqHighMid" class="au-range" min="-6" max="6" step="0.5" value="1.2"></div>
+        <div class="au-row compact"><div class="au-lbl"><b id="aEqTrebL">고음 / X-커브 (9.5 kHz) -1.2 dB</b><span>디지털 치찰음을 부드럽게 다듬습니다.</span></div><input type="range" id="aEqTreb" class="au-range" min="-6" max="6" step="0.5" value="-1.2"></div>
+      </div>
+    </div>
+
+    <div class="au-div"></div>
+
+    <div class="au-row">
+      <div class="au-lbl"><b>하드웨어 출력 라우팅</b></div>
+      <div class="au-seg" id="aRouteSeg" role="radiogroup" aria-label="하드웨어 출력 라우팅">
+        <button type="button" data-route="virtual" aria-pressed="true">가상 HRTF</button>
+        <button type="button" data-route="stereo" aria-pressed="false">스테레오 직결</button>
+        <button type="button" data-route="discrete" aria-pressed="false" id="aRouteDisc">기기 5.1/7.1</button>
+      </div>
+    </div>
+    <p id="aHwInfo" class="au-hw-info">하드웨어 출력: 2채널 (스테레오 헤드폰 · 스피커)</p>
+
+    <div class="au-sec-hd" style="margin-top:10px">
+      <span>상영관 스피커 배치도</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" id="aTestStop" class="au-pill-red" hidden>중지</button>
+        <button type="button" id="aTestAll" class="au-pill-dim">전체 스피커 테스트</button>
+      </div>
+    </div>
+
+    <div id="aTestBanner" class="au-test-banner" hidden>
+      <div class="au-test-top">
+        <span id="aTestName">테스트 중…</span>
+        <b id="aTestIdx">1 / 44</b>
+      </div>
+      <div class="au-bar"><i id="aTestBar" style="width:0%"></i></div>
+    </div>
+
+    <div class="au-map-box">
+      <svg id="aSpeakerSvg" viewBox="-22 -27 44 58" aria-label="상영관 스피커 배치도"></svg>
+    </div>
+    <p id="aMapNote" class="au-map-note">
+      현재 위치 기준으로 청취 시점이 맞춰져 있습니다. 스크린 뒤 전면 채널(흰색) · 벽면 서라운드(회색) · 천장 높이 채널(파란색) · 바닥 서브우퍼(주황색). 각 스피커 점을 누르면 해당 위치에서 HRTF 공간 테스트음이 재생됩니다.
+    </p>
+  </div>
+</dialog>
+
+<!-- 설정 -->
+<dialog id="setDlg">
+  <form method="dialog" class="dhead"><h2>설정 · 극장 스타일</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
+  <div class="style-hd-row">
+    <h3 style="margin:0">극장 스타일 <small id="styleCnt" style="opacity:.55;font-weight:600;font-size:11.5px">20 HALLS</small></h3>
+  </div>
+  <div class="style-cats" id="styleCats" role="tablist" aria-label="테마 카테고리"></div>
+  <div class="style-grid" id="styleGrid" role="radiogroup" aria-label="극장 스타일 고르기"></div>
+  <p class="sub" id="styleNote" style="margin:6px 0 14px"></p>
+  <div class="row between"><span>그래픽 프리셋</span>
+    <select id="setQ">
+      <option value="ultra">최고화질 (Ultra)</option>
+      <option value="high">고화질 (High)</option>
+      <option value="medium">균형 (추천)</option>
+      <option value="low">가볍게 (폰·노트북)</option>
+      <option value="potato">초경량 (절전·최고 FPS)</option>
+      <option value="custom">사용자 지정</option>
+    </select>
+  </div>
+  <details class="gfx-adv" id="gfxAdv">
+    <summary><span>세부 그래픽 옵션</span><small id="gfxSummary">자동 해상도 · 그림자 보통 · IBL 높음</small></summary>
+    <div class="gfx-grid">
+      <label class="gfx-item"><span>해상도 스케일</span>
+        <select id="gfxRes">
+          <option value="auto">자동 (권장)</option>
+          <option value="0.65">0.65× (초고속)</option>
+          <option value="0.75">0.75× (경량)</option>
+          <option value="0.85">0.85×</option>
+          <option value="1.0">1.0× (표준)</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5× (선명)</option>
+          <option value="2.0">2.0× (4K 초선명)</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>그림자 품질</span>
+        <select id="gfxShadow">
+          <option value="off">끄기 (최고 FPS)</option>
+          <option value="low">낮음 (512px)</option>
+          <option value="medium">보통 (1024px)</option>
+          <option value="high">높음 (2048px)</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>텍스처 선명도</span>
+        <select id="gfxAniso">
+          <option value="1">1× (가볍게)</option>
+          <option value="2">2×</option>
+          <option value="4">4× (표준)</option>
+          <option value="8">8× (최대 선명)</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>조명 품질</span>
+        <select id="gfxLight">
+          <option value="min">최소 (기본광만)</option>
+          <option value="std">표준 (스크린 반사)</option>
+          <option value="full">고급 (벽등 + 3포인트)</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>스크린 색반사</span>
+        <select id="gfxBounce">
+          <option value="1">켜기 (실시간 동기화)</option>
+          <option value="0">끄기 (CPU 절감)</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>재질 반사 (IBL)</span>
+        <select id="gfxIbl">
+          <option value="off">끄기</option>
+          <option value="medium">보통</option>
+          <option value="high">높음 (실사 광택)</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>대기 · 광원 효과</span>
+        <select id="gfxFx">
+          <option value="off">끄기</option>
+          <option value="low">은은하게</option>
+          <option value="high">전체</option>
+        </select>
+      </label>
+      <label class="gfx-item"><span>프레임 제한</span>
+        <select id="gfxFpsCap">
+          <option value="0">무제한 (주사율)</option>
+          <option value="60">60 FPS</option>
+          <option value="30">30 FPS (배터리·발열 절약)</option>
+        </select>
+      </label>
+    </div>
+    <div class="gfx-foot">
+      <label class="gfx-chk"><input type="checkbox" id="gfxShowFps"><span>화면 구석에 실시간 FPS 표시</span></label>
+      <button type="button" class="gfx-reset" id="gfxResetBtn">권장값 복원</button>
+    </div>
+  </details>
+  <div class="row between"><span>극장 조명</span>
+    <div class="set-light-ctrl">
+      <input id="setLightRange" type="range" min="0" max="100" step="1" value="100" aria-label="극장 조명 밝기">
+      <span id="setLightVal" class="set-light-val">100%</span>
+    </div>
+  </div>
+  <div class="row between"><span>이름 표시</span>
+    <select id="setTags"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
+  <div class="row between"><span>마이크 장치 (이어폰·헤드셋)</span>
+    <select id="setMic"><option value="">기본 마이크</option></select></div>
+  <h3>조작법</h3>
+  <ul class="notes">
+    <li><b>이동 · 점프</b> W A S D / 방향키 (Shift 달리기) · Space 점프 · 모바일은 왼쪽 아래 조이스틱</li>
+    <li><b>둘러보기</b> 마우스 끌기 · 화면 더블클릭 FPS 시야 조작(ESC 해제) · 휠로 확대</li>
+    <li><b>앉기</b> 빈 좌석 클릭(탭) 또는 가까이 가서 E &nbsp;<b>일어나기</b> E</li>
+    <li><b>보이스 대화</b> 상단 「보이스」 클릭 또는 <b>V</b> 키로 상영관 · 라운지 어디서나 마이크 켜기/끄기</li>
+    <li><b>F</b> 화면 맞추기 &nbsp;<b>L</b> 버튼 완전 잠금 &nbsp;<b>C</b> 관객 환호 &nbsp;<b>H</b> 메뉴 숨기기 &nbsp;<b>Enter</b> 채팅</li>
+  </ul>
+</dialog>
+
+<!-- 입장 -->
+<div id="entry" class="is-loading">
+  <div class="entry-load" id="entryLoad" aria-live="polite">
+    <div class="entry-bar"><i></i></div>
+    <span class="entry-load-txt" id="entryLoadTxt">상영관 연결 중</span>
+  </div>
+  <div class="card" id="entryCard">
+    <div class="entry-meta">
+      <span class="mark">CHECK-IN</span>
+      <span id="entryInfo" class="sub"></span>
+    </div>
+    <h1 id="entryTitle"></h1>
+    <div id="entryForm" hidden>
+      <label class="entry-fld"><span>이름</span><input id="nameIn" maxlength="16" placeholder="상영관에서 표시할 이름" autocomplete="off"></label>
+      <div class="swatch-lbl">좌석 아바타 색상</div>
+      <div class="swatches" id="swatches" role="radiogroup" aria-label="옷 색"></div>
+      <button id="enterBtn" class="entry-go">상영관 입장</button>
+    </div>
+    <p id="entryErr" class="err"></p>
+    <a href="/together" class="sub back">← 상영관 목록</a>
+  </div>
+</div>
+
+<div id="fpsBadge" class="fps-badge" hidden aria-live="off">60 FPS</div>
+<script type="module" src="/watchroom/room.js?v=284"></script>
+</body>
+</html>
