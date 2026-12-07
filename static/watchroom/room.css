@@ -2121,3 +2121,15 @@ body.is-touch:not(.mob-chat-open) #chat{
     bottom:max(6px,env(safe-area-inset-bottom)) !important;
   }
 }
+
+/* ══ v260: 알리안츠 아레나 (쨍한 건축 콘트라스트 + 사진 레퍼런스 톤의 미세 35mm 필름 그레인) ══ */
+body[data-wr-theme="allianz"]:not(.dark-theater) #gl{
+  filter:contrast(1.09) saturate(1.10) brightness(1.02);
+}
+body[data-wr-theme="allianz"] #cinemaLens{
+  background:radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 56%, rgba(8,12,20,.16) 86%, rgba(4,8,14,.42) 100%);
+}
+body[data-wr-theme="allianz"] #cinemaLens::after{
+  opacity:.054;
+  animation:faAnalogGrain .28s steps(2) infinite;
+}

@@ -228,7 +228,7 @@
 
   <section class="hall-sec" aria-label="상영관 선택">
     <div class="sec-bar">
-      <span class="sec-lbl">상영관 아키텍처 · 20 HALLS</span>
+      <span class="sec-lbl">상영관 아키텍처 · 21 HALLS</span>
       <span class="sec-hint">선택한 상영관이 개설 설정에 즉시 반영됩니다</span>
     </div>
     <button type="button" class="mob-hall-pick" id="mobHallPick" aria-haspopup="dialog">
@@ -241,7 +241,7 @@
     <div class="hall-grid" id="hallGrid"></div>
     <div class="hp-modal" id="hpModal" role="dialog" aria-modal="true" aria-label="상영관 선택">
       <div class="hp-sheet">
-        <div class="hp-hd"><b>상영관 아키텍처 · 20 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
+        <div class="hp-hd"><b>상영관 아키텍처 · 21 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
         <div class="hp-cats" id="hpCats" role="tablist"></div>
         <div class="hp-grid" id="hpGrid"></div>
       </div>
@@ -302,6 +302,7 @@
                 <option value="kmart90">1990s 한국 마트 (창고형 할인매장)</option>
               <option value="again2016">AGAIN 2016 (흐린 봄 오후 · 거리 중정)</option>
               <option value="wallgirl">벽지 언니 코어 (2000s 롯데리아)</option>
+              <option value="allianz">알리안츠 아레나 (뮌헨 3단 스타디움 · 외부 야경)</option>
               <option value="ivory">아트하우스 (오크 우드)</option>
             </select>
           </div>
@@ -348,6 +349,7 @@ var HALLS=[
   {id:"kmart90",   name:"1990s 한국 마트", ratio:"16:9", desc:"90s 창고형 할인매장 · 철제 랙 · 공조 덕트", color:"#D4AD38"},
   {id:"again2016", name:"AGAIN 2016", ratio:"16:9", desc:"흐린 봄 오후 · 베이지 석재 거리", color:"#B8AE98"},
   {id:"wallgirl", name:"벽지 언니 코어", ratio:"16:9", desc:"4면 가득 2000s 롯데리아 벽지녀", color:"#E0408A"},
+  {id:"allianz", name:"알리안츠 아레나", ratio:"360°", desc:"뮌헨 3단 스타디움 · ETFE 외벽 야경 광장", color:"#3B82F6"},
   {id:"ivory",   name:"아트하우스", ratio:"16:9", desc:"오크 우드 · 독립극장 무드", color:"#9E7B52"}
 ];
 var NAMES={}; HALLS.forEach(function(h){NAMES[h.id]=h.name});
@@ -413,8 +415,8 @@ function enhanceFramerSelect(sel){
 ["vis","ctl","theme","max"].forEach(function(id){ enhanceFramerSelect($(id)); });
 
 var HALL_CATS = [
-  { id: "all",     label: "전체 (20)" },
-  { id: "cinema",  label: "시네마",     ids: ["classic","imax","sphere","chanel","ivory"] },
+  { id: "all",     label: "전체 (21)" },
+  { id: "cinema",  label: "시네마 · 아레나", ids: ["classic","imax","sphere","chanel","allianz","ivory"] },
   { id: "film",    label: "영화 오마주", ids: ["hk94","starwars","dragoninn","twinpeaks"] },
   { id: "aesth",   label: "미학 · 시대", ids: ["frutiger","y2k","y2k_future","again2016","wallgirl","mallsoft","kdept89","kmart90"] },
   { id: "liminal", label: "리미널",     ids: ["nostalgia","dreamcore","poolcore"] }

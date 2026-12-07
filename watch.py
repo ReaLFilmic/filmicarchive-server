@@ -44,7 +44,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "ivory")
+THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "allianz", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -3695,10 +3695,15 @@ def _a_move(room, m, b):
         if room.theme == "dreamcore":
             m.x = _num(b.get("x"), -120, 120, m.x)
             m.z = _num(b.get("z"), -120, 120, m.z)
+            m.zone = "lounge" if (m.z > 28.8 and abs(m.x) <= 22) else "theater"
+        elif room.theme == "allianz":
+            m.x = _num(b.get("x"), -150, 150, m.x)
+            m.z = _num(b.get("z"), -105, 365, m.z)
+            m.zone = "lounge" if m.z > 105.0 else "theater"
         else:
             m.x = _num(b.get("x"), -22, 22, m.x)
             m.z = _num(b.get("z"), -24, 54, m.z)
-        m.zone = "lounge" if (m.z > 28.8 and abs(m.x) <= 22) else "theater"
+            m.zone = "lounge" if (m.z > 28.8 and abs(m.x) <= 22) else "theater"
     m.ry = _num(b.get("ry"), -7, 7, m.ry)
     m.hp = _num(b.get("hp"), -1.5, 1.5, m.hp)
     _broadcast(room, "move", {"uid": m.uid, "x": round(m.x, 2), "z": round(m.z, 2),

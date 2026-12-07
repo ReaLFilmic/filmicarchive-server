@@ -238,6 +238,9 @@ function idle(title, sub) {
   } else if (th === "kmart90" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "KOREA MART · 1995";
     $("idleSub").textContent = "1990s WAREHOUSE HYPERMARKET · AISLE 3";
+  } else if (th === "allianz" && (title === "온라인 시네마" || title === "상영 대기 중")) {
+    $("idleTitle").textContent = "ALLIANZ ARENA";
+    $("idleSub").textContent = "MÜNCHEN · 75,024 CAPACITY STADIUM";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -2170,7 +2173,7 @@ $("btnDelete").onclick = async () => {
 };
 const STYLE_CATS = [
   { id: "all",     label: "전체" },
-  { id: "cinema",  label: "시네마",   keys: ["classic", "imax", "sphere", "chanel", "ivory"] },
+  { id: "cinema",  label: "시네마 · 아레나", keys: ["classic", "imax", "sphere", "chanel", "allianz", "ivory"] },
   { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "dragoninn", "twinpeaks"] },
   { id: "aesth",   label: "미학 · 시대", keys: ["frutiger", "y2k", "y2k_future", "again2016", "wallgirl", "mallsoft", "kdept89", "kmart90"] },
   { id: "liminal", label: "리미널",   keys: ["nostalgia", "dreamcore", "poolcore"] },
@@ -2218,6 +2221,7 @@ function paintStyleGrid() {
         if (r.ok) {
           S.theme = key;
           theater && theater.setTheme(key);
+          paintVoiceUi();
           if (!S.media && !S.localSolo) idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
           paintStyleGrid();
           toast(`극장 스타일을 「${t.name}」으로 바꿨어요`);
@@ -2702,8 +2706,10 @@ function paintVoiceUi() {
   const st = voice.status();
   const anyMicOn = st.micOn || [...S.members.values()].some((m) => m && m.mic);
   const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
+  const isAllianzRoom = !!((theater && theater.themeKey === "allianz") || S.theme === "allianz");
   if (bz) {
-    bz.textContent = inLounge ? "상영관으로" : "라운지";
+    bz.textContent = isAllianzRoom ? (inLounge ? "경기장 입장" : "외부 광장") : (inLounge ? "상영관으로" : "라운지");
+    bz.title = isAllianzRoom ? "외부 야경 광장 ↔ 경기장 내부 이동" : "라운지 나가기 / 상영관 들어가기";
     bz.classList.toggle("in-lounge", inLounge);
   }
   if (bv) {
@@ -3959,7 +3965,10 @@ function theaterWire() {
       paintHint();
       paintVoiceUi();
       paintScheduleUi();
-      if (z === "lounge") {
+      if (theater && theater.themeKey === "allianz") {
+        if (z === "lounge") toast("알리안츠 아레나 외부 야경 광장에 나왔어요 — 다이아몬드 ETFE 외벽을 360° 둘러보세요", 3200);
+        else toast("알리안츠 아레나 내부 보미토리 터널로 입장했어요 — 계단을 따라 피치까지 걸어 내려갈 수 있어요", 3200);
+      } else if (z === "lounge") {
         toast(S.loungeMusic && S.loungeMusic.playing
           ? "라운지에 나왔어요 — LP 배경 음악 재생 · 영화 소리 음소거"
           : "라운지에 나왔어요 — LP 바에서 유튜브 음악을 틀 수 있어요", 2800);
