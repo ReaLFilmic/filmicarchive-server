@@ -1256,11 +1256,17 @@ class BlurayShop3D {
       };
 
       let cache = null;
-      try { if ("caches" in window) cache = await caches.open("fa-shop3d-posters-v4"); } catch (_) {}
+      try {
+        if ("caches" in window) {
+          cache = await caches.open("fa-shop3d-posters-v5");
+          caches.delete("fa-shop3d-posters-v4").catch(() => {});
+        }
+      } catch (_) {}
 
-      const loadSingleFallback = (rec) => new Promise((resolve) => {
+      const loadSingleFallback = (rec, attempt = 0) => new Promise((resolve) => {
+        const reqUrl = attempt > 0 ? `${rec.posterUrl}&r=${attempt}` : rec.posterUrl;
         this.texLoader.load(
-          rec.posterUrl,
+          reqUrl,
           (tex) => {
             if (gen !== this.loadGen) { tex.dispose(); resolve(); return; }
             tex.colorSpace = THREE.SRGBColorSpace;
@@ -1268,6 +1274,7 @@ class BlurayShop3D {
             rec.artMat.map = tex;
             rec.artMat.emissiveMap = tex;
             rec.artMat.needsUpdate = true;
+            rec.posterLoaded = true;
             try { if (this.renderer && this.renderer.initTexture) this.renderer.initTexture(tex); } catch (_) {}
             bump();
             resolve();
@@ -1275,6 +1282,10 @@ class BlurayShop3D {
           undefined,
           () => {
             if (gen !== this.loadGen) { resolve(); return; }
+            if (attempt < 2) {
+              setTimeout(() => loadSingleFallback(rec, attempt + 1).then(resolve), 750 * (attempt + 1));
+              return;
+            }
             const fb = makeFallbackPosterTex(rec.film);
             rec.artMat.map = fb;
             rec.artMat.emissiveMap = fb;
@@ -1287,13 +1298,14 @@ class BlurayShop3D {
 
       const loadAisle = async (aisle) => {
         const url = `/api/watch/shop-posters?diff=${encodeURIComponent(dk)}&sz=${this.posterSz}&aisle=${aisle}`;
+        const expectedCnt = activeCatalog.filter(f => f.aisle === aisle).length;
         let bundle = null;
         try {
           if (cache) {
             const hit = await cache.match(url);
             if (hit) {
               const cachedBundle = await hit.json();
-              if (cachedBundle && cachedBundle.posters && Object.keys(cachedBundle.posters).length >= 8) {
+              if (cachedBundle && cachedBundle.posters && Object.keys(cachedBundle.posters).length >= expectedCnt) {
                 bundle = cachedBundle;
               }
             }
@@ -1303,7 +1315,7 @@ class BlurayShop3D {
             if (res.ok) {
               const clone = res.clone();
               const parsed = await res.json();
-              if (cache && parsed && parsed.posters && Object.keys(parsed.posters).length >= 8) {
+              if (cache && parsed && parsed.posters && Object.keys(parsed.posters).length >= expectedCnt) {
                 cache.put(url, clone).catch(() => {});
               }
               bundle = parsed;
@@ -1582,7 +1594,20 @@ class BlurayShop3D {
     this.audio.pickCase();
 
     const f = rec.film;
-    document.getElementById("heldPoster").src = rec.posterDataUrl || rec.posterUrl;
+    const hpEl = document.getElementById("heldPoster");
+    if (hpEl) hpEl.src = rec.posterDataUrl || rec.posterUrl;
+    if (!rec.posterDataUrl && !rec.posterLoaded) {
+      const retryUrl = `/api/watch/shop-poster/${encodeURIComponent(rec.film.id)}?sz=w342&r=1`;
+      this.texLoader.load(retryUrl, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.maxAniso;
+        rec.artMat.map = tex;
+        rec.artMat.emissiveMap = tex;
+        rec.artMat.needsUpdate = true;
+        rec.posterLoaded = true;
+        if (this.heldCase === rec && hpEl) hpEl.src = retryUrl;
+      });
+    }
     document.getElementById("heldTitle").textContent = f.ko;
     if (this.diff.hideHeldAll) {
       document.getElementById("heldSub").textContent = f.en || "";

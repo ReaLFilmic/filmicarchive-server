@@ -11,6 +11,10 @@
   }
   *{box-sizing:border-box}
   html{color-scheme:only dark;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) #000000;scrollbar-gutter:stable}
+  /* PC Chrome/Edge 100% 배율에서도 125% 확대와 동일한 최적 시인성·밀도 구현 (좁은 창·모바일 자동 제외) */
+  @media (min-width:1160px) and (hover:hover) and (pointer:fine){
+    html{zoom:1.25}
+  }
   html[data-mode="light"]{color-scheme:only light;scrollbar-color:rgba(0,0,0,.22) #f5f5f7}
   html,body{margin:0;background:var(--page)}
   html::-webkit-scrollbar,body::-webkit-scrollbar{width:8px;height:8px}

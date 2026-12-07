@@ -1989,36 +1989,139 @@ _SHOP_FILM_LOOKUP = {
     for item in items
 }
 _ALLOWED_POSTER_SZ = ("w185", "w342", "w500", "w780")
+_SHOP_KO_TITLES = {'interstellar': '인터스텔라', 'inception': '인셉션', 'darkknight': '다크 나이트', 'matrix': '매트릭스', 'avatar': '아바타', 'martian': '마션', 'dune': '듄', 'jurassic': '쥬라기 공원', 't2': '터미네이터 2: 심판의 날', 'bttf': '백 투 더 퓨처', 'endgame': '어벤져스: 엔드게임', 'spiderverse': '스파이더맨: 뉴 유니버스', 'lotr1': '반지의 제왕: 반지 원정대', 'hp3': '해리 포터와 아즈카반의 죄수', 'pirates1': '캐리비안의 해적: 블랙펄의 저주', 'gladiator': '글래디에이터', 'm1917': '1917', 'topgun2': '탑건: 매버릭', 'mifallout': '미션 임파서블: 폴아웃', 'skyfall': '007 스카이폴', 'madmax': '매드맥스: 분노의 도로', 'getout': '겟 아웃', 'quietplace': '콰이어트 플레이스', 'knivesout': '나이브스 아웃', 'parasite': '기생충', 'memories': '살인의 추억', 'oldboy': '올드보이', 'busan': '부산행', 'extremejob': '극한직업', 'veteran': '베테랑', 'outlaws': '범죄도시', 'taxidriver_kr': '택시운전사', 'seoulspring': '서울의 봄', 'exhuma': '파묘', 'newworld': '신세계', 'tazza': '타짜', 'shawshank': '쇼생크 탈출', 'forrest': '포레스트 검프', 'titanic': '타이타닉', 'truman': '트루먼 쇼', 'greenbook': '그린 북', 'goodwill': '굿 윌 헌팅', 'deadpoets': '죽은 시인의 사회', 'intern': '인턴', 'oppenheimer': '오펜하이머', 'bohemian': '보헤미안 랩소디', 'catchme': '캐치 미 이프 유 캔', 'walter': '월터의 상상은 현실이 된다', 'lalaland': '라라랜드', 'abouttime': '어바웃 타임', 'beginagain': '비긴 어게인', 'notebook': '노트북', 'spirited': '센과 치히로의 행방불명', 'yourname': '너의 이름은.', 'howl': '하울의 움직이는 성', 'totoro': '이웃집 토토로', 'toystory': '토이 스토리', 'insideout': '인사이드 아웃', 'coco': '코코', 'soul': '소울', 'br2049': '블레이드 러너 2049', 'bladerunner': '블레이드 러너', 'arrival': '컨택트', '2001': '2001 스페이스 오디세이', 'alien': '에이리언', 'gravity': '그래비티', 'childrenofmen': '칠드런 오브 멘', 'exmachina': '엑스 마키나', 'district9': '디스트릭트 9', 'minority': '마이너리티 리포트', 'dunkirk': '덩케르크', 'eeaao': '에브리씽 에브리웨어 올 앳 원스', 'psycho': '싸이코', 'shining': '샤이닝', 'lambs': '양들의 침묵', 'midsommar': '미드소마', 'hereditary': '유전', 'exorcist': '엑소시스트', 'thing': '괴물 (1982)', 'sixthsense': '식스 센스', 'shutter': '셔터 아일랜드', 'blackswan': '블랙 스완', 'nightcrawler': '나이트크롤러', 'gonegirl': '나를 찾아줘', 'decision': '헤어질 결심', 'handmaiden': '아가씨', 'wailing': '곡성', 'chaser': '추격자', 'mother_kr': '마더', 'godfather': '대부', 'godfather2': '대부 2', 'goodfellas': '좋은 친구들', 'pulpfiction': '펄프 픽션', 'se7en': '세븐', 'taxidriver': '택시 드라이버', 'nocountry': '노인을 위한 나라는 없다', 'whiplash': '위플래쉬', 'fightclub': '파이트 클럽', 'socialnet': '소셜 네트워크', 'zodiac': '조디악', 'twbb': '데어 윌 비 블러드', 'birdman': '버드맨', 'gbh': '그랜드 부다페스트 호텔', 'paradiso': '시네마 천국', 'lifeisb': '인생은 아름다워', 'amelie': '아멜리에', 'schindler': '쉰들러 리스트', 'panslab': '판의 미로: 오필리아와 세 개의 열쇠', 'beforesunrise': '비포 선라이즈', 'eternal': '이터널 선샤인', 'her': '그녀', 'summer500': '500일의 썸머', 'brokeback': '브로크백 마운틴', 'carol': '캐롤', 'cmbyn': '콜 미 바이 유어 네임', 'moonlight': '문라이트', 'mononoke': '모노노케 히메', 'akira': '아키라', 'gits': '공각기동대', 'perfectblue': '퍼펙트 블루', 'stalker': '스토커', 'solaris': '솔라리스', 'clockwork': '시계태엽 오렌지', 'brazil': '브라질', 'monkeys12': '12 몽키즈', 'strangelove': '닥터 스트레인지러브', 'metropolis': '메트로폴리스', 'lajetee': '라 제테', 'undertheskin': '언더 더 스킨', 'melancholia': '멜랑콜리아', 'holymotors': '홀리 모터스', 'videodrome': '비디오드롬', 'vertigo': '현기증', 'rearwindow': '이창', 'rosemary': '로즈메리의 아기', 'kane': '시민 케인', 'mulholland': '멀홀랜드 드라이브', 'bluevelvet': '블루 벨벳', 'suspiria77': '서스페리아 (1977)', 'eyeswithout': '눈 없는 얼굴', 'dontlooknow': '지금 보면 안 돼', 'repulsion': '혐오', 'funnygames': '퍼니 게임 (1997)', 'm1931': 'M', 'burning': '버닝', 'oasis': '오아시스', 'peppermint': '박하사탕', 'poetry': '시', 'springgoes': '봄날은 간다', 'augxmas': '8월의 크리스마스', 'housemaid60': '하녀 (1960)', 'savegreen': '지구를 지켜라!', 'sympathy': '복수는 나의 것', 'bittersweet': '달콤한 인생', 'thirdman': '제3의 사나이', 'samourai': '한밤의 암살자', 'mirror': '거울', 'sacrifice': '희생', 'nostalghia': '노스탤지아', 'coldwar': '콜드 워', 'ida': '이다', 'persona': '페르소나', 'seventhseal': '제7의 봉인', 'eighthalf': '8과 1/2', 'dolcevita': '달콤한 인생 (1960)', 'blows400': '400번의 구타', 'breathless': '네 멋대로 해라', 'paristexas': '파리, 텍사스', 'itmfl': '화양연화', 'chungking': '중경삼림', 'happytog': '해피 투게더', 'yiyi': '하나 그리고 둘', 'brighter': '고령가 소년 살인사건', 'tokyostory': '동경 이야기', 'sevensamurai': '7인의 사무라이', 'shoplifters': '어느 가족', 'drivemycar': '드라이브 마이 카', 'portrait': '타오르는 여인의 초상', 'aftersun': '애프터썬', 'pastlives': '패스트 라이브즈', 'alphaville': '알파빌', 'marienbad': '지난해 마리앙바드에서', 'cleo5to7': '5시부터 7시까지의 클레오', 'contempt': '경멸', 'pierrot': '미치광이 피에로', 'julesjim': '쥴 앤 짐', 'cherbourg': '쉘부르의 우산', 'playtime': '플레이타임', 'mononcle': '나의 아저씨', 'reddesert': '붉은 사막', 'lavventura': '정사 (1960)', 'leclisse': '태양은 외로워', 'blowout': '필사의 추적', 'dressedkill': '드레스드 투 킬', 'wagesfear': '공포의 보수', 'diabolique': '디아볼릭', 'nighthunter': '사냥꾼의 밤', 'doubleindem': '이중 배상', 'sunsetblvd': '선셋 대로', 'chinatown': '차이나타운', 'conversation': '컨버세이션', 'cure97': '큐어', 'cache05': '히든', 'whiteribbon': '하얀 리본', 'dayoff68': '휴일 (1968)', 'aimless61': '오발탄', 'marchfools': '바보들의 행진', 'sopyonje': '서편제', 'gilsoddeum': '길소뜸', 'pigwell': '돼지가 우물에 빠진 날', 'kangwon': '강원도의 힘', 'rightnow': '지금은맞고그때는틀리다', 'takecarecat': '고양이를 부탁해', 'hummingbird': '벌새', 'breathlesskr': '똥파리', 'musan': '무산일기', 'pickpocket': '소매치기', 'condemned': '사형수 탈옥하다', 'balthazar': '당나귀 발타자르', 'greenray': '녹색 광선', 'maud': '모드 집에서의 하룻밤', 'veronique': '베로니카의 이중생활', 'threeblue': '세 가지 색: 블루', 'threered': '세 가지 색: 레드', 'fannyalex': '화니와 알렉산더', 'wildstraw': '산딸기', 'discreet': '부르주아의 은밀한 매력', 'manwithout': '과거가 없는 남자', 'closeup90': '클로즈업', 'friendhouse': '내 친구의 집은 어디인가', 'tastecherry': '체리 향기', 'separation': '씨민과 나데르의 별거', 'citysadness': '비정성시', 'millmambo': '밀레니엄 맘보', 'vivelamour': '애정만세', 'ugetsu': '우게츠 이야기', 'sansho': '산쇼 다유', 'harakiri': '할복', 'latespring': '만춘', 'ikiru': '이키루', 'celinejulie': '셀린느와 줄리 배 타러 가다', 'hiroshima': '히로시마 내 사랑', 'teorema': '테오레마', 'mammaroma': '마마 로마', 'redbeard': '붉은 수염', 'highandlow': '천국과 지옥', 'womandunes': '모래의 여자', 'kwaidan': '괴담 (1964)', 'threewomen': '세 여인', 'nashville': '내슈빌', 'dogville': '도그빌', 'breakingwaves': '브레이킹 더 웨이브', 'passion12': '패션, 위험한 열정', 'bodydouble': '바디 더블', 'thedevils': '악마들', 'peepingtom': '피핑 톰', 'carnivalsouls': '영혼의 카니발', 'vampyr32': '뱀파이어 (1932)', 'eraserhead': '이레이저헤드', 'losthighway': '로스트 하이웨이', 'crash96': '크래쉬 (1996)', 'pulse01': '회로', 'audition99': '오디션', 'pianoteacher': '피아니스트 (2001)', 'womanfire71': '화녀', 'ieodo77': '이어도', 'roadsampo': '삼포가는 길', 'homebound67': '귀로', 'houseguest61': '사랑방 손님과 어머니', 'flowerhell58': '지옥화', 'mandala81': '만다라', 'bodhidharma': '달마가 동쪽으로 간 까닭은?', 'nowherehide': '인정사정 볼 것 없다', 'mementomori': '여고괴담 두번째 이야기', 'greenfish97': '초록물고기', 'onbeachnight': '밤의 해변에서 혼자', 'satantango': '사탄탱고', 'werckmeister': '베크마이스터 하모니즈', 'turinhorse': '토리노의 말', 'landscapemist': '안개 속의 풍경', 'eternityday': '영원과 하루', 'travplayers': '유랑극단', 'jeannedielman': '잔느 딜망', 'newsfromhome': '뉴스 프롬 홈', 'ordet55': '오데트', 'joanofarc28': '잔 다르크의 수난', 'motherson97': '어머니와 아들', 'russianark': '러시아 방주', 'boonmee': '엉클 분미', 'tropicalmal': '열대병', 'syndromes': '징후와 세기', 'taipeistory': '타이페이 스토리', 'terrorizers': '공포분자', 'dustinwind': '연연풍진', 'puppetmaster': '희몽인생', 'dragoninn03': '안녕, 용문객잔', 'thehole98': '구멍', 'stilllife06': '스틸 라이프', 'platform00': '플랫폼', 'longdays': '지구 최후의 밤', 'sunrise27': '선라이즈', 'manmoviecam': '카메라를 든 사나이', 'sherlockjr': '셜록 주니어', 'thegeneral': '제너럴', 'potemkin': '전함 포템킨', 'greed24': '탐욕', 'andalou': '안달루시아의 개', 'citylights': '시티 라이트', 'moderntimes': '모던 타임즈', 'iwasborn': '태어나기는 했지만', 'latalante': '라탈랑트', 'zeroconduct': '품행제로', 'searchers56': '수색자', 'riobravo': '리오 브라보', 'notorious46': '오명', 'shadowdoubt': '의혹의 그림자', 'touchevil': '악의 손길', 'ambersons': '위대한 앰버슨가', 'catpeople42': '캣 피플', 'outofpast': '과거로부터', 'laura44': '로라', 'lonelyplace': '고독한 영혼', 'allheaven': '순정에 맺은 사랑', 'unknownwoman': '미지의 여인에게서 온 편지', 'vitalina': '비탈리나 바렐라', 'vandaroom': '반다의 방', 'colossal': '콜로설 유스', 'tabu12': '타부 (2012)', 'zama17': '자마', 'lacienaga': '늪', 'silentlight': '고요한 빛', 'memoria21': '메모리아', 'firstcow': '퍼스트 카우', 'wendylucy': '웬디와 루시', '4months3w': '4개월, 3주... 그리고 2일', 'lazarescu': '라자레스쿠 씨의 죽음', 'rulesgame': '게임의 규칙', 'grandillus': '위대한 환상', 'journeyitaly': '이탈리아 여행', 'opencity': '무방비 도시', 'bicycle48': '자전거 도둑', 'leopard63': '레오파드', 'rocco60': '로코와 그의 형제들', 'motherwhore': '엄마와 창녀', 'aloves': '우리의 사랑', 'secretchild': '비밀의 아이', 'reglovers': '평범한 연인들', 'alieatsoul': '불안은 영혼을 잠식한다', 'pomegranates': '석류의 빛깔', 'marketa67': '마르케타 라자로바', 'saragossa65': '사라고사 매뉴스크립트', 'redpsalm': '붉은 시편', 'comeandsee': '컴 앤 씨', 'rublev66': '안드레이 루블료프', 'barrylyndon': '배리 린든', 'womanunder': '영향 아래 있는 여자', 'floatclouds': '부운', 'flowersshang': '해상화', 'erosmassacre': '에로스+학살', 'windcarryus': '바람이 우리를 데려다 주리라'}
+_TMDB_SHOP_SEM = threading.Semaphore(10)
+_SHOP_DB_HYDRATED = False
+_SHOP_DB_LOCK = threading.Lock()
+
+
+def _tmdb_shop_get(url, params=None, headers=None, timeout=4.5):
+    """전역 세마포어(최대 10 동시 요청) + HTTP 429 Retry-After 자동 백오프 TMDB 요청기."""
+    for attempt in range(3):
+        r = None
+        with _TMDB_SHOP_SEM:
+            try:
+                r = _YT_SESSION.get(url, params=params, headers=headers, timeout=timeout)
+            except Exception:
+                r = None
+        if r is not None and r.status_code == 429:
+            try:
+                wait = min(2.0, max(0.35, float(r.headers.get("Retry-After") or (0.5 * (attempt + 1)))))
+            except Exception:
+                wait = 0.5 * (attempt + 1)
+            time.sleep(wait)
+            continue
+        if r is not None and r.ok:
+            return r
+        if attempt < 2:
+            time.sleep(0.25 * (attempt + 1))
+    return None
+
+
+def _hydrate_shop_ids_from_db():
+    """PostgreSQL curated_resolve_cache 에 영구 저장된 3D 샵 film_id -> tmdb_id 매핑을 1회 RAM 적재."""
+    global _SHOP_DB_HYDRATED
+    if _SHOP_DB_HYDRATED:
+        return
+    with _SHOP_DB_LOCK:
+        if _SHOP_DB_HYDRATED:
+            return
+        _SHOP_DB_HYDRATED = True
+        try:
+            conn_fn = getattr(db, "pooled_connect", None) or db.connect
+            with conn_fn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT cache_key, payload FROM curated_resolve_cache "
+                        "WHERE cache_key LIKE '__shop_id__:%'"
+                    )
+                    rows = cur.fetchall()
+            now = _now()
+            for ck, pl in rows:
+                fid = str(ck)[len("__shop_id__:"):]
+                if isinstance(pl, str):
+                    try:
+                        pl = json.loads(pl)
+                    except Exception:
+                        continue
+                tid = int((pl or {}).get("tmdb_id") or 0) if isinstance(pl, dict) else 0
+                if fid and tid > 0:
+                    _SHOP_RESOLVED_ID[fid] = (now + 7 * 86400, tid)
+        except Exception:
+            pass
+
+
+def _persist_shop_id_to_db(film_id, tmdb_id):
+    def _save():
+        try:
+            conn_fn = getattr(db, "pooled_connect", None) or db.connect
+            with conn_fn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
+                        "VALUES (%s, %s::jsonb, now()) "
+                        "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+                        (f"__shop_id__:{film_id}", json.dumps({"tmdb_id": int(tmdb_id)})),
+                    )
+                conn.commit()
+        except Exception:
+            pass
+    threading.Thread(target=_save, daemon=True).start()
+
+
+def _simplify_shop_title(title):
+    """긴 부제·쉼표·특수기호·악센트를 정리해 TMDB 검색 적중률을 극대화합니다."""
+    s = str(title or "").strip()
+    if not s:
+        return ""
+    # 쉼표/콜론 앞 핵심 제목 추출 (예: "Jeanne Dielman, 23, quai du Commerce..." -> "Jeanne Dielman")
+    for sep in (",", ":"):
+        if sep in s and len(s) > 18:
+            head = s.split(sep, 1)[0].strip()
+            if len(head) >= 4:
+                s = head
+    s = s.replace("½", " 1/2").replace("+", " ").replace("...", " ")
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
 
 
 def _resolve_shop_tmdb_id(film_id, tmdb_id, en_title, year, orig_lang=""):
-    """사전 검증 ID가 없으면 TMDB 영문 원제 + 개봉 연도로 정확한 TMDB ID를 찾아 캐시합니다."""
+    """4단계 검색(영문+연도 -> 영문 무연도 -> 단축/정규화 제목 -> 한국어 제목) + 429 백오프 + DB 영구 캐시."""
     if tmdb_id and tmdb_id > 0:
         return tmdb_id
+    _hydrate_shop_ids_from_db()
     now = _now()
     hit = _SHOP_RESOLVED_ID.get(film_id)
     if hit and now - hit[0] < _POSTER_TTL:
         return hit[1]
     key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
-    if not key or not en_title:
+    if not key or not (en_title or _SHOP_KO_TITLES.get(film_id)):
         return 0
     headers = {"User-Agent": _YT_UA}
-    base_params = {"query": en_title, "language": "en-US", "include_adult": "false"}
+    auth_params = {}
     if len(key) > 80 or key.startswith("eyJ"):
         headers["Authorization"] = "Bearer " + key
     else:
-        base_params["api_key"] = key
+        auth_params["api_key"] = key
+
+    ko_raw = _SHOP_KO_TITLES.get(film_id, "")
+    ko_clean = re.sub(r"\s*\(\d{4}\)\s*", "", ko_raw).strip()
+    short_en = _simplify_shop_title(en_title)
+
+    def _norm(s):
+        s2 = unicodedata.normalize("NFKD", str(s or ""))
+        s2 = "".join(ch for ch in s2 if not unicodedata.combining(ch))
+        return re.sub(r"[^a-z0-9가-힣]+", "", s2.lower())
+
+    want_set = {w for w in (_norm(en_title), _norm(short_en), _norm(ko_clean)) if w}
 
     def _pick(results):
         if not results:
             return 0
-        def _ascii_norm(s):
-            s2 = unicodedata.normalize("NFKD", str(s or ""))
-            s2 = "".join(ch for ch in s2 if not unicodedata.combining(ch))
-            return re.sub(r"[^a-z0-9]+", "", s2.lower())
-        want_en = _ascii_norm(en_title)
         best_id, best_sc = 0, -1
-        for r in results[:10]:
+        for r in results[:12]:
             rid = int(r.get("id") or 0)
             if not rid:
                 continue
@@ -2027,49 +2130,70 @@ def _resolve_shop_tmdb_id(film_id, tmdb_id, en_title, year, orig_lang=""):
             if len(rd) >= 4 and rd[:4].isdigit():
                 ry = int(rd[:4])
             sc = 0
-            if ry == year:
-                sc += 60
-            elif ry and abs(ry - year) == 1:
-                sc += 35
-            elif ry and abs(ry - year) <= 2:
-                sc += 15
-            t1 = _ascii_norm(r.get("title") or "")
-            t2 = _ascii_norm(r.get("original_title") or "")
-            if want_en and (t1 == want_en or t2 == want_en):
-                sc += 40
-            elif want_en and (want_en in t1 or want_en in t2):
-                sc += 15
+            if year and ry:
+                diff_y = abs(ry - year)
+                if diff_y == 0:
+                    sc += 65
+                elif diff_y == 1:
+                    sc += 45
+                elif diff_y == 2:
+                    sc += 25
+                elif diff_y > 6:
+                    sc -= 25
+            t1 = _norm(r.get("title") or "")
+            t2 = _norm(r.get("original_title") or "")
+            if any(w == t1 or w == t2 for w in want_set):
+                sc += 45
+            elif any((len(w) >= 4 and (w in t1 or w in t2 or (t1 and t1 in w))) for w in want_set):
+                sc += 22
             if orig_lang and str(r.get("original_language") or "") == orig_lang:
-                sc += 15
+                sc += 18
             if r.get("poster_path"):
-                sc += 10
+                sc += 12
             sc += min(10, float(r.get("popularity") or 0) * 0.2)
             if sc > best_sc:
                 best_sc = sc
                 best_id = rid
-        return best_id
+        return best_id if best_sc >= 20 else (int((results[0] or {}).get("id") or 0) if results else 0)
+
+    # 4단계 점진적 검색 시퀀스
+    queries = []
+    if en_title:
+        if year:
+            queries.append((en_title, "en-US", str(year)))
+        queries.append((en_title, "en-US", ""))
+    if short_en and short_en.lower() != (en_title or "").lower():
+        if year:
+            queries.append((short_en, "en-US", str(year)))
+        queries.append((short_en, "en-US", ""))
+    if ko_clean:
+        if year:
+            queries.append((ko_clean, "ko-KR", str(year)))
+        queries.append((ko_clean, "ko-KR", ""))
 
     found_id = 0
-    for with_yr in (True, False):
-        params = dict(base_params)
-        if with_yr and year:
-            params["primary_release_year"] = str(year)
-        try:
-            r = _YT_SESSION.get("https://api.themoviedb.org/3/search/movie", params=params, headers=headers, timeout=4.0)
-            if r.ok:
+    for q_txt, q_lang, q_yr in queries:
+        params = dict(auth_params)
+        params.update({"query": q_txt, "language": q_lang, "include_adult": "false"})
+        if q_yr:
+            params["primary_release_year"] = q_yr
+        r = _tmdb_shop_get("https://api.themoviedb.org/3/search/movie", params=params, headers=headers, timeout=4.2)
+        if r is not None:
+            try:
                 found_id = _pick((r.json() or {}).get("results") or [])
-                if found_id:
-                    break
-        except Exception:
-            continue
+            except Exception:
+                found_id = 0
+            if found_id:
+                break
 
     if found_id:
-        _SHOP_RESOLVED_ID[film_id] = (now, found_id)
+        _SHOP_RESOLVED_ID[film_id] = (now + 7 * 86400, found_id)
+        _persist_shop_id_to_db(film_id, found_id)
     return found_id
 
 
-def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
-    """연결 풀(_YT_SESSION) + 경로/이미지 2단 캐시로 TMDB 포스터 바이트를 빠르게 반환합니다."""
+def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780", orig_lang=""):
+    """연결 풀 + 세마포어 + 429 백오프 + 다국어/이미지 API 폴백으로 TMDB 포스터 바이트를 안정적으로 반환."""
     if want_sz not in _ALLOWED_POSTER_SZ:
         want_sz = "w780"
     ckey = (tmdb_id, lang, want_sz)
@@ -2086,31 +2210,51 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
         key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
         if key:
             headers = {"User-Agent": _YT_UA}
-            try_langs = (lang, "en-US") if lang != "en-US" else ("en-US",)
+            auth_p = {}
+            if len(key) > 80 or key.startswith("eyJ"):
+                headers["Authorization"] = "Bearer " + key
+            else:
+                auth_p["api_key"] = key
+
+            try_langs = []
+            for lg in (lang, "en-US", orig_lang, ""):
+                if lg is not None and lg not in try_langs:
+                    try_langs.append(lg)
+
             for lg in try_langs:
-                params = {"language": lg}
-                if len(key) > 80 or key.startswith("eyJ"):
-                    headers["Authorization"] = "Bearer " + key
-                else:
-                    params["api_key"] = key
-                try:
-                    r = _YT_SESSION.get(
-                        f"https://api.themoviedb.org/3/movie/{tmdb_id}",
-                        params=params,
-                        headers=headers,
-                        timeout=3.8,
-                    )
-                    if r.ok:
+                params = dict(auth_p)
+                if lg:
+                    params["language"] = lg
+                r = _tmdb_shop_get(f"https://api.themoviedb.org/3/movie/{tmdb_id}", params=params, headers=headers, timeout=4.0)
+                if r is not None:
+                    try:
                         poster_path = str((r.json() or {}).get("poster_path") or "").strip()
-                        if poster_path.startswith("/"):
-                            break
-                except Exception:
-                    poster_path = ""
+                    except Exception:
+                        poster_path = ""
+                    if poster_path.startswith("/"):
+                        break
+
+            # /movie/{id} 에 기본 poster_path 가 비어 있는 고전/예술영화는 /images 에서 직접 추출!
+            if not poster_path:
+                ri = _tmdb_shop_get(f"https://api.themoviedb.org/3/movie/{tmdb_id}/images", params=dict(auth_p), headers=headers, timeout=4.2)
+                if ri is not None:
+                    try:
+                        plist = (ri.json() or {}).get("posters") or []
+                        plist_valid = [p for p in plist if isinstance(p, dict) and str(p.get("file_path") or "").startswith("/")]
+                        if plist_valid:
+                            plist_valid.sort(key=lambda p: (
+                                2 if p.get("iso_639_1") == "ko" else (1 if p.get("iso_639_1") in ("en", orig_lang, None) else 0),
+                                float(p.get("vote_count") or 0),
+                            ), reverse=True)
+                            poster_path = str(plist_valid[0]["file_path"]).strip()
+                    except Exception:
+                        poster_path = ""
+
         if not poster_path:
             poster_path = _POSTER_FALLBACK_PATHS.get(tmdb_id, "")
         if poster_path and poster_path.startswith("/"):
             with _MEDIA_CACHE_LOCK:
-                if len(_POSTER_PATH_CACHE) >= 800:
+                if len(_POSTER_PATH_CACHE) >= 1200:
                     oldest_p = min(_POSTER_PATH_CACHE.items(), key=lambda kv: kv[1][0])[0]
                     _POSTER_PATH_CACHE.pop(oldest_p, None)
                 _POSTER_PATH_CACHE[pkey] = (now, poster_path)
@@ -2122,25 +2266,19 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
     img_bytes = None
     mime = "image/jpeg"
     for sz in try_sizes:
-        try:
-            ir = _YT_SESSION.get(
-                f"https://image.tmdb.org/t/p/{sz}{poster_path}",
-                headers={"User-Agent": _YT_UA},
-                timeout=4.5,
-            )
+        ir = _tmdb_shop_get(f"https://image.tmdb.org/t/p/{sz}{poster_path}", headers={"User-Agent": _YT_UA}, timeout=4.8)
+        if ir is not None and ir.content:
             ct = (ir.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-            if ir.ok and ir.content and ct.startswith("image/"):
+            if ct.startswith("image/"):
                 img_bytes = ir.content
                 mime = ct
                 break
-        except Exception:
-            continue
 
     if not img_bytes:
         return None, ""
 
     with _MEDIA_CACHE_LOCK:
-        if len(_POSTER_CACHE) >= 600:
+        if len(_POSTER_CACHE) >= 900:
             oldest = min(_POSTER_CACHE.items(), key=lambda kv: kv[1][0])[0]
             _POSTER_CACHE.pop(oldest, None)
         _POSTER_CACHE[ckey] = (now, img_bytes, mime)
@@ -2148,7 +2286,8 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780"):
 
 
 def _build_shop_poster_bundle(diff="s1", want_sz="w185", aisle="all"):
-    """3D 블루레이 가게 단계별(s1~s6)·구역별(12편) 포스터를 병렬 프리페치해 JSON 번들로 캐시합니다."""
+    """3D 블루레이 가게 구역별(12편) 포스터 병렬 번들.
+       12/12 완전체만 24시간 장기 캐시하고, 1편이라도 누락되면 30초 단기 캐시로 자동 자가복구합니다."""
     diff = _SHOP_LEGACY_DIFF.get(diff, diff)
     if diff not in _SHOP_CATALOG_META:
         diff = "s1"
@@ -2160,8 +2299,10 @@ def _build_shop_poster_bundle(diff="s1", want_sz="w185", aisle="all"):
     bkey = (diff, aisle, want_sz)
     now = _now()
     hit = _SHOP_BUNDLE_CACHE.get(bkey)
-    if hit and now - hit[0] < _POSTER_TTL:
-        return hit[1]
+    if hit:
+        exp_ts, cached_payload, is_complete = hit
+        if now < exp_ts:
+            return cached_payload, is_complete
 
     with _SHOP_BUNDLE_META_LOCK:
         lk = _SHOP_BUNDLE_LOCKS.setdefault(bkey, threading.Lock())
@@ -2169,8 +2310,8 @@ def _build_shop_poster_bundle(diff="s1", want_sz="w185", aisle="all"):
     with lk:
         now = _now()
         hit = _SHOP_BUNDLE_CACHE.get(bkey)
-        if hit and now - hit[0] < _POSTER_TTL:
-            return hit[1]
+        if hit and now < hit[0]:
+            return hit[1], hit[2]
 
         import base64
         items = dmap[aisle] if aisle in dmap else [it for lst in dmap.values() for it in lst]
@@ -2181,23 +2322,26 @@ def _build_shop_poster_bundle(diff="s1", want_sz="w185", aisle="all"):
             rtid = _resolve_shop_tmdb_id(fid, tid, en_t, yr, lg)
             if not rtid:
                 return fid, ""
-            data, mime = _fetch_poster_bytes(rtid, "ko-KR", want_sz)
+            data, mime = _fetch_poster_bytes(rtid, "ko-KR", want_sz, orig_lang=lg)
             if data:
                 b64 = base64.b64encode(data).decode("ascii")
                 return fid, f"data:{mime};base64,{b64}"
             return fid, ""
 
-        workers = 8 if aisle in dmap else 10
+        workers = 6 if aisle in dmap else 8
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             for fid, uri in pool.map(_one, items):
                 if uri:
                     posters[fid] = uri
 
-        payload = json.dumps({"diff": diff, "aisle": aisle, "sz": want_sz, "posters": posters}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        min_ok = max(8, int(len(items) * 0.65))
-        if len(posters) >= min_ok:
-            _SHOP_BUNDLE_CACHE[bkey] = (_now(), payload)
-        return payload
+        is_complete = (len(posters) >= len(items))
+        payload = json.dumps(
+            {"diff": diff, "aisle": aisle, "sz": want_sz, "complete": is_complete, "posters": posters},
+            ensure_ascii=False, separators=(",", ":"),
+        ).encode("utf-8")
+        ttl = _POSTER_TTL if is_complete else 30.0
+        _SHOP_BUNDLE_CACHE[bkey] = (_now() + ttl, payload, is_complete)
+        return payload, is_complete
 
 
 _SHOP_PREWARM_RUNNING = set()
@@ -2216,7 +2360,7 @@ def _prewarm_shop_bundle_async(diff="s1", want_sz="w185"):
         if pkey in _SHOP_PREWARM_RUNNING:
             return
         need_any = any(
-            not (_SHOP_BUNDLE_CACHE.get((diff, a, want_sz)) and _now() - _SHOP_BUNDLE_CACHE[(diff, a, want_sz)][0] < _POSTER_TTL)
+            not (_SHOP_BUNDLE_CACHE.get((diff, a, want_sz)) and _now() < _SHOP_BUNDLE_CACHE[(diff, a, want_sz)][0] and _SHOP_BUNDLE_CACHE[(diff, a, want_sz)][2])
             for a in dmap
         )
         if not need_any:
@@ -2235,15 +2379,18 @@ def _prewarm_shop_bundle_async(diff="s1", want_sz="w185"):
 
 
 def _boot_prewarm_shop():
-    time.sleep(16.0)
-    # 서버 기동 직후 1단계(60편)만 우선 예열해 기동 부하를 줄이고, 2~6단계는 선택 시 즉시 예열합니다.
+    time.sleep(18.0)
+    try:
+        _hydrate_shop_ids_from_db()
+    except Exception:
+        pass
     for dk in ("s1",):
         for aisle in _SHOP_CATALOG_META[dk]:
             try:
                 _build_shop_poster_bundle(dk, "w185", aisle)
             except Exception:
                 pass
-            time.sleep(0.15)
+            time.sleep(0.20)
 
 
 threading.Thread(target=_boot_prewarm_shop, daemon=True).start()
@@ -2260,14 +2407,14 @@ def watch_shop_prewarm():
     dmap = _SHOP_CATALOG_META[diff]
     ready = sum(
         1 for a in dmap
-        if _SHOP_BUNDLE_CACHE.get((diff, a, "w185")) and _now() - _SHOP_BUNDLE_CACHE[(diff, a, "w185")][0] < _POSTER_TTL
+        if _SHOP_BUNDLE_CACHE.get((diff, a, "w185")) and _now() < _SHOP_BUNDLE_CACHE[(diff, a, "w185")][0] and _SHOP_BUNDLE_CACHE[(diff, a, "w185")][2]
     )
     return jsonify({"ok": True, "diff": diff, "ready": ready, "total": len(dmap)})
 
 
 @bp.route("/api/watch/shop-posters", methods=["GET"])
 def watch_shop_posters():
-    """3D 블루레이 가게 난이도별·구역별(12편) 포스터 고속 번들."""
+    """3D 블루레이 가게 난이도별·구역별(12편) 포스터 고속 번들 (완전체만 24시간 브라우저 캐시 허용)."""
     diff = request.args.get("diff", "s1").strip()
     diff = _SHOP_LEGACY_DIFF.get(diff, diff)
     if diff not in _SHOP_CATALOG_META:
@@ -2278,13 +2425,14 @@ def watch_shop_posters():
     aisle = request.args.get("aisle", "all").strip()
     if aisle not in _SHOP_CATALOG_META[diff]:
         aisle = "all"
-    payload = _build_shop_poster_bundle(diff, sz, aisle)
-    return Response(payload, mimetype="application/json", headers={"Cache-Control": "public, max-age=86400"})
+    payload, is_complete = _build_shop_poster_bundle(diff, sz, aisle)
+    cc = "public, max-age=86400" if is_complete else "no-store"
+    return Response(payload, mimetype="application/json", headers={"Cache-Control": cc})
 
 
 @bp.route("/api/watch/shop-poster/<film_id>", methods=["GET"])
 def watch_shop_poster_one(film_id):
-    """3D 블루레이 가게 개별 포스터 폴백 프록시 (film_id 기반)."""
+    """3D 블루레이 가게 개별 포스터 폴백 프록시 (film_id 기반 · 4단계 검색 & 이미지 폴백)."""
     it = _SHOP_FILM_LOOKUP.get(film_id)
     if not it:
         return "not found", 404
@@ -2295,7 +2443,7 @@ def watch_shop_poster_one(film_id):
     rtid = _resolve_shop_tmdb_id(fid, tid, en_t, yr, lg)
     if not rtid:
         return "not found", 404
-    img_bytes, mime = _fetch_poster_bytes(rtid, "ko-KR", sz)
+    img_bytes, mime = _fetch_poster_bytes(rtid, "ko-KR", sz, orig_lang=lg)
     if not img_bytes:
         return "not found", 404
     return Response(img_bytes, mimetype=mime, headers={"Cache-Control": "public, max-age=86400"})

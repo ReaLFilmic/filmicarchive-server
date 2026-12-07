@@ -519,6 +519,28 @@
     }, 2);
   }
 
+  /* ── 스틸컷 중복 제거 1단계: 무문자(textless) 순수 장면 우선 선별 + file_path·해상도 중복 즉시 차단 ── */
+  function pickCleanBackdrops(rawList, limit) {
+    var list = Array.isArray(rawList) ? rawList : [];
+    var seenPath = {};
+    var clean = [], localized = [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!b || !b.file_path) continue;
+      var fp = String(b.file_path).trim();
+      if (!fp || seenPath[fp]) continue;
+      seenPath[fp] = 1;
+      var w = Number(b.width) || 0, h = Number(b.height) || 0;
+      var ar = Number(b.aspect_ratio) || ((w && h) ? (w / h) : 1.778);
+      if (ar < 1.35 || ar > 2.65) continue;
+      if (!b.iso_639_1) clean.push(fp);
+      else localized.push(fp);
+    }
+    // TMDB는 같은 홍보 키아트를 ko / en / null 3개 언어로 중복 등록함 → 무문자(null) 스틸 우선 채택!
+    var chosen = clean.length >= 3 ? clean : clean.concat(localized);
+    return chosen.slice(0, limit || 12).map(function (fp) { return IMG + "w780" + fp; });
+  }
+
   var WATCH_PROV_CACHE = {};
   var KR_OTT_NAMES = {
     "netflix": "넷플릭스",
@@ -654,8 +676,7 @@
         if (!hit) return { id: f.id, miss: "세 방법 모두 검색 결과 없음" };
         how = hit._how;
         return detail(hit.id, a).then(function (d) {
-          var backs = (d.images && d.images.backdrops || [])
-            .slice(0, 6).map(function (b) { return IMG + "w780" + b.file_path; });
+          var backs = pickCleanBackdrops(d.images && d.images.backdrops, 6);
           var ytVids = (d.videos && d.videos.results || []).filter(function (v) {
             return v && v.site === "YouTube" && v.key;
           });
@@ -1522,8 +1543,7 @@
           f.tmdbId = tmdbId;
           f.id = "t" + tmdbId;
           APP.library.push(f);
-          var backs = (d.images && d.images.backdrops || [])
-            .slice(0, 6).map(function (b) { return IMG + "w780" + b.file_path; });
+          var backs = pickCleanBackdrops(d.images && d.images.backdrops, 6);
           var ytVids = (d.videos && d.videos.results || []).filter(function (v) {
             return v && v.site === "YouTube" && v.key;
           });
@@ -2244,8 +2264,8 @@
             overview: d.overview || "",
             poster: d.poster_path ? IMG + "w342" + d.poster_path : null,
             backdropPath: d.backdrop_path || "",
-            stills: (d.images && d.images.backdrops || []).slice(0, 12)
-                      .map(function (b) { return IMG + "w780" + b.file_path; }),
+            stills: pickCleanBackdrops(d.images && d.images.backdrops, 12),
+            stillsRaw: pickCleanBackdrops(d.images && d.images.backdrops, 24),
             trailer: vid ? vid.key : null,
             ott: (function () {
               var o = extractKrOtt(d["watch/providers"], d.title || d.original_title || "");
@@ -2543,6 +2563,9 @@
       function finish(res) { if (!done) { done = true; resolve(res); } }
       var timer = setTimeout(function () { finish(null); }, 2800);
       var img = new Image();
+      if (/^https?:\/\//i.test(imgUrl) && imgUrl.indexOf(location.origin) !== 0) {
+        img.crossOrigin = "anonymous";
+      }
       img.decoding = "async";
       img.onload = function () {
         clearTimeout(timer);
@@ -2698,6 +2721,52 @@
       if (picked.length < need) return [];
       return picked.slice(0, need).map(function (it) { return it.u; });
     });
+  }
+
+  /* ── 스틸컷 중복 제거 2단계: dHash(구조) + 좌우반전 해시 + RGB 색감 유사도 기반 시각 중복 실시간 필터링 ── */
+  var _dedupedStillsCache = {};
+  function dedupeDetailStills(urls, maxOut, cacheKey) {
+    if (cacheKey && _dedupedStillsCache[cacheKey]) {
+      return Promise.resolve(_dedupedStillsCache[cacheKey]);
+    }
+    var unique = [], seenU = {};
+    (urls || []).forEach(function (u) {
+      if (u && !seenU[u]) { seenU[u] = 1; unique.push(u); }
+    });
+    var cap = maxOut || 12;
+    if (unique.length <= 1) return Promise.resolve(unique);
+    var sample = unique.slice(0, 20);
+    return Promise.all(sample.map(function (u) {
+      // w300 초경량 썸네일로 해시 비교 (트래픽 85% 절감 · 표시할 때는 원본 w780 유지!)
+      var probe = u.indexOf("/t/p/w780/") >= 0 ? u.replace("/t/p/w780/", "/t/p/w300/") : u;
+      return analyzeStillUrl(probe, false).then(function (info) { return { u: u, info: info }; });
+    })).then(function (items) {
+      var chosen = [];
+      for (var i = 0; i < items.length && chosen.length < cap; i++) {
+        var cur = items[i];
+        // CORS 실패 등으로 info가 null이면 정상 이미지를 실수로 숨기지 않도록 그대로 통과
+        if (!cur.info || !cur.info.hash) {
+          chosen.push(cur);
+          continue;
+        }
+        var isDup = false;
+        for (var j = 0; j < chosen.length; j++) {
+          var prev = chosen[j];
+          if (!prev.info || !prev.info.hash) continue;
+          if (hammingBits(cur.info.hash, prev.info.hash) < 12 ||
+              hammingBits(cur.info.hash, prev.info.hashFlip) < 10 ||
+              meanRgbDiff(cur.info.rgb, prev.info.rgb) < 0.085) {
+            isDup = true;
+            break;
+          }
+        }
+        if (!isDup) chosen.push(cur);
+      }
+      var res = chosen.map(function (x) { return x.u; });
+      if (!res.length) res = unique.slice(0, cap);
+      if (cacheKey) _dedupedStillsCache[cacheKey] = res;
+      return res;
+    }).catch(function () { return unique.slice(0, cap); });
   }
 
   /* 영화 퀴즈 문제은행 원샷 무작위 조회 (/api/watch/quiz-ready) — 컬렉션 진입 시 1회용 선예열 캐시 연동 */
@@ -4041,8 +4110,7 @@
       if (REMOVED[f.id]) delete REMOVED[f.id];
       APP.library.push(f);
 
-      var backs = (x.d.images && x.d.images.backdrops || [])
-        .slice(0, 6).map(function (b2) { return IMG + "w780" + b2.file_path; });
+      var backs = pickCleanBackdrops(x.d.images && x.d.images.backdrops, 6);
       var vid = (x.d.videos && x.d.videos.results || []).filter(function (v) {
         return v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser");
       })[0];
@@ -4795,8 +4863,10 @@
       if (!pop.hidden) { closeThemePop(); return; }
       if (window.innerWidth > 760 && anchor) {
         var r = anchor.getBoundingClientRect();
-        var left = Math.min(window.innerWidth - 304, Math.max(12, r.right - 288));
-        pop.style.top = Math.round(r.bottom + 10) + "px";
+        var zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+        var vw = window.innerWidth / zm;
+        var left = Math.min(vw - 304, Math.max(12, (r.right / zm) - 288));
+        pop.style.top = Math.round((r.bottom / zm) + 10) + "px";
         pop.style.left = Math.round(left) + "px";
         pop.style.right = "auto";
         pop.style.bottom = "auto";
@@ -4897,7 +4967,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "279";
+  var TAB_VER = "280";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -9603,8 +9673,19 @@
       if (tid && typeof APP.preview === "function") {
         APP.preview(tid).then(function (detail) {
           if (detail) {
+            if (_dedupedStillsCache[tid]) detail.stills = _dedupedStillsCache[tid];
             paint(detail);
             loadCritOnce(detail.imdbId || null, { en: detail.en || initHint.en, year: detail.year || initHint.year });
+            var rawSt = detail.stillsRaw || detail.stills || [];
+            if (rawSt.length > 1 && !_dedupedStillsCache[tid]) {
+              dedupeDetailStills(rawSt, 12, tid).then(function (cleanSt) {
+                if (seq !== mDetailSeq || !cleanSt || !cleanSt.length) return;
+                if (cleanSt.length !== (detail.stills || []).length || cleanSt.some(function (u, idx) { return u !== detail.stills[idx]; })) {
+                  detail.stills = cleanSt;
+                  paint(detail);
+                }
+              });
+            }
           } else {
             loadCritOnce(null, initHint);
           }
