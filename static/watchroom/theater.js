@@ -2888,7 +2888,11 @@ export class Theater {
     slab(floorW + 1.0, ROOM.h, 0.5, 0, ROOM.h / 2, ROOM.zMax + 0.25, this.matWall, this.boxShellGroup);
     this.cafeDoors = [];
 
-    // 측면 비상구 문용 공용 원목 PBR 텍스처
+    // 측면 비상구 문용 공용 원목 PBR 텍스처 & 다크 메탈 문틀 재질
+    const doorFrameDark = new THREE.MeshStandardMaterial({
+      color: 0x1b1918, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.3, 0.3),
+      roughnessMap: brushedRough, roughness: 0.48, metalness: 0.62, envMapIntensity: 0.85,
+    });
     const doorWoodAlb = loadPbrTex(C_TEX + "dark_wood_albedo.webp", { repeat: [1, 1], color: true,  aniso: this.maxAniso });
     const doorWoodNrm = loadPbrTex(C_TEX + "dark_wood_normal.webp", { repeat: [1, 1], color: false, aniso: this.maxAniso });
     const doorWoodRgh = loadPbrTex(C_TEX + "dark_wood_rough.webp",  { repeat: [1, 1], color: false, aniso: this.maxAniso });
