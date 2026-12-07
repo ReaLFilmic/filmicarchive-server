@@ -4761,12 +4761,12 @@
 
   /* ── 순수 컬러 테마 (마크·폰트 변경 없음, 색감만 전환) ── */
   var COLOR_THEMES = [
-    { id: "dark",     name: "다크",           mode: "dark",  bg: "#0B0B0D",                                 dot: "#F5F5F7", bar: "#000000" },
-    { id: "light",    name: "라이트",         mode: "light", bg: "#F4F4F6",                                 dot: "#141416", bar: "#f5f5f7" },
-    { id: "burgundy", name: "리퀴드 레드",     mode: "dark",  bg: "linear-gradient(135deg,#1A0F14,#D92E55)", dot: "#FF6482", bar: "#0e090c" },
-    { id: "navy",     name: "리퀴드 블루",     mode: "dark",  bg: "linear-gradient(135deg,#0B1426,#0A84FF)", dot: "#64D2FF", bar: "#070c16" },
-    { id: "forest",   name: "리퀴드 에메랄드", mode: "dark",  bg: "linear-gradient(135deg,#0A1B14,#28B85B)", dot: "#63E6BE", bar: "#070e0b" },
-    { id: "espresso", name: "리퀴드 앰버",     mode: "dark",  bg: "linear-gradient(135deg,#1C150F,#D98C2B)", dot: "#F2B866", bar: "#0e0b09" }
+    { id: "dark",     name: "다크",           mode: "dark",  bg: "#0B0B0D",                                            dot: "#F5F5F7", bar: "#000000" },
+    { id: "light",    name: "라이트",         mode: "light", bg: "#F4F4F6",                                            dot: "#141416", bar: "#f5f5f7" },
+    { id: "burgundy", name: "리퀴드 레드",     mode: "light", bg: "linear-gradient(135deg,#FFF0F5 0%,#FF7AA2 55%,#FF375F 100%)", dot: "#FF2D5F", bar: "#FDEFF3" },
+    { id: "navy",     name: "리퀴드 블루",     mode: "light", bg: "linear-gradient(135deg,#EBF6FF 0%,#66C7FF 55%,#007AFF 100%)", dot: "#007AFF", bar: "#EAF4FF" },
+    { id: "forest",   name: "리퀴드 에메랄드", mode: "light", bg: "linear-gradient(135deg,#EBFCF4 0%,#63E6B4 55%,#10B96B 100%)", dot: "#10B96B", bar: "#EBFBF3" },
+    { id: "espresso", name: "리퀴드 앰버",     mode: "light", bg: "linear-gradient(135deg,#FFF8EC 0%,#FFD07A 55%,#F59E0B 100%)", dot: "#E8820C", bar: "#FDF6EB" }
   ];
   var COLOR_THEME_MAP = {};
   COLOR_THEMES.forEach(function (t) { COLOR_THEME_MAP[t.id] = t; });
@@ -4926,10 +4926,11 @@
     "button:focus:not(:focus-visible){outline:none;}" +
     "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
     "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
-    "html[data-theme=\"burgundy\"]{--panel:rgba(32,19,25,.56) !important;--panel2:rgba(46,27,36,.64) !important;--panel3:rgba(60,35,46,.70) !important;--edge:rgba(255,222,232,.18) !important;--edge-hi:rgba(255,55,95,.55) !important;--lamp:#FF4F73 !important;--lamp-deep:#D62B4E !important;--paper:#FBF6F8 !important;--mut:#C3ADB5 !important;--dim:#8D7780 !important;--gold:#FF8FA3 !important;--rose:#FF4F73 !important;--dd-bg:rgba(26,15,20,.90) !important;--dd-menu:rgba(26,15,20,.95) !important;--dd-border:rgba(255,222,232,.22) !important;}" +
-    "html[data-theme=\"navy\"]{--panel:rgba(16,27,48,.56) !important;--panel2:rgba(24,40,70,.64) !important;--panel3:rgba(32,52,90,.70) !important;--edge:rgba(206,232,255,.19) !important;--edge-hi:rgba(10,132,255,.58) !important;--lamp:#64D2FF !important;--lamp-deep:#0A84FF !important;--paper:#F4F8FF !important;--mut:#A7BCD6 !important;--dim:#738AA8 !important;--gold:#64D2FF !important;--rose:#64D2FF !important;--dd-bg:rgba(12,21,38,.90) !important;--dd-menu:rgba(12,21,38,.95) !important;--dd-border:rgba(206,232,255,.24) !important;}" +
-    "html[data-theme=\"forest\"]{--panel:rgba(15,31,24,.56) !important;--panel2:rgba(22,45,35,.64) !important;--panel3:rgba(30,58,46,.70) !important;--edge:rgba(206,246,226,.18) !important;--edge-hi:rgba(48,209,88,.55) !important;--lamp:#4CE09B !important;--lamp-deep:#28B85B !important;--paper:#F3FBF7 !important;--mut:#A4C0B2 !important;--dim:#728E80 !important;--gold:#4CE09B !important;--rose:#4CE09B !important;--dd-bg:rgba(12,24,19,.90) !important;--dd-menu:rgba(12,24,19,.95) !important;--dd-border:rgba(206,246,226,.22) !important;}" +
-    "html[data-theme=\"espresso\"]{--panel:rgba(32,24,18,.56) !important;--panel2:rgba(46,35,27,.64) !important;--panel3:rgba(60,46,35,.70) !important;--edge:rgba(250,228,204,.18) !important;--edge-hi:rgba(242,184,102,.55) !important;--lamp:#F2B866 !important;--lamp-deep:#C68432 !important;--paper:#FBF8F4 !important;--mut:#C4B6A8 !important;--dim:#8F8174 !important;--gold:#F2B866 !important;--rose:#F2B866 !important;--dd-bg:rgba(24,18,14,.90) !important;--dd-menu:rgba(24,18,14,.95) !important;--dd-border:rgba(250,228,204,.22) !important;}" +
+    "html[data-theme=\"burgundy\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.72) !important;--panel3:rgba(255,244,248,.82) !important;--edge:rgba(255,255,255,.82) !important;--edge-hi:rgba(255,45,95,.55) !important;--lamp:#E82252 !important;--lamp-deep:#C41944 !important;--paper:#1E1016 !important;--mut:#5C3E4B !important;--dim:#856372 !important;--gold:#E82252 !important;--rose:#E82252 !important;--dd-bg:rgba(255,255,255,.74) !important;--dd-menu:rgba(255,250,252,.92) !important;--dd-border:rgba(255,255,255,.86) !important;--lg-rim:rgba(255,88,136,.26);}" +
+    "html[data-theme=\"navy\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.74) !important;--panel3:rgba(240,248,255,.84) !important;--edge:rgba(255,255,255,.84) !important;--edge-hi:rgba(0,122,255,.55) !important;--lamp:#007AFF !important;--lamp-deep:#005ECB !important;--paper:#0E1828 !important;--mut:#3B5474 !important;--dim:#627B9B !important;--gold:#007AFF !important;--rose:#007AFF !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(248,252,255,.94) !important;--dd-border:rgba(255,255,255,.88) !important;--lg-rim:rgba(10,132,255,.24);}" +
+    "html[data-theme=\"forest\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.72) !important;--panel3:rgba(240,253,247,.84) !important;--edge:rgba(255,255,255,.82) !important;--edge-hi:rgba(16,185,107,.55) !important;--lamp:#0DA665 !important;--lamp-deep:#0A824F !important;--paper:#0E2018 !important;--mut:#385B4C !important;--dim:#608273 !important;--gold:#0DA665 !important;--rose:#0DA665 !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(248,255,252,.94) !important;--dd-border:rgba(255,255,255,.86) !important;--lg-rim:rgba(24,188,112,.24);}" +
+    "html[data-theme=\"espresso\"]{--panel:rgba(255,255,255,.58) !important;--panel2:rgba(255,255,255,.74) !important;--panel3:rgba(255,248,238,.84) !important;--edge:rgba(255,255,255,.84) !important;--edge-hi:rgba(232,130,12,.55) !important;--lamp:#D97706 !important;--lamp-deep:#B45309 !important;--paper:#22170D !important;--mut:#5E4834 !important;--dim:#866F5A !important;--gold:#D97706 !important;--rose:#D97706 !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(255,252,247,.94) !important;--dd-border:rgba(255,255,255,.88) !important;--lg-rim:rgba(236,144,24,.26);}" +
+    "html[data-theme]:not([data-theme=\"dark\"]):not([data-theme=\"light\"]) :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty){background:linear-gradient(155deg,rgba(255,255,255,.76) 0%,rgba(255,255,255,.46) 60%,rgba(255,255,255,.64) 100%) !important;-webkit-backdrop-filter:blur(24px) saturate(210%) brightness(1.06) !important;backdrop-filter:blur(24px) saturate(210%) brightness(1.06) !important;border-color:rgba(255,255,255,.82) !important;box-shadow:0 12px 30px -12px rgba(0,0,0,.12),inset 0 1.5px 1px rgba(255,255,255,.96),inset 0 -1px 1.5px var(--lg-rim,rgba(0,0,0,.06)) !important;}" +
     "</style>" +
     "<script>(function(){var p=null,sx=0,sy=0,st=0,pid=null,didClick=false;" +
     "document.addEventListener('click',function(){didClick=true;},true);" +
@@ -4967,7 +4968,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "287";
+  var TAB_VER = "288";
   var _tabDocCache = {};
   var _tabDocProm = {};
 

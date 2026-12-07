@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="only dark">
-<script>(function(){try{var C={dark:"#000000",light:"#f5f5f7",burgundy:"#0e090c",navy:"#070c16",forest:"#070e0b",espresso:"#0e0b09"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}var isL=(t==="light"),cs=isL?"only light":"only dark";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",isL?"light":"dark");document.documentElement.style.colorScheme=cs;var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);var mc=document.querySelector('meta[name="color-scheme"]');if(mc)mc.setAttribute("content",cs);}catch(e){}})();</script>
+<script>(function(){try{var C={dark:"#000000",light:"#f5f5f7",burgundy:"#FDEFF3",navy:"#EAF4FF",forest:"#EBFBF3",espresso:"#FDF6EB"};var t=localStorage.getItem("fa-color-theme")||"";if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";if(!C[t]){t=(localStorage.getItem("mode")==="light")?"light":"dark";}var isL=(t!=="dark"),cs=isL?"only light":"only dark";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-mode",isL?"light":"dark");document.documentElement.style.colorScheme=cs;var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);var mc=document.querySelector('meta[name="color-scheme"]');if(mc)mc.setAttribute("content",cs);}catch(e){}})();</script>
 
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
@@ -35,9 +35,9 @@
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap"></noscript>
-<link rel="preload" as="style" href="/app.css?v=287">
-<link rel="preload" as="script" href="/app.js?v=287">
-<link rel="stylesheet" href="/app.css?v=287">
+<link rel="preload" as="style" href="/app.css?v=288">
+<link rel="preload" as="script" href="/app.js?v=288">
+<link rel="stylesheet" href="/app.css?v=288">
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
 <body>
@@ -658,4 +658,4 @@ function film(id) { return FILM_BY_ID[id]; }
 
 </script>
 
-<script src="/app.js?v=287"></script></div></body></html>
+<script src="/app.js?v=288"></script></div></body></html>

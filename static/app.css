@@ -2600,238 +2600,334 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   }
 
   /* ══════════════════════════════════════════════════════════════════════════
-     컬러 테마 전용 Apple Liquid Glass 디자인 시스템 (Pro Titanium-Glass 질감)
-     (다크 · 라이트 기본 모드는 100% 순정 유지, 리퀴드 4종에만 애플 광학 질감 적용)
+     컬러 테마 전용 Apple WWDC 2025 Liquid Glass 디자인 시스템 (v288)
+     - 다크 · 라이트 기본 모드는 100% 순정 유지
+     - 리퀴드 4종(레드 · 블루 · 에메랄드 · 앰버)만 밝고 투명한 애플 크리스탈 글래스 광학 시스템 적용:
+       1) 고명도 오로라 빛 배경(backdrop-filter가 생생한 색채를 굴절할 수 있는 밝은 광원)
+       2) 크리스탈 반투명 유리 채움 + 220% 고채도 프로스트 블러
+       3) 비대칭 스펙큘러 림(상단 96% 백색 광택 + 하단 테마 색수차 굴절 림)
+       4) 대각선 광택 시인(Sheen) 레이어 + 플로팅 캡슐 내비게이션
      ══════════════════════════════════════════════════════════════════════════ */
   html[data-theme="dark"], html:not([data-theme]){ --th-dot:#F5F5F7; }
   html[data-theme="light"]{ --th-dot:#141416; }
 
-  /* 1) 리퀴드 레드 — Apple Crimson Titanium Glass */
+  /* 1) 리퀴드 레드 — Apple Sunlit Rose Crystal Liquid Glass */
   html[data-theme="burgundy"]{
     --th-dot:#FF375F;
-    --page:#0E090C; --line:rgba(255,214,224,.14); --mut:#B8A1AA; --dim:#846E77;
-    --m-bg:#0E090C; --m-surf:rgba(34,22,28,.52); --m-line:rgba(255,214,224,.16);
-    --m-ink:#FBF6F8; --m-sub:#C3ADB5; --m-mut:#8D7780; --m-rose:#FF4F73;
+    --page:#FDEFF3; --card:rgba(255,255,255,.58); --ink:#1E1016; --mut:#6B4A57; --dim:#8F6D7B;
+    --line:rgba(255,255,255,.72);
+    --m-bg:#FDEFF3; --m-surf:rgba(255,255,255,.56); --m-line:rgba(255,255,255,.76);
+    --m-ink:#1D1016; --m-sub:#5C3E4B; --m-mut:#856372; --m-rose:#E82252;
     --lg-bg:
-      radial-gradient(980px 560px at 14% -12%, rgba(255,55,95,.24), transparent 60%),
-      radial-gradient(860px 520px at 88% 4%, rgba(255,138,165,.16), transparent 62%),
-      radial-gradient(960px 620px at 50% 106%, rgba(164,28,62,.22), transparent 66%),
-      linear-gradient(155deg, #0D080B 0%, #170E13 46%, #0D090C 100%);
-    --lg-glass:linear-gradient(180deg, rgba(255,230,238,.11) 0%, rgba(36,20,27,.54) 100%);
-    --lg-glass-hi:linear-gradient(180deg, rgba(255,235,242,.17) 0%, rgba(52,28,38,.64) 100%);
-    --lg-input:rgba(14,8,11,.56);
-    --lg-border:rgba(255,222,232,.18);
-    --lg-spec:rgba(255,242,246,.34);
-    --lg-rim:rgba(255,150,178,.10);
-    --lg-shadow:0 16px 40px -8px rgba(10,2,6,.54);
-    --lg-accent:#FF375F;
+      radial-gradient(920px 620px at 10% -8%, rgba(255,108,154,.44), transparent 60%),
+      radial-gradient(840px 580px at 90% 4%, rgba(255,186,214,.56), transparent 62%),
+      radial-gradient(960px 680px at 52% 104%, rgba(255,134,174,.38), transparent 66%),
+      radial-gradient(640px 480px at 32% 48%, rgba(255,255,255,.75), transparent 68%),
+      linear-gradient(150deg, #FFF5F8 0%, #FFE4ED 46%, #F9E6F4 100%);
+    --lg-glass:linear-gradient(155deg, rgba(255,255,255,.76) 0%, rgba(255,244,248,.42) 54%, rgba(255,255,255,.62) 100%);
+    --lg-glass-hi:linear-gradient(155deg, rgba(255,255,255,.90) 0%, rgba(255,242,247,.60) 54%, rgba(255,255,255,.78) 100%);
+    --lg-input:rgba(255,255,255,.64);
+    --lg-border:rgba(255,255,255,.82);
+    --lg-spec:rgba(255,255,255,.98);
+    --lg-rim:rgba(255,88,136,.28);
+    --lg-shadow:0 16px 38px -12px rgba(176,34,76,.18), 0 4px 14px -4px rgba(30,10,18,.07);
+    --lg-accent:#FF2D5F;
     --lg-accent-fg:#FFFFFF;
-    --lg-accent-glow:rgba(255,55,95,.36);
-    --lg-hover-border:rgba(255,168,188,.54);
-    --lg-hover-shadow:0 18px 36px -10px rgba(255,55,95,.34);
-    --lg-modal:rgba(20,12,16,.84);
-    --lg-hd:rgba(24,14,19,.74);
-    --lg-menu:rgba(28,16,22,.82);
+    --lg-accent-glow:rgba(255,45,95,.34);
+    --lg-hover-border:rgba(255,112,154,.72);
+    --lg-hover-shadow:0 18px 36px -10px rgba(232,34,82,.26);
+    --lg-modal:linear-gradient(160deg, rgba(255,252,254,.84) 0%, rgba(255,242,247,.76) 100%);
+    --lg-hd:linear-gradient(180deg, rgba(255,255,255,.76) 0%, rgba(255,244,248,.58) 100%);
+    --lg-menu:linear-gradient(160deg, rgba(255,255,255,.86) 0%, rgba(255,244,248,.74) 100%);
   }
 
-  /* 2) 리퀴드 블루 — Apple Pacific / Ultramarine Liquid Glass */
+  /* 2) 리퀴드 블루 — Apple macOS Tahoe / Pacific Glacier Liquid Glass */
   html[data-theme="navy"]{
     --th-dot:#0A84FF;
-    --page:#070C16; --line:rgba(200,226,255,.14); --mut:#9AB0CA; --dim:#69809D;
-    --m-bg:#070C16; --m-surf:rgba(18,28,48,.52); --m-line:rgba(200,226,255,.16);
-    --m-ink:#F4F8FF; --m-sub:#A7BCD6; --m-mut:#738AA8; --m-rose:#5AC8FA;
+    --page:#EAF4FF; --card:rgba(255,255,255,.58); --ink:#0E1828; --mut:#445B78; --dim:#69809D;
+    --line:rgba(255,255,255,.76);
+    --m-bg:#EAF4FF; --m-surf:rgba(255,255,255,.56); --m-line:rgba(255,255,255,.78);
+    --m-ink:#0E1828; --m-sub:#3B5474; --m-mut:#627B9B; --m-rose:#007AFF;
     --lg-bg:
-      radial-gradient(1020px 560px at 14% -12%, rgba(10,132,255,.28), transparent 60%),
-      radial-gradient(880px 520px at 88% 4%, rgba(100,210,255,.18), transparent 62%),
-      radial-gradient(960px 620px at 50% 106%, rgba(28,76,184,.24), transparent 66%),
-      linear-gradient(155deg, #060B14 0%, #0D172B 46%, #070C16 100%);
-    --lg-glass:linear-gradient(180deg, rgba(214,236,255,.11) 0%, rgba(16,28,50,.54) 100%);
-    --lg-glass-hi:linear-gradient(180deg, rgba(224,242,255,.17) 0%, rgba(24,42,74,.64) 100%);
-    --lg-input:rgba(6,11,22,.56);
-    --lg-border:rgba(206,232,255,.19);
-    --lg-spec:rgba(236,247,255,.36);
-    --lg-rim:rgba(100,210,255,.11);
-    --lg-shadow:0 16px 40px -8px rgba(2,6,18,.56);
-    --lg-accent:#0A84FF;
+      radial-gradient(980px 640px at 12% -10%, rgba(44,158,255,.44), transparent 60%),
+      radial-gradient(880px 580px at 90% 4%, rgba(114,224,255,.54), transparent 62%),
+      radial-gradient(960px 680px at 50% 106%, rgba(86,162,255,.38), transparent 66%),
+      radial-gradient(660px 480px at 34% 46%, rgba(255,255,255,.78), transparent 68%),
+      linear-gradient(150deg, #F4F9FF 0%, #DCEEFF 46%, #E6F6FF 100%);
+    --lg-glass:linear-gradient(155deg, rgba(255,255,255,.78) 0%, rgba(238,248,255,.42) 54%, rgba(255,255,255,.64) 100%);
+    --lg-glass-hi:linear-gradient(155deg, rgba(255,255,255,.92) 0%, rgba(236,247,255,.62) 54%, rgba(255,255,255,.80) 100%);
+    --lg-input:rgba(255,255,255,.66);
+    --lg-border:rgba(255,255,255,.84);
+    --lg-spec:rgba(255,255,255,.98);
+    --lg-rim:rgba(10,132,255,.26);
+    --lg-shadow:0 16px 38px -12px rgba(10,92,196,.18), 0 4px 14px -4px rgba(10,24,48,.07);
+    --lg-accent:#007AFF;
     --lg-accent-fg:#FFFFFF;
-    --lg-accent-glow:rgba(10,132,255,.38);
-    --lg-hover-border:rgba(130,212,255,.56);
-    --lg-hover-shadow:0 18px 36px -10px rgba(10,132,255,.36);
-    --lg-modal:rgba(10,17,32,.84);
-    --lg-hd:rgba(12,21,38,.74);
-    --lg-menu:rgba(15,26,48,.82);
+    --lg-accent-glow:rgba(0,122,255,.34);
+    --lg-hover-border:rgba(76,174,255,.72);
+    --lg-hover-shadow:0 18px 36px -10px rgba(0,122,255,.26);
+    --lg-modal:linear-gradient(160deg, rgba(250,253,255,.85) 0%, rgba(236,247,255,.76) 100%);
+    --lg-hd:linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(238,248,255,.58) 100%);
+    --lg-menu:linear-gradient(160deg, rgba(255,255,255,.88) 0%, rgba(238,248,255,.75) 100%);
   }
 
-  /* 3) 리퀴드 에메랄드 — Apple Alpine / Mint Liquid Glass */
+  /* 3) 리퀴드 에메랄드 — Apple Alpine Mint Crystal Liquid Glass */
   html[data-theme="forest"]{
-    --th-dot:#30D158;
-    --page:#070E0B; --line:rgba(202,245,224,.14); --mut:#98B5A7; --dim:#688577;
-    --m-bg:#070E0B; --m-surf:rgba(16,32,25,.52); --m-line:rgba(202,245,224,.16);
-    --m-ink:#F3FBF7; --m-sub:#A4C0B2; --m-mut:#728E80; --m-rose:#4CE09B;
+    --th-dot:#22C56E;
+    --page:#EBFBF3; --card:rgba(255,255,255,.58); --ink:#0E2018; --mut:#416354; --dim:#668879;
+    --line:rgba(255,255,255,.74);
+    --m-bg:#EBFBF3; --m-surf:rgba(255,255,255,.56); --m-line:rgba(255,255,255,.78);
+    --m-ink:#0E2018; --m-sub:#385B4C; --m-mut:#608273; --m-rose:#0DA665;
     --lg-bg:
-      radial-gradient(980px 560px at 14% -12%, rgba(48,209,88,.22), transparent 60%),
-      radial-gradient(860px 520px at 88% 4%, rgba(99,230,190,.16), transparent 62%),
-      radial-gradient(960px 620px at 50% 106%, rgba(18,118,78,.22), transparent 66%),
-      linear-gradient(155deg, #060D0A 0%, #0D1E17 46%, #070E0B 100%);
-    --lg-glass:linear-gradient(180deg, rgba(214,252,234,.10) 0%, rgba(16,33,26,.54) 100%);
-    --lg-glass-hi:linear-gradient(180deg, rgba(224,255,240,.16) 0%, rgba(24,48,38,.64) 100%);
-    --lg-input:rgba(6,14,10,.56);
-    --lg-border:rgba(206,246,226,.18);
-    --lg-spec:rgba(236,255,246,.34);
-    --lg-rim:rgba(99,230,190,.10);
-    --lg-shadow:0 16px 40px -8px rgba(2,12,8,.56);
-    --lg-accent:#30D158;
-    --lg-accent-fg:#041A0C;
-    --lg-accent-glow:rgba(48,209,88,.34);
-    --lg-hover-border:rgba(128,236,184,.54);
-    --lg-hover-shadow:0 18px 36px -10px rgba(48,209,88,.32);
-    --lg-modal:rgba(10,20,16,.84);
-    --lg-hd:rgba(12,24,19,.74);
-    --lg-menu:rgba(15,30,24,.82);
+      radial-gradient(960px 620px at 12% -8%, rgba(56,222,142,.42), transparent 60%),
+      radial-gradient(860px 580px at 88% 4%, rgba(124,242,212,.52), transparent 62%),
+      radial-gradient(960px 660px at 50% 106%, rgba(44,198,136,.36), transparent 66%),
+      radial-gradient(640px 480px at 34% 48%, rgba(255,255,255,.76), transparent 68%),
+      linear-gradient(150deg, #F3FDF8 0%, #D9F7EA 46%, #E5FAF5 100%);
+    --lg-glass:linear-gradient(155deg, rgba(255,255,255,.76) 0%, rgba(238,253,246,.42) 54%, rgba(255,255,255,.62) 100%);
+    --lg-glass-hi:linear-gradient(155deg, rgba(255,255,255,.90) 0%, rgba(236,252,245,.62) 54%, rgba(255,255,255,.78) 100%);
+    --lg-input:rgba(255,255,255,.66);
+    --lg-border:rgba(255,255,255,.82);
+    --lg-spec:rgba(255,255,255,.98);
+    --lg-rim:rgba(24,188,112,.26);
+    --lg-shadow:0 16px 38px -12px rgba(14,132,78,.18), 0 4px 14px -4px rgba(10,36,24,.07);
+    --lg-accent:#10B96B;
+    --lg-accent-fg:#FFFFFF;
+    --lg-accent-glow:rgba(16,185,107,.32);
+    --lg-hover-border:rgba(68,214,148,.70);
+    --lg-hover-shadow:0 18px 36px -10px rgba(16,185,107,.24);
+    --lg-modal:linear-gradient(160deg, rgba(250,255,252,.85) 0%, rgba(236,252,245,.76) 100%);
+    --lg-hd:linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(238,253,246,.58) 100%);
+    --lg-menu:linear-gradient(160deg, rgba(255,255,255,.88) 0%, rgba(238,253,246,.75) 100%);
   }
 
-  /* 4) 리퀴드 앰버 — Apple Desert Titanium / Honey Liquid Glass */
+  /* 4) 리퀴드 앰버 — Apple Sunlit Champagne / Honey Crystal Liquid Glass */
   html[data-theme="espresso"]{
-    --th-dot:#FF9F0A;
-    --page:#0E0B09; --line:rgba(248,224,198,.14); --mut:#B8AA9D; --dim:#85776B;
-    --m-bg:#0E0B09; --m-surf:rgba(32,25,19,.52); --m-line:rgba(248,224,198,.16);
-    --m-ink:#FBF8F4; --m-sub:#C4B6A8; --m-mut:#8F8174; --m-rose:#F2B866;
+    --th-dot:#FF9500;
+    --page:#FDF6EB; --card:rgba(255,255,255,.58); --ink:#22170D; --mut:#6A533E; --dim:#8F7762;
+    --line:rgba(255,255,255,.74);
+    --m-bg:#FDF6EB; --m-surf:rgba(255,255,255,.56); --m-line:rgba(255,255,255,.78);
+    --m-ink:#22170D; --m-sub:#5E4834; --m-mut:#866F5A; --m-rose:#D97706;
     --lg-bg:
-      radial-gradient(980px 560px at 14% -12%, rgba(255,159,10,.22), transparent 60%),
-      radial-gradient(860px 520px at 88% 4%, rgba(255,214,148,.15), transparent 62%),
-      radial-gradient(960px 620px at 50% 106%, rgba(154,94,38,.20), transparent 66%),
-      linear-gradient(155deg, #0D0A08 0%, #1B140F 46%, #0E0B09 100%);
-    --lg-glass:linear-gradient(180deg, rgba(255,238,218,.10) 0%, rgba(34,26,20,.54) 100%);
-    --lg-glass-hi:linear-gradient(180deg, rgba(255,242,226,.16) 0%, rgba(50,38,29,.64) 100%);
-    --lg-input:rgba(14,10,8,.56);
-    --lg-border:rgba(250,228,204,.18);
-    --lg-spec:rgba(255,246,236,.34);
-    --lg-rim:rgba(255,196,120,.10);
-    --lg-shadow:0 16px 40px -8px rgba(12,7,3,.56);
-    --lg-accent:#F2B866;
-    --lg-accent-fg:#181008;
-    --lg-accent-glow:rgba(242,184,102,.34);
-    --lg-hover-border:rgba(246,204,148,.54);
-    --lg-hover-shadow:0 18px 36px -10px rgba(255,159,10,.30);
-    --lg-modal:rgba(20,15,12,.84);
-    --lg-hd:rgba(24,18,14,.74);
-    --lg-menu:rgba(30,22,17,.82);
+      radial-gradient(960px 620px at 12% -8%, rgba(255,174,56,.44), transparent 60%),
+      radial-gradient(860px 580px at 88% 4%, rgba(255,222,148,.56), transparent 62%),
+      radial-gradient(960px 660px at 50% 106%, rgba(246,158,66,.36), transparent 66%),
+      radial-gradient(640px 480px at 34% 48%, rgba(255,255,255,.78), transparent 68%),
+      linear-gradient(150deg, #FFFBF4 0%, #FDECD2 46%, #FFF3DF 100%);
+    --lg-glass:linear-gradient(155deg, rgba(255,255,255,.78) 0%, rgba(255,248,238,.44) 54%, rgba(255,255,255,.64) 100%);
+    --lg-glass-hi:linear-gradient(155deg, rgba(255,255,255,.92) 0%, rgba(255,247,236,.64) 54%, rgba(255,255,255,.80) 100%);
+    --lg-input:rgba(255,255,255,.68);
+    --lg-border:rgba(255,255,255,.84);
+    --lg-spec:rgba(255,255,255,.98);
+    --lg-rim:rgba(236,144,24,.28);
+    --lg-shadow:0 16px 38px -12px rgba(168,98,16,.18), 0 4px 14px -4px rgba(36,22,8,.07);
+    --lg-accent:#E8820C;
+    --lg-accent-fg:#FFFFFF;
+    --lg-accent-glow:rgba(232,130,12,.32);
+    --lg-hover-border:rgba(246,174,66,.72);
+    --lg-hover-shadow:0 18px 36px -10px rgba(232,130,12,.25);
+    --lg-modal:linear-gradient(160deg, rgba(255,253,249,.86) 0%, rgba(255,247,235,.76) 100%);
+    --lg-hd:linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(255,248,238,.60) 100%);
+    --lg-menu:linear-gradient(160deg, rgba(255,255,255,.88) 0%, rgba(255,248,238,.76) 100%);
   }
 
   /* ── 리퀴드 컬러 4종 전용 Apple Liquid Glass 광학 표면 레이어 (다크·라이트는 100% 순정 유지) ── */
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) body{
     background:var(--lg-bg) !important;
     background-attachment:fixed;
+    color:var(--ink);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome{
     --h-ink:var(--m-ink); --h-sub:var(--m-sub); --h-mut:var(--m-mut);
-    --h-surf:rgba(255,255,255,.06); --h-line:var(--lg-border); --h-rose:var(--m-rose);
+    --h-surf:rgba(255,255,255,.52); --h-line:var(--lg-border); --h-rose:var(--m-rose);
     background:transparent !important;
   }
+  /* 플로팅 크리스탈 글래스 상단바 (macOS Tahoe / iOS 26 캡슐 독) */
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .topbar{
+    position:relative;isolation:isolate;
     background:var(--lg-glass);
-    -webkit-backdrop-filter:blur(32px) saturate(210%) brightness(1.06);
-    backdrop-filter:blur(32px) saturate(210%) brightness(1.06);
-    border:1px solid var(--lg-border);border-radius:22px;padding:12px 20px;margin-bottom:8px;
-    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec), inset 0 -1px 0 var(--lg-rim);
+    -webkit-backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
+    backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
+    border:1px solid var(--lg-border);border-radius:26px;padding:12px 20px;margin-bottom:10px;
+    box-shadow:
+      var(--lg-shadow),
+      inset 0 1.5px 1.5px var(--lg-spec),
+      inset 1px 0 1px rgba(255,255,255,.65),
+      inset 0 -1.5px 2px var(--lg-rim);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .topbar::before,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-welcome::before,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-box::before,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .theme-pop::before,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .acctmenu::before,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .onb-box::before{
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(132deg, rgba(255,255,255,.56) 0%, rgba(255,255,255,.16) 28%, rgba(255,255,255,0) 56%);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .pill{
+    color:var(--ink);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .pill:hover{
+    background:rgba(255,255,255,.68);
+    box-shadow:inset 0 1px 0 var(--lg-spec), 0 4px 12px rgba(0,0,0,.06);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .pill.ring{
+    border-color:rgba(255,255,255,.82);
+    background:rgba(255,255,255,.46);
+    box-shadow:inset 0 1px 0 var(--lg-spec), 0 4px 12px rgba(0,0,0,.06);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .pill.solid{
+    background:var(--lg-accent);color:var(--lg-accent-fg);
+    box-shadow:0 6px 18px var(--lg-accent-glow), inset 0 1px 1px rgba(255,255,255,.48);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .gbar{
     background:var(--lg-input) !important;
-    border-color:var(--lg-border) !important;
-    box-shadow:inset 0 1px 0 var(--lg-spec), inset 0 -1px 0 rgba(0,0,0,.25);
+    border:1px solid var(--lg-border) !important;
+    -webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);
+    box-shadow:inset 0 1.5px 1px var(--lg-spec), inset 0 -1px 1px var(--lg-rim), 0 4px 14px rgba(0,0,0,.05);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .sugg{
     background:var(--lg-menu);
-    -webkit-backdrop-filter:blur(32px) saturate(210%) brightness(1.05);
-    backdrop-filter:blur(32px) saturate(210%) brightness(1.05);
+    -webkit-backdrop-filter:blur(32px) saturate(220%) brightness(1.08);
+    backdrop-filter:blur(32px) saturate(220%) brightness(1.08);
     border-color:var(--lg-border);
-    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec);
+    box-shadow:var(--lg-shadow), inset 0 1.5px 1px var(--lg-spec), inset 0 -1px 1px var(--lg-rim);
   }
+  /* 모바일 리퀴드 글래스 상단바 · 하단 플로팅 독 */
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mtop{
     background:var(--lg-hd);
-    -webkit-backdrop-filter:blur(28px) saturate(210%) brightness(1.05);
-    backdrop-filter:blur(28px) saturate(210%) brightness(1.05);
+    -webkit-backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
+    backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
     border-bottom:1px solid var(--lg-border);
-    box-shadow:0 4px 22px rgba(0,0,0,.14), inset 0 -1px 0 var(--lg-rim);
+    box-shadow:0 6px 24px -6px rgba(0,0,0,.09), inset 0 -1px 0 var(--lg-rim);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .msub,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mmybar{
     background:var(--lg-glass);
-    -webkit-backdrop-filter:blur(26px) saturate(200%);backdrop-filter:blur(26px) saturate(200%);
+    -webkit-backdrop-filter:blur(24px) saturate(210%) brightness(1.06);
+    backdrop-filter:blur(24px) saturate(210%) brightness(1.06);
     border-bottom-color:var(--lg-border);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mnav{
     background:var(--lg-hd);
-    -webkit-backdrop-filter:blur(30px) saturate(210%);backdrop-filter:blur(30px) saturate(210%);
-    border-top-color:var(--lg-border);
-    box-shadow:0 -6px 24px rgba(0,0,0,.22), inset 0 1px 0 var(--lg-spec);
+    -webkit-backdrop-filter:blur(30px) saturate(225%) brightness(1.08);
+    backdrop-filter:blur(30px) saturate(225%) brightness(1.08);
+    border-top:1px solid var(--lg-border);
+    box-shadow:0 -8px 28px -8px rgba(0,0,0,.11), inset 0 1.5px 1px var(--lg-spec);
   }
+  /* 글래스 카드 · 기분 추천 바 · 웰컴 카드 · 큐레이션 액션 버튼 */
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-welcome,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-box,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpromo,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-bar-acts > button,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-badge,
-  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mw-btn{
+    position:relative;isolation:isolate;
     background:var(--lg-glass) !important;
-    -webkit-backdrop-filter:blur(28px) saturate(205%) brightness(1.04);
-    backdrop-filter:blur(28px) saturate(205%) brightness(1.04);
+    color:var(--m-ink) !important;
+    -webkit-backdrop-filter:blur(26px) saturate(220%) brightness(1.07);
+    backdrop-filter:blur(26px) saturate(220%) brightness(1.07);
     border:1px solid var(--lg-border) !important;
-    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec), inset 0 -1px 0 var(--lg-rim);
+    box-shadow:
+      var(--lg-shadow),
+      inset 0 1.5px 1.5px var(--lg-spec),
+      inset 1px 0 1px rgba(255,255,255,.60),
+      inset 0 -1.5px 2px var(--lg-rim);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mhome-bar-acts > button:hover,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpromo:hover,
-  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill:hover{
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill:hover,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mw-btn:hover{
     background:var(--lg-glass-hi) !important;
+    border-color:var(--lg-hover-border) !important;
+    box-shadow:var(--lg-hover-shadow), inset 0 1.5px 1.5px var(--lg-spec), inset 0 -1px 1.5px var(--lg-rim);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-in{
     background:var(--lg-input) !important;
-    border-color:var(--lg-border) !important;
-    box-shadow:inset 0 1px 2px rgba(0,0,0,.28);
+    color:var(--m-ink) !important;
+    border:1px solid var(--lg-border) !important;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.06), inset 0 -1px 0 var(--lg-spec);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-chip{
-    background:var(--lg-glass-hi) !important;
-    border-color:var(--lg-border) !important;
+    background:rgba(255,255,255,.58) !important;
+    border:1px solid var(--lg-border) !important;
     color:var(--m-ink) !important;
-    box-shadow:inset 0 1px 0 var(--lg-spec);
+    box-shadow:inset 0 1px 0 var(--lg-spec), 0 2px 8px rgba(0,0,0,.05);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mood-go,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mw-btn.pri,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .wx-city-pill[aria-pressed="true"]{
     background:var(--lg-accent) !important;
-    border-color:var(--lg-accent) !important;
+    border-color:rgba(255,255,255,.45) !important;
     color:var(--lg-accent-fg) !important;
-    box-shadow:0 6px 20px var(--lg-accent-glow), inset 0 1px 0 rgba(255,255,255,.46) !important;
+    box-shadow:0 8px 22px var(--lg-accent-glow), inset 0 1.5px 1px rgba(255,255,255,.55) !important;
   }
+  /* 포스터 카드 & 큐레이션 글래스 화살표 버튼 */
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mpost{
-    border-color:var(--lg-border);
-    box-shadow:0 12px 28px -10px rgba(0,0,0,.38);
+    border:1px solid rgba(255,255,255,.78);
+    box-shadow:0 12px 26px -10px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.06);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mcard:hover .mpost{
     border-color:var(--lg-hover-border);
     box-shadow:var(--lg-hover-shadow);
   }
-  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mover,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mrail-nav{
+    background:linear-gradient(155deg, rgba(255,255,255,.80), rgba(255,255,255,.52)) !important;
+    border:1px solid rgba(255,255,255,.90) !important;
+    color:var(--m-ink) !important;
+    -webkit-backdrop-filter:blur(24px) saturate(220%) brightness(1.08);
+    backdrop-filter:blur(24px) saturate(220%) brightness(1.08);
+    box-shadow:0 10px 26px -6px rgba(0,0,0,.18), inset 0 1.5px 1.5px #FFFFFF, inset 0 -1px 1.5px var(--lg-rim) !important;
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mrail-nav:hover{
+    background:linear-gradient(155deg, rgba(255,255,255,.96), rgba(255,255,255,.78)) !important;
+    border-color:#FFFFFF !important;
+  }
+  /* 모달 · 팝오버 · 상세창 크리스탈 리퀴드 글래스 */
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #mdetail .md-shell,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #msectview .ms-shell,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #cinemaModal .cm-shell,
-  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #searchview .ms-shell{
-    background:var(--lg-modal);
-    color:var(--m-ink);
-    -webkit-backdrop-filter:blur(34px) saturate(210%) brightness(1.05);
-    backdrop-filter:blur(34px) saturate(210%) brightness(1.05);
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #searchview .ms-shell,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #moodModal .ms-shell,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #talkModal .ms-shell,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) #socialModal .ms-shell,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .authgate,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .authbox,
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .nickbox{
+    background:var(--lg-modal) !important;
+    color:var(--m-ink) !important;
+    border:1px solid var(--lg-border) !important;
+    -webkit-backdrop-filter:blur(36px) saturate(220%) brightness(1.08);
+    backdrop-filter:blur(36px) saturate(220%) brightness(1.08);
+    box-shadow:var(--lg-shadow), inset 0 1.5px 1.5px var(--lg-spec), inset 0 -1px 1.5px var(--lg-rim);
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .md-card{
+    background:rgba(255,255,255,.52) !important;
+    border:1px solid rgba(255,255,255,.78) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.92), 0 6px 18px -8px rgba(0,0,0,.08);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mover-hd{
-    background:var(--lg-hd);
-    border-bottom-color:var(--lg-border);
-    -webkit-backdrop-filter:blur(28px) saturate(210%);backdrop-filter:blur(28px) saturate(210%);
+    background:var(--lg-hd) !important;
+    border-bottom-color:var(--lg-border) !important;
+    -webkit-backdrop-filter:blur(28px) saturate(220%);backdrop-filter:blur(28px) saturate(220%);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .acctmenu,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .theme-pop{
-    background:var(--lg-menu);
-    border-color:var(--lg-border);
-    -webkit-backdrop-filter:blur(32px) saturate(215%) brightness(1.06);
-    backdrop-filter:blur(32px) saturate(215%) brightness(1.06);
-    box-shadow:var(--lg-shadow), inset 0 1px 0 var(--lg-spec), inset 0 -1px 0 var(--lg-rim);
+    isolation:isolate;
+    background:var(--lg-menu) !important;
+    color:var(--m-ink) !important;
+    border:1px solid var(--lg-border) !important;
+    -webkit-backdrop-filter:blur(32px) saturate(225%) brightness(1.08);
+    backdrop-filter:blur(32px) saturate(225%) brightness(1.08);
+    box-shadow:
+      var(--lg-shadow),
+      inset 0 1.5px 1.5px var(--lg-spec),
+      inset 1px 0 1px rgba(255,255,255,.62),
+      inset 0 -1.5px 2px var(--lg-rim);
   }
   .th-sw{
-    box-shadow:inset 0 1px 1.5px rgba(255,255,255,.52), 0 4px 12px rgba(0,0,0,.22);
+    box-shadow:inset 0 1.5px 2px rgba(255,255,255,.78), 0 4px 12px rgba(0,0,0,.16);
   }
 
   /* ── 첫 방문자 전용 슬림 웰컴 카드 (기록 0편·미닫기 시에만 노출) ── */
@@ -2901,9 +2997,11 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     box-shadow:0 24px 60px rgba(0,0,0,.20);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .onb-box{
-    background:var(--lg-modal);color:var(--m-ink);border-color:var(--lg-border);
-    -webkit-backdrop-filter:blur(30px) saturate(195%);backdrop-filter:blur(30px) saturate(195%);
-    box-shadow:var(--lg-shadow),inset 0 1px 0 var(--lg-spec);
+    position:relative;isolation:isolate;
+    background:var(--lg-modal) !important;color:var(--m-ink) !important;border:1px solid var(--lg-border) !important;
+    -webkit-backdrop-filter:blur(34px) saturate(220%) brightness(1.08);
+    backdrop-filter:blur(34px) saturate(220%) brightness(1.08);
+    box-shadow:var(--lg-shadow),inset 0 1.5px 1.5px var(--lg-spec),inset 0 -1px 1.5px var(--lg-rim);
   }
   .onb-hd{
     display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
