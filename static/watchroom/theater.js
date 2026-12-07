@@ -10477,8 +10477,8 @@ export class Theater {
     hoodArcShape.lineTo(0.84, -0.22);
     hoodArcShape.lineTo(-0.84, -0.22);
     hoodArcShape.closePath();
-    const hoodGeo = new THREE.ExtrudeGeometry(hoodArcShape, { depth: 1.88, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 });
-    hoodGeo.translate(0, 0, -0.94);
+    const cadHoodGeo = new THREE.ExtrudeGeometry(hoodArcShape, { depth: 1.88, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 });
+    cadHoodGeo.translate(0, 0, -0.94);
     const trunkGeo = new THREE.ExtrudeGeometry(hoodArcShape, { depth: 1.38, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 });
     trunkGeo.translate(0, 0, -0.69);
 
@@ -10494,7 +10494,7 @@ export class Theater {
       // 1) 좌·우 곡면 1959 캐딜락 펜더 & 테일핀 + 중앙 아치형 보닛 & 트렁크 + 어두운 언더바디 팬
       const fenderL = new THREE.Mesh(sideFenderGeo, paintMat); fenderL.position.x = -0.84;
       const fenderR = new THREE.Mesh(sideFenderGeo, paintMat); fenderR.position.x =  0.84;
-      const hoodMesh  = new THREE.Mesh(hoodGeo,  paintMat); hoodMesh.position.set(0, 0.80, 1.66);
+      const hoodMesh  = new THREE.Mesh(cadHoodGeo, paintMat); hoodMesh.position.set(0, 0.80, 1.66);
       const trunkMesh = new THREE.Mesh(trunkGeo, paintMat); trunkMesh.position.set(0, 0.80, -1.94);
       const underPan  = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.22, 4.92), underbodyMat);
       underPan.position.set(0, 0.38, 0);
