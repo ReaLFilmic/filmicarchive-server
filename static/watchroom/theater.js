@@ -483,17 +483,20 @@ const SEAT_LAYOUTS = {
   hk94:     { label: "4-10-4 심야 홍콩 시네마",    blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
   imax:     { label: "0-18-0 IMAX 급경사 무통로", blocks: [18],          pitch: 1.44, aisle: 0.00, rowPitch: 1.92, tier: 0.78, curve: 0.000, z15: 25.4 },
   sphere:   { label: "6-6-6 원형 돔 급경사 아레나", blocks: [6, 6, 6],   pitch: 1.40, aisle: 2.35, rowPitch: 1.62, tier: 0.84, curve: 0.022, z15: 25.4, sphere: true },
-  wallgirl: { label: "9-0-9 부스 라운지 대통로", blocks: [9, 9],        pitch: 1.42, aisle: 3.00, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
-  y2k:      { label: "3-6-6-3 4블록 Y2K 스튜디오", blocks: [3, 6, 6, 3],  pitch: 1.38, aisle: 1.95, rowPitch: 2.12, tier: 0.70, curve: 0.011, z15: 23.8 },
-  y2k_future:{ label: "3-6-6-3 크롬 아트리움 스튜디오", blocks: [3, 6, 6, 3], pitch: 1.38, aisle: 1.95, rowPitch: 2.12, tier: 0.70, curve: 0.011, z15: 23.8 },
-  starwars:  { label: "4-10-4 제국 함교 전망석",     blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.18, tier: 0.72, curve: 0.000, z15: 23.2 },
+  frutiger:  { label: "프루티거 유리 아트리움 라운지 포드 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.90, aisle: 6.00, rowPitch: 5.80, tier: 0.0, curve: 0.000, z15: 20.4, flatPlaza: true, customSeats: true },
+  nostalgia: { label: "90s 놀이방 원색 스툴 · 큐브 오토만 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.85, aisle: 5.80, rowPitch: 5.60, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true },
+  dreamcore: { label: "드림코어 무한 초원 모노블록 의자 (24석)",   blocks: [4, 4], rows: 3, cols: 8, pitch: 1.95, aisle: 6.20, rowPitch: 6.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true },
+  wallgirl:  { label: "2000s 롯데리아 몰딩 체어 · 테이블 (24석)",   blocks: [4, 4], rows: 3, cols: 8, pitch: 1.85, aisle: 5.60, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true },
+  y2k:       { label: "Y2K 반투명 에어체어 · 빈백 라운지 (24석)",   blocks: [4, 4], rows: 3, cols: 8, pitch: 1.85, aisle: 5.60, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true },
+  y2k_future:{ label: "크롬 아트리움 스페이스 라운지 체어 (24석)",  blocks: [4, 4], rows: 3, cols: 8, pitch: 1.88, aisle: 5.80, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true },
+  starwars:  { label: "제국 함교 스톰트루퍼 커맨드 체어 (32석)",    blocks: [4, 4], rows: 4, cols: 8, pitch: 1.56, aisle: 5.40, rowPitch: 4.80, tier: 0.36, curve: 0.000, z15: 22.8, customSeats: true },
   dragoninn: { label: "4-10-4 복화대희원 대극장",    blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
   mallsoft:  { label: "1988 아트리움 플라자 벤치 (32석)", blocks: [4, 4], rows: 4, cols: 8, pitch: 1.50, aisle: 6.20, rowPitch: 4.80, tier: 0.0, curve: 0.000, z15: 20.5, flatPlaza: true, customSeats: true },
   twinpeaks: { label: "블랙 롯지 클럽 암체어 (24석)",   blocks: [4, 4], rows: 3, cols: 8, pitch: 2.00, aisle: 4.80, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.4, flatPlaza: true, customSeats: true },
   poolcore:  { label: "리미널 풀사이드 데크 라운저 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.85, aisle: 5.40, rowPitch: 5.20, tier: 0.0, curve: 0.000, z15: 20.4, flatPlaza: true, customSeats: true },
   kdept89:   { label: "1989 백화점 매장 휴게 벤치 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.80, aisle: 5.80, rowPitch: 5.00, tier: 0.0, curve: 0.000, z15: 20.8, flatPlaza: true, customSeats: true },
   kmart90:   { label: "1990s 대형마트 쉼터 벤치 (24석)",  blocks: [4, 4], rows: 3, cols: 8, pitch: 1.80, aisle: 5.80, rowPitch: 5.00, tier: 0.0, curve: 0.000, z15: 20.8, flatPlaza: true, customSeats: true },
-  again2016:{ label: "4-10-4 북카페 아크 라운지", blocks: [4, 10, 4],    pitch: 1.44, aisle: 2.50, rowPitch: 2.15, tier: 0.68, curve: 0.017, z15: 23.6 },
+  again2016:{ label: "2016 북카페 테라스 비스트로 체어 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.85, aisle: 5.80, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true },
   jackrabbit: { label: "잭 래빗 슬림스 클래식카 부스 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.45, aisle: 10.6, rowPitch: 8.6, tier: 0.0, curve: 0.000, z15: 20.0, flatPlaza: true, customSeats: true, jackrabbit: true },
   starklab: { label: "어벤져스 타워 랩 체어 (32석)", blocks: [4, 4], rows: 4, cols: 8, pitch: 1.48, aisle: 5.60, rowPitch: 3.10, tier: 0.0, curve: 0.000, z15: 22.8, flatPlaza: true, customSeats: true, starklab: true },
   hogwarts: { label: "호그와트 연회장 기숙사 벤치 (32석)", blocks: [4, 4], rows: 4, cols: 8, pitch: 0.95, aisle: 5.80, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true, hogwarts: true },
@@ -614,7 +617,7 @@ export function dreamcoreTerrainY(px, pz) {
     Math.sin((px - pz) * 0.019) * 3.4 +
     Math.cos(px * 0.065 + pz * 0.052) * 1.3 +
     Math.min(7.5, edgeDist * 0.055);
-  return -0.24 + smooth * swell;
+  return (LOUNGE_FLOOR_Y - 0.02) + smooth * swell;
 }
 
 /* 알리안츠 아레나 통합 지형/계단 높이 함수 (내부 경기장 z < 105 / 외부 야경 광장 z >= 105) */
@@ -1553,6 +1556,28 @@ function buildCinemaEnvMap(renderer, pal) {
   return rt;
 }
 
+const _envRtCache = new Map();
+function getCachedCinemaEnvMap(renderer, pal, key) {
+  const k = key || "classic";
+  if (_envRtCache.has(k)) {
+    const hit = _envRtCache.get(k);
+    _envRtCache.delete(k);
+    _envRtCache.set(k, hit);
+    return hit;
+  }
+  const rt = buildCinemaEnvMap(renderer, pal);
+  if (rt) {
+    _envRtCache.set(k, rt);
+    while (_envRtCache.size > 6) {
+      const oldestK = _envRtCache.keys().next().value;
+      const oldestRt = _envRtCache.get(oldestK);
+      _envRtCache.delete(oldestK);
+      try { if (oldestRt && oldestRt.dispose) oldestRt.dispose(); } catch (_) {}
+    }
+  }
+  return rt;
+}
+
 const _pbrLoader = new THREE.TextureLoader();
 const _pbrBaseCache = new Map(); // URL -> base THREE.Texture (이미지 디코딩·GPU 소스 1회만 공유)
 const _pbrTexCache = new Map();  // URL|rx|ry|color -> THREE.Texture (동일 repeat 인스턴스 재사용)
@@ -1878,7 +1903,7 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const wallAo       = isF ? reg(loadPbrTex(W + "fa_wall_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_plaster_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_ashlar_ao.webp", { repeat: [1, 1], color: false, aniso })) : isY ? reg(loadPbrTex(W + "y2k_room_wall_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isW || isYF || isSW || isDI) ? null : reg(loadPbrTex(C + "plaster_wall_ao.webp", { repeat: [1, 1], color: false, aniso })));
 
   // 커스텀 좌석 전용관(몰소프트·트윈픽스·풀코어·백화점·마트)은 숨겨지는 기본 벨벳 좌석 텍스처 4장 스킵!
-  const skipStdSeats = isMS || isTP || isPC || isKD || isKM;
+  const skipStdSeats = isMS || isTP || isPC || isKD || isKM || isSW || isD || isF || isN || isY || isYF || isA || isW;
   const seatMap      = skipStdSeats ? null : reg(loadPbrTex(sBase + sPre + "_albedo.webp",    { repeat: sRep, color: true,  aniso }));
   const seatNormal   = skipStdSeats ? null : reg(loadPbrTex(sBase + sNrmPre + "_normal.webp", { repeat: sRep, color: false, aniso }));
   const seatRough    = skipStdSeats ? null : reg(loadPbrTex(sBase + sNrmPre + "_rough.webp",  { repeat: sRep, color: false, aniso }));
@@ -2426,7 +2451,7 @@ export class Theater {
     this.themeKey = THEMES[reqTh] ? reqTh : "classic";
     this.pal = THEMES[this.themeKey];
     applySeatLayout(this.themeKey);
-    this.screen = { ...(this.pal.allianz ? SCREEN_ALLIANZ : this.pal.hogwarts ? SCREEN_HOGWARTS : this.pal.starklab ? SCREEN_STARKLAB : this.pal.jackrabbit ? SCREEN_JACKRABBIT : this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90) ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks) ? SCREEN_PLAZA : SCREEN_169) };
+    this.screen = { ...(this.pal.allianz ? SCREEN_ALLIANZ : this.pal.hogwarts ? SCREEN_HOGWARTS : this.pal.starklab ? SCREEN_STARKLAB : this.pal.jackrabbit ? SCREEN_JACKRABBIT : this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90 || this.pal.nostalgia || this.pal.y2k || this.pal.wallgirl) ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks || this.pal.starwars || this.pal.dreamcore || this.pal.frutiger || this.pal.y2kFuture || this.pal.again2016) ? SCREEN_PLAZA : SCREEN_169) };
 
     this.avatars = new Map();
     this.occupied = new Map();
@@ -2464,7 +2489,7 @@ export class Theater {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.06;
     r.shadowMap.enabled = !mobile;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false; // 정적 극장 그림자 1회 베이크(매 프레임 섀도우 패스 0ms!)
     r.shadowMap.needsUpdate = true;
     this.renderer = r;
@@ -2488,7 +2513,7 @@ export class Theater {
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
 
-    this.envRT = buildCinemaEnvMap(r, this.pal);
+    this.envRT = getCachedCinemaEnvMap(r, this.pal, this.themeKey);
     this.loungeEnvRT = null; // 라운지 진입 시 지연 생성 (초기 입장 GPU 셰이더 컴파일 1회 절약!)
     if (this.envRT) this.scene.environment = (this.gfx && this.gfx.ibl === "off") ? null : this.envRT.texture;
     this.glowSpriteTex = makeGlowSpriteTex();
@@ -2525,7 +2550,11 @@ export class Theater {
     this._forceDimSync = true;
     this._applyDim(0.016);
     this._bindInput();
-    this.setQuality(mobile ? "low" : "high");
+    if (o.initialGfx && typeof o.initialGfx === "object") {
+      this.setGraphicsOptions(o.initialGfx, o.initialPreset || null);
+    } else {
+      this.setQuality(o.initialPreset || (mobile ? "low" : "high"));
+    }
     this.resize();
     this._onResize = () => this.resize();
     window.addEventListener("resize", this._onResize);
@@ -2632,21 +2661,13 @@ export class Theater {
     this.ceilBounce = null;
     scene.add(this.glow, this.glowL, this.glowR);
 
-    // 벽등 포인트 라이트 (좌우 벽면 + 통로 좌석까지 부드럽게 비추도록 도달 거리 확장)
+    // PC/모바일 셰이더 컴파일 프리징 차단: 중복 벽등 점광원 4기 제거 (벽면 워시 + 하우스 라이트 2기가 커버)
     this.sconceLights = [];
-    for (const sx of [-1, 1]) {
-      for (const z of [-7, 13]) {
-        const pl = new THREE.PointLight(pal.light, lp.sconceOn * 1.18, 38, 1.42);
-        pl.position.set(sx * (ROOM.xMax - 1.35), groundY(z) + 5.0, z);
-        scene.add(pl);
-        this.sconceLights.push(pl);
-      }
-    }
 
-    // 객석 중앙 상단 하우스 라이트 3기 (앞열·중앙열·뒷열 좌석과 통로가 선명히 보이도록 천장 다운워시 보강)
+    // 객석 중앙 상단 하우스 라이트 2기 (광원 수 50% 절감 + 도달 거리 확대)
     this.houseLights = [];
-    for (const hz of [-4.0, 7.5, 19.0]) {
-      const hl = new THREE.PointLight(lp.keyColor, (lp.houseOn != null ? lp.houseOn : 82), 46, 1.24);
+    for (const hz of [-1.5, 14.5]) {
+      const hl = new THREE.PointLight(lp.keyColor, (lp.houseOn != null ? lp.houseOn : 82) * 1.18, 56, 1.24);
       hl.position.set(0, ROOM.h - 2.4, hz);
       scene.add(hl);
       this.houseLights.push(hl);
@@ -2663,12 +2684,11 @@ export class Theater {
       roughnessMap: tex.carpetRough, aoMap: tex.carpetAo, aoMapIntensity: 0.72,
       roughness: 0.94, metalness: 0.01, envMapIntensity: 0.24,
     });
-    this.matWall = new THREE.MeshPhysicalMaterial({
+    this.matWall = new THREE.MeshStandardMaterial({
       color: isCh ? 0xffffff : pal.wall,
       map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(1.38, 1.38),
       roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.90,
       roughness: 0.88, metalness: 0.02, envMapIntensity: 0.36,
-      sheen: 0.42, sheenRoughness: 0.72, sheenColor: new THREE.Color(pal.wall).lerp(new THREE.Color(0xffffff), 0.28),
     });
     this.matCeil = new THREE.MeshStandardMaterial({
       color: isCh ? 0xffffff : 0x7a7e88,
@@ -2868,12 +2888,11 @@ export class Theater {
       [-6.5, 16.4, 5.4],  [1.2, 15.8, 6.0],  [8.4, 17.2, 5.0],  [-15.2, 15.2, 4.4],
     ];
     const stripGeo = new THREE.BoxGeometry(0.14, 0.24, 1.0);
-    this.wallPanelMat = new THREE.MeshPhysicalMaterial({
+    this.wallPanelMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex.wallMap, normalMap: tex.wallNormal, normalScale: new THREE.Vector2(1.20, 1.20),
       roughnessMap: tex.wallRough, aoMap: tex.wallAo, aoMapIntensity: 0.82,
       roughness: 0.86, metalness: 0.03, envMapIntensity: 0.34,
-      sheen: 0.35, sheenRoughness: 0.75, sheenColor: new THREE.Color(0x9ca3af),
     });
     this.wallPanels = new THREE.InstancedMesh(stripGeo, this.wallPanelMat, 2 * this._stripSpecs.length);
     this.boxShellGroup.add(this.wallPanels);
@@ -3822,6 +3841,15 @@ export class Theater {
       { l: jazzBarLight, base: 52 },
       { l: bistroLight, base: 44 },
     ];
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (let i = 0; i < ms.length; i++) {
+        if (ms[i] && ms[i].isMeshPhysicalMaterial) {
+          ms[i].clearcoat = 0; ms[i].sheen = 0; ms[i].transmission = 0;
+        }
+      }
+    });
     batchStaticGroup(scene, [this.lpDiscGroup, this.lpArmPivot, ...this.lpMeshes, ...this.posterMeshes]);
   }
 
@@ -3846,8 +3874,8 @@ export class Theater {
     const isImax = !!this.pal.imax;
     const isChanel = !!this.pal.chanel;
     const isSphere = !!this.pal.sphere;
-    const isPoolScr  = !!(this.pal && (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90));
-    const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks));
+    const isPoolScr  = !!(this.pal && (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90 || this.pal.nostalgia || this.pal.y2k || this.pal.wallgirl));
+    const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks || this.pal.starwars || this.pal.dreamcore || this.pal.frutiger || this.pal.y2kFuture || this.pal.again2016));
     const isAllianz = !!(this.pal && this.pal.allianz);
     const isHogwarts = !!(this.pal && this.pal.hogwarts);
     const isStarkLab = !!(this.pal && this.pal.starklab);
@@ -3964,7 +3992,7 @@ export class Theater {
     if (this.hogwartsGroup) this.hogwartsGroup.visible = !darkHide && isHogwarts;
     if (this.starklabGroup) this.starklabGroup.visible = !darkHide && isStarkLab;
     if (this.jackrabbitGroup) this.jackrabbitGroup.visible = !darkHide && isJackRabbit;
-    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit;
+    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore;
     if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !darkHide && !isAllianz;
     this._syncVipSeatVisibility();
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isSphere && !isWonder;
@@ -4784,7 +4812,7 @@ export class Theater {
     });
     const lagoon = new THREE.Mesh(new THREE.CircleGeometry(162, 64), lagoonMat);
     lagoon.rotation.x = -Math.PI / 2;
-    lagoon.position.set(0, -1.25, 2.0);
+    lagoon.position.set(0, LOUNGE_FLOOR_Y - 1.15, 2.0);
     g.add(lagoon);
 
     // 3. 라군 너머 자연스러운 3D 식물원 호숫가 구릉 (형광 라임 카펫·원통 타워 전면 삭제!)
@@ -4818,7 +4846,7 @@ export class Theater {
     }
     hillGeo.computeVertexNormals();
     const hillMesh = new THREE.Mesh(hillGeo, hillMat);
-    hillMesh.position.set(0, 0, 2.0);
+    hillMesh.position.set(0, LOUNGE_FLOOR_Y - 0.15, 2.0);
     g.add(hillMesh);
 
     // 4. 실사 건축 재질 (형광 초록 반사 0% — 브러시드 아노다이징 실버 알루미늄 · 다크 티타늄 클램프 · 로우아이언 아쿠아 유리)
@@ -4896,7 +4924,7 @@ export class Theater {
         glassRibbonGeo.rotateY(Math.PI / 2);
         const canopy = new THREE.Mesh(glassRibbonGeo, aeroGlassRoofMat);
         canopy.scale.set(1.0, 0.72, 1.0);
-        canopy.position.set(0, 12.6, midArchZ);
+        canopy.position.set(0, LOUNGE_FLOOR_Y + 13.4, midArchZ);
         g.add(canopy);
       }
     });
@@ -4951,7 +4979,7 @@ export class Theater {
 
     // 7. 전면 워터 데크 + 다크 티타늄/알루미늄 플로팅 스크린 모뉴먼트 & 아쿠아 글래스 윙
     const frontDeck = new THREE.Mesh(new THREE.BoxGeometry(wallW + 4.4, 0.45, 9.2), whiteArchStoneMat);
-    frontDeck.position.set(0, -0.18, ROOM.zMin - 2.0);
+    frontDeck.position.set(0, LOUNGE_FLOOR_Y - 0.18, ROOM.zMin - 2.0);
     frontDeck.receiveShadow = true;
     g.add(frontDeck);
 
@@ -4994,7 +5022,7 @@ export class Theater {
       const topRim = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.05, 5.14), archAluminumMat);
       topRim.position.set(0, 2.04, 0);
       tank.add(base, waterBox, glassShell, topRim);
-      tank.position.set(sx * (ROOM.xMax - 1.1), 0.0, -15.6);
+      tank.position.set(sx * (ROOM.xMax - 1.1), LOUNGE_FLOOR_Y, -15.6);
       g.add(tank);
     }
 
@@ -5062,6 +5090,31 @@ export class Theater {
       this.frutigerBubbles.push({ mesh: m, baseY: by, amp: 0.26, speed: 0.45 + (i % 4) * 0.10, phase: i * 1.1 });
     });
 
+    // 8. ★ 프루티거 에어로 전용: 유광 화이트 쉘 라운지 포드 & 아쿠아 아크릴 체어 24석 ★
+    const faWhiteMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7fbff, roughness: 0.10, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.45,
+    });
+    const faAquaMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38d2e8, roughness: 0.14, metalness: 0.06, clearcoat: 0.9, transparent: true, opacity: 0.72, envMapIntensity: 1.35,
+    });
+    const faChromeMat = new THREE.MeshStandardMaterial({ color: 0xe6eef6, roughness: 0.12, metalness: 0.94, envMapIntensity: 1.4 });
+    const faCnt = 24;
+    const faDum = new THREE.Object3D();
+    const faBase = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.10, 0.34, 0.38, 16), faChromeMat, faCnt);
+    const faCup  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46, 0.34, 0.24, 18), faWhiteMat, faCnt);
+    const faBack = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.44, 0.44, 0.64, 18, 1, false, -Math.PI * 0.42, Math.PI * 0.84), faWhiteMat, faCnt);
+    const faCush = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.10, 16), faAquaMat, faCnt);
+    for (let i = 0; i < faCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "frutiger");
+      faDum.rotation.set(0, 0, 0); faDum.scale.set(1, 1, 1);
+      faDum.position.set(sp.x, sp.y + 0.19, sp.z); faDum.updateMatrix(); faBase.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.42, sp.z); faDum.updateMatrix(); faCup.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.54, sp.z); faDum.updateMatrix(); faCush.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.82, sp.z + 0.06); faDum.rotation.set(0, Math.PI, 0); faDum.updateMatrix(); faBack.setMatrixAt(i, faDum.matrix);
+    }
+    [faBase, faCup, faBack, faCush].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(faBase, faCup, faBack, faCush);
+
     g.visible = !!(this.pal && this.pal.frutiger);
     batchStaticGroup(g, this.frutigerBubbles.map((b) => b.mesh));
     this.scene.add(g);
@@ -5090,9 +5143,9 @@ export class Theater {
     });
 
     const ceilTiers = [
-      { z0: -25.0, z1: -5.5, y: 20.05 },
-      { z0:  -5.5, z1: 10.5, y: 17.60 },
-      { z0:  10.5, z1: 28.8, y: 14.95 },
+      { z0: -25.0, z1: -5.5, y: 23.80 },
+      { z0:  -5.5, z1: 10.5, y: 22.60 },
+      { z0:  10.5, z1: 28.8, y: 21.40 },
     ];
     ceilTiers.forEach((ct, ci) => {
       const len = ct.z1 - ct.z0;
@@ -5118,7 +5171,7 @@ export class Theater {
     });
     for (const sx of [-1, 1]) {
       const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(52.0, 15.0), mallWallMat);
-      wMesh.position.set(sx * (ROOM.xMax - 0.12), 10.0, midZ);
+      wMesh.position.set(sx * (ROOM.xMax - 0.12), 17.2, midZ);
       wMesh.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
       wMesh.receiveShadow = true;
       g.add(wMesh);
@@ -5424,6 +5477,30 @@ export class Theater {
       this.wonderLights.push({ l: sp, base: inten, kind: "nostalgia" });
     });
 
+    // 9. ★ 노스탤지어코어 전용: 90s 놀이방 원색 큐브 오토만 24석 ★
+    const ncSeatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46, metalness: 0.04, envMapIntensity: 0.38 });
+    const ncLegMat  = new THREE.MeshStandardMaterial({ color: 0x30302e, roughness: 0.52, metalness: 0.65 });
+    const ncCols = [0x9e3632, 0xb88b2e, 0x2c5c8a, 0x2f7048];
+    const ncCnt = 24;
+    const ncDum = new THREE.Object3D();
+    const ncCol = new THREE.Color();
+    const ncCube = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.44, 0.68), ncSeatMat, ncCnt);
+    const ncTrim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.70, 0.05, 0.70), ncLegMat, ncCnt);
+    for (let i = 0; i < ncCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "nostalgia");
+      const jY = (((i * 19) % 7) - 3) * 0.04;
+      ncDum.position.set(sp.x, sp.y + 0.25, sp.z); ncDum.rotation.set(0, jY, 0); ncDum.scale.set(1, 1, 1); ncDum.updateMatrix();
+      ncCube.setMatrixAt(i, ncDum.matrix);
+      ncCol.setHex(ncCols[i % ncCols.length]);
+      ncCube.setColorAt(i, ncCol);
+      ncDum.position.set(sp.x, sp.y + 0.025, sp.z); ncDum.updateMatrix();
+      ncTrim.setMatrixAt(i, ncDum.matrix);
+    }
+    ncCube.instanceMatrix.needsUpdate = true;
+    if (ncCube.instanceColor) ncCube.instanceColor.needsUpdate = true;
+    ncTrim.instanceMatrix.needsUpdate = true;
+    g.add(ncCube, ncTrim);
+
     g.visible = !!(this.pal && this.pal.nostalgia);
     batchStaticGroup(g);
     this.scene.add(g);
@@ -5475,7 +5552,7 @@ export class Theater {
         Math.sin((px - pz) * 0.019) * 3.4 +
         Math.cos(px * 0.065 + pz * 0.052) * 1.3 +
         Math.min(7.5, edgeDist * 0.055);
-      return -0.24 + smooth * swell;
+      return (LOUNGE_FLOOR_Y - 0.02) + smooth * swell;
     };
     for (let i = 0; i < tPos.count; i++) {
       const px = tPos.getX(i);
@@ -5654,6 +5731,39 @@ export class Theater {
     lampLight.position.set(poleX, poleY + 7.4, poleZ);
     this.wonderLights.push({ l: lampLight, base: 24, kind: "dreamcore" });
     g.add(pole, lampGlobe, lampLight);
+
+    // 7. ★ 드림코어 초원 전용: 하얀 플라스틱 모노블록 야외 의자 24석 ★
+    const monoWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f2f7, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.48,
+    });
+    const dcCnt = 24;
+    const dcDum = new THREE.Object3D();
+    const dcSeat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.06, 0.54), monoWhiteMat, dcCnt);
+    const dcBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.54, 0.56, 0.05), monoWhiteMat, dcCnt);
+    const dcLeg  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.018, 0.48, 8), monoWhiteMat, dcCnt * 4);
+    const dcArm  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.04, 0.50), monoWhiteMat, dcCnt * 2);
+    let dLeg = 0, dArm = 0;
+    for (let i = 0; i < dcCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "dreamcore");
+      const jYaw = (((i * 37) % 11) - 5) * 0.045;
+      const cos = Math.cos(jYaw), sin = Math.sin(jYaw);
+      dcDum.position.set(sp.x, sp.y + 0.46, sp.z); dcDum.rotation.set(0, jYaw, 0); dcDum.scale.set(1, 1, 1); dcDum.updateMatrix();
+      dcSeat.setMatrixAt(i, dcDum.matrix);
+      dcDum.position.set(sp.x + sin * 0.25, sp.y + 0.74, sp.z + cos * 0.25); dcDum.rotation.set(-0.14, jYaw, 0); dcDum.updateMatrix();
+      dcBack.setMatrixAt(i, dcDum.matrix);
+      for (const [lx, lz] of [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]]) {
+        dcDum.position.set(sp.x + lx * cos + lz * sin, sp.y + 0.23, sp.z - lx * sin + lz * cos);
+        dcDum.rotation.set(0, jYaw, 0); dcDum.updateMatrix();
+        dcLeg.setMatrixAt(dLeg++, dcDum.matrix);
+      }
+      for (const ax of [-0.27, 0.27]) {
+        dcDum.position.set(sp.x + ax * cos, sp.y + 0.64, sp.z - ax * sin);
+        dcDum.rotation.set(0, jYaw, 0); dcDum.updateMatrix();
+        dcArm.setMatrixAt(dArm++, dcDum.matrix);
+      }
+    }
+    [dcSeat, dcBack, dcLeg, dcArm].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(dcSeat, dcBack, dcLeg, dcArm);
 
     this.dreamcoreIrTex = null;
     g.visible = !!(this.pal && this.pal.dreamcore);
@@ -6079,6 +6189,30 @@ export class Theater {
       { l: ylNeon,  base: 24, kind: "y2k" },
     );
 
+    // ★ Y2K 틴 룸 전용: 반투명 핑크·스카이 에어체어 & 빈백 푸프 24석 ★
+    const y2kCnt = 24;
+    const y2kDum = new THREE.Object3D();
+    const y2kAirMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, roughness: 0.16, metalness: 0.04, clearcoat: 0.85, transparent: true, opacity: 0.78, envMapIntensity: 1.0,
+    });
+    const y2kBase = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46, 0.50, 0.36, 16), y2kAirMat, y2kCnt);
+    const y2kBack = new THREE.InstancedMesh(new THREE.TorusGeometry(0.42, 0.14, 10, 18, Math.PI), y2kAirMat, y2kCnt);
+    const y2kCush = new THREE.InstancedMesh(new THREE.SphereGeometry(0.38, 14, 10), pearlCreamMat, y2kCnt);
+    const y2kPal  = [0xf88cc4, 0x98d6fc, 0xe8b0ff, 0xffb8d8];
+    const y2kC    = new THREE.Color();
+    for (let i = 0; i < y2kCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "y2k");
+      y2kC.setHex(y2kPal[i % y2kPal.length]);
+      y2kDum.position.set(sp.x, sp.y + 0.18, sp.z); y2kDum.rotation.set(0, 0, 0); y2kDum.scale.set(1, 1, 1); y2kDum.updateMatrix();
+      y2kBase.setMatrixAt(i, y2kDum.matrix); y2kBase.setColorAt(i, y2kC);
+      y2kDum.position.set(sp.x, sp.y + 0.36, sp.z); y2kDum.scale.set(1.0, 0.35, 1.0); y2kDum.updateMatrix();
+      y2kCush.setMatrixAt(i, y2kDum.matrix);
+      y2kDum.position.set(sp.x, sp.y + 0.52, sp.z + 0.24); y2kDum.rotation.set(-0.22, 0, 0); y2kDum.scale.set(1, 1.15, 1); y2kDum.updateMatrix();
+      y2kBack.setMatrixAt(i, y2kDum.matrix); y2kBack.setColorAt(i, y2kC);
+    }
+    [y2kBase, y2kBack, y2kCush].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    g.add(y2kBase, y2kBack, y2kCush);
+
     g.visible = !!(this.pal && this.pal.y2k);
     batchStaticGroup(g, [...this.y2kDiscs.map((d) => d.grp), this.y2kMirrorball, ...this.posterMeshes]);
     this.scene.add(g);
@@ -6443,6 +6577,39 @@ export class Theater {
     this.again2016Candles = [];
     this.again2016Petals = null;
 
+    // ★ AGAIN 2016 북카페 거리 테라스 전용: 오크·크림 비스트로 체어 24석 & 원형 테이블 6기 ★
+    const a16OakMat   = new THREE.MeshStandardMaterial({ color: 0x8f6b48, roughness: 0.62, metalness: 0.04, envMapIntensity: 0.38 });
+    const a16CreamMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.30 });
+    const a16IronMat  = new THREE.MeshStandardMaterial({ color: 0x363430, roughness: 0.52, metalness: 0.62 });
+    const a16Cnt = 24;
+    const a16Dum = new THREE.Object3D();
+    const a16Seat = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.25, 0.06, 14), a16OakMat, a16Cnt);
+    const a16Back = new THREE.InstancedMesh(new THREE.BoxGeometry(0.48, 0.38, 0.05), a16OakMat, a16Cnt);
+    const a16Legs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.018, 0.46, 8), a16IronMat, a16Cnt * 4);
+    let a16L = 0;
+    for (let i = 0; i < a16Cnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "again2016");
+      a16Dum.position.set(sp.x, sp.y + 0.46, sp.z); a16Dum.rotation.set(0, 0, 0); a16Dum.scale.set(1, 1, 1); a16Dum.updateMatrix();
+      a16Seat.setMatrixAt(i, a16Dum.matrix);
+      a16Dum.position.set(sp.x, sp.y + 0.74, sp.z + 0.22); a16Dum.rotation.set(-0.12, 0, 0); a16Dum.updateMatrix();
+      a16Back.setMatrixAt(i, a16Dum.matrix);
+      for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
+        a16Dum.position.set(sp.x + lx, sp.y + 0.23, sp.z + lz); a16Dum.rotation.set(0, 0, 0); a16Dum.updateMatrix();
+        a16Legs.setMatrixAt(a16L++, a16Dum.matrix);
+      }
+    }
+    [a16Seat, a16Back, a16Legs].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(a16Seat, a16Back, a16Legs);
+    for (const tz of [9.8, 15.2, 20.6]) {
+      for (const tx of [-5.8, 5.8]) {
+        const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.26, 0.74, 12), a16IronMat);
+        tp.position.set(tx, LOUNGE_FLOOR_Y + 0.37, tz - 1.15);
+        const tt = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.045, 18), a16CreamMat);
+        tt.position.set(tx, LOUNGE_FLOOR_Y + 0.75, tz - 1.15);
+        g.add(tp, tt);
+      }
+    }
+
     // (실내 점광원 0개! 야외 흐린 봄 오후 확산광 dirLight + hemi + 360° 백화 HDRI + 우윳빛 안개로만 렌더링)
     g.visible = !!(this.pal && this.pal.again2016);
     batchStaticGroup(g);
@@ -6640,6 +6807,37 @@ export class Theater {
       { l: lHalR1, base: 44, kind: "wallgirl" },
       { l: lHalR2, base: 44, kind: "wallgirl" },
     );
+
+    // ★ 2000s 롯데리아 벽지 언니 코어 전용: 아이보리·라임·핫핑크 몰딩 체어 24석 & 테이블 6기 ★
+    const wgChairMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.26, metalness: 0.06, envMapIntensity: 0.85 });
+    const wgPal = [0xf6f3ea, 0xb4ca54, 0xd83a88, 0xf6f3ea];
+    const wgCnt = 24;
+    const wgDum = new THREE.Object3D();
+    const wgC   = new THREE.Color();
+    const wgPed  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.24, 0.44, 12), stainlessMat, wgCnt);
+    const wgSeat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.50, 0.07, 0.46), wgChairMat, wgCnt);
+    const wgBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.48, 0.42, 0.06), wgChairMat, wgCnt);
+    for (let i = 0; i < wgCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "wallgirl");
+      wgC.setHex(wgPal[i % wgPal.length]);
+      wgDum.position.set(sp.x, sp.y + 0.22, sp.z); wgDum.rotation.set(0, 0, 0); wgDum.scale.set(1, 1, 1); wgDum.updateMatrix();
+      wgPed.setMatrixAt(i, wgDum.matrix);
+      wgDum.position.set(sp.x, sp.y + 0.46, sp.z); wgDum.updateMatrix();
+      wgSeat.setMatrixAt(i, wgDum.matrix); wgSeat.setColorAt(i, wgC);
+      wgDum.position.set(sp.x, sp.y + 0.68, sp.z + 0.21); wgDum.rotation.set(-0.14, 0, 0); wgDum.updateMatrix();
+      wgBack.setMatrixAt(i, wgDum.matrix); wgBack.setColorAt(i, wgC);
+    }
+    [wgPed, wgSeat, wgBack].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    g.add(wgPed, wgSeat, wgBack);
+    for (const tz of [9.8, 15.2, 20.6]) {
+      for (const tx of [-5.6, 5.6]) {
+        const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.28, 0.74, 12), stainlessMat);
+        tp.position.set(tx, LOUNGE_FLOOR_Y + 0.37, tz - 1.10);
+        const tt = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.055, 0.72), espressoMat);
+        tt.position.set(tx, LOUNGE_FLOOR_Y + 0.75, tz - 1.10);
+        g.add(tp, tt);
+      }
+    }
 
     g.visible = !!(this.pal && this.pal.wallgirl);
     batchStaticGroup(g);
@@ -7264,6 +7462,30 @@ export class Theater {
       { l: yfL3, base: 42, kind: "y2kFuture" },
     );
 
+    // ★ Y2K 퓨처리즘 전용: 스페이스에이지 유광 화이트 & 본다이 블루 아크릴 쉘 튤립 체어 24석 ★
+    const yfShellMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f9ff, roughness: 0.09, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55,
+    });
+    const yfCnt = 24;
+    const yfDum = new THREE.Object3D();
+    const yfPed  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.34, 0.42, 16), chromeMat, yfCnt);
+    const yfSeat = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.44, 0.28, 0.22, 16), yfShellMat, yfCnt);
+    const yfBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.62, 0.09), yfShellMat, yfCnt);
+    const yfCush = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 16), bondiAcrylicMat, yfCnt);
+    for (let i = 0; i < yfCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "y2k_future");
+      yfDum.position.set(sp.x, sp.y + 0.21, sp.z); yfDum.rotation.set(0, 0, 0); yfDum.scale.set(1, 1, 1); yfDum.updateMatrix();
+      yfPed.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y + 0.44, sp.z); yfDum.updateMatrix();
+      yfSeat.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y + 0.56, sp.z); yfDum.updateMatrix();
+      yfCush.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y + 0.82, sp.z + 0.28); yfDum.rotation.set(-0.22, 0, 0); yfDum.updateMatrix();
+      yfBack.setMatrixAt(i, yfDum.matrix);
+    }
+    [yfPed, yfSeat, yfBack, yfCush].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(yfPed, yfSeat, yfBack, yfCush);
+
     g.visible = !!(this.pal && this.pal.y2kFuture);
     batchStaticGroup(g, this.y2kFutureOrbs.map((o) => o.mesh));
     this.scene.add(g);
@@ -7334,7 +7556,7 @@ export class Theater {
       g.add(wBox, cap);
     };
     for (const sx of [-1, 1]) {
-      addBridgeDado(sx, ROOM.zMin + 0.2, swZ0 - swPitch / 2, 0, -0.35);
+      addBridgeDado(sx, ROOM.zMin + 0.2, swZ0 - swPitch / 2, rowBaseY(swSpec, 0), rowBaseY(swSpec, 0) - 0.35);
       for (let r = 0; r < swRows; r++) {
         const zA = swZ0 + (r - 0.5) * swPitch;
         const zB = zA + swPitch;
@@ -7582,6 +7804,57 @@ export class Theater {
     swL2.position.set(-13.5, 7.5, 6.0);
     const swL3 = new THREE.PointLight(0xd8ecff, 28, 46, 1.46);
     swL3.position.set( 13.5, 7.5, 6.0);
+    // 8. ★ 스톰트루퍼 글로스 화이트 플라스토이드 아머 제국 함교 커맨드 체어 32석 + 전술 콘솔! ★
+    const trooperArmorMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f6f9, roughness: 0.08, metalness: 0.04,
+      clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55,
+    });
+    const trooperTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x0b0e14, roughness: 0.26, metalness: 0.62, envMapIntensity: 1.20,
+    });
+    const trooperPadMat = new THREE.MeshStandardMaterial({
+      color: 0x161a22, roughness: 0.42, metalness: 0.12, envMapIntensity: 0.65,
+    });
+    const swCnt = 32;
+    const swDum = new THREE.Object3D();
+    const swPed  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.34, 0.42, 14), trooperTrimMat, swCnt);
+    const swShell= new THREE.InstancedMesh(new THREE.BoxGeometry(0.76, 0.14, 0.66), trooperArmorMat, swCnt);
+    const swBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.74, 0.86, 0.14), trooperArmorMat, swCnt);
+    const swHead = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.28, 0.14), trooperArmorMat, swCnt);
+    const swPad  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.08, 0.56), trooperPadMat, swCnt);
+    const swBpad = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.64, 0.08), trooperPadMat, swCnt);
+    const swArm  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.10, 0.54), trooperArmorMat, swCnt * 2);
+    const swEye  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.04, 0.05), trooperTrimMat, swCnt);
+    let swA = 0;
+    for (let i = 0; i < swCnt; i++) {
+      const sp = buildSeatPoseForTheme(i, "starwars");
+      swDum.rotation.set(0, 0, 0); swDum.scale.set(1, 1, 1);
+      swDum.position.set(sp.x, sp.y + 0.21, sp.z); swDum.updateMatrix(); swPed.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.44, sp.z); swDum.updateMatrix(); swShell.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.52, sp.z - 0.02); swDum.updateMatrix(); swPad.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.88, sp.z + 0.28); swDum.rotation.set(-0.18, 0, 0); swDum.updateMatrix(); swBack.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.88, sp.z + 0.21); swDum.rotation.set(-0.18, 0, 0); swDum.updateMatrix(); swBpad.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 1.40, sp.z + 0.36); swDum.rotation.set(-0.10, 0, 0); swDum.updateMatrix(); swHead.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 1.42, sp.z + 0.29); swDum.rotation.set(-0.10, 0, 0); swDum.updateMatrix(); swEye.setMatrixAt(i, swDum.matrix);
+      for (const asx of [-0.36, 0.36]) {
+        swDum.position.set(sp.x + asx, sp.y + 0.68, sp.z + 0.02); swDum.rotation.set(0, 0, 0); swDum.updateMatrix();
+        swArm.setMatrixAt(swA++, swDum.matrix);
+      }
+    }
+    [swPed, swShell, swBack, swHead, swPad, swBpad, swArm, swEye].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(swPed, swShell, swBack, swHead, swPad, swBpad, swArm, swEye);
+
+    const conY = rowBaseY(swSpec, 0);
+    for (const csx of [-6.8, 6.8]) {
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.96, 1.05), darkArmorMat);
+      desk.position.set(csx, conY + 0.48, 3.6);
+      const topPanel = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.06, 0.82), trooperArmorMat);
+      topPanel.position.set(csx, conY + 0.98, 3.55); topPanel.rotation.x = 0.22;
+      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.04, 0.14), cyanLineMat);
+      ledBar.position.set(csx, conY + 1.02, 3.35);
+      g.add(desk, topPanel, ledBar);
+    }
+
     g.add(swL1, swL2, swL3);
     this.wonderLights.push(
       { l: swL1, base: 38, kind: "starwars" },
@@ -13666,15 +13939,12 @@ export class Theater {
 
     const sp = SEAT_MATERIAL_PROFILES[this.themeKey] || SEAT_MATERIAL_PROFILES.classic;
     const bpSeat = this._brushedPbr || {};
-    this.seatFabricMat = new THREE.MeshPhysicalMaterial({
+    this.seatFabricMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
       map: tex.seatMap, normalMap: tex.seatNormal, normalScale: new THREE.Vector2(sp.normalScale ?? 1.15, sp.normalScale ?? 1.15),
       roughnessMap: tex.seatRough, aoMap: tex.seatAo, aoMapIntensity: sp.aoIntensity ?? 0.72,
       roughness: sp.roughness ?? 0.85, metalness: sp.metalness ?? 0.01,
-      clearcoat: sp.clearcoat ?? 0.0, clearcoatRoughness: sp.clearcoatRoughness ?? 0.40,
-      sheen: sp.sheen ?? 0.35, sheenRoughness: sp.sheenRoughness ?? 0.70,
-      sheenColor: new THREE.Color(sp.sheenColor ?? 0x666666),
       envMapIntensity: sp.envMapIntensity ?? 0.50,
     });
     const C_ARM = "/watchroom/textures/cinema/";
@@ -13726,7 +13996,7 @@ export class Theater {
     this.seatFloorAO = new THREE.InstancedMesh(floorAoGeo, floorAoMat, THEATER_SEAT_COUNT);
     [this.seatCushion, this.seatBack, this.seatHead, this.seatBase, this.seatArms, this.seatCups, this.seatFloorAO].forEach((im) => { if (im) im.frustumCulled = false; });
     [this.seatCushion, this.seatBack, this.seatHead].forEach((im) => {
-      im.castShadow = true;
+      im.castShadow = (im === this.seatBack);
       im.receiveShadow = true;
     });
     [this.seatBase, this.seatArms].forEach((im) => {
@@ -14070,73 +14340,43 @@ export class Theater {
     this.tex = tex;
 
     const isCh = !!pal.chanel;
+    const swapMaps = (mat, m, n, r, a) => {
+      if (!mat) return;
+      const changed = (!!mat.map !== !!m) || (!!mat.normalMap !== !!n) || (!!mat.roughnessMap !== !!r) || (!!mat.aoMap !== !!a);
+      mat.map = m || null; mat.normalMap = n || null; mat.roughnessMap = r || null; mat.aoMap = a || null;
+      if (changed) mat.needsUpdate = true;
+    };
     this.matCarpet.color.setHex(isCh ? 0xffffff : pal.carpet);
-    this.matCarpet.map = tex.carpetMap;
-    this.matCarpet.normalMap = tex.carpetNormal;
-    this.matCarpet.roughnessMap = tex.carpetRough;
-    this.matCarpet.aoMap = tex.carpetAo || null;
-    if (this.matCarpet.sheenColor) this.matCarpet.sheenColor.setHex(isCh ? 0xb8242b : pal.carpetAcc);
-    this.matCarpet.needsUpdate = true;
+    swapMaps(this.matCarpet, tex.carpetMap, tex.carpetNormal, tex.carpetRough, tex.carpetAo);
 
     this.matWall.color.setHex(isCh ? 0xffffff : pal.wall);
-    if (this.matWall.sheenColor) this.matWall.sheenColor.setHex(isCh ? 0x6b7280 : pal.wall).lerp(new THREE.Color(0xffffff), 0.28);
-    this.matWall.map = tex.wallMap;
-    this.matWall.normalMap = tex.wallNormal;
-    this.matWall.roughnessMap = tex.wallRough;
-    this.matWall.aoMap = tex.wallAo || null;
-    this.matWall.needsUpdate = true;
+    swapMaps(this.matWall, tex.wallMap, tex.wallNormal, tex.wallRough, tex.wallAo);
 
     if (this.wallPanelMat) {
-      this.wallPanelMat.map = tex.wallMap;
-      this.wallPanelMat.normalMap = tex.wallNormal;
-      this.wallPanelMat.roughnessMap = tex.wallRough;
-      this.wallPanelMat.aoMap = tex.wallAo || null;
-      this.wallPanelMat.needsUpdate = true;
+      swapMaps(this.wallPanelMat, tex.wallMap, tex.wallNormal, tex.wallRough, tex.wallAo);
     }
     this._paintWallPanels();
 
     this.matCeil.color.setHex(isCh ? 0xffffff : 0x7a7e88);
-    this.matCeil.map = tex.ceilMap;
-    this.matCeil.normalMap = tex.ceilNormal;
-    this.matCeil.roughnessMap = tex.ceilRough || null;
-    this.matCeil.aoMap = tex.ceilAo || null;
-    this.matCeil.needsUpdate = true;
+    swapMaps(this.matCeil, tex.ceilMap, tex.ceilNormal, tex.ceilRough, tex.ceilAo);
 
     this.matStage.color.setHex(isCh ? 0xffffff : pal.stage);
     this.matStage.roughness = isCh ? 0.92 : 0.46;
     this.matStage.metalness = isCh ? 0.02 : 0.08;
     this.matStage.envMapIntensity = isCh ? 0.26 : 0.72;
-    this.matStage.map = tex.stageMap;
-    this.matStage.normalMap = tex.stageNormal;
-    this.matStage.roughnessMap = tex.stageRough;
-    this.matStage.aoMap = tex.stageAo || null;
-    this.matStage.needsUpdate = true;
+    swapMaps(this.matStage, tex.stageMap, tex.stageNormal, tex.stageRough, tex.stageAo);
 
     this.matCurtain.color.setHex(isCh ? 0xffffff : pal.curtain);
-    this.matCurtain.map = tex.curtainMap;
-    this.matCurtain.normalMap = tex.curtainNormal;
-    this.matCurtain.roughnessMap = tex.curtainRough;
-    this.matCurtain.aoMap = tex.curtainAo || null;
-    if (this.matCurtain.sheenColor) this.matCurtain.sheenColor.setHex(isCh ? 0xc4222c : pal.seat);
-    this.matCurtain.needsUpdate = true;
+    swapMaps(this.matCurtain, tex.curtainMap, tex.curtainNormal, tex.curtainRough, tex.curtainAo);
     this._applyShellMaterialProfile(pal);
 
     const sp = SEAT_MATERIAL_PROFILES[key] || SEAT_MATERIAL_PROFILES.classic;
-    this.seatFabricMat.map = tex.seatMap;
-    this.seatFabricMat.normalMap = tex.seatNormal;
     this.seatFabricMat.normalScale.set(sp.normalScale ?? 1.15, sp.normalScale ?? 1.15);
-    this.seatFabricMat.roughnessMap = tex.seatRough;
-    this.seatFabricMat.aoMap = tex.seatAo || null;
     this.seatFabricMat.aoMapIntensity = sp.aoIntensity ?? 0.72;
     this.seatFabricMat.roughness = sp.roughness ?? 0.85;
     this.seatFabricMat.metalness = sp.metalness ?? 0.01;
-    this.seatFabricMat.clearcoat = sp.clearcoat ?? 0.0;
-    this.seatFabricMat.clearcoatRoughness = sp.clearcoatRoughness ?? 0.40;
-    this.seatFabricMat.sheen = sp.sheen ?? 0.35;
-    this.seatFabricMat.sheenRoughness = sp.sheenRoughness ?? 0.70;
-    if (this.seatFabricMat.sheenColor) this.seatFabricMat.sheenColor.setHex(sp.sheenColor ?? 0x666666);
     this.seatFabricMat.envMapIntensity = sp.envMapIntensity ?? 0.50;
-    this.seatFabricMat.needsUpdate = true;
+    swapMaps(this.seatFabricMat, tex.seatMap, tex.seatNormal, tex.seatRough, tex.seatAo);
     this._syncVipSeatVisibility();
 
     const lp = LIGHTING_PROFILES[key] || LIGHTING_PROFILES.classic;
@@ -14151,10 +14391,8 @@ export class Theater {
       this._dynScr.tgtR.setHex(lp.screenR);
       this._dynScr.tgtT.setHex(lp.screenC);
     }
-    const oldEnv = this.envRT;
-    this.envRT = buildCinemaEnvMap(this.renderer, pal);
+    this.envRT = getCachedCinemaEnvMap(this.renderer, pal, key);
     if (this.envRT) this.scene.environment = (this.gfx && this.gfx.ibl === "off") ? null : this.envRT.texture;
-    if (oldEnv) oldEnv.dispose();
 
     this.matAccentMetal.color.setHex(pal.accent);
     this.hemi.color.setHex(pal.hemiSky);
@@ -15205,7 +15443,7 @@ export class Theater {
     if (this.starklabGroup) this.starklabGroup.visible = !hide && isStarkLab;
     if (this.jackrabbitGroup) this.jackrabbitGroup.visible = !hide && isJackRabbit;
     this._syncVipSeatVisibility();
-    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit;
+    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore;
     if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !hide && !isAllianz;
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.toggle("dark-theater", !!hide);
@@ -15598,12 +15836,19 @@ export class Theater {
       this.update(dt);
       this._fitVideoScreen();
       const isAllianzNow = !!(this.pal && this.pal.allianz);
-      if (!isAllianzNow && !this._loungeBuilt && this.me.z > 19.0) {
+      if (!isAllianzNow && !this._loungeBuilt && this.me.z > 27.6) {
         this._ensureCafeLounge();
       }
       if (this.loungeGroup && !this._darkCulled) {
-        const showLounge = !isAllianzNow && (this.me.z > 20.5);
+        const showLounge = !isAllianzNow && (this.me.z > 25.2);
         if (this.loungeGroup.visible !== showLounge) this.loungeGroup.visible = showLounge;
+        if (this.loungeLights) {
+          const lMult = showLounge ? 1.0 : 0.0;
+          for (let li = 0; li < this.loungeLights.length; li++) {
+            const wantI = this.loungeLights[li].base * lMult;
+            if (this.loungeLights[li].l.intensity !== wantI) this.loungeLights[li].l.intensity = wantI;
+          }
+        }
       }
       this.renderer.render(this.scene, this.camera);
       if (this.cssObj && this.cssObj.visible) {

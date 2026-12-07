@@ -1,11 +1,11 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=281";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=283";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=281";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=283";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=281";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=283";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
@@ -3875,17 +3875,6 @@ async function boot() {
     if (!r.ok) { $("entry").classList.remove("is-loading"); $("entryTitle").textContent = "상영관을 찾을 수 없습니다"; $("entryErr").textContent = info.error || "이미 닫힌 방일 수 있습니다"; return; }
   } catch (e) { $("entry").classList.remove("is-loading"); $("entryTitle").textContent = "서버에 연결할 수 없습니다"; $("entryErr").textContent = "잠시 후 다시 시도해 주세요"; return; }
 
-  try {
-    theater = new Theater({
-      canvas: $("gl"), cssHost: $("css3d"), screenEl, theme: info.theme, joystick: $("joy"),
-    });
-  } catch (e) {
-    console.error("Theater init error:", e);
-    $("entry").classList.remove("is-loading");
-    $("entryTitle").textContent = "3D 상영관을 초기화하지 못했습니다";
-    $("entryErr").textContent = (e && e.message) || "WebGL 그래픽 초기화 오류입니다. 새로고침해 주세요.";
-    return;
-  }
   const isMobRoom = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
     window.innerWidth <= 820;
@@ -3893,12 +3882,22 @@ async function boot() {
   const gfxKey = isMobRoom ? "wr_gfx_mob_v2" : "wr_gfx_v2";
   let savedGfx = null;
   try { savedGfx = JSON.parse(localStorage.getItem(gfxKey) || "null"); } catch (e) {}
-  if (savedGfx && typeof savedGfx === "object") {
-    theater.setGraphicsOptions(savedGfx, savedGfx.preset && GFX_PRESETS[savedGfx.preset] ? savedGfx.preset : null);
-  } else {
-    const q = store.get(qKey, null);
-    if (q && GFX_PRESETS[q]) theater.setQuality(q);
-    else if (isMobRoom) theater.setQuality("low");
+  const qSaved = store.get(qKey, null);
+  const initPreset = (savedGfx && savedGfx.preset && GFX_PRESETS[savedGfx.preset])
+    ? savedGfx.preset
+    : ((qSaved && GFX_PRESETS[qSaved]) ? qSaved : (isMobRoom ? "low" : "high"));
+  try {
+    theater = new Theater({
+      canvas: $("gl"), cssHost: $("css3d"), screenEl, theme: info.theme, joystick: $("joy"),
+      initialGfx: (savedGfx && typeof savedGfx === "object") ? savedGfx : null,
+      initialPreset: initPreset,
+    });
+  } catch (e) {
+    console.error("Theater init error:", e);
+    $("entry").classList.remove("is-loading");
+    $("entryTitle").textContent = "3D 상영관을 초기화하지 못했습니다";
+    $("entryErr").textContent = (e && e.message) || "WebGL 그래픽 초기화 오류입니다. 새로고침해 주세요.";
+    return;
   }
   theater.on("fps", (st) => {
     const b = $("fpsBadge");

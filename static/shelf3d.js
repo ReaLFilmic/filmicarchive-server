@@ -10,9 +10,9 @@ const BD_FRAME_PNG = "/shelf-bd-frame.png?v=112";
 const DVD_FRAME_PC = "/shelf-dvd-frame.webp?v=112";
 const DVD_FRAME_MOB = "/shelf-dvd-frame-m.webp?v=112";
 const DVD_FRAME_PNG = "/shelf-dvd-frame.png?v=112";
-const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=177";
-const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=177";
-const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=177";
+const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=283";
+const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=283";
+const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=283";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -1140,29 +1140,13 @@ class PhotorealShelf3D {
       metalness: 0.04,
       envMapIntensity: 0.40,
     });
-    this.matClearOuter = isMob
-      ? new THREE.MeshStandardMaterial({
-          color: 0xd4dde8,
-          roughness: 0.09,
-          metalness: 0.12,
-          transparent: true,
-          opacity: 0.22,
-          envMapIntensity: 0.92,
-          depthWrite: false,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: 0xdce4ef,
-          roughness: 0.055,
-          metalness: 0.02,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.04,
-          ior: 1.49,
-          specularIntensity: 0.95,
-          transparent: true,
-          opacity: 0.23,
-          envMapIntensity: 1.25,
-          depthWrite: false,
-        });
+    // "안개속의 풍경" 실물 스카나보/크라이테리온 차콜 슬림 킵케이스 재질 (블루레이·DVD 케이스와 동일한 실사 폴리프로필렌 질감!)
+    this.matClearOuter = new THREE.MeshStandardMaterial({
+      color: 0x2b2c30,
+      roughness: 0.44,
+      metalness: 0.06,
+      envMapIntensity: 0.56,
+    });
     this.matClearInner = new THREE.MeshStandardMaterial({
       color: 0x171a20,
       roughness: 0.34,
@@ -1208,11 +1192,11 @@ class PhotorealShelf3D {
     };
     loadShellFrame("bluray", isMob ? BD_FRAME_MOB : BD_FRAME_PC, BD_FRAME_PNG, 0.38);
     loadShellFrame("dvd", isMob ? DVD_FRAME_MOB : DVD_FRAME_PC, DVD_FRAME_PNG, 0.62);
-    loadShellFrame("clear", isMob ? CLEAR_FRAME_MOB : CLEAR_FRAME_PC, CLEAR_FRAME_PNG, 0.14);
+    loadShellFrame("clear", isMob ? CLEAR_FRAME_MOB : CLEAR_FRAME_PC, CLEAR_FRAME_PNG, 0.42);
     if (this.frameMat.clear) {
-      this.frameMat.clear.emissiveIntensity = 0.12;
-      this.frameMat.clear.metalness = 0.08;
-      this.frameMat.clear.envMapIntensity = 0.72;
+      this.frameMat.clear.emissiveIntensity = 0.30;
+      this.frameMat.clear.metalness = 0.05;
+      this.frameMat.clear.envMapIntensity = 0.34;
     }
 
     const buildShellGeos = (W, H, D, rTop, rBot, bevT, bevS, winSpec) => {
@@ -1287,9 +1271,11 @@ class PhotorealShelf3D {
     });
 
     const clrW = 1.44, clrH = 1.82;
-    const clrML = clrW * (27 / 768), clrMR = clrW * (19 / 768), clrMT = clrH * (19 / 972), clrMB = clrH * (19 / 972);
-    this.caseGeos.clear = buildShellGeos(clrW, clrH, 0.152, 0.034, 0.030, 0.012, 0.010, null);
-    this.caseGeos.clear.artClearShift = { cx: (clrML - clrMR) * 0.5, cy: clrMB + (clrH - clrMT - clrMB) * 0.5 };
+    const clrML = clrW * (34 / 768), clrMR = clrW * (21 / 768), clrMT = clrH * (24 / 972), clrMB = clrH * (24 / 972);
+    this.caseGeos.clear = buildShellGeos(clrW, clrH, 0.156, 0.036, 0.032, 0.013, 0.010, {
+      headH: clrMT, w: clrW - clrML - clrMR, h: clrH - clrMT - clrMB,
+      cx: (clrML - clrMR) * 0.5, cy: clrMB + (clrH - clrMT - clrMB) * 0.5,
+    });
 
     this.spineGeos = {};
     const buildSharedSpine = (SW, baseH, SD, bulge, bevT, bevS, topTrim, botTrim, winRatio) => {
@@ -1764,11 +1750,9 @@ class PhotorealShelf3D {
     g.add(shell);
 
     if (!isMob || isHero) {
-      if (!isClear) {
-        const notch = new THREE.Mesh(notchGeo, this.matSeam);
-        notch.position.set(W / 2 + 0.001, H * 0.50, 0);
-        g.add(notch);
-      }
+      const notch = new THREE.Mesh(notchGeo, this.matSeam);
+      notch.position.set(W / 2 + 0.001, H * 0.50, 0);
+      g.add(notch);
       const seam = new THREE.Mesh(seamGeo, this.matSeam);
       seam.position.set(W / 2 + 0.001, H / 2, 0);
       g.add(seam);
