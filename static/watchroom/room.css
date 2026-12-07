@@ -2194,14 +2194,14 @@ body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #idle{
   pointer-events:none !important;
 }
 body[data-wr-theme="jackrabbit"]:not(.dark-theater) #gl{
-  filter:contrast(1.08) saturate(1.06) brightness(1.00);
+  filter:contrast(1.06) saturate(1.10) brightness(0.98);
 }
 body[data-wr-theme="jackrabbit"] #cinemaLens{
-  background:radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 52%, rgba(12,6,8,.22) 86%, rgba(4,2,3,.52) 100%);
+  background:radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 50%, rgba(14,7,8,.24) 86%, rgba(4,2,3,.54) 100%);
 }
 body[data-wr-theme="jackrabbit"] #cinemaLens::after{
-  opacity:.044;
-  mix-blend-mode:overlay;
+  opacity:.048;
+  mix-blend-mode:soft-light;
   background-size:140px 140px;
   animation:none;
 }
