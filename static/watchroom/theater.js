@@ -912,7 +912,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr252";
+const PBR_TEX_VER = "pbr281";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -1826,6 +1826,18 @@ function buildChanelTextures(aniso) {
 
 function buildThemeTextures(pal, aniso, themeKey = "classic") {
   if (pal && pal.chanel) return buildChanelTextures(aniso);
+  // 자체 완결형 아키텍처 4개관(알리안츠·호그와트·스타크랩·잭래빗)은 기본 극장 PBR 24장을 전혀 쓰지 않으므로 0바이트 스킵!
+  if (pal && (pal.allianz || pal.hogwarts || pal.starklab || pal.jackrabbit)) {
+    return {
+      carpetMap: null, carpetNormal: null, carpetRough: null, carpetAo: null,
+      wallMap: null, wallNormal: null, wallRough: null, wallAo: null,
+      seatMap: null, seatNormal: null, seatRough: null, seatAo: null,
+      curtainMap: null, curtainNormal: null, curtainRough: null, curtainAo: null,
+      ceilMap: null, ceilNormal: null, ceilRough: null, ceilAo: null,
+      stageMap: null, stageNormal: null, stageRough: null, stageAo: null,
+      dispose() {},
+    };
+  }
   const list = [];
   const reg = (t) => { list.push(t); return t; };
   const C = "/watchroom/textures/cinema/";
@@ -1865,16 +1877,19 @@ function buildThemeTextures(pal, aniso, themeKey = "classic") {
   const wallRough    = isD ? null : reg(loadPbrTex(isF ? (W + "fa_wall_rough.webp") : isKM ? (W + "km90_cinderblock_rough.webp") : isKD ? (W + "kd89_travertine_rough.webp") : isPC ? (W + "pc_tile_rough.webp") : isTP ? (W + "tp_velvet_rough.webp") : isMS ? (W + "ms_plaster_rough.webp") : isDI ? (W + "di_wall_rough.webp") : isYF ? (W + "y2kf_panel_rough.webp") : isH ? (W + "hk_plaster_rough.webp") : isW ? (W + "fa_resin_rough.webp") : isA ? (W + "a16_ashlar_rough.webp") : isY ? (W + "y2k_room_wall_rough.webp") : (C + "plaster_wall_rough.webp"), { repeat: [1, 1], color: false, aniso }));
   const wallAo       = isF ? reg(loadPbrTex(W + "fa_wall_ao.webp", { repeat: [1, 1], color: false, aniso })) : isH ? reg(loadPbrTex(W + "hk_plaster_ao.webp", { repeat: [1, 1], color: false, aniso })) : isA ? reg(loadPbrTex(W + "a16_ashlar_ao.webp", { repeat: [1, 1], color: false, aniso })) : isY ? reg(loadPbrTex(W + "y2k_room_wall_ao.webp", { repeat: [1, 1], color: false, aniso })) : ((isD || isN || isW || isYF || isSW || isDI) ? null : reg(loadPbrTex(C + "plaster_wall_ao.webp", { repeat: [1, 1], color: false, aniso })));
 
-  // 관별 시그니처 좌석 재질 (벨벳 / 퍼포레이티드 나파 / 풀그레인 가죽 / 헤링본 울)
-  const seatMap      = reg(loadPbrTex(sBase + sPre + "_albedo.webp",    { repeat: sRep, color: true,  aniso }));
-  const seatNormal   = reg(loadPbrTex(sBase + sNrmPre + "_normal.webp", { repeat: sRep, color: false, aniso }));
-  const seatRough    = reg(loadPbrTex(sBase + sNrmPre + "_rough.webp",  { repeat: sRep, color: false, aniso }));
-  const seatAo       = (sBase.includes("/wonder/")) ? null : reg(loadPbrTex(sBase + sNrmPre + "_ao.webp", { repeat: sRep, color: false, aniso }));
+  // 커스텀 좌석 전용관(몰소프트·트윈픽스·풀코어·백화점·마트)은 숨겨지는 기본 벨벳 좌석 텍스처 4장 스킵!
+  const skipStdSeats = isMS || isTP || isPC || isKD || isKM;
+  const seatMap      = skipStdSeats ? null : reg(loadPbrTex(sBase + sPre + "_albedo.webp",    { repeat: sRep, color: true,  aniso }));
+  const seatNormal   = skipStdSeats ? null : reg(loadPbrTex(sBase + sNrmPre + "_normal.webp", { repeat: sRep, color: false, aniso }));
+  const seatRough    = skipStdSeats ? null : reg(loadPbrTex(sBase + sNrmPre + "_rough.webp",  { repeat: sRep, color: false, aniso }));
+  const seatAo       = (skipStdSeats || sBase.includes("/wonder/")) ? null : reg(loadPbrTex(sBase + sNrmPre + "_ao.webp", { repeat: sRep, color: false, aniso }));
 
-  const ceilMap      = reg(loadPbrTex(C + "ceiling_grid_albedo.webp",  { repeat: [9, 13],  color: true,  aniso }));
-  const ceilNormal   = reg(loadPbrTex(C + "ceiling_grid_normal.webp",  { repeat: [9, 13],  color: false, aniso }));
-  const ceilRough    = reg(loadPbrTex(C + "ceiling_grid_rough.webp",   { repeat: [9, 13],  color: false, aniso }));
-  const ceilAo       = reg(loadPbrTex(C + "ceiling_grid_ao.webp",      { repeat: [9, 13],  color: false, aniso }));
+  // 오픈에어 관(프루티거·드림코어·AGAIN2016·스타워즈·몰소프트)은 숨겨지는 기본 천장 텍스처 4장 스킵!
+  const skipStdCeil  = isF || isD || isA || isSW || isMS;
+  const ceilMap      = skipStdCeil ? null : reg(loadPbrTex(C + "ceiling_grid_albedo.webp",  { repeat: [9, 13],  color: true,  aniso }));
+  const ceilNormal   = skipStdCeil ? null : reg(loadPbrTex(C + "ceiling_grid_normal.webp",  { repeat: [9, 13],  color: false, aniso }));
+  const ceilRough    = skipStdCeil ? null : reg(loadPbrTex(C + "ceiling_grid_rough.webp",   { repeat: [9, 13],  color: false, aniso }));
+  const ceilAo       = skipStdCeil ? null : reg(loadPbrTex(C + "ceiling_grid_ao.webp",      { repeat: [9, 13],  color: false, aniso }));
 
   const isWonderTex = isF || isN || isD || isY || isA || isW || isH || isYF || isSW || isDI || isMS || isTP || isPC || isKD || isKM;
   // 원더 테마 15개관은 일반 무대/커튼을 숨기므로 불필요한 8장 PBR 텍스처 다운로드·GPU 업로드를 생략!
@@ -7597,7 +7612,7 @@ export class Theater {
     const aniso = this.maxAniso;
     const A = "/watchroom/textures/allianz/";
     const loadTex = (file, repX = 1, repY = 1, isColor = true) => {
-      const t = new THREE.TextureLoader().load(A + file);
+      const t = _pbrLoader.load(A + file + "?v=" + PBR_TEX_VER);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(repX, repY);
       t.anisotropy = aniso;
@@ -8734,7 +8749,7 @@ export class Theater {
     const aniso = this.maxAniso;
     const H = "/watchroom/textures/hogwarts/";
     const loadTex = (file, repX = 1, repY = 1, isColor = true) => {
-      const t = new THREE.TextureLoader().load(H + file);
+      const t = _pbrLoader.load(H + file + "?v=" + PBR_TEX_VER);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(repX, repY);
       t.anisotropy = aniso;
@@ -9254,7 +9269,7 @@ export class Theater {
     const S = "/watchroom/textures/starklab/";
     const C = "/watchroom/textures/cinema/";
     const loadTex = (path, repX = 1, repY = 1, isColor = true) => {
-      const t = new THREE.TextureLoader().load(path);
+      const t = _pbrLoader.load(path + "?v=" + PBR_TEX_VER);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(repX, repY);
       t.anisotropy = aniso;
@@ -10200,7 +10215,7 @@ export class Theater {
     const J = "/watchroom/textures/jackrabbit/";
     const C = "/watchroom/textures/cinema/";
     const loadTex = (path, repX = 1, repY = 1, isColor = true) => {
-      const t = new THREE.TextureLoader().load(path);
+      const t = _pbrLoader.load(path + "?v=" + PBR_TEX_VER);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(repX, repY);
       t.anisotropy = aniso;

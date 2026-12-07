@@ -1802,22 +1802,16 @@ def home_boot_bundle():
     return resp
 
 
-def _prewarm_hot_static_gzip():
-    """0.1 CPU 과부하를 피하기 위해 가벼운 핵심 파일(app.css, app.js, room.html 등)만 선별 Gzip 예열."""
+def _prewarm_static_gzip_list(rels, gap=0.15):
     sdir = app.static_folder or "static"
-    for rel in (
-        "app.css",
-        "app.js",
-        "watchroom/room.html",
-        "tabs/together.html",
-    ):
+    for rel in rels:
         try:
             fp = os.path.join(sdir, rel)
             if not os.path.isfile(fp):
                 continue
             with open(fp, "rb") as fh:
                 raw = fh.read()
-            if len(raw) < 1024 or len(raw) > 1_200_000:
+            if len(raw) < 1024 or len(raw) > 1_600_000:
                 continue
             ckey = ("/" + rel, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
             with _GZIP_LOCK:
@@ -1826,9 +1820,33 @@ def _prewarm_hot_static_gzip():
             gz = _gzip.compress(raw, compresslevel=4)
             with _GZIP_LOCK:
                 _GZIP_CACHE[ckey] = gz
-            _time.sleep(0.15)
+            _time.sleep(gap)
         except Exception:
             pass
+
+
+def _prewarm_hot_static_gzip():
+    """1단계: 메인 홈 핵심 에셋 즉시 Gzip 예열."""
+    _prewarm_static_gzip_list(("app.css", "app.js", "watchroom/room.html", "tabs/together.html"), gap=0.12)
+
+
+def _ensure_perf_indexes_once():
+    """누락된 조회 성능 인덱스를 기동 시 1회 유휴 스레드에서 보강."""
+    stmts = (
+        "CREATE INDEX IF NOT EXISTS idx_records_user_updated ON records (user_id, updated_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_records_tmdb ON records (tmdb_id)",
+        "CREATE INDEX IF NOT EXISTS idx_posts_active_id ON posts (id DESC) WHERE deleted_at IS NULL",
+        "CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments (post_id, id) WHERE deleted_at IS NULL",
+        "CREATE INDEX IF NOT EXISTS idx_post_likes_user ON post_likes (user_id, post_id)",
+    )
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                for sql in stmts:
+                    cur.execute(sql)
+            conn.commit()
+    except Exception:
+        pass
 
 
 def _boot_prewarm_home_worker():
@@ -1847,6 +1865,20 @@ def _boot_prewarm_home_worker():
     except Exception:
         pass
     _time.sleep(4.5)
+    try:
+        _ensure_perf_indexes_once()
+    except Exception:
+        pass
+    try:
+        # 2단계: 3D 상영관 대형 번들(three.module.js 1.28MB, theater.js 811KB) 사전 Gzip 예열
+        _prewarm_static_gzip_list((
+            "watchroom/room.css",
+            "watchroom/room.js",
+            "watchroom/theater.js",
+            "watchroom/vendor/three/build/three.module.js",
+        ), gap=0.35)
+    except Exception:
+        pass
     first_pass = True
     while True:
         try:
@@ -1937,10 +1969,11 @@ def _optimize_response(resp):
                 or path.startswith("/tabs/")
                 or path.endswith((".js", ".css", ".webp", ".png", ".jpg", ".woff2", ".svg"))):
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        elif (path.startswith("/watchroom/vendor/")
-                or path.startswith("/watchroom/textures/")
-                or path.startswith("/tabs/")
-                or path.endswith((".webp", ".woff2"))):
+        elif path.startswith("/watchroom/vendor/"):
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif path.startswith("/watchroom/textures/") or path.endswith((".webp", ".woff2")):
+            resp.headers["Cache-Control"] = "public, max-age=2592000, stale-while-revalidate=86400"
+        elif path.startswith("/tabs/"):
             resp.headers["Cache-Control"] = "public, max-age=604800"
 
     # SSE, 범위 요청, 이미 인코딩된 응답, 소용량 응답은 압축 제외

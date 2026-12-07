@@ -239,6 +239,12 @@ CREATE TABLE IF NOT EXISTS curated_resolve_cache (
   payload     JSONB NOT NULL,
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS idx_records_user_updated ON records (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_records_tmdb ON records (tmdb_id);
+CREATE INDEX IF NOT EXISTS idx_posts_active_id ON posts (id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments (post_id, id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_post_likes_user ON post_likes (user_id, post_id);
 """
 
 

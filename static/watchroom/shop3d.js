@@ -2419,6 +2419,7 @@ class BlurayShop3D {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
+    if (document.hidden) { this._clock.getDelta(); return; }
     const dt = Math.min(0.05, this._clock.getDelta());
 
     this._updateMovement(dt);
