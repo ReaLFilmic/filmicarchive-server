@@ -20,10 +20,10 @@ export const SCREEN_IMAX   = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 
 export const SCREEN_SPHERE = { w: 72.0, h: 40.5, x: 0, y: 19.6, z: -9.8, tilt: 0.36, cssW: 1280, cssH: 720 }; // 돔 내부 전체를 채우는 초대형 16:9 파노라마 스크린 (모서리 잘림 0%)
 export const SCREEN_PLAZA  = { w: 23.0, h: 12.94, x: 0, y: 18.4, z: -23.4, cssW: 1280, cssH: 720 }; // 평면 광장·아트리움 공중 현수 미디어 스크린
 export const SCREEN_POOL   = { w: 20.4, h: 11.48, x: 0, y: 16.9, z: -23.4, cssW: 1280, cssH: 720 }; // 풀코어 리미널 수영장 전용 수면 위 현수 스크린 (천장 간섭 0%)
-export const SCREEN_ALLIANZ = { w: 21.6, h: 9.2, x: 0, y: 30.4, z: -61.6, cssW: 1280, cssH: 545 }; // 알리안츠 아레나 실측 21.6×9.2m LED 비디오월 (영상 미재생 시 숨김)
-export const SCREEN_HOGWARTS = { w: 18.8, h: 10.58, x: 0, y: 19.6, z: -18.2, cssW: 1280, cssH: 720 }; // 호그와트 연회장 교수단 상공 마법 프로젝션 (영상 미재생 시 숨김)
-export const SCREEN_STARKLAB = { w: 17.6, h: 9.9, x: 0, y: 16.4, z: -16.8, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 중앙 홀로그램 와이드 스크린 (영상 미재생 시 숨김)
-export const SCREEN_JACKRABBIT = { w: 17.2, h: 9.68, x: 0, y: 17.6, z: -19.2, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 바 상공 스크린 (영상 미재생 시 숨김)
+export const SCREEN_ALLIANZ    = { w: 21.6, h: 9.20, x: 0, y: 30.4, z: -61.82, tilt: 0.15, cssW: 1280, cssH: 545 }; // 알리안츠 아레나 북측 전광판 스크린
+export const SCREEN_HOGWARTS   = { w: 14.4, h: 8.10, x: 0, y: 20.6, z: -18.80, tilt: 0.04, cssW: 1280, cssH: 720 }; // 호그와트 연회장 고딕 황동 현수 스크린
+export const SCREEN_STARKLAB   = { w: 13.6, h: 7.65, x: 0, y: 18.2, z: -18.40, tilt: 0.05, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 티타늄 홀로그램 스크린
+export const SCREEN_JACKRABBIT = { w: 13.8, h: 7.76, x: 0, y: 17.6, z: -19.20, tilt: 0.05, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 스크린
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -2442,7 +2442,8 @@ export class Theater {
     this._lastFrameTs = 0;
     this.tagsOn = store0("wr_tags") !== "0";
 
-    const mobile = matchMedia("(pointer: coarse)").matches;
+    const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "");
+    this.isMobile = !!mobile;
     const r = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !mobile, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
     r.setClearColor(0x000000, 0);
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2453,7 +2454,7 @@ export class Theater {
     r.shadowMap.needsUpdate = true;
     this.renderer = r;
     this._gpuMaxAniso = r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4;
-    this.maxAniso = Math.min(4, this._gpuMaxAniso);
+    this.maxAniso = mobile ? 1 : Math.min(4, this._gpuMaxAniso);
 
     this.cssRenderer = new CSS3DRenderer({ element: o.cssHost });
     this.scene = new THREE.Scene();
@@ -3967,7 +3968,8 @@ export class Theater {
     this.cssObj.position.set(x, y, z);
     this.cssObj.rotation.set(tilt, 0, 0);
     this.cssObj.scale.setScalar(w / cssW);
-    const showStandbyScreen = !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit;
+    const inAlOutdoor = isAllianz && this.zone === "lounge";
+    const showStandbyScreen = !inAlOutdoor;
     this.hole.visible = showStandbyScreen;
     this.cssObj.visible = showStandbyScreen;
     if (this.o && this.o.screenEl) this.o.screenEl.style.display = showStandbyScreen ? "" : "none";
@@ -4108,6 +4110,28 @@ export class Theater {
   }
 
   /** 샤넬 프라이빗 VIP 시네마 전용 3D 건축 (겹침 0% 정렬 · 별빛 천장 26.2m · 네이비 벨벳 패널 · 웜 우드 기둥 · 교체 가능 포스터 4점) */
+  /* 모바일 GPU(Adreno/Mali/Apple) 셰이더 컴파일 프리징 방지: 무거운 clearcoat/transmission/sheen 제거 */
+  _optimizeMobileMaterials(grp) {
+    if (!this.isMobile || !grp) return;
+    const seen = new Set();
+    grp.traverse((o) => {
+      if (!o.material) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (!m || seen.has(m)) continue;
+        seen.add(m);
+        if (m.isMeshPhysicalMaterial) {
+          m.clearcoat = 0;
+          m.sheen = 0;
+          m.transmission = 0;
+          m.ior = 1.4;
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
   _disposeGroupResources(grp, kindKey) {
     if (!grp) return;
     const keepTex = new Set([this.glowSpriteTex, this.sconceWashTex, this.beamTex, this.downlightTex, this.subTex, this.vtex, this._aoStripTex]);
@@ -4142,7 +4166,7 @@ export class Theater {
     if (!this._archLru) this._archLru = [];
     this._archLru = this._archLru.filter((e) => e.prop !== propName);
     this._archLru.push({ prop: propName, kind: kindKey });
-    const maxCached = this.isMobile ? 2 : 4;
+    const maxCached = this.isMobile ? 1 : 3;
     while (this._archLru.length > maxCached) {
       const victim = this._archLru.shift();
       if (!victim || victim.prop === propName) continue;
@@ -8547,6 +8571,7 @@ export class Theater {
 
     batchStaticGroup(gInt, [...jbGlowMeshes, glareInst, intSky, roofMesh, oculusRedGlow, pitchMesh, apron]);
     batchStaticGroup(gExt, [extSky, etfeShell, logoTextMesh, logoGlowMesh, plazaGround]);
+    this._optimizeMobileMaterials(g);
     gInt.visible = true;
     gExt.visible = false;
     g.visible = !!(this.pal && this.pal.allianz);
@@ -9123,7 +9148,7 @@ export class Theater {
     flGeoB.rotateY(Math.PI / 2);
 
     this.hogwartsCandleClusters = [];
-    const TOTAL_CANDLES = 264;
+    const TOTAL_CANDLES = this.isMobile ? 120 : 264;
     const perCluster = Math.floor(TOTAL_CANDLES / 3);
     // 결정론적 의사난수로 자연스러운 촛불 구름 배치 (사진 16169/16168 밀도!)
     let seed = 93421;
@@ -9185,6 +9210,24 @@ export class Theater {
       this.hogwartsFireLights.push({ l: pl, base: inten, phase: idx * 1.7 });
     });
 
+    // ── 9. 연회장 전용 고딕 참나무 & 황동 현수 스크린 프레임 (SCREEN_HOGWARTS: 14.4×8.1m, y=20.6, z=-18.8) ──
+    const scrH = new THREE.Group();
+    scrH.position.set(0, 20.6, -18.88);
+    scrH.rotation.x = 0.04;
+    const hBack  = new THREE.Mesh(new THREE.BoxGeometry(15.2, 8.9, 0.28), darkTimberMat);
+    const hTopB  = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.42, 0.44), brassMat); hTopB.position.y =  4.45;
+    const hBotB  = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.38, 0.44), brassMat); hBotB.position.y = -4.45;
+    const hSideL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 9.2, 0.44), brassMat);  hSideL.position.x = -7.62;
+    const hSideR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 9.2, 0.44), brassMat);  hSideR.position.x =  7.62;
+    for (const chX of [-6.4, 6.4]) {
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 6.6, 8), ironMat);
+      chain.position.set(chX, 7.6, 0);
+      scrH.add(chain);
+    }
+    scrH.add(hBack, hTopB, hBotB, hSideL, hSideR);
+    g.add(scrH);
+
+    this._optimizeMobileMaterials(g);
     g.visible = !!(this.pal && this.pal.hogwarts);
     this.scene.add(g);
     this.hogwartsGroup = g;
@@ -9231,16 +9274,16 @@ export class Theater {
     uiTex1.wrapS = uiTex1.wrapT = THREE.ClampToEdgeWrapping;
     const uiTex2  = loadTex(S + "holo_ui_2.webp", 1, 1, true);
     uiTex2.wrapS = uiTex2.wrapT = THREE.ClampToEdgeWrapping;
-    const nycGranAlb  = loadTex(S + "nyc_granite_alb.webp",    1.5, 3.0, true);
-    const nycGranNrm  = loadTex(S + "nyc_granite_nrm.webp",    1.5, 3.0, false);
-    const nycDarkAlb  = loadTex(S + "nyc_darkglass_alb.webp",  1.5, 3.0, true);
-    const nycDarkRgh  = loadTex(S + "nyc_darkglass_rgh.webp",  1.5, 3.0, false);
-    const nycBronzAlb = loadTex(S + "nyc_bronze_alb.webp",     1.5, 3.0, true);
-    const nycBronzNrm = loadTex(S + "nyc_bronze_nrm.webp",     1.5, 3.0, false);
-    const nycEmerAlb  = loadTex(S + "nyc_emerald_alb.webp",    1.5, 2.8, true);
-    const nycEmerRgh  = loadTex(S + "nyc_emerald_rgh.webp",    1.5, 2.8, false);
-    const nycTerrAlb  = loadTex(S + "nyc_terracotta_alb.webp", 1.5, 2.8, true);
-    const nycTerrNrm  = loadTex(S + "nyc_terracotta_nrm.webp", 1.5, 2.8, false);
+    const nycGranAlb  = loadTex(S + "nyc_granite_alb.webp",    2.5, 5.0, true);
+    const nycGranNrm  = loadTex(S + "nyc_granite_nrm.webp",    2.5, 5.0, false);
+    const nycDarkAlb  = loadTex(S + "nyc_darkglass_alb.webp",  2.5, 5.0, true);
+    const nycDarkRgh  = loadTex(S + "nyc_darkglass_rgh.webp",  2.5, 5.0, false);
+    const nycBronzAlb = loadTex(S + "nyc_bronze_alb.webp",     2.5, 5.0, true);
+    const nycBronzNrm = loadTex(S + "nyc_bronze_nrm.webp",     2.5, 5.0, false);
+    const nycEmerAlb  = loadTex(S + "nyc_emerald_alb.webp",    2.5, 5.0, true);
+    const nycEmerRgh  = loadTex(S + "nyc_emerald_rgh.webp",    2.5, 5.0, false);
+    const nycTerrAlb  = loadTex(S + "nyc_terracotta_alb.webp", 2.5, 5.0, true);
+    const nycTerrNrm  = loadTex(S + "nyc_terracotta_nrm.webp", 2.5, 5.0, false);
     const nycGroundT  = loadTex(S + "nyc_aerial_ground.webp",  6,   4,   true);
     const helipadTex  = loadTex(S + "helipad_deck.webp",       1,   1,   true);
     helipadTex.wrapS = helipadTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -9353,12 +9396,15 @@ export class Theater {
     dynObjs.push(skyDomeSt);
 
     // ★ 실제 촬영 미드타운 맨해튼 5종 파사드 PBR (eqhpzazfmkxf1.jpg 원본 추출!) + 115동 다단 셋백 마천루 + 옥상 HVAC ★
+    const nycGranRgh  = loadTex(S + "nyc_granite_rgh.webp",    2.5, 5.0, false);
+    const nycBronzRgh = loadTex(S + "nyc_bronze_rgh.webp",     2.5, 5.0, false);
+    const nycTerrRgh  = loadTex(S + "nyc_terracotta_rgh.webp", 2.5, 5.0, false);
     const nycMats = [
-      new THREE.MeshStandardMaterial({ map: nycGranAlb,  normalMap: nycGranNrm,  normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.74, metalness: 0.14, color: 0xe8e2da, envMapIntensity: 0.65 }),
-      new THREE.MeshStandardMaterial({ map: nycDarkAlb,  roughnessMap: nycDarkRgh, roughness: 0.34, metalness: 0.72, color: 0xc8d0d8, envMapIntensity: 1.35 }),
-      new THREE.MeshStandardMaterial({ map: nycBronzAlb, normalMap: nycBronzNrm, normalScale: new THREE.Vector2(0.80, 0.80), roughness: 0.68, metalness: 0.22, color: 0xe2d4c4, envMapIntensity: 0.72 }),
-      new THREE.MeshStandardMaterial({ map: nycEmerAlb,  roughnessMap: nycEmerRgh, roughness: 0.26, metalness: 0.76, color: 0xb8ccc6, envMapIntensity: 1.45 }),
-      new THREE.MeshStandardMaterial({ map: nycTerrAlb,  normalMap: nycTerrNrm,  normalScale: new THREE.Vector2(0.80, 0.80), roughness: 0.78, metalness: 0.12, color: 0xdcc4b4, envMapIntensity: 0.55 }),
+      new THREE.MeshStandardMaterial({ map: nycGranAlb,  normalMap: nycGranNrm,  normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: nycGranRgh,  roughness: 1.0, metalness: 0.24, color: 0xebe6de, envMapIntensity: 0.95 }),
+      new THREE.MeshStandardMaterial({ map: nycDarkAlb,  roughnessMap: nycDarkRgh, roughness: 1.0, metalness: 0.72, color: 0xd2dae2, envMapIntensity: 1.45 }),
+      new THREE.MeshStandardMaterial({ map: nycBronzAlb, normalMap: nycBronzNrm, normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: nycBronzRgh, roughness: 1.0, metalness: 0.32, color: 0xe8dac8, envMapIntensity: 1.05 }),
+      new THREE.MeshStandardMaterial({ map: nycEmerAlb,  roughnessMap: nycEmerRgh, roughness: 1.0, metalness: 0.76, color: 0xc2d6d0, envMapIntensity: 1.50 }),
+      new THREE.MeshStandardMaterial({ map: nycTerrAlb,  normalMap: nycTerrNrm,  normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: nycTerrRgh,  roughness: 1.0, metalness: 0.20, color: 0xe2ccbc, envMapIntensity: 0.85 }),
     ];
     const roofConcreteMat = new THREE.MeshStandardMaterial({ color: 0x767470, roughness: 0.90, metalness: 0.06 });
     const hvacMetalMat    = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.62, metalness: 0.42 });
@@ -9388,7 +9434,8 @@ export class Theater {
     const spireList = [];
 
     // 112개 실제 미드타운 맨해튼 밀도 3D 마천루 생성 (전경 대형 타워 -> 중경 파크애비뉴 -> 원경 스카이라인)
-    for (let i = 0; i < 112; i++) {
+    const nTowers = this.isMobile ? 64 : 112;
+    for (let i = 0; i < nTowers; i++) {
       const band = i < 24 ? 0 : (i < 66 ? 1 : 2);
       const bz = -(46 + band * 44 + cRand() * 40);
       const spreadX = 88 + band * 68;
@@ -10109,6 +10156,23 @@ export class Theater {
       { l: skylightFill,  base: 260, kind: "starklab" },
     );
 
+    // ── 10. 스타크 연구소 전용 티타늄 & 시안 LED 현수 시네마 프레임 (SCREEN_STARKLAB: 13.6×7.65m, y=18.2, z=-18.4) ──
+    const scrS = new THREE.Group();
+    scrS.position.set(0, 18.2, -18.48);
+    scrS.rotation.x = 0.05;
+    const sBack  = new THREE.Mesh(new THREE.BoxGeometry(14.3, 8.35, 0.24), darkSteelMat);
+    const sTopB  = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.26, 0.38), brushedAluMat); sTopB.position.y =  4.18;
+    const sBotB  = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.26, 0.38), brushedAluMat); sBotB.position.y = -4.18;
+    const sLedB  = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.06, 0.42), cyanLedMat);    sLedB.position.y = -4.18;
+    for (const sxB of [-5.8, 5.8]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.4, 8), darkSteelMat);
+      arm.position.set(sxB, 6.7, 0);
+      scrS.add(arm);
+    }
+    scrS.add(sBack, sTopB, sBotB, sLedB);
+    g.add(scrS);
+
+    this._optimizeMobileMaterials(g);
     batchStaticGroup(g, dynObjs);
     g.visible = !!(this.pal && this.pal.starklab);
     this.scene.add(g);
@@ -10663,6 +10727,25 @@ export class Theater {
       { l: rearFillL,  base: 220, kind: "jackrabbit" },
     );
 
+    // ── 7. 잭 래빗 슬림스 전용 50s 크롬 & 네온 드라이브인 마퀴 스크린 프레임 (SCREEN_JACKRABBIT: 13.8×7.76m, y=17.6, z=-19.2) ──
+    const scrJ = new THREE.Group();
+    scrJ.position.set(0, 17.6, -19.28);
+    scrJ.rotation.x = 0.05;
+    const jBack  = new THREE.Mesh(new THREE.BoxGeometry(14.5, 8.45, 0.24), darkBeamMat);
+    const jTopR  = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.26, 0.38), chromeMat);     jTopR.position.y =  4.25;
+    const jBotR  = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.26, 0.38), chromeMat);     jBotR.position.y = -4.25;
+    const jSideL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.7, 0.38), chromeMat);      jSideL.position.x = -7.32;
+    const jSideR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.7, 0.38), chromeMat);      jSideR.position.x =  7.32;
+    const jNeon  = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.06, 0.42), neonRedBarMat); jNeon.position.y = -4.25;
+    for (const jxB of [-5.8, 5.8]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 3.6, 8), chromeMat);
+      rod.position.set(jxB, 5.9, 0);
+      scrJ.add(rod);
+    }
+    scrJ.add(jBack, jTopR, jBotR, jSideL, jSideR, jNeon);
+    g.add(scrJ);
+
+    this._optimizeMobileMaterials(g);
     batchStaticGroup(g, dynObjs);
     g.visible = !!(this.pal && this.pal.jackrabbit);
     this.scene.add(g);
@@ -14354,23 +14437,13 @@ export class Theater {
     // WebGL 영상(ok)이 재생 중이면 전체 스크린을 순수 검은색(#000) 매트로 덮고 CSS3D 투과 구멍을 닫아
     // 화면비가 다를 때 위·아래(레터박스) 및 좌·우(필러박스)가 배경 비침 없이 완전한 검은색으로 보이게 함
     const isAllianz  = !!(this.pal && this.pal.allianz);
-    const isHogwarts = !!(this.pal && this.pal.hogwarts);
-    const isStarkLab = !!(this.pal && this.pal.starklab);
-    const isJackRabbit = !!(this.pal && this.pal.jackrabbit);
-    const hideStandbyTheme = isAllianz || isHogwarts || isStarkLab || isJackRabbit;
-    const hasYoutubeOrPres = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres")));
-    const showCss = !ok && (!hideStandbyTheme || hasYoutubeOrPres);
-    if (this.vscreenMatte) this.vscreenMatte.visible = ok;
+    const inAlOutdoor = isAllianz && this.zone === "lounge";
+    const showCss = !ok && !inAlOutdoor;
+    if (this.vscreenMatte) this.vscreenMatte.visible = ok && !inAlOutdoor;
     this.hole.visible = showCss;
     this.cssObj.visible = showCss;
     if (this.o && this.o.screenEl) this.o.screenEl.style.display = showCss ? "" : "none";
     if (this.o && this.o.cssHost) this.o.cssHost.style.display = showCss ? "" : "none";
-    if (typeof document !== "undefined" && document.body) {
-      document.body.classList.toggle("allianz-playing", isAllianz && (ok || hasYoutubeOrPres));
-      document.body.classList.toggle("hogwarts-playing", isHogwarts && (ok || hasYoutubeOrPres));
-      document.body.classList.toggle("starklab-playing", isStarkLab && (ok || hasYoutubeOrPres));
-      document.body.classList.toggle("jackrabbit-playing", isJackRabbit && (ok || hasYoutubeOrPres));
-    }
     if (this.vtex) {
       this.vtex.repeat.set(1, 1);
       this.vtex.offset.set(0, 0);
@@ -14584,8 +14657,16 @@ export class Theater {
     const isAl = !!(this.pal && this.pal.allianz);
     const next = isAl ? (this.me.z >= 100.0 ? "lounge" : "theater") : (this.me.z > ROOM.zMax ? "lounge" : "theater");
     if (isAl && this.allianzIntGroup && this.allianzExtGroup) {
-      this.allianzIntGroup.visible = (next !== "lounge");
-      this.allianzExtGroup.visible = (next === "lounge");
+      const isOut = (next === "lounge");
+      this.allianzIntGroup.visible = !isOut;
+      this.allianzExtGroup.visible = isOut;
+      this._fitVideoState = "";
+      if (isOut) {
+        this.hole.visible = false;
+        this.cssObj.visible = false;
+        if (this.o && this.o.screenEl) this.o.screenEl.style.display = "none";
+        if (this.o && this.o.cssHost) this.o.cssHost.style.display = "none";
+      }
     }
     if (next !== this.zone) {
       this.zone = next;
@@ -15651,38 +15732,40 @@ export class Theater {
             }
           }
           if (this.pal && this.pal.jackrabbit) {
-            nx = clamp(nx, -15.4, 15.4);
-            nz = clamp(nz, -19.2, ROOM.zMax - 0.45);
-            // 바 카운터 충돌 (z < -19.2 이미 제한됨) + 좌/우 6대 클래식카 부스 부드러운 원형/타원 충돌
-            const cars = [[-10.8,-10.2],[-11.2,0.8],[-10.8,11.8],[10.8,-10.2],[11.2,0.8],[10.8,11.8]];
-            for (const [cx, cz] of cars) {
-              const dx = (nx - cx) / 1.65, dz = (nz - cz) / 2.85;
-              const d = Math.hypot(dx, dz);
-              if (d < 1.0 && d > 1e-4) { nx = cx + (dx / d) * 1.65; nz = cz + (dz / d) * 2.85; }
+            nz = Math.max(nz, -19.2);
+            if (nz <= ROOM.zMax + 0.35) {
+              nx = clamp(nx, -15.4, 15.4);
+              const cars = [[-10.8,-10.2],[-11.2,0.8],[-10.8,11.8],[10.8,-10.2],[11.2,0.8],[10.8,11.8]];
+              for (const [cx, cz] of cars) {
+                const dx = (nx - cx) / 1.65, dz = (nz - cz) / 2.85;
+                const d = Math.hypot(dx, dz);
+                if (d < 1.0 && d > 1e-4) { nx = cx + (dx / d) * 1.65; nz = cz + (dz / d) * 2.85; }
+              }
             }
           }
           if (this.pal && this.pal.starklab) {
-            nx = clamp(nx, -14.2, 14.2);
-            nz = clamp(nz, -21.0, ROOM.zMax - 0.45);
-            // 중앙 아이언맨 슈트 어셈블리 갠트리 (0, -10.8, R=3.8) 충돌
-            const gdx = nx, gdz = nz + 10.8, gd = Math.hypot(gdx, gdz), gRad = 3.85;
-            if (gd < gRad) { const u = gd > 1e-4 ? gRad / gd : 1; nx = gdx * u; nz = -10.8 + (gd > 1e-4 ? gdz * u : gRad); }
-            // 중앙 홀로그램 설계 테이블 (|x|<3.1, z in 1.4..4.2) 충돌
-            if (Math.abs(nx) < 3.15 && nz > 1.75 && nz < 4.65) {
-              const dX = 3.15 - Math.abs(nx), dZ = Math.min(Math.abs(nz - 1.75), Math.abs(4.65 - nz));
-              if (dX < dZ) nx = nx < 0 ? -3.15 : 3.15;
-              else nz = nz < 3.2 ? 1.75 : 4.65;
+            nz = Math.max(nz, -21.0);
+            if (nz <= ROOM.zMax + 0.35) {
+              nx = clamp(nx, -14.2, 14.2);
+              const gdx = nx, gdz = nz + 10.8, gd = Math.hypot(gdx, gdz), gRad = 3.85;
+              if (gd < gRad) { const u = gd > 1e-4 ? gRad / gd : 1; nx = gdx * u; nz = -10.8 + (gd > 1e-4 ? gdz * u : gRad); }
+              if (Math.abs(nx) < 3.15 && nz > 1.75 && nz < 4.65) {
+                const dX = 3.15 - Math.abs(nx), dZ = Math.min(Math.abs(nz - 1.75), Math.abs(4.65 - nz));
+                if (dX < dZ) nx = nx < 0 ? -3.15 : 3.15;
+                else nz = nz < 3.2 ? 1.75 : 4.65;
+              }
             }
           }
           if (this.pal && this.pal.hogwarts) {
-            // 고딕 석조 벽체(x=±13.5) 안쪽 유지 + 4열 대형 연회 테이블 충돌 (중앙 통로·테이블 사이 자유 보행!)
-            nx = clamp(nx, -13.3, 13.3);
-            nz = clamp(nz, -16.4, ROOM.zMax - 0.45);
-            if (nz >= -12.6 && nz <= 23.4) {
-              for (const tx of [-10.0, -4.4, 4.4, 10.0]) {
-                const hw = 1.18;
-                if (Math.abs(nx - tx) < hw) {
-                  nx = (nx < tx) ? (tx - hw) : (tx + hw);
+            nz = Math.max(nz, -16.4);
+            if (nz <= ROOM.zMax + 0.35) {
+              nx = clamp(nx, -13.3, 13.3);
+              if (nz >= -12.6 && nz <= 23.4) {
+                for (const tx of [-10.0, -4.4, 4.4, 10.0]) {
+                  const hw = 1.18;
+                  if (Math.abs(nx - tx) < hw) {
+                    nx = (nx < tx) ? (tx - hw) : (tx + hw);
+                  }
                 }
               }
             }

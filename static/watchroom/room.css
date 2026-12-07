@@ -2123,13 +2123,6 @@ body.is-touch:not(.mob-chat-open) #chat{
 }
 
 /* ══ v261: 알리안츠 아레나 (스크린 완전 숨김 + 실사 건축 컬러 그레이딩 + 진짜 아날로그 필름 그레인) ══ */
-body[data-wr-theme="allianz"]:not(.allianz-playing) #css3d,
-body[data-wr-theme="allianz"]:not(.allianz-playing) #screen,
-body[data-wr-theme="allianz"]:not(.allianz-playing) #idle{
-  display:none !important;
-  opacity:0 !important;
-  pointer-events:none !important;
-}
 body[data-wr-theme="allianz"]:not(.dark-theater) #gl{
   filter:contrast(1.06) saturate(1.02) brightness(1.01);
 }
@@ -2144,13 +2137,6 @@ body[data-wr-theme="allianz"] #cinemaLens::after{
 }
 
 /* ══ v270: 호그와트 연회장 (대기 스크린 숨김 + 35mm 고딕 촛불·달빛 영화 톤 + 미세 아날로그 그레인) ══ */
-body[data-wr-theme="hogwarts"]:not(.hogwarts-playing) #css3d,
-body[data-wr-theme="hogwarts"]:not(.hogwarts-playing) #screen,
-body[data-wr-theme="hogwarts"]:not(.hogwarts-playing) #idle{
-  display:none !important;
-  opacity:0 !important;
-  pointer-events:none !important;
-}
 body[data-wr-theme="hogwarts"]:not(.dark-theater) #gl{
   filter:contrast(1.07) saturate(1.04) brightness(1.01);
 }
@@ -2165,13 +2151,6 @@ body[data-wr-theme="hogwarts"] #cinemaLens::after{
 }
 
 /* ══ v271: 토니 스타크 연구소 (대기 스크린 숨김 + 어벤져스 타워 시네마틱 틸/블루 하이테크 톤) ══ */
-body[data-wr-theme="starklab"]:not(.starklab-playing) #css3d,
-body[data-wr-theme="starklab"]:not(.starklab-playing) #screen,
-body[data-wr-theme="starklab"]:not(.starklab-playing) #idle{
-  display:none !important;
-  opacity:0 !important;
-  pointer-events:none !important;
-}
 body[data-wr-theme="starklab"]:not(.dark-theater) #gl{
   filter:contrast(1.08) saturate(1.05) brightness(1.01);
 }
@@ -2186,13 +2165,6 @@ body[data-wr-theme="starklab"] #cinemaLens::after{
 }
 
 /* ══ v273: 잭 래빗 슬림스 (펄프 픽션 · 1994 35mm 코닥 필름 톤 + 대기 스크린 숨김) ══ */
-body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #css3d,
-body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #screen,
-body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #idle{
-  display:none !important;
-  opacity:0 !important;
-  pointer-events:none !important;
-}
 body[data-wr-theme="jackrabbit"]:not(.dark-theater) #gl{
   filter:contrast(1.06) saturate(1.10) brightness(0.98);
 }
