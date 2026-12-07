@@ -1719,18 +1719,12 @@ def home_boot_bundle():
 
 
 def _prewarm_hot_static_gzip():
-    """서버 기동 직후 모바일 체감 속도에 직결되는 핵심 정적 에셋의 gzip 바이트를 RAM에 미리 캐시."""
-    try:
-        _get_index_bundle()
-    except Exception:
-        pass
+    """0.1 CPU 과부하를 피하기 위해 가벼운 핵심 파일(app.css, app.js, room.html 등)만 선별 Gzip 예열."""
     sdir = app.static_folder or "static"
     for rel in (
+        "app.css",
+        "app.js",
         "watchroom/room.html",
-        "watchroom/room.css",
-        "watchroom/room.js",
-        "watchroom/theater.js",
-        "watchroom/vendor/three/build/three.module.js",
         "tabs/together.html",
     ):
         try:
@@ -1739,25 +1733,28 @@ def _prewarm_hot_static_gzip():
                 continue
             with open(fp, "rb") as fh:
                 raw = fh.read()
-            if len(raw) < 1024 or len(raw) > 3_500_000:
+            if len(raw) < 1024 or len(raw) > 1_200_000:
                 continue
             ckey = ("/" + rel, len(raw), _hashlib.md5(raw[:512] + raw[-512:]).hexdigest())
             with _GZIP_LOCK:
                 if ckey in _GZIP_CACHE:
                     continue
-            gz = _gzip.compress(raw, compresslevel=6)
+            gz = _gzip.compress(raw, compresslevel=4)
             with _GZIP_LOCK:
                 _GZIP_CACHE[ckey] = gz
+            _time.sleep(0.15)
         except Exception:
             pass
 
 
 def _boot_prewarm_home_worker():
-    """서버 기동 즉시 DB 영구 큐레이션 캐시 적재 -> 정적 Gzip 예열 -> 홈 베이스 4레일 -> 유휴 시 미캐시 백그라운드 예열."""
+    """v256 저부하 부팅 워커: 기동 직후 0.1 CPU를 양보한 뒤 DB 캐시 -> 가벼운 정적 Gzip -> 날씨 순차 예열."""
+    _time.sleep(6.0)
     try:
         _load_cur_resolve_db_cache()
     except Exception:
         pass
+    _time.sleep(1.5)
     try:
         _prewarm_hot_static_gzip()
     except Exception:
@@ -1769,8 +1766,10 @@ def _boot_prewarm_home_worker():
             _get_col_posters_http_bundle()
         except Exception:
             pass
+        _time.sleep(1.0)
         try:
             _build_weather_rec("seoul", force=False, bg=True)
+            _time.sleep(1.0)
             _build_weather_rec("busan", force=False, bg=True)
         except Exception:
             pass
@@ -1815,12 +1814,13 @@ def _boot_prewarm_home_worker():
         try:
             kst_h = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour
             _fetch_all_kr_weather_batch(kst_h)
-            for ck in list(_KR_CITIES.keys()):
-                try:
-                    _build_weather_rec(ck, force=True, bg=True)
-                    _time.sleep(0.45)
-                except Exception:
-                    pass
+            for ck in ("seoul", "busan", "jeju"):
+                if ck in _KR_CITIES:
+                    try:
+                        _build_weather_rec(ck, force=True, bg=True)
+                        _time.sleep(1.2)
+                    except Exception:
+                        pass
         except Exception:
             pass
         _time.sleep(600.0)

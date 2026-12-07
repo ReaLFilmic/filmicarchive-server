@@ -2235,7 +2235,7 @@ def _prewarm_shop_bundle_async(diff="s1", want_sz="w185"):
 
 
 def _boot_prewarm_shop():
-    time.sleep(2.5)
+    time.sleep(16.0)
     # 서버 기동 직후 1단계(60편)만 우선 예열해 기동 부하를 줄이고, 2~6단계는 선택 시 즉시 예열합니다.
     for dk in ("s1",):
         for aisle in _SHOP_CATALOG_META[dk]:
@@ -3334,7 +3334,7 @@ def _prewarm_more_quiz_bg(exclude_set=None, count=3):
 
 def _boot_prewarm_quiz():
     """서버 기동 직후: 기존 DB 문제은행 60편을 RAM에 올리고, 미캐싱 랜덤 24편을 백그라운드로 추가 예열합니다."""
-    time.sleep(1.5)
+    time.sleep(14.0)
     try:
         _quiz_db_hydrate_ram_sample(60)
     except Exception:

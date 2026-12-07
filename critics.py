@@ -2197,7 +2197,7 @@ def _boot_and_idle_seed_loop():
        2순위: 홈 실시간/트렌드 레일(현재 상영·인기·평가 많은·한국·고평점 ~100편)
        3순위: 홈 큐레이션 덱 전체(762편, 여러 덱에 겹치는 인기작 우선)
        4순위: 퀴즈 · 3D 블루레이 가게 나머지 작품"""
-    time.sleep(0.6)
+    time.sleep(12.0)
     _preload_db_cache_to_ram()
     _load_imdb_dataset_sync()
 

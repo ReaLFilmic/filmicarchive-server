@@ -23,10 +23,10 @@ _started = False
 
 def _loop(url):
     # 서버가 막 켜진 직후에는 아직 요청을 받을 준비가 안 됐을 수 있어 잠깐 기다립니다
-    time.sleep(60)
+    time.sleep(75)
     while True:
         try:
-            requests.get(url, timeout=15, headers={"User-Agent": "keepalive/1.0"})
+            requests.get(url, timeout=40, headers={"User-Agent": "keepalive/1.0"})
         except Exception as e:
             # 실패해도 서버가 죽으면 안 됩니다. 다음 주기에 다시 시도합니다.
             print("[keepalive] 실패:", e, flush=True)
