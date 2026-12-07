@@ -4884,7 +4884,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "276";
+  var TAB_VER = "277";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -8291,9 +8291,9 @@
           '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' + wxSubHtml +
         '<div class="mrail-wrap">' +
-          '<button type="button" class="mrail-nav prev is-edge" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.25 6.25L8.5 12l5.75 5.75"/></svg></button>' +
+          '<button type="button" class="mrail-nav prev is-edge" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.75 5.75L8.5 12l6.25 6.25"/></svg></button>' +
           '<div class="mrail">' + sec.items.slice(0, isMobileUI() ? 10 : 18).map(function (it, i) { return mCardHtml(it, i, sec.id, rowRank); }).join("") + '</div>' +
-          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.75 6.25L15.5 12l-5.75 5.75"/></svg></button>' +
+          '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.25 5.75L15.5 12l-6.25 6.25"/></svg></button>' +
         '</div>';
     }
 

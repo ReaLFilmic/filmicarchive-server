@@ -20,10 +20,10 @@ export const SCREEN_IMAX   = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 
 export const SCREEN_SPHERE = { w: 72.0, h: 40.5, x: 0, y: 19.6, z: -9.8, tilt: 0.36, cssW: 1280, cssH: 720 }; // 돔 내부 전체를 채우는 초대형 16:9 파노라마 스크린 (모서리 잘림 0%)
 export const SCREEN_PLAZA  = { w: 23.0, h: 12.94, x: 0, y: 18.4, z: -23.4, cssW: 1280, cssH: 720 }; // 평면 광장·아트리움 공중 현수 미디어 스크린
 export const SCREEN_POOL   = { w: 20.4, h: 11.48, x: 0, y: 16.9, z: -23.4, cssW: 1280, cssH: 720 }; // 풀코어 리미널 수영장 전용 수면 위 현수 스크린 (천장 간섭 0%)
-export const SCREEN_ALLIANZ    = { w: 21.6, h: 9.20, x: 0, y: 30.4, z: -61.82, tilt: 0.15, cssW: 1280, cssH: 545 }; // 알리안츠 아레나 북측 전광판 스크린
-export const SCREEN_HOGWARTS   = { w: 14.4, h: 8.10, x: 0, y: 20.6, z: -18.80, tilt: 0.04, cssW: 1280, cssH: 720 }; // 호그와트 연회장 고딕 황동 현수 스크린
-export const SCREEN_STARKLAB   = { w: 13.6, h: 7.65, x: 0, y: 18.2, z: -18.40, tilt: 0.05, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 티타늄 홀로그램 스크린
-export const SCREEN_JACKRABBIT = { w: 13.8, h: 7.76, x: 0, y: 17.6, z: -19.20, tilt: 0.05, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 스크린
+export const SCREEN_ALLIANZ    = { w: 22.4, h: 12.60, x: 0, y: 29.8, z: -61.55, tilt: 0.15, cssW: 1280, cssH: 720 }; // 알리안츠 아레나 북측 16:9 초대형 전광판 스크린
+export const SCREEN_HOGWARTS   = { w: 16.8, h:  9.45, x: 0, y: 18.2, z: -18.80, tilt: 0.00, cssW: 1280, cssH: 720 }; // 호그와트 연회장 고딕 황동 현수 16:9 스크린
+export const SCREEN_STARKLAB   = { w: 16.0, h:  9.00, x: 0, y: 17.6, z: -18.40, tilt: 0.00, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 티타늄 시네마 16:9 스크린
+export const SCREEN_JACKRABBIT = { w: 15.2, h:  8.55, x: 0, y: 18.4, z: -19.60, tilt: 0.00, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 16:9 스크린
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -2411,7 +2411,7 @@ export class Theater {
     this.themeKey = THEMES[reqTh] ? reqTh : "classic";
     this.pal = THEMES[this.themeKey];
     applySeatLayout(this.themeKey);
-    this.screen = { ...(this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90) ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks) ? SCREEN_PLAZA : SCREEN_169) };
+    this.screen = { ...(this.pal.allianz ? SCREEN_ALLIANZ : this.pal.hogwarts ? SCREEN_HOGWARTS : this.pal.starklab ? SCREEN_STARKLAB : this.pal.jackrabbit ? SCREEN_JACKRABBIT : this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90) ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks) ? SCREEN_PLAZA : SCREEN_169) };
 
     this.avatars = new Map();
     this.occupied = new Map();
@@ -3846,19 +3846,20 @@ export class Theater {
     const fT = isImax ? 0.32 : 0.65;
     const trimT = isImax ? 0.06 : 0.1;
 
+    const nyOff = -Math.sin(tilt), nzOff = Math.cos(tilt);
     this.hole.scale.set(w, h, 1);
-    this.hole.position.set(x, y, z + 0.03);
+    this.hole.position.set(x, y + nyOff * 0.03, z + nzOff * 0.03);
     this.hole.rotation.set(tilt, 0, 0);
     this.hole.renderOrder = isSphere ? -5 : 0;
 
     if (this.vscreenMatte) {
-      this.vscreenMatte.position.set(x, y, z + 0.036);
+      this.vscreenMatte.position.set(x, y + nyOff * 0.036, z + nzOff * 0.036);
       this.vscreenMatte.scale.set(w, h, 1);
-      this.vscreenMatte.rotation.set(0, 0, 0);
+      this.vscreenMatte.rotation.set(tilt, 0, 0);
     }
-    this.vscreen.position.set(x, y, z + 0.045);
+    this.vscreen.position.set(x, y + nyOff * 0.045, z + nzOff * 0.045);
     this.vscreen.scale.set(w, h, 1);
-    this.vscreen.rotation.set(0, 0, 0);
+    this.vscreen.rotation.set(tilt, 0, 0);
 
     if (this.subPlane) {
       const stripH = h * (isSphere ? 0.30 : 0.42);
@@ -8291,42 +8292,39 @@ export class Theater {
     });
     const jbGlowMeshes = [];
     const buildJumbotron = (jz, faceSign) => {
+      const isNorthCinema = (faceSign > 0);
       const jg = new THREE.Group();
-      jg.position.set(0, 30.4, jz);
-      jg.rotation.x = faceSign * 0.15; // 실제 8.5° 하향 시야각 틸트
-      // 슬림 매트-블랙 알루미늄 LED 캐비닛 본체 + 상하좌우 얇은 베젤 프레임 (22.1×9.7m)
-      const housing  = new THREE.Mesh(new THREE.BoxGeometry(22.1, 9.65, 1.15), trussMat);
-      const bezelTop = new THREE.Mesh(new THREE.BoxGeometry(22.35, 0.26, 1.38), ironMat); bezelTop.position.y =  4.84;
-      const bezelBot = new THREE.Mesh(new THREE.BoxGeometry(22.35, 0.26, 1.38), ironMat); bezelBot.position.y = -4.84;
-      const bezelL   = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.8, 1.38), ironMat);   bezelL.position.x   = -11.06;
-      const bezelR   = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.8, 1.38), ironMat);   bezelR.position.x   =  11.06;
-      // 21.6×9.2m 네이티브 2048×872 발광 LED 스크린 전면
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 9.2), jbMat);
-      face.position.z = faceSign * 0.60;
-      if (faceSign < 0) face.rotation.y = Math.PI;
-      // 전면 야간 LED 광학 블룸 헤일로 (실제 어두운 경기장 천장 아래 스크린 빛 번짐!)
-      const bloomPl = new THREE.Mesh(new THREE.PlaneGeometry(27.2, 12.8), jbGlowMat);
-      bloomPl.position.z = faceSign * 0.66;
-      if (faceSign < 0) bloomPl.rotation.y = Math.PI;
-      jbGlowMeshes.push(bloomPl);
-      // 후면 정비 캣워크 빔 + 상부 4개 수직 서스펜션 행거 + 대각선 강철 브레이싱
-      const rearCat = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.28, 0.95), trussMat);
-      rearCat.position.set(0, -3.6, -faceSign * 1.05);
-      const topTruss = new THREE.Mesh(new THREE.BoxGeometry(22.2, 0.42, 0.72), trussMat);
-      topTruss.position.set(0, 5.25, 0);
+      jg.position.set(0, isNorthCinema ? 29.8 : 30.4, jz);
+      jg.rotation.x = faceSign * 0.15;
+      const hw = isNorthCinema ? 23.0 : 22.1;
+      const hh = isNorthCinema ? 13.1 : 9.65;
+      const housing  = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, 1.15), trussMat);
+      const bezelTop = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.3, 0.28, 1.38), ironMat); bezelTop.position.y =  hh * 0.5 + 0.02;
+      const bezelBot = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.3, 0.28, 1.38), ironMat); bezelBot.position.y = -hh * 0.5 - 0.02;
+      const bezelL   = new THREE.Mesh(new THREE.BoxGeometry(0.28, hh + 0.2, 1.38), ironMat); bezelL.position.x   = -hw * 0.5 - 0.02;
+      const bezelR   = new THREE.Mesh(new THREE.BoxGeometry(0.28, hh + 0.2, 1.38), ironMat); bezelR.position.x   =  hw * 0.5 + 0.02;
+      // 북측 전광판은 실제 영화/유튜브 재생 스크린(SCREEN_ALLIANZ)이 가림 없이 바로 뜨도록 정적 텍스처/블룸 생략!
+      // 남측 전광판(관람객 뒤쪽)은 실제 분데스리가 생중계 LED 보드 유지
+      if (!isNorthCinema) {
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 9.2), jbMat);
+        face.position.z = faceSign * 0.60;
+        face.rotation.y = Math.PI;
+        const bloomPl = new THREE.Mesh(new THREE.PlaneGeometry(27.2, 12.8), jbGlowMat);
+        bloomPl.position.z = faceSign * 0.66;
+        bloomPl.rotation.y = Math.PI;
+        jbGlowMeshes.push(bloomPl);
+        jg.add(face, bloomPl);
+      }
+      const rearCat = new THREE.Mesh(new THREE.BoxGeometry(hw - 0.8, 0.28, 0.95), trussMat);
+      rearCat.position.set(0, -hh * 0.35, -faceSign * 1.05);
+      const topTruss = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.2, 0.42, 0.72), trussMat);
+      topTruss.position.set(0, hh * 0.5 + 0.42, 0);
       for (const hx of [-9.4, -3.2, 3.2, 9.4]) {
-        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 9.2, 8), trussMat);
-        hanger.position.set(hx, 9.6, 0);
+        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 8.4, 8), trussMat);
+        hanger.position.set(hx, hh * 0.5 + 4.4, 0);
         jg.add(hanger);
       }
-      // 대각선 X-브레이스 안정 와이어
-      for (const sx of [-6.3, 6.3]) {
-        const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 7.6, 6), ironMat);
-        brace.position.set(sx, 8.2, 0);
-        brace.rotation.z = sx < 0 ? 0.48 : -0.48;
-        jg.add(brace);
-      }
-      jg.add(housing, bezelTop, bezelBot, bezelL, bezelR, face, bloomPl, rearCat, topTruss);
+      jg.add(housing, bezelTop, bezelBot, bezelL, bezelR, rearCat, topTruss);
       gInt.add(jg);
     };
     buildJumbotron(CZ - 40.5,  1);
@@ -8983,10 +8981,11 @@ export class Theater {
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     });
     this.wonderFadeMats.push({ m: shaftMat, base: 0.045, kind: "hogwarts" });
-    for (const sxOff of [-3.6, 0.0, 3.6]) {
-      const shMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 24.0), shaftMat);
-      shMesh.position.set(sxOff, yF + 9.2, HALL_Z0 + 8.6);
-      shMesh.rotation.x = 0.72;
+    // 달빛 갓레이를 스크린(z=-18.8) 뒤쪽 창문 바로 앞으로 배치해 영사 화면 가림 0%!
+    for (const sxOff of [-4.2, 4.2]) {
+      const shMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 16.0), shaftMat);
+      shMesh.position.set(sxOff, yF + 7.2, HALL_Z0 + 2.6);
+      shMesh.rotation.x = 0.48;
       g.add(shMesh);
     }
 
@@ -9160,11 +9159,17 @@ export class Theater {
       const flInstA = new THREE.InstancedMesh(flGeoA, candleFlameMat, perCluster);
       const flInstB = new THREE.InstancedMesh(flGeoB, candleFlameMat, perCluster);
       for (let i = 0; i < perCluster; i++) {
-        // 중앙과 4열 테이블 상공을 자연스럽게 채우는 분포
-        const cx = (sRand() - 0.5) * 25.5;
-        const cz = -20.5 + sRand() * 44.5;
-        // 양쪽 벽 쪽이 살짝 높고 중앙은 5.6~12.8m 사이 유기적 층위
-        const cy = yF + 5.8 + sRand() * 7.6 + Math.abs(cx) * 0.14;
+        // 스크린 시야 통로(|x|<9.2, y<23.8, z>-19.5)를 100% 비우고 좌·우 테이블 상공 및 스크린 상부 천장으로 배치!
+        let cx = (sRand() - 0.5) * 26.4;
+        const cz = -17.8 + sRand() * 42.5;
+        let cy = yF + 6.0 + sRand() * 7.4 + Math.abs(cx) * 0.12;
+        if (Math.abs(cx) < 9.4 && cy < yF + 13.8) {
+          if (sRand() < 0.68) {
+            cx = (cx < 0 ? -1 : 1) * (9.5 + sRand() * 3.8);
+          } else {
+            cy = yF + 14.0 + sRand() * 3.8; // 스크린 상단(y=22.92) 위로 우아하게 부유!
+          }
+        }
         const hC = 0.55 + sRand() * 0.92;
         dum.position.set(cx, cy, cz);
         dum.rotation.set((sRand() - 0.5) * 0.05, sRand() * Math.PI, (sRand() - 0.5) * 0.05);
@@ -9210,18 +9215,18 @@ export class Theater {
       this.hogwartsFireLights.push({ l: pl, base: inten, phase: idx * 1.7 });
     });
 
-    // ── 9. 연회장 전용 고딕 참나무 & 황동 현수 스크린 프레임 (SCREEN_HOGWARTS: 14.4×8.1m, y=20.6, z=-18.8) ──
+    // ── 9. 연회장 전용 고딕 참나무 & 황동 현수 스크린 프레임 (SCREEN_HOGWARTS: 16.8×9.45m, y=18.2, z=-18.80, tilt=0) ──
+    // 프레임 백킹(z=-19.22, 전면 -19.10)을 스크린(-18.80)보다 0.30m 확실히 뒤로 이격해 영사 화면 가림 0%!
     const scrH = new THREE.Group();
-    scrH.position.set(0, 20.6, -18.88);
-    scrH.rotation.x = 0.04;
-    const hBack  = new THREE.Mesh(new THREE.BoxGeometry(15.2, 8.9, 0.28), darkTimberMat);
-    const hTopB  = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.42, 0.44), brassMat); hTopB.position.y =  4.45;
-    const hBotB  = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.38, 0.44), brassMat); hBotB.position.y = -4.45;
-    const hSideL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 9.2, 0.44), brassMat);  hSideL.position.x = -7.62;
-    const hSideR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 9.2, 0.44), brassMat);  hSideR.position.x =  7.62;
-    for (const chX of [-6.4, 6.4]) {
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 6.6, 8), ironMat);
-      chain.position.set(chX, 7.6, 0);
+    scrH.position.set(0, 18.2, -19.22);
+    const hBack  = new THREE.Mesh(new THREE.BoxGeometry(17.5, 10.15, 0.24), darkTimberMat);
+    const hTopB  = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.38, 0.42), brassMat); hTopB.position.set(0,  4.92, 0.14);
+    const hBotB  = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.36, 0.42), brassMat); hBotB.position.set(0, -4.92, 0.14);
+    const hSideL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 10.2, 0.42), brassMat); hSideL.position.set(-8.58, 0, 0.14);
+    const hSideR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 10.2, 0.42), brassMat); hSideR.position.set( 8.58, 0, 0.14);
+    for (const chX of [-7.4, 7.4]) {
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 9.2, 8), ironMat);
+      chain.position.set(chX, 9.6, 0);
       scrH.add(chain);
     }
     scrH.add(hBack, hTopB, hBotB, hSideL, hSideR);
@@ -9588,10 +9593,10 @@ export class Theater {
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     });
     this.wonderFadeMats.push({ m: sunShaftMat, base: 0.036, kind: "starklab" });
-    for (const sxOff of [-4.2, 4.2]) {
-      const shaft = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 22.0), sunShaftMat);
-      shaft.position.set(sxOff, yF + 6.5, LAB_Z0 + 8.5);
-      shaft.rotation.x = 0.85;
+    for (const sxOff of [-10.8, 10.8]) {
+      const shaft = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 18.0), sunShaftMat);
+      shaft.position.set(sxOff, yF + 6.2, LAB_Z0 + 5.2);
+      shaft.rotation.x = 0.72;
       g.add(shaft);
       dynObjs.push(shaft);
     }
@@ -9679,25 +9684,23 @@ export class Theater {
       g.add(clampBlk);
     }
 
-    // ★ 레고 아이언맨 완전 삭제 -> 정밀 항공우주급 마크-85 아크 플라즈마 추진/코어 격납 리그 (Lathe + 다중 티타늄/골드 링)! ★
-    const corePed = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.92, 0.52, 24), darkSteelMat);
-    corePed.position.set(0, yF + 0.70, gantryZ);
-    const coreGlassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 2.35, 28, 1, true), labGlassMat);
-    coreGlassCyl.position.set(0, yF + 2.15, gantryZ);
-    const coreTopCap = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 0.82, 0.38, 24), darkSteelMat);
-    coreTopCap.position.set(0, yF + 3.45, gantryZ);
+    // ★ 로우-프로파일 항공우주급 아크 플라즈마 격납 리그 (상단 y=12.35m로 억제해 뒤쪽 스크린 시야 100% 개방!) ★
+    const corePed = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.96, 0.40, 24), darkSteelMat);
+    corePed.position.set(0, yF + 0.62, gantryZ);
+    const coreGlassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 1.25, 28, 1, true), labGlassMat);
+    coreGlassCyl.position.set(0, yF + 1.42, gantryZ);
+    const coreTopCap = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 0.84, 0.24, 24), darkSteelMat);
+    coreTopCap.position.set(0, yF + 2.12, gantryZ);
     g.add(corePed, coreGlassCyl, coreTopCap);
     dynObjs.push(coreGlassCyl);
-    // 4개 수직 티타늄 텐션 로드 + 구리 냉각 코일
     for (let ri = 0; ri < 4; ri++) {
       const a = (ri / 4) * Math.PI * 2 + Math.PI / 4;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.75, 10), brushedAluMat);
-      rod.position.set(Math.cos(a) * 1.02, yF + 2.15, gantryZ + Math.sin(a) * 1.02);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.50, 10), brushedAluMat);
+      rod.position.set(Math.cos(a) * 1.02, yF + 1.42, gantryZ + Math.sin(a) * 1.02);
       g.add(rod);
     }
-    // 내부 3축 회전 자이로스코프 아크 코어 (골드 티타늄 + 구리 코일 + 빛나는 팔라듐 코어!)
     const gyroGrp = new THREE.Group();
-    gyroGrp.position.set(0, yF + 2.12, gantryZ);
+    gyroGrp.position.set(0, yF + 1.42, gantryZ);
     const gyroR1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 12, 36), goldAlloyMat);
     const gyroR2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.048, 12, 32), copperMat);
     gyroR2.rotation.x = Math.PI / 2;
@@ -9778,14 +9781,15 @@ export class Theater {
       this.starkArms.push({ shoulder, elbow, baseS: shoulder.rotation.x, baseE: elbow.rotation.x, phase });
     };
 
-    buildStarkRobotArm(new THREE.Vector3(-1.6, yF + CEIL_H - 0.55, gantryZ + 1.5), true,   0.32, 0.0);
-    buildStarkRobotArm(new THREE.Vector3(-3.4, yF + 0.28,          gantryZ + 0.9), false,  1.28, 1.8);
-    buildStarkRobotArm(new THREE.Vector3( 3.3, yF + 0.28,          gantryZ + 0.7), false, -1.32, 3.6);
+    // 로봇 암 3기를 중앙 스크린 시야 밖(좌·우 외곽 & 우측 거더)으로 배치해 스크린 가림 0%!
+    buildStarkRobotArm(new THREE.Vector3(10.6, yF + CEIL_H - 0.55, gantryZ + 0.6), true,  -0.55, 0.0);
+    buildStarkRobotArm(new THREE.Vector3(-8.8, yF + 0.28,          gantryZ + 1.2), false,  1.15, 1.8);
+    buildStarkRobotArm(new THREE.Vector3( 8.8, yF + 0.28,          gantryZ + 1.0), false, -1.18, 3.6);
 
     const weldFlare = new THREE.Sprite(new THREE.SpriteMaterial({
       map: spkTex, color: 0xa6ecff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    weldFlare.position.set(0.0, yF + 2.12, gantryZ + 0.28);
+    weldFlare.position.set(0.0, yF + 1.44, gantryZ + 0.28);
     weldFlare.scale.set(2.0, 1.15, 1);
     g.add(weldFlare);
     dynObjs.push(weldFlare);
@@ -9808,28 +9812,28 @@ export class Theater {
     g.add(deskPed, deskTop, deskRim, deskGlass, deskLines);
     dynObjs.push(deskGlass, deskLines);
 
-    // 거친 흰색 와이어프레임 공 삭제 -> 은은한 홀로그램 프로젝션 원뿔 + 정밀 시안 궤도 링!
+    // 테이블 상부 로우-프로파일 홀로그램 궤도(y=11.55m — 착석 시야선 아래로 완전히 낮춰 스크린 가림 0%!)
     const holoProjCone = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.45, 0.35, 1.55, 28, 1, true),
+      new THREE.CylinderGeometry(0.95, 0.30, 0.72, 28, 1, true),
       new THREE.MeshBasicMaterial({ color: 0x3ec8ff, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
     );
-    holoProjCone.position.set(0, yF + 1.78, deskZ);
+    holoProjCone.position.set(0, yF + 1.38, deskZ);
     g.add(holoProjCone);
     dynObjs.push(holoProjCone);
 
     const holoOrbitGrp = new THREE.Group();
-    holoOrbitGrp.position.set(0, yF + 2.05, deskZ);
+    holoOrbitGrp.position.set(0, yF + 1.52, deskZ);
     const hRingMat = new THREE.MeshBasicMaterial({ color: 0x62e2ff, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false });
-    const hR1 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.010, 8, 48), hRingMat); hR1.rotation.x = Math.PI / 2;
-    const hR2 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.008, 8, 40), hRingMat); hR2.rotation.x = Math.PI / 3;
-    const hR3 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.012, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffb252, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const hR1 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.010, 8, 48), hRingMat); hR1.rotation.x = Math.PI / 2;
+    const hR2 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.008, 8, 40), hRingMat); hR2.rotation.x = Math.PI / 3;
+    const hR3 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffb252, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
     hR3.rotation.y = Math.PI / 4;
     holoOrbitGrp.add(hR1, hR2, hR3);
     g.add(holoOrbitGrp);
     dynObjs.push(holoOrbitGrp);
     this.starkSpinners.push({ obj: holoOrbitGrp, ry: 0.38, rx: 0.08 });
 
-    // ★ 앞·뒤 양쪽 모두 정방향으로 읽히는 투명 유리 JARVIS HUD 패널 빌더 (거울 반전 버그 0%!) ★
+    // 양면 정방향 투명 유리 JARVIS HUD 패널 (좌·우 외곽 x=±6.2로 넓게 배치해 중앙 스크린 시야 100% 개방!)
     const buildReadableHoloPanel = (w, h, tex, pos, ry) => {
       const pg = new THREE.Group();
       pg.position.set(pos[0], pos[1], pos[2]);
@@ -9839,16 +9843,14 @@ export class Theater {
       frontP.position.z = 0.012;
       const backP = new THREE.Mesh(new THREE.PlaneGeometry(w, h), matF);
       backP.position.z = -0.012;
-      backP.rotation.y = Math.PI; // 뒤에서 볼 때도 글자가 좌우 반전되지 않고 정방향!
-      // 얇은 반투명 유리 프레임
+      backP.rotation.y = Math.PI;
       const glassB = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.06, h + 0.06), labGlassMat);
       pg.add(glassB, frontP, backP);
       g.add(pg);
       dynObjs.push(pg);
     };
-    buildReadableHoloPanel(3.5, 1.75, uiTex1, [-3.55, yF + 2.25, deskZ - 0.55],  0.34);
-    buildReadableHoloPanel(3.5, 1.75, uiTex2, [ 3.55, yF + 2.25, deskZ - 0.55], -0.34);
-    buildReadableHoloPanel(4.2, 2.10, uiTex1, [ 0.00, yF + 3.45, deskZ - 1.15],  0.00);
+    buildReadableHoloPanel(3.4, 1.70, uiTex1, [-6.4, yF + 2.05, deskZ - 0.6],  0.52);
+    buildReadableHoloPanel(3.4, 1.70, uiTex2, [ 6.4, yF + 2.05, deskZ - 0.6], -0.52);
 
     // ── 6. 좌측 벽 (x = -17.0m): ★ 실제 토카막(Tokamak) · 스타크 아크 핵융합 원자로 격납 챔버 ★ ──
     const arcZ = -12.0;
@@ -10156,20 +10158,22 @@ export class Theater {
       { l: skylightFill,  base: 260, kind: "starklab" },
     );
 
-    // ── 10. 스타크 연구소 전용 티타늄 & 시안 LED 현수 시네마 프레임 (SCREEN_STARKLAB: 13.6×7.65m, y=18.2, z=-18.4) ──
+    // ── 10. 스타크 연구소 전용 티타늄 & 시안 LED 현수 시네마 프레임 (SCREEN_STARKLAB: 16.0×9.0m, y=17.6, z=-18.40, tilt=0) ──
+    // 프레임 백킹(z=-18.82, 전면 -18.71)을 스크린(-18.40)보다 0.31m 뒤로 이격해 영사 화면 가림 0%!
     const scrS = new THREE.Group();
-    scrS.position.set(0, 18.2, -18.48);
-    scrS.rotation.x = 0.05;
-    const sBack  = new THREE.Mesh(new THREE.BoxGeometry(14.3, 8.35, 0.24), darkSteelMat);
-    const sTopB  = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.26, 0.38), brushedAluMat); sTopB.position.y =  4.18;
-    const sBotB  = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.26, 0.38), brushedAluMat); sBotB.position.y = -4.18;
-    const sLedB  = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.06, 0.42), cyanLedMat);    sLedB.position.y = -4.18;
-    for (const sxB of [-5.8, 5.8]) {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.4, 8), darkSteelMat);
-      arm.position.set(sxB, 6.7, 0);
+    scrS.position.set(0, 17.6, -18.82);
+    const sBack  = new THREE.Mesh(new THREE.BoxGeometry(16.6, 9.6, 0.22), darkSteelMat);
+    const sTopB  = new THREE.Mesh(new THREE.BoxGeometry(16.9, 0.28, 0.38), brushedAluMat); sTopB.position.set(0,  4.66, 0.14);
+    const sBotB  = new THREE.Mesh(new THREE.BoxGeometry(16.9, 0.28, 0.38), brushedAluMat); sBotB.position.set(0, -4.66, 0.14);
+    const sSideL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 9.6, 0.38), brushedAluMat);  sSideL.position.set(-8.16, 0, 0.14);
+    const sSideR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 9.6, 0.38), brushedAluMat);  sSideR.position.set( 8.16, 0, 0.14);
+    const sLedB  = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.05, 0.42), cyanLedMat);    sLedB.position.set(0, -4.66, 0.18);
+    for (const sxB of [-6.8, 6.8]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.6, 8), darkSteelMat);
+      arm.position.set(sxB, 6.3, 0);
       scrS.add(arm);
     }
-    scrS.add(sBack, sTopB, sBotB, sLedB);
+    scrS.add(sBack, sTopB, sBotB, sSideL, sSideR, sLedB);
     g.add(scrS);
 
     this._optimizeMobileMaterials(g);
@@ -10313,13 +10317,13 @@ export class Theater {
     backRedR.position.set( 11.4, yF + 2.45, Z0 + 0.3);
     const backRedTop = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.35, 0.6), redWallMat);
     backRedTop.position.set(0, yF + 4.22, Z0 + 0.3);
-    // 상단 미드나잇 블루 구기 박공 벽 (y = 4.9 .. 12.2m — sources 74~77!)
+    // 상단 미드나잇 블루 구기 박공 벽 (y = 4.9 .. 15.0m — 스크린 상단 위로 충분한 공간 확보!)
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-HW - 0.5, 4.9);
     gableShape.lineTo( HW + 0.5, 4.9);
-    gableShape.lineTo( HW + 0.5, 8.2);
-    gableShape.lineTo( 0,        12.4);
-    gableShape.lineTo(-HW - 0.5, 8.2);
+    gableShape.lineTo( HW + 0.5, 10.6);
+    gableShape.lineTo( 0,        15.0);
+    gableShape.lineTo(-HW - 0.5, 10.6);
     gableShape.closePath();
     const backBlueGable = new THREE.Mesh(new THREE.ShapeGeometry(gableShape), blueGableMat);
     backBlueGable.position.set(0, yF, Z0 + 0.55);
@@ -10409,15 +10413,15 @@ export class Theater {
       dynObjs.push(p);
       return m;
     };
-    const cocktMat = addNeon(nCocktTex, 5.2, 1.75,  0.0, 5.95, Z0 + 0.78);
+    const cocktMat = addNeon(nCocktTex, 4.4, 1.48, -11.4, 5.85, Z0 + 0.78);
     addNeon(nJrsTex,   4.4, 1.95, -9.2, 3.25, Z0 + 0.72);
     addNeon(nShakeTex, 1.85, 2.25, 6.4, 3.15, Z0 + 0.72);
     addNeon(nIceTex,   3.0, 1.65, 10.6, 3.25, Z0 + 0.72);
     this.jrNeonFlicker = cocktMat;
 
-    // ★ 3D 크롬 아토믹 스푸트니크 샹들리에 (sources 74, 75, 76, 77 중앙 바 위 시그니처!) ★
+    // ★ 3D 크롬 아토믹 스푸트니크 샹들리에 (좌측 부스 상공으로 배치해 중앙 스크린 시야 100% 개방!) ★
     const sputnik = new THREE.Group();
-    sputnik.position.set(0, yF + 5.8, Z0 + 3.4);
+    sputnik.position.set(-10.2, yF + 8.0, -5.2);
     const spHub = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), chromeMat);
     const spRodGeo = new THREE.CylinderGeometry(0.016, 0.012, 2.2, 6);
     const spBulbGeo = new THREE.SphereGeometry(0.075, 8, 8);
@@ -10454,38 +10458,40 @@ export class Theater {
       // 상단 블루 네온 코브 스트립 (측벽과 경사 천장 사이!)
       const coveNeon = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, LEN - 1.0), neonBlueBarMat);
       coveNeon.position.set(sx * (HW - 0.15), yF + 7.55, MIDZ);
-      // 박공 경사 천장 슬로프
+      // 상단 블루 프리즈 (yF + 7.6 .. yF + 10.6) + 박공 경사 천장 슬로프 (yF + 12.8 — 스크린 상단 위로 완전 개방!)
+      const upperBlueSide = new THREE.Mesh(new THREE.PlaneGeometry(LEN, 3.2), blueGableMat);
+      upperBlueSide.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      upperBlueSide.position.set(sx * HW, yF + 9.1, MIDZ);
       const ceilSlope = new THREE.Mesh(new THREE.PlaneGeometry(19.2, LEN + 2), blueGableMat);
       ceilSlope.rotation.x = Math.PI / 2;
       ceilSlope.rotation.y = sx * 0.24;
-      ceilSlope.position.set(sx * 9.0, yF + 10.2, MIDZ);
-      g.add(stoneWall, coveNeon, ceilSlope);
+      ceilSlope.position.set(sx * 9.0, yF + 12.8, MIDZ);
+      g.add(stoneWall, upperBlueSide, coveNeon, ceilSlope);
     }
 
-    // 6본 다크 우드/스틸 미드센추리 박공 천장 빔 + 원반 글로브 펜던트 램프 10기 (sources 74 & 75!)
+    // 6본 다크 우드/스틸 미드센추리 박공 천장 빔 (yF + 12.55 = 22.75m~24.8m — 스크린 상단 22.68m과 간섭 0%!)
     for (const bz of [-18.5, -10.0, -1.5, 7.0, 15.5, 24.0]) {
       for (const sx of [-1, 1]) {
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(18.8, 0.52, 0.42), darkBeamMat);
-        beam.position.set(sx * 9.0, yF + 9.95, bz);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(18.8, 0.48, 0.40), darkBeamMat);
+        beam.position.set(sx * 9.0, yF + 12.55, bz);
         beam.rotation.z = sx * -0.24;
         g.add(beam);
       }
-      // 좌·우 펜던트 사우서 글로브 램프
       if (bz > -18 && bz < 22) {
-        for (const lx of [-10.5, 10.5]) {
-          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.8, 6), darkBeamMat);
-          cord.position.set(lx, yF + 7.6, bz);
+        for (const lx of [-12.2, 12.2]) {
+          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 4.6, 6), darkBeamMat);
+          cord.position.set(lx, yF + 9.2, bz);
           const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.18, 0.12, 16), chromeMat);
-          saucer.position.set(lx, yF + 6.25, bz);
+          saucer.position.set(lx, yF + 6.9, bz);
           const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), warmBulbMat);
-          globe.position.set(lx, yF + 6.08, bz);
+          globe.position.set(lx, yF + 6.72, bz);
           g.add(cord, saucer, globe);
         }
       }
     }
     // 남측 뒷벽 상단 블루 마감
-    const southTop = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 1, 8.6, 0.7), blueGableMat);
-    southTop.position.set(0, yF + DOOR_H + 4.3, Z1 + 0.35);
+    const southTop = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 1, 11.4, 0.7), blueGableMat);
+    southTop.position.set(0, yF + DOOR_H + 5.7, Z1 + 0.35);
     g.add(southTop);
 
     // ── 5. ★ 실차 곡면 비례 1959 캐딜락 엘도라도 컨버터블 다이닝 부스 6대 (ExtrudeGeometry 베지어 차체 + 휠아치 + 샤크 테일핀!) ★ ──
@@ -10727,19 +10733,19 @@ export class Theater {
       { l: rearFillL,  base: 220, kind: "jackrabbit" },
     );
 
-    // ── 7. 잭 래빗 슬림스 전용 50s 크롬 & 네온 드라이브인 마퀴 스크린 프레임 (SCREEN_JACKRABBIT: 13.8×7.76m, y=17.6, z=-19.2) ──
+    // ── 7. 잭 래빗 슬림스 전용 50s 크롬 & 네온 마퀴 스크린 프레임 (SCREEN_JACKRABBIT: 15.2×8.55m, y=18.4, z=-19.60, tilt=0) ──
+    // 프레임 백킹(z=-20.02, 전면 -19.91)을 스크린(-19.60)보다 0.31m 뒤로 이격해 영사 화면 가림 0%!
     const scrJ = new THREE.Group();
-    scrJ.position.set(0, 17.6, -19.28);
-    scrJ.rotation.x = 0.05;
-    const jBack  = new THREE.Mesh(new THREE.BoxGeometry(14.5, 8.45, 0.24), darkBeamMat);
-    const jTopR  = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.26, 0.38), chromeMat);     jTopR.position.y =  4.25;
-    const jBotR  = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.26, 0.38), chromeMat);     jBotR.position.y = -4.25;
-    const jSideL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.7, 0.38), chromeMat);      jSideL.position.x = -7.32;
-    const jSideR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.7, 0.38), chromeMat);      jSideR.position.x =  7.32;
-    const jNeon  = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.06, 0.42), neonRedBarMat); jNeon.position.y = -4.25;
-    for (const jxB of [-5.8, 5.8]) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 3.6, 8), chromeMat);
-      rod.position.set(jxB, 5.9, 0);
+    scrJ.position.set(0, 18.4, -20.02);
+    const jBack  = new THREE.Mesh(new THREE.BoxGeometry(15.8, 9.15, 0.22), darkBeamMat);
+    const jTopR  = new THREE.Mesh(new THREE.BoxGeometry(16.1, 0.26, 0.38), chromeMat);     jTopR.position.set(0,  4.44, 0.14);
+    const jBotR  = new THREE.Mesh(new THREE.BoxGeometry(16.1, 0.26, 0.38), chromeMat);     jBotR.position.set(0, -4.44, 0.14);
+    const jSideL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.15, 0.38), chromeMat);     jSideL.position.set(-7.76, 0, 0.14);
+    const jSideR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.15, 0.38), chromeMat);     jSideR.position.set( 7.76, 0, 0.14);
+    const jNeon  = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.06, 0.42), neonRedBarMat); jNeon.position.set(0, -4.44, 0.18);
+    for (const jxB of [-6.4, 6.4]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.6, 8), chromeMat);
+      rod.position.set(jxB, 6.6, 0);
       scrJ.add(rod);
     }
     scrJ.add(jBack, jTopR, jBotR, jSideL, jSideR, jNeon);
