@@ -1744,6 +1744,134 @@ function bakeSeatContactAO(geo, mode) {
 }
 
 /** 실제 영화관 비상구 유도등 텍스처 (백라이트 + 픽토그램 + EXIT · 비상구) */
+/* ── 실사 디자이너 가구 공용 고해상도 곡면 지오메트리 빌더 (v285: 부유 부품 0% · 다각형 각짐 0%) ── */
+function makeBeveledPadGeo(w, d, h, r, bev = 0.024, segs = 10) {
+  const rr = Math.min(r, w * 0.45, d * 0.45);
+  const hw = w * 0.5, hd = d * 0.5;
+  const sh = new THREE.Shape();
+  sh.moveTo(-hw + rr, -hd);
+  sh.lineTo( hw - rr, -hd);
+  sh.quadraticCurveTo( hw, -hd,  hw, -hd + rr);
+  sh.lineTo( hw,  hd - rr);
+  sh.quadraticCurveTo( hw,  hd,  hw - rr,  hd);
+  sh.lineTo(-hw + rr,  hd);
+  sh.quadraticCurveTo(-hw,  hd, -hw,  hd - rr);
+  sh.lineTo(-hw, -hd + rr);
+  sh.quadraticCurveTo(-hw, -hd, -hw + rr, -hd);
+  const innerH = Math.max(0.008, h - bev * 2);
+  let geo = new THREE.ExtrudeGeometry(sh, {
+    depth: innerH,
+    curveSegments: segs,
+    bevelEnabled: true,
+    bevelThickness: bev,
+    bevelSize: bev * 0.92,
+    bevelSegments: 4,
+  });
+  geo.rotateX(-Math.PI / 2); // 이제 XZ가 수평, Y가 두께(0..h)!
+  geo.translate(0, bev, 0);
+  geo = applyBoxUV(geo, 0.55, 0.55, true);
+  return geo;
+}
+
+function makeCurvedBackGeo(radius, height, arcRad, thick = 0.052, segs = 24) {
+  // XZ 평면에서 +Z(등 뒤) 방향으로 휘어진 두꺼운 인체공학 곡면 등받이 (+Y로 압출 + 상하단 부드러운 베벨!)
+  const rOut = radius + thick * 0.5;
+  const rIn  = Math.max(0.05, radius - thick * 0.5);
+  const a0 = -arcRad * 0.5;
+  const a1 =  arcRad * 0.5;
+  const sh = new THREE.Shape();
+  for (let i = 0; i <= segs; i++) {
+    const a = a0 + (i / segs) * (a1 - a0);
+    const x = Math.sin(a) * rOut;
+    const y = Math.cos(a) * rOut;
+    if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y);
+  }
+  for (let i = segs; i >= 0; i--) {
+    const a = a0 + (i / segs) * (a1 - a0);
+    sh.lineTo(Math.sin(a) * rIn, Math.cos(a) * rIn);
+  }
+  sh.closePath();
+  const bev = Math.min(0.018, thick * 0.36);
+  const innerH = Math.max(0.04, height - bev * 2);
+  let geo = new THREE.ExtrudeGeometry(sh, {
+    depth: innerH,
+    bevelEnabled: true,
+    bevelThickness: bev,
+    bevelSize: bev * 0.85,
+    bevelSegments: 3,
+    curveSegments: 8,
+  });
+  // ExtrudeGeometry(sh)는 XY 평면에 있고 +Z로 압출됨.
+  // rotateX(-PI/2) 적용 시: local(x, y, z) -> world(x, z, -y) 이므로
+  // +Y가 높이(0..height), -Z로 휘어지므로 rotateY(PI)로 +Z(의자 등 뒤)에 정렬!
+  geo.rotateX(-Math.PI / 2);
+  geo.rotateY(Math.PI);
+  geo.translate(0, bev, 0);
+  geo = applyBoxUV(geo, 0.55, 0.55, true);
+  return geo;
+}
+
+function makeTubeCurveGeo(pts, rad = 0.017, tubSegs = 20, radSegs = 10) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  return new THREE.TubeGeometry(curve, tubSegs, rad, radSegs, false);
+}
+
+function makeTulipBaseGeo(rFoot, rWaist, rTop, height, segs = 32) {
+  const pts = [];
+  const steps = 16;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const y = t * height;
+    let r;
+    if (t < 0.08) {
+      r = rFoot * (0.98 + 0.02 * Math.sin((t / 0.08) * Math.PI * 0.5));
+    } else if (t < 0.52) {
+      const u = (t - 0.08) / 0.44;
+      const e = 1 - Math.pow(1 - u, 2.4);
+      r = rFoot + (rWaist - rFoot) * e;
+    } else {
+      const u = (t - 0.52) / 0.48;
+      const e = Math.pow(u, 2.1);
+      r = rWaist + (rTop - rWaist) * e;
+    }
+    pts.push(new THREE.Vector2(Math.max(0.02, r), y));
+  }
+  return new THREE.LatheGeometry(pts, segs);
+}
+
+function makeSculptedBowlGeo(rBot, rRim, height, segs = 32) {
+  const pts = [];
+  const steps = 12;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const r = rBot + (rRim - rBot) * Math.pow(Math.sin(t * Math.PI * 0.5), 0.78);
+    pts.push(new THREE.Vector2(r, t * height));
+  }
+  // 둥근 림 상단 테두리 안쪽으로 살짝 말아 두께감 표현
+  pts.push(new THREE.Vector2(rRim - 0.028, height + 0.012));
+  pts.push(new THREE.Vector2(rRim - 0.045, height - 0.020));
+  return new THREE.LatheGeometry(pts, segs);
+}
+
+let _chairContactTex = null;
+function getChairContactShadowMat() {
+  if (!_chairContactTex) {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const gr = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+    gr.addColorStop(0.00, "rgba(0,0,0,0.48)");
+    gr.addColorStop(0.55, "rgba(0,0,0,0.22)");
+    gr.addColorStop(1.00, "rgba(0,0,0,0.00)");
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, 128, 128);
+    _chairContactTex = new THREE.CanvasTexture(cv);
+  }
+  return new THREE.MeshBasicMaterial({
+    map: _chairContactTex, transparent: true, opacity: 0.85, depthWrite: false, fog: true,
+  });
+}
+
 function makeExitSignTexture({ red = false, aniso = 4 } = {}) {
   const c = document.createElement("canvas");
   c.width = 512; c.height = 200;
@@ -5090,30 +5218,43 @@ export class Theater {
       this.frutigerBubbles.push({ mesh: m, baseY: by, amp: 0.26, speed: 0.45 + (i % 4) * 0.10, phase: i * 1.1 });
     });
 
-    // 8. ★ 프루티거 에어로 전용: 유광 화이트 쉘 라운지 포드 & 아쿠아 아크릴 체어 24석 ★
+    // 8. ★ 프루티거 에어로 전용: 32분할 매끈한 크롬 튤립 베이스 + 일체형 유광 화이트 에그 쉘 & 아쿠아 가죽 쿠션 24석 ★
     const faWhiteMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf7fbff, roughness: 0.10, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.45,
+      color: 0xf7fbff, roughness: 0.08, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.48,
     });
-    const faAquaMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38d2e8, roughness: 0.14, metalness: 0.06, clearcoat: 0.9, transparent: true, opacity: 0.72, envMapIntensity: 1.35,
+    const faAquaMat = new THREE.MeshStandardMaterial({
+      color: 0x3ecae0,
+      map: loadPbrTex(C + "seat_fullgrain_albedo.webp", { repeat: [1.2, 1.2], color: true, aniso }),
+      normalMap: loadPbrTex(C + "seat_fullgrain_normal.webp", { repeat: [1.2, 1.2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: loadPbrTex(C + "seat_fullgrain_rough.webp", { repeat: [1.2, 1.2], color: false, aniso }),
+      roughness: 0.34, metalness: 0.04, envMapIntensity: 0.92,
     });
-    const faChromeMat = new THREE.MeshStandardMaterial({ color: 0xe6eef6, roughness: 0.12, metalness: 0.94, envMapIntensity: 1.4 });
+    const faChromeMat = new THREE.MeshStandardMaterial({ color: 0xeaf2fa, roughness: 0.10, metalness: 0.96, envMapIntensity: 1.55 });
     const faCnt = 24;
     const faDum = new THREE.Object3D();
-    const faBase = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.10, 0.34, 0.38, 16), faChromeMat, faCnt);
-    const faCup  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46, 0.34, 0.24, 18), faWhiteMat, faCnt);
-    const faBack = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.44, 0.44, 0.64, 18, 1, false, -Math.PI * 0.42, Math.PI * 0.84), faWhiteMat, faCnt);
-    const faCush = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.10, 16), faAquaMat, faCnt);
+    const faPedGeo  = makeTulipBaseGeo(0.35, 0.075, 0.24, 0.36, 32);
+    const faBowlGeo = makeSculptedBowlGeo(0.22, 0.48, 0.22, 32);
+    const faBackGeo = makeCurvedBackGeo(0.45, 0.66, Math.PI * 1.12, 0.055, 28);
+    const faCushGeo = makeBeveledPadGeo(0.68, 0.62, 0.11, 0.28, 0.032, 14);
+    const faShdGeo  = new THREE.PlaneGeometry(1.10, 1.10); faShdGeo.rotateX(-Math.PI / 2);
+
+    const faBase = new THREE.InstancedMesh(faPedGeo,  faChromeMat, faCnt);
+    const faBowl = new THREE.InstancedMesh(faBowlGeo, faWhiteMat, faCnt);
+    const faBack = new THREE.InstancedMesh(faBackGeo, faWhiteMat, faCnt);
+    const faCush = new THREE.InstancedMesh(faCushGeo, faAquaMat, faCnt);
+    const faShd  = new THREE.InstancedMesh(faShdGeo,  getChairContactShadowMat(), faCnt);
     for (let i = 0; i < faCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "frutiger");
       faDum.rotation.set(0, 0, 0); faDum.scale.set(1, 1, 1);
-      faDum.position.set(sp.x, sp.y + 0.19, sp.z); faDum.updateMatrix(); faBase.setMatrixAt(i, faDum.matrix);
-      faDum.position.set(sp.x, sp.y + 0.42, sp.z); faDum.updateMatrix(); faCup.setMatrixAt(i, faDum.matrix);
-      faDum.position.set(sp.x, sp.y + 0.54, sp.z); faDum.updateMatrix(); faCush.setMatrixAt(i, faDum.matrix);
-      faDum.position.set(sp.x, sp.y + 0.82, sp.z + 0.06); faDum.rotation.set(0, Math.PI, 0); faDum.updateMatrix(); faBack.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.008, sp.z); faDum.updateMatrix(); faShd.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y, sp.z); faDum.updateMatrix(); faBase.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.34, sp.z); faDum.updateMatrix(); faBowl.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.45, sp.z - 0.02); faDum.updateMatrix(); faCush.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.50, sp.z); faDum.rotation.set(-0.10, 0, 0); faDum.updateMatrix(); faBack.setMatrixAt(i, faDum.matrix);
     }
-    [faBase, faCup, faBack, faCush].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
-    g.add(faBase, faCup, faBack, faCush);
+    [faBase, faBowl, faBack, faCush, faShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(faBase, faBowl, faBack, faCush, faShd);
 
     g.visible = !!(this.pal && this.pal.frutiger);
     batchStaticGroup(g, this.frutigerBubbles.map((b) => b.mesh));
@@ -5477,29 +5618,43 @@ export class Theater {
       this.wonderLights.push({ l: sp, base: inten, kind: "nostalgia" });
     });
 
-    // 9. ★ 노스탤지어코어 전용: 90s 놀이방 원색 큐브 오토만 24석 ★
-    const ncSeatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46, metalness: 0.04, envMapIntensity: 0.38 });
-    const ncLegMat  = new THREE.MeshStandardMaterial({ color: 0x30302e, roughness: 0.52, metalness: 0.65 });
+    // 9. ★ 노스탤지어코어 전용: 90s 놀이방 실사 풀그레인 비닐 가죽 라운드 큐브 오토만 24석 (파이핑 심 + 러버 베이스 + 컨택트 AO!) ★
+    const ncSeatMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: loadPbrTex(C + "seat_fullgrain_albedo.webp", { repeat: [1.4, 1.4], color: true, aniso }),
+      normalMap: loadPbrTex(C + "seat_fullgrain_normal.webp", { repeat: [1.4, 1.4], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: loadPbrTex(C + "seat_fullgrain_rough.webp", { repeat: [1.4, 1.4], color: false, aniso }),
+      roughness: 0.48, metalness: 0.04, envMapIntensity: 0.44,
+    });
+    const ncLegMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1c, roughness: 0.72, metalness: 0.25 });
     const ncCols = [0x9e3632, 0xb88b2e, 0x2c5c8a, 0x2f7048];
     const ncCnt = 24;
     const ncDum = new THREE.Object3D();
     const ncCol = new THREE.Color();
-    const ncCube = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.44, 0.68), ncSeatMat, ncCnt);
-    const ncTrim = new THREE.InstancedMesh(new THREE.BoxGeometry(0.70, 0.05, 0.70), ncLegMat, ncCnt);
+    const ncBodyGeo = makeBeveledPadGeo(0.70, 0.70, 0.40, 0.14, 0.055, 12);
+    const ncTopGeo  = makeBeveledPadGeo(0.64, 0.64, 0.07, 0.12, 0.025, 10);
+    const ncBaseGeo = makeBeveledPadGeo(0.60, 0.60, 0.05, 0.10, 0.012, 8);
+    const ncShdGeo  = new THREE.PlaneGeometry(1.05, 1.05); ncShdGeo.rotateX(-Math.PI / 2);
+
+    const ncCube = new THREE.InstancedMesh(ncBodyGeo, ncSeatMat, ncCnt);
+    const ncTop  = new THREE.InstancedMesh(ncTopGeo,  ncSeatMat, ncCnt);
+    const ncTrim = new THREE.InstancedMesh(ncBaseGeo, ncLegMat, ncCnt);
+    const ncShd  = new THREE.InstancedMesh(ncShdGeo,  getChairContactShadowMat(), ncCnt);
     for (let i = 0; i < ncCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "nostalgia");
-      const jY = (((i * 19) % 7) - 3) * 0.04;
-      ncDum.position.set(sp.x, sp.y + 0.25, sp.z); ncDum.rotation.set(0, jY, 0); ncDum.scale.set(1, 1, 1); ncDum.updateMatrix();
-      ncCube.setMatrixAt(i, ncDum.matrix);
+      const jY = (((i * 19) % 7) - 3) * 0.05;
       ncCol.setHex(ncCols[i % ncCols.length]);
-      ncCube.setColorAt(i, ncCol);
-      ncDum.position.set(sp.x, sp.y + 0.025, sp.z); ncDum.updateMatrix();
-      ncTrim.setMatrixAt(i, ncDum.matrix);
+      ncDum.rotation.set(0, jY, 0); ncDum.scale.set(1, 1, 1);
+      ncDum.position.set(sp.x, sp.y + 0.008, sp.z); ncDum.updateMatrix(); ncShd.setMatrixAt(i, ncDum.matrix);
+      ncDum.position.set(sp.x, sp.y, sp.z); ncDum.updateMatrix(); ncTrim.setMatrixAt(i, ncDum.matrix);
+      ncDum.position.set(sp.x, sp.y + 0.045, sp.z); ncDum.updateMatrix();
+      ncCube.setMatrixAt(i, ncDum.matrix); ncCube.setColorAt(i, ncCol);
+      ncDum.position.set(sp.x, sp.y + 0.415, sp.z); ncDum.updateMatrix();
+      ncTop.setMatrixAt(i, ncDum.matrix); ncTop.setColorAt(i, ncCol);
     }
-    ncCube.instanceMatrix.needsUpdate = true;
-    if (ncCube.instanceColor) ncCube.instanceColor.needsUpdate = true;
-    ncTrim.instanceMatrix.needsUpdate = true;
-    g.add(ncCube, ncTrim);
+    [ncCube, ncTop, ncTrim, ncShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    g.add(ncCube, ncTop, ncTrim, ncShd);
 
     g.visible = !!(this.pal && this.pal.nostalgia);
     batchStaticGroup(g);
@@ -5732,38 +5887,50 @@ export class Theater {
     this.wonderLights.push({ l: lampLight, base: 24, kind: "dreamcore" });
     g.add(pole, lampGlobe, lampLight);
 
-    // 7. ★ 드림코어 초원 전용: 하얀 플라스틱 모노블록 야외 의자 24석 ★
+    // 7. ★ 드림코어 초원 전용: 실물 일체형 화이트 수지 모노블록 야외 의자 24석 (곡선 팔걸이·5단 등받이 살·벌어진 4다리 완전 결합!) ★
     const monoWhiteMat = new THREE.MeshStandardMaterial({
-      color: 0xf4f2f7, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.48,
+      color: 0xf3f1f6, roughness: 0.36, metalness: 0.02, envMapIntensity: 0.56,
     });
     const dcCnt = 24;
     const dcDum = new THREE.Object3D();
-    const dcSeat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.06, 0.54), monoWhiteMat, dcCnt);
-    const dcBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.54, 0.56, 0.05), monoWhiteMat, dcCnt);
-    const dcLeg  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.018, 0.48, 8), monoWhiteMat, dcCnt * 4);
-    const dcArm  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.04, 0.50), monoWhiteMat, dcCnt * 2);
-    let dLeg = 0, dArm = 0;
+    const dcSeatGeo  = makeBeveledPadGeo(0.54, 0.50, 0.055, 0.09, 0.016, 10);
+    const dcCrestGeo = makeCurvedBackGeo(0.52, 0.12, 0.98, 0.034, 18);
+    // 좌·우 일체형 앞다리 -> 곡선 팔걸이 -> 뒷등받이 프레임 연속 튜브 + 뒷다리 2개!
+    const dcFrameL = makeTubeCurveGeo([[-0.25, 0.0, -0.24], [-0.24, 0.44, -0.22], [-0.25, 0.65, -0.20], [-0.26, 0.66, 0.18], [-0.25, 0.96, 0.27]], 0.022, 24, 10);
+    const dcFrameR = makeTubeCurveGeo([[ 0.25, 0.0, -0.24], [ 0.24, 0.44, -0.22], [ 0.25, 0.65, -0.20], [ 0.26, 0.66, 0.18], [ 0.25, 0.96, 0.27]], 0.022, 24, 10);
+    const dcRearL  = makeTubeCurveGeo([[-0.26, 0.0, 0.26], [-0.23, 0.44, 0.21], [-0.25, 0.66, 0.22]], 0.022, 12, 10);
+    const dcRearR  = makeTubeCurveGeo([[ 0.26, 0.0, 0.26], [ 0.23, 0.44, 0.21], [ 0.25, 0.66, 0.22]], 0.022, 12, 10);
+    const dcSlatGeo = makeTubeCurveGeo([[0, 0.45, 0.21], [0, 0.68, 0.24], [0, 0.93, 0.28]], 0.016, 10, 8);
+    const dcShdGeo  = new THREE.PlaneGeometry(0.95, 0.95); dcShdGeo.rotateX(-Math.PI / 2);
+
+    const dcSeat  = new THREE.InstancedMesh(dcSeatGeo,  monoWhiteMat, dcCnt);
+    const dcCrest = new THREE.InstancedMesh(dcCrestGeo, monoWhiteMat, dcCnt);
+    const dcFL    = new THREE.InstancedMesh(dcFrameL,   monoWhiteMat, dcCnt);
+    const dcFR    = new THREE.InstancedMesh(dcFrameR,   monoWhiteMat, dcCnt);
+    const dcRL    = new THREE.InstancedMesh(dcRearL,    monoWhiteMat, dcCnt);
+    const dcRR    = new THREE.InstancedMesh(dcRearR,    monoWhiteMat, dcCnt);
+    const dcSlats = new THREE.InstancedMesh(dcSlatGeo,  monoWhiteMat, dcCnt * 5);
+    const dcShd   = new THREE.InstancedMesh(dcShdGeo,   getChairContactShadowMat(), dcCnt);
+    let dcSI = 0;
     for (let i = 0; i < dcCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "dreamcore");
       const jYaw = (((i * 37) % 11) - 5) * 0.045;
       const cos = Math.cos(jYaw), sin = Math.sin(jYaw);
-      dcDum.position.set(sp.x, sp.y + 0.46, sp.z); dcDum.rotation.set(0, jYaw, 0); dcDum.scale.set(1, 1, 1); dcDum.updateMatrix();
-      dcSeat.setMatrixAt(i, dcDum.matrix);
-      dcDum.position.set(sp.x + sin * 0.25, sp.y + 0.74, sp.z + cos * 0.25); dcDum.rotation.set(-0.14, jYaw, 0); dcDum.updateMatrix();
-      dcBack.setMatrixAt(i, dcDum.matrix);
-      for (const [lx, lz] of [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]]) {
-        dcDum.position.set(sp.x + lx * cos + lz * sin, sp.y + 0.23, sp.z - lx * sin + lz * cos);
+      dcDum.rotation.set(0, jYaw, 0); dcDum.scale.set(1, 1, 1);
+      dcDum.position.set(sp.x, sp.y + 0.008, sp.z); dcDum.updateMatrix(); dcShd.setMatrixAt(i, dcDum.matrix);
+      dcDum.position.set(sp.x, sp.y, sp.z); dcDum.updateMatrix();
+      dcFL.setMatrixAt(i, dcDum.matrix); dcFR.setMatrixAt(i, dcDum.matrix);
+      dcRL.setMatrixAt(i, dcDum.matrix); dcRR.setMatrixAt(i, dcDum.matrix);
+      dcDum.position.set(sp.x, sp.y + 0.42, sp.z); dcDum.updateMatrix(); dcSeat.setMatrixAt(i, dcDum.matrix);
+      dcDum.position.set(sp.x - sin * 0.24, sp.y + 0.88, sp.z - cos * 0.24); dcDum.updateMatrix(); dcCrest.setMatrixAt(i, dcDum.matrix);
+      for (const slx of [-0.15, -0.075, 0, 0.075, 0.15]) {
+        dcDum.position.set(sp.x + slx * cos, sp.y, sp.z - slx * sin);
         dcDum.rotation.set(0, jYaw, 0); dcDum.updateMatrix();
-        dcLeg.setMatrixAt(dLeg++, dcDum.matrix);
-      }
-      for (const ax of [-0.27, 0.27]) {
-        dcDum.position.set(sp.x + ax * cos, sp.y + 0.64, sp.z - ax * sin);
-        dcDum.rotation.set(0, jYaw, 0); dcDum.updateMatrix();
-        dcArm.setMatrixAt(dArm++, dcDum.matrix);
+        dcSlats.setMatrixAt(dcSI++, dcDum.matrix);
       }
     }
-    [dcSeat, dcBack, dcLeg, dcArm].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
-    g.add(dcSeat, dcBack, dcLeg, dcArm);
+    [dcSeat, dcCrest, dcFL, dcFR, dcRL, dcRR, dcSlats, dcShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(dcSeat, dcCrest, dcFL, dcFR, dcRL, dcRR, dcSlats, dcShd);
 
     this.dreamcoreIrTex = null;
     g.visible = !!(this.pal && this.pal.dreamcore);
@@ -6189,29 +6356,53 @@ export class Theater {
       { l: ylNeon,  base: 24, kind: "y2k" },
     );
 
-    // ★ Y2K 틴 룸 전용: 반투명 핑크·스카이 에어체어 & 빈백 푸프 24석 ★
+    // ★ Y2K 틴 룸 전용: 실사 플러시 벨벳 파스텔 배럴 튜브 라운지 체어 24석 (부유 토러스 삭제 · 일체형 210° 벨벳 등받이 + 크롬 스위블 링!) ★
     const y2kCnt = 24;
     const y2kDum = new THREE.Object3D();
-    const y2kAirMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, roughness: 0.16, metalness: 0.04, clearcoat: 0.85, transparent: true, opacity: 0.78, envMapIntensity: 1.0,
+    const y2kVelvetMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: loadPbrTex(C + "velvet_seat_albedo.webp", { repeat: [1.6, 1.6], color: true, aniso }),
+      normalMap: loadPbrTex(C + "velvet_seat_normal.webp", { repeat: [1.6, 1.6], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.82, 0.82),
+      roughnessMap: loadPbrTex(C + "velvet_seat_rough.webp", { repeat: [1.6, 1.6], color: false, aniso }),
+      roughness: 0.78, metalness: 0.02, envMapIntensity: 0.45,
     });
-    const y2kBase = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46, 0.50, 0.36, 16), y2kAirMat, y2kCnt);
-    const y2kBack = new THREE.InstancedMesh(new THREE.TorusGeometry(0.42, 0.14, 10, 18, Math.PI), y2kAirMat, y2kCnt);
-    const y2kCush = new THREE.InstancedMesh(new THREE.SphereGeometry(0.38, 14, 10), pearlCreamMat, y2kCnt);
-    const y2kPal  = [0xf88cc4, 0x98d6fc, 0xe8b0ff, 0xffb8d8];
+    const y2kCushMat = new THREE.MeshStandardMaterial({
+      color: 0xfbf4f7,
+      map: loadPbrTex(C + "velvet_seat_albedo.webp", { repeat: [1.4, 1.4], color: true, aniso }),
+      normalMap: loadPbrTex(C + "velvet_seat_normal.webp", { repeat: [1.4, 1.4], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughness: 0.76, metalness: 0.02, envMapIntensity: 0.42,
+    });
+    const y2kRingGeo  = new THREE.CylinderGeometry(0.42, 0.45, 0.055, 32);
+    const y2kBaseGeo  = makeSculptedBowlGeo(0.42, 0.48, 0.34, 32);
+    const y2kBackGeo  = makeCurvedBackGeo(0.44, 0.56, Math.PI * 1.18, 0.11, 28);
+    const y2kCushGeo  = makeBeveledPadGeo(0.74, 0.70, 0.14, 0.32, 0.042, 14);
+    const y2kShdGeo   = new THREE.PlaneGeometry(1.12, 1.12); y2kShdGeo.rotateX(-Math.PI / 2);
+
+    const y2kRing = new THREE.InstancedMesh(y2kRingGeo, satinChromeMat, y2kCnt);
+    const y2kBase = new THREE.InstancedMesh(y2kBaseGeo, y2kVelvetMat, y2kCnt);
+    const y2kBack = new THREE.InstancedMesh(y2kBackGeo, y2kVelvetMat, y2kCnt);
+    const y2kCush = new THREE.InstancedMesh(y2kCushGeo, y2kCushMat, y2kCnt);
+    const y2kShd  = new THREE.InstancedMesh(y2kShdGeo,  getChairContactShadowMat(), y2kCnt);
+    const y2kPal  = [0xf4a8ce, 0xa8d4f8, 0xdcb4f8, 0xf8c2dc];
     const y2kC    = new THREE.Color();
     for (let i = 0; i < y2kCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "y2k");
       y2kC.setHex(y2kPal[i % y2kPal.length]);
-      y2kDum.position.set(sp.x, sp.y + 0.18, sp.z); y2kDum.rotation.set(0, 0, 0); y2kDum.scale.set(1, 1, 1); y2kDum.updateMatrix();
+      y2kDum.rotation.set(0, 0, 0); y2kDum.scale.set(1, 1, 1);
+      y2kDum.position.set(sp.x, sp.y + 0.008, sp.z); y2kDum.updateMatrix(); y2kShd.setMatrixAt(i, y2kDum.matrix);
+      y2kDum.position.set(sp.x, sp.y + 0.028, sp.z); y2kDum.updateMatrix(); y2kRing.setMatrixAt(i, y2kDum.matrix);
+      y2kDum.position.set(sp.x, sp.y + 0.052, sp.z); y2kDum.updateMatrix();
       y2kBase.setMatrixAt(i, y2kDum.matrix); y2kBase.setColorAt(i, y2kC);
-      y2kDum.position.set(sp.x, sp.y + 0.36, sp.z); y2kDum.scale.set(1.0, 0.35, 1.0); y2kDum.updateMatrix();
+      y2kDum.position.set(sp.x, sp.y + 0.34, sp.z - 0.02); y2kDum.updateMatrix();
       y2kCush.setMatrixAt(i, y2kDum.matrix);
-      y2kDum.position.set(sp.x, sp.y + 0.52, sp.z + 0.24); y2kDum.rotation.set(-0.22, 0, 0); y2kDum.scale.set(1, 1.15, 1); y2kDum.updateMatrix();
+      // 210° 일체형 배럴 등받이+팔걸이가 시트 베이스에서 곧장 이어져 빈틈 0%!
+      y2kDum.position.set(sp.x, sp.y + 0.34, sp.z); y2kDum.updateMatrix();
       y2kBack.setMatrixAt(i, y2kDum.matrix); y2kBack.setColorAt(i, y2kC);
     }
-    [y2kBase, y2kBack, y2kCush].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
-    g.add(y2kBase, y2kBack, y2kCush);
+    [y2kRing, y2kBase, y2kBack, y2kCush, y2kShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    g.add(y2kRing, y2kBase, y2kBack, y2kCush, y2kShd);
 
     g.visible = !!(this.pal && this.pal.y2k);
     batchStaticGroup(g, [...this.y2kDiscs.map((d) => d.grp), this.y2kMirrorball, ...this.posterMeshes]);
@@ -6577,36 +6768,76 @@ export class Theater {
     this.again2016Candles = [];
     this.again2016Petals = null;
 
-    // ★ AGAIN 2016 북카페 거리 테라스 전용: 오크·크림 비스트로 체어 24석 & 원형 테이블 6기 ★
-    const a16OakMat   = new THREE.MeshStandardMaterial({ color: 0x8f6b48, roughness: 0.62, metalness: 0.04, envMapIntensity: 0.38 });
-    const a16CreamMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.30 });
-    const a16IronMat  = new THREE.MeshStandardMaterial({ color: 0x363430, roughness: 0.52, metalness: 0.62 });
+    // ★ AGAIN 2016 북카페 테라스 전용: 실사 원목 월넛/오크 곡면 비스트로 체어 24석 + 원형 카페 테이블 6기 (연속 강철 프레임 · 리넨 방석 · 컨택트 AO!) ★
+    const L_A16 = "/watchroom/textures/lounge/";
+    const a16OakMat = new THREE.MeshStandardMaterial({
+      color: 0xc2986e,
+      map: loadPbrTex(L_A16 + "walnut_albedo.webp", { repeat: [1.2, 1.2], color: true, aniso }),
+      normalMap: loadPbrTex(L_A16 + "walnut_normal.webp", { repeat: [1.2, 1.2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: loadPbrTex(L_A16 + "walnut_rough.webp", { repeat: [1.2, 1.2], color: false, aniso }),
+      roughness: 0.56, metalness: 0.04, envMapIntensity: 0.42,
+    });
+    const a16LinenMat = new THREE.MeshStandardMaterial({
+      color: 0xe6dfd3,
+      map: loadPbrTex(C + "seat_wool_weave_albedo.webp", { repeat: [1.2, 1.2], color: true, aniso }),
+      normalMap: loadPbrTex(C + "seat_wool_weave_normal.webp", { repeat: [1.2, 1.2], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25,
+    });
+    const a16IronMat = new THREE.MeshStandardMaterial({
+      color: 0x262523,
+      normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 1], color: false, aniso }),
+      roughness: 0.44, metalness: 0.72, envMapIntensity: 0.65,
+    });
     const a16Cnt = 24;
     const a16Dum = new THREE.Object3D();
-    const a16Seat = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.25, 0.06, 14), a16OakMat, a16Cnt);
-    const a16Back = new THREE.InstancedMesh(new THREE.BoxGeometry(0.48, 0.38, 0.05), a16OakMat, a16Cnt);
-    const a16Legs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.018, 0.46, 8), a16IronMat, a16Cnt * 4);
-    let a16L = 0;
+    const a16SeatGeo = makeBeveledPadGeo(0.48, 0.46, 0.045, 0.14, 0.015, 14);
+    const a16PadGeo  = makeBeveledPadGeo(0.42, 0.40, 0.042, 0.12, 0.016, 12);
+    const a16BackGeo = makeCurvedBackGeo(0.36, 0.28, 1.28, 0.036, 22);
+    // 좌석 하부 -> 4개 벌어진 다리 + 등받이까지 끊김 없이 솟는 좌·우 연속 강철 파이프 프레임!
+    const a16UprightL = makeTubeCurveGeo([[-0.22, 0.0, 0.23], [-0.19, 0.44, 0.18], [-0.19, 0.72, 0.22], [-0.19, 0.86, 0.24]], 0.016, 20, 10);
+    const a16UprightR = makeTubeCurveGeo([[ 0.22, 0.0, 0.23], [ 0.19, 0.44, 0.18], [ 0.19, 0.72, 0.22], [ 0.19, 0.86, 0.24]], 0.016, 20, 10);
+    const a16FrontL   = makeTubeCurveGeo([[-0.22, 0.0, -0.22], [-0.19, 0.44, -0.18], [-0.19, 0.44, 0.18]], 0.016, 14, 10);
+    const a16FrontR   = makeTubeCurveGeo([[ 0.22, 0.0, -0.22], [ 0.19, 0.44, -0.18], [ 0.19, 0.44, 0.18]], 0.016, 14, 10);
+    const a16Cross    = makeTubeCurveGeo([[-0.19, 0.43, 0.0], [0.19, 0.43, 0.0]], 0.014, 6, 8);
+    const a16ShdGeo   = new THREE.PlaneGeometry(0.92, 0.92); a16ShdGeo.rotateX(-Math.PI / 2);
+
+    const a16Seat = new THREE.InstancedMesh(a16SeatGeo,  a16OakMat, a16Cnt);
+    const a16Pad  = new THREE.InstancedMesh(a16PadGeo,   a16LinenMat, a16Cnt);
+    const a16Back = new THREE.InstancedMesh(a16BackGeo,  a16OakMat, a16Cnt);
+    const a16UL   = new THREE.InstancedMesh(a16UprightL, a16IronMat, a16Cnt);
+    const a16UR   = new THREE.InstancedMesh(a16UprightR, a16IronMat, a16Cnt);
+    const a16FL   = new THREE.InstancedMesh(a16FrontL,   a16IronMat, a16Cnt);
+    const a16FR   = new THREE.InstancedMesh(a16FrontR,   a16IronMat, a16Cnt);
+    const a16Cr   = new THREE.InstancedMesh(a16Cross,    a16IronMat, a16Cnt);
+    const a16Shd  = new THREE.InstancedMesh(a16ShdGeo,   getChairContactShadowMat(), a16Cnt);
     for (let i = 0; i < a16Cnt; i++) {
       const sp = buildSeatPoseForTheme(i, "again2016");
-      a16Dum.position.set(sp.x, sp.y + 0.46, sp.z); a16Dum.rotation.set(0, 0, 0); a16Dum.scale.set(1, 1, 1); a16Dum.updateMatrix();
-      a16Seat.setMatrixAt(i, a16Dum.matrix);
-      a16Dum.position.set(sp.x, sp.y + 0.74, sp.z + 0.22); a16Dum.rotation.set(-0.12, 0, 0); a16Dum.updateMatrix();
+      a16Dum.rotation.set(0, 0, 0); a16Dum.scale.set(1, 1, 1);
+      a16Dum.position.set(sp.x, sp.y + 0.008, sp.z); a16Dum.updateMatrix(); a16Shd.setMatrixAt(i, a16Dum.matrix);
+      a16Dum.position.set(sp.x, sp.y, sp.z); a16Dum.updateMatrix();
+      a16UL.setMatrixAt(i, a16Dum.matrix); a16UR.setMatrixAt(i, a16Dum.matrix);
+      a16FL.setMatrixAt(i, a16Dum.matrix); a16FR.setMatrixAt(i, a16Dum.matrix);
+      a16Cr.setMatrixAt(i, a16Dum.matrix);
+      a16Dum.position.set(sp.x, sp.y + 0.43, sp.z); a16Dum.updateMatrix(); a16Seat.setMatrixAt(i, a16Dum.matrix);
+      a16Dum.position.set(sp.x, sp.y + 0.465, sp.z - 0.01); a16Dum.updateMatrix(); a16Pad.setMatrixAt(i, a16Dum.matrix);
+      // 곡면 원목 등받이가 좌·우 강철 업라이트(z=+0.22..0.24)에 밀착 결합!
+      a16Dum.position.set(sp.x, sp.y + 0.64, sp.z - 0.13); a16Dum.rotation.set(-0.08, 0, 0); a16Dum.updateMatrix();
       a16Back.setMatrixAt(i, a16Dum.matrix);
-      for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
-        a16Dum.position.set(sp.x + lx, sp.y + 0.23, sp.z + lz); a16Dum.rotation.set(0, 0, 0); a16Dum.updateMatrix();
-        a16Legs.setMatrixAt(a16L++, a16Dum.matrix);
-      }
     }
-    [a16Seat, a16Back, a16Legs].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
-    g.add(a16Seat, a16Back, a16Legs);
+    [a16Seat, a16Pad, a16Back, a16UL, a16UR, a16FL, a16FR, a16Cr, a16Shd].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(a16Seat, a16Pad, a16Back, a16UL, a16UR, a16FL, a16FR, a16Cr, a16Shd);
+
+    // 32분할 주철 튤립 받침 원형 비스트로 카페 테이블 6기
+    const a16TblPedGeo = makeTulipBaseGeo(0.28, 0.042, 0.14, 0.74, 28);
+    const a16TblTopGeo = new THREE.CylinderGeometry(0.58, 0.56, 0.042, 32);
     for (const tz of [9.8, 15.2, 20.6]) {
       for (const tx of [-5.8, 5.8]) {
-        const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.26, 0.74, 12), a16IronMat);
-        tp.position.set(tx, LOUNGE_FLOOR_Y + 0.37, tz - 1.15);
-        const tt = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.045, 18), a16CreamMat);
-        tt.position.set(tx, LOUNGE_FLOOR_Y + 0.75, tz - 1.15);
-        g.add(tp, tt);
+        const tp = new THREE.Mesh(a16TblPedGeo, a16IronMat); tp.position.set(tx, LOUNGE_FLOOR_Y, tz - 1.15);
+        const tt = new THREE.Mesh(a16TblTopGeo, a16OakMat);  tt.position.set(tx, LOUNGE_FLOOR_Y + 0.75, tz - 1.15);
+        const ts = new THREE.Mesh(a16ShdGeo, getChairContactShadowMat()); ts.position.set(tx, LOUNGE_FLOOR_Y + 0.008, tz - 1.15);
+        g.add(tp, tt, ts);
       }
     }
 
@@ -6808,34 +7039,53 @@ export class Theater {
       { l: lHalR2, base: 44, kind: "wallgirl" },
     );
 
-    // ★ 2000s 롯데리아 벽지 언니 코어 전용: 아이보리·라임·핫핑크 몰딩 체어 24석 & 테이블 6기 ★
-    const wgChairMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.26, metalness: 0.06, envMapIntensity: 0.85 });
+    // ★ 2000s 롯데리아 벽지 언니 코어 전용: 32분할 크롬 튤립 스탠드 + 연속 크롬 튜브 지지 몰딩 체어 24석 & 크롬 테두리 테이블 6기 ★
+    const wgChairMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, roughness: 0.18, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.10, envMapIntensity: 1.05,
+    });
     const wgPal = [0xf6f3ea, 0xb4ca54, 0xd83a88, 0xf6f3ea];
     const wgCnt = 24;
     const wgDum = new THREE.Object3D();
     const wgC   = new THREE.Color();
-    const wgPed  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.24, 0.44, 12), stainlessMat, wgCnt);
-    const wgSeat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.50, 0.07, 0.46), wgChairMat, wgCnt);
-    const wgBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.48, 0.42, 0.06), wgChairMat, wgCnt);
+    const wgPedGeo   = makeTulipBaseGeo(0.27, 0.045, 0.12, 0.44, 28);
+    const wgFootGeo  = new THREE.TorusGeometry(0.19, 0.014, 10, 28); wgFootGeo.rotateX(Math.PI / 2);
+    const wgSeatGeo  = makeBeveledPadGeo(0.50, 0.46, 0.065, 0.13, 0.022, 12);
+    const wgBackGeo  = makeCurvedBackGeo(0.36, 0.34, 1.24, 0.044, 22);
+    const wgTubeLGeo = makeTubeCurveGeo([[-0.12, 0.44, 0.04], [-0.14, 0.44, 0.22], [-0.14, 0.68, 0.26], [-0.14, 0.84, 0.28]], 0.015, 16, 10);
+    const wgTubeRGeo = makeTubeCurveGeo([[ 0.12, 0.44, 0.04], [ 0.14, 0.44, 0.22], [ 0.14, 0.68, 0.26], [ 0.14, 0.84, 0.28]], 0.015, 16, 10);
+    const wgShdGeo   = new THREE.PlaneGeometry(0.95, 0.95); wgShdGeo.rotateX(-Math.PI / 2);
+
+    const wgPed  = new THREE.InstancedMesh(wgPedGeo,   stainlessMat, wgCnt);
+    const wgFoot = new THREE.InstancedMesh(wgFootGeo,  stainlessMat, wgCnt);
+    const wgSeat = new THREE.InstancedMesh(wgSeatGeo,  wgChairMat, wgCnt);
+    const wgBack = new THREE.InstancedMesh(wgBackGeo,  wgChairMat, wgCnt);
+    const wgTL   = new THREE.InstancedMesh(wgTubeLGeo, stainlessMat, wgCnt);
+    const wgTR   = new THREE.InstancedMesh(wgTubeRGeo, stainlessMat, wgCnt);
+    const wgShd  = new THREE.InstancedMesh(wgShdGeo,   getChairContactShadowMat(), wgCnt);
     for (let i = 0; i < wgCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "wallgirl");
       wgC.setHex(wgPal[i % wgPal.length]);
-      wgDum.position.set(sp.x, sp.y + 0.22, sp.z); wgDum.rotation.set(0, 0, 0); wgDum.scale.set(1, 1, 1); wgDum.updateMatrix();
-      wgPed.setMatrixAt(i, wgDum.matrix);
-      wgDum.position.set(sp.x, sp.y + 0.46, sp.z); wgDum.updateMatrix();
+      wgDum.rotation.set(0, 0, 0); wgDum.scale.set(1, 1, 1);
+      wgDum.position.set(sp.x, sp.y + 0.008, sp.z); wgDum.updateMatrix(); wgShd.setMatrixAt(i, wgDum.matrix);
+      wgDum.position.set(sp.x, sp.y, sp.z); wgDum.updateMatrix();
+      wgPed.setMatrixAt(i, wgDum.matrix); wgTL.setMatrixAt(i, wgDum.matrix); wgTR.setMatrixAt(i, wgDum.matrix);
+      wgDum.position.set(sp.x, sp.y + 0.16, sp.z); wgDum.updateMatrix(); wgFoot.setMatrixAt(i, wgDum.matrix);
+      wgDum.position.set(sp.x, sp.y + 0.43, sp.z); wgDum.updateMatrix();
       wgSeat.setMatrixAt(i, wgDum.matrix); wgSeat.setColorAt(i, wgC);
-      wgDum.position.set(sp.x, sp.y + 0.68, sp.z + 0.21); wgDum.rotation.set(-0.14, 0, 0); wgDum.updateMatrix();
+      wgDum.position.set(sp.x, sp.y + 0.56, sp.z - 0.10); wgDum.rotation.set(-0.08, 0, 0); wgDum.updateMatrix();
       wgBack.setMatrixAt(i, wgDum.matrix); wgBack.setColorAt(i, wgC);
     }
-    [wgPed, wgSeat, wgBack].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
-    g.add(wgPed, wgSeat, wgBack);
+    [wgPed, wgFoot, wgSeat, wgBack, wgTL, wgTR, wgShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    g.add(wgPed, wgFoot, wgSeat, wgBack, wgTL, wgTR, wgShd);
+
+    const wgTblPedGeo = makeTulipBaseGeo(0.28, 0.050, 0.16, 0.74, 28);
+    const wgTblTopGeo = makeBeveledPadGeo(1.48, 0.74, 0.055, 0.10, 0.015, 10);
     for (const tz of [9.8, 15.2, 20.6]) {
       for (const tx of [-5.6, 5.6]) {
-        const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.28, 0.74, 12), stainlessMat);
-        tp.position.set(tx, LOUNGE_FLOOR_Y + 0.37, tz - 1.10);
-        const tt = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.055, 0.72), espressoMat);
-        tt.position.set(tx, LOUNGE_FLOOR_Y + 0.75, tz - 1.10);
-        g.add(tp, tt);
+        const tp = new THREE.Mesh(wgTblPedGeo, stainlessMat); tp.position.set(tx, LOUNGE_FLOOR_Y, tz - 1.10);
+        const tt = new THREE.Mesh(wgTblTopGeo, espressoMat);  tt.position.set(tx, LOUNGE_FLOOR_Y + 0.73, tz - 1.10);
+        const ts = new THREE.Mesh(wgShdGeo, getChairContactShadowMat()); ts.position.set(tx, LOUNGE_FLOOR_Y + 0.008, tz - 1.10);
+        g.add(tp, tt, ts);
       }
     }
 
@@ -7462,29 +7712,42 @@ export class Theater {
       { l: yfL3, base: 42, kind: "y2kFuture" },
     );
 
-    // ★ Y2K 퓨처리즘 전용: 스페이스에이지 유광 화이트 & 본다이 블루 아크릴 쉘 튤립 체어 24석 ★
+    // ★ Y2K 퓨처리즘 전용: 32분할 미러 크롬 튤립 베이스 + 일체형 유광 화이트 파이버글라스 버킷 쉘 & 본다이 블루 나파 쿠션 24석 ★
     const yfShellMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4f9ff, roughness: 0.09, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55,
+      color: 0xf4f9ff, roughness: 0.08, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55,
+    });
+    const yfCushMat = new THREE.MeshStandardMaterial({
+      color: 0x3eaef2,
+      map: loadPbrTex(C + "seat_nappa_perf_albedo.webp", { repeat: [1.3, 1.3], color: true, aniso }),
+      normalMap: loadPbrTex(C + "seat_nappa_perf_normal.webp", { repeat: [1.3, 1.3], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: loadPbrTex(C + "seat_nappa_perf_rough.webp", { repeat: [1.3, 1.3], color: false, aniso }),
+      roughness: 0.34, metalness: 0.08, envMapIntensity: 1.05,
     });
     const yfCnt = 24;
     const yfDum = new THREE.Object3D();
-    const yfPed  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.34, 0.42, 16), chromeMat, yfCnt);
-    const yfSeat = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.44, 0.28, 0.22, 16), yfShellMat, yfCnt);
-    const yfBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.62, 0.09), yfShellMat, yfCnt);
-    const yfCush = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 16), bondiAcrylicMat, yfCnt);
+    const yfPedGeo  = makeTulipBaseGeo(0.35, 0.072, 0.24, 0.38, 32);
+    const yfBowlGeo = makeSculptedBowlGeo(0.22, 0.47, 0.22, 32);
+    const yfBackGeo = makeCurvedBackGeo(0.44, 0.62, Math.PI * 1.15, 0.056, 28);
+    const yfCushGeo = makeBeveledPadGeo(0.66, 0.60, 0.11, 0.28, 0.032, 14);
+    const yfShdGeo  = new THREE.PlaneGeometry(1.10, 1.10); yfShdGeo.rotateX(-Math.PI / 2);
+
+    const yfPed  = new THREE.InstancedMesh(yfPedGeo,  chromeMat, yfCnt);
+    const yfBowl = new THREE.InstancedMesh(yfBowlGeo, yfShellMat, yfCnt);
+    const yfBack = new THREE.InstancedMesh(yfBackGeo, yfShellMat, yfCnt);
+    const yfCush = new THREE.InstancedMesh(yfCushGeo, yfCushMat, yfCnt);
+    const yfShd  = new THREE.InstancedMesh(yfShdGeo,  getChairContactShadowMat(), yfCnt);
     for (let i = 0; i < yfCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "y2k_future");
-      yfDum.position.set(sp.x, sp.y + 0.21, sp.z); yfDum.rotation.set(0, 0, 0); yfDum.scale.set(1, 1, 1); yfDum.updateMatrix();
-      yfPed.setMatrixAt(i, yfDum.matrix);
-      yfDum.position.set(sp.x, sp.y + 0.44, sp.z); yfDum.updateMatrix();
-      yfSeat.setMatrixAt(i, yfDum.matrix);
-      yfDum.position.set(sp.x, sp.y + 0.56, sp.z); yfDum.updateMatrix();
-      yfCush.setMatrixAt(i, yfDum.matrix);
-      yfDum.position.set(sp.x, sp.y + 0.82, sp.z + 0.28); yfDum.rotation.set(-0.22, 0, 0); yfDum.updateMatrix();
-      yfBack.setMatrixAt(i, yfDum.matrix);
+      yfDum.rotation.set(0, 0, 0); yfDum.scale.set(1, 1, 1);
+      yfDum.position.set(sp.x, sp.y + 0.008, sp.z); yfDum.updateMatrix(); yfShd.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y, sp.z); yfDum.updateMatrix(); yfPed.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y + 0.36, sp.z); yfDum.updateMatrix(); yfBowl.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y + 0.47, sp.z - 0.02); yfDum.updateMatrix(); yfCush.setMatrixAt(i, yfDum.matrix);
+      yfDum.position.set(sp.x, sp.y + 0.52, sp.z); yfDum.rotation.set(-0.10, 0, 0); yfDum.updateMatrix(); yfBack.setMatrixAt(i, yfDum.matrix);
     }
-    [yfPed, yfSeat, yfBack, yfCush].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
-    g.add(yfPed, yfSeat, yfBack, yfCush);
+    [yfPed, yfBowl, yfBack, yfCush, yfShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(yfPed, yfBowl, yfBack, yfCush, yfShd);
 
     g.visible = !!(this.pal && this.pal.y2kFuture);
     batchStaticGroup(g, this.y2kFutureOrbs.map((o) => o.mesh));
@@ -7804,54 +8067,77 @@ export class Theater {
     swL2.position.set(-13.5, 7.5, 6.0);
     const swL3 = new THREE.PointLight(0xd8ecff, 28, 46, 1.46);
     swL3.position.set( 13.5, 7.5, 6.0);
-    // 8. ★ 스톰트루퍼 글로스 화이트 플라스토이드 아머 제국 함교 커맨드 체어 32석 + 전술 콘솔! ★
+    // 8. ★ 실사 스톰트루퍼 글로스 화이트 플라스토이드 제국 함교 커맨드 체어 32석 (연속 스틸 프레임 + 퍼포레이티드 나파 가죽 + 컨택트 AO!) ★
     const trooperArmorMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4f6f9, roughness: 0.08, metalness: 0.04,
+      color: 0xf4f6f9, roughness: 0.075, metalness: 0.04,
       clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55,
     });
     const trooperTrimMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0e14, roughness: 0.26, metalness: 0.62, envMapIntensity: 1.20,
+      color: 0x0b0e14,
+      map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [1, 1], color: true, aniso }),
+      normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 1], color: false, aniso }),
+      roughness: 0.28, metalness: 0.78, envMapIntensity: 1.25,
     });
     const trooperPadMat = new THREE.MeshStandardMaterial({
-      color: 0x161a22, roughness: 0.42, metalness: 0.12, envMapIntensity: 0.65,
+      color: 0x181c24,
+      map: loadPbrTex(C + "seat_nappa_perf_albedo.webp", { repeat: [1.4, 1.4], color: true, aniso }),
+      normalMap: loadPbrTex(C + "seat_nappa_perf_normal.webp", { repeat: [1.4, 1.4], color: false, aniso }),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: loadPbrTex(C + "seat_nappa_perf_rough.webp", { repeat: [1.4, 1.4], color: false, aniso }),
+      roughness: 0.56, metalness: 0.08, envMapIntensity: 0.72,
     });
     const swCnt = 32;
     const swDum = new THREE.Object3D();
-    const swPed  = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.34, 0.42, 14), trooperTrimMat, swCnt);
-    const swShell= new THREE.InstancedMesh(new THREE.BoxGeometry(0.76, 0.14, 0.66), trooperArmorMat, swCnt);
-    const swBack = new THREE.InstancedMesh(new THREE.BoxGeometry(0.74, 0.86, 0.14), trooperArmorMat, swCnt);
-    const swHead = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.28, 0.14), trooperArmorMat, swCnt);
-    const swPad  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.08, 0.56), trooperPadMat, swCnt);
-    const swBpad = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.64, 0.08), trooperPadMat, swCnt);
-    const swArm  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.10, 0.54), trooperArmorMat, swCnt * 2);
-    const swEye  = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.04, 0.05), trooperTrimMat, swCnt);
-    let swA = 0;
+    const swPedGeo   = makeTulipBaseGeo(0.36, 0.10, 0.22, 0.42, 28);
+    const swShellGeo = makeBeveledPadGeo(0.76, 0.66, 0.14, 0.14, 0.032, 12);
+    const swPadGeo   = makeBeveledPadGeo(0.62, 0.56, 0.10, 0.11, 0.028, 10);
+    const swBackGeo  = makeCurvedBackGeo(0.46, 0.84, 1.18, 0.085, 24);
+    const swBpadGeo  = makeCurvedBackGeo(0.42, 0.72, 1.02, 0.065, 22);
+    const swHeadGeo  = makeCurvedBackGeo(0.42, 0.28, 0.86, 0.075, 20);
+    // 좌석 하단 -> 등받이 -> 헤드레스트를 물리적으로 단단히 잇는 후면 트윈 강철 스파인 & 곡선 L자 팔걸이 프레임!
+    const swSpineGeo = makeTubeCurveGeo([[0, 0.42, 0.06], [0, 0.44, 0.30], [0, 0.88, 0.41], [0, 1.38, 0.42]], 0.026, 20, 10);
+    const swArmLGeo  = makeTubeCurveGeo([[-0.28, 0.43, 0.00], [-0.39, 0.48, 0.02], [-0.39, 0.72, -0.08], [-0.38, 0.72, 0.24], [-0.32, 0.72, 0.36]], 0.028, 22, 10);
+    const swArmRGeo  = makeTubeCurveGeo([[ 0.28, 0.43, 0.00], [ 0.39, 0.48, 0.02], [ 0.39, 0.72, -0.08], [ 0.38, 0.72, 0.24], [ 0.32, 0.72, 0.36]], 0.028, 22, 10);
+    const swShdGeo   = new THREE.PlaneGeometry(1.15, 1.15); swShdGeo.rotateX(-Math.PI / 2);
+
+    const swPed   = new THREE.InstancedMesh(swPedGeo,   trooperTrimMat, swCnt);
+    const swShell = new THREE.InstancedMesh(swShellGeo, trooperArmorMat, swCnt);
+    const swPad   = new THREE.InstancedMesh(swPadGeo,   trooperPadMat, swCnt);
+    const swBack  = new THREE.InstancedMesh(swBackGeo,  trooperArmorMat, swCnt);
+    const swBpad  = new THREE.InstancedMesh(swBpadGeo,  trooperPadMat, swCnt);
+    const swHead  = new THREE.InstancedMesh(swHeadGeo,  trooperArmorMat, swCnt);
+    const swSpine = new THREE.InstancedMesh(swSpineGeo, trooperTrimMat, swCnt * 2);
+    const swArmL  = new THREE.InstancedMesh(swArmLGeo,  trooperArmorMat, swCnt);
+    const swArmR  = new THREE.InstancedMesh(swArmRGeo,  trooperArmorMat, swCnt);
+    const swShd   = new THREE.InstancedMesh(swShdGeo,   getChairContactShadowMat(), swCnt);
+    let swSpI = 0;
     for (let i = 0; i < swCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "starwars");
       swDum.rotation.set(0, 0, 0); swDum.scale.set(1, 1, 1);
-      swDum.position.set(sp.x, sp.y + 0.21, sp.z); swDum.updateMatrix(); swPed.setMatrixAt(i, swDum.matrix);
-      swDum.position.set(sp.x, sp.y + 0.44, sp.z); swDum.updateMatrix(); swShell.setMatrixAt(i, swDum.matrix);
-      swDum.position.set(sp.x, sp.y + 0.52, sp.z - 0.02); swDum.updateMatrix(); swPad.setMatrixAt(i, swDum.matrix);
-      swDum.position.set(sp.x, sp.y + 0.88, sp.z + 0.28); swDum.rotation.set(-0.18, 0, 0); swDum.updateMatrix(); swBack.setMatrixAt(i, swDum.matrix);
-      swDum.position.set(sp.x, sp.y + 0.88, sp.z + 0.21); swDum.rotation.set(-0.18, 0, 0); swDum.updateMatrix(); swBpad.setMatrixAt(i, swDum.matrix);
-      swDum.position.set(sp.x, sp.y + 1.40, sp.z + 0.36); swDum.rotation.set(-0.10, 0, 0); swDum.updateMatrix(); swHead.setMatrixAt(i, swDum.matrix);
-      swDum.position.set(sp.x, sp.y + 1.42, sp.z + 0.29); swDum.rotation.set(-0.10, 0, 0); swDum.updateMatrix(); swEye.setMatrixAt(i, swDum.matrix);
-      for (const asx of [-0.36, 0.36]) {
-        swDum.position.set(sp.x + asx, sp.y + 0.68, sp.z + 0.02); swDum.rotation.set(0, 0, 0); swDum.updateMatrix();
-        swArm.setMatrixAt(swA++, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.008, sp.z); swDum.updateMatrix(); swShd.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y, sp.z); swDum.updateMatrix(); swPed.setMatrixAt(i, swDum.matrix);
+      swArmL.setMatrixAt(i, swDum.matrix); swArmR.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.38, sp.z); swDum.updateMatrix(); swShell.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.46, sp.z - 0.02); swDum.updateMatrix(); swPad.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.44, sp.z - 0.08); swDum.rotation.set(-0.14, 0, 0); swDum.updateMatrix(); swBack.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 0.50, sp.z - 0.07); swDum.rotation.set(-0.14, 0, 0); swDum.updateMatrix(); swBpad.setMatrixAt(i, swDum.matrix);
+      swDum.position.set(sp.x, sp.y + 1.24, sp.z + 0.04); swDum.rotation.set(-0.08, 0, 0); swDum.updateMatrix(); swHead.setMatrixAt(i, swDum.matrix);
+      for (const sxB of [-0.14, 0.14]) {
+        swDum.position.set(sp.x + sxB, sp.y, sp.z); swDum.rotation.set(0, 0, 0); swDum.updateMatrix();
+        swSpine.setMatrixAt(swSpI++, swDum.matrix);
       }
     }
-    [swPed, swShell, swBack, swHead, swPad, swBpad, swArm, swEye].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
-    g.add(swPed, swShell, swBack, swHead, swPad, swBpad, swArm, swEye);
+    [swPed, swShell, swPad, swBack, swBpad, swHead, swSpine, swArmL, swArmR, swShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    g.add(swPed, swShell, swPad, swBack, swBpad, swHead, swSpine, swArmL, swArmR, swShd);
 
     const conY = rowBaseY(swSpec, 0);
     for (const csx of [-6.8, 6.8]) {
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.96, 1.05), darkArmorMat);
-      desk.position.set(csx, conY + 0.48, 3.6);
-      const topPanel = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.06, 0.82), trooperArmorMat);
-      topPanel.position.set(csx, conY + 0.98, 3.55); topPanel.rotation.x = 0.22;
-      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.04, 0.14), cyanLineMat);
-      ledBar.position.set(csx, conY + 1.02, 3.35);
+      const desk = new THREE.Mesh(makeBeveledPadGeo(5.6, 1.05, 0.94, 0.10, 0.03, 8), darkArmorMat);
+      desk.position.set(csx, conY, 3.6);
+      const topPanel = new THREE.Mesh(makeBeveledPadGeo(5.2, 0.80, 0.07, 0.06, 0.016, 8), trooperArmorMat);
+      topPanel.position.set(csx, conY + 0.94, 3.55); topPanel.rotation.x = 0.18;
+      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.035, 0.12), cyanLineMat);
+      ledBar.position.set(csx, conY + 0.99, 3.35);
       g.add(desk, topPanel, ledBar);
     }
 

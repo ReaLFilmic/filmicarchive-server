@@ -10,9 +10,9 @@ const BD_FRAME_PNG = "/shelf-bd-frame.png?v=112";
 const DVD_FRAME_PC = "/shelf-dvd-frame.webp?v=112";
 const DVD_FRAME_MOB = "/shelf-dvd-frame-m.webp?v=112";
 const DVD_FRAME_PNG = "/shelf-dvd-frame.png?v=112";
-const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=284";
-const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=284";
-const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=284";
+const CLEAR_FRAME_PC = "/shelf-clear-frame.webp?v=285";
+const CLEAR_FRAME_MOB = "/shelf-clear-frame-m.webp?v=285";
+const CLEAR_FRAME_PNG = "/shelf-clear-frame.png?v=285";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -1271,7 +1271,7 @@ class PhotorealShelf3D {
     });
 
     const clrW = 1.44, clrH = 1.82;
-    const clrML = clrW * (34 / 768), clrMR = clrW * (21 / 768), clrMT = clrH * (24 / 972), clrMB = clrH * (24 / 972);
+    const clrML = clrW * (32 / 768), clrMR = clrW * (20 / 768), clrMT = clrH * (22 / 972), clrMB = clrH * (24 / 972);
     this.caseGeos.clear = buildShellGeos(clrW, clrH, 0.156, 0.036, 0.032, 0.013, 0.010, {
       headH: clrMT, w: clrW - clrML - clrMR, h: clrH - clrMT - clrMB,
       cx: (clrML - clrMR) * 0.5, cy: clrMB + (clrH - clrMT - clrMB) * 0.5,
