@@ -110,7 +110,8 @@
     transition:border-color .15s;
   }
   .fld-in:focus{border-color:var(--edge-hi)}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+  .row2 > div{min-width:0}
   .go{
     width:100%;height:42px;margin-top:4px;background:var(--lamp);border:0;color:#111113;
     font-family:var(--sans);font-weight:700;border-radius:10px;cursor:pointer;font-size:13.5px;
@@ -124,7 +125,7 @@
 
   /* ── Framer 스타일 커스텀 드롭다운 ── */
   select.fr-native{position:absolute !important;opacity:0 !important;pointer-events:none !important;width:0 !important;height:0 !important;margin:0 !important}
-  .fr-dd{position:relative;width:100%}
+  .fr-dd{position:relative;width:100%;min-width:0;max-width:100%}
   .fr-dd-btn{
     width:100%;height:40px;padding:0 12px;background:var(--dd-bg);border:1px solid var(--dd-border);
     border-radius:10px;color:var(--paper);font-family:var(--sans);font-size:13px;font-weight:500;
@@ -302,7 +303,7 @@
                 <option value="kmart90">1990s 한국 마트 (창고형 할인매장)</option>
               <option value="again2016">AGAIN 2016 (흐린 봄 오후 · 거리 중정)</option>
               <option value="wallgirl">벽지 언니 코어 (2000s 롯데리아)</option>
-              <option value="allianz">알리안츠 아레나 (뮌헨 3단 스타디움 · 외부 야경)</option>
+              <option value="allianz">알리안츠 아레나 (뮌헨 스타디움)</option>
               <option value="ivory">아트하우스 (오크 우드)</option>
             </select>
           </div>
