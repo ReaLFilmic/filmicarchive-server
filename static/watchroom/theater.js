@@ -20,7 +20,7 @@ export const SCREEN_IMAX   = { w: 36.2, h: 25.3, x: 0, y: 13.3, z: -24.2, cssW: 
 export const SCREEN_SPHERE = { w: 72.0, h: 40.5, x: 0, y: 19.6, z: -9.8, tilt: 0.36, cssW: 1280, cssH: 720 }; // 돔 내부 전체를 채우는 초대형 16:9 파노라마 스크린 (모서리 잘림 0%)
 export const SCREEN_PLAZA  = { w: 23.0, h: 12.94, x: 0, y: 18.4, z: -23.4, cssW: 1280, cssH: 720 }; // 평면 광장·아트리움 공중 현수 미디어 스크린
 export const SCREEN_POOL   = { w: 20.4, h: 11.48, x: 0, y: 16.9, z: -23.4, cssW: 1280, cssH: 720 }; // 풀코어 리미널 수영장 전용 수면 위 현수 스크린 (천장 간섭 0%)
-export const SCREEN_ALLIANZ = { w: 18.4, h: 10.35, x: 0, y: 30.2, z: -61.8, cssW: 1280, cssH: 720 }; // 알리안츠 아레나 천장 현수 전광판 (영상 미재생 시 숨김)
+export const SCREEN_ALLIANZ = { w: 21.6, h: 9.2, x: 0, y: 30.4, z: -61.6, cssW: 1280, cssH: 545 }; // 알리안츠 아레나 실측 21.6×9.2m LED 비디오월 (영상 미재생 시 숨김)
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -7412,6 +7412,8 @@ export class Theater {
     const tierRibMap     = loadTex("tier_ribbon.webp", 9, 1, true);
     const jumbotronMap   = loadTex("jumbotron.webp", 1, 1, true);
     jumbotronMap.wrapS = jumbotronMap.wrapT = THREE.ClampToEdgeWrapping;
+    const jumbotronGlow  = loadTex("jumbotron_glow.webp", 1, 1, true);
+    jumbotronGlow.wrapS = jumbotronGlow.wrapT = THREE.ClampToEdgeWrapping;
     const roofMap        = loadTex("roof_membrane.webp", 12, 1, true);
     const floodGlareMap  = loadTex("flood_glare.webp", 1, 1, true);
     floodGlareMap.wrapS = floodGlareMap.wrapT = THREE.ClampToEdgeWrapping;
@@ -8050,23 +8052,63 @@ export class Theater {
     paSpeakerInst.instanceMatrix.needsUpdate = true;
     gInt.add(floodHouseInst, floodLensInst, paSpeakerInst);
 
-    // 1536×768 네이티브 다크 브로드캐스트 LED 전광판 2기 (입체 강철 트러스 하우징 + 서스펜션 행거!)
-    const jbMat = new THREE.MeshBasicMaterial({ map: jumbotronMap });
+    // ★ 실측 21.6m×9.2m 알리안츠 아레나 Unilumin LED 비디오월 2기 (실사 생중계 피드 + 분데스리가 스코어보드 + 광학 블룸 + 3D 강철 리깅) ★
+    const jbMat = new THREE.MeshStandardMaterial({
+      map: jumbotronMap,
+      emissiveMap: jumbotronMap,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.94,
+      color: 0x16181e,
+      roughness: 0.34,
+      metalness: 0.12,
+      envMapIntensity: 0.25,
+    });
+    const jbGlowMat = new THREE.MeshBasicMaterial({
+      map: jumbotronGlow,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const jbGlowMeshes = [];
     const buildJumbotron = (jz, faceSign) => {
       const jg = new THREE.Group();
-      jg.position.set(0, 30.2, jz);
-      jg.rotation.x = faceSign * 0.16;
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(19.8, 10.4, 1.35), trussMat);
-      const bezelTop = new THREE.Mesh(new THREE.BoxGeometry(20.1, 0.35, 1.55), ironMat); bezelTop.position.y =  5.18;
-      const bezelBot = new THREE.Mesh(new THREE.BoxGeometry(20.1, 0.35, 1.55), ironMat); bezelBot.position.y = -5.18;
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(19.0, 9.5), jbMat);
-      face.position.z = faceSign * 0.70;
+      jg.position.set(0, 30.4, jz);
+      jg.rotation.x = faceSign * 0.15; // 실제 8.5° 하향 시야각 틸트
+      // 슬림 매트-블랙 알루미늄 LED 캐비닛 본체 + 상하좌우 얇은 베젤 프레임 (22.1×9.7m)
+      const housing  = new THREE.Mesh(new THREE.BoxGeometry(22.1, 9.65, 1.15), trussMat);
+      const bezelTop = new THREE.Mesh(new THREE.BoxGeometry(22.35, 0.26, 1.38), ironMat); bezelTop.position.y =  4.84;
+      const bezelBot = new THREE.Mesh(new THREE.BoxGeometry(22.35, 0.26, 1.38), ironMat); bezelBot.position.y = -4.84;
+      const bezelL   = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.8, 1.38), ironMat);   bezelL.position.x   = -11.06;
+      const bezelR   = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.8, 1.38), ironMat);   bezelR.position.x   =  11.06;
+      // 21.6×9.2m 네이티브 2048×872 발광 LED 스크린 전면
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 9.2), jbMat);
+      face.position.z = faceSign * 0.60;
       if (faceSign < 0) face.rotation.y = Math.PI;
-      for (const hx of [-8.0, -2.8, 2.8, 8.0]) {
-        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 9.4, 8), trussMat);
-        hanger.position.set(hx, 8.9, 0); jg.add(hanger);
+      // 전면 야간 LED 광학 블룸 헤일로 (실제 어두운 경기장 천장 아래 스크린 빛 번짐!)
+      const bloomPl = new THREE.Mesh(new THREE.PlaneGeometry(27.2, 12.8), jbGlowMat);
+      bloomPl.position.z = faceSign * 0.66;
+      if (faceSign < 0) bloomPl.rotation.y = Math.PI;
+      jbGlowMeshes.push(bloomPl);
+      // 후면 정비 캣워크 빔 + 상부 4개 수직 서스펜션 행거 + 대각선 강철 브레이싱
+      const rearCat = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.28, 0.95), trussMat);
+      rearCat.position.set(0, -3.6, -faceSign * 1.05);
+      const topTruss = new THREE.Mesh(new THREE.BoxGeometry(22.2, 0.42, 0.72), trussMat);
+      topTruss.position.set(0, 5.25, 0);
+      for (const hx of [-9.4, -3.2, 3.2, 9.4]) {
+        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 9.2, 8), trussMat);
+        hanger.position.set(hx, 9.6, 0);
+        jg.add(hanger);
       }
-      jg.add(housing, bezelTop, bezelBot, face);
+      // 대각선 X-브레이스 안정 와이어
+      for (const sx of [-6.3, 6.3]) {
+        const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 7.6, 6), ironMat);
+        brace.position.set(sx, 8.2, 0);
+        brace.rotation.z = sx < 0 ? 0.48 : -0.48;
+        jg.add(brace);
+      }
+      jg.add(housing, bezelTop, bezelBot, bezelL, bezelR, face, bloomPl, rearCat, topTruss);
       gInt.add(jg);
     };
     buildJumbotron(CZ - 40.5,  1);
@@ -8297,7 +8339,7 @@ export class Theater {
       // Materials & meshes
       etfeMat, intSkyMat, extSkyMat, roofMat, oculusRimMat,
       pitchMat, apronMat, concMat, plazaMat,
-      floodLensMat, glareSprites,
+      floodLensMat, glareSprites, jbMat, jbGlowMeshes,
       logoTextMat, logoGlowMat, logoGlowMesh, gateGlowMat,
       // Lights
       floodN, floodS, redRimLight,
@@ -8359,6 +8401,10 @@ export class Theater {
     al.floodLensMat.color.setHex(isDay ? 0x5c626c : 0xffffff);
     for (let i = 0; i < al.glareSprites.length; i++) {
       al.glareSprites[i].visible = !isDay;
+    }
+    if (al.jbMat) al.jbMat.emissiveIntensity = isDay ? 0.72 : 0.94;
+    if (al.jbGlowMeshes) {
+      for (let i = 0; i < al.jbGlowMeshes.length; i++) al.jbGlowMeshes[i].visible = !isDay;
     }
 
     al.pitchMat.emissiveIntensity = isDay ? 0.08 : 0.22;
