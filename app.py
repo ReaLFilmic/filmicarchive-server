@@ -1598,10 +1598,15 @@ _BOOT_BUNDLE_CACHE = {}          # (city, base_ver, cur_ver, wx_key) -> (etag, r
 _BOOT_BUNDLE_LOCK = _threading.Lock()
 
 
+_HOME_EXCLUDED_TMDB_IDS = {13855}  # 공식 한글 포스터 훼손작(추격자 2008) 홈 피드 제외
+
+
 def _slim_tmdb_list(raw_results):
     out = []
     for m in (raw_results or []):
         if not isinstance(m, dict) or not m.get("id") or not m.get("poster_path"):
+            continue
+        if int(m["id"]) in _HOME_EXCLUDED_TMDB_IDS:
             continue
         out.append({
             "id": int(m["id"]),

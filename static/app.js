@@ -4968,7 +4968,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "288";
+  var TAB_VER = "289";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5919,7 +5919,6 @@
         [2006, "파산의 기술", "The Technique of Bankruptcy", 0, "ko", true],
         [2006, "가족의 탄생", "Family Ties"],
         [2007, "밀양", "Secret Sunshine"],
-        [2008, "추격자", "The Chaser"],
         [2009, "박쥐", "Thirst"],
         [2009, "마더", "Mother"],
         [2011, "두 개의 문", "Two Doors", 0, "ko", true],
@@ -7958,16 +7957,26 @@
     function markUsed(items) {
       (items || []).forEach(function (it) { if (it && it.tmdbId) usedTmdb[it.tmdbId] = 1; });
     }
+    function isFeedExcluded(it) {
+      if (!it) return false;
+      var tid = Number(it.tmdbId || it.id || 0);
+      if (tid === 13855) return true;
+      var ti = String(it.title || it.ko || "").trim();
+      var yr = String(it.year || it.release_date || "").slice(0, 4);
+      if (ti === "추격자" && (!yr || yr === "2008" || yr === "2007")) return true;
+      return false;
+    }
     function dedupeItems(items, keepMin) {
-      var filt = items.filter(function (it) { return !it.tmdbId || !usedTmdb[it.tmdbId]; });
-      return filt.length >= (keepMin || 6) ? filt : items;
+      var base = (items || []).filter(function (it) { return !isFeedExcluded(it); });
+      var filt = base.filter(function (it) { return !it.tmdbId || !usedTmdb[it.tmdbId]; });
+      return filt.length >= (keepMin || 6) ? filt : base;
     }
 
     function pushCuratedSlot(deck, fallbackTagCls) {
       if (!deck) return;
       var raw = mHomeCuratedCache[deck.id];
       if (raw && raw.length) {
-        var items = raw.map(function (m) { return fromTmdb(m); });
+        var items = raw.map(function (m) { return fromTmdb(m); }).filter(function (it) { return !isFeedExcluded(it); });
         sections.push({
           id: deck.id, title: deck.title,
           tag: deck.tag || "", tagCls: deck.tagCls || fallbackTagCls || "",
