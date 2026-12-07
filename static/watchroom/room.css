@@ -2184,3 +2184,24 @@ body[data-wr-theme="starklab"] #cinemaLens::after{
   background-size:140px 140px;
   animation:none;
 }
+
+/* ══ v273: 잭 래빗 슬림스 (펄프 픽션 · 1994 35mm 코닥 필름 톤 + 대기 스크린 숨김) ══ */
+body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #css3d,
+body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #screen,
+body[data-wr-theme="jackrabbit"]:not(.jackrabbit-playing) #idle{
+  display:none !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+body[data-wr-theme="jackrabbit"]:not(.dark-theater) #gl{
+  filter:contrast(1.08) saturate(1.06) brightness(1.00);
+}
+body[data-wr-theme="jackrabbit"] #cinemaLens{
+  background:radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 52%, rgba(12,6,8,.22) 86%, rgba(4,2,3,.52) 100%);
+}
+body[data-wr-theme="jackrabbit"] #cinemaLens::after{
+  opacity:.044;
+  mix-blend-mode:overlay;
+  background-size:140px 140px;
+  animation:none;
+}

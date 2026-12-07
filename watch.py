@@ -44,7 +44,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "allianz", "hogwarts", "starklab", "ivory")
+THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "allianz", "hogwarts", "starklab", "jackrabbit", "ivory")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
