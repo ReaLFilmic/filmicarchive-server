@@ -2163,3 +2163,24 @@ body[data-wr-theme="hogwarts"] #cinemaLens::after{
   background-size:140px 140px;
   animation:none;
 }
+
+/* ══ v271: 토니 스타크 연구소 (대기 스크린 숨김 + 어벤져스 타워 시네마틱 틸/블루 하이테크 톤) ══ */
+body[data-wr-theme="starklab"]:not(.starklab-playing) #css3d,
+body[data-wr-theme="starklab"]:not(.starklab-playing) #screen,
+body[data-wr-theme="starklab"]:not(.starklab-playing) #idle{
+  display:none !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+body[data-wr-theme="starklab"]:not(.dark-theater) #gl{
+  filter:contrast(1.08) saturate(1.05) brightness(1.01);
+}
+body[data-wr-theme="starklab"] #cinemaLens{
+  background:radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 56%, rgba(4,12,20,.18) 86%, rgba(2,6,12,.44) 100%);
+}
+body[data-wr-theme="starklab"] #cinemaLens::after{
+  opacity:.030;
+  mix-blend-mode:overlay;
+  background-size:140px 140px;
+  animation:none;
+}

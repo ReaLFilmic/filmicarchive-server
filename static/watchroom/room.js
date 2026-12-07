@@ -244,6 +244,9 @@ function idle(title, sub) {
   } else if (th === "hogwarts" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "THE GREAT HALL";
     $("idleSub").textContent = "HOGWARTS SCHOOL OF WITCHCRAFT AND WIZARDRY";
+  } else if (th === "starklab" && (title === "온라인 시네마" || title === "상영 대기 중")) {
+    $("idleTitle").textContent = "STARK INDUSTRIES";
+    $("idleSub").textContent = "AVENGERS TOWER · R&D WORKSHOP LAB-01";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -2177,7 +2180,7 @@ $("btnDelete").onclick = async () => {
 const STYLE_CATS = [
   { id: "all",     label: "전체" },
   { id: "cinema",  label: "시네마 · 아레나", keys: ["classic", "imax", "sphere", "chanel", "allianz", "ivory"] },
-  { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "hogwarts", "dragoninn", "twinpeaks"] },
+  { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "hogwarts", "starklab", "dragoninn", "twinpeaks"] },
   { id: "aesth",   label: "미학 · 시대", keys: ["frutiger", "y2k", "y2k_future", "again2016", "wallgirl", "mallsoft", "kdept89", "kmart90"] },
   { id: "liminal", label: "리미널",   keys: ["nostalgia", "dreamcore", "poolcore"] },
 ];
