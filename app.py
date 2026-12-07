@@ -78,6 +78,9 @@ _DIRECT_NAV_BLOCKED_API = (
     "/api/critics/snapshot",
     "/api/critics/batch",
     "/api/collection-posters",
+    "/api/collection-posters/resolve",
+    "/api/home/boot-bundle",
+    "/api/home/curated-snapshot",
     "/api/records",
     "/api/mood-recommend",
 )
@@ -1588,12 +1591,13 @@ def _build_home_base_bundle(force=False):
         return {"ok": False, "most": [], "trending": [], "ko": [], "top": []}
 
     specs = {
-        "most":     {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_count.desc", "vote_count.gte": "500", "vote_average.gte": "7.3", "with_runtime.gte": "75", "without_genres": "10770,99"},
-        "trending": {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "popularity.desc", "vote_count.gte": "250", "vote_average.gte": "6.9", "with_runtime.gte": "75", "without_genres": "10770,99"},
-        "ko":       {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_count.desc", "with_original_language": "ko", "vote_count.gte": "150", "vote_average.gte": "7.0", "with_runtime.gte": "75", "without_genres": "10770,99"},
-        "top":      {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_average.desc", "vote_count.gte": "1500", "vote_average.gte": "7.5", "with_runtime.gte": "75", "without_genres": "10770,99"},
+        "most":     ("discover/movie", {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_count.desc", "vote_count.gte": "500", "vote_average.gte": "7.3", "with_runtime.gte": "75", "without_genres": "10770,99"}),
+        "trending": ("discover/movie", {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "popularity.desc", "vote_count.gte": "250", "vote_average.gte": "6.9", "with_runtime.gte": "75", "without_genres": "10770,99"}),
+        "ko":       ("discover/movie", {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_count.desc", "with_original_language": "ko", "vote_count.gte": "150", "vote_average.gte": "7.0", "with_runtime.gte": "75", "without_genres": "10770,99"}),
+        "top":      ("discover/movie", {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_average.desc", "vote_count.gte": "1500", "vote_average.gte": "7.5", "with_runtime.gte": "75", "without_genres": "10770,99"}),
+        "now":      ("movie/now_playing", {"language": "ko-KR", "region": "KR", "page": "1"}),
     }
-    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", p, key, 3.6) for k, p in specs.items()}
+    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, ep, p, key, 3.6) for k, (ep, p) in specs.items()}
     res = {"ok": True}
     got_any = False
     for k, fut in futs.items():
@@ -1616,6 +1620,101 @@ def home_base_bundle():
     data = _build_home_base_bundle(force=False)
     resp = jsonify(data)
     resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+def _get_curated_snapshot_dict():
+    if not _CUR_DB_LOADED:
+        _load_cur_resolve_db_cache()
+    now = _time.monotonic()
+    snap = {}
+    with _CUR_RESOLVE_LOCK:
+        ver_snap = _CUR_SNAP_VER
+        items_snap = list(_CUR_RESOLVE_CACHE.items())
+    for ck, (exp, norm) in items_snap:
+        if exp <= now or not isinstance(norm, dict) or not norm.get("id") or not norm.get("poster_path"):
+            continue
+        parts = str(ck).split("|")
+        if len(parts) < 2:
+            continue
+        ko_k, yr_k = parts[0], parts[1]
+        wl_k = parts[2] if len(parts) > 2 else ""
+        cli_k = f"{ko_k}|{yr_k}|{wl_k}" if wl_k else f"{ko_k}|{yr_k}"
+        if cli_k in snap:
+            continue
+        snap[cli_k] = [
+            int(norm["id"]),
+            str(norm.get("title") or ko_k),
+            str(norm.get("release_date") or "")[:4] or yr_k,
+            str(norm["poster_path"]),
+            round(float(norm.get("vote_average") or 0), 1),
+            (norm.get("genre_ids") or [])[:3],
+        ]
+    return ver_snap, snap
+
+
+@app.route("/api/home/boot-bundle", methods=["GET"])
+def home_boot_bundle():
+    """왓챠피디아/레터박스식 통합 부트 번들:
+       base(5개 레일: most/trending/ko/top/now) + curated(520편 전체) + weather(예열 캐시)를 단 1회 요청으로 반환!"""
+    city = (request.args.get("city") or "seoul").strip().lower()
+    if city not in _KR_CITIES:
+        city = "seoul"
+    base_data = _build_home_base_bundle(force=False)
+    cur_ver, cur_map = _get_curated_snapshot_dict()
+    wx_data = None
+    now = _time.monotonic()
+    with _WEATHER_LOCK:
+        wh = _WEATHER_CACHE.get(city)
+        if wh and wh[1]:
+            wx_data = wh[1]
+            if wh[0] <= now and city not in _WX_REFRESHING:
+                _WX_REFRESHING.add(city)
+                def _bg_w(ck=city):
+                    try:
+                        _build_weather_rec(ck, force=True, bg=True)
+                    finally:
+                        with _WEATHER_LOCK:
+                            _WX_REFRESHING.discard(ck)
+                _BG_PREWARM_POOL.submit(_bg_w)
+    if wx_data is None:
+        # 날씨 미예열 시 부트 번들을 지연시키지 않고 백그라운드 예열만 트리거
+        with _WEATHER_LOCK:
+            if city not in _WX_REFRESHING:
+                _WX_REFRESHING.add(city)
+                def _bg_w2(ck=city):
+                    try:
+                        _build_weather_rec(ck, force=False, bg=True)
+                    finally:
+                        with _WEATHER_LOCK:
+                            _WX_REFRESHING.discard(ck)
+                _BG_PREWARM_POOL.submit(_bg_w2)
+    payload = {
+        "ok": True,
+        "base": base_data,
+        "cur": {"v": cur_ver, "n": len(cur_map), "m": cur_map},
+        "wx": wx_data,
+    }
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
+    if request.headers.get("If-None-Match") == etag:
+        resp = Response(status=304)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "private, max-age=120"
+        resp.headers["Vary"] = "Accept-Encoding"
+        return resp
+    ae = (request.headers.get("Accept-Encoding") or "").lower()
+    if "gzip" in ae:
+        gz = _gzip.compress(raw, compresslevel=5)
+        resp = Response(gz, status=200, mimetype="application/json")
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(gz))
+    else:
+        resp = Response(raw, status=200, mimetype="application/json")
+        resp.headers["Content-Length"] = str(len(raw))
+    resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "private, max-age=120"
+    resp.headers["Vary"] = "Accept-Encoding"
     return resp
 
 
@@ -1667,6 +1766,12 @@ def _boot_prewarm_home_worker():
     while True:
         try:
             _get_col_posters_mem()
+            _get_col_posters_http_bundle()
+        except Exception:
+            pass
+        try:
+            _build_weather_rec("seoul", force=False, bg=True)
+            _build_weather_rec("busan", force=False, bg=True)
         except Exception:
             pass
         try:
@@ -2302,26 +2407,110 @@ def _ensure_posters_table():
     _posters_ready = True
 
 
-@app.route("/api/collection-posters", methods=["GET"])
-def get_collection_posters():
-    """모아 둔 표지 전부를 한 번에. {"제목|연도": [tmdb_id, "/경로.jpg", 연도], ...}
-       ETag 가 같으면 304 로 본문 없이 답해 가볍게 다시 확인할 수 있습니다."""
+_COL_HTTP_LOCK = _threading.Lock()
+_COL_HTTP_CACHE = {"ts": 0.0, "etag": "", "raw": b"", "gz": b""}
+
+
+def _invalidate_col_posters_cache():
+    global _COL_POSTERS_MEM
+    with _COL_HTTP_LOCK:
+        _COL_HTTP_CACHE["ts"] = 0.0
+    with _COL_POSTERS_LOCK:
+        _COL_POSTERS_MEM = (0.0, {})
+
+
+def _get_col_posters_http_bundle():
+    now = _time.monotonic()
+    with _COL_HTTP_LOCK:
+        if _COL_HTTP_CACHE["raw"] and (now - _COL_HTTP_CACHE["ts"] < 600.0):
+            return _COL_HTTP_CACHE["etag"], _COL_HTTP_CACHE["raw"], _COL_HTTP_CACHE["gz"]
     _ensure_posters_table()
     with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT key, tmdb_id, poster_path, year FROM collection_posters")
             rows = cur.fetchall()
-
     data = {r[0]: [r[1], r[2], r[3]] for r in rows}
-    body = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    etag = '"' + hashlib.md5(body.encode("utf-8")).hexdigest() + '"'
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    etag = '"' + hashlib.md5(raw).hexdigest()[:16] + '"'
+    gz = _gzip.compress(raw, compresslevel=6)
+    with _COL_HTTP_LOCK:
+        _COL_HTTP_CACHE.update({"ts": _time.monotonic(), "etag": etag, "raw": raw, "gz": gz})
+    return etag, raw, gz
 
-    # no-cache = 매번 서버에 물어보되, 같으면 304 로 끝냅니다.
-    # (max-age 를 주면 다른 사람이 고친 표지가 한참 뒤에야 보입니다)
-    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+
+@app.route("/api/collection-posters", methods=["GET"])
+def get_collection_posters():
+    """모아 둔 표지 전부를 RAM+Gzip 캐시에서 0.5ms 반환 (+ ETag 304)."""
+    etag, raw, gz = _get_col_posters_http_bundle()
+    headers = {"ETag": etag, "Cache-Control": "public, max-age=180", "Vary": "Accept-Encoding"}
     if request.headers.get("If-None-Match") == etag:
         return Response(status=304, headers=headers)
-    return Response(body, mimetype="application/json", headers=headers)
+    ae = (request.headers.get("Accept-Encoding") or "").lower()
+    if "gzip" in ae:
+        headers["Content-Encoding"] = "gzip"
+        headers["Content-Length"] = str(len(gz))
+        return Response(gz, mimetype="application/json", headers=headers)
+    headers["Content-Length"] = str(len(raw))
+    return Response(raw, mimetype="application/json", headers=headers)
+
+
+@app.route("/api/collection-posters/resolve", methods=["POST"])
+def resolve_collection_posters_batch():
+    """컬렉션 화면에 현재 보이는 미캐시 작품(최대 24편)만 서버 24병렬로 1회 일괄 해결 + DB 영구 저장!
+       처음 들어오는 비로그인 모바일 방문자도 폰에서 TMDB 검색을 수백 번 쏘지 않습니다."""
+    body = request.get_json(silent=True) or {}
+    items = body.get("items")
+    if not isinstance(items, list) or not items:
+        return jsonify({"ok": True, "resolved": {}})
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "resolved": {}}), 500
+    if not _CUR_DB_LOADED:
+        _load_cur_resolve_db_cache()
+    # item format: [col_key, year, ko, en, fixed_tid, want_lang]
+    req = [x for x in items[:24] if isinstance(x, list) and len(x) >= 3]
+    if not req:
+        return jsonify({"ok": True, "resolved": {}})
+    futs = []
+    for x in req:
+        ck = str(x[0] or "").strip()
+        if not ck or len(ck) > 200:
+            continue
+        entry = [x[1] or 0, x[2] or "", x[3] if len(x) > 3 else "", x[4] if len(x) > 4 else 0, x[5] if len(x) > 5 else "", 0]
+        futs.append((ck, _CUR_RESOLVE_POOL.submit(_cur_resolve_one, entry, key)))
+    resolved = {}
+    db_rows = []
+    deadline = _time.monotonic() + 6.5
+    for ck, f in futs:
+        rem = max(0.05, deadline - _time.monotonic())
+        try:
+            norm = f.result(timeout=rem)
+        except Exception:
+            norm = None
+        if norm and norm.get("id") and norm.get("poster_path"):
+            p = str(norm["poster_path"])
+            if POSTER_PATH_OK.match(p):
+                rd = str(norm.get("release_date") or "")[:4]
+                yr_i = int(rd) if rd.isdigit() and 1880 <= int(rd) <= 2100 else None
+                resolved[ck] = [int(norm["id"]), p, yr_i]
+                db_rows.append((ck, int(norm["id"]), p, yr_i))
+    if db_rows:
+        def _save_col_bg(rows_arg=db_rows):
+            try:
+                _ensure_posters_table()
+                with _db_conn() as conn:
+                    with conn.cursor() as cur:
+                        cur.executemany(
+                            "INSERT INTO collection_posters (key, tmdb_id, poster_path, year) "
+                            "VALUES (%s, %s, %s, %s) ON CONFLICT (key) DO NOTHING",
+                            rows_arg,
+                        )
+                    conn.commit()
+                _invalidate_col_posters_cache()
+            except Exception:
+                pass
+        _CUR_DB_POOL.submit(_save_col_bg)
+    return jsonify({"ok": True, "resolved": resolved})
 
 
 @app.route("/api/collection-posters", methods=["POST"])
@@ -2372,6 +2561,7 @@ def save_collection_posters(uid):
                 cur.executemany(sql, rows)
             conn.commit()
 
+        _invalidate_col_posters_cache()
     return jsonify({"ok": True, "received": len(rows)})
 
 

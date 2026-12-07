@@ -13,6 +13,7 @@
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
      이미지는 절대 주소여야 합니다. 배포 주소가 바뀌면 아래 두 줄을 함께 고치세요. -->
+<script>(function(){try{if(location.protocol!=="http:"&&location.protocol!=="https:")return;var c="seoul";try{c=localStorage.getItem("fa_wx_city_v1")||"seoul";}catch(e){}var o={credentials:"same-origin"};window.__FA_EARLY__={city:c,boot:fetch("/api/home/boot-bundle?city="+encodeURIComponent(c),o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),crit:fetch("/api/critics/snapshot",o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),me:fetch("/me",o).then(function(r){return r.ok?r.json():{logged_in:false};}).catch(function(){return{logged_in:false};}),rec:fetch("/api/records",o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})};}catch(e){}})();</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FILM ARCHIVE">
 <meta property="og:title" content="FILM ARCHIVE">
@@ -3850,13 +3851,15 @@ function film(id) { return FILM_BY_ID[id]; }
         Store.del("removed");
       } catch (e) {}
 
-      // /me 와 /api/records 를 동시 병렬 발사해 모바일 초기 왕복 1회(150~400ms) 단축!
-      var meProm = fetch("/me", { credentials: "same-origin" })
+      // <head> 최상단 0ms 선행 요청(__FA_EARLY__)을 그대로 재사용해 왕복 0회 즉시 부팅!
+      var _early = window.__FA_EARLY__ || null;
+      var meProm = (_early && _early.me) ? _early.me : fetch("/me", { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
         .catch(function () { return { logged_in: false }; });
-      var recPrefetch = fetch("/api/records", { credentials: "same-origin" })
+      var recPrefetch = (_early && _early.rec) ? _early.rec : fetch("/api/records", { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
+      if (_early) { _early.me = null; _early.rec = null; }
 
       return meProm
         .then(function (d) {
@@ -5801,8 +5804,9 @@ function film(id) { return FILM_BY_ID[id]; }
   /* ── 획기적 0.000초 평론 로딩: 서버 기조회 전체 스냅샷 1회 경량 동기화 (/api/critics/snapshot) ── */
   APP.syncCritSnapshot = function () {
     if (!(location.protocol === "http:" || location.protocol === "https:")) return;
-    fetch("/api/critics/snapshot", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    var _ec = (window.__FA_EARLY__ && window.__FA_EARLY__.crit) ? window.__FA_EARLY__.crit : null;
+    if (_ec && window.__FA_EARLY__) window.__FA_EARLY__.crit = null;
+    (_ec || fetch("/api/critics/snapshot", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }))
       .then(function (d) {
         var mp = d && d.m;
         if (!mp || typeof mp !== "object") return;
@@ -5830,11 +5834,8 @@ function film(id) { return FILM_BY_ID[id]; }
       })
       .catch(function () {});
   };
-  setTimeout(function () {
-    var runSnap = function () { try { APP.syncCritSnapshot(); } catch (e) {} };
-    if (window.requestIdleCallback) requestIdleCallback(runSnap, { timeout: 3500 });
-    else runSnap();
-  }, window.innerWidth <= 760 ? 2800 : 1200);
+  // <head>에서 0ms 선행 수신한 평론 스냅샷을 즉시 적재 (첫 클릭부터 0.000초 평론 표시!)
+  try { APP.syncCritSnapshot(); } catch (e) {}
 
   APP.critLoad = function (filmId) {
     var hit = APP.critOf(filmId);
@@ -8551,7 +8552,7 @@ function film(id) { return FILM_BY_ID[id]; }
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "254";
+  var TAB_VER = "255";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10270,35 +10271,65 @@ function film(id) { return FILM_BY_ID[id]; }
       mCurSnapDone = true;
       return Promise.resolve(0);
     }
-    mCurSnapProm = fetch("/api/home/curated-snapshot", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    var _eb = (window.__FA_EARLY__ && window.__FA_EARLY__.boot) ? window.__FA_EARLY__.boot : null;
+    var srcProm = _eb
+      ? _eb.then(function (bundle) {
+          if (bundle && bundle.ok) {
+            // 1) base 5종(most/trending/ko/top/now) 즉시 적재 -> 추가 /api/home/base-bundle 왕복 0회!
+            var b = bundle.base;
+            var baseDirty = false;
+            if (b && b.ok) {
+              if (b.most && b.most.length && !(mMostRatedCache && mMostRatedCache.length)) { mMostRatedCache = b.most; baseDirty = true; }
+              if (b.trending && b.trending.length && !(mTrendingCache && mTrendingCache.length)) { mTrendingCache = b.trending; baseDirty = true; }
+              if (b.ko && b.ko.length && !(mKoCache && mKoCache.length)) { mKoCache = b.ko; baseDirty = true; }
+              if (b.top && b.top.length && !(mTopRatedCache && mTopRatedCache.length)) { mTopRatedCache = b.top; baseDirty = true; }
+              if (b.now && b.now.length && !(mNowPlayingCache && mNowPlayingCache.length)) { mNowPlayingCache = b.now; baseDirty = true; }
+              if (baseDirty) saveHomeBaseCache();
+            }
+            // 2) 날씨 추천 캐시 즉시 적재 -> 추가 /api/home/weather-rec 왕복 0회!
+            var w = bundle.wx;
+            var wc = (window.__FA_EARLY__ && window.__FA_EARLY__.city) || "seoul";
+            if (w && w.ok && Array.isArray(w.items) && w.items.length) {
+              w._ts = Date.now();
+              if (!window.__wxCache) window.__wxCache = {};
+              window.__wxCache[wc] = w;
+              try { localStorage.setItem("fa_wx_v3_" + wc, JSON.stringify(w)); } catch (e) {}
+            }
+            if (bundle.cur && bundle.cur.m) return bundle.cur;
+          }
+          return fetch("/api/home/curated-snapshot", { credentials: "same-origin" })
+            .then(function (r) { return r.ok ? r.json() : null; });
+        })
+      : fetch("/api/home/curated-snapshot", { credentials: "same-origin" })
+          .then(function (r) { return r.ok ? r.json() : null; });
+
+    mCurSnapProm = srcProm
       .then(function (d) {
         mCurSnapDone = true;
         var mp = d && d.m;
-        if (!mp || typeof mp !== "object") return 0;
         var nowT = Date.now(), added = 0;
-        Object.keys(mp).forEach(function (ck) {
-          var row = mp[ck];
-          if (!Array.isArray(row) || !row[0] || !row[3]) return;
-          var prev = mHomeCurStore[ck];
-          if (prev && prev.id === row[0] && prev.poster_path === row[3] && (nowT - (prev._ts || 0) < 10 * 86400 * 1000)) return;
-          mHomeCurStore[ck] = {
-            id: row[0],
-            title: row[1] || "",
-            original_title: (prev && prev.original_title) || "",
-            release_date: (row[2] || "") + "-01-01",
-            poster_path: row[3],
-            vote_average: row[4] || 0,
-            genre_ids: Array.isArray(row[5]) ? row[5] : [],
-            overview: (prev && prev.overview) || "",
-            _ts: nowT
-          };
-          added++;
-        });
-        if (added) {
-          saveHomeCurStore();
-          try { renderMobileHome(); } catch (e) {}
+        if (mp && typeof mp === "object") {
+          Object.keys(mp).forEach(function (ck) {
+            var row = mp[ck];
+            if (!Array.isArray(row) || !row[0] || !row[3]) return;
+            var prev = mHomeCurStore[ck];
+            if (prev && prev.id === row[0] && prev.poster_path === row[3] && (nowT - (prev._ts || 0) < 10 * 86400 * 1000)) return;
+            mHomeCurStore[ck] = {
+              id: row[0],
+              title: row[1] || "",
+              original_title: (prev && prev.original_title) || "",
+              release_date: (row[2] || "") + "-01-01",
+              poster_path: row[3],
+              vote_average: row[4] || 0,
+              genre_ids: Array.isArray(row[5]) ? row[5] : [],
+              overview: (prev && prev.overview) || "",
+              _ts: nowT
+            };
+            added++;
+          });
+          if (added) saveHomeCurStore();
         }
+        try { renderMobileHome(); } catch (e) {}
         return added;
       })
       .catch(function () { mCurSnapDone = true; return 0; });
@@ -11194,11 +11225,14 @@ function film(id) { return FILM_BY_ID[id]; }
                       !(mTopRatedCache && mTopRatedCache.length);
     if (needPopular && !mHomeLoading && typeof APP.popular === "function") {
       mHomeLoading = true;
+      var _earlyBootP = (window.__FA_EARLY__ && window.__FA_EARLY__.boot) ? window.__FA_EARLY__.boot : null;
       var baseProm = (location.protocol === "http:" || location.protocol === "https:")
-        ? fetch("/api/home/base-bundle", { credentials: "same-origin" })
-            .then(function (r) { return r.ok ? r.json() : null; })
+        ? (_earlyBootP
+            ? _earlyBootP.then(function (x) { return (x && x.base && x.base.ok) ? x.base : null; })
+            : fetch("/api/home/base-bundle", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }))
             .then(function (b) {
               if (b && b.ok && ((b.most && b.most.length) || (b.trending && b.trending.length))) {
+                if (b.now && b.now.length && !(mNowPlayingCache && mNowPlayingCache.length)) mNowPlayingCache = b.now;
                 return [b.most || null, b.trending || null, b.ko || null, b.top || null];
               }
               return null;

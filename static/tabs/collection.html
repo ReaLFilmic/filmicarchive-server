@@ -37,7 +37,10 @@
   @media (max-width:900px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px} }
   @media (max-width:600px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px} }
 
-  .it{position:relative;min-width:0}
+  .it{position:relative;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 210px}
+  .col-more-wrap{display:flex;justify-content:center;padding:18px 0 8px}
+  .col-more-btn{height:38px;padding:0 20px;border-radius:999px;border:1px solid var(--edge);background:var(--panel);color:var(--paper);font-size:13px;font-weight:700;cursor:pointer}
+  .col-more-btn:hover{border-color:var(--lamp)}
   .it .cov{position:relative;width:100%;height:0;min-height:0 !important;padding:150% 0 0 0;border-radius:6px;
     overflow:hidden;background:#1C1C1C;border:0;cursor:pointer;display:block;
     box-shadow:0 8px 18px -12px rgba(0,0,0,.9)}
@@ -2365,6 +2368,7 @@ window.addEventListener("message", function (e) {
 
   <div class="stage">
     <ul class="grid" id="grid"></ul>
+    <div class="col-more-wrap" id="colMoreWrap" hidden><button type="button" class="col-more-btn" id="colMoreBtn">더 보기</button></div>
   </div>
 
   <p aria-live="polite" class="sr" id="live"></p>
@@ -2504,6 +2508,87 @@ window.addEventListener("message", function (e) {
     }
   }
 
+  var STREAM = [];
+  var RENDERED_N = 0;
+  var _colIo = null;
+  function colPageSize() { return window.innerWidth <= 760 ? 24 : 40; }
+
+  function cellHTML(r, idx, ord) {
+    var p = POSTER[key(r)];
+    return '<li class="it">' +
+      '<button class="cov' + (p ? "" : " wait") + '" data-r="' + idx +
+      '" data-cell="' + key(r) + '" aria-label="' + r[1] + '">' +
+      '<span class="yr">' + (YEAR[key(r)] || r[0]) + "</span>" +
+      (typeof r[5] === "string" ? '<span class="bg">' + r[5] + '</span>' : (r[5] ? '<span class="bg">$' + r[5] + 'M</span>' : "")) +
+      (p ? imgHTML(p, ord < 6)
+         : '<span class="ph">포스터<br>불러오는 중</span>') +
+      "</button>" +
+      plusHTML(r) +
+      '<span class="t">' + r[1] + "</span>" +
+      '<span class="d">' + r[3] + "</span></li>";
+  }
+
+  function updateMoreBtn() {
+    var wrap = $("colMoreWrap"), btn = $("colMoreBtn");
+    if (!wrap || !btn) return;
+    var rem = STREAM.length - RENDERED_N;
+    if (rem > 0) {
+      wrap.hidden = false;
+      btn.textContent = "더 보기 (" + rem + "편 남음)";
+    } else {
+      wrap.hidden = true;
+    }
+  }
+
+  function appendNextChunk(noLoad) {
+    if (RENDERED_N >= STREAM.length) { updateMoreBtn(); return; }
+    var batchSize = colPageSize();
+    var end = Math.min(STREAM.length, RENDERED_N + batchSize);
+    var html = "";
+    var addedRows = [];
+    for (var i = RENDERED_N; i < end; i++) {
+      var node = STREAM[i];
+      if (node.head) {
+        html += '<li class="sechead"><b>' + node.t + "</b><span>" + node.done + " / " + node.tot + "편</span></li>";
+      } else {
+        html += cellHTML(node.r, node.idx, i);
+        addedRows.push(node.r);
+      }
+    }
+    $("grid").insertAdjacentHTML("beforeend", html);
+    RENDERED_N = end;
+    updateMoreBtn();
+    try { if (window.parent && typeof window.parent.fit === "function") window.parent.fit(); } catch (e) {}
+    if (!noLoad && addedRows.length) loadPosters(addedRows);
+  }
+
+  function bindScrollLoader() {
+    var btn = $("colMoreBtn");
+    if (btn && !btn._bound) {
+      btn._bound = true;
+      btn.onclick = function () { appendNextChunk(false); };
+    }
+    if (!_colIo && typeof IntersectionObserver === "function" && $("colMoreWrap")) {
+      _colIo = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) {
+          if (RENDERED_N < STREAM.length) appendNextChunk(false);
+        }
+      }, { rootMargin: "420px 0px" });
+      _colIo.observe($("colMoreWrap"));
+    }
+    if (!window._colOuterScrollBound && typeof onOuterScroll === "function") {
+      window._colOuterScrollBound = true;
+      onOuterScroll(function (o) {
+        if (RENDERED_N >= STREAM.length) return;
+        var wrap = $("colMoreWrap");
+        if (!wrap || wrap.hidden) return;
+        var r = wrap.getBoundingClientRect();
+        var viewBottom = (o && typeof o.top === "number" ? o.top : 0) + (window.parent ? window.parent.innerHeight : window.innerHeight) + 520;
+        if (r.top <= viewBottom) appendNextChunk(false);
+      });
+    }
+  }
+
   function renderGrid(noLoad) {
     var a = meta(cur);
     var all = allOf(cur);
@@ -2514,36 +2599,40 @@ window.addEventListener("message", function (e) {
     $("fill").style.width = pct + "%";
     $("fill").style.background = "";
 
-    function cell(r, idx) {
-      var p = POSTER[key(r)];
-      return '<li class="it">' +
-        '<button class="cov' + (p ? "" : " wait") + '" data-r="' + idx +
-        '" data-cell="' + key(r) + '" aria-label="' + r[1] + '">' +
-        '<span class="yr">' + (YEAR[key(r)] || r[0]) + "</span>" +
-        (typeof r[5] === "string" ? '<span class="bg">' + r[5] + '</span>' : (r[5] ? '<span class="bg">$' + r[5] + 'M</span>' : "")) +
-        (p ? imgHTML(p)
-           : '<span class="ph">포스터<br>불러오는 중</span>') +
-        "</button>" +
-        plusHTML(r) +
-        '<span class="t">' + r[1] + "</span>" +
-        '<span class="d">' + r[3] + "</span></li>";
-    }
-
+    var prevShown = (noLoad && RENDERED_N > 0) ? RENDERED_N : 0;
+    STREAM = [];
     if (cur === "cine" || cur === "ko100") {
-      /* 소섹션이 의미를 갖는 목록(시네필 안내서 · 한국영화 100선)은 나눠서 보여줍니다. */
-      var n = 0, html = "";
+      var n = 0;
       meta(cur).sections.forEach(function (sec) {
         var done = sec.list.filter(owned).length;
-        html += '<li class="sechead"><b>' + sec.t + "</b>" +
-          "<span>" + done + " / " + sec.list.length + "편</span></li>";
-        sec.list.forEach(function (r) { html += cell(r, n++); });
+        STREAM.push({ head: true, t: sec.t, done: done, tot: sec.list.length });
+        sec.list.forEach(function (r) { STREAM.push({ head: false, r: r, idx: n++ }); });
       });
-      $("grid").innerHTML = html;
     } else {
-      $("grid").innerHTML = all.slice().reverse().map(function (r, i) {
-        return cell(r, all.length - 1 - i);
-      }).join("");
+      var rev = all.slice().reverse();
+      for (var ri = 0; ri < rev.length; ri++) {
+        STREAM.push({ head: false, r: rev[ri], idx: all.length - 1 - ri });
+      }
     }
+
+    $("grid").innerHTML = "";
+    RENDERED_N = 0;
+    var targetN = prevShown > 0 ? Math.min(STREAM.length, prevShown) : Math.min(STREAM.length, colPageSize());
+    var html = "";
+    var firstRows = [];
+    for (var i = 0; i < targetN; i++) {
+      var node = STREAM[i];
+      if (node.head) {
+        html += '<li class="sechead"><b>' + node.t + "</b><span>" + node.done + " / " + node.tot + "편</span></li>";
+      } else {
+        html += cellHTML(node.r, node.idx, i);
+        firstRows.push(node.r);
+      }
+    }
+    $("grid").innerHTML = html;
+    RENDERED_N = targetN;
+    updateMoreBtn();
+    bindScrollLoader();
 
     $("grid").onclick = function (e) {
       var ad = e.target.closest && e.target.closest("[data-add]");
@@ -2551,7 +2640,6 @@ window.addEventListener("message", function (e) {
         e.preventDefault(); e.stopPropagation();
         var tid = parseInt(ad.dataset.add, 10);
 
-        /* 이미 담긴 것이면 빼기로 동작합니다. */
         if (ad.classList.contains("on")) {
           var f = APP.findByTmdb(tid);
           if (f) {
@@ -2578,31 +2666,25 @@ window.addEventListener("message", function (e) {
       showInfo(all[parseInt(b.dataset.r, 10)], true);
     };
 
-
-
-    if (!noLoad) loadPosters(all);     // 서버 것을 반영하려고 다시 그릴 때는 다시 찾지 않습니다
+    if (!noLoad && firstRows.length) loadPosters(firstRows);
   }
 
-  /* ══════════ 표지 받아오기 ══════════
-     한 번 찾은 표지는 다시 찾지 않도록 세 군데에 둡니다.
-       ① 서버(모두가 함께 씀)  ② 이 브라우저(localStorage)  ③ 화면
-     열면 ①을 요청 한 번으로 전부 받고, 거기 없는 것만 TMDB 에서 찾습니다.
-     찾는 대로 ②에 저장하고 ①에도 올리므로, 브라우저를 나갔다 와도 처음부터가 아닙니다. */
+  /* ══════════ 표지 받아오기 (레터박스/왓챠식: 현재 화면 24장만 서버 1회 배치 + 모바일 w185 lazy!) ══════════ */
   var PIDX = "https://image.tmdb.org/t/p/w342";
-  var pending = {};            // 지금 찾는 중인 작품 — 같은 작품을 두 번 찾지 않게
-  var Q = [], Qtab = "";       // 찾을 차례 (지금 보는 목록)
-  var active = 0, WORKERS = 6; // 동시에 찾는 수
+  var pending = {};
+  var Q = [], Qtab = "";
+  var active = 0, WORKERS = 4;
 
   function pathOf(url) {
     return String(url || "").replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
   }
 
-  /* 그리드 칸은 작아서 185 면 충분하고, 화면이 선명한 기기(2x)에서만 342 를 받습니다.
-     화면 밖 표지는 스크롤해서 다가올 때 받습니다(lazy). */
-  function imgHTML(u) {
-    var s = String(u).replace("/w342/", "/w185/");
-    return '<img src="' + u + '" alt="" decoding="async" referrerpolicy="no-referrer" ' +
-           'onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(\'/w342/\',\'/w500/\');}">';
+  function imgHTML(u, isEager) {
+    var isMob = window.innerWidth <= 760;
+    var srcUrl = isMob ? String(u).replace("/w342/", "/w185/") : String(u);
+    var lAttr = isEager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"';
+    return '<img src="' + srcUrl + '" alt="" width="120" height="180"' + lAttr + ' decoding="async" referrerpolicy="no-referrer" ' +
+           'onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace('/w185/','/w342/').replace('/w342/','/w500/');}">';
   }
   function plusHTML(r) {
     var id = TMDBID[key(r)];
@@ -2665,7 +2747,7 @@ window.addEventListener("message", function (e) {
   var sharedReady = null;
   function syncShared() {
     var wait = new Promise(function (go) { setTimeout(function () { go(null); }, 5000); });
-    var got = fetch("/api/collection-posters", { credentials: "same-origin", cache: "no-cache" })
+    var got = fetch("/api/collection-posters", { credentials: "same-origin" })
       .then(function (res) { return res.ok ? res.json() : null; })
       .catch(function () { return null; });
 
@@ -2711,21 +2793,52 @@ window.addEventListener("message", function (e) {
 
   function doLoad(list) {
     var tab = cur;
-    var todo = list.filter(function (r) { return !POSTER[key(r)]; });
-    /* 화면은 최신작이 위에 오도록 뒤집어 그립니다. 받는 순서도 맞춰야
-       눈에 보이는 위쪽 표지부터 채워집니다. (안내서만 원래 순서) */
-    if (tab !== "cine" && tab !== "ko100") todo.reverse();
+    var todo = (list || []).filter(function (r) { return r && !POSTER[key(r)] && !pending[key(r)]; });
+    if (!todo.length) { tick(); return; }
 
-    Q = todo; Qtab = tab;
-    if (todo.length && APP.canSearch()) {
-      /* 찾을 게 남은 만큼만 일꾼을 띄웁니다.
-         예전에는 "일꾼이 6명이 될 때까지" 반복했는데, 남은 표지가 6장보다 적으면
-         빈손으로 돌아온 일꾼이 active 를 도로 줄여서 반복이 영원히 끝나지 않았고
-         그 순간 화면이 멈췄습니다. (표지를 거의 다 찾은 목록일수록 잘 걸립니다) */
+    // 1순위: 현재 화면에 보이는 최대 24편만 서버 1회 일괄 배치(/api/collection-posters/resolve)로 즉시 해결!
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      var batch = todo.slice(0, 24);
+      batch.forEach(function (r) { pending[key(r)] = 1; });
+      var req = batch.map(function (r) {
+        var wl = (tab === "ko100") ? "ko" : "";
+        return [key(r), r[0] || 0, r[1] || "", r[2] || "", r[4] || 0, wl];
+      });
+      var elN = $("loadnote");
+      if (elN) elN.textContent = "현재 화면 포스터 " + batch.length + "장 불러오는 중…";
+      fetch("/api/collection-posters/resolve", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: req })
+      }).then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (j) {
+          var rmap = (j && j.resolved) || {};
+          batch.forEach(function (r) {
+            var k = key(r);
+            delete pending[k];
+            var hit = rmap[k];
+            if (hit && hit[0] && hit[1]) {
+              POSTER[k] = PIDX + hit[1];
+              TMDBID[k] = hit[0];
+              if (hit[2]) YEAR[k] = hit[2];
+              if (cur === tab) paint(r);
+            }
+          });
+          scheduleSave();
+          if (elN) elN.textContent = "";
+        })
+        .catch(function () {
+          batch.forEach(function (r) { delete pending[key(r)]; });
+          if (elN) elN.textContent = "";
+        });
+      return;
+    }
+
+    Q = todo.slice(0, 24); Qtab = tab;
+    if (Q.length && APP.canSearch()) {
       var spawn = Math.min(WORKERS - active, Q.length);
       for (var wi = 0; wi < spawn; wi++) { active++; worker(); }
-    } else {
-      Q = [];
     }
     tick();
   }

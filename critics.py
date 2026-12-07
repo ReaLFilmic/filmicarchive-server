@@ -81,7 +81,7 @@ _CACHE_LOCK = threading.Lock()
 _CACHE_MAX = 4000
 
 _SNAP_VER = 0
-_SNAP_CACHE = (None, None, None)  # (ver, etag, json_bytes)
+_SNAP_CACHE = (None, None, None, None)  # (ver, etag, json_bytes, gz_bytes)
 _SNAP_LOCK = threading.Lock()
 
 _INFLIGHT = {}        # key -> threading.Event
@@ -753,7 +753,7 @@ def _read_rem_header(resp):
     return None
 
 
-def _fetch_mdblist(tmdb_id="", imdb_id="", timeout=1.9):
+def _fetch_mdblist(tmdb_id="", imdb_id="", timeout=1.35, allow_v1=False):
     """MDBList 공식 API 초고속 단일 조회 (TMDB ID 직통 지원 -> IMDb·메타·로튼 1회 JSON 완성)."""
     key = DEFAULT_MDBLIST_KEY
     if not key or _is_mdblist_dead():
@@ -792,6 +792,8 @@ def _fetch_mdblist(tmdb_id="", imdb_id="", timeout=1.9):
             _mdblist_report(False)
             continue
 
+    if not allow_v1:
+        return {}
     # v2에서 실패했고 imdb_id가 있다면 v1 엔드포인트 1회 폴백
     try:
         p = {"apikey": key}
@@ -1634,24 +1636,24 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
     started_gql = False
     started_rapid = False
 
-    # 1순위(t=0): MDBList 공식 API — TMDB ID만으로 3종 평점 + IMDb ID를 단 1회 JSON으로 직통 조회!
+    # 1순위(t=0): 진짜 병렬 레이스! MDBList가 느리거나 404여도 기다리지 않도록 RapidAPI·OMDb·GQL·TMDB 동시 발사!
     if use_mdblist and (tmdb_id or imdb_id):
-        futs["mdb"] = _POOL.submit(_fetch_mdblist, tmdb_id, imdb_id, 1.9)
+        futs["mdb"] = _POOL.submit(_fetch_mdblist, tmdb_id, imdb_id, 1.35, False)
 
     if tmdb_id and tmdb_key and (not imdb_id or not has_ascii_en):
-        futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.5)
+        futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 1.8)
     if imdb_id:
         if use_rapid:
-            futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, imdb_id, 2.0)
+            futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, imdb_id, 1.55)
             started_rapid = True
         if use_omdb:
-            futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 2.2)
+            futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 1.65)
             started_om_iid = True
-        if not _is_gql_dead() and not use_mdblist:
-            futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 1.8)
+        if not _is_gql_dead():
+            futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 1.35)
             started_gql = True
-    elif has_ascii_en and use_omdb and not use_mdblist:
-        futs["om_t"] = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 2.0)
+    elif has_ascii_en and use_omdb:
+        futs["om_t"] = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 1.65)
 
     # MDBList가 살아있을 때는 초기 스크래핑 스레드를 아끼고, MDBList가 죽었거나 미지원일 때만 즉시 HTML 병렬 발사
     if has_ascii_en and not use_mdblist:
@@ -1728,13 +1730,19 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
                 out["_orig"] = val["orig_title"]
             if val.get("year") and not out["_year"]:
                 out["_year"] = val["year"]
-            # MDBList가 아직 안 끝났고 rapid만 먼저 쏠 수 있다면 imdb_id 확보 즉시 RapidAPI 발사!
-            if "mdb" in futs and "mdb" not in consumed:
-                iid = out.get("imdbId") or ""
-                if iid and use_rapid and not started_rapid:
-                    futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
+            # TMDB에서 imdb_id 확보 즉시(~150ms) MDBList 대기 없이 RapidAPI · OMDb · GQL 동시 투입!
+            iid = out.get("imdbId") or ""
+            if iid:
+                if use_rapid and not started_rapid:
+                    futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, iid, 1.55)
                     started_rapid = True
-            else:
+                if use_omdb and not started_om_iid:
+                    futs["om"] = _POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 1.65)
+                    started_om_iid = True
+                if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
+                    futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.35)
+                    started_gql = True
+            if not ("mdb" in futs and "mdb" not in consumed):
                 _spawn_missing_fallbacks()
         elif tag in ("om", "om_t") and isinstance(val, dict):
             if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
@@ -2304,7 +2312,7 @@ def critics_snapshot():
     global _SNAP_CACHE
     with _SNAP_LOCK:
         cur_ver = _SNAP_VER
-        c_ver, c_etag, c_body = _SNAP_CACHE
+        c_ver, c_etag, c_body, c_gz = _SNAP_CACHE
 
     if c_body is None or c_ver != cur_ver:
         now = time.time()
@@ -2337,13 +2345,18 @@ def critics_snapshot():
                 ]
         body = json.dumps({"v": cur_ver, "m": compact}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         etag = '"' + hashlib.md5(body).hexdigest()[:16] + '"'
+        gz = gzip.compress(body, compresslevel=6)
         with _SNAP_LOCK:
-            _SNAP_CACHE = (cur_ver, etag, body)
-        c_etag, c_body = etag, body
+            _SNAP_CACHE = (cur_ver, etag, body, gz)
+        c_etag, c_body, c_gz = etag, body, gz
 
-    headers = {"ETag": c_etag, "Cache-Control": "public, max-age=120"}
+    headers = {"ETag": c_etag, "Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding"}
     if request.headers.get("If-None-Match") == c_etag:
         return Response(status=304, headers=headers)
+    if "gzip" in (request.headers.get("Accept-Encoding") or "").lower() and c_gz:
+        headers["Content-Encoding"] = "gzip"
+        headers["Content-Length"] = str(len(c_gz))
+        return Response(c_gz, mimetype="application/json", headers=headers)
     return Response(c_body, mimetype="application/json", headers=headers)
 
 
@@ -2435,7 +2448,7 @@ def get_critics():
 
         out, still_pending = _parallel_race(
             ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key,
-            fast_budget=1.25 if fast_mode else 3.4,
+            fast_budget=1.45 if fast_mode else 2.8,
             skip_omdb=False,
         )
         if fast_mode:
@@ -2535,15 +2548,46 @@ def get_critics_batch():
                 todo.append((tid, en, yr))
 
     if todo:
-        futs = {_POOL.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid for (tid, en, yr) in todo[:12]}
-        done, _ = concurrent.futures.wait(futs.keys(), timeout=4.2)
-        for fut, tid in futs.items():
-            if fut in done:
-                try:
-                    scores[tid] = fut.result()
-                except Exception:
+        rem_todo = todo[:20]
+        # 1단계: MDBList 단 1회 배치 POST(~0.35s)로 최대 20편의 IMDb·메타·로튼을 한 번에 확보 + DB/RAM 캐싱!
+        if DEFAULT_MDBLIST_KEY and not _is_mdblist_dead():
+            mdb_map = _fetch_mdblist_batch([t for (t, _, _) in rem_todo], timeout=2.2)
+            next_rem = []
+            for tid, en, yr in rem_todo:
+                p = mdb_map.get(tid)
+                if p and any(p.get(k) is not None for k in ("imdb", "meta", "rt")):
+                    out_obj = {
+                        "imdbId": p.get("imdb_id") or None,
+                        "imdb": p.get("imdb"),
+                        "meta": p.get("meta"),
+                        "rt": p.get("rt"),
+                        "rtAudience": p.get("rt_audience"),
+                        "rtCertified": False,
+                        "rtUrl": p.get("rt_url") or None,
+                        "_en": p.get("en_title") or en,
+                        "_orig": "",
+                        "_year": p.get("year") or yr,
+                        "_rtDone": p.get("rt") is not None,
+                        "_metaDone": p.get("meta") is not None,
+                        "_complete": (p.get("imdb") is not None and p.get("meta") is not None and p.get("rt") is not None),
+                    }
+                    _hydrate_imdb_from_ds(out_obj)
+                    _cache_set(f"{_CACHE_VER}:t:{tid}", out_obj, 86400 * 14)
+                    scores[tid] = {"meta": out_obj["meta"], "imdb": out_obj["imdb"], "rt": out_obj["rt"], "imdbId": out_obj["imdbId"]}
+                else:
+                    next_rem.append((tid, en, yr))
+            rem_todo = next_rem
+
+        if rem_todo:
+            futs = {_POOL.submit(_lookup_meta_fast, tid, en, yr, omdb_key, tmdb_key): tid for (tid, en, yr) in rem_todo[:10]}
+            done, _ = concurrent.futures.wait(futs.keys(), timeout=2.2)
+            for fut, tid in futs.items():
+                if fut in done:
+                    try:
+                        scores[tid] = fut.result()
+                    except Exception:
+                        scores[tid] = {"meta": None, "imdb": None, "rt": None, "imdbId": None}
+                else:
                     scores[tid] = {"meta": None, "imdb": None, "rt": None, "imdbId": None}
-            else:
-                scores[tid] = {"meta": None, "imdb": None, "rt": None, "imdbId": None}
 
     return jsonify({"ok": True, "scores": scores})
