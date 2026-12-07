@@ -20,13 +20,35 @@
   .sub{color:var(--mut);font-size:13px;margin:0 0 18px}
 
   button{font-family:var(--sans);cursor:pointer}
-  .chipbtn{font-size:12.5px;color:#CCCCCC;background:#1E1E1E;border:1px solid var(--edge);
-    border-radius:999px;padding:6px 15px;min-height:36px}
-  .chipbtn:hover{background:#2A2A2A;color:var(--paper)}
-  .primary{background:var(--lamp);border:1px solid var(--lamp);color:#111111;
-    font-weight:700;border-radius:999px;padding:9px 20px;font-size:13px;min-height:40px}
-  .primary:hover{filter:brightness(1.07)}
-  .primary[disabled]{opacity:.5;cursor:default;filter:none}
+  .chipbtn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    font-size:13px;font-weight:600;letter-spacing:-.01em;
+    color:rgba(245,245,247,.88);
+    background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:10px;padding:0 15px;height:40px;white-space:nowrap;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 2px 8px rgba(0,0,0,.22);
+    transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease;
+  }
+  .chipbtn svg{width:14px;height:14px;display:block;flex:none;opacity:.85}
+  .chipbtn:hover{
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.08));
+    border-color:rgba(255,255,255,.26);color:#FFFFFF;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 14px rgba(0,0,0,.32);
+  }
+  .chipbtn:active{transform:scale(.97)}
+  .chipbtn[disabled]{opacity:.45;cursor:default;transform:none}
+  .primary{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    background:#F5F5F7;border:1px solid #F5F5F7;color:#111114;
+    font-weight:700;letter-spacing:-.01em;border-radius:10px;padding:0 18px;font-size:13px;height:40px;
+    box-shadow:0 4px 14px rgba(0,0,0,.28);
+    transition:filter .16s ease,transform .16s cubic-bezier(.22,1,.36,1);
+  }
+  .primary svg{width:14px;height:14px;display:block;flex:none}
+  .primary:hover{filter:brightness(1.06)}
+  .primary:active{transform:scale(.97)}
+  .primary[disabled]{opacity:.45;cursor:default;filter:none;transform:none}
 
   .head{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:0 0 12px}
   .head .day{font-size:13px;color:var(--lamp);font-weight:700}
@@ -38,10 +60,17 @@
   .head .hright{margin-left:auto;display:flex;align-items:center;gap:10px}
   .head .tries{font-size:12px;color:var(--dim)}
   .head .tries b{color:var(--paper)}
-  .head .qnew{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;
-    background:#1e1e24;border:1px solid var(--edge);color:#d8d8e0;min-height:30px}
-  .head .qnew:hover{background:#2c2c34;color:#fff;border-color:#52525c}
-  html[data-mode="light"] .head .qnew{background:#efefef;color:#222;border-color:#d4d4dc}
+  .head .qnew{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:12px;font-weight:600;padding:0 12px;border-radius:9px;height:32px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);color:rgba(245,245,247,.88);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+    transition:background .15s ease,border-color .15s ease,color .15s ease,transform .15s ease;
+  }
+  .head .qnew svg{width:13px;height:13px;display:block;flex:none;opacity:.82}
+  .head .qnew:hover{background:rgba(255,255,255,.13);color:#fff;border-color:rgba(255,255,255,.26)}
+  .head .qnew:active{transform:scale(.96)}
+  html[data-mode="light"] .head .qnew{background:rgba(0,0,0,.04);color:#222;border-color:rgba(0,0,0,.12);box-shadow:none}
   html[data-mode="light"] .head .qnew:hover{background:#141416;color:#fff;border-color:#141416}
 
   .frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;
@@ -62,11 +91,17 @@
   html[data-mode="light"] .dots button.used{background:#e2e2e8;color:#222;border-color:#c6c6d0}
   html[data-mode="light"] .dots button.on{background:#141416;color:#fff;border-color:#141416}
 
-  .guess{display:flex;gap:7px;flex-wrap:wrap}
-  .guess input{flex:1;min-width:200px;background:#0E0E0E;color:var(--paper);
-    border:1px solid var(--edge);border-radius:4px;padding:11px 13px;
-    font-family:var(--sans);font-size:14px}
-  .guess input:focus{outline:none;border-color:var(--lamp-deep)}
+  .guess{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+  .guess input{flex:1;min-width:200px;height:42px;background:rgba(255,255,255,.04);color:var(--paper);
+    border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:0 14px;
+    font-family:var(--sans);font-size:14px;transition:border-color .16s ease,background .16s ease}
+  .guess input:focus{outline:none;border-color:rgba(255,255,255,.34);background:rgba(255,255,255,.07)}
+  .guess .chipbtn{height:42px;padding:0 16px;flex:none}
+  html[data-mode="light"] .chipbtn{
+    color:#1c1c1e;background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.12);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 4px rgba(0,0,0,.05);
+  }
+  html[data-mode="light"] .chipbtn:hover{background:rgba(0,0,0,.08);border-color:rgba(0,0,0,.22);color:#000}
 
   #hits{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 0}
   .hit{display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:12.5px;
@@ -660,7 +695,9 @@ window.addEventListener("message", function (e) {
         (quizStats.solved > 0 ? '<span class="qstat">정답 ' + quizStats.solved + '편</span>' : '') +
         '<div class="hright">' +
           '<span class="tries">남은 기회 <b>' + (MAX - used) + '</b> / ' + MAX + '</span>' +
-          '<button type="button" class="qnew" id="btnNewNow">다른 문제 ↻</button>' +
+          '<button type="button" class="qnew" id="btnNewNow">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>' +
+            '다른 문제</button>' +
         '</div>' +
       '</div>' +
       '<div class="frame">' +
@@ -678,12 +715,14 @@ window.addEventListener("message", function (e) {
         }
         return s;
       })() + "</div>" +
-      '<div class="guess"><input type="text" id="ans" ' +
-        'placeholder="제목을 입력해 검색하고, 목록에서 고르세요" autocomplete="off"></div>' +
+      '<div class="guess">' +
+        '<input type="text" id="ans" placeholder="영화 제목을 입력해 검색하세요" autocomplete="off">' +
+        '<button type="button" class="chipbtn" id="skip">' +
+          (used >= MAX - 1 ? '정답 보기' : '다음 장면 보기') +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5L15 12l-5.5 5.5"/></svg>' +
+        '</button>' +
+      '</div>' +
       '<div id="hits"></div>' +
-      '<div class="guess" style="margin-top:7px">' +
-        '<button class="chipbtn" id="skip">모르겠어요 — 다음 장면</button>' +
-      "</div>" +
       renderLog();
 
     bindQuizImgRescue(viewIdx);
@@ -806,7 +845,9 @@ window.addEventListener("message", function (e) {
                 'href="https://www.youtube.com/watch?v=' + film.trailer +
                 '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
               '<button class="chipbtn" id="add">서재에 담기</button>' +
-              '<button class="primary" id="nextQuiz" style="margin-left:auto">다음 랜덤 문제 →</button>' +
+              '<button class="primary" id="nextQuiz" style="margin-left:auto">다음 문제' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>' +
+              '</button>' +
             "</div>" +
           "</div>" +
         "</div>" +

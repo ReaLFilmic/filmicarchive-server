@@ -138,15 +138,52 @@
     padding:2px 7px;border-radius:999px;background:rgba(12,10,8,.88);color:#FFFFFF;
     max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
     box-shadow:0 2px 6px rgba(0,0,0,.5)}
-  .it .plus{position:absolute;right:6px;bottom:6px;z-index:3;
-    width:28px;height:28px;min-height:28px;border-radius:50%;border:0;cursor:pointer;
-    background:rgba(18,16,12,.85);color:var(--paper);font-size:15px;line-height:1;
-    display:flex;align-items:center;justify-content:center;
-    opacity:0;transition:opacity .12s,background .12s}
-  .it:hover .plus,.it .plus.on{opacity:1}
-  .it .plus:hover{background:var(--lamp);color:#111111}
-  .it .plus.on{background:var(--lamp);color:#111111}
-  .it .plus.on:hover{background:#A8564E;color:#fff}
+  /* Apple Liquid Glass Poster Action Button (v279) */
+  .it .plus{
+    position:absolute;right:6px;bottom:6px;z-index:3;
+    width:28px;height:28px;min-height:28px;padding:0;border-radius:9999px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.22);
+    background:linear-gradient(160deg,rgba(44,44,50,.68),rgba(20,20,24,.62));
+    color:rgba(255,255,255,.92);
+    -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+    box-shadow:0 4px 12px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.26);
+    display:inline-flex;align-items:center;justify-content:center;
+    opacity:0;
+    transition:opacity .16s ease,transform .18s cubic-bezier(.22,1,.36,1),background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease;
+  }
+  .it .plus svg{width:13px;height:13px;display:block;flex:none;pointer-events:none}
+  .it:hover .plus,.it .plus.on,.it .plus:focus-visible{opacity:1}
+  .it .plus:hover{
+    background:linear-gradient(160deg,rgba(72,72,80,.82),rgba(34,34,40,.76));
+    border-color:rgba(255,255,255,.38);color:#FFFFFF;transform:scale(1.07);
+    box-shadow:0 6px 16px rgba(0,0,0,.50),inset 0 1px 1px rgba(255,255,255,.36);
+  }
+  .it .plus:active{transform:scale(.93)}
+  .it .plus.on{
+    background:linear-gradient(160deg,rgba(24,42,34,.82),rgba(14,24,20,.78));
+    border-color:rgba(110,231,183,.50);color:#6EE7B7;
+    box-shadow:0 4px 14px rgba(0,0,0,.48),inset 0 1px 0 rgba(167,243,208,.28);
+  }
+  .it .plus.on:hover{
+    background:linear-gradient(160deg,rgba(155,44,44,.88),rgba(112,26,26,.84));
+    border-color:rgba(252,165,165,.48);color:#FFFFFF;
+  }
+  html[data-mode="light"] .it .plus:not(.on){
+    background:rgba(255,255,255,.84) !important;color:#1c1c1e !important;
+    border:1px solid rgba(0,0,0,.12) !important;
+    box-shadow:0 4px 12px rgba(0,0,0,.14),inset 0 1px 0 #FFFFFF !important;
+  }
+  html[data-mode="light"] .it .plus:not(.on):hover{
+    background:#FFFFFF !important;color:#000000 !important;border-color:rgba(0,0,0,.22) !important;
+  }
+  html[data-mode="light"] .it .plus.on{
+    background:rgba(22,34,28,.86) !important;color:#6EE7B7 !important;
+    border:1px solid rgba(110,231,183,.45) !important;
+    box-shadow:0 4px 12px rgba(0,0,0,.20),inset 0 1px 0 rgba(167,243,208,.24) !important;
+  }
+  html[data-mode="light"] .it .plus.on:hover{
+    background:rgba(176,42,42,.92) !important;color:#FFFFFF !important;border-color:rgba(252,165,165,.45) !important;
+  }
   @media (hover:none){ .it .plus{opacity:.92} }
   .it .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
     font-size:12px;font-weight:600;line-height:1.36;margin:6px 2px 0;color:var(--paper);word-break:keep-all}
@@ -951,7 +988,7 @@ window.addEventListener("message", function (e) {
           (p ? imgTag(p, f.ko) : phHTML(f, waiting)) +
         '</button>' +
         '<button type="button" class="plus' + (have ? ' on' : '') + '" data-toggle="' + idx +
-          '" aria-label="' + (have ? '서재에서 빼기' : '서재에 담기') + '">' + (have ? '✓' : '+') + '</button>' +
+          '" aria-label="' + (have ? '서재에서 빼기' : '서재에 담기') + '">' + (have ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 8.4l3.1 3.1 6.1-6.6"/></svg>' : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>') + '</button>' +
       '</div>' +
       '<span class="t" data-idx="' + idx + '">' + escH(f.ko) + '</span>' +
       (sub ? '<span class="d" data-idx="' + idx + '">' + escH(sub) + '</span>' : '') +
@@ -1005,17 +1042,17 @@ window.addEventListener("message", function (e) {
         say(fT.ko + " 을 서재에서 뺐습니다.");
         return;
       }
-      tg.disabled = true; tg.textContent = "…";
+      tg.disabled = true; tg.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="4" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12" cy="8" r="1.2"/></svg>';
       addOne(fT).then(function (added) {
         tg.disabled = false;
         if (added) {
-          tg.textContent = "✓"; tg.classList.add("on");
+          tg.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 8.4l3.1 3.1 6.1-6.6"/></svg>'; tg.classList.add("on");
           tg.setAttribute("aria-label", "서재에서 빼기");
           renderTabs();
         } else {
-          tg.textContent = "+";
+          tg.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>';
         }
-      }).catch(function () { tg.disabled = false; tg.textContent = "+"; });
+      }).catch(function () { tg.disabled = false; tg.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>'; });
       return;
     }
 

@@ -4897,7 +4897,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "278";
+  var TAB_VER = "279";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
