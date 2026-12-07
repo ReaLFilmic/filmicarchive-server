@@ -387,11 +387,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x2c221e, fogDensity: 0.0024, expOn: 0.94, expOff: 0.92,
   },
   allianz: {
-    ambOn: 0.62, ambOff: 0.06, hemiOn: 1.08, hemiOff: 0.14, keyOn: 2.35, keyOff: 0.20,
-    keyColor: 0xfff2dc, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    ambOn: 0.26, ambOff: 0.05, hemiOn: 0.62, hemiOff: 0.12, keyOn: 2.75, keyOff: 0.18,
+    keyColor: 0xffe0b8, sconceOn: 0, houseOn: 0, washOn: 0.0,
     glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
     screenC: 0xc8e4ff, screenL: 0x7cb8ff, screenR: 0x7cb8ff,
-    fogColor: 0xcfd7e0, fogDensity: 0.00145, expOn: 1.14, expOff: 0.92,
+    fogColor: 0x9aa2a8, fogDensity: 0.00235, expOn: 1.06, expOff: 0.88,
   },
   ivory: {
     ambOn: 0.36, ambOff: 0.025, hemiOn: 0.60, hemiOff: 0.034, keyOn: 1.34, keyOff: 0.08,
@@ -3787,6 +3787,8 @@ export class Theater {
     const showStandbyScreen = !isAllianz;
     this.hole.visible = showStandbyScreen;
     this.cssObj.visible = showStandbyScreen;
+    if (this.o && this.o.screenEl) this.o.screenEl.style.display = showStandbyScreen ? "" : "none";
+    if (this.o && this.o.cssHost) this.o.cssHost.style.display = showStandbyScreen ? "" : "none";
     if (this.beam && isAllianz) this.beam.visible = false;
     this.o.screenEl.classList.toggle("is-imax", isImax);
     this.o.screenEl.classList.toggle("is-chanel", isChanel);
@@ -7607,10 +7609,10 @@ export class Theater {
     const ledPitchMat = new THREE.MeshStandardMaterial({
       map: ledMap,
       emissiveMap: ledMap,
-      emissive: new THREE.Color(0xd8eeff),
-      emissiveIntensity: 0.78,
-      roughness: 0.28,
-      metalness: 0.1,
+      emissive: new THREE.Color(0xa8c8e8),
+      emissiveIntensity: 0.34,
+      roughness: 0.42,
+      metalness: 0.18,
       side: THREE.DoubleSide,
     });
     const pitchBoardGeo = buildRRLoft([
@@ -7660,9 +7662,10 @@ export class Theater {
     const tierRibbonMat = new THREE.MeshStandardMaterial({
       map: ledMap,
       emissiveMap: ledMap,
-      emissive: new THREE.Color(0x8ec8ff),
-      emissiveIntensity: 0.88,
-      roughness: 0.25,
+      emissive: new THREE.Color(0x76a8dc),
+      emissiveIntensity: 0.36,
+      roughness: 0.44,
+      metalness: 0.22,
       side: THREE.DoubleSide,
     });
 
@@ -7854,11 +7857,11 @@ export class Theater {
     // 7. 반투명 방사형 ETFE 지붕 멤브레인 & 둥근 사각형 오큘러스 개구부 (사진 03/04/05 핵심 아이덴티티!)
     const roofMat = new THREE.MeshStandardMaterial({
       map: roofMap,
-      color: 0xf4f2ec,
-      emissive: new THREE.Color(0xdad8d0),
-      emissiveIntensity: 0.34,
-      roughness: 0.52,
-      metalness: 0.08,
+      color: 0xc2bcb2,
+      emissive: new THREE.Color(0x9a9488),
+      emissiveIntensity: 0.14,
+      roughness: 0.68,
+      metalness: 0.06,
       side: THREE.DoubleSide,
     });
     const roofMesh = new THREE.Mesh(buildRRLoft([
@@ -7923,11 +7926,20 @@ export class Theater {
     buildJumbotron(CZ - 40.5,  1); // North scoreboard facing South (user view)
     buildJumbotron(CZ + 40.5, -1); // South scoreboard facing North
 
-    // 내부 스타디움 골든아워 태양광 + 천장 반사광 보조 (사진 05 우측 상단 따뜻한 햇살!)
-    const warmSunFill = new THREE.PointLight(0xffdfb2, 1400, 180, 1.4);
-    warmSunFill.position.set(42, 42, CZ - 26);
+    // 사진 05 상단 좌측의 대형 천장 현수 트러스·스피커 하우징 박스 2기 (사실적 건축 실루엣!)
+    for (const [bx, bz] of [[-26.5, CZ + 24.0], [26.5, CZ - 24.0]]) {
+      const tBox = new THREE.Mesh(new THREE.BoxGeometry(2.4, 5.2, 6.2), trussMat);
+      tBox.position.set(bx, 34.0, bz);
+      const tBr = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.5, 0.45), trussMat);
+      tBr.position.set(bx, 37.5, bz);
+      gInt.add(tBox, tBr);
+    }
+
+    // 내부 스타디움 골든아워 태양광 + 천장 반사광 보조 (사진 05 우측 상단 따뜻한 석양빛!)
+    const warmSunFill = new THREE.PointLight(0xffd298, 2200, 210, 1.35);
+    warmSunFill.position.set(48, 38, CZ - 34);
     gInt.add(warmSunFill);
-    this.wonderLights.push({ l: warmSunFill, base: 1400, kind: "allianz" });
+    this.wonderLights.push({ l: warmSunFill, base: 2200, kind: "allianz" });
 
     // ════════════════════════════════════════════════════════════════════════
     // PART B: 외부 야경 광장 (중심 x = 0, z = 235, y = 0 — 사진 01, 02, 06, 07 완벽 재현!)
@@ -8093,14 +8105,14 @@ export class Theater {
     const etfeMat = new THREE.MeshStandardMaterial({
       map: etfeMap,
       normalMap: etfeNrm,
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new THREE.Vector2(1.75, 1.75),
       roughnessMap: etfeRough,
-      color: 0xdbe2ec,
-      emissive: new THREE.Color(0x1f2836),
-      emissiveIntensity: 0.32,
-      roughness: 0.55,
-      metalness: 0.14,
-      envMapIntensity: 1.05,
+      color: 0xc8d0da,
+      emissive: new THREE.Color(0x161d28),
+      emissiveIntensity: 0.26,
+      roughness: 0.64,
+      metalness: 0.10,
+      envMapIntensity: 0.92,
     });
     const etfeShell = new THREE.Mesh(buildAllianzEtfeShell(), etfeMat);
     etfeShell.position.set(0, 0, EZ);
@@ -8130,17 +8142,26 @@ export class Theater {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    // 북측 전면(-z, 방문자가 마주보는 정면) 곡면 사인
-    const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(42.0, 10.5), logoMat);
-    logoPlane.position.set(16.0, 26.2, EZ - 64.9);
+    // 북측 전면(-z, 방문자가 마주보는 정면) 실사 추출 Allianz Arena 발광 사인 (ETFE 외벽에 밀착)
+    const logoGeo = new THREE.PlaneGeometry(44.0, 11.4, 16, 4);
+    const lPos = logoGeo.attributes.position;
+    for (let i = 0; i < lPos.count; i++) {
+      const lx = lPos.getX(i), ly = lPos.getY(i);
+      // 미세한 수직·수평 배부름 곡률로 ETFE 쿠션 표면에 밀착
+      const zCurve = -(ly * ly) * 0.018 - (lx * lx) * 0.0005;
+      lPos.setZ(i, zCurve);
+    }
+    logoGeo.computeVertexNormals();
+    const logoPlane = new THREE.Mesh(logoGeo, logoMat);
+    logoPlane.position.set(10.0, 25.0, EZ - 64.35);
     logoPlane.rotation.y = Math.PI;
     gExt.add(logoPlane);
 
-    // 로고 뒤쪽 로얄 블루 LED 광원 2기 (은백색 ETFE 쿠션과 아래 젖은 아스팔트에 푸른 빛 번짐!)
-    const logoBlueL = new THREE.PointLight(0x3b6cff, 850, 58, 1.5);
-    logoBlueL.position.set(16.0, 26.0, EZ - 69.5);
-    const logoBlueFloor = new THREE.PointLight(0x3464ff, 620, 75, 1.5);
-    logoBlueFloor.position.set(16.0, 5.5, EZ - 78.0);
+    // 로고 뒤쪽 로얄 블루 LED 광원 2기 (은백색 ETFE 쿠션과 아래 젖은 아스팔트에 은은한 블루 글로우)
+    const logoBlueL = new THREE.PointLight(0x3664ff, 780, 54, 1.55);
+    logoBlueL.position.set(10.0, 24.8, EZ - 68.2);
+    const logoBlueFloor = new THREE.PointLight(0x2e5cff, 680, 72, 1.5);
+    logoBlueFloor.position.set(10.0, 4.2, EZ - 76.0);
     // 은은한 달빛 외벽 키라이트 (은백색 다이아몬드 요철을 쨍하게 살려줌!)
     const moonKey = new THREE.DirectionalLight(0xc2d6f4, 1.45);
     moonKey.position.set(-80, 95, EZ - 130);
@@ -11800,7 +11821,7 @@ export class Theater {
     const v = this.vel, m = this.vscreen;
     const ok = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0);
     const hasSub = !!(this._subState && this._subState.lines && this._subState.lines.length);
-    const stateKey = `${isSphere ? 1 : 0}|${ok ? 1 : 0}|${ok ? v.videoWidth : 0}|${ok ? v.videoHeight : 0}|${hasSub ? 1 : 0}|${this.screen.w}|${this.screen.h}`;
+    const isAlKey = !!(this.pal && this.pal.allianz); const hasYtK = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres"))); const stateKey = `${isSphere ? 1 : 0}|${isAlKey ? 1 : 0}|${hasYtK ? 1 : 0}|${ok ? 1 : 0}|${ok ? v.videoWidth : 0}|${ok ? v.videoHeight : 0}|${hasSub ? 1 : 0}|${this.screen.w}|${this.screen.h}`;
     if (this._fitVideoState === stateKey) return;
     this._fitVideoState = stateKey;
 
@@ -11844,9 +11865,15 @@ export class Theater {
     // 화면비가 다를 때 위·아래(레터박스) 및 좌·우(필러박스)가 배경 비침 없이 완전한 검은색으로 보이게 함
     const isAllianz = !!(this.pal && this.pal.allianz);
     const hasYoutubeOrPres = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres")));
+    const showCss = !ok && (!isAllianz || hasYoutubeOrPres);
     if (this.vscreenMatte) this.vscreenMatte.visible = ok;
-    this.hole.visible = !ok && (!isAllianz || hasYoutubeOrPres);
-    this.cssObj.visible = !ok && (!isAllianz || hasYoutubeOrPres);
+    this.hole.visible = showCss;
+    this.cssObj.visible = showCss;
+    if (this.o && this.o.screenEl) this.o.screenEl.style.display = showCss ? "" : "none";
+    if (this.o && this.o.cssHost) this.o.cssHost.style.display = showCss ? "" : "none";
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.toggle("allianz-playing", isAllianz && (ok || hasYoutubeOrPres));
+    }
     if (this.vtex) {
       this.vtex.repeat.set(1, 1);
       this.vtex.offset.set(0, 0);
