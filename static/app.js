@@ -4967,7 +4967,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "281";
+  var TAB_VER = "282";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -12569,14 +12569,63 @@
     return Math.max(0.5, Math.min(5, raw));
   }
 
+  /* 온보딩 12편 포스터 초고속 해결: 이미 수신된 부트 번들·큐레이션 캐시에서 TMDB 직결 CDN URL 즉시 추출 (Render 프록시 12중 병목 제거!) */
+  function _resolveOnbPosterPath(m) {
+    if (!m || !m.tid) return "";
+    // 1) 홈 큐레이션 스냅샷(mHomeCurStore: boot-bundle / localStorage) — 12편 전원 포함
+    var directKey = m.ko + "|" + m.year;
+    if (mHomeCurStore && mHomeCurStore[directKey] && mHomeCurStore[directKey].poster_path) {
+      return mHomeCurStore[directKey].poster_path;
+    }
+    if (mHomeCurStore) {
+      var keys = Object.keys(mHomeCurStore);
+      for (var i = 0; i < keys.length; i++) {
+        var row = mHomeCurStore[keys[i]];
+        if (row && Number(row.id) === m.tid && row.poster_path) return row.poster_path;
+      }
+    }
+    // 2) 홈 베이스 캐시 5종(most/trending/ko/top/now)
+    var pools = [mMostRatedCache, mTrendingCache, mKoCache, mTopRatedCache, mNowPlayingCache];
+    for (var pi = 0; pi < pools.length; pi++) {
+      var list = pools[pi];
+      if (!Array.isArray(list)) continue;
+      for (var li = 0; li < list.length; li++) {
+        var it = list[li];
+        if (it && Number(it.id) === m.tid && it.poster_path) return it.poster_path;
+      }
+    }
+    // 3) 기존 서재/미디어 캐시
+    var lf = APP.findByTmdb ? APP.findByTmdb(m.tid) : null;
+    if (lf) {
+      var p = (APP.media && APP.media[lf.id] && APP.media[lf.id].poster) || lf.poster || "";
+      if (p && p.indexOf("image.tmdb.org/t/p/") >= 0) {
+        return p.replace(/^https?:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "");
+      }
+    }
+    return "";
+  }
+
+  function _resolveOnbPosterUrl(m) {
+    var sz = (window.innerWidth <= 760) ? "w185" : "w342";
+    var pp = _resolveOnbPosterPath(m);
+    if (pp && pp.charAt(0) === "/") {
+      return IMG + sz + pp;
+    }
+    return "/api/watch/poster/" + m.tid + "?lang=ko&sz=" + sz;
+  }
+
   function _paintOnbModal(forceRebuild) {
     var grid = document.getElementById("onbGrid");
     if (!grid) return;
     _updateOnbHeader();
 
     if (forceRebuild || !grid.firstElementChild) {
+      var anyProxy = false;
       grid.innerHTML = ONBOARD_FILMS.map(function (m) {
         var sc = _onbPicks[m.tid] || 0;
+        var srcUrl = _resolveOnbPosterUrl(m);
+        if (srcUrl.indexOf("/api/watch/poster/") === 0) anyProxy = true;
+        var fbUrl = "/api/watch/poster/" + m.tid + "?lang=ko&sz=w342";
         var stars = [1, 2, 3, 4, 5].map(function (n) {
           var fill = sc >= n ? 100 : (sc >= n - 0.5 ? 50 : 0);
           var gid = "onbsg_" + m.tid + "_" + n;
@@ -12593,13 +12642,28 @@
         }).join("");
         return '<div class="onb-card' + (sc ? ' rated' : '') + '">' +
           '<div class="onb-post">' +
-            '<img src="/api/watch/poster/' + m.tid + '?lang=ko&sz=w342" alt="' + m.ko + '" loading="lazy" decoding="async">' +
+            '<img src="' + srcUrl + '" data-onb-tid="' + m.tid + '" alt="' + m.ko + '" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" ' +
+              'onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + fbUrl + '\';}">' +
             '<span class="onb-sc"' + (sc ? '' : ' hidden') + '>' + (sc ? ('★ ' + sc.toFixed(1)) : '') + '</span>' +
           '</div>' +
           '<span class="onb-ti">' + m.ko + '</span>' +
           '<div class="onb-stars" data-otid="' + m.tid + '">' + stars + '</div>' +
         '</div>';
       }).join("");
+      // 모달을 부트 번들 완료 직전에 열었더라도 스냅샷 도착 즉시 직결 CDN으로 자동 승격!
+      if (anyProxy && mCurSnapProm && typeof mCurSnapProm.then === "function") {
+        mCurSnapProm.then(function () {
+          var imgs = grid.querySelectorAll("img[data-onb-tid]");
+          Array.prototype.forEach.call(imgs, function (im) {
+            if (im.complete && im.naturalWidth > 0) return;
+            var tid = parseInt(im.getAttribute("data-onb-tid"), 10);
+            var fm = ONBOARD_FILMS.filter(function (x) { return x.tid === tid; })[0];
+            if (!fm) return;
+            var fast = _resolveOnbPosterUrl(fm);
+            if (fast && fast.indexOf("image.tmdb.org") >= 0 && im.src !== fast) im.src = fast;
+          });
+        });
+      }
       return;
     }
 

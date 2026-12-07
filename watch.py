@@ -2019,7 +2019,8 @@ def _tmdb_shop_get(url, params=None, headers=None, timeout=4.5):
 
 
 def _hydrate_shop_ids_from_db():
-    """PostgreSQL curated_resolve_cache 에 영구 저장된 3D 샵 film_id -> tmdb_id 매핑을 1회 RAM 적재."""
+    """PostgreSQL curated_resolve_cache 에서 3D 샵 ID 매핑 + 500+편 poster_path 를 1회 RAM 일괄 적재!
+       /api/watch/poster/<tid> 호출 시 TMDB 메타데이터 API 왕복을 0회로 줄입니다."""
     global _SHOP_DB_HYDRATED
     if _SHOP_DB_HYDRATED:
         return
@@ -2031,22 +2032,30 @@ def _hydrate_shop_ids_from_db():
             conn_fn = getattr(db, "pooled_connect", None) or db.connect
             with conn_fn() as conn:
                 with conn.cursor() as cur:
-                    cur.execute(
-                        "SELECT cache_key, payload FROM curated_resolve_cache "
-                        "WHERE cache_key LIKE '__shop_id__:%'"
-                    )
+                    cur.execute("SELECT cache_key, payload FROM curated_resolve_cache")
                     rows = cur.fetchall()
             now = _now()
             for ck, pl in rows:
-                fid = str(ck)[len("__shop_id__:"):]
+                ck_s = str(ck or "")
+                if not ck_s or ck_s == "__home_base_v1__":
+                    continue
                 if isinstance(pl, str):
                     try:
                         pl = json.loads(pl)
                     except Exception:
                         continue
-                tid = int((pl or {}).get("tmdb_id") or 0) if isinstance(pl, dict) else 0
-                if fid and tid > 0:
-                    _SHOP_RESOLVED_ID[fid] = (now + 7 * 86400, tid)
+                if not isinstance(pl, dict):
+                    continue
+                if ck_s.startswith("__shop_id__:"):
+                    fid = ck_s[len("__shop_id__:"):]
+                    tid = int(pl.get("tmdb_id") or 0)
+                    if fid and tid > 0:
+                        _SHOP_RESOLVED_ID[fid] = (now + 7 * 86400, tid)
+                else:
+                    tid = int(pl.get("id") or 0)
+                    pp = str(pl.get("poster_path") or "").strip()
+                    if tid > 0 and pp.startswith("/"):
+                        _POSTER_PATH_CACHE[(tid, "ko-KR")] = (now + 7 * 86400, pp)
         except Exception:
             pass
 
@@ -2202,9 +2211,11 @@ def _fetch_poster_bytes(tmdb_id, lang="ko-KR", want_sz="w780", orig_lang=""):
     if hit and now - hit[0] < _POSTER_TTL:
         return hit[1], hit[2]
 
+    if not _SHOP_DB_HYDRATED:
+        _hydrate_shop_ids_from_db()
     pkey = (tmdb_id, lang)
     phit = _POSTER_PATH_CACHE.get(pkey)
-    poster_path = phit[1] if (phit and now - phit[0] < _POSTER_TTL) else ""
+    poster_path = phit[1] if (phit and now < phit[0] + _POSTER_TTL) else ""
 
     if not poster_path:
         key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
