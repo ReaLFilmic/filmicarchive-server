@@ -588,9 +588,9 @@ export function allianzFloorY(px, pz) {
   if (pz >= 36.0 && Math.abs(px) <= 4.2) return 10.26;
   const d = allianzBowlDist(px, pz);
   if (d <= 0.0) return 0.0; // 잔디 피치 & 에이프런
-  // 1층 12단 계단 (dr=1.12, dy=0.74, y0=1.35 -> 최상단 10.23m): 계단 위 발판과 1:1 일치 (+0.04m 여유)
-  const stepIdx = Math.min(12, Math.floor(d / 1.12) + 1);
-  return 1.35 + stepIdx * 0.74 + 0.04;
+  // 1층 16단 계단 (dr=0.84, dy=0.555, y0=1.35 -> 최상단 10.23m): 계단 위 발판과 1:1 일치 (+0.04m 여유)
+  const stepIdx = Math.min(16, Math.floor(d / 0.84) + 1);
+  return 1.35 + stepIdx * 0.555 + 0.04;
 }
 
 const store0 = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -7417,9 +7417,9 @@ export class Theater {
     floodGlareMap.wrapS = floodGlareMap.wrapT = THREE.ClampToEdgeWrapping;
 
     // 2048px 초고해상도 ETFE 다이아몬드 (16×3.0 반복 = 실측 ~2,784개 쿠션 밀도!)
-    const etfeMap        = loadTex("etfe_albedo.webp", 16, 3.0, true);
-    const etfeNrm        = loadTex("etfe_normal.webp", 16, 3.0, false);
-    const etfeRough      = loadTex("etfe_rough.webp", 16, 3.0, false);
+    const etfeMap        = loadTex("etfe_albedo.webp", 14, 2.4, true);
+    const etfeNrm        = loadTex("etfe_normal.webp", 14, 2.4, false);
+    const etfeRough      = loadTex("etfe_rough.webp", 14, 2.4, false);
 
     const logoMap        = loadTex("allianz_logo.webp", 1, 1, true);
     logoMap.wrapS = logoMap.wrapT = THREE.ClampToEdgeWrapping;
@@ -7428,7 +7428,7 @@ export class Theater {
     const logoGlowMap    = loadTex("allianz_logo_glow.webp", 1, 1, true);
     logoGlowMap.wrapS = logoGlowMap.wrapT = THREE.ClampToEdgeWrapping;
 
-    const etfeSilverMap  = loadTex("etfe_silver_albedo.webp", 16, 3.0, true);
+    const etfeSilverMap  = loadTex("etfe_silver_albedo.webp", 14, 2.4, true);
     const logoBlueGlow   = loadTex("allianz_logo_blue_glow.webp", 1, 1, true);
     logoBlueGlow.wrapS = logoBlueGlow.wrapT = THREE.ClampToEdgeWrapping;
     const logoDayMap     = loadTex("allianz_logo_day.webp", 1, 1, true);
@@ -7528,8 +7528,8 @@ export class Theater {
         bevelEnabled: true,
         bevelThickness: 0.036,
         bevelSize: 0.024,
-        bevelSegments: 4,
-        curveSegments: 10,
+        bevelSegments: 2,
+        curveSegments: 6,
       });
       geo.translate(0, 0, -0.23);
       geo.rotateY(-Math.PI / 2);
@@ -7699,102 +7699,77 @@ export class Theater {
     lowerWall.position.set(0, 0, CZ);
     gInt.add(lowerWall);
 
-    // ★ 실제 2018~현대 알리안츠 아레나 공식 3단 좌석 컬러 & 모자이크 패턴 엔진 ★
-    // - 1층: 실버-그레이 좌석 + 동/서 스탠드 레드 레터링("MIA SAN MIA" / "FC BAYERN")
-    // - 2층: 선명한 바이에른 레드 좌석 + 동측 화이트 대형 "FC BAYERN" 레터링
-    // - 3층: 실버-그레이 좌석
-    // - 북측 골대 뒤 중앙(1~3층 관통): 초대형 원형 FC BAYERN MÜNCHEN 엠블럼(바이에른 블루/화이트 마름모 + 레드 링)!
-    const SEAT_FONT = {
-      A: ["01110","10001","10001","11111","10001","10001","10001"],
-      B: ["11110","10001","10001","11110","10001","10001","11110"],
-      C: ["01110","10001","10000","10000","10000","10001","01110"],
-      E: ["11111","10000","10000","11110","10000","10000","11111"],
-      F: ["11111","10000","10000","11110","10000","10000","10000"],
-      I: ["11111","00100","00100","00100","00100","00100","11111"],
-      M: ["10001","11011","10101","10101","10001","10001","10001"],
-      N: ["10001","11001","10101","10011","10001","10001","10001"],
-      R: ["11110","10001","10001","11110","10100","10010","10001"],
-      S: ["01111","10000","10000","01110","00001","00001","11110"],
-      Y: ["10001","10001","01010","00100","00100","00100","00100"],
-      " ": ["00","00","00","00","00","00","00"],
-    };
-    const buildTextMask = (str) => {
-      const rows = ["", "", "", "", "", "", ""];
-      for (let i = 0; i < str.length; i++) {
-        const g5 = SEAT_FONT[str[i]] || SEAT_FONT[" "];
-        for (let rr = 0; rr < 7; rr++) rows[rr] += g5[rr] + (i < str.length - 1 ? "0" : "");
+    // ★ 실제 2018~현대 알리안츠 아레나 공식 44단 고정밀 3D 좌석 & 88×88 FC BAYERN MÜNCHEN 엠블럼 모자이크 ★
+    const decodeRle = (str, total) => {
+      const out = new Uint8Array(total);
+      let idx = 0;
+      const parts = str.split(",");
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        const v = p.charCodeAt(0) - 48;
+        const n = parseInt(p.slice(1), 10) || 1;
+        for (let k = 0; k < n && idx < total; k++) out[idx++] = v;
       }
-      return { rows, w: rows[0].length };
+      return out;
     };
-    const MASK_BAYERN = buildTextMask("FC BAYERN");
-    const MASK_MIA    = buildTextMask("MIA SAN MIA");
-    const hitMask = (mk, u01, v01) => {
+    const CREST_SZ = 88;
+    const CREST_GRID  = decodeRle("0213,115,068,124,061,130,056,110,214,110,052,18,222,18,048,17,228,17,044,17,215,12,216,16,041,16,28,13,26,12,26,11,211,15,038,16,28,12,22,12,24,12,21,11,25,11,22,12,28,16,035,15,211,11,22,11,25,11,22,11,25,11,21,12,211,15,033,15,212,15,24,14,26,12,26,12,25,15,031,15,213,12,23,11,22,12,22,12,25,11,26,12,21,11,26,14,029,14,215,12,22,12,22,11,24,11,24,12,26,11,23,11,26,14,027,14,217,14,213,11,26,13,210,14,025,14,241,12,22,11,210,14,023,14,242,12,28,11,25,14,021,14,24,13,219,18,210,12,26,13,25,14,020,14,24,11,217,116,28,11,24,12,22,11,25,13,019,14,24,12,24,11,29,17,38,17,29,13,23,11,24,14,017,14,26,11,24,11,27,15,313,18,26,12,22,11,21,12,25,14,016,13,27,12,23,11,26,14,38,12,34,110,29,12,28,13,015,14,28,15,24,16,37,15,32,16,32,14,27,11,29,14,014,13,24,11,26,11,25,13,311,16,33,14,34,13,25,12,25,11,24,14,012,14,23,11,212,13,312,16,35,12,35,13,29,13,25,13,012,13,23,11,23,11,28,13,36,12,35,16,313,13,26,15,25,14,010,14,23,12,21,11,28,13,37,14,33,16,37,11,36,13,24,12,22,11,27,13,010,13,25,13,27,13,38,16,33,14,37,13,34,14,27,11,22,11,24,13,09,14,26,13,26,12,39,16,35,11,38,15,32,14,26,14,26,13,08,13,29,12,24,12,33,12,34,16,315,16,34,12,24,13,28,13,08,13,214,13,33,14,32,16,38,11,36,16,34,13,24,11,29,13,07,14,214,12,33,16,33,14,38,13,33,16,36,12,215,13,06,13,214,13,33,16,35,12,37,16,32,15,37,12,214,13,06,13,214,12,34,16,314,16,34,13,37,12,214,13,06,13,214,14,32,16,37,11,36,16,314,12,214,13,06,13,213,16,33,14,37,13,34,16,314,13,214,13,04,13,214,16,35,11,38,16,32,15,37,12,35,13,214,13,04,13,214,15,315,16,34,12,38,15,32,13,214,13,04,13,214,15,38,11,36,16,314,16,32,13,213,13,04,13,213,16,38,13,33,16,315,16,33,12,213,13,04,13,213,12,33,11,37,16,32,15,38,12,34,16,34,12,213,13,04,13,213,12,311,16,34,13,38,14,32,16,34,12,213,13,04,13,213,12,34,11,36,16,314,16,33,14,34,12,213,13,04,13,213,12,34,14,33,16,314,16,36,11,34,12,213,13,04,13,213,12,34,16,32,15,37,12,35,16,311,12,213,13,04,13,213,12,34,16,34,12,38,15,32,16,37,11,33,12,213,13,04,13,213,12,34,16,314,16,33,14,37,16,213,13,04,13,214,12,32,16,315,16,35,11,38,16,213,13,04,13,214,13,32,15,38,12,34,16,315,15,214,13,04,13,214,13,35,12,38,14,32,16,38,11,36,15,214,13,04,14,213,13,314,16,33,14,38,13,33,16,214,13,05,13,214,12,314,16,36,11,37,16,32,15,213,13,06,13,214,12,37,12,35,16,314,16,34,12,214,13,06,13,214,13,36,15,32,16,37,11,36,16,34,12,214,13,06,14,214,12,36,16,33,14,37,14,33,16,33,12,215,13,07,13,214,13,35,16,35,11,38,16,32,15,33,12,214,13,08,13,215,12,35,15,315,16,34,13,32,12,215,13,08,14,215,13,33,15,38,11,36,16,38,13,215,13,09,13,215,14,33,14,38,13,33,16,38,13,215,13,010,13,216,13,36,11,37,16,32,15,37,13,216,13,011,13,29,12,25,13,313,16,35,12,36,13,25,11,210,14,011,13,28,13,26,13,35,11,36,16,312,13,26,12,29,13,013,13,26,13,28,13,34,14,33,16,311,13,29,11,27,14,013,14,24,11,22,11,29,14,32,16,32,15,37,16,26,11,24,12,25,13,015,13,23,11,22,11,22,13,27,110,34,13,37,15,26,18,24,14,015,14,24,17,28,19,312,15,29,12,28,14,017,14,23,12,22,11,212,17,39,16,213,11,27,13,019,13,25,12,216,117,28,11,27,11,25,14,019,14,24,11,25,12,213,110,210,12,213,14,021,14,29,11,234,11,23,11,29,14,023,14,27,11,24,11,230,14,29,14,025,14,25,12,23,12,24,11,220,11,25,12,29,14,027,14,24,11,24,11,24,12,23,11,25,12,25,11,23,12,24,12,22,12,24,14,029,14,23,12,22,11,25,13,22,11,24,12,21,12,23,11,23,12,25,13,25,14,031,15,22,14,25,11,21,11,21,12,23,11,24,11,24,15,212,14,033,15,29,12,21,11,21,11,24,11,29,11,23,12,29,15,035,16,27,11,23,12,24,11,29,11,24,11,28,15,038,15,210,12,24,11,24,11,24,12,210,16,040,16,215,11,22,12,214,16,044,16,214,12,214,17,046,18,224,18,050,110,216,110,055,130,061,124,068,116,0212", CREST_SZ * CREST_SZ);
+    const MASK_BAYERN = { g: decodeRle("0202,17,06,12,03,13,03,13,01,18,02,17,03,12,04,12,036,18,04,14,03,12,03,12,02,18,02,18,01,13,04,12,036,13,03,12,04,14,03,13,01,13,02,13,07,12,03,13,01,14,03,12,036,13,03,12,04,15,03,12,01,12,03,13,07,12,04,12,01,15,02,12,036,18,03,13,01,12,03,15,03,17,03,12,03,13,01,15,02,12,036,18,03,12,02,12,04,13,04,17,03,17,02,13,01,12,01,12,036,13,03,12,03,12,02,13,03,13,04,13,07,17,02,13,01,15,036,13,03,13,01,18,03,13,04,13,07,12,03,13,01,13,02,14,036,13,03,12,02,18,03,13,04,13,07,12,03,13,01,13,02,14,036,18,02,12,04,13,02,13,04,18,02,12,03,13,01,13,03,13,037,15,04,11,06,11,04,11,06,17,02,11,05,11,03,11,05,11,0203", 92 * 15), w: 92, h: 15 };
+    const MASK_MIA    = { g: decodeRle("0203,12,04,12,02,11,05,12,09,13,06,11,05,11,05,11,05,12,04,12,02,11,05,11,025,13,03,13,01,12,03,13,07,16,04,13,04,12,03,12,05,13,02,13,02,12,03,13,024,13,02,14,01,12,03,14,06,12,03,12,03,13,04,13,02,12,05,13,02,13,02,12,03,13,024,14,01,14,01,12,03,14,06,12,07,15,03,14,01,12,05,13,02,13,02,12,02,15,023,14,01,14,01,12,02,12,01,12,07,15,03,12,01,12,03,14,01,12,05,13,02,13,02,12,02,12,01,12,023,14,01,14,01,12,02,12,02,12,08,14,02,12,01,12,03,12,01,14,05,18,02,12,02,12,01,12,023,12,01,13,01,12,01,12,02,16,010,12,01,17,02,12,01,14,05,18,02,12,01,17,022,12,01,13,01,12,01,12,01,17,05,12,03,12,01,17,02,12,02,13,05,12,01,12,01,12,02,12,01,17,022,12,01,12,02,12,01,12,01,12,04,12,05,15,02,12,03,12,02,12,03,12,05,12,01,12,01,12,02,12,01,12,03,12,050,11,0248",    96 * 14), w: 96, h: 14 };
+    const MASK_FCB    = { g: decodeRle("0194,17,02,15,07,16,05,13,03,12,03,12,02,16,02,17,03,12,03,12,020,17,01,17,06,17,04,13,03,12,03,12,01,17,02,18,02,12,03,12,020,12,06,12,03,13,05,12,03,12,04,13,03,13,01,12,02,13,06,12,04,12,02,13,02,12,020,12,05,13,011,12,03,12,03,15,03,12,01,12,02,13,06,12,04,12,02,14,01,12,020,16,01,12,012,16,04,12,01,12,03,14,03,17,02,17,03,14,01,12,020,16,01,12,012,17,02,13,01,13,03,13,03,17,02,17,03,12,01,14,020,12,05,13,04,11,06,12,03,12,02,17,03,13,03,13,06,12,03,13,02,12,01,14,020,12,06,12,03,13,05,12,03,12,02,17,03,13,03,13,06,12,04,12,02,12,02,13,020,12,06,17,06,17,01,13,03,13,02,13,03,18,01,12,04,12,02,12,03,12,020,12,07,15,07,16,02,12,05,12,03,11,05,17,01,12,04,12,02,11,04,12,0194",    92 * 14), w: 92, h: 14 };
+
+    const sampleWord = (mk, u01, v01) => {
       if (u01 < 0 || u01 >= 1 || v01 < 0 || v01 >= 1) return false;
       const cx = Math.min(mk.w - 1, Math.max(0, Math.floor(u01 * mk.w)));
-      const cy = Math.min(6, Math.max(0, Math.floor((1.0 - v01) * 7)));
-      return mk.rows[cy][cx] === "1";
+      const cy = Math.min(mk.h - 1, Math.max(0, Math.floor((1.0 - v01) * mk.h)));
+      return mk.g[cy * mk.w + cx] === 1;
     };
 
     const classifyAllianzSeat = (tierIdx, r, totalRows, px, pz, yTop) => {
-      // 1) 북측 골대 뒤 중앙(pz < -36, |px| < 26): 초대형 FC BAYERN MÜNCHEN 원형 엠블럼 모자이크!
-      if (pz < -36.0 && Math.abs(px) < 25.0) {
-        // 엠블럼 중심 (x=0, y=17.4m), 가로 반경 15.8m / 세로 반경 13.6m (원근 보정해 정원으로 보이게!)
-        const dx = px / 15.8;
-        const dy = (yTop - 17.4) / 13.4;
-        const rad = Math.hypot(dx, dy);
-        if (rad <= 1.0) {
-          if (rad >= 0.90) return "white";     // 외곽 순백 링
-          if (rad >= 0.58) {
-            // 레드 링 내부에 "FC BAYERN" (상단 아크) / "MÜNCHEN" (하단 아크) 흰색 레터링 포인트
-            const ang = Math.atan2(dy, dx);    // -PI..PI
-            const midBand = rad >= 0.66 && rad <= 0.82;
-            if (midBand) {
-              if (dy > 0.14 && Math.abs(Math.sin(ang * 14.0)) > 0.45) return "white";
-              if (dy < -0.14 && Math.abs(Math.sin(ang * 13.0)) > 0.45) return "white";
-            }
-            return "red";
-          }
-          if (rad >= 0.51) return "white";     // 내부 화이트 링
-          // 중앙 바이에른 블루 & 화이트 사선 마름모 체크 (공식 30° 회전 바이에른 깃발 패턴!)
-          const ca = Math.cos(0.54), sa = Math.sin(0.54);
-          const rx = (px * ca - (yTop - 17.4) * sa) / 2.95;
-          const ry = (px * sa + (yTop - 17.4) * ca) / 2.35;
-          const chk = ((Math.floor(rx) + Math.floor(ry)) & 1) === 0;
-          return chk ? "blue" : "white";
+      // 1) 북측 골대 뒤 중앙(pz < -35, |px| < 21.5): 88×88 공식 FC BAYERN MÜNCHEN 원형 엠블럼!
+      if (pz < -35.0 && Math.abs(px) < 21.5) {
+        const uC = (px + 18.8) / 37.6;          // -18.8..+18.8m -> 0..1
+        const vC = (32.2 - yTop) / 29.0;        // y=32.2(상단)..y=3.2(하단) -> 0..1
+        if (uC >= 0 && uC < 1 && vC >= 0 && vC < 1) {
+          const gx = Math.min(CREST_SZ - 1, Math.floor(uC * CREST_SZ));
+          const gy = Math.min(CREST_SZ - 1, Math.floor(vC * CREST_SZ));
+          const code = CREST_GRID[gy * CREST_SZ + gx];
+          if (code === 1) return "white";
+          if (code === 2) return "red";
+          if (code === 3) return "blue";
         }
       }
 
       // 2) 동측 스탠드(오른쪽, px > 28) & 서측 스탠드(왼쪽, px < -28)
-      const isEast = px > 28.0 && Math.abs(pz) < 35.0;
-      const isWest = px < -28.0 && Math.abs(pz) < 35.0;
+      const isEast = px > 28.0 && Math.abs(pz) < 34.0;
+      const isWest = px < -28.0 && Math.abs(pz) < 34.0;
 
       if (tierIdx === 2) {
-        // 2층: 전 구역 선명한 바이에른 레드! 동측 스탠드에는 초대형 화이트 "FC BAYERN" 레터링!
-        if (isEast && r >= 2 && r <= 8) {
-          // 북(-32) -> 남(+32) 방향으로 왼쪽에서 오른쪽으로 "FC BAYERN" 읽기!
-          const uT = (pz + 32.0) / 64.0;
-          const vT = (r - 2 + 0.5) / 7.0;
-          if (hitMask(MASK_BAYERN, uT, vT)) return "white";
+        // 2층: 바이에른 크림슨 베이스 + 동측 스탠드 초대형 굵은 화이트 "BAYERN" 레터링 (사진 49 고증!)
+        if (isEast && r >= 2 && r <= 12) {
+          const uT = (pz + 30.0) / 60.0;
+          const vT = (r - 2 + 0.5) / 11.0;
+          if (sampleWord(MASK_BAYERN, uT, vT)) return "white";
         }
         return "red";
       }
 
       if (tierIdx === 1) {
-        // 1층: 실버-그레이 베이스 + 동/서 스탠드에 굵은 바이에른 레드 레터링!
-        if (isEast && r >= 3 && r <= 9) {
-          const uT = (pz + 30.0) / 60.0;
-          const vT = (r - 3 + 0.5) / 7.0;
-          if (hitMask(MASK_MIA, uT, vT)) return "red";
+        // 1층: 건축 실버-그레이 베이스 + 동측 "MIA SAN MIA" · 서측 "FC BAYERN" 레드 레터링
+        if (isEast && r >= 3 && r <= 13) {
+          const uT = (pz + 29.0) / 58.0;
+          const vT = (r - 3 + 0.5) / 11.0;
+          if (sampleWord(MASK_MIA, uT, vT)) return "red";
         }
-        if (isWest && r >= 3 && r <= 9) {
-          const uT = (30.0 - pz) / 60.0;
-          const vT = (r - 3 + 0.5) / 7.0;
-          if (hitMask(MASK_BAYERN, uT, vT)) return "red";
+        if (isWest && r >= 3 && r <= 13) {
+          const uT = (29.0 - pz) / 58.0;
+          const vT = (r - 3 + 0.5) / 11.0;
+          if (sampleWord(MASK_FCB, uT, vT)) return "red";
         }
         return "gray1";
       }
 
-      // 3층: 차분한 실버-그레이 좌석 (상단 지붕 아래 프레임 완성)
+      // 3층: 차분한 실버-그레이
       return "gray3";
     };
 
@@ -7807,32 +7782,34 @@ export class Theater {
         const cr = cfg.r0  + r * cfg.dr;
         const yBot = cfg.y0 + r * cfg.dy;
         const yTop = yBot + cfg.dy;
-        // 1단마다 v가 1.0씩 증가 -> 각 계단 발판·수직면이 1:1 실측 콘크리트 UV로 선명하게 렌더링!
         rings.push({ hw, hl, r: cr, y: yBot, v: r * 1.0 });
         rings.push({ hw, hl, r: cr, y: yTop, v: r * 1.0 + 0.42 });
         rings.push({ hw: hw + cfg.dr, hl: hl + cfg.dr, r: cr + cfg.dr, y: yTop, v: (r + 1) * 1.0 });
 
         const approxPerim = 2 * ((hw - cr) * 2 + (hl - cr) * 2) + 2 * Math.PI * cr;
-        const seatCount = Math.max(120, Math.round(approxPerim / cfg.seatStep));
+        const seatCount = Math.max(150, Math.round(approxPerim / cfg.seatStep));
         const pts = makeRRUniform(hw + cfg.dr * 0.56, hl + cfg.dr * 0.56, cr + cfg.dr * 0.56, seatCount);
         for (let si = 0; si < pts.length; si++) {
           const p = pts[si];
+          // 북측 엠블럼 중앙(|x|<19, z<-35)과 동/서 레터링 중앙에는 통로를 건너뛰어 마크·글자가 갈라지지 않게 보호!
+          const inCrestCore = (p.z < -35.0 && Math.abs(p.x) < 19.5);
+          const inSideText  = (Math.abs(p.x) > 28.0 && Math.abs(p.z) < 28.0);
           const mod = si % cfg.aisleEvery;
-          if (mod === 0 || mod === 1) continue;
+          if (!inCrestCore && !(inSideText && cfg.tierIdx <= 2) && (mod === 0 || mod === 1)) continue;
           if (cfg.skipSouthCenter && p.z > 0 && Math.abs(p.x) < 3.8) continue;
           const yaw = Math.atan2(-p.nx, -p.nz);
           const hash = ((r * 73 + si * 137) % 19) / 19.0;
           const tone = classifyAllianzSeat(cfg.tierIdx, r, cfg.rows, p.x, p.z, yTop);
-          seatTransforms.push({ x: p.x, y: yTop, z: CZ + p.z, yaw, shade: 0.86 + hash * 0.18, tone });
+          seatTransforms.push({ x: p.x, y: yTop, z: CZ + p.z, yaw, shade: 0.90 + hash * 0.14, tone });
         }
       }
-      // uRepeat = 48~72 -> 300m 둘레에 콘크리트 텍스처가 4.5m 실측 간격으로 정밀 타일링!
       const mesh = new THREE.Mesh(buildRRLoft(rings, cfg.uRep, false, 112), concMat);
       mesh.position.set(0, 0, CZ);
       gInt.add(mesh);
     };
 
-    buildSteppedTier({ tierIdx: 1, rows: 12, hw0: 32.8, hl0: 44.8, r0: 9.5,  y0: 1.35, dr: 1.12, dy: 0.74, seatStep: 0.70, aisleEvery: 26, skipSouthCenter: true,  uRep: 48 });
+    // 44단 고정밀 3단 보울 (Tier1: 16단 / Tier2: 15단 / Tier3: 13단 — 전체 높이 100% 동일, 엠블럼·글자 해상도 +45%!)
+    buildSteppedTier({ tierIdx: 1, rows: 16, hw0: 32.8, hl0: 44.8, r0: 9.5,  y0: 1.35, dr: 0.84, dy: 0.555, seatStep: 0.62, aisleEvery: 32, skipSouthCenter: true,  uRep: 48 });
 
     const vipBand1 = new THREE.Mesh(buildRRLoft([
       { hw: 46.4, hl: 58.4, r: 22.9, y: 10.2, v: 0 },
@@ -7846,7 +7823,7 @@ export class Theater {
     ribbon1.position.set(0, 0, CZ);
     gInt.add(vipBand1, ribbon1);
 
-    buildSteppedTier({ tierIdx: 2, rows: 11, hw0: 46.2, hl0: 58.2, r0: 22.9, y0: 13.3, dr: 1.16, dy: 0.86, seatStep: 0.80, aisleEvery: 28, skipSouthCenter: false, uRep: 60 });
+    buildSteppedTier({ tierIdx: 2, rows: 15, hw0: 46.2, hl0: 58.2, r0: 22.9, y0: 13.3, dr: 0.85, dy: 0.63,  seatStep: 0.68, aisleEvery: 34, skipSouthCenter: false, uRep: 60 });
 
     const ribbon2 = new THREE.Mesh(buildRRLoft([
       { hw: 58.8, hl: 70.8, r: 35.4, y: 22.7, v: 0 },
@@ -7855,7 +7832,7 @@ export class Theater {
     ribbon2.position.set(0, 0, CZ);
     gInt.add(ribbon2);
 
-    buildSteppedTier({ tierIdx: 3, rows: 10, hw0: 59.2, hl0: 71.2, r0: 35.6, y0: 23.5, dr: 1.24, dy: 1.02, seatStep: 0.94, aisleEvery: 30, skipSouthCenter: false, uRep: 72 });
+    buildSteppedTier({ tierIdx: 3, rows: 13, hw0: 59.2, hl0: 71.2, r0: 35.6, y0: 23.5, dr: 0.95, dy: 0.78,  seatStep: 0.82, aisleEvery: 34, skipSouthCenter: false, uRep: 72 });
 
     const upperBackWall = new THREE.Mesh(buildRRLoft([
       { hw: 71.8, hl: 83.8, r: 47.6, y: 33.6, v: 0 },
@@ -7864,7 +7841,7 @@ export class Theater {
     upperBackWall.position.set(0, 0, CZ);
     gInt.add(upperBackWall);
 
-    // ★ 포토리얼리스틱 PBR 사출 폴리프로필렌 바이에른 레드 버킷 시트 + 스틸 T-브래킷 & 베이스 볼트 플레이트 ★
+    // ★ 자연스러운 실사 톤 PBR 폴리프로필렌 좌석 (장난감 원색 제거 · 17,000석 단 3 Draw Calls!) ★
     const bucketGeo = buildMoldedStadiumSeatGeo();
     const legGeo    = new THREE.BoxGeometry(0.08, 0.34, 0.24);
     const footGeo   = new THREE.BoxGeometry(0.32, 0.04, 0.30);
@@ -7872,14 +7849,14 @@ export class Theater {
       color: 0xffffff,
       map: seatMap,
       normalMap: seatNrm,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: seatRough,
-      roughness: 0.78,
-      metalness: 0.04,
-      envMapIntensity: 0.45,
+      roughness: 0.84,
+      metalness: 0.03,
+      envMapIntensity: 0.36,
     });
     const legMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1d24, roughness: 0.52, metalness: 0.78,
+      color: 0x1a1d24, roughness: 0.56, metalness: 0.72,
     });
     const totalBowlSeats = seatTransforms.length;
     const bowlBucketInst = new THREE.InstancedMesh(bucketGeo, bucketMat, totalBowlSeats);
@@ -7892,11 +7869,12 @@ export class Theater {
       dum.scale.set(1, 1, 1);
       dum.updateMatrix();
       bowlBucketInst.setMatrixAt(i, dum.matrix);
-      if (st.tone === "white")      tmpCol.setRGB(0.76 * st.shade, 0.76 * st.shade, 0.78 * st.shade);
-      else if (st.tone === "blue")  tmpCol.setRGB(0.038 * st.shade, 0.145 * st.shade, 0.42 * st.shade);
-      else if (st.tone === "gray1") tmpCol.setRGB(0.32 * st.shade, 0.33 * st.shade, 0.35 * st.shade);
-      else if (st.tone === "gray3") tmpCol.setRGB(0.24 * st.shade, 0.25 * st.shade, 0.27 * st.shade);
-      else                          tmpCol.setRGB(0.56 * st.shade, 0.052 * st.shade, 0.040 * st.shade);
+      // 실사 사진(source 49)에서 직접 보정한 차분하고 자연스러운 사출 플라스틱 좌석 색감!
+      if (st.tone === "white")      tmpCol.setRGB(0.64 * st.shade, 0.63 * st.shade, 0.62 * st.shade);
+      else if (st.tone === "blue")  tmpCol.setRGB(0.044 * st.shade, 0.145 * st.shade, 0.35 * st.shade);
+      else if (st.tone === "gray1") tmpCol.setRGB(0.265 * st.shade, 0.270 * st.shade, 0.280 * st.shade);
+      else if (st.tone === "gray3") tmpCol.setRGB(0.185 * st.shade, 0.190 * st.shade, 0.200 * st.shade);
+      else                          tmpCol.setRGB(0.41 * st.shade, 0.068 * st.shade, 0.052 * st.shade);
       bowlBucketInst.setColorAt(i, tmpCol);
 
       dum.position.set(st.x, st.y + 0.17, st.z);
@@ -7913,15 +7891,19 @@ export class Theater {
     bowlFootInst.instanceMatrix.needsUpdate = true;
     gInt.add(bowlBucketInst, bowlLegInst, bowlFootInst);
 
-    // 1층 상단 노출 콘크리트 보미토리 출입구 12개
-    const vomPts = makeRRUniform(44.2, 56.2, 21.4, 12);
-    const vomWallInst = new THREE.InstancedMesh(new THREE.BoxGeometry(4.4, 2.35, 3.2), concMat, vomPts.length);
-    const vomHoleInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.5, 2.05, 0.35), darkConcMat, vomPts.length);
+    // 1층 상단 보미토리 출입구: 북측 엠블럼(|x|<24, z<-35)과 동/서 레터링 중앙을 피해 코너·외곽에만 깔끔히 배치!
+    const vomPts = makeRRUniform(44.2, 56.2, 21.4, 16).filter((p) => {
+      if (p.z < -34.0 && Math.abs(p.x) < 24.0) return false;
+      if (Math.abs(p.x) > 30.0 && Math.abs(p.z) < 24.0) return false;
+      return true;
+    });
+    const vomWallInst = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 2.25, 3.0), concMat, vomPts.length);
+    const vomHoleInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.3, 1.95, 0.35), darkConcMat, vomPts.length);
     vomPts.forEach((p, i) => {
       const yaw = Math.atan2(-p.nx, -p.nz);
       dum.position.set(p.x, 9.65, CZ + p.z); dum.rotation.set(0, yaw, 0); dum.scale.set(1, 1, 1); dum.updateMatrix();
       vomWallInst.setMatrixAt(i, dum.matrix);
-      dum.position.set(p.x - p.nx * 1.55, 9.55, CZ + p.z - p.nz * 1.55); dum.updateMatrix();
+      dum.position.set(p.x - p.nx * 1.48, 9.55, CZ + p.z - p.nz * 1.48); dum.updateMatrix();
       vomHoleInst.setMatrixAt(i, dum.matrix);
     });
     vomWallInst.instanceMatrix.needsUpdate = true;
@@ -7972,8 +7954,8 @@ export class Theater {
 
     // 7. ★ 포토리얼리스틱 3D 스타디움 지붕 캐노피 (48본 3D 강철 방사 트러스 + 투광등 뱅크 & 볼류메트릭 글레어 + PA 스피커!) ★
     const roofMat = new THREE.MeshStandardMaterial({
-      map: roofMap, emissiveMap: roofMap, emissive: new THREE.Color(0xc82a20),
-      emissiveIntensity: 0.42, color: 0x3a3c42, roughness: 0.66, metalness: 0.16, side: THREE.DoubleSide,
+      map: roofMap, emissiveMap: roofMap, emissive: new THREE.Color(0x98a2b0),
+      emissiveIntensity: 0.24, color: 0x62666e, roughness: 0.62, metalness: 0.22, side: THREE.DoubleSide,
     });
     const roofMesh = new THREE.Mesh(buildRRLoft([
       { hw: 74.0, hl: 86.0, r: 48.0, y: 36.2, v: 1.0 },
@@ -8012,7 +7994,7 @@ export class Theater {
     ], 1.0, false), trussMat);
     oculusMetalLip.position.set(0, 0, CZ);
     const oculusRimMat = new THREE.MeshStandardMaterial({
-      color: 0xb81a14, emissive: new THREE.Color(0xff2b1e), emissiveIntensity: 1.35, roughness: 0.35, side: THREE.DoubleSide,
+      color: 0xbec4cc, emissive: new THREE.Color(0xd8e2ee), emissiveIntensity: 0.32, roughness: 0.38, metalness: 0.35, side: THREE.DoubleSide,
     });
     const oculusRedGlow = new THREE.Mesh(buildRRLoft([
       { hw: 34.0, hl: 46.5, r: 14.5, y: 38.75, v: 0 },
@@ -8204,22 +8186,22 @@ export class Theater {
     const etfeMat = new THREE.MeshPhysicalMaterial({
       map: etfeMap,
       emissiveMap: etfeMap,
-      emissive: new THREE.Color(0xdc1c14),
-      emissiveIntensity: 0.62,
+      emissive: new THREE.Color(0xdc1a12),
+      emissiveIntensity: 0.72,
       normalMap: etfeNrm,
-      normalScale: new THREE.Vector2(1.22, 1.22),
+      normalScale: new THREE.Vector2(0.72, 0.72),
       roughnessMap: etfeRough,
-      color: 0xd8d8dc,
-      roughness: 0.78,
-      metalness: 0.06,
-      ior: 1.50,
-      reflectivity: 0.94,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.10,
-      sheen: 0.18,
-      sheenRoughness: 0.28,
-      sheenColor: new THREE.Color(0xdbe8ff),
-      envMapIntensity: 1.08,
+      color: 0xc8c8ce,
+      roughness: 0.94,
+      metalness: 0.04,
+      ior: 1.44,
+      reflectivity: 0.52,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.36,
+      sheen: 0.12,
+      sheenRoughness: 0.48,
+      sheenColor: new THREE.Color(0xd4e2f4),
+      envMapIntensity: 0.62,
     });
     const etfeShell = new THREE.Mesh(buildAllianzEtfeShell(), etfeMat);
     etfeShell.position.set(0, 0, EZ);
@@ -8262,12 +8244,12 @@ export class Theater {
       gExt.add(sRail);
     }
 
-    // 2) 7단 마이크로-스택 3D 알루미늄 채널 레터 측면 하우징 (옆에서 봐도 진짜 0.62m 두께 입체 글자!)
+    // 2) 14단 초밀착 3D 알루미늄 채널 레터 하우징 (0.020m 간격 = 측면에서 봐도 틈새 0% 솔리드 0.28m 입체 글자!)
     const houseMat = new THREE.MeshStandardMaterial({
-      map: logoHouseMap, transparent: true, alphaTest: 0.45, color: 0x181b22, roughness: 0.42, metalness: 0.82,
+      map: logoHouseMap, transparent: true, alphaTest: 0.45, color: 0x161920, roughness: 0.46, metalness: 0.78,
     });
-    for (let layer = 0; layer < 7; layer++) {
-      const zStep = 0.08 + layer * 0.085;
+    for (let layer = 0; layer < 14; layer++) {
+      const zStep = 0.06 + layer * 0.020;
       const hMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, zStep), houseMat);
       hMesh.position.set(4.0, 23.6, EZ - 62.5);
       hMesh.rotation.y = Math.PI;
@@ -8276,16 +8258,16 @@ export class Theater {
 
     // 3) 전면 LED 발광 아크릴 페이스 (야간: 순백 LED / 주간: 알리안츠 로얄블루 메탈릭)
     const logoTextMat = new THREE.MeshBasicMaterial({ map: logoMap, transparent: true, depthWrite: false });
-    const logoTextMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, 0.68), logoTextMat);
+    const logoTextMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, 0.36), logoTextMat);
     logoTextMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoTextMesh.rotation.y = Math.PI;
     gExt.add(logoTextMesh);
 
-    // 4) LED 아크릴 전면 주위 야간 광학 헤일로 글로우 (레드 외벽: 화이트 글로우 / 실버 외벽: 로얄블루 글로우 / 주간: OFF)
+    // 4) LED 아크릴 전면 주위 야간 광학 헤일로 글로우
     const logoGlowMat = new THREE.MeshBasicMaterial({
       map: logoGlowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.68,
     });
-    const logoGlowMesh = new THREE.Mesh(makeFlushSignGeo(46.2, 7.8, 0.74), logoGlowMat);
+    const logoGlowMesh = new THREE.Mesh(makeFlushSignGeo(46.2, 7.8, 0.40), logoGlowMat);
     logoGlowMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoGlowMesh.rotation.y = Math.PI;
     gExt.add(logoGlowMesh);
@@ -8365,14 +8347,14 @@ export class Theater {
     // 2. 내부 경기장 지붕 · 오큘러스 링 · 투광등 글레어 · 잔디/콘크리트 주간/야간 보정
     al.roofMat.map = isDay ? al.roofDayMap : al.roofNightMap;
     al.roofMat.emissiveMap = isDay ? al.roofDayMap : al.roofNightMap;
-    al.roofMat.color.setHex(isDay ? 0xe6e4de : 0x3a3c42);
-    al.roofMat.emissive.setHex(isDay ? 0xd8d6ce : 0xc82a20);
-    al.roofMat.emissiveIntensity = isDay ? 0.24 : 0.42;
+    al.roofMat.color.setHex(isDay ? 0xe6e4de : 0x62666e);
+    al.roofMat.emissive.setHex(isDay ? 0xd8d6ce : 0x98a2b0);
+    al.roofMat.emissiveIntensity = isDay ? 0.24 : 0.24;
     al.roofMat.needsUpdate = true;
 
-    al.oculusRimMat.color.setHex(isDay ? 0xe8ecf0 : 0xb81a14);
-    al.oculusRimMat.emissive.setHex(isDay ? 0xffffff : 0xff2b1e);
-    al.oculusRimMat.emissiveIntensity = isDay ? 0.35 : 1.35;
+    al.oculusRimMat.color.setHex(isDay ? 0xe8ecf0 : 0xbec4cc);
+    al.oculusRimMat.emissive.setHex(isDay ? 0xffffff : 0xd8e2ee);
+    al.oculusRimMat.emissiveIntensity = isDay ? 0.35 : 0.32;
 
     al.floodLensMat.color.setHex(isDay ? 0x5c626c : 0xffffff);
     for (let i = 0; i < al.glareSprites.length; i++) {
@@ -8393,18 +8375,17 @@ export class Theater {
       else if (wl.l === al.redRimLight) wl.base = isDay ? 0 : 340;
     });
 
-    // 3. ★ 외부 유리광택 ETFE 외피 (MeshPhysicalMaterial: clearcoat 1.0 유리 광택!) ★
+    // 3. ★ 외부 반투명 프로스트 새틴-글래스 ETFE 외피 (비닐 거울 반사 0% · 은은하고 고급스러운 유리 광택!) ★
     if (isDay) {
-      // 주간: 햇빛 아래 반짝이는 펄-실버 유리 ETFE + 로얄블루 알루미늄 로고
       al.etfeMat.map = al.etfeSilverMap;
       al.etfeMat.emissiveMap = al.etfeSilverMap;
-      al.etfeMat.color.setHex(0xf2f5fa);
+      al.etfeMat.color.setHex(0xeef2f7);
       al.etfeMat.emissive.setHex(0xd4e2f4);
-      al.etfeMat.emissiveIntensity = 0.14;
-      al.etfeMat.roughness = 0.62;
-      al.etfeMat.clearcoat = 1.0;
-      al.etfeMat.clearcoatRoughness = 0.08;
-      al.etfeMat.envMapIntensity = 1.25;
+      al.etfeMat.emissiveIntensity = 0.12;
+      al.etfeMat.roughness = 0.88;
+      al.etfeMat.clearcoat = 0.42;
+      al.etfeMat.clearcoatRoughness = 0.30;
+      al.etfeMat.envMapIntensity = 0.76;
       al.logoTextMat.map = al.logoDayMap;
       al.logoGlowMesh.visible = false;
       al.gateGlowMat.color.setHex(0x888c94);
@@ -8412,59 +8393,57 @@ export class Theater {
       al.redBounceL.intensity = 0;
       al.gateWarmL.intensity = 0;
       al.twilightKey.color.setHex(0xfff4e0);
-      al.twilightKey.intensity = 2.15;
+      al.twilightKey.intensity = 1.85;
       al.blueRim.color.setHex(0x9ac4f8);
-      al.blueRim.intensity = 0.85;
+      al.blueRim.intensity = 0.72;
     } else if (isSilver) {
-      // 야간 (실버 글래스 · 02_2.jpg 무드): 은백색 유리 광택 ETFE + 로얄블루 백라이트 화이트 로고!
       al.etfeMat.map = al.etfeSilverMap;
       al.etfeMat.emissiveMap = al.etfeSilverMap;
-      al.etfeMat.color.setHex(0xd4dce6);
+      al.etfeMat.color.setHex(0xcfd8e2);
       al.etfeMat.emissive.setHex(0x6b7c94);
       al.etfeMat.emissiveIntensity = 0.28;
-      al.etfeMat.roughness = 0.66;
-      al.etfeMat.clearcoat = 1.0;
-      al.etfeMat.clearcoatRoughness = 0.10;
-      al.etfeMat.envMapIntensity = 1.18;
+      al.etfeMat.roughness = 0.90;
+      al.etfeMat.clearcoat = 0.38;
+      al.etfeMat.clearcoatRoughness = 0.34;
+      al.etfeMat.envMapIntensity = 0.68;
       al.logoTextMat.map = al.logoNightMap;
       al.logoGlowMat.map = al.logoBlueGlowMap;
-      al.logoGlowMat.opacity = 0.92;
+      al.logoGlowMat.opacity = 0.90;
       al.logoGlowMesh.visible = true;
       al.gateGlowMat.color.setHex(0xffe0a8);
       al.signLedWash.color.setHex(0x4678ff);
-      al.signLedWash.intensity = 460;
+      al.signLedWash.intensity = 420;
       al.redBounceL.color.setHex(0x4a6aa8);
-      al.redBounceL.intensity = 240;
+      al.redBounceL.intensity = 220;
       al.gateWarmL.intensity = 140;
       al.twilightKey.color.setHex(0xc6dbf4);
-      al.twilightKey.intensity = 1.15;
+      al.twilightKey.intensity = 1.05;
       al.blueRim.color.setHex(0x6488c4);
-      al.blueRim.intensity = 0.68;
+      al.blueRim.intensity = 0.62;
     } else {
-      // 야간 (바이에른 레드 글래스): 깊은 루비 유리 광택 발광 ETFE + 순백 LED 채널 레터!
       al.etfeMat.map = al.etfeRedMap;
       al.etfeMat.emissiveMap = al.etfeRedMap;
-      al.etfeMat.color.setHex(0xe8d0d0);
-      al.etfeMat.emissive.setHex(0xe61c12);
-      al.etfeMat.emissiveIntensity = 0.66;
-      al.etfeMat.roughness = 0.66;
-      al.etfeMat.clearcoat = 1.0;
-      al.etfeMat.clearcoatRoughness = 0.10;
-      al.etfeMat.envMapIntensity = 1.12;
+      al.etfeMat.color.setHex(0xc8c8ce);
+      al.etfeMat.emissive.setHex(0xdc1a12);
+      al.etfeMat.emissiveIntensity = 0.74;
+      al.etfeMat.roughness = 0.94;
+      al.etfeMat.clearcoat = 0.36;
+      al.etfeMat.clearcoatRoughness = 0.36;
+      al.etfeMat.envMapIntensity = 0.62;
       al.logoTextMat.map = al.logoNightMap;
       al.logoGlowMat.map = al.logoWarmGlowMap;
-      al.logoGlowMat.opacity = 0.72;
+      al.logoGlowMat.opacity = 0.68;
       al.logoGlowMesh.visible = true;
       al.gateGlowMat.color.setHex(0xffd699);
       al.signLedWash.color.setHex(0xfff4f0);
-      al.signLedWash.intensity = 220;
+      al.signLedWash.intensity = 210;
       al.redBounceL.color.setHex(0xdc2016);
-      al.redBounceL.intensity = 440;
+      al.redBounceL.intensity = 420;
       al.gateWarmL.intensity = 120;
       al.twilightKey.color.setHex(0xffcfa6);
-      al.twilightKey.intensity = 0.65;
+      al.twilightKey.intensity = 0.58;
       al.blueRim.color.setHex(0x527cc0);
-      al.blueRim.intensity = 0.54;
+      al.blueRim.intensity = 0.48;
     }
     al.etfeMat.needsUpdate = true;
     al.logoTextMat.needsUpdate = true;
