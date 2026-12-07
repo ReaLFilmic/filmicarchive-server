@@ -2590,6 +2590,8 @@ export class Theater {
     this.lpPos = { x: 3.2, z: 52.2 };
     this.mySeat = -1;
     this.zone = "theater";
+    this._inLounge = false;
+    this._preLoungePos = null;
     this.handlers = {};
     this.keys = new Set();
     this.joy = { x: 0, y: 0, id: null };
@@ -2878,136 +2880,25 @@ export class Theater {
     slab(floorW + 1.0, ROOM.h, 0.5, 0, ROOM.h / 2, ROOM.zMin - 0.25, this.matWall, this.boxShellGroup);
     slab(floorW + 1.0, 0.5, depth + 1.0, 0, ROOM.h + 0.25, midZ, this.matCeil, this.boxShellGroup);
 
-    // 뒷벽(z = ROOM.zMax): x = ±8.5 에 실제 걸어 나갈 수 있는 오픈 출입구 2개 구성!
-    const doorTopY = LOUNGE_FLOOR_Y + DOOR_H;
-    const upperH = ROOM.h - doorTopY;
-    // 표준 상영관 뒷벽·원목 라운지 출입문·LOUNGE 간판 그룹 (알리안츠 아레나에서는 완전 숨김)
+    // 뒷벽(z = ROOM.zMax): 전 맵에서 라운지 출입문·LOUNGE 간판 완전 제거! (라운지는 텔레포트 전용 독립 공간)
+    // 밀폐형 극장(boxShellGroup)만 매끈한 단일 뒷벽으로 마감하고, 오픈에어 맵은 360° 완전 개방!
     this.rearDoorWallGroup = new THREE.Group();
-    scene.add(this.rearDoorWallGroup);
-    // 출입구 아래 기단벽 (바닥판 두께 0.35m 아래까지만 올려 Z-fighting 원천 차단)
-    const underH = LOUNGE_FLOOR_Y - 0.35;
-    slab(floorW + 1.0, underH, 0.5, 0, underH / 2, ROOM.zMax + 0.25, this.matWall, this.rearDoorWallGroup);
-    // 오픈에어 맵(프루티거 에어로 등)에서 상단 뒷벽과 영사실 부스를 걷어내 하늘을 360° 개방하기 위한 그룹
     this.openAirHideGroup = new THREE.Group();
     scene.add(this.openAirHideGroup);
-    // 출입구 위쪽 상단 벽
-    slab(floorW + 1.0, upperH, 0.5, 0, doorTopY + upperH / 2, ROOM.zMax + 0.25, this.matWall, this.openAirHideGroup);
-    // 출입구 사이 3개 기둥 벽
-    const leftW = (-8.5 - DOOR_HALF_W) - ROOM.xMin;
-    slab(leftW, DOOR_H, 0.5, ROOM.xMin + leftW / 2, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall, this.rearDoorWallGroup);
-    const midW = (8.5 - DOOR_HALF_W) - (-8.5 + DOOR_HALF_W);
-    slab(midW, DOOR_H, 0.5, 0, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall, this.rearDoorWallGroup);
-    const rightW = ROOM.xMax - (8.5 + DOOR_HALF_W);
-    slab(rightW, DOOR_H, 0.5, ROOM.xMax - rightW / 2, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, this.matWall, this.rearDoorWallGroup);
-
-    // 출입구 프레임 + 100% 불투명 방음 원목 양개문 (Z-fighting 방지 비겹침 설계 + 황동 손잡이)
+    slab(floorW + 1.0, ROOM.h, 0.5, 0, ROOM.h / 2, ROOM.zMax + 0.25, this.matWall, this.boxShellGroup);
     this.cafeDoors = [];
-    const doorFrameDark = new THREE.MeshStandardMaterial({
-      color: 0x1b1918, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.3, 0.3),
-      roughnessMap: brushedRough, roughness: 0.48, metalness: 0.62, envMapIntensity: 0.85,
-    });
+
+    // 측면 비상구 문용 공용 원목 PBR 텍스처
     const doorWoodAlb = loadPbrTex(C_TEX + "dark_wood_albedo.webp", { repeat: [1, 1], color: true,  aniso: this.maxAniso });
     const doorWoodNrm = loadPbrTex(C_TEX + "dark_wood_normal.webp", { repeat: [1, 1], color: false, aniso: this.maxAniso });
     const doorWoodRgh = loadPbrTex(C_TEX + "dark_wood_rough.webp",  { repeat: [1, 1], color: false, aniso: this.maxAniso });
     const doorWoodAo  = loadPbrTex(C_TEX + "dark_wood_ao.webp",     { repeat: [1, 1], color: false, aniso: this.maxAniso });
-    const doorWalnutMat = new THREE.MeshStandardMaterial({
-      color: 0xdccbb8,
-      map: doorWoodAlb, normalMap: doorWoodNrm, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: doorWoodRgh, aoMap: doorWoodAo, aoMapIntensity: 0.6,
-      roughness: 0.44, metalness: 0.06, envMapIntensity: 0.75,
-    });
-    const doorMoldMat = new THREE.MeshStandardMaterial({
-      color: 0x9c8876,
-      map: doorWoodAlb, normalMap: doorWoodNrm, normalScale: new THREE.Vector2(0.78, 0.78),
-      roughnessMap: doorWoodRgh, aoMap: doorWoodAo, aoMapIntensity: 0.65,
-      roughness: 0.52, metalness: 0.06, envMapIntensity: 0.60,
-    });
     const doorBrassMat = new THREE.MeshStandardMaterial({
       color: 0xc8a060,
       map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: brushedRough, aoMap: brushedAo, aoMapIntensity: 0.4,
       roughness: 0.26, metalness: 0.90, envMapIntensity: 1.35,
     });
-    const sillMat = new THREE.MeshStandardMaterial({
-      color: 0x26211e, map: brushedMap, normalMap: brushedNorm, normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: brushedRough, roughness: 0.40, metalness: 0.55, envMapIntensity: 0.85,
-    });
-
-    // 문턱: 상영관 끝(z=28.80)과 라운지 바닥(z=29.30) 사이(z=28.80..29.30)를 깔끔하게 잇는 단차 없는 브론즈 스톤 문턱
-    slab(floorW, 0.35, 0.50, 0, LOUNGE_FLOOR_Y - 0.175, ROOM.zMax + 0.25, this.matCarpet, this.rearDoorWallGroup);
-    for (const dx of DOOR_XS) {
-      slab(DOOR_HALF_W * 2 - 0.16, 0.016, 0.48, dx, LOUNGE_FLOOR_Y + 0.008, ROOM.zMax + 0.25, sillMat, this.rearDoorWallGroup);
-    }
-
-    const makeDoorLeaf = (side) => {
-      // side = -1 (왼쪽 경첩 → +x), +1 (오른쪽 경첩 → -x)
-      const leafW = DOOR_HALF_W - 0.09;
-      const leafH = DOOR_H - 0.08;
-      const pivot = new THREE.Group();
-      const dir = -side;
-      const cx = dir * (leafW / 2);
-
-      // 단일 100% 불투명 중후한 원목 방음 문짝 본체 (두께 0.09m, 면 겹침 없음)
-      const core = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.09), doorWalnutMat);
-      core.position.set(cx, leafH / 2 + 0.02, 0);
-      pivot.add(core);
-
-      // 양면 입체 클래식 몰딩 패널 (본체 표면 ±0.045 바깥쪽으로 0.014m 돌출 → Z-fighting 제로)
-      const insetW = leafW - 0.34;
-      for (const fz of [-0.052, 0.052]) {
-        const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(insetW, 1.15, 0.014), doorMoldMat);
-        lowerPanel.position.set(cx, 0.78, fz);
-        const upperPanel = new THREE.Mesh(new THREE.BoxGeometry(insetW, 1.72, 0.014), doorMoldMat);
-        upperPanel.position.set(cx, 2.48, fz);
-        pivot.add(lowerPanel, upperPanel);
-      }
-
-      // 하단 황동 킥플레이트 (본체보다 0.008m 바깥)
-      for (const fz of [-0.049, 0.049]) {
-        const kickPlate = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.06, 0.24, 0.008), doorBrassMat);
-        kickPlate.position.set(cx, 0.16, fz);
-        pivot.add(kickPlate);
-      }
-
-      // 양면 세로 황동 풀 핸들 바
-      const hx = dir * (leafW - 0.22);
-      for (const hz of [-0.115, 0.115]) {
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.88, 10), doorBrassMat);
-        bar.position.set(hx, 1.28, hz);
-        pivot.add(bar);
-        for (const hy of [0.96, 1.60]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.07), doorBrassMat);
-          post.position.set(hx, hy, hz > 0 ? 0.08 : -0.08);
-          pivot.add(post);
-        }
-      }
-      return pivot;
-    };
-
-    for (const dx of DOOR_XS) {
-      slab(0.18, DOOR_H, 0.66, dx - DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, doorFrameDark, this.rearDoorWallGroup);
-      slab(0.18, DOOR_H, 0.66, dx + DOOR_HALF_W, LOUNGE_FLOOR_Y + DOOR_H / 2, ROOM.zMax + 0.25, doorFrameDark, this.rearDoorWallGroup);
-      slab(DOOR_HALF_W * 2 + 0.36, 0.18, 0.66, dx, doorTopY + 0.05, ROOM.zMax + 0.25, doorFrameDark, this.rearDoorWallGroup);
-
-      const leftLeaf = makeDoorLeaf(-1);
-      leftLeaf.position.set(dx - DOOR_HALF_W + 0.08, LOUNGE_FLOOR_Y, ROOM.zMax + 0.25);
-      const rightLeaf = makeDoorLeaf(1);
-      rightLeaf.position.set(dx + DOOR_HALF_W - 0.08, LOUNGE_FLOOR_Y, ROOM.zMax + 0.25);
-      this.rearDoorWallGroup.add(leftLeaf, rightLeaf);
-      this.cafeDoors.push({ x: dx, z: ROOM.zMax + 0.25, left: leftLeaf, right: rightLeaf, open: 0 });
-
-      // 상영관 쪽 간판: "LOUNGE"
-      const signOut = makeSignPlane("LOUNGE", "", { w: 2.8, h: 0.68, bg: "#12100f", fg: "#e8d5b5", accent: "#a88248" });
-      signOut.position.set(dx, doorTopY + 0.66, ROOM.zMax - 0.04);
-      signOut.rotation.y = Math.PI;
-      if (signOut.userData.faceMat) this.dimSignMats.push({ m: signOut.userData.faceMat, baseEmissive: 0.28 });
-      this.rearDoorWallGroup.add(signOut);
-
-      // 라운지 쪽 간판: "THEATER"
-      const signIn = makeSignPlane("THEATER", "", { w: 2.8, h: 0.68, bg: "#12100f", fg: "#e8d5b5", accent: "#a88248" });
-      signIn.position.set(dx, doorTopY + 0.66, ROOM.zMax + 0.56);
-      this.rearDoorWallGroup.add(signIn);
-    }
 
     // 옆벽: 모던 수평 어쿠스틱 릴리프 바 (벽등 +5.49 · 측면 스피커 +6.42 상단 위로 1m 이상 안전 이격)
     this._stripSpecs = [
@@ -3465,10 +3356,18 @@ export class Theater {
     scene.add(redCeil);
     slab(lw + 1.0, 0.35, ld + 1.2, 0, ceilY + 0.18, midZ, matteObsidianMat);
 
-    // 3면 벽: 좌(옵시디언 와인바), 뒤(스모크드 다크 벽돌 + 월넛 웨인스코팅 + 브라스 몰딩), 우(다크 헤리티지 벽돌)
+    // 4면 완전 독립 밀폐 벽체 (텔레포트 전용 독립 재즈·와인 라운지 — 전방 벽체까지 100% 자체 마감!)
     slab(0.5, LOUNGE.h, ld + 0.8, LOUNGE.xMin - 0.25, fy + LOUNGE.h / 2, midZ, matteObsidianMat);
     slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, zEnd + 0.25, backWallBrickMat);
     slab(0.5, LOUNGE.h, ld + 0.8, LOUNGE.xMax + 0.25, fy + LOUNGE.h / 2, midZ, wineBarBrickMat);
+    slab(lw + 1.0, LOUNGE.h, 0.5, 0, fy + LOUNGE.h / 2, zStart - 0.25, backWallBrickMat);
+    slab(lw, 1.48, 0.12, 0, fy + 0.74, zStart + 0.06, walnutDarkMat);
+    slab(lw, 0.055, 0.16, 0, fy + 1.50, zStart + 0.08, brassMat);
+    slab(lw, 0.42, 0.56, 0, ceilY - 0.21, zStart + 0.28, darkSoffitMat);
+    slab(lw, 0.045, 0.05, 0, ceilY - 0.44, zStart + 0.55, brassMat);
+    const loungeFrontSign = makeSignPlane("FILM ARCHIVE", "JAZZ & WINE LOUNGE", { w: 4.8, h: 1.08, bg: "#120d0c", fg: "#f0dec0", accent: "#c49a58" });
+    loungeFrontSign.position.set(0, fy + 3.55, zStart + 0.08);
+    scene.add(loungeFrontSign);
 
     // 뒤쪽 벽 전체 다크 월넛 웨인스코팅 + 상단 브라스 체어레일 + 수직 필라스터 (하얀 벽 완전 소멸!)
     slab(lw, 1.48, 0.12, 0, fy + 0.74, zEnd - 0.06, walnutDarkMat);
@@ -4093,7 +3992,8 @@ export class Theater {
     const isKdept89   = !!(this.pal && this.pal.kdept89);
     const isKmart90   = !!(this.pal && this.pal.kmart90);
     const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts || isStarkLab || isJackRabbit;
-    const darkHide = !!this._darkCulled;
+    const inStandaloneLounge = !!(this._inLounge && !isAllianz);
+    const darkHide = !!this._darkCulled || inStandaloneLounge;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
     const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts || isStarkLab || isJackRabbit;
@@ -4141,7 +4041,8 @@ export class Theater {
     this.cssObj.rotation.set(tilt, 0, 0);
     this.cssObj.scale.setScalar(w / cssW);
     const inAlOutdoor = isAllianz && this.zone === "lounge";
-    const showStandbyScreen = !inAlOutdoor;
+    const showStandbyScreen = !inAlOutdoor && !inStandaloneLounge;
+    if (this.loungeGroup) this.loungeGroup.visible = inStandaloneLounge;
     this.hole.visible = showStandbyScreen;
     this.cssObj.visible = showStandbyScreen;
     if (this.o && this.o.screenEl) this.o.screenEl.style.display = showStandbyScreen ? "" : "none";
@@ -5125,11 +5026,7 @@ export class Theater {
       g.add(strut, flange, wing, wingTrim);
     }
 
-    const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.8, 0.32, 1.4), whiteArchStoneMat);
-    rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.28, ROOM.zMax + 0.25);
-    const rearGlassLip = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.4, 0.06, 2.0), aeroGlassRailMat);
-    rearGlassLip.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.48, ROOM.zMax - 0.55);
-    g.add(rearCap, rearGlassLip);
+    // (라운지 텔레포트 독립화: 후면 라운지 벽 상단 캡 제거 -> 360° 순수 아트리움 개방)
 
     // 8. 전면 좌·우 저층 리무리스 아쿠아리움 수조 2기
     const reefTex = loadPbrTex(W + "dc_aquarium_real.webp", { repeat: [1, 1], color: true, aniso });
@@ -5859,9 +5756,7 @@ export class Theater {
       pylon.position.set(sx * 16.0, 9.6, ROOM.zMin + 0.55);
       g.add(pylon);
     }
-    const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.6, 0.26, 0.72), plasterMat);
-    rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.18, ROOM.zMax + 0.25);
-    g.add(rearCap);
+    // (라운지 텔레포트 독립화: 초원 한가운데 떠 있던 rearCap 제거)
 
     // 8. 고립감을 더하는 단 하나의 외로운 벤치 & 먼 들판의 외등 1기 (과밀 금지 · 미니멀 여백 유지!)
     const stainlessMat = new THREE.MeshStandardMaterial({
@@ -6616,9 +6511,7 @@ export class Theater {
       pylon.position.set(sx * 16.0, LOUNGE_FLOOR_Y + 7.8, ROOM.zMin + 0.50);
       g.add(pylon);
     }
-    const rearCap = new THREE.Mesh(new THREE.BoxGeometry(wallW + 1.2, 0.34, 1.05), stoneTrimMat);
-    rearCap.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.22, ROOM.zMax + 0.25);
-    g.add(rearCap);
+    // (라운지 텔레포트 독립화: 중정 후면 라운지 벽 캡 제거)
 
     // 7. 키 큰 봄 느티나무 가로수 8그루 (담장 안쪽 보도블록 보호판 식재 4그루 + 전방 거리 가로수 4그루 — 브로콜리 덤불 0%!)
     const treeTex = loadPbrTex(W + "a16_spring_tree.webp", { repeat: [1, 1], color: true, aniso });
@@ -10199,17 +10092,10 @@ export class Theater {
         g.add(louver);
       }
     }
-    // 남측 뒷벽 상단 + 라운지 문 주변 스타크 브러시드 티타늄 에어록 프레임 (원목 이질감 최소화!)
-    const southBridge = new THREE.Mesh(new THREE.BoxGeometry(LAB_HW * 2, CEIL_H - DOOR_H, 0.8), wallMat);
-    southBridge.position.set(0, yF + DOOR_H + (CEIL_H - DOOR_H) / 2, LAB_Z1 + 0.35);
-    g.add(southBridge);
-    for (const dx of DOOR_XS) {
-      const hdr = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.55, 0.32), darkSteelMat);
-      hdr.position.set(dx, yF + DOOR_H + 0.30, LAB_Z1 - 0.16);
-      const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 0.06), cyanLedMat);
-      ledStrip.position.set(dx, yF + DOOR_H + 0.08, LAB_Z1 - 0.34);
-      g.add(hdr, ledStrip);
-    }
+    // 남측 뒷벽 전체 스타크 티타늄 패널 마감 (라운지 출입구 완전 제거)
+    const southWallFull = new THREE.Mesh(new THREE.BoxGeometry(LAB_HW * 2, CEIL_H, 0.8), wallMat);
+    southWallFull.position.set(0, yF + CEIL_H / 2, LAB_Z1 + 0.35);
+    g.add(southWallFull);
 
     // ── 4. ★ 중앙 히어로 #1: CNC 다층 티타늄 갠트리 + 정밀 아크 플라즈마 격납 코어 + 3기 슬롯 트러스 유압 로봇 암! ★ ──
     const gantryZ = -10.8;
@@ -11481,33 +11367,7 @@ export class Theater {
     g.add(buildRealTheaterExitDoor(-17.5, ROOM.zMin + 0.04, true));
     g.add(buildRealTheaterExitDoor( 17.5, ROOM.zMin + 0.04, false));
 
-    // 3. ★ 실사 3D 후방 주 출입구 (라운지 통로 x=±8.5 원목 포털 + 황동봉 + 진홍 벨벳 차광 커튼 + 安全門 + 福和大戲院!)
-    for (const dx of DOOR_XS) {
-      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, DOOR_H + 0.22, 0.66), oldWoodMat);
-      pL.position.set(dx - DOOR_HALF_W - 0.10, LOUNGE_FLOOR_Y + (DOOR_H + 0.22) / 2, ROOM.zMax + 0.05);
-      const pR = new THREE.Mesh(new THREE.BoxGeometry(0.24, DOOR_H + 0.22, 0.66), oldWoodMat);
-      pR.position.set(dx + DOOR_HALF_W + 0.10, LOUNGE_FLOOR_Y + (DOOR_H + 0.22) / 2, ROOM.zMax + 0.05);
-      const pT = new THREE.Mesh(new THREE.BoxGeometry(DOOR_HALF_W * 2 + 0.48, 0.26, 0.72), oldWoodMat);
-      pT.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H + 0.13, ROOM.zMax + 0.05);
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, DOOR_HALF_W * 2 + 0.7, 8), agedBrassMat);
-      rod.rotation.z = Math.PI / 2;
-      rod.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H - 0.06, ROOM.zMax - 0.26);
-      g.add(pL, pR, pT, rod);
-
-      for (const cs of [-1, 1]) {
-        for (let fi = 0; fi < 3; fi++) {
-          const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, DOOR_H - 0.08, 8), redVelvetMat);
-          drape.position.set(dx + cs * (DOOR_HALF_W - 0.10 - fi * 0.14), LOUNGE_FLOOR_Y + (DOOR_H - 0.08) / 2, ROOM.zMax - 0.28 + (fi % 2) * 0.05);
-          g.add(drape);
-        }
-      }
-      const rExB = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.44, 0.18), darkMetalMat);
-      rExB.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H + 0.56, ROOM.zMax - 0.22);
-      const rExF = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.36), exitMat);
-      rExF.rotation.y = Math.PI;
-      rExF.position.set(dx, LOUNGE_FLOOR_Y + DOOR_H + 0.56, ROOM.zMax - 0.32);
-      g.add(rExB, rExF);
-    }
+    // 3. ★ 복화대희원 후방 네온 간판 (라운지 출입문은 텔레포트 독립화로 제거)
 
     const fuhoTex = loadPbrTex(W + "di_fuho_sign.webp", { repeat: [1, 1], color: true, aniso });
     const fuhoMat = new THREE.MeshStandardMaterial({
@@ -12006,11 +11866,7 @@ export class Theater {
       endPier.position.set(sx * 16.4, yF + (eaveY - yF + 1.0) / 2, ROOM.zMin - 0.1);
       g.add(cab, endPier);
     }
-    const rearTrim = new THREE.Mesh(new THREE.BoxGeometry(wallW + 1.2, 0.55, 0.9), balconyMat);
-    rearTrim.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.28, ROOM.zMax + 0.15);
-    const rearNeon = new THREE.Mesh(new THREE.BoxGeometry(wallW - 1.0, 0.07, 0.09), roseNeonMat);
-    rearNeon.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 0.02, ROOM.zMax - 0.25);
-    g.add(rearTrim, rearNeon);
+    // (라운지 텔레포트 독립화: 후면 라운지 문 상단 트림 제거)
 
     // 9. 무디한 1988 코닥 아트리움 조명 (과노출 제거 → 깊은 그림자와 따뜻한 분수/네온 하이라이트!)
     const msSky1 = new THREE.PointLight(0xc8a4d4, 34, 52, 1.42);
@@ -12147,27 +12003,11 @@ export class Theater {
     frontCurt.position.set(0, yF + curtH / 2 - 0.1, ROOM.zMin + 0.85);
     g.add(frontCurt);
 
-    // 후방(출입구 x=±8.5 양옆과 중앙을 감싸는 진홍 커튼 3분할 — 출입구 통행 방해 0%!)
-    const rearSegs = [
-      [ROOM.xMin, -8.5 - DOOR_HALF_W],
-      [-8.5 + DOOR_HALF_W, 8.5 - DOOR_HALF_W],
-      [8.5 + DOOR_HALF_W, ROOM.xMax],
-    ];
-    rearSegs.forEach(([x0, x1]) => {
-      const rw = x1 - x0;
-      const rc = makePleatedCurtain(rw + 0.2, curtH, 1.10, 0.24);
-      rc.rotation.y = Math.PI;
-      rc.position.set((x0 + x1) / 2, yF + curtH / 2 - 0.1, ROOM.zMax - 0.35);
-      g.add(rc);
-    });
-    // 출입구 상단 커튼 밸런스
-    for (const dx of DOOR_XS) {
-      const topH = ceilY - (yF + DOOR_H) + 0.2;
-      const val = makePleatedCurtain(DOOR_HALF_W * 2 + 0.3, topH, 1.15, 0.22);
-      val.rotation.y = Math.PI;
-      val.position.set(dx, yF + DOOR_H + topH / 2, ROOM.zMax - 0.35);
-      g.add(val);
-    }
+    // 후방 전체 빈틈없는 단일 진홍 벨벳 커튼 벽 (라운지 출입구 구멍 0% · 사방 완전 밀폐 레드룸!)
+    const rearCurtFull = makePleatedCurtain(wallW + 0.4, curtH, 1.10, 0.25);
+    rearCurtFull.rotation.y = Math.PI;
+    rearCurtFull.position.set(0, yF + curtH / 2 - 0.1, ROOM.zMax - 0.35);
+    g.add(rearCurtFull);
     // 천장 칠흑의 무(Void) 덮개
     const voidCeil = new THREE.Mesh(new THREE.PlaneGeometry(wallW + 2, roomD + 2), voidCeilMat);
     voidCeil.rotation.x = Math.PI / 2;
@@ -14410,7 +14250,7 @@ export class Theater {
   _syncVipSeatVisibility() {
     const isCh = !!(this.pal && this.pal.chanel);
     const isCustom = !!(ACTIVE_LAYOUT && ACTIVE_LAYOUT.customSeats);
-    const hide = !!this._darkCulled;
+    const hide = !!this._darkCulled || !!(this._inLounge && !(this.pal && this.pal.allianz));
     const showStd = !hide && !isCh && !isCustom;
     const showVip = !hide && isCh;
     if (this.seatCushion) this.seatCushion.visible = showStd;
@@ -14588,14 +14428,15 @@ export class Theater {
     const pal = this.pal;
     applySeatLayout(key);
     if (pal.allianz && this.me) {
+      this._inLounge = false;
       this.me.seat = -1; this.mySeat = -1;
       this.me.x = 0; this.me.z = 38.6; this.me.yaw = 0; this.me.pitch = -0.15;
       this.baseCamY = allianzFloorY(this.me.x, this.me.z) + EYE_STAND;
       this.cam.set(this.me.x, this.baseCamY, this.me.z);
       this._syncZone();
-    } else if (!pal.dreamcore && this.me) {
+    } else if (!this._inLounge && !pal.dreamcore && this.me) {
       this.me.x = clamp(this.me.x, BOUNDS.x0, BOUNDS.x1);
-      this.me.z = clamp(this.me.z, BOUNDS.z0, BOUNDS.z1);
+      this.me.z = clamp(this.me.z, BOUNDS.z0, ROOM.zMax - 0.8);
     }
     this._ensureThemeArch(pal);
 
@@ -15175,10 +15016,10 @@ export class Theater {
     if (a) a.setSpeaking(on);
   }
 
-  /* ── 나 자신 & 구역 이동 (상영관 ↔ 카페 라운지) ── */
+  /* ── 나 자신 & 구역 이동 (상영관 ↔ 텔레포트 전용 독립 라운지 · 전 맵 분리!) ── */
   _syncZone() {
     const isAl = !!(this.pal && this.pal.allianz);
-    const next = isAl ? (this.me.z >= 100.0 ? "lounge" : "theater") : (this.me.z > ROOM.zMax ? "lounge" : "theater");
+    const next = isAl ? (this.me.z >= 100.0 ? "lounge" : "theater") : (this._inLounge ? "lounge" : "theater");
     if (isAl && this.allianzIntGroup && this.allianzExtGroup) {
       const isOut = (next === "lounge");
       this.allianzIntGroup.visible = !isOut;
@@ -15194,14 +15035,18 @@ export class Theater {
     if (next !== this.zone) {
       this.zone = next;
       this._forceDimSync = true;
+      this._fitVideoState = "";
+      if (!isAl) this._applyScreenLayout();
       this.emit("zone", next);
+    } else if (!isAl && this.loungeGroup) {
+      this.loungeGroup.visible = !!this._inLounge;
     }
   }
 
   setMe(x, z, yaw = 0) {
     const isAl = !!(this.pal && this.pal.allianz);
     if (isAl) {
-      // 기본 스폰(z=26.6 부근)으로 들어올 때는 보미토리 콘크리트 터널 입구(사진 03 뷰)로 자연스럽게 유도!
+      this._inLounge = false;
       const isDefaultSpawn = Math.abs(x) < 0.2 && Math.abs(z - 26.6) < 0.8 && Math.abs(yaw) < 0.2;
       this.me.x = isDefaultSpawn ? 0 : clamp(x, -145, 145);
       this.me.z = isDefaultSpawn ? 38.6 : clamp(z, -98, 378);
@@ -15213,12 +15058,27 @@ export class Theater {
       this._syncZone();
       return;
     }
-    this.me.x = clamp(x, BOUNDS.x0, BOUNDS.x1);
-    this.me.z = clamp(z, BOUNDS.z0, BOUNDS.z1);
+    const isDc = !!(this.pal && this.pal.dreamcore);
+    if (!isDc && z > ROOM.zMax + 0.4) {
+      this._inLounge = true;
+      this._ensureCafeLounge();
+      this.me.x = clamp(x, LOUNGE.xMin + 0.9, LOUNGE.xMax - 0.9);
+      this.me.z = clamp(z, ROOM.zMax + 1.2, LOUNGE.zMax - 0.9);
+      this.me.yaw = yaw;
+      this.me.pitch = -0.04;
+      this.me.jy = 0; this.me.vy = 0;
+      this.baseCamY = LOUNGE_FLOOR_Y + EYE_STAND;
+      this.cam.set(this.me.x, this.baseCamY, this.me.z);
+      this._syncZone();
+      return;
+    }
+    this._inLounge = false;
+    this.me.x = isDc ? clamp(x, -116, 116) : clamp(x, BOUNDS.x0, BOUNDS.x1);
+    this.me.z = isDc ? clamp(z, -116, 116) : clamp(z, BOUNDS.z0, ROOM.zMax - 0.8);
     this.me.yaw = yaw;
-    this.me.pitch = this.me.z > ROOM.zMax ? -0.04 : (this.me.z > 14 ? -0.06 : 0.02);
+    this.me.pitch = this.me.z > 14 ? -0.06 : 0.02;
     this.me.jy = 0; this.me.vy = 0;
-    this.baseCamY = groundY(this.me.z) + EYE_STAND;
+    this.baseCamY = (isDc ? dreamcoreTerrainY(this.me.x, this.me.z) : groundY(this.me.z, this.me.x)) + EYE_STAND;
     this.cam.set(this.me.x, this.baseCamY, this.me.z);
     this._syncZone();
   }
@@ -15226,15 +15086,26 @@ export class Theater {
   goToLounge() {
     if (this.pal && this.pal.allianz) {
       this.focusAnim = null;
-      // 외부 광장 정면 3/4 시그니처 뷰 (붉은 발광 ETFE 외피 + 선명한 화이트 Allianz Arena 마크 + 입구 게이트!)
       this.setMe(10.0, 114.0, Math.PI + 0.06);
       this.me.pitch = 0.11;
       this.lastSent.at = 0;
       return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
     }
+    if (!this._inLounge) {
+      this._preLoungePos = { x: this.me.x, z: this.me.z, yaw: this.me.yaw };
+    }
+    this._inLounge = true;
     this._ensureCafeLounge();
     this.focusAnim = null;
-    this.setMe(0, 32.0, Math.PI);
+    this.me.x = 0;
+    this.me.z = 32.8;
+    this.me.yaw = Math.PI;
+    this.me.pitch = -0.04;
+    this.me.jy = 0; this.me.vy = 0;
+    this.baseCamY = LOUNGE_FLOOR_Y + EYE_STAND;
+    this.cam.set(this.me.x, this.baseCamY, this.me.z);
+    this._syncZone();
+    this._applyScreenLayout();
     this.lastSent.at = 0;
     return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
   }
@@ -15242,14 +15113,19 @@ export class Theater {
   goToTheater() {
     if (this.pal && this.pal.allianz) {
       this.focusAnim = null;
-      // 내부 남측 보미토리 콘크리트 터널 진입 뷰 (사진 03!)
       this.setMe(0, 38.6, 0);
       this.me.pitch = -0.15;
       this.lastSent.at = 0;
       return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
     }
+    this._inLounge = false;
     this.focusAnim = null;
-    this.setMe(0, 26.2, 0);
+    const prev = this._preLoungePos;
+    const rx = (prev && isFinite(prev.x)) ? prev.x : 0;
+    const rz = (prev && isFinite(prev.z) && prev.z < ROOM.zMax - 0.8) ? prev.z : 26.2;
+    const ry = (prev && isFinite(prev.yaw)) ? prev.yaw : 0;
+    this.setMe(rx, rz, ry);
+    this._applyScreenLayout();
     this.lastSent.at = 0;
     return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
   }
@@ -15269,6 +15145,7 @@ export class Theater {
     this.me.seat = seat; this.mySeat = seat;
     this.me.x = s.x; this.me.z = s.z + (s.zone === "lounge" ? 0 : 0.02);
     if (s.zone === "lounge") {
+      this._inLounge = true;
       this._ensureCafeLounge();
       this.me.yaw = s.yaw;
       this.me.pitch = -0.05;
@@ -15366,7 +15243,7 @@ export class Theater {
     const ds = this._dynScr;
     const lp = this.lightProf || LIGHTING_PROFILES.classic;
     if (!ds) return;
-    if (this.dim >= 0.996) {
+    if (this.dim >= 0.996 || (this._inLounge && !(this.pal && this.pal.allianz))) {
       if (this.glow.intensity !== 0) {
         this.glow.intensity = 0;
         if (this.glowL) this.glowL.intensity = 0;
@@ -15581,10 +15458,10 @@ export class Theater {
     this.sconceLights.forEach((l) => { l.intensity = (isSphere ? 0 : lp.sconceOn) * darkOn; });
     if (this.houseLights) {
       const hBase = (lp.houseOn != null) ? lp.houseOn : 82;
-      this.houseLights.forEach((l) => { l.intensity = hBase * darkOn; });
+      this.houseLights.forEach((l) => { l.intensity = inLounge ? 0 : (hBase * darkOn); });
     }
     if (this.chanelLights) {
-      this.chanelLights.forEach((cl) => { cl.l.intensity = cl.base * darkOn; });
+      this.chanelLights.forEach((cl) => { cl.l.intensity = inLounge ? 0 : (cl.base * darkOn); });
     }
     if (this.wonderLights) {
       this.wonderLights.forEach((wl) => {
@@ -15602,7 +15479,7 @@ export class Theater {
       });
     }
     if (this.loungeLights) {
-      this.loungeLights.forEach((ll) => { ll.l.intensity = inLounge ? ll.base : ll.base * darkOn; });
+      this.loungeLights.forEach((ll) => { ll.l.intensity = (inLounge && !isAllianz) ? ll.base : 0; });
     }
     const fxMode = (this.gfx && this.gfx.fx) || "high";
     const fxMult = fxMode === "off" ? 0 : (fxMode === "low" ? 0.48 : 1.0);
@@ -15714,7 +15591,7 @@ export class Theater {
     }
     if (this.curtMesh) this.curtMesh.visible = !hide && !isImax && !isChanel && !isSphere && !isWonder;
     if (this.valanceMesh) this.valanceMesh.visible = !hide && !isImax && !isChanel && !isSphere && !isWonder;
-    if (this.loungeGroup) this.loungeGroup.visible = !hide && !isAllianz && (this.me.z > 20.5);
+    if (this.loungeGroup) this.loungeGroup.visible = !!(this._inLounge && !isAllianz);
   }
 
   /* ── 입력 ── */
@@ -16100,11 +15977,8 @@ export class Theater {
       this.update(dt);
       this._fitVideoScreen();
       const isAllianzNow = !!(this.pal && this.pal.allianz);
-      if (!isAllianzNow && !this._loungeBuilt && this.me.z > 27.6) {
-        this._ensureCafeLounge();
-      }
-      if (this.loungeGroup && !this._darkCulled) {
-        const showLounge = !isAllianzNow && (this.me.z > 25.2);
+      if (this.loungeGroup) {
+        const showLounge = !isAllianzNow && !!this._inLounge;
         if (this.loungeGroup.visible !== showLounge) this.loungeGroup.visible = showLounge;
         if (this.loungeLights) {
           const lMult = showLounge ? 1.0 : 0.0;
@@ -16197,23 +16071,22 @@ export class Theater {
               }
             }
           }
+        } else if (this._inLounge) {
+          // 텔레포트 전용 독립 라운지 내부 보행 범위
+          nx = clamp(nx, LOUNGE.xMin + 0.85, LOUNGE.xMax - 0.85);
+          nz = clamp(nz, ROOM.zMax + 1.05, LOUNGE.zMax - 0.85);
         } else if (isDcFree) {
+          // 드림코어 무한 초원 360° 자유 보행 (라운지 충돌·구역 전환 0%!)
           nx = clamp(nx, -116, 116);
           nz = clamp(nz, -116, 116);
         } else {
+          // 상영관 내부 전용 보행 범위 (뒷벽 z = ROOM.zMax - 0.75 에서 깔끔히 차단, 라운지는 텔레포트 전용)
           nx = clamp(nx, BOUNDS.x0, BOUNDS.x1);
-          nz = clamp(nz, BOUNDS.z0, BOUNDS.z1);
+          nz = clamp(nz, BOUNDS.z0, ROOM.zMax - 0.75);
         }
 
-        // 뒷벽(z = 28.8) 출입구(x = ±8.5)만 통과 가능 (드림코어·알리안츠 제외)
-        const wallZ = ROOM.zMax + 0.25;
-        const inDoor = DOOR_XS.some((dx) => Math.abs(nx - dx) < DOOR_HALF_W - 0.28);
-        if (!isAllianzFree && (!isDcFree || Math.abs(nx) <= ROOM.xMax + 0.4) && !inDoor && Math.abs(nz - wallZ) < 0.65) {
-          nz = me.z <= wallZ ? wallZ - 0.65 : wallZ + 0.65;
-        }
-
-        const inTheaterBox = !isAllianzFree && (Math.abs(nx) <= ROOM.xMax + 0.4 && nz >= ROOM.zMin - 0.5 && nz < ROOM.zMax);
-        const inLoungeBox  = !isAllianzFree && (Math.abs(nx) <= ROOM.xMax + 0.4 && nz >= ROOM.zMax && nz <= ROOM.zMax + 26.5);
+        const inTheaterBox = !isAllianzFree && !this._inLounge && (Math.abs(nx) <= ROOM.xMax + 0.4 && nz >= ROOM.zMin - 0.5 && nz < ROOM.zMax);
+        const inLoungeBox  = !isAllianzFree && !!this._inLounge;
         if (inTheaterBox) {
           // 상영관 좌석 충돌 (현재 상영관의 동적 좌석 피치 기준 인근 3줄 검사)
           const sp = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
@@ -16367,11 +16240,11 @@ export class Theater {
     }
 
     const isAlNow = !!(this.pal && this.pal.allianz);
-    const isDcOut = !!(this.pal && this.pal.dreamcore) && (Math.abs(me.x) > ROOM.xMax + 0.5 || me.z < ROOM.zMin - 0.5 || me.z > ROOM.zMax + 26.5);
-    const isJrNow = !!(this.pal && this.pal.jackrabbit);
+    const isDcNow = !!(this.pal && this.pal.dreamcore) && !this._inLounge;
+    const isJrNow = !!(this.pal && this.pal.jackrabbit) && !this._inLounge;
     const onJrStage = isJrNow && !seated && (Math.hypot(me.x, me.z + 3.8) < 5.75);
     const seatBaseY = seated ? (isAlNow ? allianzFloorY(SEATS[me.seat].x, SEATS[me.seat].z) : SEATS[me.seat].y) : 0;
-    const eye = seated ? seatBaseY + EYE_SEAT : (isAlNow ? allianzFloorY(me.x, me.z) : (isDcOut ? dreamcoreTerrainY(me.x, me.z) : groundY(me.z, me.x) + (onJrStage ? 0.34 : 0))) + EYE_STAND;
+    const eye = seated ? seatBaseY + EYE_SEAT : (this._inLounge && !isAlNow ? LOUNGE_FLOOR_Y : (isAlNow ? allianzFloorY(me.x, me.z) : (isDcNow ? dreamcoreTerrainY(me.x, me.z) : groundY(me.z, me.x) + (onJrStage ? 0.34 : 0)))) + EYE_STAND;
     this.baseCamY += (eye - this.baseCamY) * (1 - Math.exp(-10 * dt));
     this.cam.y = this.baseCamY + me.jy;
     this.disp.multiplyScalar(Math.exp(-7 * dt));

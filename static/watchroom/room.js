@@ -1,11 +1,11 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=287";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=292";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=287";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=292";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=287";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=292";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
@@ -2718,7 +2718,7 @@ function paintVoiceUi() {
   const isAllianzRoom = !!((theater && theater.themeKey === "allianz") || S.theme === "allianz");
   if (bz) {
     bz.textContent = isAllianzRoom ? (inLounge ? "경기장 입장" : "외부 광장") : (inLounge ? "상영관으로" : "라운지");
-    bz.title = isAllianzRoom ? "외부 광장 ↔ 경기장 내부 이동" : "라운지 나가기 / 상영관 들어가기";
+    bz.title = isAllianzRoom ? "외부 광장 ↔ 경기장 내부 이동" : "독립 라운지로 텔레포트 / 상영관으로 복귀";
     bz.classList.toggle("in-lounge", inLounge);
   }
   const bt = $("btnAlTime"), bf = $("btnAlFacade");
