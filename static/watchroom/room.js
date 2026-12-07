@@ -2709,8 +2709,26 @@ function paintVoiceUi() {
   const isAllianzRoom = !!((theater && theater.themeKey === "allianz") || S.theme === "allianz");
   if (bz) {
     bz.textContent = isAllianzRoom ? (inLounge ? "경기장 입장" : "외부 광장") : (inLounge ? "상영관으로" : "라운지");
-    bz.title = isAllianzRoom ? "외부 야경 광장 ↔ 경기장 내부 이동" : "라운지 나가기 / 상영관 들어가기";
+    bz.title = isAllianzRoom ? "외부 광장 ↔ 경기장 내부 이동" : "라운지 나가기 / 상영관 들어가기";
     bz.classList.toggle("in-lounge", inLounge);
+  }
+  const bt = $("btnAlTime"), bf = $("btnAlFacade");
+  if (bt) {
+    bt.hidden = !isAllianzRoom;
+    if (isAllianzRoom) {
+      const isDay = !!(theater && theater.allianzTime === "day");
+      bt.textContent = isDay ? "낮 · 주간" : "밤 · 야간";
+      bt.classList.toggle("on", isDay);
+    }
+  }
+  if (bf) {
+    const isDay = !!(theater && theater.allianzTime === "day");
+    bf.hidden = !(isAllianzRoom && inLounge && !isDay);
+    if (!bf.hidden) {
+      const isSil = !!(theater && theater.allianzFacade === "silver");
+      bf.textContent = isSil ? "실버 외벽" : "레드 외벽";
+      bf.classList.toggle("on", isSil);
+    }
   }
   if (bv) {
     bv.classList.toggle("on", st.micOn);
@@ -2769,6 +2787,24 @@ async function toggleVoiceMic() {
 }
 
 $("btnZone").onclick = toggleZone;
+if ($("btnAlTime")) {
+  $("btnAlTime").onclick = () => {
+    if (!theater || theater.themeKey !== "allianz") return;
+    const next = theater.allianzTime === "day" ? "night" : "day";
+    theater.setAllianzTime(next);
+    paintVoiceUi();
+    toast(next === "day" ? "알리안츠 아레나 — 주간(낮) 모드로 전환했어요" : "알리안츠 아레나 — 야간(밤) 모드로 전환했어요", 2200);
+  };
+}
+if ($("btnAlFacade")) {
+  $("btnAlFacade").onclick = () => {
+    if (!theater || theater.themeKey !== "allianz") return;
+    const next = theater.allianzFacade === "silver" ? "red" : "silver";
+    theater.setAllianzFacade(next);
+    paintVoiceUi();
+    toast(next === "silver" ? "외부 유리 외벽 — 실버 화이트 + 블루 로고" : "외부 유리 외벽 — 바이에른 레드 글래스", 2200);
+  };
+}
 $("btnVoice").onclick = toggleVoiceMic;
 $("vMicBtn").onclick = toggleVoiceMic;
 $("vVol").oninput = (e) => {

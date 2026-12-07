@@ -869,35 +869,42 @@ function buildCinemaEnvMap(renderer, pal) {
   // 실사 건축 환경맵 (프루티거 에어로 · 노스탤지어코어 · 드림코어 전용 광학 HDRI)
   // Y2K 소프트걸 · 코케트 핑크 드림룸 전용 파스텔 펄 HDRI (뽀얀 밀키 크림 천장 + 베이비핑크/파스텔 스카이 소프트 채광)
   if (pal && pal.allianz) {
-    envScene.background = new THREE.Color(0x566c86);
-    const skyPl = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 36),
-      new THREE.MeshBasicMaterial({ color: 0xf4f8ff, side: THREE.DoubleSide })
+    // 부드러운 그라데이션 건축 글래스 HDRI 돔 — 모든 ETFE 유리 쿠션에 매끈하고 고급스러운 유리 광택 반사 생성!
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const gr = ctx.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0.00, "#243b5c");
+    gr.addColorStop(0.28, "#6b92bf");
+    gr.addColorStop(0.44, "#dce9f8");
+    gr.addColorStop(0.50, "#f2f6fc");
+    gr.addColorStop(0.54, "#586474");
+    gr.addColorStop(0.75, "#262b32");
+    gr.addColorStop(1.00, "#14171c");
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, 256, 128);
+    // 은은한 소프트 스튜디오 하이라이트 밴드 2개 (곡면 유리 쿠션에 매끄러운 리퀴드 글래스 스펙큘러!)
+    const g1 = ctx.createRadialGradient(64, 34, 2, 64, 34, 42);
+    g1.addColorStop(0, "rgba(255,248,236,0.92)");
+    g1.addColorStop(0.5, "rgba(220,236,255,0.35)");
+    g1.addColorStop(1, "rgba(220,236,255,0)");
+    ctx.fillStyle = g1; ctx.fillRect(0, 0, 256, 128);
+    const g2 = ctx.createRadialGradient(196, 42, 2, 196, 42, 38);
+    g2.addColorStop(0, "rgba(186,218,255,0.68)");
+    g2.addColorStop(1, "rgba(186,218,255,0)");
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, 256, 128);
+    const envTex = new THREE.CanvasTexture(cv);
+    envTex.colorSpace = THREE.SRGBColorSpace;
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(24, 32, 16),
+      new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide })
     );
-    skyPl.material.color.multiplyScalar(1.65);
-    skyPl.position.set(0, 12.0, 0); skyPl.rotation.x = Math.PI / 2;
-    envScene.add(skyPl);
-    const sunPl = new THREE.Mesh(
-      new THREE.CircleGeometry(4.2, 18),
-      new THREE.MeshBasicMaterial({ color: 0xfff0d4, side: THREE.DoubleSide })
-    );
-    sunPl.material.color.multiplyScalar(2.4);
-    sunPl.position.set(8.5, 9.5, -7.5); sunPl.lookAt(0, 0, 0);
-    envScene.add(sunPl);
-    const turfPl = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 36),
-      new THREE.MeshBasicMaterial({ color: 0x4b7438, side: THREE.DoubleSide })
-    );
-    turfPl.position.set(0, -10.0, 0); turfPl.rotation.x = -Math.PI / 2;
-    envScene.add(turfPl);
-    const blueSide = new THREE.Mesh(
-      new THREE.PlaneGeometry(24, 8),
-      new THREE.MeshBasicMaterial({ color: 0x4f78d8, side: THREE.DoubleSide })
-    );
-    blueSide.material.color.multiplyScalar(1.3);
-    blueSide.position.set(0, 1.5, 11.0); blueSide.rotation.y = Math.PI;
-    envScene.add(blueSide);
-    const rt = pmrem.fromScene(envScene, 0.04);
+    envScene.add(dome);
+    const rt = pmrem.fromScene(envScene, 0.02);
+    envTex.dispose();
+    dome.geometry.dispose();
+    dome.material.dispose();
     pmrem.dispose();
     return rt;
   }
@@ -2391,6 +2398,9 @@ export class Theater {
     this.allianzIntGroup = null;
     this.allianzExtGroup = null;
     this.allianzExtEnvRT = null;
+    this._al = null;
+    this.allianzTime = (store0("wr_allianz_time") === "day") ? "day" : "night";
+    this.allianzFacade = (store0("wr_allianz_facade") === "silver") ? "silver" : "red";
     this.dragoninnGroup = null;
     this.mallsoftGroup = null;
     this.mallsoftJets = [];
@@ -3973,7 +3983,7 @@ export class Theater {
         else if (victim.prop === "mallsoftGroup") { this.mallsoftJets = []; this.mallsoftSprayTex = null; }
         else if (victim.prop === "poolcoreGroup") { this.poolcoreWaterTex = null; this.poolcorePourTex = null; this.poolcoreFlickerLight = null; }
         else if (victim.prop === "frutigerGroup") { this.frutigerBubbles = []; this.frutigerWaterTex = null; }
-        else if (victim.prop === "allianzGroup") { this.allianzIntGroup = null; this.allianzExtGroup = null; }
+        else if (victim.prop === "allianzGroup") { this.allianzIntGroup = null; this.allianzExtGroup = null; this._al = null; }
       }
     }
   }
@@ -7418,6 +7428,14 @@ export class Theater {
     const logoGlowMap    = loadTex("allianz_logo_glow.webp", 1, 1, true);
     logoGlowMap.wrapS = logoGlowMap.wrapT = THREE.ClampToEdgeWrapping;
 
+    const etfeSilverMap  = loadTex("etfe_silver_albedo.webp", 16, 3.0, true);
+    const logoBlueGlow   = loadTex("allianz_logo_blue_glow.webp", 1, 1, true);
+    logoBlueGlow.wrapS = logoBlueGlow.wrapT = THREE.ClampToEdgeWrapping;
+    const logoDayMap     = loadTex("allianz_logo_day.webp", 1, 1, true);
+    logoDayMap.wrapS = logoDayMap.wrapT = THREE.ClampToEdgeWrapping;
+    const roofDayMap     = loadTex("roof_day_membrane.webp", 12, 1, true);
+    const daySunSkyMap   = loadTex("day_sun_sky_360.webp", 1, 1, true);
+
     const plazaMap       = loadTex("wet_ground_albedo.webp", 22, 22, true);
     const plazaRough     = loadTex("wet_ground_rough.webp", 22, 22, false);
     const intSkyMap      = loadTex("day_sky_360.webp", 1, 1, true);
@@ -7536,10 +7554,8 @@ export class Theater {
     const CZ = -22.0;
 
     // 1. 딥 나이트 야간 경기장 밤하늘 스카이돔
-    const intSky = new THREE.Mesh(
-      new THREE.SphereGeometry(280, 32, 18),
-      new THREE.MeshBasicMaterial({ map: intSkyMap, side: THREE.BackSide, fog: false, depthWrite: false })
-    );
+    const intSkyMat = new THREE.MeshBasicMaterial({ map: intSkyMap, side: THREE.BackSide, fog: false, depthWrite: false });
+    const intSky = new THREE.Mesh(new THREE.SphereGeometry(280, 32, 18), intSkyMat);
     intSky.position.set(0, 12, CZ);
     gInt.add(intSky);
 
@@ -7893,25 +7909,28 @@ export class Theater {
       { hw: 33.9, hl: 46.4, r: 14.5, y: 39.4, v: 1 },
     ], 1.0, false), trussMat);
     oculusMetalLip.position.set(0, 0, CZ);
+    const oculusRimMat = new THREE.MeshStandardMaterial({
+      color: 0xb81a14, emissive: new THREE.Color(0xff2b1e), emissiveIntensity: 1.35, roughness: 0.35, side: THREE.DoubleSide,
+    });
     const oculusRedGlow = new THREE.Mesh(buildRRLoft([
       { hw: 34.0, hl: 46.5, r: 14.5, y: 38.75, v: 0 },
       { hw: 33.4, hl: 45.9, r: 14.2, y: 39.25, v: 1 },
-    ], 1.0, false), new THREE.MeshStandardMaterial({
-      color: 0xb81a14, emissive: new THREE.Color(0xff2b1e), emissiveIntensity: 1.35, roughness: 0.45, side: THREE.DoubleSide,
-    }));
+    ], 1.0, false), oculusRimMat);
     oculusRedGlow.position.set(0, 0, CZ);
     gInt.add(oculusMetalLip, oculusRedGlow);
 
     // 360° 연속 캣워크 링 + 32기 멀티-픽스처 투광등 뱅크 + 실제 야간 아나모픽 광학 글레어 스프라이트! (사진 28!)
     const floodPts = makeRRUniform(36.2, 48.7, 15.6, 32);
     const floodHouseInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 0.55, 0.95), trussMat, 32);
-    const floodLensInst  = new THREE.InstancedMesh(new THREE.BoxGeometry(2.9, 0.24, 0.48), new THREE.MeshBasicMaterial({ color: 0xffffff }), 32);
+    const floodLensMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const floodLensInst  = new THREE.InstancedMesh(new THREE.BoxGeometry(2.9, 0.24, 0.48), floodLensMat, 32);
     const paSpeakerInst  = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 1.85, 0.72), trussMat, 16);
+    const glareSprites = [];
     const glareMat = new THREE.SpriteMaterial({
       map: floodGlareMap,
       color: 0xf4f8ff,
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.74,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -7930,6 +7949,7 @@ export class Theater {
       const sp = new THREE.Sprite(glareMat);
       sp.position.set(p.x - p.nx * 0.65, 36.85, CZ + p.z - p.nz * 0.65);
       sp.scale.set(11.5, 5.2, 1);
+      glareSprites.push(sp);
       gInt.add(sp);
 
       // 짝수 위치에 현수 PA 라인어레이 스피커 클러스터 16기
@@ -7987,10 +8007,8 @@ export class Theater {
     // ════════════════════════════════════════════════════════════════════════
     const EZ = 240.0;
 
-    const extSky = new THREE.Mesh(
-      new THREE.SphereGeometry(380, 36, 20),
-      new THREE.MeshBasicMaterial({ map: extSkyMap, side: THREE.BackSide, fog: false, depthWrite: false })
-    );
+    const extSkyMat = new THREE.MeshBasicMaterial({ map: extSkyMap, side: THREE.BackSide, fog: false, depthWrite: false });
+    const extSky = new THREE.Mesh(new THREE.SphereGeometry(380, 36, 20), extSkyMat);
     extSky.position.set(0, 10, EZ);
     gExt.add(extSky);
 
@@ -8081,18 +8099,25 @@ export class Theater {
       return geo;
     };
 
-    const etfeMat = new THREE.MeshStandardMaterial({
+    const etfeMat = new THREE.MeshPhysicalMaterial({
       map: etfeMap,
       emissiveMap: etfeMap,
-      emissive: new THREE.Color(0xe62016),
-      emissiveIntensity: 0.72,
+      emissive: new THREE.Color(0xdc1c14),
+      emissiveIntensity: 0.62,
       normalMap: etfeNrm,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.22, 1.22),
       roughnessMap: etfeRough,
-      color: 0xa81c18,
-      roughness: 0.92,
-      metalness: 0.03,
-      envMapIntensity: 0.22, // 플라스틱/거울 같은 흰 반사 띠 완전 제거!
+      color: 0xd8d8dc,
+      roughness: 0.78,
+      metalness: 0.06,
+      ior: 1.50,
+      reflectivity: 0.94,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.10,
+      sheen: 0.18,
+      sheenRoughness: 0.28,
+      sheenColor: new THREE.Color(0xdbe8ff),
+      envMapIntensity: 1.08,
     });
     const etfeShell = new THREE.Mesh(buildAllianzEtfeShell(), etfeMat);
     etfeShell.position.set(0, 0, EZ);
@@ -8147,22 +8172,18 @@ export class Theater {
       gExt.add(hMesh);
     }
 
-    // 3) 전면 순백 LED 발광 아크릴 페이스 (블레이징 화이트 LED 채널 점등!)
-    const logoTextMesh = new THREE.Mesh(
-      makeFlushSignGeo(44.0, 7.0, 0.68),
-      new THREE.MeshBasicMaterial({ map: logoMap, transparent: true, depthWrite: false })
-    );
+    // 3) 전면 LED 발광 아크릴 페이스 (야간: 순백 LED / 주간: 알리안츠 로얄블루 메탈릭)
+    const logoTextMat = new THREE.MeshBasicMaterial({ map: logoMap, transparent: true, depthWrite: false });
+    const logoTextMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, 0.68), logoTextMat);
     logoTextMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoTextMesh.rotation.y = Math.PI;
     gExt.add(logoTextMesh);
 
-    // 4) LED 아크릴 전면 주위 타이트한 야간 광학 헤일로 글로우 (AdditiveBlending)
-    const logoGlowMesh = new THREE.Mesh(
-      makeFlushSignGeo(46.2, 7.8, 0.74),
-      new THREE.MeshBasicMaterial({
-        map: logoGlowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.68,
-      })
-    );
+    // 4) LED 아크릴 전면 주위 야간 광학 헤일로 글로우 (레드 외벽: 화이트 글로우 / 실버 외벽: 로얄블루 글로우 / 주간: OFF)
+    const logoGlowMat = new THREE.MeshBasicMaterial({
+      map: logoGlowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.68,
+    });
+    const logoGlowMesh = new THREE.Mesh(makeFlushSignGeo(46.2, 7.8, 0.74), logoGlowMat);
     logoGlowMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoGlowMesh.rotation.y = Math.PI;
     gExt.add(logoGlowMesh);
@@ -8182,6 +8203,23 @@ export class Theater {
     blueRim.target.position.set(0, 18, EZ);
     gExt.add(signLedWash, redBounceL, gateWarmL, twilightKey, twilightKey.target, blueRim, blueRim.target);
 
+    this._al = {
+      // Textures
+      etfeRedMap: etfeMap, etfeSilverMap,
+      intNightSkyMap: intSkyMap, extNightSkyMap: extSkyMap, daySunSkyMap,
+      roofNightMap: roofMap, roofDayMap,
+      logoNightMap: logoMap, logoDayMap,
+      logoWarmGlowMap: logoGlowMap, logoBlueGlowMap: logoBlueGlow,
+      // Materials & meshes
+      etfeMat, intSkyMat, extSkyMat, roofMat, oculusRimMat,
+      pitchMat, apronMat, concMat, plazaMat,
+      floodLensMat, glareSprites,
+      logoTextMat, logoGlowMat, logoGlowMesh, gateGlowMat,
+      // Lights
+      floodN, floodS, redRimLight,
+      signLedWash, redBounceL, gateWarmL, twilightKey, blueRim,
+    };
+
     gInt.visible = true;
     gExt.visible = false;
     g.visible = !!(this.pal && this.pal.allianz);
@@ -8189,6 +8227,146 @@ export class Theater {
     this.allianzGroup = g;
     this.allianzIntGroup = gInt;
     this.allianzExtGroup = gExt;
+    this._syncAllianzMood();
+  }
+
+  setAllianzTime(mode) {
+    const next = (mode === "day") ? "day" : "night";
+    this.allianzTime = next;
+    try { localStorage.setItem("wr_allianz_time", next); } catch (e) {}
+    this._syncAllianzMood();
+    this._forceDimSync = true;
+    return next;
+  }
+
+  setAllianzFacade(style) {
+    const next = (style === "silver") ? "silver" : "red";
+    this.allianzFacade = next;
+    try { localStorage.setItem("wr_allianz_facade", next); } catch (e) {}
+    this._syncAllianzMood();
+    this._forceDimSync = true;
+    return next;
+  }
+
+  _syncAllianzMood() {
+    const al = this._al;
+    if (!al) return;
+    const isDay = this.allianzTime === "day";
+    const isSilver = isDay || (this.allianzFacade === "silver");
+
+    // 1. 스카이돔 (주간 맑은 뮌헨 푸른 하늘 + 구름 ↔ 야간 별빛 밤하늘/트와일라잇)
+    al.intSkyMat.map = isDay ? al.daySunSkyMap : al.intNightSkyMap;
+    al.intSkyMat.needsUpdate = true;
+    al.extSkyMat.map = isDay ? al.daySunSkyMap : al.extNightSkyMap;
+    al.extSkyMat.needsUpdate = true;
+
+    // 2. 내부 경기장 지붕 · 오큘러스 링 · 투광등 글레어 · 잔디/콘크리트 주간/야간 보정
+    al.roofMat.map = isDay ? al.roofDayMap : al.roofNightMap;
+    al.roofMat.emissiveMap = isDay ? al.roofDayMap : al.roofNightMap;
+    al.roofMat.color.setHex(isDay ? 0xe6e4de : 0x3a3c42);
+    al.roofMat.emissive.setHex(isDay ? 0xd8d6ce : 0xc82a20);
+    al.roofMat.emissiveIntensity = isDay ? 0.24 : 0.42;
+    al.roofMat.needsUpdate = true;
+
+    al.oculusRimMat.color.setHex(isDay ? 0xe8ecf0 : 0xb81a14);
+    al.oculusRimMat.emissive.setHex(isDay ? 0xffffff : 0xff2b1e);
+    al.oculusRimMat.emissiveIntensity = isDay ? 0.35 : 1.35;
+
+    al.floodLensMat.color.setHex(isDay ? 0x5c626c : 0xffffff);
+    for (let i = 0; i < al.glareSprites.length; i++) {
+      al.glareSprites[i].visible = !isDay;
+    }
+
+    al.pitchMat.emissiveIntensity = isDay ? 0.08 : 0.22;
+    al.apronMat.color.setHex(isDay ? 0x2c481e : 0x1a2c12);
+    al.concMat.color.setHex(isDay ? 0xa6a8ae : 0x8a8d94);
+    al.plazaMat.color.setHex(isDay ? 0xd8dad6 : 0xffffff);
+
+    // 내부 포인트 라이트 (주간엔 자연 태양광이 주도, 야간엔 투광등 + 레드 림)
+    al.floodN.intensity = isDay ? 220 : 1450;
+    al.floodS.intensity = isDay ? 220 : 1450;
+    al.redRimLight.intensity = isDay ? 0 : 340;
+    this.wonderLights.forEach((wl) => {
+      if (wl.l === al.floodN || wl.l === al.floodS) wl.base = isDay ? 220 : 1450;
+      else if (wl.l === al.redRimLight) wl.base = isDay ? 0 : 340;
+    });
+
+    // 3. ★ 외부 유리광택 ETFE 외피 (MeshPhysicalMaterial: clearcoat 1.0 유리 광택!) ★
+    if (isDay) {
+      // 주간: 햇빛 아래 반짝이는 펄-실버 유리 ETFE + 로얄블루 알루미늄 로고
+      al.etfeMat.map = al.etfeSilverMap;
+      al.etfeMat.emissiveMap = al.etfeSilverMap;
+      al.etfeMat.color.setHex(0xf2f5fa);
+      al.etfeMat.emissive.setHex(0xd4e2f4);
+      al.etfeMat.emissiveIntensity = 0.14;
+      al.etfeMat.roughness = 0.62;
+      al.etfeMat.clearcoat = 1.0;
+      al.etfeMat.clearcoatRoughness = 0.08;
+      al.etfeMat.envMapIntensity = 1.25;
+      al.logoTextMat.map = al.logoDayMap;
+      al.logoGlowMesh.visible = false;
+      al.gateGlowMat.color.setHex(0x888c94);
+      al.signLedWash.intensity = 0;
+      al.redBounceL.intensity = 0;
+      al.gateWarmL.intensity = 0;
+      al.twilightKey.color.setHex(0xfff4e0);
+      al.twilightKey.intensity = 2.15;
+      al.blueRim.color.setHex(0x9ac4f8);
+      al.blueRim.intensity = 0.85;
+    } else if (isSilver) {
+      // 야간 (실버 글래스 · 02_2.jpg 무드): 은백색 유리 광택 ETFE + 로얄블루 백라이트 화이트 로고!
+      al.etfeMat.map = al.etfeSilverMap;
+      al.etfeMat.emissiveMap = al.etfeSilverMap;
+      al.etfeMat.color.setHex(0xd4dce6);
+      al.etfeMat.emissive.setHex(0x6b7c94);
+      al.etfeMat.emissiveIntensity = 0.28;
+      al.etfeMat.roughness = 0.66;
+      al.etfeMat.clearcoat = 1.0;
+      al.etfeMat.clearcoatRoughness = 0.10;
+      al.etfeMat.envMapIntensity = 1.18;
+      al.logoTextMat.map = al.logoNightMap;
+      al.logoGlowMat.map = al.logoBlueGlowMap;
+      al.logoGlowMat.opacity = 0.92;
+      al.logoGlowMesh.visible = true;
+      al.gateGlowMat.color.setHex(0xffe0a8);
+      al.signLedWash.color.setHex(0x4678ff);
+      al.signLedWash.intensity = 460;
+      al.redBounceL.color.setHex(0x4a6aa8);
+      al.redBounceL.intensity = 240;
+      al.gateWarmL.intensity = 140;
+      al.twilightKey.color.setHex(0xc6dbf4);
+      al.twilightKey.intensity = 1.15;
+      al.blueRim.color.setHex(0x6488c4);
+      al.blueRim.intensity = 0.68;
+    } else {
+      // 야간 (바이에른 레드 글래스): 깊은 루비 유리 광택 발광 ETFE + 순백 LED 채널 레터!
+      al.etfeMat.map = al.etfeRedMap;
+      al.etfeMat.emissiveMap = al.etfeRedMap;
+      al.etfeMat.color.setHex(0xe8d0d0);
+      al.etfeMat.emissive.setHex(0xe61c12);
+      al.etfeMat.emissiveIntensity = 0.66;
+      al.etfeMat.roughness = 0.66;
+      al.etfeMat.clearcoat = 1.0;
+      al.etfeMat.clearcoatRoughness = 0.10;
+      al.etfeMat.envMapIntensity = 1.12;
+      al.logoTextMat.map = al.logoNightMap;
+      al.logoGlowMat.map = al.logoWarmGlowMap;
+      al.logoGlowMat.opacity = 0.72;
+      al.logoGlowMesh.visible = true;
+      al.gateGlowMat.color.setHex(0xffd699);
+      al.signLedWash.color.setHex(0xfff4f0);
+      al.signLedWash.intensity = 220;
+      al.redBounceL.color.setHex(0xdc2016);
+      al.redBounceL.intensity = 440;
+      al.gateWarmL.intensity = 120;
+      al.twilightKey.color.setHex(0xffcfa6);
+      al.twilightKey.intensity = 0.65;
+      al.blueRim.color.setHex(0x527cc0);
+      al.blueRim.intensity = 0.54;
+    }
+    al.etfeMat.needsUpdate = true;
+    al.logoTextMat.needsUpdate = true;
+    al.logoGlowMat.needsUpdate = true;
   }
 
   /* ── 신 맵 9: 안녕, 용문객잔 (不散 · 복화대희원 福和大戲院 2003 — 실사 3D 출구·입구 건축!) ── */
@@ -12412,19 +12590,48 @@ export class Theater {
       this.allianzIntGroup.visible = !inLounge;
       this.allianzExtGroup.visible = inLounge;
     }
-    if (inLounge && isAllianz) {
-      // 알리안츠 아레나 외부 블루아워 야경 광장 (과노출 0% · 깊은 크림슨 다이아몬드 + 선명한 화이트 로고 대비!)
-      this.ambient.intensity = 0.14;
-      this.hemi.color.setHex(0x526e94);
-      this.hemi.groundColor.setHex(0x160a0c);
-      this.hemi.intensity = 0.34;
-      this.dirLight.intensity = 0.28;
+    if (isAllianz && !inLounge && this.allianzTime === "day") {
+      // 알리안츠 아레나 주간(낮) 내부 스타디움 — 맑은 햇빛 자연광 + 선명한 경기장
+      this.ambient.intensity = 0.44 * theaterOn;
+      this.hemi.color.setHex(0xdcebff);
+      this.hemi.groundColor.setHex(0x4c683a);
+      this.hemi.intensity = 0.86 * theaterOn;
+      this.dirLight.color.setHex(0xfff1d6);
+      this.dirLight.intensity = 2.15 * darkOn;
       if (this.envRT && this.gfx && this.gfx.ibl !== "off") {
         this.scene.environment = this.envRT.texture;
       }
       if (this.scene.fog) {
-        this.scene.fog.color.setHex(0x121926);
-        this.scene.fog.density = 0.0014;
+        this.scene.fog.color.setHex(0xc6d8ec).multiplyScalar(theaterOn);
+        this.scene.fog.density = 0.00095;
+      }
+    } else if (inLounge && isAllianz) {
+      const isAlDay = this.allianzTime === "day";
+      if (isAlDay) {
+        this.ambient.intensity = 0.48;
+        this.hemi.color.setHex(0xd8ecff);
+        this.hemi.groundColor.setHex(0x7c7e7c);
+        this.hemi.intensity = 0.92;
+        this.dirLight.color.setHex(0xfff4de);
+        this.dirLight.intensity = 1.65;
+        if (this.scene.fog) {
+          this.scene.fog.color.setHex(0xc8dcf0);
+          this.scene.fog.density = 0.00085;
+        }
+      } else {
+        this.ambient.intensity = 0.16;
+        this.hemi.color.setHex(0x6482aa);
+        this.hemi.groundColor.setHex(this.allianzFacade === "silver" ? 0x161c28 : 0x1a0a0c);
+        this.hemi.intensity = 0.42;
+        this.dirLight.color.setHex(0xcadcf4);
+        this.dirLight.intensity = 0.36;
+        if (this.scene.fog) {
+          this.scene.fog.color.setHex(0x141d2c);
+          this.scene.fog.density = 0.00125;
+        }
+      }
+      if (this.envRT && this.gfx && this.gfx.ibl !== "off") {
+        this.scene.environment = this.envRT.texture;
       }
     } else if (inLounge) {
       this.ambient.intensity = 0.28;
