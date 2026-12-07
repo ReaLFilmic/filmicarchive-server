@@ -7356,11 +7356,11 @@ export class Theater {
   }
 
   /* ════════════════════════════════════════════════════════════════════════════
-     신 맵 21: 알리안츠 아레나 (Allianz Arena · v264 포토리얼리스틱 풀 아키텍처)
-     - 물리 역제곱 조명(decay=2.0)으로 과노출(분홍 좌석·백색 콘크리트·주황 ETFE) 완전 해소
-     - 전용 PBR 사출 폴리프로필렌 텍스처(albedo/normal/rough) + 연속 철제 레일 + 고밀도 ~11,500석 곡면 버킷 시트
-     - 1024×512 네이티브 초선명 UEFA 챔피언스리그 야간 매치 LED 전광판 & 실사 Thomas Sabo/Telekom 보드
-     - 순수 뾰족 마름모(Pure Rhomboid) 붉은 발광 ETFE 외피 + 선명한 대비의 화이트 공식 Allianz Arena 사인
+     신 맵 21: 알리안츠 아레나 (Allianz Arena · v265 포토리얼리스틱 에디션)
+     - 1:1 실측 스케일 1024px 노출 콘크리트 PBR(albedo/normal/rough) + 계단 미끄럼방지 노징
+     - 2048px 실사 야간 매치 잔디 피치 PBR(mowing-sheen roughness) + 1536px 다크 브로드캐스트 LED 전광판
+     - 48본 3D 방사형 지붕 강철 트러스 + 멀티 램프 투광등 & 아나모픽 볼류메트릭 글레어 스프라이트 + PA 스피커
+     - 2048px 매트-새틴 붉은 발광 다이아몬드 ETFE 외피 + 3D 강철 거더·7단 입체 알루미늄 하우징 LED 채널 레터!
      ════════════════════════════════════════════════════════════════════════════ */
   _buildAllianzArchitecture() {
     const g = new THREE.Group();
@@ -7380,33 +7380,48 @@ export class Theater {
       return t;
     };
 
-    const pitchMap     = loadTex("pitch_albedo.webp", 1, 1, true);
+    const pitchMap       = loadTex("pitch_albedo.webp", 1, 1, true);
     pitchMap.wrapS = pitchMap.wrapT = THREE.ClampToEdgeWrapping;
-    const pitchNrm     = loadTex("pitch_normal.webp", 16, 24, false);
-    const concMap      = loadTex("concrete_albedo.webp", 8, 4, true);
-    const concNrm      = loadTex("concrete_normal.webp", 8, 4, false);
-    const seatMap      = loadTex("seat_albedo.webp", 1, 1, true);
+    const pitchNrm       = loadTex("pitch_normal.webp", 22, 32, false);
+    const pitchRough     = loadTex("pitch_rough.webp", 1, 1, false);
+    pitchRough.wrapS = pitchRough.wrapT = THREE.ClampToEdgeWrapping;
+
+    // 1:1 실측 노출 콘크리트 (계단 1m당 고해상도 골재·기공·조인트가 그대로 살아남!)
+    const concMap        = loadTex("concrete_albedo.webp", 1, 1, true);
+    const concNrm        = loadTex("concrete_normal.webp", 1, 1, false);
+    const concRough      = loadTex("concrete_rough.webp", 1, 1, false);
+
+    const seatMap        = loadTex("seat_albedo.webp", 1, 1, true);
     seatMap.wrapS = seatMap.wrapT = THREE.ClampToEdgeWrapping;
-    const seatNrm      = loadTex("seat_normal.webp", 1, 1, false);
+    const seatNrm        = loadTex("seat_normal.webp", 1, 1, false);
     seatNrm.wrapS = seatNrm.wrapT = THREE.ClampToEdgeWrapping;
-    const seatRough    = loadTex("seat_rough.webp", 1, 1, false);
+    const seatRough      = loadTex("seat_rough.webp", 1, 1, false);
     seatRough.wrapS = seatRough.wrapT = THREE.ClampToEdgeWrapping;
-    const ledMap       = loadTex("led_ribbon.webp", 7, 1, true);
-    const tierRibMap   = loadTex("tier_ribbon.webp", 9, 1, true);
-    const jumbotronMap = loadTex("jumbotron.webp", 1, 1, true);
+
+    const ledMap         = loadTex("led_ribbon.webp", 7, 1, true);
+    const tierRibMap     = loadTex("tier_ribbon.webp", 9, 1, true);
+    const jumbotronMap   = loadTex("jumbotron.webp", 1, 1, true);
     jumbotronMap.wrapS = jumbotronMap.wrapT = THREE.ClampToEdgeWrapping;
-    const roofMap      = loadTex("roof_membrane.webp", 10, 1, true);
-    const etfeMap      = loadTex("etfe_albedo.webp", 10, 2.2, true);
-    const etfeNrm      = loadTex("etfe_normal.webp", 10, 2.2, false);
-    const etfeRough    = loadTex("etfe_rough.webp", 10, 2.2, false);
-    const logoMap      = loadTex("allianz_logo.webp", 1, 1, true);
+    const roofMap        = loadTex("roof_membrane.webp", 12, 1, true);
+    const floodGlareMap  = loadTex("flood_glare.webp", 1, 1, true);
+    floodGlareMap.wrapS = floodGlareMap.wrapT = THREE.ClampToEdgeWrapping;
+
+    // 2048px 초고해상도 ETFE 다이아몬드 (16×3.0 반복 = 실측 ~2,784개 쿠션 밀도!)
+    const etfeMap        = loadTex("etfe_albedo.webp", 16, 3.0, true);
+    const etfeNrm        = loadTex("etfe_normal.webp", 16, 3.0, false);
+    const etfeRough      = loadTex("etfe_rough.webp", 16, 3.0, false);
+
+    const logoMap        = loadTex("allianz_logo.webp", 1, 1, true);
     logoMap.wrapS = logoMap.wrapT = THREE.ClampToEdgeWrapping;
-    const logoGlowMap  = loadTex("allianz_logo_glow.webp", 1, 1, true);
+    const logoHouseMap   = loadTex("allianz_logo_housing.webp", 1, 1, true);
+    logoHouseMap.wrapS = logoHouseMap.wrapT = THREE.ClampToEdgeWrapping;
+    const logoGlowMap    = loadTex("allianz_logo_glow.webp", 1, 1, true);
     logoGlowMap.wrapS = logoGlowMap.wrapT = THREE.ClampToEdgeWrapping;
-    const plazaMap     = loadTex("wet_ground_albedo.webp", 18, 18, true);
-    const plazaRough   = loadTex("wet_ground_rough.webp", 18, 18, false);
-    const intSkyMap    = loadTex("day_sky_360.webp", 1, 1, true);
-    const extSkyMap    = loadTex("night_sky_360.webp", 1, 1, true);
+
+    const plazaMap       = loadTex("wet_ground_albedo.webp", 22, 22, true);
+    const plazaRough     = loadTex("wet_ground_rough.webp", 22, 22, false);
+    const intSkyMap      = loadTex("day_sky_360.webp", 1, 1, true);
+    const extSkyMap      = loadTex("night_sky_360.webp", 1, 1, true);
 
     const makeRRUniform = (halfW, halfL, r, count) => {
       const cr = Math.min(r, halfW * 0.94, halfL * 0.94);
@@ -7478,10 +7493,9 @@ export class Theater {
       return geo;
     };
 
-    // ★ 포토리얼리스틱 인체공학 곡면 스타디움 버킷 시트 (부드러운 3D 곡면 + 정규화 0..1 PBR UV!) ★
+    // ★ 포토리얼리스틱 인체공학 곡면 스타디움 버킷 시트 (매끄러운 곡면 + 정규화 UV) ★
     const buildMoldedStadiumSeatGeo = () => {
       const sh = new THREE.Shape();
-      // 실제 알리안츠 아레나 접이식 몰드 버킷 시트 단면 (부드러운 곡선 등받이 + 둥근 립 좌판)
       sh.moveTo( 0.24, 0.34);
       sh.quadraticCurveTo( 0.27, 0.37,  0.22, 0.40);
       sh.quadraticCurveTo( 0.05, 0.39, -0.09, 0.41);
@@ -7494,14 +7508,13 @@ export class Theater {
       const geo = new THREE.ExtrudeGeometry(sh, {
         depth: 0.46,
         bevelEnabled: true,
-        bevelThickness: 0.038,
-        bevelSize: 0.026,
+        bevelThickness: 0.036,
+        bevelSize: 0.024,
         bevelSegments: 4,
         curveSegments: 10,
       });
       geo.translate(0, 0, -0.23);
-      geo.rotateY(-Math.PI / 2); // +Z 앞쪽, +Y 위쪽, X 좌우(-0.27..+0.27)
-      // 정규화된 0..1 UV 재매핑 -> seat_albedo / seat_normal / seat_rough PBR 텍스처가 정확히 밀착!
+      geo.rotateY(-Math.PI / 2);
       const pos = geo.attributes.position;
       const uv = new Float32Array(pos.count * 2);
       for (let i = 0; i < pos.count; i++) {
@@ -7522,7 +7535,7 @@ export class Theater {
     // ════════════════════════════════════════════════════════════════════════
     const CZ = -22.0;
 
-    // 1. 매끈한 딥 나이트 야간 경기장 밤하늘 스카이돔 (거대 픽셀 별 0%!)
+    // 1. 딥 나이트 야간 경기장 밤하늘 스카이돔
     const intSky = new THREE.Mesh(
       new THREE.SphereGeometry(280, 32, 18),
       new THREE.MeshBasicMaterial({ map: intSkyMap, side: THREE.BackSide, fog: false, depthWrite: false })
@@ -7530,10 +7543,10 @@ export class Theater {
     intSky.position.set(0, 12, CZ);
     gInt.add(intSky);
 
-    // 2. 투광등 조명을 받는 생생한 에메랄드 잔디 피치 + 에이프런
+    // 2. 2048px 포토리얼리스틱 투광등 잔디 피치 (mowing-sheen roughness + 자연스러운 색감!)
     const apronMat = new THREE.MeshStandardMaterial({
-      color: 0x223c16, roughness: 0.92, metalness: 0.0,
-      normalMap: pitchNrm, normalScale: new THREE.Vector2(0.35, 0.35),
+      color: 0x1a2c12, roughness: 0.94, metalness: 0.0,
+      normalMap: pitchNrm, normalScale: new THREE.Vector2(0.42, 0.42),
     });
     const apron = new THREE.Mesh(new THREE.PlaneGeometry(78, 104), apronMat);
     apron.rotation.x = -Math.PI / 2;
@@ -7541,19 +7554,45 @@ export class Theater {
     gInt.add(apron);
 
     const pitchMat = new THREE.MeshStandardMaterial({
-      map: pitchMap, normalMap: pitchNrm, normalScale: new THREE.Vector2(0.42, 0.42),
-      emissiveMap: pitchMap, emissive: new THREE.Color(0x526e2e), emissiveIntensity: 0.42,
-      roughness: 0.84, metalness: 0.01, envMapIntensity: 0.38,
+      map: pitchMap,
+      normalMap: pitchNrm,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: pitchRough,
+      roughness: 1.0,
+      emissiveMap: pitchMap,
+      emissive: new THREE.Color(0x3a5422),
+      emissiveIntensity: 0.22,
+      metalness: 0.02,
+      envMapIntensity: 0.52,
     });
     const pitchMesh = new THREE.Mesh(new THREE.PlaneGeometry(58, 84), pitchMat);
     pitchMesh.rotation.x = -Math.PI / 2;
     pitchMesh.position.set(0, 0.0, CZ);
     gInt.add(pitchMesh);
 
+    // 피치 서측 벤치/덕아웃 캐노피 2기 (실사 경기장 디테일!)
+    const dugoutGlassMat = new THREE.MeshStandardMaterial({ color: 0x1a222c, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.65 });
+    const dugoutFrameMat = new THREE.MeshStandardMaterial({ color: 0x16181e, roughness: 0.42, metalness: 0.78 });
+    for (const dz of [CZ - 11.5, CZ + 11.5]) {
+      const dg = new THREE.Group();
+      dg.position.set(-30.2, 0, dz);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.10, 9.2), dugoutGlassMat); roof.position.set(0, 2.05, 0);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.05, 9.2), dugoutGlassMat); back.position.set(-0.85, 1.02, 0);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 8.6), new THREE.MeshStandardMaterial({ color: 0x8e1218, roughness: 0.5 }));
+      bench.position.set(-0.4, 0.42, 0);
+      for (const pz of [-4.5, 0, 4.5]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.08, 0.08), dugoutFrameMat);
+        post.position.set(-0.82, 1.04, pz);
+        dg.add(post);
+      }
+      dg.add(roof, back, bench);
+      gInt.add(dg);
+    }
+
     // 3. 3D 축구 골대 2기 + 그물망 + 코너 플래그
-    const postMat = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.28, metalness: 0.25 });
-    const netMat  = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.28, roughness: 0.7, side: THREE.DoubleSide });
-    const netWireMat = new THREE.MeshBasicMaterial({ color: 0xdce4ee, transparent: true, opacity: 0.34, wireframe: true });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f4, roughness: 0.28, metalness: 0.28 });
+    const netMat  = new THREE.MeshStandardMaterial({ color: 0xd8e0e8, transparent: true, opacity: 0.24, roughness: 0.72, side: THREE.DoubleSide });
+    const netWireMat = new THREE.MeshBasicMaterial({ color: 0xd4dce6, transparent: true, opacity: 0.30, wireframe: true });
     const buildGoal = (gz, dirSign) => {
       const gw = 7.32, gh = 2.44, gd = 2.35;
       const gg = new THREE.Group();
@@ -7600,10 +7639,10 @@ export class Theater {
       gInt.add(fp, fl);
     }
 
-    // 4. 피치 외곽 360° 실사 촬영 Thomas Sabo / Telekom / FC Bayern LED 보드
+    // 4. 피치 외곽 360° 실사 LED 보드
     const ledPitchMat = new THREE.MeshStandardMaterial({
       map: ledMap, emissiveMap: ledMap, emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.56, roughness: 0.42, metalness: 0.16, side: THREE.DoubleSide,
+      emissiveIntensity: 0.50, roughness: 0.44, metalness: 0.18, side: THREE.DoubleSide,
     });
     const pitchBoard = new THREE.Mesh(buildRRLoft([
       { hw: 31.8, hl: 43.8, r: 6.5, y: 0.04, v: 0 },
@@ -7612,32 +7651,39 @@ export class Theater {
     pitchBoard.position.set(0, 0, CZ);
     gInt.add(pitchBoard);
 
-    // 5. ★ 3단 어두운 실사 노출 콘크리트 보울 + 고밀도 ~11,500석 포토리얼리스틱 PBR 바이에른 레드 좌석! ★
+    // 5. ★ 1:1 실측 노출 콘크리트 PBR 계단 보울 + 고밀도 ~11,500석 PBR 바이에른 레드 버킷 시트! ★
     const concMat = new THREE.MeshStandardMaterial({
-      map: concMap, normalMap: concNrm, normalScale: new THREE.Vector2(0.95, 0.95),
-      color: 0x42454c, roughness: 0.92, metalness: 0.04, envMapIntensity: 0.28, side: THREE.DoubleSide,
+      map: concMap,
+      normalMap: concNrm,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: concRough,
+      roughness: 1.0,
+      color: 0x8a8d94,
+      metalness: 0.04,
+      envMapIntensity: 0.34,
+      side: THREE.DoubleSide,
     });
     const darkConcMat = new THREE.MeshStandardMaterial({
-      map: concMap, color: 0x1e2026, roughness: 0.92, metalness: 0.06, side: THREE.DoubleSide,
+      map: concMap, normalMap: concNrm, normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: concRough, roughness: 1.0, color: 0x3b3e45, metalness: 0.06, side: THREE.DoubleSide,
     });
     const vipGlassMat = new THREE.MeshStandardMaterial({
-      color: 0x0c1016, emissive: new THREE.Color(0x3a2820), emissiveIntensity: 0.38,
-      roughness: 0.14, metalness: 0.78, envMapIntensity: 1.25, side: THREE.DoubleSide,
+      color: 0x0b0f15, emissive: new THREE.Color(0x3c2b22), emissiveIntensity: 0.36,
+      roughness: 0.14, metalness: 0.80, envMapIntensity: 1.25, side: THREE.DoubleSide,
     });
     const tierRibbonMat = new THREE.MeshStandardMaterial({
-      map: tierRibMap, emissiveMap: tierRibMap, emissive: new THREE.Color(0xffb8b8),
-      emissiveIntensity: 0.52, roughness: 0.40, metalness: 0.20, side: THREE.DoubleSide,
+      map: tierRibMap, emissiveMap: tierRibMap, emissive: new THREE.Color(0xffb4b4),
+      emissiveIntensity: 0.46, roughness: 0.42, metalness: 0.22, side: THREE.DoubleSide,
     });
 
     const lowerWall = new THREE.Mesh(buildRRLoft([
       { hw: 32.8, hl: 44.8, r: 9.5, y: 0.0,  v: 0 },
-      { hw: 32.8, hl: 44.8, r: 9.5, y: 1.35, v: 1 },
-    ], 1.0, false), darkConcMat);
+      { hw: 32.8, hl: 44.8, r: 9.5, y: 1.35, v: 0.6 },
+    ], 42.0, false), darkConcMat);
     lowerWall.position.set(0, 0, CZ);
     gInt.add(lowerWall);
 
     const seatTransforms = [];
-    const railBeams = []; // 각 열 좌석 하단을 잇는 어두운 강철 레일 빔
     const buildSteppedTier = (cfg) => {
       const rings = [];
       for (let r = 0; r < cfg.rows; r++) {
@@ -7646,11 +7692,11 @@ export class Theater {
         const cr = cfg.r0  + r * cfg.dr;
         const yBot = cfg.y0 + r * cfg.dy;
         const yTop = yBot + cfg.dy;
-        rings.push({ hw, hl, r: cr, y: yBot, v: r / cfg.rows });
-        rings.push({ hw, hl, r: cr, y: yTop, v: (r + 0.35) / cfg.rows });
-        rings.push({ hw: hw + cfg.dr, hl: hl + cfg.dr, r: cr + cfg.dr, y: yTop, v: (r + 1) / cfg.rows });
+        // 1단마다 v가 1.0씩 증가 -> 각 계단 발판·수직면이 1:1 실측 콘크리트 UV로 선명하게 렌더링!
+        rings.push({ hw, hl, r: cr, y: yBot, v: r * 1.0 });
+        rings.push({ hw, hl, r: cr, y: yTop, v: r * 1.0 + 0.42 });
+        rings.push({ hw: hw + cfg.dr, hl: hl + cfg.dr, r: cr + cfg.dr, y: yTop, v: (r + 1) * 1.0 });
 
-        // 고밀도 어깨 맞댐 배치: 실제 알리안츠 아레나처럼 콘크리트 빈틈 없이 빽빽한 진홍빛 관중석!
         const approxPerim = 2 * ((hw - cr) * 2 + (hl - cr) * 2) + 2 * Math.PI * cr;
         const seatCount = Math.max(120, Math.round(approxPerim / cfg.seatStep));
         const pts = makeRRUniform(hw + cfg.dr * 0.56, hl + cfg.dr * 0.56, cr + cfg.dr * 0.56, seatCount);
@@ -7664,16 +7710,14 @@ export class Theater {
           const isWhiteAccent = (cfg.tierIdx === 2) && (r >= 3 && r <= 6) && (Math.abs(p.x) > 48 && Math.abs(p.z) < 22) && ((Math.floor((p.z + 22) / 3.8) + r) % 3 === 0);
           seatTransforms.push({ x: p.x, y: yTop, z: CZ + p.z, yaw, shade: 0.78 + hash * 0.24, isWhite: isWhiteAccent });
         }
-        // 열을 따라 이어지는 다크 스틸 좌석 마운팅 레일
-        railBeams.push({ hw: hw + cfg.dr * 0.52, hl: hl + cfg.dr * 0.52, r: cr + cfg.dr * 0.52, y: yTop + 0.14 });
       }
-      const mesh = new THREE.Mesh(buildRRLoft(rings, 2.5, false, 112), concMat);
+      // uRepeat = 48~72 -> 300m 둘레에 콘크리트 텍스처가 4.5m 실측 간격으로 정밀 타일링!
+      const mesh = new THREE.Mesh(buildRRLoft(rings, cfg.uRep, false, 112), concMat);
       mesh.position.set(0, 0, CZ);
       gInt.add(mesh);
     };
 
-    // 모바일/PC 프레임 유지하며 2배 고밀도 배치 (seatStep: 0.70 / 0.80 / 0.94m -> 총 ~11,500석, 단 2 Draw Calls!)
-    buildSteppedTier({ tierIdx: 1, rows: 12, hw0: 32.8, hl0: 44.8, r0: 9.5,  y0: 1.35, dr: 1.12, dy: 0.74, seatStep: 0.70, aisleEvery: 26, skipSouthCenter: true });
+    buildSteppedTier({ tierIdx: 1, rows: 12, hw0: 32.8, hl0: 44.8, r0: 9.5,  y0: 1.35, dr: 1.12, dy: 0.74, seatStep: 0.70, aisleEvery: 26, skipSouthCenter: true,  uRep: 48 });
 
     const vipBand1 = new THREE.Mesh(buildRRLoft([
       { hw: 46.4, hl: 58.4, r: 22.9, y: 10.2, v: 0 },
@@ -7687,7 +7731,7 @@ export class Theater {
     ribbon1.position.set(0, 0, CZ);
     gInt.add(vipBand1, ribbon1);
 
-    buildSteppedTier({ tierIdx: 2, rows: 11, hw0: 46.2, hl0: 58.2, r0: 22.9, y0: 13.3, dr: 1.16, dy: 0.86, seatStep: 0.80, aisleEvery: 28, skipSouthCenter: false });
+    buildSteppedTier({ tierIdx: 2, rows: 11, hw0: 46.2, hl0: 58.2, r0: 22.9, y0: 13.3, dr: 1.16, dy: 0.86, seatStep: 0.80, aisleEvery: 28, skipSouthCenter: false, uRep: 60 });
 
     const ribbon2 = new THREE.Mesh(buildRRLoft([
       { hw: 58.8, hl: 70.8, r: 35.4, y: 22.7, v: 0 },
@@ -7696,34 +7740,36 @@ export class Theater {
     ribbon2.position.set(0, 0, CZ);
     gInt.add(ribbon2);
 
-    buildSteppedTier({ tierIdx: 3, rows: 10, hw0: 59.2, hl0: 71.2, r0: 35.6, y0: 23.5, dr: 1.24, dy: 1.02, seatStep: 0.94, aisleEvery: 30, skipSouthCenter: false });
+    buildSteppedTier({ tierIdx: 3, rows: 10, hw0: 59.2, hl0: 71.2, r0: 35.6, y0: 23.5, dr: 1.24, dy: 1.02, seatStep: 0.94, aisleEvery: 30, skipSouthCenter: false, uRep: 72 });
 
     const upperBackWall = new THREE.Mesh(buildRRLoft([
       { hw: 71.8, hl: 83.8, r: 47.6, y: 33.6, v: 0 },
-      { hw: 72.8, hl: 84.8, r: 48.2, y: 37.5, v: 1 },
-    ], 1.0, false), darkConcMat);
+      { hw: 72.8, hl: 84.8, r: 48.2, y: 37.5, v: 2 },
+    ], 72.0, false), darkConcMat);
     upperBackWall.position.set(0, 0, CZ);
     gInt.add(upperBackWall);
 
-    // ★ 포토리얼리스틱 PBR 사출 폴리프로필렌 바이에른 레드 버킷 시트 + 바닥 고정형 스틸 브래킷 ★
+    // ★ 포토리얼리스틱 PBR 사출 폴리프로필렌 바이에른 레드 버킷 시트 + 스틸 T-브래킷 & 베이스 볼트 플레이트 ★
     const bucketGeo = buildMoldedStadiumSeatGeo();
-    const legGeo = new THREE.BoxGeometry(0.12, 0.34, 0.30);
+    const legGeo    = new THREE.BoxGeometry(0.08, 0.34, 0.24);
+    const footGeo   = new THREE.BoxGeometry(0.32, 0.04, 0.30);
     const bucketMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: seatMap,
       normalMap: seatNrm,
-      normalScale: new THREE.Vector2(1.25, 1.25),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: seatRough,
-      roughness: 0.72,
-      metalness: 0.05,
-      envMapIntensity: 0.55,
+      roughness: 0.78,
+      metalness: 0.04,
+      envMapIntensity: 0.45,
     });
     const legMat = new THREE.MeshStandardMaterial({
-      color: 0x16181e, roughness: 0.55, metalness: 0.78,
+      color: 0x1a1d24, roughness: 0.52, metalness: 0.78,
     });
     const totalBowlSeats = seatTransforms.length;
     const bowlBucketInst = new THREE.InstancedMesh(bucketGeo, bucketMat, totalBowlSeats);
     const bowlLegInst    = new THREE.InstancedMesh(legGeo,    legMat,    totalBowlSeats);
+    const bowlFootInst   = new THREE.InstancedMesh(footGeo,   legMat,    totalBowlSeats);
     for (let i = 0; i < totalBowlSeats; i++) {
       const st = seatTransforms[i];
       dum.position.set(st.x, st.y, st.z);
@@ -7731,19 +7777,23 @@ export class Theater {
       dum.scale.set(1, 1, 1);
       dum.updateMatrix();
       bowlBucketInst.setMatrixAt(i, dum.matrix);
-      // 깊은 리니어 색공간 바이에른 크림슨 (과노출 없이 진하고 묵직한 실제 경기장 레드!)
       if (st.isWhite) tmpCol.setRGB(0.68 * st.shade, 0.68 * st.shade, 0.70 * st.shade);
       else            tmpCol.setRGB(0.46 * st.shade, 0.032 * st.shade, 0.042 * st.shade);
       bowlBucketInst.setColorAt(i, tmpCol);
 
-      dum.position.set(st.x, st.y + 0.16, st.z);
+      dum.position.set(st.x, st.y + 0.17, st.z);
       dum.updateMatrix();
       bowlLegInst.setMatrixAt(i, dum.matrix);
+
+      dum.position.set(st.x, st.y + 0.02, st.z);
+      dum.updateMatrix();
+      bowlFootInst.setMatrixAt(i, dum.matrix);
     }
     bowlBucketInst.instanceMatrix.needsUpdate = true;
     if (bowlBucketInst.instanceColor) bowlBucketInst.instanceColor.needsUpdate = true;
     bowlLegInst.instanceMatrix.needsUpdate = true;
-    gInt.add(bowlBucketInst, bowlLegInst);
+    bowlFootInst.instanceMatrix.needsUpdate = true;
+    gInt.add(bowlBucketInst, bowlLegInst, bowlFootInst);
 
     // 1층 상단 노출 콘크리트 보미토리 출입구 12개
     const vomPts = makeRRUniform(44.2, 56.2, 21.4, 12);
@@ -7761,18 +7811,14 @@ export class Theater {
     gInt.add(vomWallInst, vomHoleInst);
 
     // 6. 남측 하단 스탠드 보미토리 콘크리트 터널 & 중앙 계단 + 철제 펜스
-    const tunnelConcMat = new THREE.MeshStandardMaterial({
-      map: concMap, normalMap: concNrm, normalScale: new THREE.Vector2(0.85, 0.85),
-      color: 0x4c4f56, roughness: 0.88, metalness: 0.04,
-    });
-    const tFloor   = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.6, 10.5), tunnelConcMat); tFloor.position.set(0, 9.95, 41.0);
-    const tWallL   = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.2, 10.2), tunnelConcMat); tWallL.position.set(-4.1, 12.5, 40.8);
-    const tWallR   = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.2, 10.2), tunnelConcMat); tWallR.position.set( 4.1, 12.5, 40.8);
-    const tCeil    = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.7, 8.2),  darkConcMat);   tCeil.position.set(0, 15.1, 42.2);
-    const tBack    = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.4, 0.8),  darkConcMat);   tBack.position.set(0, 12.5, 46.0);
-    const tParapet = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.05, 0.42), tunnelConcMat); tParapet.position.set(0, 10.75, 35.85);
-    const wingL    = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.5, 4.6), tunnelConcMat); wingL.position.set(-3.45, 11.0, 36.8);
-    const wingR    = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.5, 4.6), tunnelConcMat); wingR.position.set( 3.45, 11.0, 36.8);
+    const tFloor   = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.6, 10.5), concMat);     tFloor.position.set(0, 9.95, 41.0);
+    const tWallL   = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.2, 10.2), concMat);     tWallL.position.set(-4.1, 12.5, 40.8);
+    const tWallR   = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.2, 10.2), concMat);     tWallR.position.set( 4.1, 12.5, 40.8);
+    const tCeil    = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.7, 8.2),  darkConcMat); tCeil.position.set(0, 15.1, 42.2);
+    const tBack    = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.4, 0.8),  darkConcMat); tBack.position.set(0, 12.5, 46.0);
+    const tParapet = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.05, 0.42), concMat);    tParapet.position.set(0, 10.75, 35.85);
+    const wingL    = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.5, 4.6), concMat);     wingL.position.set(-3.45, 11.0, 36.8);
+    const wingR    = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.5, 4.6), concMat);     wingR.position.set( 3.45, 11.0, 36.8);
     gInt.add(tFloor, tWallL, tWallR, tCeil, tBack, tParapet, wingL, wingR);
 
     const stairSteps = 24;
@@ -7806,10 +7852,10 @@ export class Theater {
       gInt.add(hr);
     }
 
-    // 7. 야간 알리안츠 아레나 반투명 지붕 멤브레인 + 붉은 발광 오큘러스 링 + 투광등 어레이
+    // 7. ★ 포토리얼리스틱 3D 스타디움 지붕 캐노피 (48본 3D 강철 방사 트러스 + 투광등 뱅크 & 볼류메트릭 글레어 + PA 스피커!) ★
     const roofMat = new THREE.MeshStandardMaterial({
-      map: roofMap, emissiveMap: roofMap, emissive: new THREE.Color(0xb82e26),
-      emissiveIntensity: 0.34, color: 0x46484e, roughness: 0.68, metalness: 0.14, side: THREE.DoubleSide,
+      map: roofMap, emissiveMap: roofMap, emissive: new THREE.Color(0xc82a20),
+      emissiveIntensity: 0.42, color: 0x3a3c42, roughness: 0.66, metalness: 0.16, side: THREE.DoubleSide,
     });
     const roofMesh = new THREE.Mesh(buildRRLoft([
       { hw: 74.0, hl: 86.0, r: 48.0, y: 36.2, v: 1.0 },
@@ -7819,70 +7865,125 @@ export class Theater {
     roofMesh.position.set(0, 0, CZ);
     gInt.add(roofMesh);
 
-    const oculusRim = new THREE.Mesh(buildRRLoft([
-      { hw: 34.4, hl: 46.9, r: 14.6, y: 38.6, v: 0 },
-      { hw: 33.2, hl: 45.7, r: 14.2, y: 39.4, v: 1 },
-    ], 1.0, false), new THREE.MeshBasicMaterial({ color: 0xe62c22, side: THREE.DoubleSide }));
-    oculusRim.position.set(0, 0, CZ);
-    gInt.add(oculusRim);
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.42, metalness: 0.84 });
 
-    const trussMat = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.44, metalness: 0.82 });
-    const floodBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const catPos = [
-      [-32.0, 35.8, CZ - 18, Math.PI / 2], [-32.0, 35.8, CZ + 18, Math.PI / 2],
-      [ 32.0, 35.8, CZ - 18, Math.PI / 2], [ 32.0, 35.8, CZ + 18, Math.PI / 2],
-      [0, 35.8, CZ - 44.5, 0],             [0, 35.8, CZ + 44.5, 0],
-    ];
-    catPos.forEach(([cxp, cyp, czp, ry]) => {
-      const cg = new THREE.Group();
-      cg.position.set(cxp, cyp, czp); cg.rotation.y = ry;
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(17.0, 1.0, 0.85), trussMat);
-      const floodStrip = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.30, 0.58), floodBulbMat);
-      floodStrip.position.y = -0.54;
-      for (const hx of [-6.8, 6.8]) {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.6, 6), trussMat);
-        rod.position.set(hx, 1.9, 0); cg.add(rod);
-      }
-      cg.add(bar, floodStrip);
-      gInt.add(cg);
+    // 48본 실제 3D 캔틸레버 방사형 강철 지붕 거더 + 하부 텐션 타이 (사진 28의 묵직한 천장 철골 구조!)
+    const outerRoofPts = makeRRUniform(73.2, 85.2, 47.6, 48);
+    const innerRoofPts = makeRRUniform(34.2, 46.7, 14.6, 48);
+    const beamInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.62, 1.0), trussMat, 48);
+    const upVec = new THREE.Vector3(0, 1, 0);
+    const pA = new THREE.Vector3(), pB = new THREE.Vector3(), midP = new THREE.Vector3();
+    for (let i = 0; i < 48; i++) {
+      pA.set(outerRoofPts[i].x, 35.8, CZ + outerRoofPts[i].z);
+      pB.set(innerRoofPts[i].x, 38.8, CZ + innerRoofPts[i].z);
+      midP.addVectors(pA, pB).multiplyScalar(0.5);
+      const len = pA.distanceTo(pB);
+      dum.position.copy(midP);
+      dum.scale.set(1, 1, len);
+      dum.lookAt(pB);
+      dum.updateMatrix();
+      beamInst.setMatrixAt(i, dum.matrix);
+    }
+    beamInst.instanceMatrix.needsUpdate = true;
+    gInt.add(beamInst);
+
+    // 오큘러스 안쪽 3D 금속 페시아 + 은은하게 발광하는 크림슨 LED 캐노피 립 (단색 만화 띠 제거!)
+    const oculusMetalLip = new THREE.Mesh(buildRRLoft([
+      { hw: 34.6, hl: 47.1, r: 14.7, y: 38.2, v: 0 },
+      { hw: 33.9, hl: 46.4, r: 14.5, y: 39.4, v: 1 },
+    ], 1.0, false), trussMat);
+    oculusMetalLip.position.set(0, 0, CZ);
+    const oculusRedGlow = new THREE.Mesh(buildRRLoft([
+      { hw: 34.0, hl: 46.5, r: 14.5, y: 38.75, v: 0 },
+      { hw: 33.4, hl: 45.9, r: 14.2, y: 39.25, v: 1 },
+    ], 1.0, false), new THREE.MeshStandardMaterial({
+      color: 0xb81a14, emissive: new THREE.Color(0xff2b1e), emissiveIntensity: 1.35, roughness: 0.45, side: THREE.DoubleSide,
+    }));
+    oculusRedGlow.position.set(0, 0, CZ);
+    gInt.add(oculusMetalLip, oculusRedGlow);
+
+    // 360° 연속 캣워크 링 + 32기 멀티-픽스처 투광등 뱅크 + 실제 야간 아나모픽 광학 글레어 스프라이트! (사진 28!)
+    const floodPts = makeRRUniform(36.2, 48.7, 15.6, 32);
+    const floodHouseInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 0.55, 0.95), trussMat, 32);
+    const floodLensInst  = new THREE.InstancedMesh(new THREE.BoxGeometry(2.9, 0.24, 0.48), new THREE.MeshBasicMaterial({ color: 0xffffff }), 32);
+    const paSpeakerInst  = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 1.85, 0.72), trussMat, 16);
+    const glareMat = new THREE.SpriteMaterial({
+      map: floodGlareMap,
+      color: 0xf4f8ff,
+      transparent: true,
+      opacity: 0.76,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     });
+    floodPts.forEach((p, i) => {
+      const yaw = Math.atan2(-p.nx, -p.nz);
+      dum.position.set(p.x, 37.3, CZ + p.z);
+      dum.rotation.set(0.32, yaw, 0);
+      dum.scale.set(1, 1, 1);
+      dum.updateMatrix();
+      floodHouseInst.setMatrixAt(i, dum.matrix);
+      dum.position.set(p.x - p.nx * 0.25, 37.05, CZ + p.z - p.nz * 0.25);
+      dum.updateMatrix();
+      floodLensInst.setMatrixAt(i, dum.matrix);
 
-    // 1024×512 네이티브 초선명 UEFA 챔피언스리그 × 알리안츠 아레나 야간 전광판 2기
+      // 투광등 램프마다 아나모픽 스타디움 야간 광학 글레어 스프라이트 추가!
+      const sp = new THREE.Sprite(glareMat);
+      sp.position.set(p.x - p.nx * 0.65, 36.85, CZ + p.z - p.nz * 0.65);
+      sp.scale.set(11.5, 5.2, 1);
+      gInt.add(sp);
+
+      // 짝수 위치에 현수 PA 라인어레이 스피커 클러스터 16기
+      if (i % 2 === 0) {
+        dum.position.set(p.x + p.nx * 2.2, 35.8, CZ + p.z + p.nz * 2.2);
+        dum.rotation.set(0.22, yaw, 0);
+        dum.scale.set(1, 1, 1);
+        dum.updateMatrix();
+        paSpeakerInst.setMatrixAt(i / 2, dum.matrix);
+      }
+    });
+    floodHouseInst.instanceMatrix.needsUpdate = true;
+    floodLensInst.instanceMatrix.needsUpdate = true;
+    paSpeakerInst.instanceMatrix.needsUpdate = true;
+    gInt.add(floodHouseInst, floodLensInst, paSpeakerInst);
+
+    // 1536×768 네이티브 다크 브로드캐스트 LED 전광판 2기 (입체 강철 트러스 하우징 + 서스펜션 행거!)
     const jbMat = new THREE.MeshBasicMaterial({ map: jumbotronMap });
     const buildJumbotron = (jz, faceSign) => {
       const jg = new THREE.Group();
       jg.position.set(0, 30.2, jz);
       jg.rotation.x = faceSign * 0.16;
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(19.8, 10.6, 1.25), trussMat);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 9.6), jbMat);
-      face.position.z = faceSign * 0.66;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(19.8, 10.4, 1.35), trussMat);
+      const bezelTop = new THREE.Mesh(new THREE.BoxGeometry(20.1, 0.35, 1.55), ironMat); bezelTop.position.y =  5.18;
+      const bezelBot = new THREE.Mesh(new THREE.BoxGeometry(20.1, 0.35, 1.55), ironMat); bezelBot.position.y = -5.18;
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(19.0, 9.5), jbMat);
+      face.position.z = faceSign * 0.70;
       if (faceSign < 0) face.rotation.y = Math.PI;
-      for (const hx of [-7.8, 7.8]) {
-        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 9.2, 8), trussMat);
-        hanger.position.set(hx, 8.8, 0); jg.add(hanger);
+      for (const hx of [-8.0, -2.8, 2.8, 8.0]) {
+        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 9.4, 8), trussMat);
+        hanger.position.set(hx, 8.9, 0); jg.add(hanger);
       }
-      jg.add(housing, face);
+      jg.add(housing, bezelTop, bezelBot, face);
       gInt.add(jg);
     };
     buildJumbotron(CZ - 40.5,  1);
     buildJumbotron(CZ + 40.5, -1);
 
-    // ★ 물리 역제곱(decay=2.0) 야간 투광등 — 과노출 0%, 붉은 좌석·어두운 콘크리트·선명한 잔디 균형! ★
-    const floodN = new THREE.PointLight(0xf6fbff, 1250, 140, 2.0);
+    // 물리 역제곱(decay=2.0) 야간 투광등 + 피치 중앙 포커스 조명
+    const floodN = new THREE.PointLight(0xf4f8ff, 1450, 150, 2.0);
     floodN.position.set(0, 34, CZ - 20);
-    const floodS = new THREE.PointLight(0xf6fbff, 1250, 140, 2.0);
+    const floodS = new THREE.PointLight(0xf4f8ff, 1450, 150, 2.0);
     floodS.position.set(0, 34, CZ + 20);
-    const redRimLight = new THREE.PointLight(0xe62018, 360, 110, 2.0);
+    const redRimLight = new THREE.PointLight(0xdc1c16, 340, 110, 2.0);
     redRimLight.position.set(0, 36, CZ);
     gInt.add(floodN, floodS, redRimLight);
     this.wonderLights.push(
-      { l: floodN, base: 1250, kind: "allianz" },
-      { l: floodS, base: 1250, kind: "allianz" },
-      { l: redRimLight, base: 360, kind: "allianz" },
+      { l: floodN, base: 1450, kind: "allianz" },
+      { l: floodS, base: 1450, kind: "allianz" },
+      { l: redRimLight, base: 340, kind: "allianz" },
     );
 
     // ════════════════════════════════════════════════════════════════════════
-    // PART B: 외부 바이에른 레드 노을/야경 광장 (중심 x = 0, z = 240 — 사진 30 & 32 완벽 고증!)
+    // PART B: 외부 바이에른 레드 노을/야경 광장 (중심 x = 0, z = 240)
     // ════════════════════════════════════════════════════════════════════════
     const EZ = 240.0;
 
@@ -7894,7 +7995,7 @@ export class Theater {
     gExt.add(extSky);
 
     const plazaMat = new THREE.MeshStandardMaterial({
-      map: plazaMap, roughnessMap: plazaRough, roughness: 0.90, metalness: 0.08, envMapIntensity: 1.05,
+      map: plazaMap, roughnessMap: plazaRough, roughness: 0.90, metalness: 0.08, envMapIntensity: 1.0,
     });
     const plazaGround = new THREE.Mesh(new THREE.PlaneGeometry(580, 580), plazaMat);
     plazaGround.rotation.x = -Math.PI / 2;
@@ -7933,14 +8034,14 @@ export class Theater {
     gateLampInst.instanceMatrix.needsUpdate = true;
     gExt.add(gatePostInst, gateLampInst);
 
-    // ★ 순수 뾰족 마름모(Pure Rhomboid) 붉은 발광 ETFE 외피 (과노출 0%, 3D 매끈 곡면 + 깊은 크림슨!) ★
+    // ★ 2048px 매트-새틴 붉은 발광 다이아몬드 ETFE 외피 (비닐/플라스틱 반사 0%, 실제 내부 투과 LED 질감!) ★
     const etfeProfileAt = (tv) => {
       const ang = -0.36 * Math.PI + tv * (0.94 * Math.PI);
       const y = 19.4 + Math.sin(ang) * 15.2;
       const bulgeBase = Math.cos(ang) * 6.4;
       const slitIndent = (tv > 0.78 && tv < 0.825) ? -1.65 : 0.0;
-      const cushionRow = Math.abs(Math.sin(tv * 8.8 * Math.PI));
-      const pillow3D = (tv < 0.775 || tv > 0.83) ? Math.pow(cushionRow, 0.62) * 0.68 : 0.0;
+      const cushionRow = Math.abs(Math.sin(tv * 12.0 * Math.PI));
+      const pillow3D = (tv < 0.775 || tv > 0.83) ? Math.pow(cushionRow, 0.65) * 0.42 : 0.0;
       return { y, rOff: bulgeBase + pillow3D + slitIndent };
     };
     const etfeRadiusAtY = (yWorld) => {
@@ -7951,7 +8052,7 @@ export class Theater {
     };
 
     const buildAllianzEtfeShell = () => {
-      const segU = 160, segV = 48;
+      const segU = 160, segV = 56;
       const basePts = makeRRUniform(72.5, 62.5, 29.0, segU);
       const N = basePts.length;
       const pos = [], uvs = [], idx = [];
@@ -7983,15 +8084,15 @@ export class Theater {
     const etfeMat = new THREE.MeshStandardMaterial({
       map: etfeMap,
       emissiveMap: etfeMap,
-      emissive: new THREE.Color(0xd81812),
-      emissiveIntensity: 0.56,
+      emissive: new THREE.Color(0xe62016),
+      emissiveIntensity: 0.72,
       normalMap: etfeNrm,
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: etfeRough,
-      color: 0xd02620,
-      roughness: 0.52,
-      metalness: 0.08,
-      envMapIntensity: 0.65,
+      color: 0xa81c18,
+      roughness: 0.92,
+      metalness: 0.03,
+      envMapIntensity: 0.22, // 플라스틱/거울 같은 흰 반사 띠 완전 제거!
     });
     const etfeShell = new THREE.Mesh(buildAllianzEtfeShell(), etfeMat);
     etfeShell.position.set(0, 0, EZ);
@@ -8007,11 +8108,11 @@ export class Theater {
     const extRoofCap = new THREE.Mesh(buildRRLoft([
       { hw: 71.0, hl: 61.0, r: 28.0, y: 33.9, v: 1 },
       { hw: 2.0,  hl: 2.0,  r: 0.8,  y: 34.4, v: 0 },
-    ], 1.0, true), new THREE.MeshStandardMaterial({ color: 0x1e0e10, roughness: 0.74, metalness: 0.12, side: THREE.DoubleSide }));
+    ], 1.0, true), new THREE.MeshStandardMaterial({ color: 0x1e0e10, roughness: 0.78, metalness: 0.10, side: THREE.DoubleSide }));
     extRoofCap.position.set(0, 0, EZ);
     gExt.add(extRoofCap);
 
-    // ★ 순백색 공식 "Allianz (|||) Arena" 채널 레터 (깊은 붉은 다이아몬드 외피 위에서 또렷한 고대비!) ★
+    // ★ 진짜 3D 입체 LED 채널 레터 "Allianz (|||) Arena" (강철 마운팅 거더 + 7단 알루미늄 입체 하우징 + 순백 LED 전면 + 광학 헤일로!) ★
     const makeFlushSignGeo = (w, h, zGap) => {
       const geo = new THREE.PlaneGeometry(w, h, 24, 8);
       const pAttr = geo.attributes.position;
@@ -8019,44 +8120,67 @@ export class Theater {
         const ly = pAttr.getY(i);
         const worldY = 23.6 + ly;
         const rSurf = etfeRadiusAtY(worldY);
-        pAttr.setZ(i, rSurf + 0.25 + zGap);
+        pAttr.setZ(i, rSurf + 0.16 + zGap);
       }
       geo.computeVertexNormals();
       return geo;
     };
 
+    // 1) ETFE 외벽에 볼트로 고정되는 3D 수평 다크 스틸 마운팅 레일 2줄 + 브래킷
+    const railSignMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.45, metalness: 0.82 });
+    for (const ryOff of [-1.45, 1.45]) {
+      const rSurfM = etfeRadiusAtY(23.6 + ryOff);
+      const sRail = new THREE.Mesh(new THREE.BoxGeometry(41.5, 0.22, 0.42), railSignMat);
+      sRail.position.set(4.0, 23.6 + ryOff, EZ - 62.5 - rSurfM - 0.16);
+      gExt.add(sRail);
+    }
+
+    // 2) 7단 마이크로-스택 3D 알루미늄 채널 레터 측면 하우징 (옆에서 봐도 진짜 0.62m 두께 입체 글자!)
+    const houseMat = new THREE.MeshStandardMaterial({
+      map: logoHouseMap, transparent: true, alphaTest: 0.45, color: 0x181b22, roughness: 0.42, metalness: 0.82,
+    });
+    for (let layer = 0; layer < 7; layer++) {
+      const zStep = 0.08 + layer * 0.085;
+      const hMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, zStep), houseMat);
+      hMesh.position.set(4.0, 23.6, EZ - 62.5);
+      hMesh.rotation.y = Math.PI;
+      gExt.add(hMesh);
+    }
+
+    // 3) 전면 순백 LED 발광 아크릴 페이스 (블레이징 화이트 LED 채널 점등!)
+    const logoTextMesh = new THREE.Mesh(
+      makeFlushSignGeo(44.0, 7.0, 0.68),
+      new THREE.MeshBasicMaterial({ map: logoMap, transparent: true, depthWrite: false })
+    );
+    logoTextMesh.position.set(4.0, 23.6, EZ - 62.5);
+    logoTextMesh.rotation.y = Math.PI;
+    gExt.add(logoTextMesh);
+
+    // 4) LED 아크릴 전면 주위 타이트한 야간 광학 헤일로 글로우 (AdditiveBlending)
     const logoGlowMesh = new THREE.Mesh(
-      makeFlushSignGeo(46.0, 7.8, 0.14),
+      makeFlushSignGeo(46.2, 7.8, 0.74),
       new THREE.MeshBasicMaterial({
-        map: logoGlowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.45,
+        map: logoGlowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.68,
       })
     );
     logoGlowMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoGlowMesh.rotation.y = Math.PI;
     gExt.add(logoGlowMesh);
 
-    const logoTextMesh = new THREE.Mesh(
-      makeFlushSignGeo(44.0, 7.0, 0.34),
-      new THREE.MeshBasicMaterial({
-        map: logoMap, transparent: true, depthWrite: false,
-      })
-    );
-    logoTextMesh.position.set(4.0, 23.6, EZ - 62.5);
-    logoTextMesh.rotation.y = Math.PI;
-    gExt.add(logoTextMesh);
-
-    // 물리 역제곱(decay=2.0) 외부 광장 조명 (주황/백색 과노출 0%!)
-    const redBounceL = new THREE.PointLight(0xdc2016, 420, 95, 2.0);
+    // 외부 조명 (매트 크림슨 ETFE + 입체 LED 화이트 사인 + 따뜻한 입구 광원)
+    const signLedWash = new THREE.PointLight(0xfff4f0, 220, 48, 2.0);
+    signLedWash.position.set(4.0, 23.6, EZ - 72.5);
+    const redBounceL = new THREE.PointLight(0xdc2016, 460, 100, 2.0);
     redBounceL.position.set(4.0, 14.0, EZ - 80.0);
-    const gateWarmL = new THREE.PointLight(0xffc982, 110, 42, 2.0);
+    const gateWarmL = new THREE.PointLight(0xffc982, 120, 44, 2.0);
     gateWarmL.position.set(0, 3.6, EZ - 72.0);
-    const twilightKey = new THREE.DirectionalLight(0xffcaa0, 0.62);
+    const twilightKey = new THREE.DirectionalLight(0xffcaa0, 0.45);
     twilightKey.position.set(-110, 65, EZ - 130);
     twilightKey.target.position.set(0, 18, EZ);
-    const blueRim = new THREE.DirectionalLight(0x4c72b4, 0.48);
+    const blueRim = new THREE.DirectionalLight(0x4c72b4, 0.42);
     blueRim.position.set(95, 78, EZ - 60);
     blueRim.target.position.set(0, 18, EZ);
-    gExt.add(redBounceL, gateWarmL, twilightKey, twilightKey.target, blueRim, blueRim.target);
+    gExt.add(signLedWash, redBounceL, gateWarmL, twilightKey, twilightKey.target, blueRim, blueRim.target);
 
     gInt.visible = true;
     gExt.visible = false;
