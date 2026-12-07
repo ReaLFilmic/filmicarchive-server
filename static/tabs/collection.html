@@ -2441,7 +2441,7 @@ window.addEventListener("message", function (e) {
 <body>
 <div class="wrap">
 
-  <h1>컬렉션</h1>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h1 style="margin:0">컬렉션</h1><button type="button" class="col-wipe" style="font-weight:700" onclick="try{window.parent.postMessage({tag:'proto-lists',tab:'public'},'*')}catch(e){}">+ 유저 커스텀 리스트</button></div>
 
   <div class="col-tabs" id="tabs" role="tablist" aria-label="선정 목록"></div>
   <div class="col-meta">

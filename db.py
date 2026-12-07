@@ -245,6 +245,39 @@ CREATE INDEX IF NOT EXISTS idx_records_tmdb ON records (tmdb_id);
 CREATE INDEX IF NOT EXISTS idx_posts_active_id ON posts (id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments (post_id, id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_post_likes_user ON post_likes (user_id, post_id);
+
+CREATE TABLE IF NOT EXISTS user_lists (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  is_public   BOOLEAN NOT NULL DEFAULT true,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS user_list_items (
+  list_id     INTEGER NOT NULL REFERENCES user_lists(id) ON DELETE CASCADE,
+  tmdb_id     INTEGER NOT NULL,
+  title       TEXT NOT NULL DEFAULT '',
+  year        TEXT NOT NULL DEFAULT '',
+  poster_path TEXT NOT NULL DEFAULT '',
+  note        TEXT NOT NULL DEFAULT '',
+  position    INTEGER NOT NULL DEFAULT 0,
+  added_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (list_id, tmdb_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_list_likes (
+  list_id     INTEGER NOT NULL REFERENCES user_lists(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (list_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_lists_user ON user_lists (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_lists_public ON user_lists (updated_at DESC) WHERE is_public = true;
+CREATE INDEX IF NOT EXISTS idx_user_list_items_list ON user_list_items (list_id, position ASC, added_at ASC);
 """
 
 

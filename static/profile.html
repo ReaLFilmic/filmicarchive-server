@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__OG_TITLE__</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=114">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=114">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FILM ARCHIVE">
+<meta property="og:title" content="__OG_TITLE__">
+<meta property="og:description" content="__OG_DESC__">
+<meta property="og:image" content="https://filmicarchive-server.onrender.com/og-v2.png">
+<meta property="og:url" content="__OG_URL__">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="__OG_TITLE__">
+<meta name="twitter:description" content="__OG_DESC__">
+<link rel="preconnect" href="https://image.tmdb.org" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&display=swap">
+<script type="importmap">
+{ "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
+</script>
+<script>
+(function(){try{
+  var C={dark:"#000000",light:"#f5f5f7",burgundy:"#FDEFF3",navy:"#EAF4FF",forest:"#EBFBF3",espresso:"#FDF6EB"};
+  var t=localStorage.getItem("fa-color-theme")||"";
+  if(t==="liquid")t="light";else if(t==="liquid_dark")t="navy";
+  if(!C[t])t=(localStorage.getItem("mode")==="light")?"light":"dark";
+  var isL=(t!=="dark");
+  document.documentElement.setAttribute("data-theme",t);
+  document.documentElement.setAttribute("data-mode",isL?"light":"dark");
+  var mt=document.querySelector('meta[name="theme-color"]');if(mt&&C[t])mt.setAttribute("content",C[t]);
+}catch(e){}})();
+window.__PUB_BOOT__ = __BOOT_JSON__;
+</script>
+<style>
+  :root{
+    --bg:#09090b; --surf:rgba(255,255,255,.045); --surf2:rgba(255,255,255,.08);
+    --line:rgba(255,255,255,.11); --ink:#F5F5F7; --sub:#A1A1AA; --mut:#71717A;
+    --accent:#FF4D7D; --gold:#F5C518;
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
+    --disp:"Archivo","Pretendard Variable",sans-serif;
+  }
+  html[data-mode="light"]{
+    --bg:#F5F5F7; --surf:#FFFFFF; --surf2:#EFEFF4;
+    --line:rgba(0,0,0,.09); --ink:#141416; --sub:#52525B; --mut:#8E8E98;
+    --accent:#E82252; --gold:#D99B00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  button{font-family:var(--sans);cursor:pointer}
+  .shell{max-width:1160px;margin:0 auto;padding:18px 20px 64px}
+  .top{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 16px;margin-bottom:22px;border-radius:18px;
+    background:var(--surf);border:1px solid var(--line);
+    -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+  }
+  .brand{display:inline-flex;align-items:center;gap:8px;font-family:var(--disp);font-weight:800;font-size:16px;letter-spacing:-.04em}
+  .top-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    height:36px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:700;
+    border:1px solid var(--line);background:var(--surf2);color:var(--ink);
+    transition:transform .14s,background .15s,border-color .15s;white-space:nowrap;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:scale(.96)}
+  .btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .btn.rose{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+
+  .hero{
+    display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
+    padding:24px 26px;border-radius:22px;background:var(--surf);border:1px solid var(--line);
+    margin-bottom:22px;
+  }
+  .hero-l{display:flex;align-items:center;gap:16px;min-width:0}
+  .ava{
+    width:62px;height:62px;border-radius:50%;flex:none;display:grid;place-items:center;
+    font-size:26px;font-weight:800;color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.28);
+  }
+  .hero h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+  .handle{font-size:12.5px;color:var(--mut);margin-top:3px;font-weight:600}
+  .stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .stat-pill{
+    display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;
+    background:var(--surf2);border:1px solid var(--line);font-size:12px;color:var(--sub);
+  }
+  .stat-pill b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+  .compat-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;
+    background:rgba(74,222,128,.14);border:1px solid rgba(74,222,128,.36);color:#4ade80;
+    font-size:12px;font-weight:700;
+  }
+  html[data-mode="light"] .compat-pill{color:#15803d;background:rgba(22,163,74,.12)}
+  .hero-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  .sec{margin-bottom:30px}
+  .sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .sec-hd h2{margin:0;font-size:18px;font-weight:800;letter-spacing:-.025em}
+  .seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--surf);border:1px solid var(--line)}
+  .seg button{
+    height:30px;padding:0 12px;border-radius:999px;border:0;background:transparent;
+    color:var(--sub);font-size:12px;font-weight:700;
+  }
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+
+  .shelf-stage{
+    position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--line);
+    background:linear-gradient(180deg,#121216,#0a0a0d);min-height:460px;
+  }
+  html[data-mode="light"] .shelf-stage{background:linear-gradient(180deg,#ececf2,#e2e2ea)}
+  #shelf3dHost{width:100%;height:520px;position:relative}
+  .shelf-boot{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--sub);font-size:13px;pointer-events:none;
+  }
+  .shelf-pager{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0 2px}
+  .insp{
+    display:flex;align-items:flex-start;gap:14px;padding:14px 16px;margin-top:12px;
+    border-radius:16px;background:var(--surf);border:1px solid var(--line);
+  }
+  .insp[hidden]{display:none}
+  .insp img{width:64px;aspect-ratio:2/3;object-fit:cover;border-radius:7px;flex:none;background:var(--surf2)}
+  .insp h3{margin:0 0 4px;font-size:15.5px;font-weight:800}
+  .insp .sc{display:inline-block;color:var(--gold);font-weight:800;font-size:13px;margin-right:8px}
+  .insp p{margin:6px 0 0;color:var(--sub);font-size:13px;line-height:1.55}
+
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px 12px}
+  .pcard{display:flex;flex-direction:column;gap:6px;text-align:left;background:none;border:0;padding:0;color:inherit}
+  .ppost{
+    position:relative;width:100%;aspect-ratio:2/3;border-radius:10px;overflow:hidden;
+    background:var(--surf2);border:1px solid var(--line);transition:transform .18s;
+  }
+  .pcard:hover .ppost{transform:translateY(-3px)}
+  .ppost img{width:100%;height:100%;object-fit:cover;display:block}
+  .ppost .pbadge{
+    position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:999px;
+    background:rgba(0,0,0,.78);color:#FFD449;font-size:11px;font-weight:800;
+  }
+  .ptitle{font-size:13px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pnote{font-size:11.5px;color:var(--sub);line-height:1.4;margin-top:2px}
+
+  .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+  .lcard{
+    display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;
+    background:var(--surf);border:1px solid var(--line);transition:transform .16s,border-color .16s;
+  }
+  .lcard:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .lfan{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;border-radius:10px;overflow:hidden;background:var(--surf2);aspect-ratio:16/7}
+  .lfan img,.lfan .lph{width:100%;height:100%;object-fit:cover;display:block;background:var(--surf2)}
+  .lcard h3{margin:0;font-size:15px;font-weight:800;letter-spacing:-.02em}
+  .lcard p{margin:0;font-size:12.5px;color:var(--sub);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .lmeta{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-top:auto}
+
+  .hist{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:end;height:110px;padding:16px;border-radius:16px;background:var(--surf);border:1px solid var(--line)}
+  .hbar-col{display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+  .hbar{width:100%;min-height:3px;border-radius:5px 5px 2px 2px;background:var(--accent);opacity:.85}
+  .hlbl{font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+
+  .rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+  .rcard{display:flex;gap:12px;padding:13px;border-radius:14px;background:var(--surf);border:1px solid var(--line)}
+  .rcard img{width:54px;aspect-ratio:2/3;border-radius:6px;object-fit:cover;flex:none;background:var(--surf2)}
+  .rcard h4{margin:0 0 3px;font-size:13.5px;font-weight:800}
+  .rcard .rsc{color:var(--gold);font-size:12px;font-weight:800}
+  .rcard p{margin:5px 0 0;font-size:12.5px;color:var(--sub);line-height:1.5;word-break:keep-all}
+  .sp-blur{filter:blur(5px);cursor:pointer;user-select:none}
+
+  .list-hero{padding:24px;border-radius:20px;background:var(--surf);border:1px solid var(--line);margin-bottom:22px}
+  .list-hero h1{margin:0 0 8px;font-size:24px;font-weight:800;letter-spacing:-.03em}
+  .list-hero p{margin:0 0 14px;color:var(--sub);font-size:14px;line-height:1.6}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:999;
+    padding:10px 18px;border-radius:999px;background:#141418;color:#fff;font-size:13px;font-weight:700;
+    box-shadow:0 12px 32px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.16);
+  }
+  .toast[hidden]{display:none}
+  .empty{padding:44px 16px;text-align:center;color:var(--sub);border-radius:16px;background:var(--surf);border:1px solid var(--line)}
+  @media (max-width:700px){
+    .shell{padding:12px 12px 54px}
+    .hero{padding:18px 16px}
+    #shelf3dHost{height:400px}
+    .pgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <a class="brand" href="/">FILM ARCHIVE</a>
+    <div class="top-acts">
+      <a class="btn" href="/">홈으로</a>
+      <a class="btn pri" href="/shelf">내 3D 진열장 만들기</a>
+    </div>
+  </header>
+  <main id="app"><div class="empty">불러오는 중…</div></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="/shelf3d.js?v=290"></script>
+<script>
+(function(){
+  "use strict";
+  var BOOT = window.__PUB_BOOT__ || { mode: "profile", handle: "" };
+  var appEl = document.getElementById("app");
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.hidden = true; }, 2400);
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function avaColor(name) {
+    var cols = ["#e11d48","#2563eb","#059669","#d97706","#7c3aed","#0891b2"];
+    var h = 0; String(name || "F").split("").forEach(function(ch){ h = (h * 31 + ch.charCodeAt(0)) % 997; });
+    return cols[h % cols.length];
+  }
+  function posterUrlOf(item, sz) {
+    var pp = item && item.poster_path ? String(item.poster_path) : "";
+    if (pp && pp.charAt(0) === "/") return "https://image.tmdb.org/t/p/" + (sz || "w342") + pp;
+    if (item && item.tmdb_id) return "/api/watch/poster/" + item.tmdb_id + "?lang=ko&sz=" + (sz || "w342");
+    return "";
+  }
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast(okMsg || "링크를 복사했어요"); }).catch(function(){ fallbackCopy(text, okMsg); });
+    } else fallbackCopy(text, okMsg);
+  }
+  function fallbackCopy(text, okMsg) {
+    try {
+      var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      showToast(okMsg || "링크를 복사했어요");
+    } catch (e) { showToast("주소창의 링크를 복사해 주세요"); }
+  }
+
+  var state = {
+    data: null,
+    shelfMode: "3d",
+    caseStyle: "bluray",
+    shelfView: "face",
+    page: 0,
+    selectedTid: 0,
+    shelf3d: null,
+    metaCache: {}
+  };
+
+  function hydrateMissingTitles(items, cb) {
+    var missing = (items || []).filter(function(it){ return it && it.tmdb_id && !it.title && !state.metaCache[it.tmdb_id]; }).slice(0, 18);
+    if (!missing.length) return;
+    Promise.all(missing.map(function(it){
+      return fetch("/api/tmdb/movie/" + it.tmdb_id + "?language=ko-KR", { credentials: "same-origin" })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(d){
+          if (d && d.id) {
+            state.metaCache[it.tmdb_id] = {
+              title: d.title || d.original_title || "",
+              year: String(d.release_date || "").slice(0, 4),
+              poster_path: d.poster_path || it.poster_path || ""
+            };
+            it.title = state.metaCache[it.tmdb_id].title;
+            it.year = state.metaCache[it.tmdb_id].year;
+            if (!it.poster_path && d.poster_path) it.poster_path = d.poster_path;
+          }
+        }).catch(function(){});
+    })).then(function(){ if (cb) cb(); });
+  }
+
+  function update3DShelf() {
+    var host = document.getElementById("shelf3dHost");
+    if (!host || state.shelfMode !== "3d" || !state.data) return;
+    var items = state.data.shelf_items || [];
+    if (!items.length) return;
+    var per = (state.shelfView === "spine") ? 28 : (window.innerWidth <= 700 ? 12 : 18);
+    var pages = Math.max(1, Math.ceil(items.length / per));
+    if (state.page >= pages) state.page = pages - 1;
+    var slice = items.slice(state.page * per, (state.page + 1) * per);
+
+    var mountNow = function(S3D) {
+      if (!S3D || !S3D.create) return;
+      if (!state.shelf3d) {
+        state.shelf3d = S3D.create(host, {
+          onSelect: function(fid) {
+            var tid = parseInt(String(fid || "").replace(/^t/, ""), 10) || 0;
+            state.selectedTid = (state.selectedTid === tid) ? 0 : tid;
+            paintInspector();
+            update3DShelf();
+          }
+        });
+      }
+      var boot = document.getElementById("shelfBoot");
+      if (boot) boot.hidden = true;
+      var payload = slice.map(function(it){
+        return {
+          film: { id: "t" + it.tmdb_id, tmdbId: it.tmdb_id, ko: it.title || ("영화 #" + it.tmdb_id), en: "", year: it.year || "", dir: "" },
+          poster: "/api/watch/poster/" + it.tmdb_id + "?lang=ko&sz=w500",
+          tmdbId: it.tmdb_id
+        };
+      });
+      state.shelf3d.update({
+        view: state.shelfView,
+        caseStyle: state.caseStyle,
+        selectedId: state.selectedTid ? ("t" + state.selectedTid) : null,
+        removeMode: false,
+        items: payload,
+        isLight: document.documentElement.getAttribute("data-mode") === "light",
+        theme: document.documentElement.getAttribute("data-theme") || "dark"
+      });
+      var pg = document.getElementById("shelfPager");
+      if (pg) {
+        pg.hidden = (pages <= 1);
+        pg.innerHTML =
+          '<button type="button" class="btn" id="pgPrev"' + (state.page <= 0 ? ' disabled' : '') + '>이전 선반</button>' +
+          '<span style="font-size:12.5px;color:var(--sub);font-weight:700">' + (state.page + 1) + ' / ' + pages + '</span>' +
+          '<button type="button" class="btn" id="pgNext"' + (state.page >= pages - 1 ? ' disabled' : '') + '>다음 선반</button>';
+        var p1 = document.getElementById("pgPrev"), p2 = document.getElementById("pgNext");
+        if (p1) p1.onclick = function(){ if (state.page > 0) { state.page--; update3DShelf(); } };
+        if (p2) p2.onclick = function(){ if (state.page < pages - 1) { state.page++; update3DShelf(); } };
+      }
+    };
+    if (window.Shelf3D) mountNow(window.Shelf3D);
+    else window.__onShelf3DReady = mountNow;
+  }
+
+  function paintInspector() {
+    var el = document.getElementById("shelfInsp");
+    if (!el || !state.data) return;
+    if (!state.selectedTid) { el.hidden = true; return; }
+    var it = (state.data.shelf_items || []).filter(function(x){ return x.tmdb_id === state.selectedTid; })[0];
+    if (!it) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML =
+      '<img src="' + esc(posterUrlOf(it, "w185")) + '" alt="">' +
+      '<div style="flex:1;min-width:0">' +
+        '<h3>' + esc(it.title || ("영화 #" + it.tmdb_id)) + (it.year ? ' <span style="font-weight:500;color:var(--mut);font-size:13px">(' + esc(it.year) + ')</span>' : '') + '</h3>' +
+        '<div>' + (it.score > 0 ? '<span class="sc">★ ' + Number(it.score).toFixed(1) + '</span>' : '') +
+          (it.watched_at ? '<span style="font-size:12px;color:var(--mut)">' + esc(it.watched_at) + '</span>' : '') + '</div>' +
+        (it.comment ? '<p class="' + (it.spoiler ? 'sp-blur' : '') + '" onclick="this.classList.remove(\'sp-blur\')">' + esc(it.comment) + '</p>' : '') +
+      '</div>';
+  }
+
+  function renderProfile(d) {
+    state.data = d;
+    var u = d.user;
+    var shareUrl = u.share_url || location.href;
+    var cp = d.compatibility;
+    var compatHtml = (cp && cp.match_pct != null)
+      ? '<span class="compat-pill">나와 취향 궁합 ' + cp.match_pct + '% · ' + esc(cp.tier) + '</span>'
+      : '';
+    var followHtml = !u.is_me
+      ? '<button type="button" class="btn ' + (u.is_following ? '' : 'rose') + '" id="pubFollowBtn" aria-pressed="' + (!!u.is_following) + '">' + (u.is_following ? '팔로잉' : '팔로우') + '</button>'
+      : '';
+
+    var hist = d.rating_hist || {};
+    var keys = ["0.5","1.0","1.5","2.0","2.5","3.0","3.5","4.0","4.5","5.0"];
+    var maxH = Math.max.apply(null, keys.map(function(k){ return Number(hist[k] || 0); }).concat([1]));
+    var histHtml = '<div class="hist">' + keys.map(function(k){
+      var v = Number(hist[k] || 0);
+      var pct = Math.max(4, Math.round((v / maxH) * 100));
+      return '<div class="hbar-col" title="★' + k + ' · ' + v + '편"><div class="hbar" style="height:' + (v ? pct : 3) + '%;opacity:' + (v ? .9 : .2) + '"></div><span class="hlbl">' + k + '</span></div>';
+    }).join("") + '</div>';
+
+    var shelfHtml = "";
+    if (!(d.shelf_items && d.shelf_items.length)) {
+      shelfHtml = '<div class="empty">아직 진열장에 담긴 영화가 없습니다.</div>';
+    } else if (state.shelfMode === "3d") {
+      shelfHtml =
+        '<div class="shelf-stage"><div id="shelf3dHost"><div class="shelf-boot" id="shelfBoot">3D 블루레이 진열장 불러오는 중…</div></div></div>' +
+        '<div class="shelf-pager" id="shelfPager" hidden></div>' +
+        '<div class="insp" id="shelfInsp" hidden></div>';
+    } else {
+      shelfHtml = '<div class="pgrid">' + d.shelf_items.map(function(it){
+        return '<button type="button" class="pcard" data-insp="' + it.tmdb_id + '">' +
+          '<div class="ppost"><img src="' + esc(posterUrlOf(it, "w342")) + '" alt="" loading="lazy">' +
+          (it.score > 0 ? '<span class="pbadge">★ ' + Number(it.score).toFixed(1) + '</span>' : '') +
+          '</div><span class="ptitle">' + esc(it.title || ("영화 #" + it.tmdb_id)) + '</span></button>';
+      }).join("") + '</div><div class="insp" id="shelfInsp" hidden></div>';
+    }
+
+    var listsHtml = (d.lists && d.lists.length)
+      ? '<div class="lgrid">' + d.lists.map(function(ls){
+          var pv = ls.previews || [];
+          var fan = [0,1,2,3].map(function(idx){
+            var p = pv[idx];
+            return p ? '<img src="' + esc(posterUrlOf(p, "w185")) + '" alt="" loading="lazy">' : '<span class="lph"></span>';
+          }).join("");
+          return '<a class="lcard" href="/list/' + ls.id + '">' +
+            '<div class="lfan">' + fan + '</div>' +
+            '<h3>' + esc(ls.title) + (ls.is_public ? '' : ' <span style="font-size:11px;color:var(--mut)">(비공개)</span>') + '</h3>' +
+            (ls.description ? '<p>' + esc(ls.description) + '</p>' : '') +
+            '<div class="lmeta"><span>영화 ' + ls.item_count + '편</span><span>♥ ' + ls.like_count + '</span></div>' +
+          '</a>';
+        }).join("") + '</div>'
+      : '<div class="empty">아직 공개된 커스텀 리스트가 없습니다.</div>';
+
+    var revHtml = (d.reviews && d.reviews.length)
+      ? '<div class="rlist">' + d.reviews.slice(0, 12).map(function(rv){
+          return '<div class="rcard">' +
+            '<img src="' + esc(posterUrlOf(rv, "w185")) + '" alt="" loading="lazy">' +
+            '<div style="min-width:0;flex:1">' +
+              '<h4>' + esc(rv.title || ("영화 #" + rv.tmdb_id)) + '</h4>' +
+              (rv.score > 0 ? '<span class="rsc">★ ' + Number(rv.score).toFixed(1) + '</span>' : '') +
+              '<p class="' + (rv.spoiler ? 'sp-blur' : '') + '" onclick="this.classList.remove(\'sp-blur\')">' + esc(rv.comment) + '</p>' +
+            '</div></div>';
+        }).join("") + '</div>'
+      : '';
+
+    appEl.innerHTML =
+      '<section class="hero">' +
+        '<div class="hero-l">' +
+          '<div class="ava" style="background:' + avaColor(u.nickname) + '">' + esc((u.nickname || "F").slice(0, 1)) + '</div>' +
+          '<div style="min-width:0">' +
+            '<h1>' + esc(u.nickname) + '</h1>' +
+            '<div class="handle">filmicarchive · /u/' + esc(u.nickname) + '</div>' +
+            '<div class="stats">' +
+              '<span class="stat-pill">평가 <b>' + u.rated_count + '</b>편</span>' +
+              (u.avg_score > 0 ? '<span class="stat-pill">평균 <b>★ ' + Number(u.avg_score).toFixed(1) + '</b></span>' : '') +
+              '<span class="stat-pill">만점작 <b>' + u.five_count + '</b>편</span>' +
+              '<span class="stat-pill">팔로워 <b id="fwerCnt">' + u.follower_count + '</b></span>' +
+              '<span class="stat-pill">리스트 <b>' + u.list_count + '</b>개</span>' +
+              compatHtml +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-r">' +
+          followHtml +
+          '<button type="button" class="btn pri" id="copyProfileBtn">공유 링크 복사</button>' +
+        '</div>' +
+      '</section>' +
+
+      '<section class="sec">' +
+        '<div class="sec-hd">' +
+          '<h2>3D 블루레이 진열장 (' + (d.shelf_items || []).length + '편)</h2>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<div class="seg" role="group" aria-label="보기 방식">' +
+              '<button type="button" data-smode="3d" aria-pressed="' + (state.shelfMode === "3d") + '">3D 진열장</button>' +
+              '<button type="button" data-smode="grid" aria-pressed="' + (state.shelfMode === "grid") + '">포스터 그리드</button>' +
+            '</div>' +
+            (state.shelfMode === "3d" ? (
+              '<div class="seg" role="group" aria-label="케이스">' +
+                '<button type="button" data-cstyle="bluray" aria-pressed="' + (state.caseStyle === "bluray") + '">블루레이</button>' +
+                '<button type="button" data-cstyle="clear" aria-pressed="' + (state.caseStyle === "clear") + '">클리어</button>' +
+                '<button type="button" data-cstyle="dvd" aria-pressed="' + (state.caseStyle === "dvd") + '">DVD</button>' +
+              '</div>' +
+              '<div class="seg" role="group" aria-label="진열 각도">' +
+                '<button type="button" data-sview="face" aria-pressed="' + (state.shelfView === "face") + '">표지</button>' +
+                '<button type="button" data-sview="spine" aria-pressed="' + (state.shelfView === "spine") + '">책등</button>' +
+              '</div>'
+            ) : '') +
+          '</div>' +
+        '</div>' +
+        shelfHtml +
+      '</section>' +
+
+      '<section class="sec">' +
+        '<div class="sec-hd"><h2>커스텀 영화 리스트</h2></div>' +
+        listsHtml +
+      '</section>' +
+
+      (u.rated_count > 0 ? '<section class="sec"><div class="sec-hd"><h2>별점 분포</h2></div>' + histHtml + '</section>' : '') +
+      (revHtml ? '<section class="sec"><div class="sec-hd"><h2>최근 한줄평</h2></div>' + revHtml + '</section>' : '');
+
+    var cpBtn = document.getElementById("copyProfileBtn");
+    if (cpBtn) cpBtn.onclick = function(){ copyText(shareUrl, "공개 프로필 · 3D 진열장 링크를 복사했어요!"); };
+
+    var fBtn = document.getElementById("pubFollowBtn");
+    if (fBtn) fBtn.onclick = function(){
+      if (!d.logged_in) { location.href = "/login"; return; }
+      var nextF = !u.is_following;
+      fetch("/api/social/follow/" + u.user_id, { method: nextF ? "POST" : "DELETE", credentials: "same-origin" })
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          if (res && res.ok) {
+            u.is_following = !!res.is_following;
+            u.follower_count = res.target_follower_count;
+            fBtn.setAttribute("aria-pressed", u.is_following ? "true" : "false");
+            fBtn.className = "btn " + (u.is_following ? "" : "rose");
+            fBtn.textContent = u.is_following ? "팔로잉" : "팔로우";
+            var fc = document.getElementById("fwerCnt"); if (fc) fc.textContent = u.follower_count;
+            showToast(u.is_following ? (u.nickname + "님을 팔로우했어요") : "팔로우를 취소했어요");
+          }
+        });
+    };
+
+    Array.prototype.forEach.call(appEl.querySelectorAll("[data-smode]"), function(b){
+      b.onclick = function(){
+        var m = b.getAttribute("data-smode");
+        if (m === state.shelfMode) return;
+        if (state.shelf3d) { try { state.shelf3d.dispose(); } catch(e){} state.shelf3d = null; }
+        state.shelfMode = m;
+        renderProfile(d);
+      };
+    });
+    Array.prototype.forEach.call(appEl.querySelectorAll("[data-cstyle]"), function(b){
+      b.onclick = function(){
+        state.caseStyle = b.getAttribute("data-cstyle");
+        Array.prototype.forEach.call(appEl.querySelectorAll("[data-cstyle]"), function(x){ x.setAttribute("aria-pressed", x.getAttribute("data-cstyle") === state.caseStyle ? "true" : "false"); });
+        update3DShelf();
+      };
+    });
+    Array.prototype.forEach.call(appEl.querySelectorAll("[data-sview]"), function(b){
+      b.onclick = function(){
+        state.shelfView = b.getAttribute("data-sview");
+        state.page = 0;
+        Array.prototype.forEach.call(appEl.querySelectorAll("[data-sview]"), function(x){ x.setAttribute("aria-pressed", x.getAttribute("data-sview") === state.shelfView ? "true" : "false"); });
+        update3DShelf();
+      };
+    });
+    Array.prototype.forEach.call(appEl.querySelectorAll("[data-insp]"), function(b){
+      b.onclick = function(){
+        state.selectedTid = parseInt(b.getAttribute("data-insp"), 10) || 0;
+        paintInspector();
+      };
+    });
+
+    if (state.shelfMode === "3d") setTimeout(update3DShelf, 20);
+    paintInspector();
+  }
+
+  function renderPublicList(d) {
+    var ls = d.list;
+    var items = d.items || [];
+    appEl.innerHTML =
+      '<section class="list-hero">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+          '<a class="btn" href="' + esc(ls.author_profile_path) + '">← ' + esc(ls.author) + '의 3D 진열장 보기</a>' +
+          '<div style="display:flex;gap:8px">' +
+            '<button type="button" class="btn ' + (ls.liked ? 'rose' : '') + '" id="listLikeBtn">♥ <span id="listLikeCnt">' + ls.like_count + '</span></button>' +
+            '<button type="button" class="btn pri" id="listShareBtn">리스트 링크 복사</button>' +
+          '</div>' +
+        '</div>' +
+        '<h1 style="margin-top:16px">' + esc(ls.title) + '</h1>' +
+        (ls.description ? '<p>' + esc(ls.description) + '</p>' : '') +
+        '<div class="stats"><span class="stat-pill">큐레이터 <b>' + esc(ls.author) + '</b></span><span class="stat-pill">수록 작품 <b>' + items.length + '</b>편</span></div>' +
+      '</section>' +
+      (items.length
+        ? '<div class="pgrid">' + items.map(function(it, idx){
+            return '<div class="pcard">' +
+              '<div class="ppost"><img src="' + esc(posterUrlOf(it, "w342")) + '" alt="" loading="lazy">' +
+                '<span class="pbadge">#' + (idx + 1) + '</span>' +
+              '</div>' +
+              '<span class="ptitle">' + esc(it.title || ("영화 #" + it.tmdb_id)) + (it.year ? ' (' + esc(it.year) + ')' : '') + '</span>' +
+              (it.note ? '<span class="pnote">' + esc(it.note) + '</span>' : '') +
+            '</div>';
+          }).join("") + '</div>'
+        : '<div class="empty">아직 담긴 영화가 없습니다.</div>');
+
+    document.getElementById("listShareBtn").onclick = function(){
+      copyText(ls.share_url || location.href, "커스텀 리스트 공유 링크를 복사했어요!");
+    };
+    var lb = document.getElementById("listLikeBtn");
+    lb.onclick = function(){
+      if (!d.logged_in) { location.href = "/login"; return; }
+      var nextL = !ls.liked;
+      fetch("/api/lists/" + ls.id + "/like", { method: nextL ? "POST" : "DELETE", credentials: "same-origin" })
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          if (res && res.ok) {
+            ls.liked = !!res.liked;
+            ls.like_count = res.like_count;
+            lb.className = "btn " + (ls.liked ? "rose" : "");
+            document.getElementById("listLikeCnt").textContent = ls.like_count;
+          }
+        });
+    };
+  }
+
+  if (BOOT.mode === "list" && BOOT.listId) {
+    fetch("/api/lists/" + BOOT.listId, { credentials: "same-origin" })
+      .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+      .then(function(res){
+        if (!res.ok || !res.d || !res.d.ok) {
+          appEl.innerHTML = '<div class="empty">' + esc((res.d && res.d.error) || "리스트를 불러올 수 없습니다.") + '</div>';
+          return;
+        }
+        renderPublicList(res.d);
+      }).catch(function(){ appEl.innerHTML = '<div class="empty">네트워크 오류가 발생했습니다.</div>'; });
+  } else {
+    fetch("/api/u/" + encodeURIComponent(BOOT.handle || ""), { credentials: "same-origin" })
+      .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+      .then(function(res){
+        if (!res.ok || !res.d || !res.d.ok) {
+          appEl.innerHTML = '<div class="empty">' + esc((res.d && res.d.error) || "프로필을 찾을 수 없습니다.") + '</div>';
+          return;
+        }
+        renderProfile(res.d);
+        hydrateMissingTitles((res.d.shelf_items || []).concat(res.d.reviews || []), function(){
+          if (state.shelfMode === "grid") renderProfile(res.d);
+          else { paintInspector(); update3DShelf(); }
+        });
+      }).catch(function(){ appEl.innerHTML = '<div class="empty">프로필을 불러오지 못했습니다.</div>'; });
+  }
+})();
+</script>
+</body>
+</html>

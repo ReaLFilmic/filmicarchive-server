@@ -16,6 +16,7 @@ from critics import bp as critics_bp
 from mood import bp as mood_bp
 from talk import bp as talk_bp
 from social import bp as social_bp
+from lists import bp as lists_bp
 
 load_dotenv()
 
@@ -47,6 +48,7 @@ app.register_blueprint(critics_bp)        # IMDb · 메타크리틱 · 로튼토
 app.register_blueprint(mood_bp)           # 기분 문장 맞춤 영화 추천 — mood.py
 app.register_blueprint(talk_bp)           # 이슈 영화 실시간 톡 — talk.py
 app.register_blueprint(social_bp)         # 유저 팔로우 · 취향 궁합 분석 — social.py
+app.register_blueprint(lists_bp)          # 공개 프로필 · 3D 진열장 공유 · 유저 커스텀 리스트 — lists.py
 
 import gzip as _gzip
 import hashlib as _hashlib
@@ -213,7 +215,7 @@ def _anti_crawl_guard():
         ok = _check_rate_limit(ip, "watch_act", 900, 60.0)
     elif is_api:
         ok = _check_rate_limit(ip, "api", 260, 60.0)
-    elif path in _SPA_PATHS or path == "/shop3d" or path.startswith("/watch/"):
+    elif path in _SPA_PATHS or path == "/shop3d" or path.startswith(("/watch/", "/u/", "/list/")):
         ok = _check_rate_limit(ip, "page", 80, 60.0)
     else:
         ok = True

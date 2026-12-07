@@ -4968,7 +4968,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "289";
+  var TAB_VER = "290";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5090,6 +5090,14 @@
     }
     if (d && d.tag === "proto-import") {
       if (typeof window.__openQuickImport === "function") window.__openQuickImport();
+      return;
+    }
+    if (d && d.tag === "proto-lists") {
+      if (typeof window.__openListHub === "function") window.__openListHub(d.tab || "public");
+      return;
+    }
+    if (d && d.tag === "proto-share-profile") {
+      if (typeof window.__shareMyProfile === "function") window.__shareMyProfile(!!d.openTab);
       return;
     }
     if (d && d.tag === "proto-still" && (d.src || d.urls)) {
@@ -8249,6 +8257,9 @@
             '<span class="live-dot" aria-hidden="true"></span>' +
             '<span>실시간 톡</span>' +
           '</button>' +
+          '<button type="button" class="mhome-list-btn" data-mact="openListHub" title="유저 커스텀 영화 리스트 만들기 · 탐색">' +
+            '<span>유저 리스트</span>' +
+          '</button>' +
           '<button type="button" class="mhome-soc-btn" data-mact="openSocialHub" title="시네필 팔로우 및 취향 궁합 분석">' +
             '<span>팔로우 · 궁합</span>' +
           '</button>' +
@@ -8284,6 +8295,10 @@
       '<div class="mpromo-list">' +
         '<button type="button" class="mpromo" data-mact="openTalkHub">' +
           '<div><b>이슈 영화 실시간 톡</b><span>최근 화제작과 개봉작을 두고 다른 관객들과 실시간으로 감상을 나눠 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mact="openListHub">' +
+          '<div><b>유저 커스텀 영화 리스트 · 3D 진열장 공유</b><span>나만의 영화 리스트를 만들고 공개 프로필 링크(/u/닉네임)로 3D 진열장을 공유해 보세요.</span></div>' +
           '<i>›</i>' +
         '</button>' +
         '<button type="button" class="mpromo" data-mact="openSocialHub">' +
@@ -9268,6 +9283,7 @@
               '<button type="button" class="md-shelf-btn" id="mdShelfBtn" aria-pressed="' + inShelf + '">' +
                 (inShelf ? '✓ 진열장에 담김 (빼기)' : '+ 진열장에 담기') +
               '</button>' +
+              (tid ? '<button type="button" class="md-list-btn" id="mdListBtn">+ 리스트에 담기</button>' : '') +
               (tid ? '<button type="button" class="md-talk-btn" id="mdTalkBtn"><span class="live-dot" aria-hidden="true"></span>실시간 톡</button>' : '') +
             '</div>'
           : '';
@@ -9425,6 +9441,13 @@
           var pPath = poster ? String(poster).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "") : "";
           if (typeof window.__openTalkRoom === "function") {
             window.__openTalkRoom({ tmdbId: tid, title: title, poster_path: pPath, year: year });
+          }
+        };
+        var lbBtn = document.getElementById("mdListBtn");
+        if (lbBtn && tid) lbBtn.onclick = function () {
+          var pPath = poster ? String(poster).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "") : "";
+          if (typeof window.__openAddToList === "function") {
+            window.__openAddToList({ tmdb_id: tid, title: title, year: String(year || ""), poster_path: pPath });
           }
         };
 
@@ -11750,11 +11773,14 @@
         var recents = socState.profileData.recent_ratings || [];
         headTitle = u.nickname;
 
-        var fBtnHtml = !u.is_me
-          ? '<button type="button" class="soc-fbtn" id="socProfFollowBtn" aria-pressed="' + (!!u.is_following) + '">' +
-              (u.is_following ? '팔로잉' : '팔로우') +
-            '</button>'
-          : '<span class="soc-mut-pill">내 프로필</span>';
+        var pubHref = "/u/" + encodeURIComponent(u.nickname || String(u.user_id));
+        var fBtnHtml =
+          '<a class="soc-fbtn" href="' + pubHref + '" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px">3D 진열장 ↗</a>' +
+          (!u.is_me
+            ? '<button type="button" class="soc-fbtn" id="socProfFollowBtn" aria-pressed="' + (!!u.is_following) + '">' +
+                (u.is_following ? '팔로잉' : '팔로우') +
+              '</button>'
+            : '<span class="soc-mut-pill">내 프로필</span>');
 
         var compatHtml = "";
         if (!u.is_me) {
@@ -11978,6 +12004,473 @@
     if (socialModalEl) socialModalEl.addEventListener("click", function (e) {
       if (e.target === socialModalEl) { socialModalEl.hidden = true; socialModalEl.classList.remove("anim-in"); }
     });
+    /* ══ 공개 프로필 · 3D 진열장 공유 링크 & 유저 커스텀 리스트 컨트롤러 (#listModal · v290) ══ */
+    var _faToastEl = null, _faToastT = null;
+    function faToast(msg) {
+      if (!_faToastEl) {
+        _faToastEl = document.createElement("div");
+        _faToastEl.className = "fa-gtoast";
+        document.body.appendChild(_faToastEl);
+      }
+      _faToastEl.textContent = msg;
+      _faToastEl.hidden = false;
+      clearTimeout(_faToastT);
+      _faToastT = setTimeout(function () { if (_faToastEl) _faToastEl.hidden = true; }, 2600);
+    }
+    function faCopyUrl(url, okMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { faToast(okMsg || "링크를 복사했어요!"); }).catch(function () {
+          try {
+            var ta = document.createElement("textarea"); ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+            faToast(okMsg || "링크를 복사했어요!");
+          } catch (e) { faToast(url); }
+        });
+      } else {
+        try {
+          var ta2 = document.createElement("textarea"); ta2.value = url; ta2.style.position = "fixed"; ta2.style.opacity = "0";
+          document.body.appendChild(ta2); ta2.select(); document.execCommand("copy"); ta2.remove();
+          faToast(okMsg || "링크를 복사했어요!");
+        } catch (e) { faToast(url); }
+      }
+    }
+
+    window.__shareMyProfile = function (openPreview) {
+      if (!APP.me || !APP.me.logged_in) {
+        if (typeof APP.requireLogin === "function") APP.requireLogin("공개 프로필 · 3D 진열장 공유");
+        else location.href = "/login";
+        return;
+      }
+      var handle = (APP.me.nickname || "").trim();
+      if (!handle) {
+        faToast("먼저 닉네임을 설정해 주세요!");
+        if (typeof askNick === "function") askNick("");
+        return;
+      }
+      var path = "/u/" + encodeURIComponent(handle);
+      var fullUrl = location.origin + path;
+      faCopyUrl(fullUrl, "내 공개 프로필 · 3D 진열장 링크를 복사했어요! (" + path + ")");
+      if (openPreview) {
+        window.open(path, "_blank", "noopener");
+      }
+    };
+
+    var ulState = {
+      view: "hub",
+      tab: "public",
+      q: "",
+      sort: "recent",
+      loading: false,
+      lists: [],
+      detail: null,
+      detailItems: [],
+      pickFilm: null,
+      addHits: [],
+      seq: 0
+    };
+
+    function ulPoster(it, sz) {
+      var pp = it && it.poster_path ? String(it.poster_path) : "";
+      if (pp && pp.charAt(0) === "/") return IMG + (sz || "w342") + pp;
+      if (it && it.tmdb_id) return "/api/watch/poster/" + it.tmdb_id + "?lang=ko&sz=" + (sz || "w342");
+      return "";
+    }
+
+    function openListModalShell() {
+      var lm = document.getElementById("listModal");
+      if (!lm) return null;
+      var wasOpen = !lm.hidden;
+      lm.hidden = false;
+      bringModalToFront(lm);
+      lm.scrollTop = 0;
+      if (!wasOpen) triggerOverlayAnim(lm);
+      return lm;
+    }
+
+    function loadListHub() {
+      var seq = ++ulState.seq;
+      ulState.loading = true;
+      renderListModal();
+      var qs = "tab=" + encodeURIComponent(ulState.tab) + "&sort=" + encodeURIComponent(ulState.sort);
+      if (ulState.q) qs += "&q=" + encodeURIComponent(ulState.q);
+      if (ulState.view === "picker" && ulState.pickFilm && ulState.pickFilm.tmdb_id) {
+        qs = "tab=mine&tmdb_id=" + encodeURIComponent(ulState.pickFilm.tmdb_id);
+      }
+      fetch("/api/lists?" + qs, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : { ok: false, items: [] }; })
+        .then(function (d) {
+          if (seq !== ulState.seq) return;
+          ulState.loading = false;
+          ulState.lists = (d && Array.isArray(d.items)) ? d.items : [];
+          renderListModal();
+        }).catch(function () {
+          if (seq !== ulState.seq) return;
+          ulState.loading = false;
+          ulState.lists = [];
+          renderListModal();
+        });
+    }
+
+    function loadListDetail(listId) {
+      var seq = ++ulState.seq;
+      ulState.view = "detail";
+      ulState.loading = true;
+      ulState.detail = null;
+      ulState.detailItems = [];
+      ulState.addHits = [];
+      renderListModal();
+      fetch("/api/lists/" + listId, { credentials: "same-origin" })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (seq !== ulState.seq) return;
+          ulState.loading = false;
+          if (res.ok && res.d && res.d.ok) {
+            ulState.detail = res.d.list;
+            ulState.detailItems = res.d.items || [];
+          }
+          renderListModal();
+        }).catch(function () {
+          if (seq !== ulState.seq) return;
+          ulState.loading = false;
+          renderListModal();
+        });
+    }
+
+    function renderListModal() {
+      var lm = document.getElementById("listModal");
+      if (!lm || lm.hidden) return;
+      var sh = ensureShell(lm, "ms-shell");
+      var backSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+      var loggedIn = !!(APP.me && APP.me.logged_in);
+
+      if (ulState.view === "picker" && ulState.pickFilm) {
+        var pf = ulState.pickFilm;
+        var rowsHtml = ulState.loading
+          ? '<p style="opacity:.65;padding:18px 0;text-align:center">내 리스트 불러오는 중…</p>'
+          : (ulState.lists.length
+              ? '<div class="ul-pick-list">' + ulState.lists.map(function (ls) {
+                  return '<div class="ul-pick-row">' +
+                    '<div><b>' + mEsc(ls.title) + '</b><div style="font-size:11.5px;opacity:.68">' +
+                      (ls.is_public ? '공개' : '비공개') + ' · 영화 ' + ls.item_count + '편</div></div>' +
+                    '<button type="button" class="ul-btn ' + (ls.contains_tmdb ? 'rose' : 'pri') + '" data-ulpick="' + ls.id + '" data-ulhas="' + (ls.contains_tmdb ? '1' : '0') + '">' +
+                      (ls.contains_tmdb ? '✓ 담김 (빼기)' : '+ 담기') +
+                    '</button>' +
+                  '</div>';
+                }).join("") + '</div>'
+              : '<p style="opacity:.7;text-align:center;padding:14px 0">아직 만든 리스트가 없습니다. 아래에서 바로 만들어 담아 보세요!</p>');
+
+        sh.innerHTML =
+          '<div class="mover-hd"><button type="button" class="mover-back" id="ulClose" aria-label="닫기">' + backSvg + '</button><h2>리스트에 담기 · ' + mEsc(pf.title) + '</h2></div>' +
+          '<div class="ul-body">' +
+            rowsHtml +
+            '<form class="ul-form" id="ulQuickCreateForm">' +
+              '<b style="font-size:13.5px">새 리스트 만들어 바로 담기</b>' +
+              '<input type="text" class="ul-in" id="ulQuickTitle" maxlength="60" placeholder="리스트 제목 (예: 비 오는 밤 볼 홍콩 영화)" required>' +
+              '<input type="text" class="ul-in" id="ulQuickNote" maxlength="200" placeholder="이 작품에 대한 한 줄 메모 (선택)">' +
+              '<div class="ul-acts">' +
+                '<label class="ul-chk"><input type="checkbox" id="ulQuickPub" checked> 공개 리스트</label>' +
+                '<button type="submit" class="ul-btn rose" style="margin-left:auto">만들고 담기</button>' +
+              '</div>' +
+            '</form>' +
+          '</div>';
+
+        document.getElementById("ulClose").onclick = function () { lm.hidden = true; lm.classList.remove("anim-in"); };
+        Array.prototype.forEach.call(sh.querySelectorAll("[data-ulpick]"), function (b) {
+          b.onclick = function () {
+            var lid = parseInt(b.getAttribute("data-ulpick"), 10);
+            var has = b.getAttribute("data-ulhas") === "1";
+            b.disabled = true;
+            var prom = has
+              ? fetch("/api/lists/" + lid + "/items/" + pf.tmdb_id, { method: "DELETE", credentials: "same-origin" })
+              : fetch("/api/lists/" + lid + "/items", {
+                  method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(pf)
+                });
+            prom.then(function (r) { return r.json(); }).then(function (res) {
+              if (res && res.ok) {
+                faToast(has ? "리스트에서 뺐어요" : "리스트에 담았어요!");
+                loadListHub();
+              }
+            }).catch(function () { b.disabled = false; });
+          };
+        });
+        var qf = document.getElementById("ulQuickCreateForm");
+        if (qf) qf.onsubmit = function (ev) {
+          ev.preventDefault();
+          var t = (document.getElementById("ulQuickTitle").value || "").trim();
+          var n = (document.getElementById("ulQuickNote").value || "").trim();
+          var pub = !!document.getElementById("ulQuickPub").checked;
+          if (t.length < 2) { faToast("제목은 2자 이상 입력해 주세요"); return; }
+          fetch("/api/lists", {
+            method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: t, is_public: pub, initial_film: { tmdb_id: pf.tmdb_id, title: pf.title, year: pf.year, poster_path: pf.poster_path, note: n } })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok) { faToast("새 리스트를 만들고 영화를 담았어요!"); loadListHub(); }
+            else faToast((res && res.error) || "생성에 실패했어요");
+          });
+        };
+        return;
+      }
+
+      if (ulState.view === "create" || ulState.view === "edit") {
+        var ed = (ulState.view === "edit" && ulState.detail) ? ulState.detail : null;
+        sh.innerHTML =
+          '<div class="mover-hd"><button type="button" class="mover-back" id="ulBackHub" aria-label="뒤로">' + backSvg + '</button><h2>' + (ed ? '리스트 수정' : '새 커스텀 리스트 만들기') + '</h2></div>' +
+          '<div class="ul-body">' +
+            '<form class="ul-form" id="ulEditForm">' +
+              '<label style="font-size:12.5px;font-weight:700">리스트 제목</label>' +
+              '<input type="text" class="ul-in" id="ulFTitle" maxlength="60" value="' + mEsc(ed ? ed.title : "") + '" placeholder="예: 새벽에 혼자 보기 좋은 슬로우 시네마 10선" required>' +
+              '<label style="font-size:12.5px;font-weight:700">소개글 (선택)</label>' +
+              '<textarea class="ul-ta" id="ulFDesc" maxlength="400" placeholder="이 리스트의 테마나 선정 기준을 적어 보세요.">' + mEsc(ed ? ed.description : "") + '</textarea>' +
+              '<label class="ul-chk"><input type="checkbox" id="ulFPub"' + (!ed || ed.is_public ? ' checked' : '') + '> 모두에게 공개 (내 공개 프로필 · 공유 링크 노출)</label>' +
+              '<div class="ul-acts" style="margin-top:6px">' +
+                '<button type="submit" class="ul-btn rose">' + (ed ? '수정 저장' : '리스트 만들기') + '</button>' +
+                '<button type="button" class="ul-btn" id="ulFCancel">취소</button>' +
+              '</div>' +
+            '</form>' +
+          '</div>';
+        document.getElementById("ulBackHub").onclick = function () { if (ed) loadListDetail(ed.id); else { ulState.view = "hub"; loadListHub(); } };
+        document.getElementById("ulFCancel").onclick = document.getElementById("ulBackHub").onclick;
+        document.getElementById("ulEditForm").onsubmit = function (ev) {
+          ev.preventDefault();
+          var titleV = (document.getElementById("ulFTitle").value || "").trim();
+          var descV = (document.getElementById("ulFDesc").value || "").trim();
+          var pubV = !!document.getElementById("ulFPub").checked;
+          if (titleV.length < 2) { faToast("제목은 2자 이상 입력해 주세요"); return; }
+          var url = ed ? ("/api/lists/" + ed.id) : "/api/lists";
+          var method = ed ? "PATCH" : "POST";
+          fetch(url, {
+            method: method, credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: titleV, description: descV, is_public: pubV })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok) {
+              faToast(ed ? "리스트를 수정했어요!" : "새 리스트를 만들었어요!");
+              loadListDetail(res.id || (ed && ed.id));
+            } else faToast((res && res.error) || "저장에 실패했어요");
+          });
+        };
+        return;
+      }
+
+      if (ulState.view === "detail") {
+        var dl = ulState.detail;
+        var bodyD = ulState.loading
+          ? '<p style="text-align:center;opacity:.65;padding:36px 0">리스트를 불러오는 중…</p>'
+          : (!dl
+              ? '<p style="text-align:center;opacity:.65;padding:36px 0">리스트를 찾을 수 없습니다.</p>'
+              : (
+                  '<div class="ul-form">' +
+                    '<div class="ul-top">' +
+                      '<div><h3 style="margin:0;font-size:19px;font-weight:800">' + mEsc(dl.title) + '</h3>' +
+                      '<div style="font-size:12px;opacity:.72;margin-top:4px">by <a href="' + mEsc(dl.author_profile_path) + '" target="_blank" rel="noopener" style="text-decoration:underline;font-weight:700">' + mEsc(dl.author) + '</a> · ' + (dl.is_public ? '공개' : '비공개') + ' · ' + ulState.detailItems.length + '편</div></div>' +
+                      '<div class="ul-acts">' +
+                        '<button type="button" class="ul-btn ' + (dl.liked ? 'rose' : '') + '" id="ulLikeBtn">♥ ' + dl.like_count + '</button>' +
+                        (dl.is_public ? '<button type="button" class="ul-btn pri" id="ulShareBtn">공유 링크 복사</button>' : '') +
+                        (dl.is_owner ? '<button type="button" class="ul-btn" id="ulEditBtn">편집</button><button type="button" class="ul-btn danger" id="ulDelBtn">삭제</button>' : '') +
+                      '</div>' +
+                    '</div>' +
+                    (dl.description ? '<p style="margin:4px 0 0;font-size:13.5px;opacity:.85;line-height:1.55">' + mEsc(dl.description) + '</p>' : '') +
+                  '</div>' +
+                  (dl.is_owner
+                    ? '<div class="ul-form">' +
+                        '<b style="font-size:13px">이 리스트에 영화 추가</b>' +
+                        '<div class="ul-search-row">' +
+                          '<input type="text" class="ul-in" id="ulAddQ" placeholder="추가할 영화 제목 검색…">' +
+                          '<button type="button" class="ul-btn pri" id="ulAddSearchBtn">검색</button>' +
+                        '</div>' +
+                        '<input type="text" class="ul-in" id="ulAddNote" maxlength="200" placeholder="큐레이터 한 줄 메모 (선택 · 검색 결과 클릭 시 함께 저장)">' +
+                        (ulState.addHits.length
+                          ? '<div class="ul-search-hits">' + ulState.addHits.slice(0, 6).map(function (h, idx) {
+                              var pu = h.poster_path ? (IMG + "w92" + h.poster_path) : "";
+                              return '<button type="button" class="ul-hit" data-uladd="' + idx + '">' +
+                                (pu ? '<img src="' + pu + '" alt="">' : '') +
+                                '<div><b>' + mEsc(h.title || h.original_title) + '</b><div style="font-size:11.5px;opacity:.68">' + mEsc(String(h.release_date || "").slice(0, 4)) + '</div></div>' +
+                              '</button>';
+                            }).join("") + '</div>'
+                          : '') +
+                      '</div>'
+                    : '') +
+                  (ulState.detailItems.length
+                    ? '<div class="ul-items">' + ulState.detailItems.map(function (it) {
+                        return '<div class="ul-mcard">' +
+                          '<button type="button" class="ul-mpost" data-ulopen="' + it.tmdb_id + '" data-ultitle="' + mEsc(it.title) + '" data-ulyr="' + mEsc(it.year) + '" data-ulpost="' + mEsc(ulPoster(it, "w342")) + '">' +
+                            '<img src="' + mEsc(ulPoster(it, "w342")) + '" alt="" loading="lazy">' +
+                          '</button>' +
+                          (dl.is_owner ? '<button type="button" class="ul-mrm" data-ulrm="' + it.tmdb_id + '" aria-label="리스트에서 빼기">×</button>' : '') +
+                          '<span class="ul-mti">' + mEsc(it.title || ("영화 #" + it.tmdb_id)) + '</span>' +
+                          (it.note ? '<span class="ul-mnote">' + mEsc(it.note) + '</span>' : '') +
+                        '</div>';
+                      }).join("") + '</div>'
+                    : '<p style="text-align:center;opacity:.65;padding:24px 0">아직 담긴 영화가 없습니다.</p>')
+                ));
+
+        sh.innerHTML =
+          '<div class="mover-hd"><button type="button" class="mover-back" id="ulBackHub" aria-label="목록으로">' + backSvg + '</button><h2>' + mEsc(dl ? dl.title : "커스텀 리스트") + '</h2></div>' +
+          '<div class="ul-body">' + bodyD + '</div>';
+
+        document.getElementById("ulBackHub").onclick = function () { ulState.view = "hub"; loadListHub(); };
+        if (dl) {
+          var lb = document.getElementById("ulLikeBtn");
+          if (lb) lb.onclick = function () {
+            if (!loggedIn) { APP.requireLogin("리스트 좋아요"); return; }
+            fetch("/api/lists/" + dl.id + "/like", { method: dl.liked ? "DELETE" : "POST", credentials: "same-origin" })
+              .then(function (r) { return r.json(); }).then(function (res) {
+                if (res && res.ok) { dl.liked = !!res.liked; dl.like_count = res.like_count; renderListModal(); }
+              });
+          };
+          var sb = document.getElementById("ulShareBtn");
+          if (sb) sb.onclick = function () { faCopyUrl(location.origin + "/list/" + dl.id, "리스트 공유 링크를 복사했어요!"); };
+          var eb = document.getElementById("ulEditBtn");
+          if (eb) eb.onclick = function () { ulState.view = "edit"; renderListModal(); };
+          var db = document.getElementById("ulDelBtn");
+          if (db) db.onclick = function () {
+            if (!confirm("이 리스트를 삭제할까요?")) return;
+            fetch("/api/lists/" + dl.id, { method: "DELETE", credentials: "same-origin" })
+              .then(function (r) { return r.json(); }).then(function (res) {
+                if (res && res.ok) { faToast("리스트를 삭제했어요"); ulState.view = "hub"; loadListHub(); }
+              });
+          };
+          var doAddSearch = function () {
+            var qv = (document.getElementById("ulAddQ").value || "").trim();
+            if (qv.length < 2) return;
+            APP.searchMovies(qv).then(function (hits) {
+              ulState.addHits = hits || [];
+              renderListModal();
+              var inp = document.getElementById("ulAddQ"); if (inp) inp.value = qv;
+            }).catch(function () {});
+          };
+          var asb = document.getElementById("ulAddSearchBtn");
+          if (asb) asb.onclick = doAddSearch;
+          var aqi = document.getElementById("ulAddQ");
+          if (aqi) aqi.onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); doAddSearch(); } };
+          Array.prototype.forEach.call(sh.querySelectorAll("[data-uladd]"), function (b) {
+            b.onclick = function () {
+              var h = ulState.addHits[parseInt(b.getAttribute("data-uladd"), 10)];
+              if (!h) return;
+              var noteV = (document.getElementById("ulAddNote") && document.getElementById("ulAddNote").value || "").trim();
+              fetch("/api/lists/" + dl.id + "/items", {
+                method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ tmdb_id: h.id, title: h.title || h.original_title || "", year: String(h.release_date || "").slice(0, 4), poster_path: h.poster_path || "", note: noteV })
+              }).then(function (r) { return r.json(); }).then(function (res) {
+                if (res && res.ok) { faToast((h.title || "영화") + "을(를) 리스트에 담았어요!"); loadListDetail(dl.id); }
+              });
+            };
+          });
+          Array.prototype.forEach.call(sh.querySelectorAll("[data-ulrm]"), function (b) {
+            b.onclick = function (ev) {
+              ev.stopPropagation();
+              var tidRm = parseInt(b.getAttribute("data-ulrm"), 10);
+              fetch("/api/lists/" + dl.id + "/items/" + tidRm, { method: "DELETE", credentials: "same-origin" })
+                .then(function (r) { return r.json(); }).then(function (res) {
+                  if (res && res.ok) loadListDetail(dl.id);
+                });
+            };
+          });
+          Array.prototype.forEach.call(sh.querySelectorAll("[data-ulopen]"), function (b) {
+            b.onclick = function () {
+              openMobileDetail({
+                kind: "tmdb", id: null,
+                tmdbId: parseInt(b.getAttribute("data-ulopen"), 10),
+                title: b.getAttribute("data-ultitle") || "",
+                year: b.getAttribute("data-ulyr") || "",
+                poster: b.getAttribute("data-ulpost") || ""
+              });
+            };
+          });
+        }
+        return;
+      }
+
+      // ── 뷰 1: 커스텀 리스트 허브 (공개 · 내 리스트 · 좋아요) ──
+      var cardsHtml = ulState.loading
+        ? '<p style="text-align:center;opacity:.65;padding:36px 0">리스트를 불러오는 중…</p>'
+        : (ulState.lists.length
+            ? '<div class="ul-grid">' + ulState.lists.map(function (ls) {
+                var pv = ls.previews || [];
+                var fan = [0, 1, 2, 3].map(function (idx) {
+                  var p = pv[idx];
+                  return p ? '<img src="' + mEsc(ulPoster(p, "w185")) + '" alt="" loading="lazy">' : '<span></span>';
+                }).join("");
+                return '<button type="button" class="ul-card" data-ullid="' + ls.id + '">' +
+                  '<div class="ul-fan">' + fan + '</div>' +
+                  '<b>' + mEsc(ls.title) + (ls.is_public ? '' : ' (비공개)') + '</b>' +
+                  (ls.description ? '<p>' + mEsc(ls.description) + '</p>' : '') +
+                  '<div class="ul-card-meta"><span>' + mEsc(ls.author) + ' · ' + ls.item_count + '편</span><span>♥ ' + ls.like_count + '</span></div>' +
+                '</button>';
+              }).join("") + '</div>'
+            : '<p style="text-align:center;opacity:.68;padding:38px 10px">' +
+                (ulState.tab === "mine" ? '아직 만든 리스트가 없습니다. 위의 [+ 새 리스트] 버튼으로 나만의 영화 리스트를 만들어 보세요!' : '아직 등록된 리스트가 없습니다.') +
+              '</p>');
+
+      sh.innerHTML =
+        '<div class="mover-hd">' +
+          '<button type="button" class="mover-back" id="ulClose" aria-label="닫기">' + backSvg + '</button>' +
+          '<h2>유저 커스텀 리스트</h2>' +
+          (loggedIn ? '<button type="button" class="ul-btn" id="ulShareProfBtn" style="margin-left:auto">내 3D 진열장 공유</button>' : '') +
+        '</div>' +
+        '<div class="ul-body">' +
+          '<div class="ul-top">' +
+            '<div class="ul-tabs">' +
+              '<button type="button" data-ultab="public" aria-pressed="' + (ulState.tab === "public") + '">공개 리스트</button>' +
+              '<button type="button" data-ultab="mine" aria-pressed="' + (ulState.tab === "mine") + '">내 리스트</button>' +
+              '<button type="button" data-ultab="liked" aria-pressed="' + (ulState.tab === "liked") + '">좋아요</button>' +
+            '</div>' +
+            '<button type="button" class="ul-create-btn" id="ulNewBtn">+ 새 리스트</button>' +
+          '</div>' +
+          '<div class="ul-search-row">' +
+            '<input type="text" class="ul-in" id="ulSearchIn" value="' + mEsc(ulState.q) + '" placeholder="리스트 제목 · 키워드 · 작성자 검색">' +
+            '<button type="button" class="ul-btn" id="ulSortBtn">' + (ulState.sort === "popular" ? '인기순' : '최신순') + '</button>' +
+          '</div>' +
+          cardsHtml +
+        '</div>';
+
+      document.getElementById("ulClose").onclick = function () { lm.hidden = true; lm.classList.remove("anim-in"); };
+      var spb = document.getElementById("ulShareProfBtn");
+      if (spb) spb.onclick = function () { window.__shareMyProfile(true); };
+      document.getElementById("ulNewBtn").onclick = function () {
+        if (!loggedIn) { APP.requireLogin("커스텀 리스트 만들기"); return; }
+        ulState.view = "create";
+        renderListModal();
+      };
+      Array.prototype.forEach.call(sh.querySelectorAll("[data-ultab]"), function (b) {
+        b.onclick = function () {
+          var t = b.getAttribute("data-ultab");
+          if ((t === "mine" || t === "liked") && !loggedIn) { APP.requireLogin("내 리스트"); return; }
+          ulState.tab = t;
+          loadListHub();
+        };
+      });
+      var sortB = document.getElementById("ulSortBtn");
+      if (sortB) sortB.onclick = function () { ulState.sort = (ulState.sort === "popular") ? "recent" : "popular"; loadListHub(); };
+      var sIn = document.getElementById("ulSearchIn");
+      if (sIn) sIn.onkeydown = function (ev) { if (ev.key === "Enter") { ulState.q = (sIn.value || "").trim(); loadListHub(); } };
+      Array.prototype.forEach.call(sh.querySelectorAll("[data-ullid]"), function (b) {
+        b.onclick = function () { loadListDetail(parseInt(b.getAttribute("data-ullid"), 10)); };
+      });
+    }
+
+    window.__openListHub = function (initialTab) {
+      if (!openListModalShell()) return;
+      ulState.view = "hub";
+      if (initialTab) ulState.tab = initialTab;
+      ulState.pickFilm = null;
+      loadListHub();
+    };
+    window.__openAddToList = function (filmObj) {
+      if (!APP.me || !APP.me.logged_in) {
+        if (typeof APP.requireLogin === "function") APP.requireLogin("커스텀 리스트에 담기");
+        return;
+      }
+      if (!openListModalShell()) return;
+      ulState.view = "picker";
+      ulState.pickFilm = filmObj;
+      loadListHub();
+    };
+    var listModalEl = document.getElementById("listModal");
+    if (listModalEl) listModalEl.addEventListener("click", function (e) {
+      if (e.target === listModalEl) { listModalEl.hidden = true; listModalEl.classList.remove("anim-in"); }
+    });
+
 
     var moodModalEl = document.getElementById("moodModal");
     if (moodModalEl) moodModalEl.addEventListener("click", function (e) {
@@ -12110,6 +12603,10 @@
         if (typeof window.__openSocialHub === "function") window.__openSocialHub();
         return;
       }
+      if (act && act.getAttribute("data-mact") === "openListHub") {
+        if (typeof window.__openListHub === "function") window.__openListHub("public");
+        return;
+      }
       if (act && act.getAttribute("data-mact") === "shuffleHome") {
         mHomeShuffling = true;
         pickHomeRotation(true);
@@ -12156,6 +12653,14 @@
     var mActHook = document.getElementById("mActHook");
     if (mActHook) mActHook.addEventListener("click", function () {
       toggleDrawer("hook", "openHook");
+    });
+    var mActProfile = document.getElementById("mActProfile");
+    if (mActProfile) mActProfile.addEventListener("click", function () {
+      if (typeof window.__shareMyProfile === "function") window.__shareMyProfile(true);
+    });
+    var mActLists = document.getElementById("mActLists");
+    if (mActLists) mActLists.addEventListener("click", function () {
+      if (typeof window.__openListHub === "function") window.__openListHub("public");
     });
     var mActSocial = document.getElementById("mActSocial");
     if (mActSocial) mActSocial.addEventListener("click", function () {
@@ -12371,6 +12876,16 @@
   }
 
   (function bindAcctMenu() {
+    var pubProfBtn = document.getElementById("mPubProfile");
+    if (pubProfBtn) pubProfBtn.onclick = function () {
+      toggleAcct(false);
+      if (typeof window.__shareMyProfile === "function") window.__shareMyProfile(true);
+    };
+    var listsMenuBtn = document.getElementById("mLists");
+    if (listsMenuBtn) listsMenuBtn.onclick = function () {
+      toggleAcct(false);
+      if (typeof window.__openListHub === "function") window.__openListHub("public");
+    };
     var socBtn = document.getElementById("mSocial");
     if (socBtn) socBtn.onclick = function () {
       toggleAcct(false);
