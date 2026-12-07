@@ -563,6 +563,58 @@
     .col-meta .col-stat{font-size:12.5px}
     .col-meta .col-wipe{height:28px !important;min-height:28px !important;padding:0 10px !important;font-size:11.5px !important}
   }
+  /* ══ v258: 컬렉션 패널 · 카드 · 진행 바 세부 정돈 ══ */
+  .col-meta{
+    background:rgba(255,255,255,.035);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:12px;
+    padding:8px 12px;
+    margin:0 0 10px !important;
+  }
+  html[data-mode="light"] .col-meta{
+    background:#F6F6F9;border-color:#E4E4EC;
+  }
+  .it .cov{
+    border-radius:8px !important;
+    border:1px solid rgba(255,255,255,.07) !important;
+    transition:transform .16s ease,border-color .16s ease !important;
+  }
+  .it .cov:hover{outline:none !important;border-color:rgba(255,255,255,.32) !important;transform:translateY(-2px)}
+  html[data-mode="light"] .it .cov{border-color:rgba(0,0,0,.08) !important}
+  .it .yr{
+    left:6px !important;top:6px !important;
+    background:rgba(12,12,15,.78) !important;
+    border:1px solid rgba(255,255,255,.12);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  .it .bg{
+    right:6px !important;top:6px !important;
+    background:rgba(24,26,34,.82) !important;
+    border:1px solid rgba(255,255,255,.16);
+    color:#F4F4F6 !important;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  .sechead{
+    margin:18px 0 4px !important;padding-bottom:8px !important;
+    border-bottom:1px solid rgba(255,255,255,.09) !important;
+  }
+  html[data-mode="light"] .sechead{border-bottom-color:#E4E4EC !important}
+  .col-more-btn{
+    height:38px !important;min-height:38px !important;padding:0 22px !important;
+    border-radius:999px !important;
+    background:rgba(255,255,255,.055) !important;
+    border:1px solid rgba(255,255,255,.13) !important;
+    color:var(--paper) !important;font-size:13px !important;font-weight:600 !important;
+    transition:background .15s ease,border-color .15s ease !important;
+  }
+  .col-more-btn:hover{background:rgba(255,255,255,.11) !important;border-color:rgba(255,255,255,.26) !important}
+  html[data-mode="light"] .col-more-btn{
+    background:#F2F2F5 !important;border-color:#DCDCE4 !important;color:#141416 !important;
+  }
+  @media (max-width:760px){
+    .col-meta{padding:7px 10px;border-radius:11px}
+    .it .cov:hover{transform:none}
+  }
 </style>
 
 <script>
@@ -2684,7 +2736,7 @@ window.addEventListener("message", function (e) {
     var srcUrl = isMob ? String(u).replace("/w342/", "/w185/") : String(u);
     var lAttr = isEager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"';
     return '<img src="' + srcUrl + '" alt="" width="120" height="180"' + lAttr + ' decoding="async" referrerpolicy="no-referrer" ' +
-           'onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace('/w185/','/w342/').replace('/w342/','/w500/');}">';
+           'onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(\'/w185/\',\'/w342/\').replace(\'/w342/\',\'/w500/\');}">';
   }
   function plusHTML(r) {
     var id = TMDBID[key(r)];
@@ -2797,7 +2849,9 @@ window.addEventListener("message", function (e) {
     if (!todo.length) { tick(); return; }
 
     // 1순위: 현재 화면에 보이는 최대 24편만 서버 1회 일괄 배치(/api/collection-posters/resolve)로 즉시 해결!
-    if (location.protocol === "http:" || location.protocol === "https:") {
+    var _proto = location.protocol;
+    try { if (_proto !== "http:" && _proto !== "https:" && window.parent && window.parent.location) _proto = window.parent.location.protocol; } catch (e) {}
+    if (_proto === "http:" || _proto === "https:") {
       var batch = todo.slice(0, 24);
       batch.forEach(function (r) { pending[key(r)] = 1; });
       var req = batch.map(function (r) {

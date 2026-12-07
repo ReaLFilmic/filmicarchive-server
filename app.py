@@ -93,6 +93,9 @@ _IMG_EXEMPT_PREFIXES = (
     "/api/posts/images/",
 )
 _STATIC_EXEMPT_PREFIXES = (
+    "/app.css",
+    "/app.js",
+    "/shelf3d.js",
     "/watchroom/",
     "/favicon",
     "/og-v2.png",
@@ -392,11 +395,20 @@ def _queue_cur_resolve_db_save(ck, norm):
 
 
 def _extract_index_curated_entries():
-    """static/index.html 의 38개 큐레이션 덱에서 고유 영화 목록(~520편)을 자동 추출."""
+    """static/app.js (폴백: static/index.html) 의 38개 큐레이션 덱에서 고유 영화 목록(~520편)을 자동 추출."""
     try:
-        idx_file = os.path.join(app.static_folder or "static", "index.html")
-        with open(idx_file, "r", encoding="utf-8", errors="replace") as f:
-            txt = f.read()
+        sdir = app.static_folder or "static"
+        txt = ""
+        for cand in ("app.js", "index.html"):
+            fp = os.path.join(sdir, cand)
+            if os.path.isfile(fp):
+                with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                    raw_t = f.read()
+                if "var HOME_FESTIVAL_DECKS = [" in raw_t:
+                    txt = raw_t
+                    break
+        if not txt:
+            return []
         s = txt.find("var HOME_FESTIVAL_DECKS = [")
         e = txt.find("var HOME_TREND_DECKS = [", s)
         if s == -1 or e == -1:

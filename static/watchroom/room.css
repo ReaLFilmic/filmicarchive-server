@@ -186,62 +186,6 @@ body[data-wr-theme="y2k_future"] #cinemaLens{
 }
 body[data-wr-theme="y2k_future"] #cinemaLens::after{opacity:.034}
 
-/* ══ v236: 모바일 채팅 UI 통일 & 하단 버튼·조이스틱 겹침 완전 해결 ══ */
-@media (pointer:coarse),(max-width:760px){
-  body.mob-chat-open #joy,
-  body.mob-chat-open .mob-acts,
-  body.mob-chat-open #btnStand{
-    display:none !important;
-    pointer-events:none !important;
-  }
-  #joy{bottom:max(132px,calc(env(safe-area-inset-bottom) + 124px)) !important;}
-  .mob-acts{bottom:max(134px,calc(env(safe-area-inset-bottom) + 126px)) !important;}
-  #btnStand{bottom:max(130px,calc(env(safe-area-inset-bottom) + 122px)) !important;}
-  body.mob-chat-open #chat{
-    left:8px !important;right:8px !important;width:auto !important;
-    bottom:max(126px,calc(env(safe-area-inset-bottom) + 118px)) !important;
-    background:rgba(14,14,18,.88) !important;
-    border:1px solid rgba(255,255,255,.14) !important;
-    border-radius:16px !important;padding:9px 10px 10px !important;gap:7px !important;
-    box-shadow:0 16px 40px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.08) !important;
-    z-index:16 !important;
-  }
-  body.mob-chat-open #chatLog{
-    max-height:20vh !important;background:rgba(255,255,255,.035) !important;
-    border:1px solid rgba(255,255,255,.07) !important;border-radius:11px !important;padding:6px 8px !important;
-  }
-  body.mob-chat-open #reacts{
-    width:100% !important;max-width:100% !important;flex-wrap:nowrap !important;
-    overflow-x:auto !important;scrollbar-width:none;justify-content:space-between !important;
-    padding:3px 6px !important;background:rgba(255,255,255,.05) !important;
-    border:1px solid rgba(255,255,255,.09) !important;box-shadow:none !important;
-    backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
-  }
-  body.mob-chat-open #reacts::-webkit-scrollbar{display:none}
-  body.mob-chat-open #reacts button{flex:none !important;width:32px !important;height:32px !important;font-size:16px !important;}
-  body.mob-chat-open #chatForm{display:flex !important;align-items:center !important;gap:6px !important;width:100% !important;}
-  body.mob-chat-open #chatIn{
-    flex:1 1 auto !important;min-width:0 !important;height:38px !important;font-size:14px !important;
-    padding:0 13px !important;border-radius:999px !important;
-    background:rgba(255,255,255,.07) !important;border:1px solid rgba(255,255,255,.14) !important;
-  }
-  body.mob-chat-open #chatForm .chip{
-    flex:none !important;height:38px !important;padding:0 14px !important;border-radius:999px !important;
-    background:var(--lamp,#f5f5f7) !important;border-color:var(--lamp,#f5f5f7) !important;
-    color:#111113 !important;font-size:13px !important;font-weight:700 !important;
-  }
-  #player .p-ctrl-row{
-    display:flex !important;align-items:center !important;justify-content:flex-start !important;
-    flex-wrap:nowrap !important;overflow-x:auto !important;gap:6px !important;
-  }
-  #player .p-left, #player .p-right{display:inline-flex !important;flex:0 0 auto !important;align-items:center !important;gap:4px !important;}
-  #player .p-right{margin-left:auto !important}
-  #player .p-vol{display:none !important}
-}
-@media (max-height:520px){
-  body.mob-chat-open #chat{bottom:max(92px,calc(env(safe-area-inset-bottom) + 86px)) !important;width:min(360px,calc(100vw - 24px)) !important;right:auto !important;}
-  #joy, .mob-acts, #btnStand{bottom:max(96px,calc(env(safe-area-inset-bottom) + 90px)) !important;}
-}
 body.dark-theater #cinemaLens{opacity:0 !important}
 
 
@@ -2074,3 +2018,106 @@ body.ui-locked:not(.is-touch) #schedBar{
   backdrop-filter:blur(10px);
 }
 .fps-badge[hidden]{display:none !important}
+
+/* ══ v258: 모바일 온라인 상영관 대화(채팅·보이스) 패널 위치 정밀 고정 ══ */
+html,body{height:100%;height:100dvh}
+#hud{height:var(--vvh,100dvh);bottom:auto}
+
+/* 모든 터치 기기(S-Pen/삼성브라우저 포함)에서 채팅 패널 기본 접힘 보장 */
+body.is-touch:not(.mob-chat-open) #chat{
+  display:none !important;
+  pointer-events:none !important;
+}
+
+@media (pointer:coarse),(max-width:760px){
+  body.mob-chat-open #joy,
+  body.mob-chat-open .mob-acts,
+  body.mob-chat-open #btnStand{
+    display:none !important;
+    pointer-events:none !important;
+  }
+  /* 채팅 패널을 플레이어 바 바로 위(8px 간격)에 딱 붙여 띄움 방지 */
+  body.mob-chat-open #chat{
+    display:flex !important;
+    position:absolute !important;
+    top:auto !important;
+    left:8px !important;
+    right:8px !important;
+    width:auto !important;
+    bottom:calc(var(--mob-player-h, 80px) + max(8px, env(safe-area-inset-bottom)) + 8px) !important;
+    background:rgba(14,14,18,.90) !important;
+    backdrop-filter:blur(16px) !important;
+    -webkit-backdrop-filter:blur(16px) !important;
+    border:1px solid rgba(255,255,255,.14) !important;
+    border-radius:16px !important;
+    padding:8px 10px 9px !important;
+    gap:7px !important;
+    box-shadow:0 14px 36px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.08) !important;
+    z-index:18 !important;
+  }
+  body.mob-chat-open #chatLog{
+    max-height:20vh !important;
+    background:rgba(255,255,255,.035) !important;
+    border:1px solid rgba(255,255,255,.07) !important;
+    border-radius:10px !important;
+    padding:6px 8px !important;
+  }
+  body.mob-chat-open #reacts{
+    width:100% !important;max-width:100% !important;flex-wrap:nowrap !important;
+    overflow-x:auto !important;scrollbar-width:none;justify-content:space-between !important;
+    padding:3px 6px !important;background:rgba(255,255,255,.05) !important;
+    border:1px solid rgba(255,255,255,.09) !important;box-shadow:none !important;
+    backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+  }
+  body.mob-chat-open #reacts::-webkit-scrollbar{display:none}
+  body.mob-chat-open #reacts button{flex:none !important;width:32px !important;height:32px !important;font-size:16px !important}
+  body.mob-chat-open #chatForm{display:flex !important;align-items:center !important;gap:6px !important;width:100% !important}
+  body.mob-chat-open #chatIn{
+    flex:1 1 auto !important;min-width:0 !important;height:38px !important;font-size:14px !important;
+    padding:0 13px !important;border-radius:999px !important;
+    background:rgba(255,255,255,.07) !important;border:1px solid rgba(255,255,255,.14) !important;
+  }
+  body.mob-chat-open #chatForm .chip{
+    flex:none !important;height:38px !important;padding:0 14px !important;border-radius:999px !important;
+    background:var(--lamp,#f5f5f7) !important;border-color:var(--lamp,#f5f5f7) !important;
+    color:#111113 !important;font-size:13px !important;font-weight:700 !important;
+  }
+  /* 모바일 키보드가 올라올 때 채팅 패널이 화면 상단으로 밀리지 않게 하단 고정 */
+  body.mob-chat-open.mob-chat-typing #player{
+    opacity:0 !important;pointer-events:none !important;
+  }
+  body.mob-chat-open.mob-chat-typing #chat{
+    bottom:max(8px,env(safe-area-inset-bottom)) !important;
+  }
+  body.mob-chat-open.mob-chat-typing #chatLog{
+    max-height:14vh !important;
+  }
+  /* 모바일 플레이어 바 내부 1줄 정리 */
+  #player .p-ctrl-row{
+    display:flex !important;align-items:center !important;justify-content:flex-start !important;
+    flex-wrap:nowrap !important;overflow-x:auto !important;gap:6px !important;
+  }
+  #player .p-left,#player .p-right{display:inline-flex !important;flex:0 0 auto !important;align-items:center !important;gap:4px !important}
+  #player .p-right{margin-left:auto !important}
+  #player .p-vol{display:none !important}
+  /* 조이스틱/액션 패드도 플레이어 실제 높이에 맞춰 정밀 배치 */
+  #joy{bottom:calc(var(--mob-player-h, 80px) + max(8px, env(safe-area-inset-bottom)) + 14px) !important}
+  .mob-acts{bottom:calc(var(--mob-player-h, 80px) + max(8px, env(safe-area-inset-bottom)) + 16px) !important}
+  #btnStand{bottom:calc(var(--mob-player-h, 80px) + max(8px, env(safe-area-inset-bottom)) + 12px) !important}
+  /* 보이스 대화 바도 상단 툴바 실제 높이에 맞춰 겹침 없이 정렬 */
+  #voiceBar{
+    top:calc(var(--mob-roombar-h, 88px) + max(8px, env(safe-area-inset-top)) + 6px) !important;
+    width:min(calc(100vw - 16px), 420px);
+    padding:6px 11px !important;border-radius:14px !important;gap:6px !important;
+  }
+}
+@media (max-height:520px){
+  body.mob-chat-open #chat{
+    bottom:calc(var(--mob-player-h, 66px) + max(6px, env(safe-area-inset-bottom)) + 6px) !important;
+    width:min(360px,calc(100vw - 24px)) !important;
+    right:auto !important;
+  }
+  body.mob-chat-open.mob-chat-typing #chat{
+    bottom:max(6px,env(safe-area-inset-bottom)) !important;
+  }
+}

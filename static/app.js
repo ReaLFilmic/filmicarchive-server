@@ -240,7 +240,8 @@
         .then(function () {
           self.notify();
           if (self.me) {
-            var bgDelay = (window.innerWidth <= 760) ? 1400 : 250;
+            var hasMissing = !!(APP.serverOnly && APP.serverOnly.length);
+            var bgDelay = hasMissing ? 120 : ((window.innerWidth <= 760) ? 1200 : 250);
             setTimeout(function () {
               try { hydrateLibraryPosters(); } catch (e) {}
               try {
@@ -299,7 +300,7 @@
 
       var tries = 0;
       function keyReady() {
-        var k = (($("key") && $("key").value) || "").replace(/\s+/g, "");
+        var k = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
         return k.length >= 20;
       }
       return new Promise(function (go) {
@@ -320,10 +321,13 @@
               done++;
               toast("서버에 저장된 작품을 불러오는 중", done + " / " + want.length + "편",
                     Math.round(done / want.length * 100));
-              return new Promise(function (g) { setTimeout(g, 130); }).then(worker);
+              if (got > 0 && done % 10 === 0) {
+                try { libSave(); libRefresh(); APP.notify(); } catch (e) {}
+              }
+              return new Promise(function (g) { setTimeout(g, 45); }).then(worker);
             });
         }
-        return Promise.all([worker(), worker(), worker()]).then(function () {
+        return Promise.all([worker(), worker(), worker(), worker(), worker()]).then(function () {
           toast(null);
           saveMediaDebounced(true);
           libSave(); libRefresh(); reloadAll();
@@ -4880,7 +4884,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "255";
+  var TAB_VER = "258";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -4916,6 +4920,10 @@
     f.style.colorScheme = cs;
     var doc = String(rawDoc || "").replace(/<html\b(?![^>]*data-mode=)/i, '<html data-mode="' + MODE + '" data-theme="' + THEME + '" style="color-scheme:' + cs + '"');
     var csMeta = '<meta name="color-scheme" content="' + cs + '">';
+    var baseTag = ((location.protocol === "http:" || location.protocol === "https:") && doc.indexOf("<base ") === -1)
+      ? '<base href="' + location.origin + '/">'
+      : '';
+    if (baseTag && /<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, function (m) { return m + baseTag; });
     if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", csMeta + IFRAME_IOS_INJECT + "</head>");
     f.srcdoc = doc;
     setTimeout(function () { if (f.isConnected) tellMode(f); }, 120);
@@ -8278,7 +8286,7 @@
         }).join("");
         wxSubHtml = '<div class="wx-meta-row"><span class="wx-badge">' + mEsc(sec.wxBadge) + '</span><span class="wx-cities">' + cPills + '</span></div>';
       }
-      return '<div class="msect-hd">' +
+      return '<div class="msect-hd" data-msect="' + sec.id + '" role="button" tabindex="0" aria-label="' + mEsc(sec.title) + ' 전체 보기">' +
           '<div class="msect-title-wrap"><h3>' + mEsc(sec.title) + '</h3></div>' +
           '<button type="button" class="msect-more" data-msect="' + sec.id + '" aria-label="' + mEsc(sec.title) + ' 전체 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>' +
         '</div>' + wxSubHtml +
@@ -11931,6 +11939,13 @@
         syncRailNavEdges(t.querySelector(".mrail, .md-rec-rail"));
       }
     }, true);
+    if (mhome) mhome.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var hd = e.target && e.target.closest && e.target.closest(".msect-hd[data-msect]");
+      if (!hd) return;
+      e.preventDefault();
+      openMobileSection(hd.getAttribute("data-msect"));
+    });
     if (mhome) mhome.addEventListener("click", function (e) {
       var wxBtn = e.target.closest && e.target.closest("[data-wxcity]");
       if (wxBtn) {

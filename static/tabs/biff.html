@@ -421,6 +421,111 @@
     .cols,.grid2,.two,.stage{grid-template-columns:minmax(0,1fr) !important;gap:14px !important}
     .side,.sleeve{position:static !important;transform:none !important;padding:14px !important}
   }
+  /* ══ v258: 부산국제영화제 상단 UI 통일 (모던 라운드 필 · 1줄 가로 스크롤 · 슬림 액션 바) ══ */
+  .findrow{
+    display:flex !important;align-items:center !important;gap:8px !important;
+    flex-wrap:wrap !important;margin:0 0 12px !important;
+  }
+  .findrow input{
+    flex:1 1 240px !important;min-width:0 !important;
+    height:40px !important;min-height:40px !important;
+    padding:0 15px !important;border-radius:12px !important;
+    background:rgba(255,255,255,.045) !important;
+    border:1px solid rgba(255,255,255,.11) !important;
+    color:var(--paper) !important;font-size:13.5px !important;
+    transition:border-color .16s ease,background .16s ease !important;
+  }
+  .findrow input::placeholder{color:#7C7C88 !important}
+  .findrow input:focus{
+    outline:none !important;
+    background:rgba(255,255,255,.07) !important;
+    border-color:rgba(255,255,255,.28) !important;
+  }
+  .biff-acts{
+    display:flex;align-items:center;gap:6px;flex:none;
+  }
+  .biff-acts .chipbtn{
+    display:inline-flex !important;align-items:center !important;justify-content:center !important;
+    height:34px !important;min-height:34px !important;padding:0 13px !important;
+    border-radius:999px !important;font-size:12.5px !important;font-weight:600 !important;
+    letter-spacing:-.015em !important;white-space:nowrap !important;
+    background:rgba(255,255,255,.05) !important;
+    border:1px solid rgba(255,255,255,.12) !important;
+    color:#C4C4CE !important;
+    transition:background .15s ease,border-color .15s ease,color .15s ease !important;
+  }
+  .biff-acts .chipbtn:hover{
+    background:rgba(255,255,255,.11) !important;border-color:rgba(255,255,255,.22) !important;color:#FFFFFF !important;
+  }
+  #tabs.bar{
+    display:flex !important;align-items:center !important;gap:7px !important;
+    flex-wrap:wrap !important;margin:0 0 10px !important;padding:2px 0 !important;
+  }
+  #tabs.bar .chipbtn{
+    display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:5px !important;
+    flex:none !important;white-space:nowrap !important;
+    height:34px !important;min-height:34px !important;padding:0 14px !important;
+    border-radius:999px !important;font-size:13px !important;font-weight:600 !important;
+    letter-spacing:-.015em !important;line-height:1 !important;
+    background:rgba(255,255,255,.045) !important;
+    border:1px solid rgba(255,255,255,.10) !important;
+    color:#9E9EA8 !important;
+    transition:background .16s ease,border-color .16s ease,color .16s ease !important;
+  }
+  #tabs.bar .chipbtn span{font-size:11.5px;font-weight:500;opacity:.62 !important;font-variant-numeric:tabular-nums}
+  #tabs.bar .chipbtn:hover{
+    background:rgba(255,255,255,.10) !important;border-color:rgba(255,255,255,.20) !important;color:#F5F5F7 !important;
+  }
+  #tabs.bar .chipbtn[aria-pressed="true"]{
+    background:var(--lamp,#F4F4F6) !important;border-color:var(--lamp,#F4F4F6) !important;
+    color:#111113 !important;font-weight:700 !important;
+    box-shadow:0 4px 14px rgba(0,0,0,.32);
+  }
+  #tabs.bar .chipbtn[aria-pressed="true"] span{opacity:.68 !important;font-weight:600}
+  .biff-meta{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin:0 0 14px;padding:0 2px;min-height:20px;
+  }
+  .biff-meta .count{margin:0 !important;font-size:12.5px !important;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+  .biff-meta .loadnote{font-size:12px;color:var(--dim)}
+  .biff-meta .loadnote:empty{display:none}
+
+  html[data-mode="light"] .findrow input{
+    background:#F4F4F7 !important;border-color:#DFDFE7 !important;color:#141416 !important;
+  }
+  html[data-mode="light"] .findrow input:focus{
+    background:#FFFFFF !important;border-color:#A8A8B4 !important;
+  }
+  html[data-mode="light"] .biff-acts .chipbtn,
+  html[data-mode="light"] #tabs.bar .chipbtn{
+    background:#F2F2F5 !important;border-color:#E0E0E6 !important;color:#55555E !important;
+  }
+  html[data-mode="light"] .biff-acts .chipbtn:hover,
+  html[data-mode="light"] #tabs.bar .chipbtn:hover{
+    background:#E6E6EC !important;border-color:#CACAD4 !important;color:#141416 !important;
+  }
+  html[data-mode="light"] #tabs.bar .chipbtn[aria-pressed="true"]{
+    background:#141416 !important;border-color:#141416 !important;color:#FFFFFF !important;
+    box-shadow:0 4px 12px rgba(0,0,0,.14);
+  }
+
+  @media (max-width:760px){
+    .wrap{padding:4px 4px 40px !important}
+    .findrow{gap:7px !important;margin:0 0 10px !important}
+    .findrow input{flex:1 1 100% !important;width:100% !important;height:40px !important;min-height:40px !important;font-size:15px !important}
+    .biff-acts{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .biff-acts .chipbtn{width:100%;height:34px !important;min-height:34px !important;padding:0 10px !important;font-size:12px !important}
+    #tabs.bar{
+      flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden !important;
+      -webkit-overflow-scrolling:touch;scrollbar-width:none;
+      gap:6px !important;margin:0 -4px 10px !important;padding:2px 4px 4px !important;
+    }
+    #tabs.bar::-webkit-scrollbar{display:none}
+    #tabs.bar .chipbtn{
+      height:34px !important;min-height:34px !important;padding:0 13px !important;font-size:13px !important;
+    }
+    .biff-meta{margin:0 0 12px}
+  }
 </style>
 <script>
 var BIFF_SECTIONS = ["개막작", "경쟁", "갈라 프레젠테이션", "아이콘", "비전", "아시아영화의 창", "한국영화의 오늘", "월드 시네마", "플래시 포워드", "오픈 시네마"];
@@ -729,11 +834,17 @@ window.addEventListener("message", function (e) {
   <div class="findrow">
     <input type="text" id="find" placeholder="제목 · 감독 · 국가로 찾기" autocomplete="off"
            aria-label="상영작 찾기">
-    <button class="chipbtn" id="addAll">보이는 목록 전부 담기</button>
-    <button class="chipbtn" id="sync">시트에서 새로 받기</button>
+    <div class="biff-acts">
+      <button class="chipbtn" id="addAll">보이는 목록 전부 담기</button>
+      <button class="chipbtn" id="sync">시트에서 새로 받기</button>
+    </div>
   </div>
 
-  <div class="bar" id="tabs"></div>
+  <div class="bar" id="tabs" role="tablist" aria-label="부산국제영화제 섹션"></div>
+  <div class="biff-meta">
+    <span class="count" id="cnt"></span>
+    <span class="loadnote" id="loadnote"></span>
+  </div>
   <div class="stage">
     <div id="list"></div>
   </div>
@@ -800,12 +911,16 @@ window.addEventListener("message", function (e) {
       return '<button class="chipbtn" data-s="' + escH(s) + '" aria-pressed="' +
              (s === sect ? "true" : "false") + '">' + escH(s) +
              ' <span style="opacity:.6">' + n + '</span></button>';
-    }).join("") + '<span class="loadnote" id="loadnote"></span><span class="count" id="cnt"></span>';
+    }).join("");
 
     Array.prototype.forEach.call($("tabs").querySelectorAll("[data-s]"), function (b) {
       b.addEventListener("click", function () {
         sect = b.dataset.s;
         renderTabs(); renderList();
+        var act = $("tabs").querySelector('[data-s="' + sect.replace(/"/g, '\\"') + '"]');
+        if (act && act.scrollIntoView) {
+          try { act.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (e) {}
+        }
       });
     });
   }

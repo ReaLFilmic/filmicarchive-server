@@ -2403,6 +2403,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-mode="light"] .soc-mr b{color:#9a6c00}
   html[data-mode="light"] .soc-mr em{color:#1d4ed8}
 
+  .msect-hd[data-msect]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .14s ease}
+  .msect-hd[data-msect]:active{opacity:.72}
   .msect-title-wrap{display:flex;align-items:center;min-width:0;flex:1}
   .msect-title-wrap h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

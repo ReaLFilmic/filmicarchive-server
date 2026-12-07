@@ -3243,6 +3243,7 @@ if ($("btnMobChat")) {
     $("btnMobChat").setAttribute("aria-pressed", String(open));
     if (open) {
       chatEl.classList.add("open");
+      syncMobileHudMetrics();
       wake();
     } else {
       chatEl.classList.remove("open");
@@ -3261,10 +3262,49 @@ $("chatForm").onsubmit = (e) => {
   if (t) net.act("chat", { text: t });
   $("chatIn").blur();
 };
-$("chatIn").addEventListener("focus", () => chatEl.classList.add("open"));
+function syncMobileHudMetrics() {
+  try {
+    const rootStyle = document.documentElement.style;
+    const vv = window.visualViewport;
+    if (vv && vv.height > 180) {
+      rootStyle.setProperty("--vvh", Math.round(vv.height) + "px");
+    } else {
+      rootStyle.removeProperty("--vvh");
+    }
+    const pl = $("player");
+    if (pl && pl.offsetHeight > 20) {
+      rootStyle.setProperty("--mob-player-h", Math.ceil(pl.getBoundingClientRect().height) + "px");
+    }
+    const rb = $("roomBar");
+    if (rb && rb.offsetHeight > 20) {
+      rootStyle.setProperty("--mob-roombar-h", Math.ceil(rb.getBoundingClientRect().height) + "px");
+    }
+  } catch (_) {}
+}
+window.addEventListener("resize", syncMobileHudMetrics, { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncMobileHudMetrics, { passive: true });
+}
+setTimeout(syncMobileHudMetrics, 200);
+
+$("chatIn").addEventListener("focus", () => {
+  chatEl.classList.add("open");
+  if (document.body.classList.contains("is-touch") || window.innerWidth <= 760) {
+    document.body.classList.add("mob-chat-typing");
+  }
+  syncMobileHudMetrics();
+});
 const chatSubmitBtn = $("chatForm") && $("chatForm").querySelector("button[type=submit]");
 if (chatSubmitBtn) chatSubmitBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); });
-$("chatIn").addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== $("chatIn") && !document.body.classList.contains("mob-chat-open")) chatEl.classList.remove("open"); }, 120); });
+$("chatIn").addEventListener("blur", () => {
+  setTimeout(() => {
+    if (document.activeElement !== $("chatIn")) {
+      document.body.classList.remove("mob-chat-typing");
+      if (!document.body.classList.contains("mob-chat-open")) chatEl.classList.remove("open");
+      syncMobileHudMetrics();
+    }
+  }, 120);
+});
 $("chatIn").addEventListener("keydown", (e) => { if (e.key === "Escape") $("chatIn").blur(); });
 const EMOJIS = ["👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿"];
 EMOJIS.forEach((em) => {
@@ -3873,6 +3913,7 @@ async function enter() {
     if (snap.sub) fetchSharedSub(snap.sub);
     $("entry").hidden = true;
     $("hud").hidden = false;
+    requestAnimationFrame(syncMobileHudMetrics);
     engine.start();
     paintHint();
     wake();

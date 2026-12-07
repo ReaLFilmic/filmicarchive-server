@@ -3873,6 +3873,9 @@ window.addEventListener("message", function (e) {
     }
   });
   APP.subscribe("shelf", function () {
+    FILMS = APP.library || [];
+    FILM_BY_ID = {};
+    FILMS.forEach(function (f) { FILM_BY_ID[f.id] = f; });
     if (!isDemo()) order = FILMS.map(function (f) { return f.id; });
     pull(); renderShelf(); renderSleeve();
   });

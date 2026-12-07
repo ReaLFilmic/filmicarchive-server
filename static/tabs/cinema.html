@@ -213,6 +213,146 @@
     .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
     .tbox{padding:12px}
   }
+  /* ══ v258: 극장 · 기간 패널 모던 다크/라이트 필 UI 통일 ══ */
+  .pick{
+    background:rgba(255,255,255,.032) !important;
+    border:1px solid rgba(255,255,255,.09) !important;
+    border-radius:16px !important;
+    padding:14px 15px 14px !important;
+    margin:0 0 16px !important;
+    box-shadow:0 10px 28px -18px rgba(0,0,0,.75);
+  }
+  .pickhead{gap:8px !important}
+  .pickhead b{font-size:14px !important;font-weight:700;letter-spacing:-.015em}
+  .modebtn,.tinyb{
+    display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:5px;
+    height:32px !important;min-height:32px !important;padding:0 13px !important;
+    border-radius:999px !important;font-size:12px !important;font-weight:600 !important;
+    letter-spacing:-.01em;white-space:nowrap;
+    background:rgba(255,255,255,.045) !important;
+    border:1px solid rgba(255,255,255,.11) !important;
+    color:#B8B8C2 !important;
+    transition:background .15s ease,border-color .15s ease,color .15s ease !important;
+  }
+  .modebtn:hover,.tinyb:hover{
+    background:rgba(255,255,255,.10) !important;border-color:rgba(255,255,255,.22) !important;color:#FFFFFF !important;
+  }
+  .modebtn[aria-pressed="true"],.favbtn{
+    background:var(--inv-bg,#F4F4F6) !important;border-color:var(--inv-bg,#F4F4F6) !important;
+    color:var(--inv-fg,#111113) !important;font-weight:700 !important;
+    box-shadow:0 3px 12px rgba(0,0,0,.28);
+  }
+  .chip{
+    border-radius:999px !important;padding:3px 6px 3px 12px !important;
+    background:rgba(255,255,255,.06) !important;border:1px solid rgba(255,255,255,.11) !important;
+  }
+  .pickbody{
+    margin-top:12px !important;
+    border-top:1px solid rgba(255,255,255,.08) !important;
+    padding-top:12px !important;
+  }
+  .pf{gap:6px !important;margin:6px 0 0 !important}
+  .pf button{
+    display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:4px;
+    height:32px !important;min-height:32px !important;padding:0 13px !important;
+    border-radius:999px !important;font-size:12.5px !important;font-weight:600 !important;
+    background:rgba(255,255,255,.04) !important;border:1px solid rgba(255,255,255,.10) !important;
+    color:#9E9EA8 !important;
+  }
+  .pf button:hover{
+    background:rgba(255,255,255,.10) !important;border-color:rgba(255,255,255,.20) !important;color:#F5F5F7 !important;
+  }
+  .pf button[aria-pressed="true"]{
+    background:var(--inv-bg,#F4F4F6) !important;border-color:var(--inv-bg,#F4F4F6) !important;
+    color:var(--inv-fg,#111113) !important;font-weight:700 !important;
+  }
+  .pickList{
+    margin-top:10px !important;border-radius:12px !important;
+    background:rgba(0,0,0,.36) !important;border:1px solid rgba(255,255,255,.08) !important;
+  }
+  .pickList .tnote{padding:11px 13px !important;font-size:12.5px !important;color:#8E8E9A !important}
+
+  .pickact{
+    display:flex !important;align-items:center !important;justify-content:space-between !important;
+    flex-wrap:wrap !important;gap:8px !important;
+    margin-top:12px !important;padding-top:12px !important;
+    border-top:1px solid rgba(255,255,255,.07) !important;
+  }
+  .pickact-main,.pickact-sub{
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  }
+  .days-pill{
+    position:relative;display:inline-flex;align-items:center;gap:4px;
+    height:34px;padding:0 11px 0 13px;border-radius:999px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);
+    cursor:pointer;transition:border-color .15s ease,background .15s ease;
+  }
+  .days-pill:hover,.days-pill:focus-within{
+    background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.26);
+  }
+  .days-lbl{font-size:12px;font-weight:600;color:#9E9EA8;letter-spacing:-.01em;user-select:none}
+  .days-pill select{
+    appearance:none !important;-webkit-appearance:none !important;-moz-appearance:none !important;
+    background:transparent !important;border:0 !important;outline:none !important;
+    color:var(--paper) !important;font-family:var(--sans) !important;
+    font-size:13px !important;font-weight:700 !important;
+    height:32px !important;min-height:0 !important;
+    padding:0 16px 0 4px !important;margin:0 !important;cursor:pointer;
+  }
+  .days-pill select option{background:#18181C;color:#F5F5F7}
+  .days-ico{
+    position:absolute;right:10px;top:50%;transform:translateY(-50%);
+    pointer-events:none;color:#9E9EA8;
+  }
+  .pickact .tinyb{height:34px !important;min-height:34px !important;padding:0 13px !important;font-size:12.5px !important}
+
+  .fsearch{
+    height:40px !important;border-radius:12px !important;padding:0 14px !important;
+    background:rgba(255,255,255,.045) !important;border:1px solid rgba(255,255,255,.11) !important;
+    font-size:13.5px !important;transition:border-color .15s ease,background .15s ease;
+  }
+  .fsearch:focus{outline:none;background:rgba(255,255,255,.07) !important;border-color:rgba(255,255,255,.28) !important}
+  .houses button{border-radius:999px !important;height:32px;padding:0 12px !important}
+
+  html[data-mode="light"] .pick{
+    background:#F7F7FA !important;border-color:#E4E4EC !important;box-shadow:0 8px 20px -16px rgba(0,0,0,.18);
+  }
+  html[data-mode="light"] .modebtn,
+  html[data-mode="light"] .tinyb,
+  html[data-mode="light"] .pf button{
+    background:#FFFFFF !important;border-color:#DCDCE6 !important;color:#52525C !important;
+  }
+  html[data-mode="light"] .modebtn:hover,
+  html[data-mode="light"] .tinyb:hover,
+  html[data-mode="light"] .pf button:hover{
+    background:#EFEFF4 !important;border-color:#C2C2CE !important;color:#141416 !important;
+  }
+  html[data-mode="light"] .modebtn[aria-pressed="true"],
+  html[data-mode="light"] .favbtn,
+  html[data-mode="light"] .pf button[aria-pressed="true"]{
+    background:#141416 !important;border-color:#141416 !important;color:#FFFFFF !important;
+  }
+  html[data-mode="light"] .pickbody,
+  html[data-mode="light"] .pickact{border-top-color:#E5E5ED !important}
+  html[data-mode="light"] .pickList{background:#FFFFFF !important;border-color:#E2E2EA !important}
+  html[data-mode="light"] .days-pill{background:#FFFFFF;border-color:#DCDCE6}
+  html[data-mode="light"] .days-lbl,html[data-mode="light"] .days-ico{color:#666672}
+  html[data-mode="light"] .days-pill select{color:#141416 !important}
+  html[data-mode="light"] .days-pill select option{background:#FFFFFF;color:#141416}
+  html[data-mode="light"] .fsearch{background:#F4F4F7 !important;border-color:#DFDFE7 !important}
+
+  @media (max-width:760px){
+    .pick{padding:12px 12px 13px !important;border-radius:15px !important}
+    .pickact{flex-direction:column !important;align-items:stretch !important;gap:8px !important}
+    .pickact-main{width:100%;justify-content:space-between;flex-wrap:nowrap}
+    .pickact-main .favbtn{flex:1 1 auto}
+    .pickact-sub{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
+    .pickact-sub .tinyb{width:100%;padding:0 10px !important;font-size:12px !important}
+    .days-pill{flex:none;height:36px;padding:0 12px 0 13px}
+    .days-pill select{font-size:14px !important;height:34px !important}
+    .pickact .tinyb{height:36px !important;min-height:36px !important}
+    .fsearch{height:40px !important;font-size:15px !important}
+  }
 </style>
 <script>
 /* 부모 창의 공유 저장소에 연결합니다. 단독으로 열었을 때도 동작하도록 대비합니다. */
@@ -529,16 +669,23 @@ window.addEventListener("message", function (e) {
       <div class="pf" id="pickDistricts" role="group" aria-label="구" hidden></div>
       <div class="pickList" id="pickList" aria-live="polite"></div>
       <div class="pickact">
-        <label class="tnote" style="margin:0">기간
-          <select id="pickDays" aria-label="받을 기간">
-            <option value="3">3일</option><option value="5">5일</option>
-            <option value="7" selected>7일</option><option value="10">10일</option>
-            <option value="14">14일</option>
-          </select></label>
-        <button type="button" class="tinyb" id="pickAreaAll">이 구 전체 선택</button>
-        <button type="button" class="tinyb favbtn" id="pickFavSave">★ 즐겨찾기 등록</button>
-        <button type="button" class="tinyb" id="pickFavClear" hidden>즐겨찾기 해제</button>
-        <button type="button" class="tinyb" id="pickClear">선택 비우기</button>
+        <div class="pickact-main">
+          <label class="days-pill" for="pickDays">
+            <span class="days-lbl">기간</span>
+            <select id="pickDays" aria-label="받을 기간">
+              <option value="3">3일</option><option value="5">5일</option>
+              <option value="7" selected>7일</option><option value="10">10일</option>
+              <option value="14">14일</option>
+            </select>
+            <svg class="days-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </label>
+          <button type="button" class="tinyb favbtn" id="pickFavSave">★ 즐겨찾기 등록</button>
+        </div>
+        <div class="pickact-sub">
+          <button type="button" class="tinyb" id="pickAreaAll">이 구 전체 선택</button>
+          <button type="button" class="tinyb" id="pickFavClear" hidden>즐겨찾기 해제</button>
+          <button type="button" class="tinyb" id="pickClear">선택 비우기</button>
+        </div>
       </div>
       <p class="tnote" id="pickNote"></p>
     </div>

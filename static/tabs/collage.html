@@ -1352,7 +1352,16 @@ window.addEventListener("message", function (e) {
       render();
     }
   }
-  try { APP.subscribe("collage", function () { preloadActiveSlots(); render(); }); } catch (e) {}
+  try {
+    APP.subscribe("collage", function () {
+      var anyFilled = slots && slots.some(function (s) { return !!s; });
+      if (!anyFilled) {
+        var ratedNow = (APP.library || []).filter(function (f) { return (Number(APP.score(f.id)) || 0) > 0; });
+        if (ratedNow.length) { autoFill(true); return; }
+      }
+      preloadActiveSlots(); render();
+    });
+  } catch (e) {}
   boot();
 })();
 </script>
