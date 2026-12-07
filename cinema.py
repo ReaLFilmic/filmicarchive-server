@@ -29,6 +29,12 @@ from datetime import datetime, timedelta, timezone
 import requests
 from flask import Blueprint, Response, jsonify, request
 
+def _db_conn():
+    import db as _db
+    fn = getattr(_db, "pooled_connect", None)
+    return fn() if callable(fn) else _db.connect()
+
+
 bp = Blueprint("cinema", __name__)
 
 # 배포된 것이 최신인지 눈으로 확인하려고 둡니다.
@@ -493,7 +499,7 @@ def _db_get(key, day, ttl):
        폰과 PC 가 같은 것을 씁니다."""
     try:
         import db
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT rows FROM cinema_cache "
@@ -509,7 +515,7 @@ def _db_get(key, day, ttl):
 def _db_put(key, day, rows):
     try:
         import db
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO cinema_cache (theater, day, rows, fetched) "

@@ -1982,12 +1982,19 @@
     return null;
   };
 
+  var _critSaveT = 0;
   function _saveCritCache() {
-    try {
-      if ($("remember") && $("remember").checked) {
-        Store.set("crit", JSON.stringify(APP.crit));
-      }
-    } catch (e) {}
+    if (_critSaveT) return;
+    var flush = function () {
+      _critSaveT = 0;
+      try {
+        if ($("remember") && $("remember").checked) {
+          Store.set("crit", JSON.stringify(APP.crit));
+        }
+      } catch (e) {}
+    };
+    if (typeof requestIdleCallback === "function") _critSaveT = requestIdleCallback(flush, { timeout: 1200 });
+    else _critSaveT = setTimeout(flush, 180);
   }
 
   /* 2단계 초고속 평론 점수 조회 (L1/L2 DB 캐시 → fast=1 IMDb·메타크리틱 즉시 표시 → 필요 시 RT 백그라운드 보강) */
@@ -4910,7 +4917,7 @@
   }
 
   var IFRAME_IOS_INJECT =
-    "<link rel=\"stylesheet\" as=\"style\" crossorigin href=\"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css\">" +
+    "<link rel=\"stylesheet\" crossorigin href=\"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css\" media=\"print\" onload=\"this.media='all'\">" +
     "<style>" +
     ":root{--sans:\"Pretendard Variable\",Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Noto Sans KR\",system-ui,sans-serif !important;}" +
     "body,button,input,select,textarea{font-family:\"Pretendard Variable\",Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Noto Sans KR\",system-ui,sans-serif;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}" +
@@ -4968,7 +4975,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "294";
+  var TAB_VER = "295";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -6678,14 +6685,21 @@
     } catch (e) {}
     return {};
   })();
+  var _curSaveT = 0;
   function saveHomeCurStore() {
-    try {
-      var keys = Object.keys(mHomeCurStore);
-      if (keys.length > 1200) {
-        keys.slice(0, keys.length - 1000).forEach(function (k) { delete mHomeCurStore[k]; });
-      }
-      localStorage.setItem(HOME_CUR_LS_KEY, JSON.stringify(mHomeCurStore));
-    } catch (e) {}
+    if (_curSaveT) return;
+    var flush = function () {
+      _curSaveT = 0;
+      try {
+        var keys = Object.keys(mHomeCurStore);
+        if (keys.length > 1200) {
+          keys.slice(0, keys.length - 1000).forEach(function (k) { delete mHomeCurStore[k]; });
+        }
+        localStorage.setItem(HOME_CUR_LS_KEY, JSON.stringify(mHomeCurStore));
+      } catch (e) {}
+    };
+    if (typeof requestIdleCallback === "function") _curSaveT = requestIdleCallback(flush, { timeout: 1400 });
+    else _curSaveT = setTimeout(flush, 160);
   }
 
   /* ── 0.05초 큐레이션 로딩: 서버 RAM/DB 전체 520편 스냅샷을 1회(~10KB gzip) 경량 동기화 ── */

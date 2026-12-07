@@ -19,6 +19,7 @@ import base64
 import concurrent.futures
 import html as _html
 import json
+import math
 import os
 import queue
 import re
@@ -408,7 +409,7 @@ def _hydrate_screening(code):
     if not CODE_RE.match(code or "") or not _ensure_screenings_table():
         return None
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT room_code, post_id, host_user_id, host_key, title, theme, control, "
@@ -433,7 +434,7 @@ def _sync_upcoming_screenings():
     if not _ensure_screenings_table():
         return
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT room_code, post_id, host_user_id, host_key, title, theme, control, "
@@ -457,7 +458,7 @@ def _mark_screening_started_db(code):
     if not _ensure_screenings_table():
         return
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("UPDATE screenings SET started = true WHERE room_code = %s", (code,))
             conn.commit()
@@ -567,7 +568,7 @@ def create_or_update_screening(
 
         if code and not host_key:
             try:
-                with db.connect() as conn:
+                with _db_conn() as conn:
                     with conn.cursor() as cur:
                         cur.execute("SELECT host_key FROM screenings WHERE room_code = %s", (code,))
                         hr = cur.fetchone()
@@ -581,7 +582,7 @@ def create_or_update_screening(
         if not host_key:
             host_key = secrets.token_hex(12)
 
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO screenings "
@@ -2018,6 +2019,9 @@ def _tmdb_shop_get(url, params=None, headers=None, timeout=4.5):
     return None
 
 
+_SHOP_V2_RECHECK_IDS = {"passion12"}
+
+
 def _hydrate_shop_ids_from_db():
     """PostgreSQL curated_resolve_cache 에서 3D 샵 ID 매핑 + 500+편 poster_path 를 1회 RAM 일괄 적재!
        /api/watch/poster/<tid> 호출 시 TMDB 메타데이터 API 왕복을 0회로 줄입니다."""
@@ -2046,10 +2050,17 @@ def _hydrate_shop_ids_from_db():
                         continue
                 if not isinstance(pl, dict):
                     continue
-                if ck_s.startswith("__shop_id__:"):
-                    fid = ck_s[len("__shop_id__:"):]
+                if ck_s.startswith("__shop_id_v2__:"):
+                    fid = ck_s[len("__shop_id_v2__:"):]
                     tid = int(pl.get("tmdb_id") or 0)
                     if fid and tid > 0:
+                        _SHOP_RESOLVED_ID[fid] = (now + 7 * 86400, tid)
+                elif ck_s.startswith("__shop_id__:"):
+                    fid = ck_s[len("__shop_id__:"):]
+                    if fid in _SHOP_V2_RECHECK_IDS:
+                        continue  # 이전 오매칭(예: passion12 -> Paixão) 구캐시 무시 후 정확 재조회
+                    tid = int(pl.get("tmdb_id") or 0)
+                    if fid and tid > 0 and fid not in _SHOP_RESOLVED_ID:
                         _SHOP_RESOLVED_ID[fid] = (now + 7 * 86400, tid)
                 else:
                     tid = int(pl.get("id") or 0)
@@ -2070,7 +2081,7 @@ def _persist_shop_id_to_db(film_id, tmdb_id):
                         "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
                         "VALUES (%s, %s::jsonb, now()) "
                         "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
-                        (f"__shop_id__:{film_id}", json.dumps({"tmdb_id": int(tmdb_id)})),
+                        (f"__shop_id_v2__:{film_id}" if film_id in _SHOP_V2_RECHECK_IDS else f"__shop_id__:{film_id}", json.dumps({"tmdb_id": int(tmdb_id)})),
                     )
                 conn.commit()
         except Exception:
@@ -2155,30 +2166,44 @@ def _resolve_shop_tmdb_id(film_id, tmdb_id, en_title, year, orig_lang=""):
                 sc += 45
             elif any((len(w) >= 4 and (w in t1 or w in t2 or (t1 and t1 in w))) for w in want_set):
                 sc += 22
-            if orig_lang and str(r.get("original_language") or "") == orig_lang:
-                sc += 18
+            rlang = str(r.get("original_language") or "")
+            if orig_lang:
+                if rlang == orig_lang:
+                    sc += 24
+                elif rlang:
+                    sc -= 22  # 원어 불일치 동명이작(예: Passion en vs Paixão pt) 강력 감점
             if r.get("poster_path"):
                 sc += 12
-            sc += min(10, float(r.get("popularity") or 0) * 0.2)
+            vc = int(r.get("vote_count") or 0)
+            sc += min(38.0, math.log10(max(1, vc)) * 13.5)
+            sc += min(10.0, float(r.get("popularity") or 0) * 0.2)
             if sc > best_sc:
                 best_sc = sc
                 best_id = rid
-        return best_id if best_sc >= 20 else (int((results[0] or {}).get("id") or 0) if results else 0)
+        return best_id if best_sc >= 35 else 0
 
     # 4단계 점진적 검색 시퀀스
+    # ★ 1단어 영문 동명이작(예: Passion -> 패션, 위험한 열정)은 고유 한국어 제목(연도 제한 없음)을 최우선 검색!
     queries = []
-    if en_title:
+    is_single_word_en = bool(en_title and (" " not in en_title.strip()) and ko_clean and len(ko_clean) >= 3)
+    if is_single_word_en:
+        queries.append((ko_clean, "ko-KR", ""))
+        queries.append((en_title, "en-US", ""))
         if year:
             queries.append((en_title, "en-US", str(year)))
-        queries.append((en_title, "en-US", ""))
-    if short_en and short_en.lower() != (en_title or "").lower():
-        if year:
-            queries.append((short_en, "en-US", str(year)))
-        queries.append((short_en, "en-US", ""))
-    if ko_clean:
-        if year:
-            queries.append((ko_clean, "ko-KR", str(year)))
-        queries.append((ko_clean, "ko-KR", ""))
+    else:
+        if en_title:
+            if year:
+                queries.append((en_title, "en-US", str(year)))
+            queries.append((en_title, "en-US", ""))
+        if short_en and short_en.lower() != (en_title or "").lower():
+            if year:
+                queries.append((short_en, "en-US", str(year)))
+            queries.append((short_en, "en-US", ""))
+        if ko_clean:
+            if year:
+                queries.append((ko_clean, "ko-KR", str(year)))
+            queries.append((ko_clean, "ko-KR", ""))
 
     found_id = 0
     for q_txt, q_lang, q_yr in queries:
@@ -2703,7 +2728,7 @@ def _ensure_quiz_db():
         if _QUIZ_DB_READY:
             return True
         try:
-            with db.connect() as conn:
+            with _db_conn() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         """
@@ -2726,7 +2751,7 @@ def _quiz_db_get_many(tids):
     if not tids or not _ensure_quiz_db():
         return {}
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT tmdb_id, source, stills FROM quiz_stills_cache WHERE tmdb_id = ANY(%s)",
@@ -2763,7 +2788,7 @@ def _quiz_db_get_any_ready(exclude_ids=None):
         return None
     ex_list = [int(x) for x in (exclude_ids or []) if int(x) > 0]
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 if ex_list:
                     cur.execute(
@@ -2807,7 +2832,7 @@ def _quiz_db_set_async(tmdb_id, source, stills):
     def _save():
         try:
             raw = json.dumps(stills, ensure_ascii=False)
-            with db.connect() as conn:
+            with _db_conn() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         """
@@ -3405,7 +3430,7 @@ def _quiz_db_cached_ids():
     if not _ensure_quiz_db():
         return set()
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT tmdb_id FROM quiz_stills_cache")
                 return {int(r[0]) for r in cur.fetchall() if r and r[0]}
@@ -3418,7 +3443,7 @@ def _quiz_db_hydrate_ram_sample(limit=60):
     if not _ensure_quiz_db():
         return 0
     try:
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT tmdb_id, source, stills FROM quiz_stills_cache ORDER BY random() LIMIT %s",

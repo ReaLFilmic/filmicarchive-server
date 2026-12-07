@@ -8,6 +8,10 @@ from flask import Blueprint, Response, jsonify, request, session, stream_with_co
 
 import db
 
+def _db_conn():
+    fn = getattr(db, "pooled_connect", None)
+    return fn() if callable(fn) else db.connect()
+
 bp = Blueprint("talk", __name__)
 
 _TABLE_READY = False
@@ -26,7 +30,7 @@ def _ensure_table():
     with _TABLE_LOCK:
         if _TABLE_READY:
             return
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
@@ -74,7 +78,7 @@ def _broadcast_presence(tmdb_id):
 def list_talk_rooms():
     """대화가 오간 활성 톡방 목록 + 현재 실시간 접속자 수를 반환합니다."""
     _ensure_table()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -158,7 +162,7 @@ def get_talk_messages(tmdb_id):
                 "poster": poster or cur_m.get("poster") or "",
             }
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT COUNT(*)::int FROM talk_messages WHERE tmdb_id = %s", (tmdb_id,))
             total_cnt = int((cur.fetchone() or [0])[0] or 0)
@@ -278,7 +282,7 @@ def post_talk_message(tmdb_id):
     poster_path = str(body_json.get("poster_path") or "").strip()[:240]
 
     _ensure_table()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT nickname FROM users WHERE id = %s", (uid,))
             urow = cur.fetchone()
@@ -332,7 +336,7 @@ def delete_talk_message(tmdb_id, mid):
     if not uid:
         return jsonify({"error": "로그인이 필요합니다"}), 401
     _ensure_table()
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "DELETE FROM talk_messages WHERE id = %s AND tmdb_id = %s AND user_id = %s RETURNING id",

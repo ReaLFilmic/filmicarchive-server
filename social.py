@@ -6,6 +6,10 @@ from flask import Blueprint, jsonify, request, session
 
 import db
 
+def _db_conn():
+    fn = getattr(db, "pooled_connect", None)
+    return fn() if callable(fn) else db.connect()
+
 bp = Blueprint("social", __name__)
 
 _TABLE_READY = False
@@ -19,7 +23,7 @@ def _ensure_table():
     with _TABLE_LOCK:
         if _TABLE_READY:
             return
-        with db.connect() as conn:
+        with _db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
@@ -185,7 +189,7 @@ def social_discover():
     if tab not in ("all", "following", "followers"):
         tab = "all"
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -284,7 +288,7 @@ def social_user_profile(target_uid):
     _ensure_table()
     me = session.get("user_id")
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT id, nickname FROM users WHERE id = %s", (target_uid,))
             urow = cur.fetchone()
@@ -397,7 +401,7 @@ def social_follow_toggle(target_uid):
         return jsonify({"ok": False, "error": "자기 자신은 팔로우할 수 없습니다"}), 400
     _ensure_table()
 
-    with db.connect() as conn:
+    with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT id FROM users WHERE id = %s", (target_uid,))
             if not cur.fetchone():

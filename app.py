@@ -1832,9 +1832,87 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
             pass
 
 
+_HOT_STATIC_PATHS = frozenset((
+    "/app.css", "/app.js", "/shelf3d.js",
+    "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
+    "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
+    "/watchroom/theater.js", "/watchroom/vendor/three/build/three.module.js",
+))
+_HOT_STATIC_MEM = {}   # path -> (mtime, etag, mime, raw, gz)
+_HOT_STATIC_LOCK = _threading.Lock()
+
+
+def _get_hot_static_entry(url_path):
+    """핵심 CSS/JS/HTML 에셋을 RAM 에 상주(ETag + 사전 Gzip)시켜 0-I/O · ~1ms 응답."""
+    rel = url_path.lstrip("/")
+    fp = os.path.join(app.static_folder or "static", rel)
+    if not os.path.isfile(fp):
+        return None
+    mt = os.path.getmtime(fp)
+    with _HOT_STATIC_LOCK:
+        hit = _HOT_STATIC_MEM.get(url_path)
+        if hit and hit[0] == mt:
+            return hit
+    with open(fp, "rb") as fh:
+        raw = fh.read()
+    etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
+    if rel.endswith(".js"):
+        mime = "application/javascript; charset=utf-8"
+    elif rel.endswith(".css"):
+        mime = "text/css; charset=utf-8"
+    else:
+        mime = "text/html; charset=utf-8"
+    gz = _gzip.compress(raw, compresslevel=6)
+    entry = (mt, etag, mime, raw, gz)
+    with _HOT_STATIC_LOCK:
+        _HOT_STATIC_MEM[url_path] = entry
+    return entry
+
+
+@app.before_request
+def _serve_hot_static_from_ram():
+    if request.method != "GET":
+        return None
+    path = request.path or ""
+    if path not in _HOT_STATIC_PATHS:
+        return None
+    try:
+        entry = _get_hot_static_entry(path)
+        if not entry:
+            return None
+        _, etag, mime, raw, gz = entry
+        has_ver = bool(request.args.get("v"))
+        cc = "public, max-age=31536000, immutable" if (has_ver or path.startswith("/watchroom/vendor/")) else "public, max-age=3600"
+        if request.headers.get("If-None-Match") == etag:
+            resp = Response(status=304)
+            resp.headers["ETag"] = etag
+            resp.headers["Cache-Control"] = cc
+            resp.headers["Vary"] = "Accept-Encoding"
+            return resp
+        ae = (request.headers.get("Accept-Encoding") or "").lower()
+        if "gzip" in ae:
+            resp = Response(gz, status=200, mimetype=mime)
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Content-Length"] = str(len(gz))
+        else:
+            resp = Response(raw, status=200, mimetype=mime)
+            resp.headers["Content-Length"] = str(len(raw))
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = cc
+        resp.headers["Vary"] = "Accept-Encoding"
+        return resp
+    except Exception:
+        return None
+
+
 def _prewarm_hot_static_gzip():
-    """1단계: 메인 홈 핵심 에셋 즉시 Gzip 예열."""
-    _prewarm_static_gzip_list(("app.css", "app.js", "watchroom/room.html", "tabs/together.html"), gap=0.12)
+    """1단계: 메인 홈 핵심 에셋 즉시 RAM 상주 + Gzip 예열."""
+    for p in ("/app.css", "/app.js", "/watchroom/room.html", "/tabs/together.html"):
+        try:
+            _get_hot_static_entry(p)
+        except Exception:
+            pass
+        _time.sleep(0.08)
 
 
 def _ensure_perf_indexes_once():
@@ -1877,13 +1955,21 @@ def _boot_prewarm_home_worker():
     except Exception:
         pass
     try:
-        # 2단계: 3D 상영관 대형 번들(three.module.js 1.28MB, theater.js 811KB) 사전 Gzip 예열
-        _prewarm_static_gzip_list((
-            "watchroom/room.css",
-            "watchroom/room.js",
-            "watchroom/theater.js",
-            "watchroom/vendor/three/build/three.module.js",
-        ), gap=0.35)
+        # 2단계: 3D 진열장·컬렉션·3D 상영관 대형 번들 RAM 상주 + 사전 Gzip 예열
+        for hp in (
+            "/shelf3d.js",
+            "/tabs/shelf.html",
+            "/tabs/collection.html",
+            "/watchroom/room.css",
+            "/watchroom/room.js",
+            "/watchroom/theater.js",
+            "/watchroom/vendor/three/build/three.module.js",
+        ):
+            try:
+                _get_hot_static_entry(hp)
+            except Exception:
+                pass
+            _time.sleep(0.25)
     except Exception:
         pass
     first_pass = True
@@ -2084,6 +2170,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
+        resp.headers["Link"] = "</app.css?v=295>; rel=preload; as=style, </app.js?v=295>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
