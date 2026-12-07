@@ -1,9 +1,8 @@
 (function () {
   "use strict";
 
-  /* 아직 아무것도 건드리지 않은 지금의 문서를 그대로 떠 둡니다.
-     "키를 심어 내려받기" 가 이 사본에 키만 넣어 새 파일을 만듭니다. */
-  var SELF = "<!DOCTYPE html>" + document.documentElement.outerHTML;
+  /* 지연 직렬화: 초기 부팅 시 46KB DOM 직렬화 비용을 없애고 #bake 클릭 시에만 생성 */
+  var SELF = null;
 
   /* ── 모듈이 공유하는 별점 · 이미지 저장소 ── */
   var records = {}, subs = [];
@@ -179,15 +178,12 @@
         Store.del("removed");
       } catch (e) {}
 
-      // <head> 최상단 0ms 선행 요청(__FA_EARLY__)을 그대로 재사용해 왕복 0회 즉시 부팅!
+      // <head> 최상단 0ms 단일 요청(/me?with_records=1)을 재사용해 왕복 1회 + 401 오류 0건 부팅!
       var _early = window.__FA_EARLY__ || null;
-      var meProm = (_early && _early.me) ? _early.me : fetch("/me", { credentials: "same-origin" })
+      var meProm = (_early && _early.me) ? _early.me : fetch("/me?with_records=1", { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : { logged_in: false }; })
         .catch(function () { return { logged_in: false }; });
-      var recPrefetch = (_early && _early.rec) ? _early.rec : fetch("/api/records", { credentials: "same-origin" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .catch(function () { return null; });
-      if (_early) { _early.me = null; _early.rec = null; }
+      if (_early) { _early.me = null; }
 
       return meProm
         .then(function (d) {
@@ -200,12 +196,17 @@
             libRefresh();
             return null;
           }
-          /* 로그인 상태: 이 계정 전용(:u<id>) 캐시 복원과 서버 기록 수신을 병렬로 결합 */
+          /* 로그인 상태: /me?with_records=1 에 동봉된 records 를 그대로 활용 (미포함 시에만 폴백 요청) */
           var uid = self.me.id;
+          var recProm = Array.isArray(d.records)
+            ? Promise.resolve(d.records)
+            : fetch("/api/records", { credentials: "same-origin" })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .catch(function () { return null; });
           return Promise.all([
             Store.get("removed:u" + uid),
             Store.get("library:u" + uid),
-            recPrefetch
+            recProm
           ]).then(function (res) {
             try { REMOVED = JSON.parse(res[0]) || {}; } catch (e) { REMOVED = {}; }
             var saved = [];
@@ -867,6 +868,7 @@
 
     /* 찾을 문구를 쪼개서 만듭니다. 그대로 적어두면 이 코드 줄까지 바뀌어 파일이 망가집니다. */
     var head = "var MY_TMDB" + "_KEY";
+    if (!SELF) SELF = "<!DOCTYPE html>" + document.documentElement.outerHTML;
     var slotRe = new RegExp(head + ' = "[^"]*";');
     if (!slotRe.test(SELF)) {
       log("이 파일에서 키 자리를 찾지 못했습니다.");
@@ -2166,8 +2168,12 @@
       })
       .catch(function () {});
   };
-  // <head>에서 0ms 선행 수신한 평론 스냅샷을 즉시 적재 (첫 클릭부터 0.000초 평론 표시!)
-  try { APP.syncCritSnapshot(); } catch (e) {}
+  // 첫 화면 포스터·부트 번들 완료 후 유휴 시점에 평론 스냅샷 백그라운드 동기화 (초반 대역폭 보호!)
+  setTimeout(function () {
+    var go = function () { try { APP.syncCritSnapshot(); } catch (e) {} };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2200 });
+    else go();
+  }, 1600);
 
   APP.critLoad = function (filmId) {
     var hit = APP.critOf(filmId);
@@ -4587,8 +4593,15 @@
           try { schedulePrefetch(); } catch (e) {}
           return;
         }
-        log("파일에 적어둔 키를 씁니다. 불러오는 중…");
-        run(hard, true);
+        // 홈 첫 화면 포스터·큐레이션 로딩을 방해하지 않도록 36편 기본 미디어 백필은 유휴 시점으로 지연
+        setTimeout(function () {
+          var kick = function () {
+            log("파일에 적어둔 키를 씁니다. 불러오는 중…");
+            run(hard, true);
+          };
+          if (typeof requestIdleCallback === "function") requestIdleCallback(kick, { timeout: 3000 });
+          else kick();
+        }, 3600);
       });
       return;
     }
@@ -4884,7 +4897,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "277";
+  var TAB_VER = "278";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -12816,17 +12829,9 @@
     }, { passive: true });
     document.addEventListener("pointerup", function (e) {
       if (!pressedEl || e.pointerId !== pid) return;
-      var el = pressedEl, moved = Math.hypot(e.clientX - sx, e.clientY - sy), dur = Date.now() - st;
+      var el = pressedEl;
       pressedEl = null; pid = null;
       el.classList.remove("is-pressed");
-      if (e.pointerType === "mouse" && moved <= 10 && dur < 500 && el.isConnected && !el.disabled) {
-        var hit = document.elementFromPoint(e.clientX, e.clientY);
-        if (hit && (hit === el || el.contains(hit))) {
-          setTimeout(function () {
-            if (!didClick && el.isConnected && !el.disabled) { didClick = true; el.click(); }
-          }, 40);
-        }
-      }
     }, { passive: true });
     function dropPress() {
       if (pressedEl) { pressedEl.classList.remove("is-pressed"); pressedEl = null; pid = null; }

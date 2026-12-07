@@ -23,7 +23,7 @@ export const SCREEN_POOL   = { w: 20.4, h: 11.48, x: 0, y: 16.9, z: -23.4, cssW:
 export const SCREEN_ALLIANZ    = { w: 22.4, h: 12.60, x: 0, y: 29.8, z: -61.55, tilt: 0.15, cssW: 1280, cssH: 720 }; // 알리안츠 아레나 북측 16:9 초대형 전광판 스크린
 export const SCREEN_HOGWARTS   = { w: 16.8, h:  9.45, x: 0, y: 18.2, z: -18.80, tilt: 0.00, cssW: 1280, cssH: 720 }; // 호그와트 연회장 고딕 황동 현수 16:9 스크린
 export const SCREEN_STARKLAB   = { w: 16.0, h:  9.00, x: 0, y: 17.6, z: -18.40, tilt: 0.00, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 티타늄 시네마 16:9 스크린
-export const SCREEN_JACKRABBIT = { w: 15.2, h:  8.55, x: 0, y: 18.4, z: -19.60, tilt: 0.00, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 16:9 스크린
+export const SCREEN_JACKRABBIT = { w: 14.8, h:  8.32, x: 0, y: 18.0, z: -19.60, tilt: 0.00, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 16:9 스크린
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -10464,7 +10464,7 @@ export class Theater {
       upperBlueSide.position.set(sx * HW, yF + 9.1, MIDZ);
       const ceilSlope = new THREE.Mesh(new THREE.PlaneGeometry(19.2, LEN + 2), blueGableMat);
       ceilSlope.rotation.x = Math.PI / 2;
-      ceilSlope.rotation.y = sx * 0.24;
+      ceilSlope.rotation.y = -sx * 0.24; // 중앙 용마루(x=0)가 위로 솟는 정방향 박공 지붕 (스크린 상단 간섭 0%!)
       ceilSlope.position.set(sx * 9.0, yF + 12.8, MIDZ);
       g.add(stoneWall, upperBlueSide, coveNeon, ceilSlope);
     }
@@ -10736,16 +10736,16 @@ export class Theater {
     // ── 7. 잭 래빗 슬림스 전용 50s 크롬 & 네온 마퀴 스크린 프레임 (SCREEN_JACKRABBIT: 15.2×8.55m, y=18.4, z=-19.60, tilt=0) ──
     // 프레임 백킹(z=-20.02, 전면 -19.91)을 스크린(-19.60)보다 0.31m 뒤로 이격해 영사 화면 가림 0%!
     const scrJ = new THREE.Group();
-    scrJ.position.set(0, 18.4, -20.02);
-    const jBack  = new THREE.Mesh(new THREE.BoxGeometry(15.8, 9.15, 0.22), darkBeamMat);
-    const jTopR  = new THREE.Mesh(new THREE.BoxGeometry(16.1, 0.26, 0.38), chromeMat);     jTopR.position.set(0,  4.44, 0.14);
-    const jBotR  = new THREE.Mesh(new THREE.BoxGeometry(16.1, 0.26, 0.38), chromeMat);     jBotR.position.set(0, -4.44, 0.14);
-    const jSideL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.15, 0.38), chromeMat);     jSideL.position.set(-7.76, 0, 0.14);
-    const jSideR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 9.15, 0.38), chromeMat);     jSideR.position.set( 7.76, 0, 0.14);
-    const jNeon  = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.06, 0.42), neonRedBarMat); jNeon.position.set(0, -4.44, 0.18);
-    for (const jxB of [-6.4, 6.4]) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.6, 8), chromeMat);
-      rod.position.set(jxB, 6.6, 0);
+    scrJ.position.set(0, 18.0, -20.02);
+    const jBack  = new THREE.Mesh(new THREE.BoxGeometry(15.4, 8.92, 0.22), darkBeamMat);
+    const jTopR  = new THREE.Mesh(new THREE.BoxGeometry(15.7, 0.26, 0.38), chromeMat);     jTopR.position.set(0,  4.32, 0.14);
+    const jBotR  = new THREE.Mesh(new THREE.BoxGeometry(15.7, 0.26, 0.38), chromeMat);     jBotR.position.set(0, -4.32, 0.14);
+    const jSideL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 8.92, 0.38), chromeMat);     jSideL.position.set(-7.56, 0, 0.14);
+    const jSideR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 8.92, 0.38), chromeMat);     jSideR.position.set( 7.56, 0, 0.14);
+    const jNeon  = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.06, 0.42), neonRedBarMat); jNeon.position.set(0, -4.32, 0.18);
+    for (const jxB of [-6.2, 6.2]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 5.2, 8), chromeMat);
+      rod.position.set(jxB, 6.8, 0);
       scrJ.add(rod);
     }
     scrJ.add(jBack, jTopR, jBotR, jSideL, jSideR, jNeon);

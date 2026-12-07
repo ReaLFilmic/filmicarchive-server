@@ -320,25 +320,32 @@ _USER_CUR_LOCK     = _threading.Lock()
 
 
 def _load_cur_resolve_db_cache():
-    """서버 기동 시 PostgreSQL 영구 캐시(curated_resolve_cache)를 RAM으로 1회 일괄 적재 (~30ms)."""
-    global _CUR_DB_LOADED
+    """서버 기동 시 PostgreSQL 영구 캐시(curated_resolve_cache)를 DDL 락 없이 RAM으로 1회 일괄 적재 (~25ms)."""
+    global _CUR_DB_LOADED, _HOME_BASE_CACHE, _HOME_BASE_VER
     if _CUR_DB_LOADED:
         return len(_CUR_RESOLVE_CACHE)
     try:
         import json as _cj
+        rows = []
         with _db_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "CREATE TABLE IF NOT EXISTS curated_resolve_cache ("
-                    "cache_key TEXT PRIMARY KEY, "
-                    "payload JSONB NOT NULL, "
-                    "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
-                )
-                cur.execute("SELECT cache_key, payload FROM curated_resolve_cache")
-                rows = cur.fetchall()
-            conn.commit()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT cache_key, payload FROM curated_resolve_cache")
+                    rows = cur.fetchall()
+            except Exception:
+                conn.rollback()
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "CREATE TABLE IF NOT EXISTS curated_resolve_cache ("
+                        "cache_key TEXT PRIMARY KEY, "
+                        "payload JSONB NOT NULL, "
+                        "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+                    )
+                conn.commit()
+                rows = []
         now = _time.monotonic()
         loaded = 0
+        persisted_base = None
         with _CUR_RESOLVE_LOCK:
             for ck, pl in rows:
                 if not ck or not pl:
@@ -348,9 +355,18 @@ def _load_cur_resolve_db_cache():
                         pl = _cj.loads(pl)
                     except Exception:
                         continue
+                if str(ck) == "__home_base_v1__" and isinstance(pl, dict) and pl.get("ok"):
+                    persisted_base = pl
+                    continue
                 if isinstance(pl, dict) and pl.get("id") and pl.get("poster_path"):
                     _CUR_RESOLVE_CACHE[str(ck)] = (now + 14 * 86400.0, pl)
                     loaded += 1
+        if persisted_base is not None:
+            with _HOME_BASE_LOCK:
+                if _HOME_BASE_CACHE[1] is None:
+                    # DB 영구 백업으로 콜드스타트 직후 0.02초 응답 (백그라운드에서 최신화하도록 만료는 90초로 설정)
+                    _HOME_BASE_CACHE = (now + 90.0, persisted_base)
+                    _HOME_BASE_VER += 1
         global _CUR_SNAP_VER
         if loaded:
             _CUR_SNAP_VER += 1
@@ -1573,9 +1589,13 @@ def home_weather_rec():
     return resp
 
 
-# ── 홈 큐레이션 1-요청 베이스 번들 (4개 기본 레일 병렬 통합 + 20분 서버 RAM 캐시 + 부팅 프리워밍) ──
+# ── 홈 큐레이션 1-요청 베이스 번들 (SWR + DB 영구 백업 + Gzip 완성 바이트 캐시) ──
 _HOME_BASE_CACHE = (0.0, None)   # (expires_at, payload_dict)
+_HOME_BASE_VER = 0
+_HOME_BASE_REFRESHING = False
 _HOME_BASE_LOCK = _threading.Lock()
+_BOOT_BUNDLE_CACHE = {}          # (city, base_ver, cur_ver, wx_key) -> (etag, raw, gz)
+_BOOT_BUNDLE_LOCK = _threading.Lock()
 
 
 def _slim_tmdb_list(raw_results):
@@ -1597,13 +1617,44 @@ def _slim_tmdb_list(raw_results):
     return out
 
 
-def _build_home_base_bundle(force=False):
-    global _HOME_BASE_CACHE
+def _persist_home_base_db(res):
+    try:
+        import json as _cj
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
+                    "VALUES (%s, %s::jsonb, now()) "
+                    "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+                    ("__home_base_v1__", _cj.dumps(res, ensure_ascii=False)),
+                )
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _build_home_base_bundle(force=False, bg=False):
+    global _HOME_BASE_CACHE, _HOME_BASE_VER, _HOME_BASE_REFRESHING
     now = _time.monotonic()
     if not force:
+        if not _CUR_DB_LOADED:
+            _load_cur_resolve_db_cache()
         with _HOME_BASE_LOCK:
             exp, cached = _HOME_BASE_CACHE
-            if cached is not None and exp > now:
+            if cached is not None:
+                if exp > now:
+                    return cached
+                # Stale-While-Revalidate: 만료된 캐시가 있어도 0ms 즉시 반환하고 백그라운드에서만 최신화!
+                if not bg and not _HOME_BASE_REFRESHING:
+                    _HOME_BASE_REFRESHING = True
+                    def _swr_base():
+                        global _HOME_BASE_REFRESHING
+                        try:
+                            _build_home_base_bundle(force=True, bg=True)
+                        finally:
+                            with _HOME_BASE_LOCK:
+                                _HOME_BASE_REFRESHING = False
+                    _BG_PREWARM_POOL.submit(_swr_base)
                 return cached
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
@@ -1632,6 +1683,8 @@ def _build_home_base_bundle(force=False):
     if got_any:
         with _HOME_BASE_LOCK:
             _HOME_BASE_CACHE = (_time.monotonic() + 1200.0, res)
+            _HOME_BASE_VER += 1
+        _CUR_DB_POOL.submit(_persist_home_base_db, res)
     return res
 
 
@@ -1709,14 +1762,26 @@ def home_boot_bundle():
                         with _WEATHER_LOCK:
                             _WX_REFRESHING.discard(ck)
                 _BG_PREWARM_POOL.submit(_bg_w2)
-    payload = {
-        "ok": True,
-        "base": base_data,
-        "cur": {"v": cur_ver, "n": len(cur_map), "m": cur_map},
-        "wx": wx_data,
-    }
-    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
+    wx_sig = (wx_data.get("badge") if isinstance(wx_data, dict) else "") or ""
+    b_key = (city, _HOME_BASE_VER, cur_ver, wx_sig, len(cur_map))
+    with _BOOT_BUNDLE_LOCK:
+        hit_bb = _BOOT_BUNDLE_CACHE.get(b_key)
+    if hit_bb is not None:
+        etag, raw, gz = hit_bb
+    else:
+        payload = {
+            "ok": True,
+            "base": base_data,
+            "cur": {"v": cur_ver, "n": len(cur_map), "m": cur_map},
+            "wx": wx_data,
+        }
+        raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
+        gz = _gzip.compress(raw, compresslevel=5)
+        with _BOOT_BUNDLE_LOCK:
+            if len(_BOOT_BUNDLE_CACHE) >= 24:
+                _BOOT_BUNDLE_CACHE.clear()
+            _BOOT_BUNDLE_CACHE[b_key] = (etag, raw, gz)
     if request.headers.get("If-None-Match") == etag:
         resp = Response(status=304)
         resp.headers["ETag"] = etag
@@ -1725,7 +1790,6 @@ def home_boot_bundle():
         return resp
     ae = (request.headers.get("Accept-Encoding") or "").lower()
     if "gzip" in ae:
-        gz = _gzip.compress(raw, compresslevel=5)
         resp = Response(gz, status=200, mimetype="application/json")
         resp.headers["Content-Encoding"] = "gzip"
         resp.headers["Content-Length"] = str(len(gz))
@@ -1768,17 +1832,21 @@ def _prewarm_hot_static_gzip():
 
 
 def _boot_prewarm_home_worker():
-    """v256 저부하 부팅 워커: 기동 직후 0.1 CPU를 양보한 뒤 DB 캐시 -> 가벼운 정적 Gzip -> 날씨 순차 예열."""
-    _time.sleep(6.0)
+    """v278 초고속 부팅 워커: 기동 0.4초 내 index/CSS/JS Gzip + DB 캐시를 즉시 적재해 첫 접속 대기 최소화."""
+    _time.sleep(0.4)
+    try:
+        _get_index_bundle()
+    except Exception:
+        pass
     try:
         _load_cur_resolve_db_cache()
     except Exception:
         pass
-    _time.sleep(1.5)
     try:
         _prewarm_hot_static_gzip()
     except Exception:
         pass
+    _time.sleep(4.5)
     first_pass = True
     while True:
         try:
@@ -2076,29 +2144,63 @@ def callback():
 
 @app.route("/me")
 def me():
+    want_rec = (request.args.get("with_records") == "1")
     uid = session.get("user_id")
     if not uid:
-        return jsonify({"logged_in": False}), 401
+        out = {"logged_in": False}
+        if want_rec:
+            out["records"] = None
+        resp = jsonify(out)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp, 200
 
+    rec_rows = None
     with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT id, email, name, nickname FROM users WHERE id = %s", (uid,)
             )
             row = cur.fetchone()
+            if row and want_rec:
+                cur.execute(
+                    "SELECT tmdb_id, score, comment, watched_at, status, spoiler "
+                    "FROM records WHERE user_id = %s ORDER BY updated_at DESC",
+                    (uid,),
+                )
+                rec_rows = cur.fetchall()
 
     # If the user id in session no longer exists in DB, clear session and treat as not logged in.
     if not row:
         session.clear()
-        return jsonify({"logged_in": False}), 401
+        out = {"logged_in": False}
+        if want_rec:
+            out["records"] = None
+        resp = jsonify(out)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp, 200
 
-    return jsonify({
+    out = {
         "logged_in": True,
         "id": row[0],
         "email": row[1],
         "name": row[2],
         "nickname": row[3],           # 아직 안 정했으면 null
-    })
+    }
+    if want_rec and rec_rows is not None:
+        out["records"] = [
+            {
+                "tmdb_id": r[0],
+                "score": float(r[1]) if r[1] is not None else None,
+                "comment": r[2],
+                "watched_at": r[3].isoformat() if r[3] else None,
+                "status": r[4],
+                "spoiler": bool(r[5]),
+            }
+            for r in rec_rows
+        ]
+    resp = jsonify(out)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp, 200
 
 
 

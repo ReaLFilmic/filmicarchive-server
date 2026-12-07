@@ -13,7 +13,7 @@
 <!-- 링크를 공유했을 때 뜨는 미리보기.
      카카오톡·슬랙·트위터 등이 이 값을 읽어 제목·설명·사진을 보여줍니다.
      이미지는 절대 주소여야 합니다. 배포 주소가 바뀌면 아래 두 줄을 함께 고치세요. -->
-<script>(function(){try{if(location.protocol!=="http:"&&location.protocol!=="https:")return;var c="seoul";try{c=localStorage.getItem("fa_wx_city_v1")||"seoul";}catch(e){}var o={credentials:"same-origin"};window.__FA_EARLY__={city:c,boot:fetch("/api/home/boot-bundle?city="+encodeURIComponent(c),o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),crit:fetch("/api/critics/snapshot",o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),me:fetch("/me",o).then(function(r){return r.ok?r.json():{logged_in:false};}).catch(function(){return{logged_in:false};}),rec:fetch("/api/records",o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})};}catch(e){}})();</script>
+<script>(function(){try{if(location.protocol!=="http:"&&location.protocol!=="https:")return;var c="seoul";try{c=localStorage.getItem("fa_wx_city_v1")||"seoul";}catch(e){}var o={credentials:"same-origin"};window.__FA_EARLY__={city:c,boot:fetch("/api/home/boot-bundle?city="+encodeURIComponent(c),o).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),me:fetch("/me?with_records=1",o).then(function(r){return r.ok?r.json():{logged_in:false};}).catch(function(){return{logged_in:false};})};}catch(e){}})();</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FILM ARCHIVE">
 <meta property="og:title" content="FILM ARCHIVE">
@@ -35,7 +35,9 @@
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;display=swap"></noscript>
-<link rel="stylesheet" href="/app.css?v=277">
+<link rel="preload" as="style" href="/app.css?v=278">
+<link rel="preload" as="script" href="/app.js?v=278">
+<link rel="stylesheet" href="/app.css?v=278">
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
 <body>
@@ -656,4 +658,4 @@ function film(id) { return FILM_BY_ID[id]; }
 
 </script>
 
-<script src="/app.js?v=277"></script></div></body></html>
+<script src="/app.js?v=278"></script></div></body></html>
