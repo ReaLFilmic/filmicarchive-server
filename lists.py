@@ -1,10 +1,13 @@
 # lists.py — 공개 프로필 · 3D 진열장 공유 링크(/u/<handle>) & 유저 커스텀 리스트(/list/<id>, /api/lists)
 
+import concurrent.futures
 import html
 import json
 import os
 import threading
 from urllib.parse import quote
+
+import requests
 
 from flask import Blueprint, Response, current_app, jsonify, request, session
 
@@ -132,6 +135,61 @@ def _hydrate_tmdb_meta_from_db(cur, tmdb_ids):
                     }
         except Exception:
             pass
+
+    # 3) DB에 아직 제목이 없는 작품(예: 118, 1730 등)은 서버에서 TMDB ko-KR 병렬 조회 후 DB 영구 캐시!
+    need_title = [t for t in ids if not (out.get(t) or {}).get("title")][:24]
+    if need_title:
+        tmdb_key = (os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a").strip()
+        if tmdb_key:
+            def _fetch_one(tid):
+                headers = {"User-Agent": "FILM-ARCHIVE/1.0", "Accept": "application/json"}
+                params = {"language": "ko-KR"}
+                if len(tmdb_key) > 80 or tmdb_key.startswith("eyJ"):
+                    headers["Authorization"] = "Bearer " + tmdb_key
+                else:
+                    params["api_key"] = tmdb_key
+                try:
+                    r = requests.get(f"https://api.themoviedb.org/3/movie/{tid}", params=params, headers=headers, timeout=2.5)
+                    if r.ok:
+                        d = r.json() or {}
+                        ti = str(d.get("title") or d.get("original_title") or "").strip()
+                        yr = str(d.get("release_date") or "")[:4]
+                        pp = str(d.get("poster_path") or "").strip()
+                        if ti:
+                            return tid, {"id": tid, "title": ti, "release_date": str(d.get("release_date") or ""), "poster_path": pp, "year": yr}
+                except Exception:
+                    pass
+                return tid, None
+
+            fetched = []
+            try:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(need_title))) as pool:
+                    for tid, info in pool.map(_fetch_one, need_title, timeout=3.5):
+                        if info:
+                            out[tid] = {
+                                "title": info["title"],
+                                "year": info["year"],
+                                "poster_path": info["poster_path"] or (out.get(tid) or {}).get("poster_path", ""),
+                            }
+                            fetched.append((tid, info))
+            except Exception:
+                pass
+            if fetched:
+                def _persist_meta(rows_to_save):
+                    try:
+                        with _conn() as c2:
+                            with c2.cursor() as cur2:
+                                for tid_s, inf_s in rows_to_save:
+                                    cur2.execute(
+                                        "INSERT INTO curated_resolve_cache (cache_key, payload, updated_at) "
+                                        "VALUES (%s, %s::jsonb, now()) "
+                                        "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+                                        (f"__meta__:{tid_s}", json.dumps(inf_s, ensure_ascii=False)),
+                                    )
+                            c2.commit()
+                    except Exception:
+                        pass
+                threading.Thread(target=_persist_meta, args=(fetched,), daemon=True).start()
     return out
 
 
@@ -339,7 +397,8 @@ def api_public_profile(handle):
                 for lid, tid, pp in cur.fetchall():
                     previews_by_list[int(lid)].append({"tmdb_id": int(tid), "poster_path": str(pp or "").strip()})
 
-            top_tids = [int(r[0]) for r in rec_rows[:60]]
+            rev_tids = [int(r[0]) for r in rec_rows if str(r[2] or "").strip()][:24]
+            top_tids = list(dict.fromkeys([int(r[0]) for r in rec_rows[:48]] + rev_tids))
             meta_map = _hydrate_tmdb_meta_from_db(cur, top_tids)
 
     their_map = {}
