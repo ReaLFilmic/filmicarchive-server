@@ -2142,3 +2142,24 @@ body[data-wr-theme="allianz"] #cinemaLens::after{
   background-size:140px 140px;
   animation:none;
 }
+
+/* ══ v270: 호그와트 연회장 (대기 스크린 숨김 + 35mm 고딕 촛불·달빛 영화 톤 + 미세 아날로그 그레인) ══ */
+body[data-wr-theme="hogwarts"]:not(.hogwarts-playing) #css3d,
+body[data-wr-theme="hogwarts"]:not(.hogwarts-playing) #screen,
+body[data-wr-theme="hogwarts"]:not(.hogwarts-playing) #idle{
+  display:none !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+body[data-wr-theme="hogwarts"]:not(.dark-theater) #gl{
+  filter:contrast(1.07) saturate(1.04) brightness(1.01);
+}
+body[data-wr-theme="hogwarts"] #cinemaLens{
+  background:radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0,0,0,0) 54%, rgba(8,6,5,.20) 86%, rgba(3,2,2,.48) 100%);
+}
+body[data-wr-theme="hogwarts"] #cinemaLens::after{
+  opacity:.040;
+  mix-blend-mode:overlay;
+  background-size:140px 140px;
+  animation:none;
+}

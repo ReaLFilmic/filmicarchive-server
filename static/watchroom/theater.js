@@ -21,6 +21,7 @@ export const SCREEN_SPHERE = { w: 72.0, h: 40.5, x: 0, y: 19.6, z: -9.8, tilt: 0
 export const SCREEN_PLAZA  = { w: 23.0, h: 12.94, x: 0, y: 18.4, z: -23.4, cssW: 1280, cssH: 720 }; // 평면 광장·아트리움 공중 현수 미디어 스크린
 export const SCREEN_POOL   = { w: 20.4, h: 11.48, x: 0, y: 16.9, z: -23.4, cssW: 1280, cssH: 720 }; // 풀코어 리미널 수영장 전용 수면 위 현수 스크린 (천장 간섭 0%)
 export const SCREEN_ALLIANZ = { w: 21.6, h: 9.2, x: 0, y: 30.4, z: -61.6, cssW: 1280, cssH: 545 }; // 알리안츠 아레나 실측 21.6×9.2m LED 비디오월 (영상 미재생 시 숨김)
+export const SCREEN_HOGWARTS = { w: 18.8, h: 10.58, x: 0, y: 19.6, z: -18.2, cssW: 1280, cssH: 720 }; // 호그와트 연회장 교수단 상공 마법 프로젝션 (영상 미재생 시 숨김)
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -208,6 +209,15 @@ export const THEMES = {
     curtain: 0x3b2a24, stage: 0xffffff, sconce: 0xfff0dc, light: 0xffe6c8,
     hemiSky: 0xfff2e4, hemiGround: 0x5c4434,
   },
+  hogwarts: {
+    name: "호그와트 연회장 (고딕 대강당)",
+    swatch: "#b47b38",
+    hogwarts: true,
+    wall: 0x3a3228, wallAlt: 0x2a231c, carpet: 0x3d362d, carpetAcc: 0x5c4c38,
+    seat: 0x422b1a, hover: 0xd9a452, accent: 0xd4a456, ceiling: 0x0b0e18,
+    curtain: 0x5a1418, stage: 0x352c22, sconce: 0xffc672, light: 0xffb85e,
+    hemiSky: 0x5c78a8, hemiGround: 0x3a2614,
+  },
   allianz: {
     name: "알리안츠 아레나 (뮌헨 스타디움)",
     swatch: "#3b82f6",
@@ -386,6 +396,13 @@ const LIGHTING_PROFILES = {
     screenC: 0xfff2e4, screenL: 0xffe4d0, screenR: 0xfff0d8,
     fogColor: 0x2c221e, fogDensity: 0.0024, expOn: 0.94, expOff: 0.92,
   },
+  hogwarts: {
+    ambOn: 0.22, ambOff: 0.02, hemiOn: 0.48, hemiOff: 0.04, keyOn: 1.05, keyOff: 0.08,
+    keyColor: 0x7ea6dc, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
+    screenC: 0xffe0b2, screenL: 0xffbe74, screenR: 0x84a8dc,
+    fogColor: 0x0d0c12, fogDensity: 0.0086, expOn: 1.08, expOff: 0.90,
+  },
   allianz: {
     ambOn: 0.16, ambOff: 0.04, hemiOn: 0.30, hemiOff: 0.08, keyOn: 0.92, keyOff: 0.14,
     keyColor: 0xf2f6ff, sconceOn: 0, houseOn: 0, washOn: 0.0,
@@ -443,6 +460,7 @@ const SEAT_LAYOUTS = {
   kdept89:   { label: "1989 백화점 매장 휴게 벤치 (24석)", blocks: [4, 4], rows: 3, cols: 8, pitch: 1.80, aisle: 5.80, rowPitch: 5.00, tier: 0.0, curve: 0.000, z15: 20.8, flatPlaza: true, customSeats: true },
   kmart90:   { label: "1990s 대형마트 쉼터 벤치 (24석)",  blocks: [4, 4], rows: 3, cols: 8, pitch: 1.80, aisle: 5.80, rowPitch: 5.00, tier: 0.0, curve: 0.000, z15: 20.8, flatPlaza: true, customSeats: true },
   again2016:{ label: "4-10-4 북카페 아크 라운지", blocks: [4, 10, 4],    pitch: 1.44, aisle: 2.50, rowPitch: 2.15, tier: 0.68, curve: 0.017, z15: 23.6 },
+  hogwarts: { label: "호그와트 연회장 기숙사 벤치 (32석)", blocks: [4, 4], rows: 4, cols: 8, pitch: 0.95, aisle: 5.80, rowPitch: 5.40, tier: 0.0, curve: 0.000, z15: 20.6, flatPlaza: true, customSeats: true, hogwarts: true },
   allianz:  { label: "알리안츠 아레나 남측 스탠드 (32석)", blocks: [4, 4], rows: 4, cols: 8, pitch: 1.35, aisle: 4.80, rowPitch: 1.65, tier: 0.72, curve: 0.000, z15: 32.8, customSeats: true, allianz: true },
   ivory:    { label: "0-14-4 아트하우스 비대칭",  blocks: [14, 4],       pitch: 1.40, aisle: 2.80, rowPitch: 2.08, tier: 0.66, curve: 0.000, z15: 23.8 },
 };
@@ -868,6 +886,43 @@ function buildCinemaEnvMap(renderer, pal) {
 
   // 실사 건축 환경맵 (프루티거 에어로 · 노스탤지어코어 · 드림코어 전용 광학 HDRI)
   // Y2K 소프트걸 · 코케트 핑크 드림룸 전용 파스텔 펄 HDRI (뽀얀 밀키 크림 천장 + 베이비핑크/파스텔 스카이 소프트 채광)
+  if (pal && pal.hogwarts) {
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const gr = ctx.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0.00, "#090d1a");
+    gr.addColorStop(0.32, "#1c2a44");
+    gr.addColorStop(0.50, "#4a3320");
+    gr.addColorStop(0.72, "#2b1c10");
+    gr.addColorStop(1.00, "#120c08");
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 128);
+    // 북측 고딕 스테인드글라스 쿨 블루 달빛 리플렉션
+    const gMoon = ctx.createRadialGradient(128, 44, 4, 128, 44, 46);
+    gMoon.addColorStop(0, "rgba(155,196,255,0.92)");
+    gMoon.addColorStop(0.55, "rgba(74,112,175,0.35)");
+    gMoon.addColorStop(1, "rgba(74,112,175,0)");
+    ctx.fillStyle = gMoon; ctx.fillRect(0, 0, 256, 128);
+    // 좌·우 벽면 화로·부유 촛불 웜 앰버 리플렉션 (황금 식기·참나무 반사용!)
+    for (const cxW of [42, 214]) {
+      const gFire = ctx.createRadialGradient(cxW, 66, 3, cxW, 66, 38);
+      gFire.addColorStop(0, "rgba(255,188,104,0.88)");
+      gFire.addColorStop(0.55, "rgba(210,118,46,0.32)");
+      gFire.addColorStop(1, "rgba(210,118,46,0)");
+      ctx.fillStyle = gFire; ctx.fillRect(0, 0, 256, 128);
+    }
+    const envTex = new THREE.CanvasTexture(cv);
+    envTex.colorSpace = THREE.SRGBColorSpace;
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(24, 32, 16),
+      new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide })
+    );
+    envScene.add(dome);
+    const rt = pmrem.fromScene(envScene, 0.03);
+    envTex.dispose(); dome.geometry.dispose(); dome.material.dispose(); pmrem.dispose();
+    return rt;
+  }
   if (pal && pal.allianz) {
     // 부드러운 그라데이션 건축 글래스 HDRI 돔 — 모든 ETFE 유리 쿠션에 매끈하고 고급스러운 유리 광택 반사 생성!
     const cv = document.createElement("canvas");
@@ -2399,6 +2454,10 @@ export class Theater {
     this.allianzExtGroup = null;
     this.allianzExtEnvRT = null;
     this._al = null;
+    this.hogwartsGroup = null;
+    this.hogwartsCandleClusters = [];
+    this.hogwartsFireLights = [];
+    this.hogwartsSkyTex = null;
     this.allianzTime = (store0("wr_allianz_time") === "day") ? "day" : "night";
     this.allianzFacade = (store0("wr_allianz_facade") === "silver") ? "silver" : "red";
     this.dragoninnGroup = null;
@@ -3664,7 +3723,8 @@ export class Theater {
     const isPoolScr  = !!(this.pal && (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90));
     const isPlazaScr = !!(this.pal && (this.pal.mallsoft || this.pal.twinpeaks));
     const isAllianz = !!(this.pal && this.pal.allianz);
-    const spec = isAllianz ? SCREEN_ALLIANZ : (isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPoolScr ? SCREEN_POOL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169)))));
+    const isHogwarts = !!(this.pal && this.pal.hogwarts);
+    const spec = isAllianz ? SCREEN_ALLIANZ : (isHogwarts ? SCREEN_HOGWARTS : (isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPoolScr ? SCREEN_POOL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169))))));
     this.screen = { ...spec };
     Object.assign(SCREEN, spec);
 
@@ -3712,7 +3772,7 @@ export class Theater {
       if (this.sphereSubMesh) this.sphereSubMesh.visible = hasSub && useCurvedSub;
     }
 
-    const showFlatFrame = !isSphere && !isAllianz;
+    const showFlatFrame = !isSphere && !isAllianz && !isHogwarts;
     this.screenBack.visible = showFlatFrame;
     this.screenBack.scale.set(w + 2.6, h + 2.6, 1);
     this.screenBack.position.set(x, y, z - 0.3);
@@ -3747,11 +3807,11 @@ export class Theater {
     const isPoolcore  = !!(this.pal && this.pal.poolcore);
     const isKdept89   = !!(this.pal && this.pal.kdept89);
     const isKmart90   = !!(this.pal && this.pal.kmart90);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz;
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts;
     const darkHide = !!this._darkCulled;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
-    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz;
+    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts;
     if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isSphere && !isWonder;
@@ -3772,7 +3832,8 @@ export class Theater {
     if (this.again2016Group) this.again2016Group.visible = !darkHide && isAgain2016;
     if (this.wallgirlGroup) this.wallgirlGroup.visible = !darkHide && isWallGirl;
     if (this.allianzGroup) this.allianzGroup.visible = isAllianz;
-    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz;
+    if (this.hogwartsGroup) this.hogwartsGroup.visible = !darkHide && isHogwarts;
+    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts;
     if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !darkHide && !isAllianz;
     this._syncVipSeatVisibility();
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isSphere && !isWonder;
@@ -3792,12 +3853,12 @@ export class Theater {
     this.cssObj.position.set(x, y, z);
     this.cssObj.rotation.set(tilt, 0, 0);
     this.cssObj.scale.setScalar(w / cssW);
-    const showStandbyScreen = !isAllianz;
+    const showStandbyScreen = !isAllianz && !isHogwarts;
     this.hole.visible = showStandbyScreen;
     this.cssObj.visible = showStandbyScreen;
     if (this.o && this.o.screenEl) this.o.screenEl.style.display = showStandbyScreen ? "" : "none";
     if (this.o && this.o.cssHost) this.o.cssHost.style.display = showStandbyScreen ? "" : "none";
-    if (this.beam && isAllianz) this.beam.visible = false;
+    if (this.beam && (isAllianz || isHogwarts)) this.beam.visible = false;
     this.o.screenEl.classList.toggle("is-imax", isImax);
     this.o.screenEl.classList.toggle("is-chanel", isChanel);
     this.o.screenEl.classList.toggle("is-sphere", isSphere);
@@ -3984,6 +4045,7 @@ export class Theater {
         else if (victim.prop === "poolcoreGroup") { this.poolcoreWaterTex = null; this.poolcorePourTex = null; this.poolcoreFlickerLight = null; }
         else if (victim.prop === "frutigerGroup") { this.frutigerBubbles = []; this.frutigerWaterTex = null; }
         else if (victim.prop === "allianzGroup") { this.allianzIntGroup = null; this.allianzExtGroup = null; this._al = null; }
+        else if (victim.prop === "hogwartsGroup") { this.hogwartsCandleClusters = []; this.hogwartsFireLights = []; this.hogwartsSkyTex = null; }
       }
     }
   }
@@ -4048,6 +4110,9 @@ export class Theater {
     } else if (pal.allianz) {
       if (!this.allianzGroup) this._buildAllianzArchitecture();
       this._touchThemeArch("allianzGroup", "allianz");
+    } else if (pal.hogwarts) {
+      if (!this.hogwartsGroup) this._buildHogwartsArchitecture();
+      this._touchThemeArch("hogwartsGroup", "hogwarts");
     }
   }
 
@@ -4062,6 +4127,7 @@ export class Theater {
       if (pal.frutiger) this.dirLight.position.set(-24, 34, -18);
       else if (pal.again2016) this.dirLight.position.set(-26, 28, -22);
       else if (pal.allianz) this.dirLight.position.set(-54, 62, 34);
+      else if (pal.hogwarts) this.dirLight.position.set(-10, 34, -38);
       else this.dirLight.position.set(3, 25, -18);
       if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
     }
@@ -8496,6 +8562,499 @@ export class Theater {
     al.logoGlowMat.needsUpdate = true;
   }
 
+  /* ════════════════════════════════════════════════════════════════════════════
+     신 맵 22: 호그와트 연회장 (The Great Hall · 고딕 대강당 · 포토리얼리스틱 에디션)
+     - 1024px 풍화 석회암 판석 바닥 + 달빛 스테인드글라스 투영 고보 + 3단 석재 교수단 연단
+     - 좌·우 3.8m 고딕 참나무 웨인스코팅 + 14본 육중한 석조 버트레스 기둥 + 12개 벽면 화로(실시간 일렁임)
+     - 북측 14.5m 초대형 고딕 첨두아치 스테인드글라스 창문 + 볼류메트릭 달빛 갓레이 샤프트
+     - 7본 해머빔 고딕 참나무 천장 트러스 + 마법의 별빛 밤하늘 천장(느린 구름 이동)
+     - 4열 대형 기숙사 참나무 연회 테이블 + 벤치 + 기숙사 러너 + 황금 식기·성배·촛대 + 264개 부유 마법 촛불!
+     ════════════════════════════════════════════════════════════════════════════ */
+  _buildHogwartsArchitecture() {
+    const g = new THREE.Group();
+    const yF = LOUNGE_FLOOR_Y; // 10.20m — 뒤쪽 원목 문과 단차 0mm 수평 연결!
+    const aniso = this.maxAniso;
+    const H = "/watchroom/textures/hogwarts/";
+    const loadTex = (file, repX = 1, repY = 1, isColor = true) => {
+      const t = new THREE.TextureLoader().load(H + file);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(repX, repY);
+      t.anisotropy = aniso;
+      if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+
+    const floorAlb   = loadTex("floor_albedo.webp", 9, 15, true);
+    const floorNrm   = loadTex("floor_normal.webp", 9, 15, false);
+    const floorRgh   = loadTex("floor_rough.webp",  9, 15, false);
+    const stoneAlb   = loadTex("stone_albedo.webp", 7, 4, true);
+    const stoneNrm   = loadTex("stone_normal.webp", 7, 4, false);
+    const stoneRgh   = loadTex("stone_rough.webp",  7, 4, false);
+    const oakAlb     = loadTex("oak_albedo.webp",   4, 1, true);
+    const oakNrm     = loadTex("oak_normal.webp",   4, 1, false);
+    const oakRgh     = loadTex("oak_rough.webp",    4, 1, false);
+    const wainAlb    = loadTex("wainscot_albedo.webp", 14, 1, true);
+    const wainNrm    = loadTex("wainscot_normal.webp", 14, 1, false);
+    const winTex     = loadTex("gothic_window.webp", 1, 1, true);
+    winTex.wrapS = winTex.wrapT = THREE.ClampToEdgeWrapping;
+    const goboTex    = loadTex("moon_gobo.webp", 1, 1, true);
+    goboTex.wrapS = goboTex.wrapT = THREE.ClampToEdgeWrapping;
+    const skyTex     = loadTex("enchanted_ceiling.webp", 1.6, 2.2, true);
+    this.hogwartsSkyTex = skyTex;
+    const flameTex   = loadTex("candle_flame.webp", 1, 1, true);
+    flameTex.wrapS = flameTex.wrapT = THREE.ClampToEdgeWrapping;
+
+    const banTexs = [
+      loadTex("banner_gryff.webp", 1, 1, true),
+      loadTex("banner_slyth.webp", 1, 1, true),
+      loadTex("banner_raven.webp", 1, 1, true),
+      loadTex("banner_huffl.webp", 1, 1, true),
+    ];
+    banTexs.forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
+
+    // ── 공용 실사 PBR 재질 ──
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorAlb, normalMap: floorNrm, normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: floorRgh, roughness: 1.0, color: 0xc8beb0, metalness: 0.05, envMapIntensity: 0.65,
+    });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: stoneAlb, normalMap: stoneNrm, normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: stoneRgh, roughness: 1.0, color: 0xb6a896, metalness: 0.03, envMapIntensity: 0.42,
+    });
+    const pierStoneMat = new THREE.MeshStandardMaterial({
+      map: loadTex("stone_albedo.webp", 1.2, 4.5, true),
+      normalMap: loadTex("stone_normal.webp", 1.2, 4.5, false),
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughness: 0.88, color: 0xafa08c, metalness: 0.03, envMapIntensity: 0.38,
+    });
+    const wainMat = new THREE.MeshStandardMaterial({
+      map: wainAlb, normalMap: wainNrm, normalScale: new THREE.Vector2(1.15, 1.15),
+      color: 0xb49072, roughness: 0.62, metalness: 0.06, envMapIntensity: 0.55,
+    });
+    const oakMat = new THREE.MeshStandardMaterial({
+      map: oakAlb, normalMap: oakNrm, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: oakRgh, roughness: 1.0, color: 0xb49272, metalness: 0.05, envMapIntensity: 0.62,
+    });
+    const darkTimberMat = new THREE.MeshStandardMaterial({
+      map: oakAlb, normalMap: oakNrm, normalScale: new THREE.Vector2(0.9, 0.9),
+      color: 0x463222, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.35,
+    });
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x1d1d21, roughness: 0.46, metalness: 0.84, envMapIntensity: 0.85,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd4a652, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.25,
+    });
+    const waxMat = new THREE.MeshStandardMaterial({
+      color: 0xf0e4ca, emissive: new THREE.Color(0x6e4418), emissiveIntensity: 0.48,
+      roughness: 0.58, metalness: 0.0,
+    });
+
+    const HALL_HW = 15.2;  // 내부 석벽 X = ±15.2m (장엄한 30.4m 폭)
+    const HALL_Z0 = -24.5; // 북측 스테인드글라스 끝벽
+    const HALL_Z1 = 28.8;  // 남측 대강당 출입문 벽 (ROOM.zMax)
+    const HALL_LEN = HALL_Z1 - HALL_Z0; // 53.3m
+    const HALL_MIDZ = (HALL_Z0 + HALL_Z1) / 2; // 2.15m
+    const WALL_H = 19.2;   // 벽 높이 (yF .. yF + 19.2m)
+
+    const dum = new THREE.Object3D();
+
+    // ── 1. 대강당 풍화 석회암 판석 바닥 + 중앙 달빛 고보 투영 (사진 16169.jpg!) ──
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_HW * 2 + 10, HALL_LEN + 2), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, yF, HALL_MIDZ);
+    g.add(floor);
+
+    // 북측 스테인드글라스 창문에서 중앙 석조 바닥으로 길게 드리워지는 푸른 달빛 격자 투영!
+    const moonGoboMat = new THREE.MeshBasicMaterial({
+      map: goboTex, transparent: true, opacity: 0.30,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const moonGobo = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 20.5), moonGoboMat);
+    moonGobo.rotation.x = -Math.PI / 2;
+    moonGobo.rotation.z = -0.14; // 자연스러운 대각선 달빛 각도 (16169.jpg!)
+    moonGobo.position.set(0.6, yF + 0.018, -5.5);
+    g.add(moonGobo);
+    this.wonderFadeMats.push({ m: moonGoboMat, base: 0.30, kind: "hogwarts" });
+
+    // ── 2. 좌·우 석조 벽체 + 하단 고딕 참나무 웨인스코팅 + 14본 육중한 석조 버트레스 기둥 ──
+    for (const sx of [-1, 1]) {
+      // 주 석조 벽
+      const sideStone = new THREE.Mesh(new THREE.PlaneGeometry(HALL_LEN, WALL_H), stoneMat);
+      sideStone.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      sideStone.position.set(sx * HALL_HW, yF + WALL_H / 2, HALL_MIDZ);
+      g.add(sideStone);
+
+      // 하단 3.6m 고딕 참나무 웨인스코팅 패널 + 상단 몰딩 코니스
+      const wain = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.6, HALL_LEN), wainMat);
+      wain.position.set(sx * (HALL_HW - 0.12), yF + 1.8, HALL_MIDZ);
+      const wainCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, HALL_LEN), darkTimberMat);
+      wainCap.position.set(sx * (HALL_HW - 0.16), yF + 3.65, HALL_MIDZ);
+      g.add(wain, wainCap);
+
+      // 상단 석조 코니스 & 지붕 받침대
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.72, HALL_LEN), pierStoneMat);
+      cornice.position.set(sx * (HALL_HW - 0.42), yF + WALL_H - 0.36, HALL_MIDZ);
+      g.add(cornice);
+
+      // 측면 고딕 첨두아치 스테인드글라스 창문 5개 (기둥 사이마다 배치)
+      const sideWinMat = new THREE.MeshStandardMaterial({
+        map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0x6b92d6),
+        emissiveIntensity: 0.56, color: 0x263248, roughness: 0.22, metalness: 0.2,
+      });
+      for (const wz of [-16.0, -7.2, 1.6, 10.4, 19.2]) {
+        // 오른쪽 벽 z=1.6 자리에는 웅장한 고딕 석조 벽난로 배치 (영화 16168.jpg 고증!)
+        if (sx === 1 && Math.abs(wz - 1.6) < 0.5) continue;
+        const winPl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 8.8), sideWinMat);
+        winPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+        winPl.position.set(sx * (HALL_HW - 0.18), yF + 9.2, wz);
+        // 창문 좌우 석조 창틀 & 하단 창턱
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.32, 4.1), pierStoneMat);
+        sill.position.set(sx * (HALL_HW - 0.35), yF + 4.75, wz);
+        const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 9.2, 0.36), pierStoneMat);
+        frameL.position.set(sx * (HALL_HW - 0.28), yF + 9.2, wz - 1.85);
+        const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 9.2, 0.36), pierStoneMat);
+        frameR.position.set(sx * (HALL_HW - 0.28), yF + 9.2, wz + 1.85);
+        g.add(winPl, sill, frameL, frameR);
+      }
+    }
+
+    // 좌·우 7쌍 = 14본 육중한 고딕 석조 버트레스 기둥 + 상단 코벨 + 4기숙사 벨벳 배너 + 12개 벽면 화로!
+    const pierZs = [-20.4, -11.6, -2.8, 6.0, 14.8, 23.6];
+    const fireBowlGeo = new THREE.CylinderGeometry(0.52, 0.22, 0.38, 12);
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff7824 });
+    const brazierFlameMat = new THREE.SpriteMaterial({
+      map: flameTex, color: 0xffaa48, transparent: true, opacity: 0.94,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    this.hogwartsFireLights = [];
+
+    pierZs.forEach((pz, pi) => {
+      for (const sx of [-1, 1]) {
+        // 주 석조 기둥 + 하단 주초 + 상단 주두
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(1.45, WALL_H, 1.55), pierStoneMat);
+        pier.position.set(sx * (HALL_HW - 0.68), yF + WALL_H / 2, pz);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.25, 1.95), pierStoneMat);
+        plinth.position.set(sx * (HALL_HW - 0.78), yF + 0.62, pz);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.85, 2.05), pierStoneMat);
+        cap.position.set(sx * (HALL_HW - 0.82), yF + 14.8, pz);
+        g.add(pier, plinth, cap);
+
+        // 벽면 연철 브래킷 화로(Brazier) + 타오르는 불꽃 스프라이트! (사진 16168/16169!)
+        const bx = sx * (HALL_HW - 1.92);
+        const by = yF + 4.35;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.14), ironMat);
+        arm.position.set(sx * (HALL_HW - 1.48), by - 0.18, pz);
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.10, 0.10), ironMat);
+        brace.position.set(sx * (HALL_HW - 1.45), by - 0.52, pz);
+        brace.rotation.z = sx * 0.58;
+        const bowl = new THREE.Mesh(fireBowlGeo, ironMat);
+        bowl.position.set(bx, by, pz);
+        const coal = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 6), emberMat);
+        coal.scale.set(1, 0.45, 1); coal.position.set(bx, by + 0.14, pz);
+        const fSpr = new THREE.Sprite(brazierFlameMat);
+        fSpr.position.set(bx, by + 0.68, pz);
+        fSpr.scale.set(1.45, 1.85, 1);
+        g.add(arm, brace, bowl, coal, fSpr);
+
+        // 기숙사 빈티지 벨벳 배너 (앞쪽 4쌍 기둥에 그리핀도르·슬리데린·래번클로·후플푸프 교차 배치)
+        if (pi >= 1 && pi <= 4) {
+          const bMat = new THREE.MeshStandardMaterial({
+            map: banTexs[(pi - 1) % 4], transparent: true, alphaTest: 0.35,
+            roughness: 0.86, metalness: 0.04, side: THREE.DoubleSide,
+          });
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8), ironMat);
+          rod.rotation.x = Math.PI / 2;
+          rod.position.set(sx * (HALL_HW - 1.85), yF + 13.6, pz);
+          const ban = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 4.15), bMat);
+          ban.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+          ban.position.set(sx * (HALL_HW - 1.85), yF + 11.45, pz);
+          g.add(rod, ban);
+        }
+      }
+    });
+
+    // 우측 벽 중앙 웅장한 고딕 석조 벽난로 (z = 1.6m — 영화 16168.jpg 고증!)
+    const fpZ = 1.6;
+    const fpBase = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.6, 5.4), pierStoneMat);
+    fpBase.position.set(HALL_HW - 0.85, yF + 1.8, fpZ);
+    const fpFirebox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.3, 3.2), new THREE.MeshBasicMaterial({ color: 0x0b0604 }));
+    fpFirebox.position.set(HALL_HW - 1.25, yF + 1.15, fpZ);
+    const fpHood = new THREE.Mesh(new THREE.BoxGeometry(1.5, 6.2, 4.4), pierStoneMat);
+    fpHood.position.set(HALL_HW - 0.72, yF + 6.7, fpZ);
+    const fpMantel = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.38, 5.8), pierStoneMat);
+    fpMantel.position.set(HALL_HW - 0.98, yF + 3.7, fpZ);
+    const fpFire = new THREE.Sprite(brazierFlameMat);
+    fpFire.position.set(HALL_HW - 1.55, yF + 1.25, fpZ);
+    fpFire.scale.set(2.8, 2.6, 1);
+    g.add(fpBase, fpFirebox, fpHood, fpMantel, fpFire);
+
+    // ── 3. 북측 끝벽 (z = -24.5m): 14.5m 초대형 고딕 스테인드글라스 창문 + 달빛 갓레이! (사진 16169.jpg 핵심!) ──
+    const northWallL = new THREE.Mesh(new THREE.BoxGeometry(9.2, WALL_H + 5, 1.2), stoneMat);
+    northWallL.position.set(-11.2, yF + (WALL_H + 5) / 2, HALL_Z0);
+    const northWallR = new THREE.Mesh(new THREE.BoxGeometry(9.2, WALL_H + 5, 1.2), stoneMat);
+    northWallR.position.set( 11.2, yF + (WALL_H + 5) / 2, HALL_Z0);
+    const northWallBot = new THREE.Mesh(new THREE.BoxGeometry(14.0, 4.6, 1.2), stoneMat);
+    northWallBot.position.set(0, yF + 2.3, HALL_Z0);
+    const northWallTop = new THREE.Mesh(new THREE.BoxGeometry(14.0, 5.5, 1.2), stoneMat);
+    northWallTop.position.set(0, yF + 21.6, HALL_Z0);
+    // 교수단 뒤 하단 고딕 오크 목재 벽판
+    const northWain = new THREE.Mesh(new THREE.BoxGeometry(29.8, 4.3, 0.28), wainMat);
+    northWain.position.set(0, yF + 2.15, HALL_Z0 + 0.68);
+    g.add(northWallL, northWallR, northWallBot, northWallTop, northWain);
+
+    // 초대형 북측 고딕 스테인드글라스 창문 (13.4m × 14.6m)
+    const grandWinMat = new THREE.MeshStandardMaterial({
+      map: winTex,
+      emissiveMap: winTex,
+      emissive: new THREE.Color(0x88b4f4),
+      emissiveIntensity: 0.92,
+      color: 0x3a4c6e,
+      roughness: 0.18,
+      metalness: 0.15,
+    });
+    const grandWin = new THREE.Mesh(new THREE.PlaneGeometry(13.4, 14.6), grandWinMat);
+    grandWin.position.set(0, yF + 11.7, HALL_Z0 + 0.45);
+    g.add(grandWin);
+
+    // 창문 양옆 석조 프레임 & 상부 볼류메트릭 달빛 갓레이 샤프트 3줄
+    const shaftMat = new THREE.MeshBasicMaterial({
+      color: 0x80a8e6, transparent: true, opacity: 0.045,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    this.wonderFadeMats.push({ m: shaftMat, base: 0.045, kind: "hogwarts" });
+    for (const sxOff of [-3.6, 0.0, 3.6]) {
+      const shMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 24.0), shaftMat);
+      shMesh.position.set(sxOff, yF + 9.2, HALL_Z0 + 8.6);
+      shMesh.rotation.x = 0.72;
+      g.add(shMesh);
+    }
+
+    // 남측 뒷벽 상단 석조 마감 (라운지 원목 문 위쪽을 고딕 석조로 감싸 이질감 0%!)
+    const southUpper = new THREE.Mesh(new THREE.BoxGeometry(HALL_HW * 2 + 2, WALL_H + 5 - DOOR_H, 0.9), stoneMat);
+    southUpper.position.set(0, yF + DOOR_H + (WALL_H + 5 - DOOR_H) / 2, HALL_Z1 + 0.35);
+    g.add(southUpper);
+
+    // ── 4. 7본 고딕 해머빔 참나무 천장 트러스 + 마법의 별빛 밤하늘 천장! ──
+    const skyCeilingMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.DoubleSide, fog: false });
+    const skyCeil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_HW * 2 + 4, HALL_LEN + 4), skyCeilingMat);
+    skyCeil.rotation.x = Math.PI / 2;
+    skyCeil.position.set(0, yF + 23.4, HALL_MIDZ);
+    g.add(skyCeil);
+
+    // 박공 경사 측면 석조 + 7본 해머빔 아치 트러스
+    const trussZs = [-20.4, -11.6, -2.8, 6.0, 14.8, 23.6];
+    for (const tz of trussZs) {
+      // 좌·우 경사 서까래 (Rafters)
+      for (const sx of [-1, 1]) {
+        const rafter = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.52, 0.56), darkTimberMat);
+        rafter.position.set(sx * 7.4, yF + 19.8, tz);
+        rafter.rotation.z = sx * -0.44;
+        // 수평 해머빔 (Hammerbeam)
+        const hBeam = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.48, 0.52), darkTimberMat);
+        hBeam.position.set(sx * (HALL_HW - 3.0), yF + 15.6, tz);
+        // 곡선 받침 브레이스
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.36, 0.40), darkTimberMat);
+        strut.position.set(sx * (HALL_HW - 2.2), yF + 14.0, tz);
+        strut.rotation.z = sx * 0.68;
+        // 수직 킹포스트 보조재
+        const vPost = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.2, 0.38), darkTimberMat);
+        vPost.position.set(sx * (HALL_HW - 5.4), yF + 17.2, tz);
+        g.add(rafter, hBeam, strut, vPost);
+      }
+      // 상단 칼라 빔 (Collar Beam)
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.42, 0.44), darkTimberMat);
+      collar.position.set(0, yF + 20.6, tz);
+      g.add(collar);
+    }
+
+    // ── 5. 3단 석재 교수단 연단(Dais) + 교수단 하이 테이블 + 교장 의자 + 황동 부엉이 연단! (사진 16169.jpg!) ──
+    for (let st = 0; st < 3; st++) {
+      const sw = 24.0 - st * 0.9;
+      const sd = 8.4 - st * 0.55;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.24, sd), pierStoneMat);
+      step.position.set(0, yF + 0.12 + st * 0.24, HALL_Z0 + sd / 2 + 0.5);
+      g.add(step);
+    }
+    const daisY = yF + 0.72;
+    // 교수단 긴 하이 테이블
+    const highTblTop = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.14, 1.35), oakMat);
+    highTblTop.position.set(0, daisY + 0.86, -19.6);
+    const highTblFront = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.82, 0.16), wainMat);
+    highTblFront.position.set(0, daisY + 0.41, -19.02);
+    g.add(highTblTop, highTblFront);
+
+    // 교수단 고딕 등받이 의자 11석 + 중앙 덤블도어 교장 하이백 의자
+    const chairSeatGeo = new THREE.BoxGeometry(0.68, 0.10, 0.64);
+    const chairBackGeo = new THREE.BoxGeometry(0.66, 1.45, 0.10);
+    for (let ci = -5; ci <= 5; ci++) {
+      const isHead = (ci === 0);
+      const cx = ci * 1.42;
+      const cs = new THREE.Mesh(chairSeatGeo, darkTimberMat);
+      cs.position.set(cx, daisY + 0.48, -20.65);
+      const cb = new THREE.Mesh(chairBackGeo, isHead ? brassMat : darkTimberMat);
+      cb.scale.set(isHead ? 1.25 : 1.0, isHead ? 1.48 : 1.0, 1.0);
+      cb.position.set(cx, daisY + (isHead ? 1.35 : 1.05), -20.95);
+      g.add(cs, cb);
+    }
+    // 황동 부엉이 연단 (Lectern — 연단 앞 중앙!)
+    const lecStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 1.28, 10), brassMat);
+    lecStem.position.set(0, daisY + 0.64, -17.1);
+    const lecWing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.56), brassMat);
+    lecWing.position.set(0, daisY + 1.32, -17.05);
+    lecWing.rotation.x = 0.34;
+    g.add(lecStem, lecWing);
+
+    // ── 6. 4열 대형 기숙사 참나무 연회 테이블 + 양측 벤치 + 직조 러너 + 황금 식기·성배·촛대! ──
+    const tableXs = [-10.0, -4.4, 4.4, 10.0];
+    const tblZ0 = -12.2, tblZ1 = 23.0;
+    const tblLen = tblZ1 - tblZ0; // 35.2m
+    const tblMidZ = (tblZ0 + tblZ1) / 2;
+    const runnerColors = [0x6e1418, 0x15482c, 0x162c5a, 0x8c6818];
+
+    const platePos = [], gobletPos = [], candlPos = [], platterPos = [];
+    tableXs.forEach((tx, ti) => {
+      // 두꺼운 참나무 상판 + 하단 에이프런
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.11, tblLen), oakMat);
+      top.position.set(tx, yF + 0.84, tblMidZ);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.18, tblLen - 0.4), darkTimberMat);
+      apron.position.set(tx, yF + 0.70, tblMidZ);
+      g.add(top, apron);
+
+      // 중앙 기숙사 컬러 직조 테이블 러너
+      const rMat = new THREE.MeshStandardMaterial({ color: runnerColors[ti], roughness: 0.90, metalness: 0.02 });
+      const runner = new THREE.Mesh(new THREE.PlaneGeometry(0.46, tblLen - 0.8), rMat);
+      runner.rotation.x = -Math.PI / 2;
+      runner.position.set(tx, yF + 0.90, tblMidZ);
+      g.add(runner);
+
+      // 무거운 참나무 트레슬 다리 9쌍 + 하단 가로대
+      for (let lz = tblZ0 + 1.4; lz <= tblZ1 - 1.0; lz += 4.0) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.78, 0.16), darkTimberMat);
+        leg.position.set(tx, yF + 0.39, lz);
+        g.add(leg);
+      }
+      // 양옆 긴 참나무 연회 벤치 (착석용)
+      for (const bSide of [-1, 1]) {
+        const bx = tx + bSide * 1.24;
+        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, tblLen - 0.6), oakMat);
+        bTop.position.set(bx, yF + 0.46, tblMidZ);
+        g.add(bTop);
+        for (let lz = tblZ0 + 1.8; lz <= tblZ1 - 1.2; lz += 4.6) {
+          const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.10), darkTimberMat);
+          bLeg.position.set(bx, yF + 0.22, lz);
+          g.add(bLeg);
+        }
+      }
+
+      // 황금 접시 · 성배 · 촛대 · 만찬 쟁반 좌표 수집
+      for (let pz = tblZ0 + 1.2; pz <= tblZ1 - 1.2; pz += 1.45) {
+        platePos.push([tx - 0.56, yF + 0.91, pz], [tx + 0.56, yF + 0.91, pz]);
+        gobletPos.push([tx - 0.40, yF + 0.99, pz + 0.24], [tx + 0.40, yF + 0.99, pz - 0.24]);
+      }
+      for (let cz = tblZ0 + 2.2; cz <= tblZ1 - 2.0; cz += 4.4) {
+        candlPos.push([tx, yF + 0.90, cz]);
+        platterPos.push([tx, yF + 0.93, cz + 2.2]);
+      }
+    });
+
+    // 황금 식기 일괄 InstancedMesh (단 4 Draw Calls!)
+    const plateInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.14, 0.03, 12), brassMat, platePos.length);
+    platePos.forEach(([x, y, z], i) => { dum.position.set(x, y, z); dum.rotation.set(0, 0, 0); dum.scale.set(1, 1, 1); dum.updateMatrix(); plateInst.setMatrixAt(i, dum.matrix); });
+    plateInst.instanceMatrix.needsUpdate = true;
+
+    const gobletInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.04, 0.18, 10), brassMat, gobletPos.length);
+    gobletPos.forEach(([x, y, z], i) => { dum.position.set(x, y, z); dum.rotation.set(0, 0, 0); dum.scale.set(1, 1, 1); dum.updateMatrix(); gobletInst.setMatrixAt(i, dum.matrix); });
+    gobletInst.instanceMatrix.needsUpdate = true;
+
+    const platterMat = new THREE.MeshStandardMaterial({ color: 0xb68a46, roughness: 0.36, metalness: 0.72 });
+    const platterInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.22, 0.14, 12), platterMat, platterPos.length);
+    platterPos.forEach(([x, y, z], i) => { dum.position.set(x, y, z); dum.rotation.set(0, 0, 0); dum.scale.set(1.2, 1, 0.85); dum.updateMatrix(); platterInst.setMatrixAt(i, dum.matrix); });
+    platterInst.instanceMatrix.needsUpdate = true;
+
+    const cStandInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.14, 0.44, 10), brassMat, candlPos.length);
+    candlPos.forEach(([x, y, z], i) => { dum.position.set(x, y + 0.22, z); dum.rotation.set(0, 0, 0); dum.scale.set(1, 1, 1); dum.updateMatrix(); cStandInst.setMatrixAt(i, dum.matrix); });
+    cStandInst.instanceMatrix.needsUpdate = true;
+    g.add(plateInst, gobletInst, platterInst, cStandInst);
+
+    // ── 7. ★ 264개 공중 부유 마법 촛불 (3개 위상 부유 클러스터로 60fps 부드러운 상하 부유 + 불꽃 발광!) ★ ──
+    const candleFlameMat = new THREE.MeshBasicMaterial({
+      map: flameTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const waxGeo = new THREE.CylinderGeometry(0.042, 0.048, 1.0, 8);
+    // X자 교차 빌보드 불꽃(2장 수직 평면) -> 어느 각도에서 봐도 항상 또렷하고 1 Draw Call로 264개 일괄 렌더!
+    const flGeoA = new THREE.PlaneGeometry(0.46, 0.62);
+    const flGeoB = new THREE.PlaneGeometry(0.46, 0.62);
+    flGeoB.rotateY(Math.PI / 2);
+
+    this.hogwartsCandleClusters = [];
+    const TOTAL_CANDLES = 264;
+    const perCluster = Math.floor(TOTAL_CANDLES / 3);
+    // 결정론적 의사난수로 자연스러운 촛불 구름 배치 (사진 16169/16168 밀도!)
+    let seed = 93421;
+    const sRand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+    for (let ci = 0; ci < 3; ci++) {
+      const cGrp = new THREE.Group();
+      const waxInst = new THREE.InstancedMesh(waxGeo, waxMat, perCluster);
+      const flInstA = new THREE.InstancedMesh(flGeoA, candleFlameMat, perCluster);
+      const flInstB = new THREE.InstancedMesh(flGeoB, candleFlameMat, perCluster);
+      for (let i = 0; i < perCluster; i++) {
+        // 중앙과 4열 테이블 상공을 자연스럽게 채우는 분포
+        const cx = (sRand() - 0.5) * 25.5;
+        const cz = -20.5 + sRand() * 44.5;
+        // 양쪽 벽 쪽이 살짝 높고 중앙은 5.6~12.8m 사이 유기적 층위
+        const cy = yF + 5.8 + sRand() * 7.6 + Math.abs(cx) * 0.14;
+        const hC = 0.55 + sRand() * 0.92;
+        dum.position.set(cx, cy, cz);
+        dum.rotation.set((sRand() - 0.5) * 0.05, sRand() * Math.PI, (sRand() - 0.5) * 0.05);
+        dum.scale.set(1, hC, 1);
+        dum.updateMatrix();
+        waxInst.setMatrixAt(i, dum.matrix);
+
+        const fyTop = cy + hC * 0.5 + 0.20;
+        const fSc = 0.78 + sRand() * 0.52;
+        dum.position.set(cx, fyTop, cz);
+        dum.rotation.set(0, sRand() * Math.PI, 0);
+        dum.scale.set(fSc, fSc, fSc);
+        dum.updateMatrix();
+        flInstA.setMatrixAt(i, dum.matrix);
+        flInstB.setMatrixAt(i, dum.matrix);
+      }
+      waxInst.instanceMatrix.needsUpdate = true;
+      flInstA.instanceMatrix.needsUpdate = true;
+      flInstB.instanceMatrix.needsUpdate = true;
+      cGrp.add(waxInst, flInstA, flInstB);
+      g.add(cGrp);
+      this.hogwartsCandleClusters.push({ grp: cGrp, phase: ci * 2.1, spd: 0.72 + ci * 0.14, amp: 0.14 + ci * 0.03 });
+    }
+
+    // ── 8. 이중 색온도 실사 물리 조명 (북측 쿨 블루 달빛 vs 중앙·벽면 웜 앰버 촛불·화로!) ──
+    const moonWindowLight = new THREE.PointLight(0x74a2ea, 620, 48, 2.0);
+    moonWindowLight.position.set(0, yF + 10.5, HALL_Z0 + 5.5);
+    g.add(moonWindowLight);
+    this.wonderLights.push({ l: moonWindowLight, base: 620, kind: "hogwarts" });
+
+    // 따뜻한 촛불 캐노피 + 벽면 화로 광원 4기 (실시간 미세 일렁임 연결!)
+    const warmSpecs = [
+      [0,     yF + 8.6, -9.5, 420, 38],
+      [0,     yF + 8.6,  8.5, 420, 38],
+      [-11.5, yF + 5.2,  1.6, 260, 28],
+      [ 11.5, yF + 4.8,  1.6, 360, 30], // 벽난로 강조
+    ];
+    warmSpecs.forEach(([lx, ly, lz, inten, dist], idx) => {
+      const pl = new THREE.PointLight(idx === 3 ? 0xff9238 : 0xffb45c, inten, dist, 2.0);
+      pl.position.set(lx, ly, lz);
+      g.add(pl);
+      this.wonderLights.push({ l: pl, base: inten, kind: "hogwarts" });
+      this.hogwartsFireLights.push({ l: pl, base: inten, phase: idx * 1.7 });
+    });
+
+    g.visible = !!(this.pal && this.pal.hogwarts);
+    this.scene.add(g);
+    this.hogwartsGroup = g;
+  }
+
   /* ── 신 맵 9: 안녕, 용문객잔 (不散 · 복화대희원 福和大戲院 2003 — 실사 3D 출구·입구 건축!) ── */
   _buildDragonInnArchitecture() {
     const g = new THREE.Group();
@@ -12138,7 +12697,7 @@ export class Theater {
     const v = this.vel, m = this.vscreen;
     const ok = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0);
     const hasSub = !!(this._subState && this._subState.lines && this._subState.lines.length);
-    const isAlKey = !!(this.pal && this.pal.allianz); const hasYtK = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres"))); const stateKey = `${isSphere ? 1 : 0}|${isAlKey ? 1 : 0}|${hasYtK ? 1 : 0}|${ok ? 1 : 0}|${ok ? v.videoWidth : 0}|${ok ? v.videoHeight : 0}|${hasSub ? 1 : 0}|${this.screen.w}|${this.screen.h}`;
+    const isAlKey = !!(this.pal && (this.pal.allianz || this.pal.hogwarts)); const hasYtK = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres"))); const stateKey = `${isSphere ? 1 : 0}|${isAlKey ? 1 : 0}|${hasYtK ? 1 : 0}|${ok ? 1 : 0}|${ok ? v.videoWidth : 0}|${ok ? v.videoHeight : 0}|${hasSub ? 1 : 0}|${this.screen.w}|${this.screen.h}`;
     if (this._fitVideoState === stateKey) return;
     this._fitVideoState = stateKey;
 
@@ -12180,9 +12739,11 @@ export class Theater {
     if (this.subPlane) this.subPlane.visible = hasSubFlat;
     // WebGL 영상(ok)이 재생 중이면 전체 스크린을 순수 검은색(#000) 매트로 덮고 CSS3D 투과 구멍을 닫아
     // 화면비가 다를 때 위·아래(레터박스) 및 좌·우(필러박스)가 배경 비침 없이 완전한 검은색으로 보이게 함
-    const isAllianz = !!(this.pal && this.pal.allianz);
+    const isAllianz  = !!(this.pal && this.pal.allianz);
+    const isHogwarts = !!(this.pal && this.pal.hogwarts);
+    const hideStandbyTheme = isAllianz || isHogwarts;
     const hasYoutubeOrPres = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres")));
-    const showCss = !ok && (!isAllianz || hasYoutubeOrPres);
+    const showCss = !ok && (!hideStandbyTheme || hasYoutubeOrPres);
     if (this.vscreenMatte) this.vscreenMatte.visible = ok;
     this.hole.visible = showCss;
     this.cssObj.visible = showCss;
@@ -12190,6 +12751,7 @@ export class Theater {
     if (this.o && this.o.cssHost) this.o.cssHost.style.display = showCss ? "" : "none";
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.toggle("allianz-playing", isAllianz && (ok || hasYoutubeOrPres));
+      document.body.classList.toggle("hogwarts-playing", isHogwarts && (ok || hasYoutubeOrPres));
     }
     if (this.vtex) {
       this.vtex.repeat.set(1, 1);
@@ -12893,8 +13455,9 @@ export class Theater {
     const isKdept89   = !!(this.pal && this.pal.kdept89);
     const isKmart90   = !!(this.pal && this.pal.kmart90);
     const isAllianz   = !!(this.pal && this.pal.allianz);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz;
-    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz;
+    const isHogwarts  = !!(this.pal && this.pal.hogwarts);
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts;
+    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts;
     if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isSphere && !isWonder;
@@ -12916,8 +13479,9 @@ export class Theater {
     if (this.again2016Group) this.again2016Group.visible = !hide && isAgain2016;
     if (this.wallgirlGroup) this.wallgirlGroup.visible = !hide && isWallGirl;
     if (this.allianzGroup) this.allianzGroup.visible = !hide && isAllianz;
+    if (this.hogwartsGroup) this.hogwartsGroup.visible = !hide && isHogwarts;
     this._syncVipSeatVisibility();
-    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz;
+    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts;
     if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !hide && !isAllianz;
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.toggle("dark-theater", !!hide);
@@ -13464,6 +14028,19 @@ export class Theater {
               if (cd < cRad) { const u = cd > 1e-4 ? cRad / cd : 1; nx = cx + cdx * u; nz = -11.5 + (cd > 1e-4 ? cdz * u : cRad); }
             }
           }
+          if (this.pal && this.pal.hogwarts) {
+            // 고딕 석조 벽체(x=±13.5) 안쪽 유지 + 4열 대형 연회 테이블 충돌 (중앙 통로·테이블 사이 자유 보행!)
+            nx = clamp(nx, -13.3, 13.3);
+            nz = clamp(nz, -16.4, ROOM.zMax - 0.45);
+            if (nz >= -12.6 && nz <= 23.4) {
+              for (const tx of [-10.0, -4.4, 4.4, 10.0]) {
+                const hw = 1.18;
+                if (Math.abs(nx - tx) < hw) {
+                  nx = (nx < tx) ? (tx - hw) : (tx + hw);
+                }
+              }
+            }
+          }
           if (this.pal && this.pal.kmart90) {
             for (const cz of [-16.0, -4.0, 8.0, 20.0]) {
               for (const cx of [-13.0, 13.0]) {
@@ -13634,6 +14211,26 @@ export class Theater {
           const cyc = tt % 7.3;
           const flk = (cyc > 6.85 && cyc < 7.12) ? (0.42 + 0.58 * Math.abs(Math.sin(tt * 46.0))) : 1.0;
           this.poolcoreFlickerLight.intensity = 24 * Math.pow(this.dim, 1.2) * flk;
+        }
+      } else if (this.hogwartsGroup && this.hogwartsGroup.visible) {
+        const tt = this._elapsed || 0;
+        if (this.hogwartsSkyTex) {
+          this.hogwartsSkyTex.offset.x = (tt * 0.0045) % 1;
+          this.hogwartsSkyTex.offset.y = (tt * 0.0022) % 1;
+        }
+        if (this.hogwartsCandleClusters && this.hogwartsCandleClusters.length) {
+          for (let i = 0; i < this.hogwartsCandleClusters.length; i++) {
+            const c = this.hogwartsCandleClusters[i];
+            c.grp.position.y = Math.sin(tt * c.spd + c.phase) * c.amp;
+          }
+        }
+        if (this.hogwartsFireLights && this.hogwartsFireLights.length) {
+          const darkOn = (this.zone === "lounge") ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.5);
+          for (let i = 0; i < this.hogwartsFireLights.length; i++) {
+            const fl = this.hogwartsFireLights[i];
+            const flick = 0.92 + 0.08 * Math.sin(tt * 7.8 + fl.phase) * Math.cos(tt * 13.4 + fl.phase * 1.9);
+            fl.l.intensity = fl.base * darkOn * flick;
+          }
         }
       }
     }
