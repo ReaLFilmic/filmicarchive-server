@@ -38,15 +38,19 @@
     box-shadow:0 26px 64px rgba(0,0,0,.48), inset -10px 0 22px rgba(0,0,0,.05);
     display:flex;flex-direction:column;padding:22px 24px 22px;font-family:var(--sans);
   }
-  /* 미세 인쇄 지류 텍스처 + 책등 음영 */
+  /* 실제 인쇄 지류 섬유 텍스처(SVG feTurbulence) + 책등 제본 음영 + 미세 광택 */
   .a5-page::before{
-    content:"";position:absolute;inset:0;pointer-events:none;z-index:4;opacity:.045;
-    background-image:repeating-radial-gradient(circle at 30% 40%,#000 0 1px,transparent 1px 4px);
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:4;opacity:.22;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
   }
+  .sheets[data-ztheme="dark"] .a5-page::before{mix-blend-mode:soft-light;opacity:.14}
   .a5-page::after{
-    content:"";position:absolute;top:0;bottom:0;left:0;width:16px;pointer-events:none;z-index:4;
-    background:linear-gradient(90deg,rgba(0,0,0,.10),rgba(0,0,0,0));
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
+    background:
+      linear-gradient(90deg,rgba(0,0,0,.14) 0%,rgba(0,0,0,.04) 2.5%,rgba(255,255,255,.06) 5%,rgba(0,0,0,0) 11%,rgba(0,0,0,0) 96%,rgba(0,0,0,.06) 100%),
+      linear-gradient(135deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,0) 42%);
   }
+  [contenteditable="true"]:empty::before{content:attr(data-ph);opacity:.38;font-style:normal}
   .sheets[data-ztheme="warm"]   .a5-page{background:#f5efe2;color:#221c15;border:1px solid #d7cbb6}
   .sheets[data-ztheme="modern"] .a5-page{background:#ffffff;color:#0a0a0c;border:1.5px solid #0a0a0c;border-radius:0}
   .sheets[data-ztheme="modern"] .a5-page::before{opacity:0}
@@ -160,6 +164,7 @@
   .z-upload{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px dashed var(--edge);font-size:12px}
 
   @media print {
+    [contenteditable="true"]:empty::before { content: "" !important; }
     @page { size: A5 portrait; margin: 0; }
     body { background: #fff !important; }
     .ctrl-bar,.z-modal,.img-swap-badge { display: none !important; }
@@ -214,7 +219,7 @@
   try { APP = window.parent && window.parent.APP ? window.parent.APP : null; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
-  var SAVE_KEY = "fa_zine_draft_v314";
+  var SAVE_KEY = "fa_zine_draft_v317";
 
   var SAMPLE_FILMS = [
     { tmdbId: 843,    ko: "화양연화", year: 2000, score: 5.0, comment: "4K 리마스터링 재관람. 슬로모션과 첼로 선율, 좁은 계단을 스쳐 지나가는 편집 리듬이 완벽하게 맞물린다.", img: "" },
@@ -265,10 +270,10 @@
       tagline: "PERSONAL FILM ARCHIVE & CRITIQUE",
       coverKicker: "COVER FEATURE · ARCHIVE SELECTION",
       coverHl: items12[0].ko + " (" + items12[0].year + ")",
-      coverDeck: items12[0].comment ? items12[0].comment.slice(0, 72) : "이 문구를 클릭해 표지 기사 한 줄을 직접 작성해 보세요.",
-      edHead: "편집자 노트 — " + src.length + "편의 기록",
+      coverDeck: items12[0].comment ? items12[0].comment.slice(0, 72) : "",
+      edHead: "ARCHIVE INDEX — " + src.length + " FILMS",
       edByline: "BY " + nick.toUpperCase() + "  ·  AVG ★ " + avg.toFixed(2),
-      edNote: "한 해 동안 극장과 스크린 앞에서 기록한 " + src.length + "편의 영화 목록을 한 권의 A5 진으로 묶었다. 별점의 높낮이보다 중요한 것은 그 영화를 보던 계절과 문장의 온도다. 이 칼럼 영역을 클릭하면 나만의 실제 매거진 서문으로 자유롭게 고쳐 쓸 수 있다.",
+      edNote: "",
       hist: hist,
       totalCnt: src.length,
       avgScore: avg.toFixed(2),
@@ -349,7 +354,7 @@
           '<div class="cov-bottom">' +
             '<span class="cov-kicker" contenteditable="true" data-bind="coverKicker">' + esc(state.coverKicker) + '</span>' +
             '<h3 class="cov-hl" contenteditable="true" data-bind="coverHl">' + esc(state.coverHl) + '</h3>' +
-            '<p class="cov-deck" contenteditable="true" data-bind="coverDeck">' + esc(state.coverDeck) + '</p>' +
+            '<p class="cov-deck" contenteditable="true" data-bind="coverDeck" data-ph="표지 서브 문구 입력">' + esc(state.coverDeck) + '</p>' +
             '<div class="cov-meta-bar"><span contenteditable="true" data-bind="footerL">' + esc(state.footerL) + '</span><span>A5 ARCHIVE EDITION</span></div>' +
           '</div>' +
         '</div>' +
@@ -361,7 +366,7 @@
         '<div class="p-rule heavy"></div>' +
         '<h2 class="ed-head" contenteditable="true" data-bind="edHead">' + esc(state.edHead) + '</h2>' +
         '<div class="ed-byline" contenteditable="true" data-bind="edByline">' + esc(state.edByline) + '</div>' +
-        '<p class="ed-cols" contenteditable="true" data-bind="edNote">' + esc(state.edNote) + '</p>' +
+        '<p class="ed-cols" contenteditable="true" data-bind="edNote" data-ph="에디터 노트 또는 감상 서문을 직접 입력하세요.">' + esc(state.edNote) + '</p>' +
         '<div class="hist-box">' +
           '<div class="hist-hd"><span>RATING DISTRIBUTION</span><span>' + esc(state.totalCnt) + ' FILMS · AVG ★ ' + esc(state.avgScore) + '</span></div>' +
           '<div class="hist-bars">' +
@@ -394,7 +399,7 @@
                 '<div class="crit-kicker">REVIEW 0' + (idx + 1) + '</div>' +
                 '<h3 contenteditable="true" data-es="' + idx + ':ko">' + esc(f.ko) + '</h3>' +
                 '<div class="crit-meta" contenteditable="true" data-es="' + idx + ':meta">' + esc(f.meta || (f.year + '  ·  RATING ★ ' + Number(f.score || 0).toFixed(1))) + '</div>' +
-                '<p class="crit-quote" contenteditable="true" data-es="' + idx + ':comment">' + esc(f.comment || "여기를 클릭해 실제 잡지 기사처럼 감상평을 직접 작성해 보세요.") + '</p>' +
+                '<p class="crit-quote" contenteditable="true" data-es="' + idx + ':comment" data-ph="감상평을 직접 입력하세요.">' + esc(f.comment || "") + '</p>' +
               '</div>' +
             '</div>' +
           '</div>';

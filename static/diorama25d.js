@@ -241,7 +241,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     uColorMap: { value: colorTex },
     uDepthMap: { value: depthTex },
     uOffset: { value: new THREE.Vector2(0, 0) },
-    uStrength: { value: 0.018 },
+    uStrength: { value: 0.0085 },
     uDolly: { value: 0.0 },
     uShowDepth: { value: 0.0 },
     uScale: { value: new THREE.Vector2(1, 1) },
@@ -285,25 +285,25 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
         // 초저왜곡 시차 + 입체 음영(Zero-Stretch Spatial Card):
         // UV 이동량을 픽셀이 늘어나지 않는 극미세 범위(<=0.0055)로 엄격히 제한하고,
         // 전경·배경 미세 조명 대비와 3D 퍼스펙티브 틸트로 깔끔한 입체감을 구현합니다.
-        vec2 px = vec2(0.006, 0.006);
+        // 엣지 감쇠 시차(Edge-Aware Damped Parallax):
+        // 깊이 경계선(인물 윤곽/소품 테두리)의 기울기(grad)를 측정해 경계면 늘어남을 자동 억제합니다.
+        vec2 px = vec2(0.008, 0.008);
         float dC = texture2D(uDepthMap, baseUv).r;
-        float dAvg = (
-          dC * 2.0 +
-          texture2D(uDepthMap, clamp(baseUv + vec2(px.x, 0.0), 0.002, 0.998)).r +
-          texture2D(uDepthMap, clamp(baseUv - vec2(px.x, 0.0), 0.002, 0.998)).r +
-          texture2D(uDepthMap, clamp(baseUv + vec2(0.0, px.y), 0.002, 0.998)).r +
-          texture2D(uDepthMap, clamp(baseUv - vec2(0.0, px.y), 0.002, 0.998)).r
-        ) / 6.0;
-        float d = mix(dC, dAvg, 0.72);
-        float rel = (d - 0.50);
+        float dR = texture2D(uDepthMap, clamp(baseUv + vec2(px.x, 0.0), 0.002, 0.998)).r;
+        float dL = texture2D(uDepthMap, clamp(baseUv - vec2(px.x, 0.0), 0.002, 0.998)).r;
+        float dU = texture2D(uDepthMap, clamp(baseUv + vec2(0.0, px.y), 0.002, 0.998)).r;
+        float dD = texture2D(uDepthMap, clamp(baseUv - vec2(0.0, px.y), 0.002, 0.998)).r;
+        float dAvg = (dC * 2.0 + dR + dL + dU + dD) / 6.0;
+        float grad = length(vec2(dR - dL, dU - dD));
+        float edgeDamp = 1.0 - smoothstep(0.05, 0.24, grad) * 0.72;
 
-        // 전경과 배경이 실제로 어긋나며 분리되는 2단계 보정 시차 (깊이 슬라이더 체감 강화 + 과도한 늘어남 방지)
-        vec2 shift1 = uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.055 * rel);
-        vec2 uv1 = clamp(baseUv + shift1 * 0.55, 0.003, 0.997);
-        float d2 = mix(d, texture2D(uDepthMap, uv1).r, 0.5);
-        float rel2 = (d2 - 0.50);
-        vec2 shift2 = uOffset * (uStrength * rel2) + (baseUv - 0.5) * (uDolly * 0.055 * rel2);
-        vec2 uv = clamp(baseUv + shift2, 0.003, 0.997);
+        float d = mix(dC, dAvg, 0.65);
+        float rel = (d - 0.50);
+        vec2 shift = (uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.032 * rel)) * edgeDamp;
+        // 최대 픽셀 변위를 안전 한계(0.012)로 소프트 클램프해 고깊이에서도 늘어짐 방지
+        float sLen = length(shift);
+        if (sLen > 0.012) shift *= (0.012 / sLen);
+        vec2 uv = clamp(baseUv + shift, 0.003, 0.997);
 
         vec4 col = texture2D(uColorMap, uv);
         // 전경 미세 광택 하이라이트 (시점 각도에 따라 은은하게 반응)
@@ -389,7 +389,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     curX += (tx - curX) * 0.075;
     curY += (ty - curY) * 0.075;
     uniforms.uOffset.value.set(curX, curY);
-    const tiltMul = 1.8 + depthSlider * 2.4;
+    const tiltMul = 2.0 + depthSlider * 4.2;
     const zScale = (1.03 + dollyVal * 0.05).toFixed(3);
     dom.style.transform = `perspective(1200px) rotateY(${(curX * tiltMul).toFixed(2)}deg) rotateX(${(-curY * tiltMul * 0.75).toFixed(2)}deg) scale(${zScale})`;
     renderer.render(scene, camera);
@@ -399,7 +399,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   return {
     info: depthInfo,
-    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.004, Math.min(0.036, depthSlider * 0.032)); },
+    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.002, Math.min(0.0125, depthSlider * 0.011)); },
     setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); uniforms.uDolly.value = dollyVal; },
     setShowDepth(on) { uniforms.uShowDepth.value = on ? 1.0 : 0.0; },
     setAutoDrift(on) { autoDrift = !!on; },
