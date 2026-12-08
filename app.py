@@ -2184,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=321>; rel=preload; as=style, </app.js?v=321>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=322>; rel=preload; as=style, </app.js?v=322>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3770,19 +3770,19 @@ def _try_gemini_alchemy(fa, fb, tone, twist):
     if not api_key:
         return None
     prompt = (
-        "너는 베를린/칸 영화제 수석 프로그래머이자 시나리오 작가다. "
-        "아래 두 영화를 진짜로 창의적으로 융합한 신작 영화 기획안을 JSON으로만 작성해라. "
-        "오글거리는 AI 클리셰('불가역적 밤', '진실과 환상의 경계', '습한 밤' 등)를 절대 쓰지 말고, "
-        "실제 영화 시놉시스처럼 구체적인 인물 직업·사건·장소·갈등을 살려 써라.\n\n"
-        f"[영화 A] {fa['ko']} ({fa['year']}) / 감독: {fa['director']} / 장르: {', '.join(fa['genres'])} / 출연: {', '.join(fa['cast'][:2])}\n"
-        f"줄거리 A: {fa['overview'][:320]}\n\n"
-        f"[영화 B] {fb['ko']} ({fb['year']}) / 감독: {fb['director']} / 장르: {', '.join(fb['genres'])} / 출연: {', '.join(fb['cast'][:2])}\n"
-        f"줄거리 B: {fb['overview'][:320]}\n\n"
-        f"요청 톤: {tone}\n추가 아이디어: {twist or '없음'}\n\n"
+        "너는 베를린/칸 영화제 수석 프로그래머이자 오리지널 시나리오 작가다. "
+        "아래 두 영화의 '장르적 문법·서사 구조·정서·미장센 DNA'만 추출해 융합한 완전히 새로운 오리지널 영화 기획안을 JSON으로 작성해라.\n"
+        "중요 규칙:\n"
+        "1. 두 영화의 기존 주인공이나 배우가 서로 만나는 크로스오버 팬픽을 절대 쓰지 마라.\n"
+        "2. 기존 영화의 줄거리를 그대로 붙여넣지 말고, 영화 A의 서사 구조/장르적 긴장감과 영화 B의 정서/공간/연출 문법을 계승한 '완전히 새로운 인물과 사건'을 창작해라.\n"
+        "3. 오글거리는 AI 클리셰('불가역적 밤', '진실과 환상의 경계', '습한 밤')를 쓰지 말고, 실제 영화 기획서처럼 구체적인 직업·장소·갈등을 써라.\n\n"
+        f"[DNA 원천 A — 서사·장르 축] {fa['ko']} ({fa['year']}) / 감독: {fa['director']} / 장르: {', '.join(fa['genres'])} / 키워드: {', '.join(fa.get('keywords') or [])}\n"
+        f"[DNA 원천 B — 정서·미장센 축] {fb['ko']} ({fb['year']}) / 감독: {fb['director']} / 장르: {', '.join(fb['genres'])} / 키워드: {', '.join(fb.get('keywords') or [])}\n"
+        f"요청 장르 톤: {tone}\n배경/추가 설정: {twist or '자유 설정'}\n\n"
         '반드시 다음 키를 가진 순수 JSON 객체만 출력:\n'
-        '{"title":"한국어 신작 제목","en_title":"ENGLISH TITLE","logline":"한 문장 로그라인",'
-        '"act1":"1막 발단 (2~3문장, 구체적 사건)","act2":"2막 전개와 반전 (2~3문장)","act3":"3막 클라이맥스와 결말 여운 (2~3문장)",'
-        '"opening_scene":"오프닝 씬 묘사 (INT./EXT. 형식 2~3문장)","visual_note":"촬영·화면비·조명 컨셉 1문장","sound_note":"음악·사운드 컨셉 1문장"}'
+        '{"title":"한국어 오리지널 제목","en_title":"ENGLISH TITLE","logline":"한 문장 오리지널 로그라인",'
+        '"act1":"1막 발단 (구체적인 새 인물·직업·사건 2~3문장)","act2":"2막 전개 (갈등 심화와 구조적 전환 2~3문장)","act3":"3막 결말 (클라이맥스와 여운 2~3문장)",'
+        '"opening_scene":"오프닝 씬 묘사 (INT./EXT. 형식 2~3문장)","visual_note":"A/B의 촬영·화면비·조명 문법 융합 1문장","sound_note":"음악·사운드 디자인 컨셉 1문장"}'
     )
     try:
         r = _requests.post(
@@ -3805,59 +3805,56 @@ def _try_gemini_alchemy(fa, fb, tone, twist):
 
 
 def _build_local_alchemy(fa, fb, tone, twist):
-    """두 영화의 실제 TMDB 줄거리 + 사용자가 고른 장르(tone) + 배경/반전(twist)을 반영해 완전히 다른 3막 트리트먼트를 생성합니다."""
-    ov_a = [s.strip() for s in re.split(r"(?<=[.!?다])\s+", fa.get("overview") or "") if len(s.strip()) > 12]
-    ov_b = [s.strip() for s in re.split(r"(?<=[.!?다])\s+", fb.get("overview") or "") if len(s.strip()) > 12]
-    hook_a = ov_a[0] if ov_a else f"<{fa['ko']}>에서 비롯된 의문의 사건이 벌어진다."
-    hook_b = ov_b[0] if ov_b else f"<{fb['ko']}>의 인물들이 숨겨온 비밀이 드러나기 시작한다."
-    mid_a  = ov_a[1] if len(ov_a) > 1 else ""
-    mid_b  = ov_b[1] if len(ov_b) > 1 else ""
-
-    c_a = (fa.get("cast") or ["주인공 A"])[0]
-    c_b = (fb.get("cast") or ["주인공 B"])[0]
-    setting = twist if twist else f"{fa.get('year') or '현대'}년과 {fb.get('year') or '현대'}년이 교차하는 도시"
+    """두 영화의 주인공을 만나게 하는 크로스오버가 아니라,
+    A의 장르·서사 구조 DNA와 B의 정서·미장센 DNA를 추출해 완전히 새로운 오리지널 영화 컨셉을 구성합니다."""
+    g_a = ", ".join((fa.get("genres") or ["드라마"])[:2])
+    g_b = ", ".join((fb.get("genres") or ["드라마"])[:2])
+    kw_a = ", ".join((fa.get("keywords") or [])[:3])
+    kw_b = ", ".join((fb.get("keywords") or [])[:3])
+    setting = twist if twist else "오래된 항구 도시의 외곽"
+    dna_tag = f"<{fa['ko']}>의 {g_a} 서사 문법 × <{fb['ko']}>의 {g_b} 정서·미장센"
 
     if tone == "melo":
-        t_lbl = "멜로 드라마"
-        logline = f"'{setting}'을 무대로, <{fa['ko']}>의 {c_a}와 <{fb['ko']}>의 {c_b}가 엇갈린 시간 속에서 서로를 기억해 가는 멜로 드라마."
-        act1 = f"무대는 {setting}. {hook_a} 그 곁을 스쳐 지나가던 {c_b}의 일상에서도 {hook_b}"
-        act2 = f"우연한 재회 이후 {c_a}와 {c_b}는 말하지 못한 비밀을 공유하며 가까워진다. {mid_a or mid_b or '서로의 과거가 밝혀질수록 두 사람 사이의 거리는 미묘하게 흔들린다.'}"
-        act3 = f"계절이 바뀌는 {setting}의 마지막 밤, {c_a}는 떠나야 할 이유를, {c_b}는 남아야 할 이유를 각자 삼킨 채 침묵 속에서 작별한다."
-        opening = f"EXT. {setting} — 해 질 녘. 붉은 노을이 스미는 창가에 {c_a}가 말없이 서 있다. 프레임 밖에서 {c_b}의 발소리가 천천히 가까워지다 문 앞에서 멈춘다."
-        v_note = f"{setting}의 자연광과 35mm 슬로모션 클로즈업을 중심으로 인물의 미세한 표정과 여백을 포착한다."
-        s_note = "절제된 첼로·피아노 선율과 공간의 생활 소음(발소리·빗소리)을 얇게 겹친다."
+        logline = f"{dna_tag} — '{setting}'에서 같은 시간대의 기억을 서로 다르게 기록해 온 두 인물이 관계의 진실을 마주하는 오리지널 멜로."
+        act1 = f"무대는 {setting}. <{fa['ko']}>가 다루는 {g_a} 특유의 팽팽한 거리감을 차용해, 같은 건물에 머물지만 끝내 마주치지 않던 두 인물이 우연한 물건을 계기로 서로의 존재를 의식하기 시작한다."
+        act2 = f"<{fb['ko']}>의 {g_b} 정서를 따라 대사보다 시선과 침묵이 이야기를 이끈다. 감정이 깊어질수록 각자가 숨겨온 과거의 선택이 수면 위로 떠오르며 관계의 균형이 흔들린다."
+        act3 = f"계절이 바뀌는 {setting}의 마지막 날, 두 사람은 끝내 모든 진실을 말하지 않은 채 서로의 시간을 존중하는 조용한 이별을 택한다."
+        opening = f"EXT. {setting} — 해 질 녘. 붉은 노을이 스미는 복도 창가에 한 인물이 서 있다. 카메라가 천천히 패닝하면 맞은편 창문 너머로 또 다른 그림자가 스쳐 지나간다."
+        v_note = f"<{fa['ko']}>의 절제된 프레이밍 위에 <{fb['ko']}>의 색채·자연광 톤을 얹어 {setting}의 공기감을 살린다."
+        s_note = "대사 비중을 줄이고 첼로·피아노의 반복 모티프와 공간의 생활 소음을 전면에 배치한다."
     elif tone == "sf":
-        t_lbl = "SF · 초현실"
-        logline = f"'{setting}'에 발생한 시공간 균열 속에서 <{fa['ko']}>와 <{fb['ko']}>의 두 현실이 충돌하는 SF 미스터리."
-        act1 = f"{setting}에 원인 모를 기억 왜곡 현상이 퍼진다. {hook_a} 한편, 평행한 시간선 위에서는 {hook_b}"
-        act2 = f"{c_a}는 현실의 틈새를 추적하다 다른 시간대에서 온 {c_b}와 마주친다. {mid_a or mid_b or '두 세계의 기억이 서로를 덮어쓰기 시작하면서 도시 전체가 변형된다.'}"
-        act3 = f"{setting}의 중심부에서 두 타임라인이 하나로 봉합되기 직전, {c_a}와 {c_b}는 어느 쪽 현실을 남길지 결정적 선택을 내린다."
-        opening = f"EXT. {setting} — 새벽 안개. 정지한 하늘 아래 신호등 불빛만 비정상적으로 깜박인다. {c_a}의 시야 너머로 존재할 수 없는 {c_b}의 실루엣이 겹쳐 보였다 사라진다."
-        v_note = f"2.39:1 아나모픽 와이드 렌즈와 차가운 유리 반사광으로 {setting}을 낯설고 초현실적인 공간으로 재해석한다."
-        s_note = "저주파 아날로그 신스 드론과 길게 늘어지는 공간 잔향(Reverb)으로 비현실적 긴장감을 유지한다."
+        logline = f"{dna_tag} — '{setting}'에 도입된 기억 복원 시스템을 둘러싸고 현실의 경계가 무너지는 오리지널 SF 미스터리."
+        act1 = f"{setting}의 낡은 기록 보관소에서 근무하는 주인공은 <{fa['ko']}>의 {g_a} 구조처럼, 결코 열어서는 안 될 미분류 데이터 하나를 발견하며 사건에 휘말린다."
+        act2 = f"<{fb['ko']}> 특유의 {g_b} 감성이 차가운 SF 설정에 스며든다. 주인공은 데이터를 복원할수록 자신의 기억마저 조작되었을 가능성을 의심하게 된다."
+        act3 = f"시스템이 모든 기록을 초기화하기 직전, 주인공은 완벽하게 설계된 가짜 기억 대신 불완전한 현재를 남기는 선택을 내린다."
+        opening = f"INT. {setting}의 기록 보관실 — 새벽. 모니터 불빛만 깜박이는 어둠 속에서, 주인공이 정지된 화면 속 미세한 노이즈를 확대하자 낯익은 풍경이 드러난다."
+        v_note = f"2.39:1 아나모픽 와이드 렌즈와 유리 반사광으로 <{fb['ko']}>의 공간감을 {setting}의 근미래적 분위기로 변주한다."
+        s_note = "저주파 아날로그 신스 드론과 공간 잔향(Reverb)을 길게 끌어 비현실적 고립감을 만든다."
     elif tone == "comedy":
-        t_lbl = "블랙코미디"
-        logline = f"'{setting}'에서 사소한 오해로 얽힌 <{fa['ko']}>의 {c_a}와 <{fb['ko']}>의 {c_b}가 벌이는 예측 불가 블랙코미디."
-        act1 = f"배경은 {setting}. {hook_a} 설상가상으로 바로 옆에서는 {hook_b}"
-        act2 = f"사건을 조용히 덮으려던 {c_a}의 계획에 {c_b}가 엉뚱하게 끼어들며 상황은 눈덩이처럼 커진다. {mid_a or mid_b or '거짓말이 또 다른 거짓말을 부르며 주변 인물들까지 전원 혼란에 빠진다.'}"
-        act3 = f"{setting} 한복판에서 모든 진실이 가장 어이없는 타이밍에 폭로되고, 두 사람은 엉망이 된 현장을 뒤로한 채 기묘한 연대감을 얻는다."
-        opening = f"INT. {setting}의 좁은 실내 — 낮. 정면 대칭 구도 한가운데 앉은 {c_a}가 심각한 표정으로 서류를 넘기는데, 뒤편 창문 밖에서 {c_b}가 황당한 사고를 치는 장면이 고스란히 보인다."
-        v_note = f"정면 아이레벨 대칭 구도와 빠른 휩팬(Whip Pan) 컷 전환으로 {setting} 속 인물들의 아이러니를 건조하게 포착한다."
-        s_note = "경쾌한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 블랙코미디 특유의 리듬을 살린다."
+        logline = f"{dna_tag} — '{setting}'에서 사소한 거짓말 하나로 연쇄 소동이 벌어지는 오리지널 블랙코미디."
+        act1 = f"배경은 {setting}. <{fa['ko']}>의 {g_a}식 치밀한 사건 설계를 비틀어, 평범한 관리인이 작은 실수를 덮으려다 예상치 못한 인물들과 얽히기 시작한다."
+        act2 = f"<{fb['ko']}>의 {g_b} 리듬이 더해지며 상황은 겉잡을 수 없이 커진다. 진지할수록 오히려 우스꽝스러워지는 아이러니가 연쇄적으로 터진다."
+        act3 = f"모두가 한자리에 모인 {setting}의 마지막 회동에서 거짓말이 한꺼번에 들통나고, 엉망이 된 현장 속에서 의외의 해방감이 찾아온다."
+        opening = f"INT. {setting}의 로비 — 낮. 완벽한 대칭 구도 한가운데 앉은 주인공이 태연하게 서류를 정리하는 동안, 뒤편 유리창 너머로 거대한 소동이 벌어지는 모습이 그대로 비친다."
+        v_note = f"정면 아이레벨 대칭 구도와 경쾌한 컷 전환으로 <{fa['ko']}>의 긴장감을 블랙코미디 리듬으로 전환한다."
+        s_note = "건조한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 아이러니한 타이밍을 강조한다."
     else:
-        t_lbl = "서스펜스 스릴러"
-        logline = f"'{setting}'을 배경으로 <{fa['ko']}>의 치밀한 추적과 <{fb['ko']}>의 숨겨진 진실이 맞붙는 서스펜스 스릴러."
-        act1 = f"{setting}에서 벌어지는 불길한 전조. {hook_a} 같은 시각, 사건의 이면에서는 {hook_b}"
-        act2 = f"단서를 쫓던 {c_a}가 용의선상에 오른 {c_b}의 영역으로 깊이 파고든다. {mid_a or mid_b or '알리바이가 하나씩 무너지며 누가 추적자이고 누가 표적인지 경계가 뒤집힌다.'}"
-        act3 = f"퇴로가 끊긴 {setting}의 폐쇄된 공간에서 {c_a}와 {c_b}가 정면으로 대치하고, 마지막 반전과 함께 사건의 진짜 배후가 드러난다."
-        opening = f"EXT. {setting} — 밤. 가로등 하나만 켜진 좁은 골목을 {c_a}가 멈칫거리며 걸어간다. 화면 구석 어둠 속에서 {c_b}가 그를 지켜보다 조용히 문을 닫는다."
-        v_note = f"고정 카메라와 좁은 실내 로우키 조명으로 {setting}의 압박감을 조이고, 후반부로 갈수록 컷 길이를 급격히 줄인다."
-        s_note = "날카로운 현악 스트링과 시계 초침·빗소리 같은 환경음을 전면에 배치해 긴장감을 끌어올린다."
+        logline = f"{dna_tag} — '{setting}'에서 일어난 실종 사건의 진실을 쫓으며 인간의 집착과 욕망을 해부하는 오리지널 스릴러."
+        act1 = f"{setting}의 조용한 일상 속에 균열이 생긴다. <{fa['ko']}>의 {g_a} 서사 구조를 계승해, 사건의 목격자가 오히려 가장 유력한 의심을 받기 시작한다."
+        act2 = f"<{fb['ko']}>의 {g_b} 정서가 긴장감 아래 깔린다. 단서를 쫓을수록 인물들의 알리바이가 서로 어긋나고, 진실을 알고 싶어 하는 욕망 자체가 새로운 위험을 부른다."
+        act3 = f"퇴로가 닫힌 {setting}의 폐쇄된 공간에서 마지막 진실이 드러나고, 사건이 해결된 뒤에도 지워지지 않는 서늘한 여운이 남는다."
+        opening = f"EXT. {setting} — 새벽 안개. 고정된 카메라 앞을 한 인물이 천천히 가로질러 사라진다. 텅 빈 화면에 발소리만 남았다가, 멀리서 문이 닫히는 소리와 함께 컷이 넘어간다."
+        v_note = f"<{fa['ko']}>의 로우키 조명과 고정 카메라 구도 위에 <{fb['ko']}>의 색온도를 결합해 압박감을 조인다."
+        s_note = "날카로운 현악 스트링과 시계 초침·빗소리 같은 환경음을 전면에 배치해 서스펜스를 끌어올린다."
+
+    kw_note = ""
+    if kw_a or kw_b:
+        kw_note = f" (추출 키워드: {' / '.join([k for k in [kw_a, kw_b] if k])})"
 
     return {
-        "title": f"{fa['ko']} × {fb['ko']}",
-        "en_title": f"{(fa['en'] or 'FILM A').upper()} × {(fb['en'] or 'FILM B').upper()}",
-        "logline": logline,
+        "title": f"{fa['ko']} × {fb['ko']} DNA 컨셉",
+        "en_title": f"ORIGINAL CONCEPT INSPIRED BY {(fa['en'] or 'FILM A').upper()} & {(fb['en'] or 'FILM B').upper()}",
+        "logline": logline + kw_note,
         "act1": act1,
         "act2": act2,
         "act3": act3,
@@ -3866,11 +3863,6 @@ def _build_local_alchemy(fa, fb, tone, twist):
         "sound_note": s_note,
         "source": "tmdb_engine",
     }
-
-
-
-_ATLAS_POSTER_CACHE = {}  # (clean_q, year, sz) -> (exp, url)
-_ATLAS_POSTER_LOCK = _threading.Lock()
 
 
 @app.route("/api/atlas/poster", methods=["GET"])
