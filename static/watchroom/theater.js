@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=304";
+import { THEMES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=308";
 export { THEMES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -2213,6 +2213,7 @@ export class Theater {
     this._boothView = false;
     this._archFly = false;
     this._archFlyY = 12.2;
+    this._archFlyDir = 0;
     this._preBoothPos = null;
     this.handlers = {};
     this.keys = new Set();
@@ -16382,7 +16383,7 @@ export class Theater {
     const onJrStage = isJrNow && !seated && (Math.hypot(me.x, me.z + 3.8) < 5.75);
     const seatBaseY = seated ? (isAlNow ? allianzFloorY(SEATS[me.seat].x, SEATS[me.seat].z) : SEATS[me.seat].y) : 0;
     if (this._archFly) {
-      const flyV = ((this.keys.has(" ") || this.keys.has("e")) ? 1 : 0) - ((this.keys.has("shift") || this.keys.has("q")) ? 1 : 0);
+      const flyV = Math.max(-1, Math.min(1, ((this.keys.has(" ") || this.keys.has("e")) ? 1 : 0) - ((this.keys.has("shift") || this.keys.has("q")) ? 1 : 0) + (this._archFlyDir || 0)));
       if (flyV) this._archFlyY = clamp((this._archFlyY || 12.2) + flyV * 6.5 * dt, LOUNGE_FLOOR_Y + 1.2, LOUNGE_FLOOR_Y + 24.0);
     }
     const eye = this._archFly ? (this._archFlyY || (LOUNGE_FLOOR_Y + 2.0)) : (this._boothView ? (LOUNGE_FLOOR_Y + 5.8) : (seated ? seatBaseY + EYE_SEAT : (this._inLounge && !isAlNow ? LOUNGE_FLOOR_Y : (isAlNow ? allianzFloorY(me.x, me.z) : (isDcNow ? dreamcoreTerrainY(me.x, me.z) : (isFaNow ? frutigerTerrainY(me.x, me.z) : groundY(me.z, me.x) + (onJrStage ? 0.34 : 0))))) + EYE_STAND));

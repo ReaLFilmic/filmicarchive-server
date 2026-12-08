@@ -14,11 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=304">
-<link rel="stylesheet" href="/watchroom/room.css?v=304">
+<link rel="preload" as="style" href="/watchroom/room.css?v=308">
+<link rel="stylesheet" href="/watchroom/room.css?v=308">
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=304">
-<link rel="modulepreload" href="/watchroom/room.js?v=304">
+<link rel="modulepreload" href="/watchroom/theater.js?v=308">
+<link rel="modulepreload" href="/watchroom/room.js?v=308">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
@@ -839,6 +839,17 @@
     <button type="button" class="chip" id="btnArchExit">편집 종료</button>
   </div>
   <div class="arch-cross" aria-hidden="true">+</div>
+  <div class="arch-mob-pad" id="archMobPad" aria-label="모바일 3D 건축 터치 컨트롤">
+    <div class="amp-fly">
+      <button type="button" class="amp-btn" id="ampUp" aria-label="상승">▲</button>
+      <button type="button" class="amp-btn" id="ampDown" aria-label="하강">▼</button>
+    </div>
+    <div class="amp-acts">
+      <button type="button" class="amp-btn pri" id="ampPlace" aria-label="조준점 배치">배치</button>
+      <button type="button" class="amp-btn" id="ampPaint" aria-label="조준점 칠하기">칠하기</button>
+      <button type="button" class="amp-btn dng" id="ampBreak" aria-label="조준점 삭제">삭제</button>
+    </div>
+  </div>
   <div class="arch-bot">
     <div class="arch-cur-lbl" id="archCurLbl">칼라카타 화이트 대리석 · WASD 이동 · Space/Shift 비행 · 좌클릭 배치 · 우클릭 삭제</div>
     <div class="arch-hotbar" id="archHotbar"></div>
@@ -869,6 +880,6 @@
   </div>
 </dialog>
 
-<script type="module" src="/watchroom/room.js?v=304"></script>
+<script type="module" src="/watchroom/room.js?v=308"></script>
 </body>
 </html>

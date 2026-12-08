@@ -281,6 +281,7 @@ export class CinemaArchitect {
     this.active = next;
     this.ghost.visible = false;
     this.theater._archFly = next;
+    if (!next) this.theater._archFlyDir = 0;
     if (next) {
       this.setBatchedView(false);
       this.flyY = Math.max(11.6, this.theater.baseCamY || 12.0);
@@ -358,6 +359,47 @@ export class CinemaArchitect {
       cur = cur.parent;
     }
     return null;
+  }
+
+  actCenter(action) {
+    if (!this.active) return false;
+    const hit = this._raycastFromPointer(null, null);
+    if (!hit) return false;
+    const act = action || this.tool;
+    if (act === "pick") {
+      if (hit.kind === "block" && hit.block) { this.setPart(hit.block.part); this.setMaterial(hit.block.matId, true); return true; }
+      return false;
+    }
+    if (act === "break") {
+      if (hit.kind === "block" && hit.block) { this.removeBlock(hit.block, true, true); return true; }
+      return false;
+    }
+    if (act === "paint") {
+      if (hit.kind === "block" && hit.block) { this.paintBlock(hit.block, this.matId, true, true); return true; }
+      return false;
+    }
+    const pos = this._calcPlacePos(hit);
+    return !!this.addBlock({ part: this.part, x: pos.x, y: pos.y, z: pos.z, rot: this.rotY, matId: this.matId }, true, true);
+  }
+
+  updateCenterGhost() {
+    if (!this.active) { this.ghost.visible = false; return; }
+    const hit = this._raycastFromPointer(null, null);
+    if (!hit) { this.ghost.visible = false; return; }
+    if (this.tool === "place") {
+      const pos = this._calcPlacePos(hit);
+      this.ghost.position.set(pos.x, pos.y, pos.z);
+      this.ghost.rotation.y = this.rotY * (Math.PI / 2);
+      this.ghostMat.color.setHex(0x38bdf8);
+      this.ghost.visible = true;
+    } else if (hit.kind === "block" && hit.block) {
+      this.ghost.position.copy(hit.block.mesh.position);
+      this.ghost.rotation.y = hit.block.mesh.rotation.y;
+      this.ghostMat.color.setHex(this.tool === "break" ? 0xf87171 : (this.tool === "paint" ? 0x4ade80 : 0xfacc15));
+      this.ghost.visible = true;
+    } else {
+      this.ghost.visible = false;
+    }
   }
 
   _raycastFromPointer(clientX, clientY) {
@@ -616,7 +658,8 @@ export class CinemaArchitect {
     let downX = 0, downY = 0;
     cv.addEventListener("pointermove", (e) => {
       if (!this.active) { this.ghost.visible = false; return; }
-      const hit = this._raycastFromPointer(e.clientX, e.clientY);
+      const isTouch = e.pointerType === "touch";
+      const hit = this._raycastFromPointer(isTouch ? null : e.clientX, isTouch ? null : e.clientY);
       if (!hit) { this.ghost.visible = false; return; }
       if (this.tool === "place") {
         const pos = this._calcPlacePos(hit);
