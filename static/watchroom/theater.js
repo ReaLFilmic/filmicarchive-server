@@ -86,13 +86,13 @@ export const THEMES = {
     hemiSky: 0x9ec8ff, hemiGround: 0x0d1018,
   },
   frutiger: {
-    name: "프루티거 에어로 (선릿 글래스 아트리움)",
-    swatch: "linear-gradient(135deg,#38bdf8,#4ade80)",
+    name: "프루티거 에어로 (아쿠아 글래스 생츄어리)",
+    swatch: "linear-gradient(135deg,#0ea5e9,#38ef7d)",
     frutiger: true,
-    wall: 0xf4fbff, wallAlt: 0xdaf4ff, carpet: 0xffffff, carpetAcc: 0x22c8f0,
-    seat: 0xf5fbff, hover: 0x0ea5e9, accent: 0x22c8f0, ceiling: 0xc8f0ff,
-    curtain: 0xe6f8ff, stage: 0xffffff, sconce: 0xf0fbff, light: 0xb8ecff,
-    hemiSky: 0x9be2ff, hemiGround: 0xa8e8c0,
+    wall: 0xf2fbff, wallAlt: 0xd4f2ff, carpet: 0xffffff, carpetAcc: 0x1ec8f4,
+    seat: 0xf4fbff, hover: 0x0ea5e9, accent: 0x1ec8f4, ceiling: 0xbceeff,
+    curtain: 0xe2f7ff, stage: 0xffffff, sconce: 0xeafaff, light: 0x9ee8ff,
+    hemiSky: 0x86dcff, hemiGround: 0x7ee0d8,
   },
   nostalgia: {
     name: "노스탤지어코어 (폐장 후 놀이방 · 복합상가)",
@@ -375,11 +375,11 @@ const LIGHTING_PROFILES = {
     fogColor: 0x040509, fogDensity: 0.0044, expOn: 1.16, expOff: 0.94,
   },
   frutiger: {
-    ambOn: 0.46, ambOff: 0.014, hemiOn: 1.12, hemiOff: 0.022, keyOn: 2.15, keyOff: 0.06,
-    keyColor: 0xffffff, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    ambOn: 0.42, ambOff: 0.014, hemiOn: 1.06, hemiOff: 0.022, keyOn: 1.95, keyOff: 0.06,
+    keyColor: 0xf6fcff, sconceOn: 0, houseOn: 0, washOn: 0.0,
     glowOn: 14, glowOff: 172, sideOn: 8, sideOff: 84, ceilOn: 0, ceilOff: 92,
-    screenC: 0xe4f8ff, screenL: 0x86e4ff, screenR: 0x9ef0ff,
-    fogColor: 0xcbeeff, fogDensity: 0.0014, expOn: 1.04, expOff: 0.92,
+    screenC: 0xdcf8ff, screenL: 0x62e2ff, screenR: 0x7ef2c8,
+    fogColor: 0xbceaff, fogDensity: 0.0013, expOn: 1.02, expOff: 0.92,
   },
   nostalgia: {
     ambOn: 0.14, ambOff: 0.012, hemiOn: 0.24, hemiOff: 0.016, keyOn: 0.24, keyOff: 0.04,
@@ -4848,7 +4848,7 @@ export class Theater {
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
     const yF = LOUNGE_FLOOR_Y;
 
-    // 1. 360° 맑고 청량한 주광 스카이 돔
+    // 1. 360° 맑고 푸른 하늘 · 흰 뭉게구름 스카이 돔
     const skyTex = loadPbrTex(W + "fa_skydome_360.webp", { repeat: [1, 1], color: true, aniso });
     skyTex.wrapS = THREE.RepeatWrapping;
     skyTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -4857,48 +4857,306 @@ export class Theater {
     });
     this.dimFixedMats.push({ m: skyDomeMat, base: new THREE.Color(0xffffff) });
     this.wonderFadeMats.push({ m: skyDomeMat, base: 1.0, kind: "frutiger" });
-    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 32), skyDomeMat);
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 48, 32), skyDomeMat);
     skyDome.position.set(0, 6.0, 4.0);
     g.add(skyDome);
 
-    // 2. 햇빛 비치는 얕은 크리스탈 에메랄드-아쿠아 라군 수면
+    // 2. 신비로운 수중 커스틱(Water Caustic) 빛결 캔버스 텍스처 생성 (바닥·곡면 벽에 일렁이는 물결 빛!)
+    const makeCausticTex = () => {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 256;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, 256, 256);
+      // 겹치는 부드러운 원형/타원 수중 굴절 광원 패턴
+      for (let i = 0; i < 42; i++) {
+        const cx = ((i * 73) % 256);
+        const cy = ((i * 137) % 256);
+        const r = 18 + (i % 5) * 9;
+        for (const ox of [-256, 0, 256]) {
+          for (const oy of [-256, 0, 256]) {
+            const gr = ctx.createRadialGradient(cx + ox, cy + oy, r * 0.45, cx + ox, cy + oy, r);
+            gr.addColorStop(0.0, "rgba(0,0,0,0)");
+            gr.addColorStop(0.72, "rgba(110,235,255,0.22)");
+            gr.addColorStop(0.88, "rgba(215,252,255,0.42)");
+            gr.addColorStop(1.0, "rgba(0,0,0,0)");
+            ctx.fillStyle = gr;
+            ctx.beginPath();
+            ctx.arc(cx + ox, cy + oy, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      const tx = new THREE.CanvasTexture(cv);
+      tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+      tx.repeat.set(5, 7);
+      return tx;
+    };
+    const causticTex = makeCausticTex();
+    this.frutigerCausticTex = causticTex;
+    const causticOverlayMat = new THREE.MeshBasicMaterial({
+      map: causticTex, color: 0x8ef2ff, transparent: true, opacity: 0.24,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    this.wonderFadeMats.push({ m: causticOverlayMat, base: 0.24, kind: "frutiger" });
+
+    // 3. 핵심 포토리얼리스틱 프루티거 에어로 재질 팔레트
+    const glossWhiteMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7fcff, roughness: 0.06, metalness: 0.03,
+      clearcoat: 1.0, clearcoatRoughness: 0.025, envMapIntensity: 1.72,
+    });
+    const glossAquaWallMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1ea8ec, roughness: 0.07, metalness: 0.04,
+      clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.68,
+    });
+    const glossLimeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x76e038, roughness: 0.08, metalness: 0.03,
+      clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.50,
+    });
+    const acrylicBlueMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1eb8ff, emissive: 0x064c7a, emissiveIntensity: 0.34,
+      roughness: 0.04, metalness: 0.04,
+      clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0.45, iridescenceIOR: 1.33,
+      transparent: true, opacity: 0.62, envMapIntensity: 2.1,
+    });
+    const satinChromeMat = new THREE.MeshStandardMaterial({
+      color: 0xeef7ff, roughness: 0.10, metalness: 0.96, envMapIntensity: 1.70,
+    });
+    const cyanHaloMat = new THREE.MeshStandardMaterial({
+      color: 0x9cf4ff, emissive: 0x38d8ff, emissiveIntensity: 1.65,
+      roughness: 0.12, metalness: 0.08,
+    });
+    const limeHaloMat = new THREE.MeshStandardMaterial({
+      color: 0xbaff6e, emissive: 0x6ae830, emissiveIntensity: 1.35,
+      roughness: 0.14, metalness: 0.06,
+    });
+    const cobaltOrbMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0c66f5, emissive: 0x0a4ad8, emissiveIntensity: 0.95,
+      roughness: 0.04, metalness: 0.08, clearcoat: 1.0, envMapIntensity: 2.2,
+    });
+    const emeraldOrbMat = new THREE.MeshPhysicalMaterial({
+      color: 0x22d864, emissive: 0x14a848, emissiveIntensity: 0.85,
+      roughness: 0.04, metalness: 0.08, clearcoat: 1.0, envMapIntensity: 2.1,
+    });
+    const aeroGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xb2f2ff, roughness: 0.02, metalness: 0.04,
+      clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0.50, iridescenceIOR: 1.33,
+      envMapIntensity: 2.1, transparent: true, opacity: 0.20, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const glossyFloorMat = new THREE.MeshPhysicalMaterial({
+      color: 0xedf9ff,
+      map: loadPbrTex(W + "fa_floor_albedo.webp", { repeat: [8, 12], color: true, aniso }),
+      roughnessMap: loadPbrTex(W + "fa_resin_rough.webp", { repeat: [8, 12], color: false, aniso }),
+      roughness: 0.06, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.02, envMapIntensity: 1.85,
+    });
+    this.wonderFadeMats.push(
+      { m: aeroGlassMat, base: 0.20, kind: "frutiger" },
+      { m: acrylicBlueMat, base: 0.62, baseEmissive: 0.34, kind: "frutiger" },
+      { m: cyanHaloMat, base: 1.0, baseEmissive: 1.65, kind: "frutiger" },
+      { m: limeHaloMat, base: 1.0, baseEmissive: 1.35, kind: "frutiger" },
+      { m: cobaltOrbMat, base: 1.0, baseEmissive: 0.95, kind: "frutiger" },
+      { m: emeraldOrbMat, base: 1.0, baseEmissive: 0.85, kind: "frutiger" },
+    );
+
+    // 4. 실내 바닥 위 수중 커스틱 일렁임 레이어 (ss_1e361f6e 레퍼런스!)
+    const floorCaustic = new THREE.Mesh(new THREE.PlaneGeometry(wallW - 1.2, ROOM.zMax - ROOM.zMin - 2.0), causticOverlayMat);
+    floorCaustic.rotation.x = -Math.PI / 2;
+    floorCaustic.position.set(0, yF + 0.022, midZ);
+    g.add(floorCaustic);
+
+    // 5. ★ 오가닉 유광 화이트 + 아쿠아 블루 천장 캐노피 & 3대 발광 타원 스카이라이트 + 플로팅 헤일로 링! ★
+    //    (레퍼런스 3·6·8번: 구름 낀 푸른 하늘이 뚫려 보이는 유광 화이트 돔 천장 + 매달린 빛의 고리들!)
+    const ceilY = yF + 14.2;
+    // 천장 좌·우·전방·후방 유광 화이트 오가닉 쉘 (중앙은 하늘이 시원하게 뚫린 거대 타원 스카이라이트!)
+    for (const sx of [-1, 1]) {
+      const sideCeil = new THREE.Mesh(makeBeveledPadGeo(7.6, 52.0, 0.55, 2.2, 0.14, 10), glossWhiteMat);
+      sideCeil.position.set(sx * (ROOM.xMax - 3.6), ceilY, midZ);
+      g.add(sideCeil);
+      // 천장 안쪽 아쿠아 블루 글로스 리본 띠
+      const blueRib = new THREE.Mesh(makeBeveledPadGeo(1.8, 48.0, 0.24, 0.8, 0.06, 8), glossAquaWallMat);
+      blueRib.position.set(sx * (ROOM.xMax - 7.1), ceilY - 0.18, midZ);
+      g.add(blueRib);
+    }
+    // 중앙 3개의 거대한 발광 타원형 스카이라이트 링 + 매달린 플로팅 시안/화이트 헤일로 링 샹들리에!
+    [-10.5, 4.5, 19.5].forEach((sz, idx) => {
+      const skyRing = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.36, 16, 48), glossWhiteMat);
+      skyRing.rotation.x = Math.PI / 2;
+      skyRing.scale.set(1.22, 0.82, 1.0);
+      skyRing.position.set(0, ceilY - 0.05, sz);
+      const skyGlow = new THREE.Mesh(new THREE.TorusGeometry(6.48, 0.09, 10, 48), idx === 1 ? limeHaloMat : cyanHaloMat);
+      skyGlow.rotation.x = Math.PI / 2;
+      skyGlow.scale.set(1.22, 0.82, 1.0);
+      skyGlow.position.set(0, ceilY - 0.18, sz);
+      g.add(skyRing, skyGlow);
+
+      // 스카이라이트 아래로 길게 내려오는 신비로운 플로팅 빛의 고리 2단 (ss_1e361f6e!)
+      for (let hi = 0; hi < 2; hi++) {
+        const hr = 2.8 + hi * 1.45;
+        const hy = ceilY - 2.6 - hi * 1.35;
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(hr, 0.055, 10, 40), hi === 0 ? cyanHaloMat : glossWhiteMat);
+        halo.rotation.x = Math.PI / 2 + (hi === 0 ? 0.06 : -0.05);
+        halo.position.set((hi === 0 ? -0.9 : 0.9) * (idx === 1 ? -1 : 1), hy, sz + (hi === 0 ? -0.6 : 0.7));
+        g.add(halo);
+      }
+    });
+
+    // 6. ★ 좌·우 오가닉 곡면 파빌리온 벽체 + 대형 산호초 아쿠아리움 창 + 발광 코발트/에메랄드 오브 니치! ★
+    //    (중앙 z = 2.0..10.0 구간은 야외 블리스 초원으로 걸어 나가는 대형 아치형 출입구로 100% 개방!)
+    const reefTex = loadPbrTex(W + "dc_aquarium_real.webp", { repeat: [1, 1], color: true, aniso });
+    const reefMat = new THREE.MeshStandardMaterial({
+      map: reefTex, color: 0x34788c, emissive: 0x38d8ff, emissiveMap: reefTex, emissiveIntensity: 1.08,
+      roughness: 0.14, metalness: 0.0, transparent: true, opacity: 1.0,
+    });
+    this.wonderFadeMats.push({ m: reefMat, base: 1.0, baseEmissive: 1.08, kind: "frutiger" });
+
+    for (const sx of [-1, 1]) {
+      const wx = sx * (ROOM.xMax - 0.45);
+      // 6-A) 전방 대형 파노라마 산호초 아쿠아리움 벽면 (z = -18.5 .. -2.5) — 레퍼런스 3·8번!
+      const aqGroup = new THREE.Group();
+      const aqFrame = new THREE.Mesh(makeBeveledPadGeo(1.15, 15.2, 6.4, 1.4, 0.24, 12), glossWhiteMat);
+      aqFrame.position.set(0, 0, 0);
+      const aqTrim = new THREE.Mesh(makeBeveledPadGeo(1.26, 13.6, 4.8, 1.1, 0.12, 10), glossAquaWallMat);
+      aqTrim.position.set(0, 0.8, 0);
+      const aqWater = new THREE.Mesh(new THREE.BoxGeometry(1.32, 4.35, 12.9), reefMat);
+      aqWater.position.set(0, 3.0, 0);
+      const aqGlowBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 13.2), cyanHaloMat);
+      aqGlowBar.position.set(0, 0.78, 0);
+      aqGroup.add(aqFrame, aqTrim, aqWater, aqGlowBar);
+      aqGroup.position.set(wx, yF, -10.5);
+      g.add(aqGroup);
+
+      // 아쿠아리움 앞 곡선 단차(ss_1e361f6e)
+      const aqStep = new THREE.Mesh(makeBeveledPadGeo(1.6, 14.4, 0.24, 0.55, 0.06, 10), glossWhiteMat);
+      aqStep.position.set(sx * (ROOM.xMax - 1.55), yF, -10.5);
+      g.add(aqStep);
+
+      // 6-B) 후방 오가닉 곡면 화이트 벽체 + 발광 코발트/에메랄드 유리 오브 니치 6구 (d71b6984 레퍼런스!)
+      const nicheWall = new THREE.Mesh(makeBeveledPadGeo(1.05, 15.4, 8.2, 1.2, 0.22, 10), glossWhiteMat);
+      nicheWall.position.set(wx, yF, 18.8);
+      g.add(nicheWall);
+      const nicheCoords = [
+        [13.4, 2.2, 0], [16.6, 2.2, 1], [19.8, 2.2, 0], [23.0, 2.2, 1],
+        [15.0, 4.8, 1], [18.2, 4.8, 0], [21.4, 4.8, 1],
+      ];
+      nicheCoords.forEach(([nz, ny, isGreen]) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.12, 12, 28), isGreen ? glossLimeMat : glossAquaWallMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(sx * (ROOM.xMax - 0.98), yF + ny, nz);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), isGreen ? emeraldOrbMat : cobaltOrbMat);
+        orb.position.set(sx * (ROOM.xMax - 0.92), yF + ny, nz);
+        g.add(ring, orb);
+      });
+
+      // 6-C) 중앙 야외 출입 대형 오가닉 아치 포털 (z = 2.0 .. 10.0) -> 밖으로 바로 걸어 나감!
+      const portalArch = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.42, 14, 36, Math.PI), glossWhiteMat);
+      portalArch.rotation.y = Math.PI / 2;
+      portalArch.position.set(wx, yF + 3.6, 6.0);
+      const portalGlow = new THREE.Mesh(new THREE.TorusGeometry(3.88, 0.07, 10, 36, Math.PI), cyanHaloMat);
+      portalGlow.rotation.y = Math.PI / 2;
+      portalGlow.position.set(wx, yF + 3.6, 6.0);
+      g.add(portalArch, portalGlow);
+
+      // 좌·우 야외 연결 유리 보드워크 브리지 (x = ±19.6 -> ±45.5, z = 6.0)
+      const brLen = 26.5;
+      const brX = sx * (ROOM.xMax + brLen * 0.5 - 0.2);
+      const brDeck = new THREE.Mesh(makeBeveledPadGeo(brLen, 6.8, 0.28, 0.18, 0.03, 8), glossyFloorMat);
+      brDeck.position.set(brX, yF - 0.26, 6.0);
+      const brG1 = new THREE.Mesh(new THREE.BoxGeometry(brLen - 0.4, 0.05, 0.07), cyanHaloMat);
+      brG1.position.set(brX, yF + 0.02, 2.68);
+      const brG2 = brG1.clone(); brG2.position.z = 9.32;
+      g.add(brDeck, brG1, brG2);
+    }
+
+    // 후면 대형 파노라마 오픈 아치 + 야외 블리스 초원 연결 메인 유리 브리지 (z = 28.8 -> 45.5)
+    const rearArch = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.44, 14, 36, Math.PI), glossWhiteMat);
+    rearArch.position.set(0, yF + 3.8, ROOM.zMax - 0.2);
+    const rearGlow = new THREE.Mesh(new THREE.TorusGeometry(4.26, 0.075, 10, 36, Math.PI), cyanHaloMat);
+    rearGlow.position.set(0, yF + 3.8, ROOM.zMax - 0.2);
+    const rearBrLen = 17.5;
+    const rearBrZ = ROOM.zMax + rearBrLen * 0.5 - 0.3;
+    const rearBrDeck = new THREE.Mesh(makeBeveledPadGeo(8.6, rearBrLen, 0.28, 0.20, 0.03, 8), glossyFloorMat);
+    rearBrDeck.position.set(0, yF - 0.26, rearBrZ);
+    const rearBrG1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, rearBrLen - 0.4), cyanHaloMat);
+    rearBrG1.position.set(-4.22, yF + 0.02, rearBrZ);
+    const rearBrG2 = rearBrG1.clone(); rearBrG2.position.x = 4.22;
+    g.add(rearArch, rearGlow, rearBrDeck, rearBrG1, rearBrG2);
+
+    // 7. ★ 시그니처 프루티거 에어로 라운지 오브제: 투명 아크릴 블루 곡선 소파 + 발광 타원 테이블 + 매달린 투명 버블 체어! ★
+    //    (레퍼런스 1·6번: 투명 시안 아크릴 라운지 + 공중에 매달린 투명 구형 버블 체어 4기!)
+    for (const sx of [-1, 1]) {
+      // 좌·우 뒤쪽 코너(x = ±14.2, z = 22.8) 투명 시안 아크릴 반원 소파 + 화이트 발광 타원 테이블
+      const sofaArc = makeCurvedBackGeo(2.35, 0.82, Math.PI * 0.85, 0.56, 22);
+      const sofaMesh = new THREE.Mesh(sofaArc, acrylicBlueMat);
+      sofaMesh.position.set(sx * 13.6, yF + 0.04, 23.2);
+      sofaMesh.rotation.y = sx > 0 ? -Math.PI * 0.72 : Math.PI * 0.72;
+      const tbl = new THREE.Mesh(makeBeveledPadGeo(1.85, 1.15, 0.42, 0.52, 0.14, 14), glossWhiteMat);
+      tbl.position.set(sx * 12.6, yF + 0.02, 22.2);
+      const tblGlow = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.032, 8, 28), cyanHaloMat);
+      tblGlow.rotation.x = Math.PI / 2;
+      tblGlow.scale.set(1.25, 0.78, 1.0);
+      tblGlow.position.set(sx * 12.6, yF + 0.24, 22.2);
+      g.add(sofaMesh, tbl, tblGlow);
+
+      // 좌·우 파노라마 아치 옆 천장에 매달린 투명 크리스탈 버블 체어 (KakaoTalk_261208_111810_21_2!)
+      const bChairG = new THREE.Group();
+      const bShell = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.72), aeroGlassMat);
+      bShell.rotation.x = Math.PI * 0.52;
+      const bRim = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.038, 10, 32), satinChromeMat);
+      bRim.rotation.y = Math.PI / 2;
+      const bCush = new THREE.Mesh(makeBeveledPadGeo(0.95, 0.88, 0.18, 0.40, 0.06, 12), glossWhiteMat);
+      bCush.position.set(0, -0.46, 0);
+      const bCable = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 10.5, 6), satinChromeMat);
+      bCable.position.set(0, 6.1, 0);
+      bChairG.add(bShell, bRim, bCush, bCable);
+      bChairG.position.set(sx * 15.2, yF + 1.55, 6.0);
+      bChairG.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      g.add(bChairG);
+    }
+
+    // 8. 전면 플로팅 스크린 모뉴먼트 (순백 유광 아치 프레임 + 아쿠아 발광 엣지 + 크리스탈 유리 윙)
+    const frontDeck = new THREE.Mesh(makeBeveledPadGeo(wallW + 4.4, 9.2, 0.42, 0.6, 0.05, 10), glossyFloorMat);
+    frontDeck.position.set(0, yF - 0.40, ROOM.zMin - 2.0);
+    g.add(frontDeck);
+    for (const sx of [-1, 1]) {
+      const strut = new THREE.Mesh(makeBeveledPadGeo(0.48, 0.62, 16.0, 0.14, 0.04, 8), glossWhiteMat);
+      strut.position.set(sx * 16.35, yF, ROOM.zMin + 0.55);
+      const ledEdge = new THREE.Mesh(new THREE.BoxGeometry(0.065, 15.2, 0.065), cyanHaloMat);
+      ledEdge.position.set(sx * 16.10, yF + 7.8, ROOM.zMin + 0.86);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 14.8, 0.10), aeroGlassMat);
+      wing.position.set(sx * 17.85, yF + 7.6, ROOM.zMin + 0.55);
+      wing.rotation.y = sx * 0.20;
+      g.add(strut, ledEdge, wing);
+    }
+
+    // 9. 야외: 맑은 에메랄드-아쿠아 라군 수면 + 걸어 다닐 수 있는 블리스(Bliss) 초원 + 3D 실사 풀잎 6,000가닥 + 지오데식 바이오돔 3기 + 원경 에코-퓨처 스카이라인!
     const waterNorm = loadPbrTex(W + "fa_water_normal.webp", { repeat: [28, 28], color: false, aniso });
     this.frutigerWaterNorm = waterNorm;
     const lagoonMat = new THREE.MeshPhysicalMaterial({
-      color: 0x24c8ee,
-      emissive: 0x0e6b8e, emissiveIntensity: 0.22,
+      color: 0x20c4ee, emissive: 0x0c668a, emissiveIntensity: 0.24,
       normalMap: waterNorm, normalScale: new THREE.Vector2(0.26, 0.26),
-      roughness: 0.04, metalness: 0.08,
-      clearcoat: 1.0, clearcoatRoughness: 0.02,
-      envMapIntensity: 1.85,
+      roughness: 0.04, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.02, envMapIntensity: 1.85,
     });
-    this.wonderFadeMats.push({ m: lagoonMat, base: 1.0, baseEmissive: 0.22, kind: "frutiger" });
+    this.wonderFadeMats.push({ m: lagoonMat, base: 1.0, baseEmissive: 0.24, kind: "frutiger" });
     const lagoon = new THREE.Mesh(new THREE.CircleGeometry(165, 64), lagoonMat);
     lagoon.rotation.x = -Math.PI / 2;
     lagoon.position.set(0, yF - 0.42, 2.0);
     g.add(lagoon);
 
-    // 3. 직접 걸어 나갈 수 있는 야외 블리스(Bliss) 초원 구릉 (frutigerTerrainY 와 1:1 정밀 일치!)
     const grassTex = loadPbrTex(W + "fa_bliss_grass.webp", { repeat: [22, 10], color: true, aniso });
     const grassNrm = loadPbrTex(W + "fa_bliss_grass_nrm.webp", { repeat: [22, 10], color: false, aniso });
     const hillMat = new THREE.MeshStandardMaterial({
-      map: grassTex, normalMap: grassNrm, normalScale: new THREE.Vector2(0.95, 0.95),
-      color: 0xc2f27a, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.42,
+      map: grassTex, normalMap: grassNrm, normalScale: new THREE.Vector2(0.92, 0.92),
+      color: 0xbcf274, roughness: 0.82, metalness: 0.0, envMapIntensity: 0.44,
     });
-    const rSegs = 28, tSegs = 88;
-    const hillGeo = new THREE.RingGeometry(40, 154, tSegs, rSegs);
+    const hillGeo = new THREE.RingGeometry(40, 154, 80, 24);
     hillGeo.rotateX(-Math.PI / 2);
-    const hPos = hillGeo.attributes.position;
-    const hUv = hillGeo.attributes.uv;
+    const hPos = hillGeo.attributes.position, hUv = hillGeo.attributes.uv;
     for (let i = 0; i < hPos.count; i++) {
       const px = hPos.getX(i), pz = hPos.getZ(i) + 2.0;
       const dist = Math.hypot(px, pz - 2.0);
       const ang = Math.atan2(pz - 2.0, px);
       const radialT = Math.max(0, Math.min(1, (dist - 40.0) / 110.0));
-      const undul =
-        Math.sin(ang * 3.0 + 0.4) * 2.4 +
-        Math.cos(ang * 5.0 - 0.8) * 1.3 +
-        Math.sin(dist * 0.06 + ang * 2.0) * 1.6;
+      const undul = Math.sin(ang * 3.0 + 0.4) * 2.4 + Math.cos(ang * 5.0 - 0.8) * 1.3 + Math.sin(dist * 0.06 + ang * 2.0) * 1.6;
       const hillH = Math.pow(radialT, 1.25) * 11.5 + undul * Math.sin(radialT * Math.PI);
       hPos.setY(i, Math.max(-0.35, hillH));
       hUv.setXY(i, (ang / (Math.PI * 2) + 0.5) * 10.0, radialT * 5.0);
@@ -4906,395 +5164,147 @@ export class Theater {
     hillGeo.computeVertexNormals();
     const hillMesh = new THREE.Mesh(hillGeo, hillMat);
     hillMesh.position.set(0, yF - 0.12, 2.0);
-    hillMesh.receiveShadow = true;
     g.add(hillMesh);
 
-    // 4. ★ 실사 3D 풀잎(InstancedMesh 곡면 잔디 블레이드 + 뿌리→끝 햇살 투과 그라데이션 + GPU 바람 셰이더!) ★
-    const buildGrassBladeGeo = () => {
-      // 4단 테이퍼드 곡면 풀잎 지오메트리 (뿌리 어두운 녹음 -> 끝단 햇살 투과 연두빛 vertexColors!)
-      const segs = 4;
-      const pos = [];
-      const col = [];
-      const idx = [];
-      const baseW = 0.042;
-      const bladeH = 0.34;
-      for (let s = 0; s <= segs; s++) {
-        const t = s / segs;
-        const w = baseW * (1.0 - Math.pow(t, 1.35));
-        const y = t * bladeH;
-        const bendZ = Math.pow(t, 2.1) * 0.11;
-        // 뿌리(딥 그린 0.18, 0.42, 0.09) -> 중간(선명한 초록 0.38, 0.72, 0.16) -> 끝단(햇살 투과 연두 0.78, 0.96, 0.34)
-        const r = 0.16 + 0.62 * Math.pow(t, 1.25);
-        const gr = 0.38 + 0.58 * Math.pow(t, 0.92);
-        const b = 0.08 + 0.24 * Math.pow(t, 1.6);
-        if (s < segs) {
-          pos.push(-w, y, bendZ,  w, y, bendZ);
-          col.push(r, gr, b,  r, gr, b);
-        } else {
-          pos.push(0, y, bendZ);
-          col.push(r, gr, b);
-        }
-      }
-      for (let s = 0; s < segs - 1; s++) {
-        const a = s * 2, b = s * 2 + 1, c = (s + 1) * 2, d = (s + 1) * 2 + 1;
-        idx.push(a, b, c,  b, d, c);
-      }
-      const lastBase = (segs - 1) * 2;
-      const tip = segs * 2;
-      idx.push(lastBase, lastBase + 1, tip);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      return geo;
-    };
+    // 야외 블리스 초원 3D 바람 흔들림 풀잎 6,000가닥 (단 1 Draw Call!)
+    const segsB = 3, bPos = [], bCol = [], bIdx = [];
+    for (let s = 0; s <= segsB; s++) {
+      const t = s / segsB, w = 0.048 * (1 - Math.pow(t, 1.3)), y = t * 0.36, bz = t * t * 0.11;
+      const r = 0.18 + 0.60 * t, gr = 0.42 + 0.54 * t, bl = 0.09 + 0.22 * t;
+      if (s < segsB) { bPos.push(-w, y, bz, w, y, bz); bCol.push(r, gr, bl, r, gr, bl); }
+      else { bPos.push(0, y, bz); bCol.push(r, gr, bl); }
+    }
+    for (let s = 0; s < segsB - 1; s++) {
+      const a = s * 2; bIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    bIdx.push((segsB - 1) * 2, (segsB - 1) * 2 + 1, segsB * 2);
+    const bladeGeo = new THREE.BufferGeometry();
+    bladeGeo.setAttribute("position", new THREE.Float32BufferAttribute(bPos, 3));
+    bladeGeo.setAttribute("color", new THREE.Float32BufferAttribute(bCol, 3));
+    bladeGeo.setIndex(bIdx);
+    bladeGeo.computeVertexNormals();
 
     const grassUniforms = { uTime: { value: 0 } };
     this.frutigerGrassUniforms = grassUniforms;
     const grassBladeMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.58, metalness: 0.0,
-      side: THREE.DoubleSide, envMapIntensity: 0.55,
+      color: 0xffffff, vertexColors: true, roughness: 0.56, metalness: 0.0, side: THREE.DoubleSide,
     });
     grassBladeMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassUniforms.uTime;
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <common>",
-        "#include <common>\nuniform float uTime;"
-      ).replace(
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        float hMask = clamp(position.y / 0.34, 0.0, 1.0);
-        vec3 instW = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-        float sway = sin(uTime * 1.85 + instW.x * 0.42 + instW.z * 0.36) * 0.085 * hMask * hMask;
-        transformed.x += sway;
-        transformed.z += sway * 0.55;`
+        float hm = clamp(position.y / 0.36, 0.0, 1.0);
+        vec3 iw = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        float sw = sin(uTime * 1.7 + iw.x * 0.4 + iw.z * 0.35) * 0.08 * hm * hm;
+        transformed.x += sw; transformed.z += sw * 0.5;`
       );
     };
-
-    const bladeGeo = buildGrassBladeGeo();
+    const outBladeCnt = 6000;
+    const outGrassMesh = new THREE.InstancedMesh(bladeGeo, grassBladeMat, outBladeCnt);
     let gSeed = 20070130;
     const gRand = () => { gSeed = (gSeed * 1664525 + 1013904223) >>> 0; return gSeed / 4294967296; };
-    const gDum = new THREE.Object3D();
-    const gCol = new THREE.Color();
-
-    // 4-A) 실내 좌·우 햇살 잔디 화단 고밀도 3D 풀잎 6,400가닥 (단 1회 Draw Call!)
-    const inBladeCnt = 6400;
-    const inGrassMesh = new THREE.InstancedMesh(bladeGeo, grassBladeMat, inBladeCnt);
-    let gi = 0;
-    for (const sx of [-1, 1]) {
-      for (let k = 0; k < inBladeCnt / 2; k++) {
-        const bx = sx * (ROOM.xMax - 0.45 - gRand() * 1.88);
-        const bz = (ROOM.zMin + 1.8) + gRand() * ((ROOM.zMax - 1.4) - (ROOM.zMin + 1.8));
-        // 좌·우 유리 브리지 출구(z=2.4..9.6) 구간은 잔디를 비워 자연스럽게 걸어 나가도록 개방!
-        if (bz > 2.2 && bz < 9.8) {
-          gDum.position.set(0, -999, 0); gDum.scale.setScalar(0.001); gDum.updateMatrix();
-          inGrassMesh.setMatrixAt(gi, gDum.matrix);
-          gCol.setHex(0xffffff); inGrassMesh.setColorAt(gi++, gCol);
-          continue;
-        }
-        gDum.position.set(bx, yF + 0.09, bz);
-        gDum.rotation.set((gRand() - 0.5) * 0.25, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.22);
-        const scY = 0.72 + gRand() * 0.78;
-        const scX = 0.80 + gRand() * 0.55;
-        gDum.scale.set(scX, scY, scX);
-        gDum.updateMatrix();
-        inGrassMesh.setMatrixAt(gi, gDum.matrix);
-        gCol.setHSL(0.24 + (gRand() - 0.5) * 0.04, 0.62 + gRand() * 0.18, 0.48 + gRand() * 0.16);
-        inGrassMesh.setColorAt(gi++, gCol);
-      }
-    }
-    inGrassMesh.instanceMatrix.needsUpdate = true;
-    inGrassMesh.instanceColor.needsUpdate = true;
-    g.add(inGrassMesh);
-
-    // 4-B) 야외 블리스 초원 구릉 3D 실사 풀잎 12,000가닥 (단 1회 Draw Call! 걸어 나가면 발밑에 살아있는 잔디밭!)
-    const outBladeCnt = 12000;
-    const outGrassMesh = new THREE.InstancedMesh(bladeGeo, grassBladeMat, outBladeCnt);
+    const gDum = new THREE.Object3D(), gCol = new THREE.Color();
     for (let k = 0; k < outBladeCnt; k++) {
       const ang = gRand() * Math.PI * 2;
-      const dist = 41.0 + Math.pow(gRand(), 0.72) * 56.0;
-      const px = Math.cos(ang) * dist;
-      const pz = 2.0 + Math.sin(ang) * dist;
-      const py = frutigerTerrainY(px, pz);
-      gDum.position.set(px, py - 0.04, pz);
-      gDum.rotation.set((gRand() - 0.5) * 0.30, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.28);
-      const scY = 1.05 + gRand() * 1.15;
-      const scX = 1.10 + gRand() * 0.85;
-      gDum.scale.set(scX, scY, scX);
-      gDum.updateMatrix();
+      const dist = 41.0 + Math.pow(gRand(), 0.72) * 52.0;
+      const px = Math.cos(ang) * dist, pz = 2.0 + Math.sin(ang) * dist;
+      gDum.position.set(px, frutigerTerrainY(px, pz) - 0.04, pz);
+      gDum.rotation.set((gRand() - 0.5) * 0.28, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.26);
+      const sy = 1.0 + gRand() * 1.15, sx = 1.1 + gRand() * 0.85;
+      gDum.scale.set(sx, sy, sx); gDum.updateMatrix();
       outGrassMesh.setMatrixAt(k, gDum.matrix);
-      gCol.setHSL(0.245 + (gRand() - 0.5) * 0.045, 0.64 + gRand() * 0.18, 0.46 + gRand() * 0.18);
+      gCol.setHSL(0.245 + (gRand() - 0.5) * 0.04, 0.65 + gRand() * 0.16, 0.48 + gRand() * 0.16);
       outGrassMesh.setColorAt(k, gCol);
     }
     outGrassMesh.instanceMatrix.needsUpdate = true;
     outGrassMesh.instanceColor.needsUpdate = true;
     g.add(outGrassMesh);
 
-    // 5. 포토리얼리스틱 프루티거 에어로 건축 재질 (순백 고광택 코리안 · 미러 크롬 · 로우아이언 크리스탈 유리)
-    const glossWhiteMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf9fdff, roughness: 0.07, metalness: 0.03,
-      clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.65,
-    });
-    const satinChromeMat = new THREE.MeshStandardMaterial({
-      color: 0xecf6ff,
-      map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [1, 4], color: true, aniso }),
-      normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 4], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.16, 0.16),
-      roughness: 0.12, metalness: 0.94, envMapIntensity: 1.65,
-    });
-    const aquaGlowMat = new THREE.MeshStandardMaterial({
-      color: 0x38d4ff, emissive: 0x26c6ff, emissiveIntensity: 1.25,
-      roughness: 0.15, metalness: 0.10,
-    });
-    const aeroGlassRoofMat = new THREE.MeshPhysicalMaterial({
-      color: 0xbaf4ff, roughness: 0.03, metalness: 0.05,
-      clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0.25, iridescenceIOR: 1.33,
-      envMapIntensity: 1.85, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const aeroGlassRailMat = new THREE.MeshPhysicalMaterial({
-      color: 0x62e2ff, roughness: 0.03, metalness: 0.06,
-      clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0.48, iridescenceIOR: 1.33,
-      envMapIntensity: 1.95, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const indoorGrassMat = new THREE.MeshStandardMaterial({
-      map: grassTex, normalMap: grassNrm, normalScale: new THREE.Vector2(1.0, 1.0),
-      color: 0x9ee252, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.35,
-    });
-    const glossyFloorMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4fbff,
-      map: loadPbrTex(W + "fa_floor_albedo.webp", { repeat: [8, 12], color: true, aniso }),
-      roughnessMap: loadPbrTex(W + "fa_resin_rough.webp", { repeat: [8, 12], color: false, aniso }),
-      roughness: 0.10, metalness: 0.03, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55,
-    });
-    this.wonderFadeMats.push(
-      { m: aeroGlassRoofMat, base: 0.13, kind: "frutiger" },
-      { m: aeroGlassRailMat, base: 0.24, kind: "frutiger" },
-      { m: aquaGlowMat, base: 1.0, baseEmissive: 1.25, kind: "frutiger" },
-    );
-
-    // 6. 야외 블리스 초원 위 걸어서 안까지 들어갈 수 있는 투명 지오데식 유리 바이오돔 3기 (레퍼런스 2번!)
+    // 야외 지오데식 유리 바이오돔 3기 + 원경 에코-퓨처 글래스 타워 실루엣 6기 (레퍼런스 1·3번!)
     const bioWireMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf0fbff, roughness: 0.08, metalness: 0.65,
-      clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.90,
-      wireframe: true, transparent: true, opacity: 0.65,
-    });
-    const bioGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xc6f4ff, roughness: 0.02, metalness: 0.04,
-      clearcoat: 1.0, iridescence: 0.55, iridescenceIOR: 1.33,
-      envMapIntensity: 2.0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide,
+      color: 0xf0fbff, roughness: 0.08, metalness: 0.65, clearcoat: 1.0, wireframe: true, transparent: true, opacity: 0.62,
     });
     const bioTreeTex = loadPbrTex(W + "a16_spring_tree.webp", { repeat: [1, 1], color: true, aniso });
     bioTreeTex.wrapS = bioTreeTex.wrapT = THREE.ClampToEdgeWrapping;
     const bioTreeMat = new THREE.MeshStandardMaterial({
-      map: bioTreeTex, color: 0x9cf068, alphaTest: 0.28, transparent: true, opacity: 1.0,
-      roughness: 0.78, side: THREE.DoubleSide,
+      map: bioTreeTex, color: 0x9cf068, alphaTest: 0.28, transparent: true, opacity: 1.0, roughness: 0.78, side: THREE.DoubleSide,
     });
-    [
-      [-56, -24, 11.5],
-      [ 58, -18, 13.0],
-      [ 48,  38, 11.0],
-    ].forEach(([dx, dz, rad]) => {
-      const dy = frutigerTerrainY(dx, dz) - 0.15;
+    [[-56, -24, 11.5], [58, -18, 13.0], [48, 38, 11.0]].forEach(([dx, dz, rad]) => {
       const dg = new THREE.Group();
-      const domeGlass = new THREE.Mesh(new THREE.SphereGeometry(rad, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), bioGlassMat);
-      const domeFrame = new THREE.Mesh(new THREE.IcosahedronGeometry(rad * 1.006, 2), bioWireMat);
-      const ringBase = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.99, 0.34, 10, 36), glossWhiteMat);
-      ringBase.rotation.x = Math.PI / 2;
+      dg.add(
+        new THREE.Mesh(new THREE.SphereGeometry(rad, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), aeroGlassMat),
+        new THREE.Mesh(new THREE.IcosahedronGeometry(rad * 1.006, 2), bioWireMat)
+      );
       const tGeo = new THREE.PlaneGeometry(rad * 1.25, rad * 1.25);
       for (let k = 0; k < 2; k++) {
         const tp = new THREE.Mesh(tGeo, bioTreeMat);
-        tp.position.y = rad * 0.56;
-        tp.rotation.y = k * (Math.PI / 2) + 0.4;
+        tp.position.y = rad * 0.56; tp.rotation.y = k * (Math.PI / 2) + 0.4;
         dg.add(tp);
       }
-      dg.add(domeGlass, domeFrame, ringBase);
-      dg.position.set(dx, dy, dz);
+      dg.position.set(dx, frutigerTerrainY(dx, dz) - 0.15, dz);
       g.add(dg);
     });
 
-    // 7. 순백 유광 코리안 오가닉 아치 7기 + 크롬 리브 + 크리스탈 유리 천창
-    const archZs = [-19.5, -11.5, -3.5, 4.5, 12.5, 20.5, 28.0];
-    const spanHalfX = ROOM.xMax + 0.75;
-    const archPeakY = 26.8;
-
-    archZs.forEach((az, ai) => {
-      const baseY = yF - 0.35;
-      const ptsOuter = [];
-      const ptsInner = [];
-      const steps = 32;
-      for (let s = 0; s <= steps; s++) {
-        const ang = (s / steps) * Math.PI;
-        const ax = Math.cos(ang) * spanHalfX;
-        const ay = baseY + Math.sin(ang) * (archPeakY - baseY);
-        ptsOuter.push(new THREE.Vector3(ax, ay, az));
-        ptsInner.push(new THREE.Vector3(ax * 0.972, ay - 0.54 * Math.sin(ang) - 0.10, az));
-      }
-      const ribOuter = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsOuter), 40, 0.24, 12, false), glossWhiteMat);
-      const ribInner = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsInner), 40, 0.085, 8, false), satinChromeMat);
-      g.add(ribOuter, ribInner);
-
-      if (ai < archZs.length - 1) {
-        const nextZ = archZs[ai + 1];
-        const midArchZ = (az + nextZ) / 2;
-        const glassRibbonGeo = new THREE.CylinderGeometry(spanHalfX - 0.08, spanHalfX - 0.08, nextZ - az - 0.42, 32, 1, true, -Math.PI * 0.44, Math.PI * 0.88);
-        glassRibbonGeo.rotateZ(Math.PI / 2);
-        glassRibbonGeo.rotateY(Math.PI / 2);
-        const canopy = new THREE.Mesh(glassRibbonGeo, aeroGlassRoofMat);
-        canopy.scale.set(1.0, 0.72, 1.0);
-        canopy.position.set(0, yF + 13.4, midArchZ);
-        g.add(canopy);
-      }
+    // 원경 맑은 유리-화이트 에코 퓨처 스카이라인 타워 (레퍼런스 1·3번 창밖 도시 실루엣!)
+    const ecoTowerGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x72d4ff, roughness: 0.08, metalness: 0.35, clearcoat: 1.0, envMapIntensity: 1.8,
+    });
+    [[-96, -78, 7.5, 42], [-78, -94, 6.2, 54], [84, -88, 7.0, 48], [104, -68, 6.4, 38], [-92, 68, 7.2, 44], [94, 74, 6.8, 50]].forEach(([tx, tz, tr, thH]) => {
+      const ty = frutigerTerrainY(tx, tz) - 1.0;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.72, tr, thH, 20), ecoTowerGlassMat);
+      body.position.set(tx, ty + thH * 0.5, tz);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(tr * 0.72, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), glossWhiteMat);
+      cap.position.set(tx, ty + thH, tz);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(tr * 0.86, 0.32, 8, 24), glossWhiteMat);
+      band.rotation.x = Math.PI / 2; band.position.set(tx, ty + thH * 0.55, tz);
+      g.add(body, cap, band);
     });
 
-    const depthAll = archZs[archZs.length - 1] - archZs[0];
-    const midArchZAll = (archZs[0] + archZs[archZs.length - 1]) / 2;
-    [-0.68, -0.36, 0.0, 0.36, 0.68].forEach((frac) => {
-      const ang = (0.5 - frac * 0.5) * Math.PI;
-      const px = Math.cos(ang) * (spanHalfX - 0.06);
-      const py = yF + Math.sin(ang) * (archPeakY - yF - 0.2);
-      const purlin = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, depthAll, 8), satinChromeMat);
-      purlin.rotation.x = Math.PI / 2;
-      purlin.position.set(px, py, midArchZAll);
-      g.add(purlin);
-    });
-
-    // 8. ★ 밖으로 걸어 나갈 수 있는 3방향 오픈 유리 보드워크 브리지 (좌·우·후면) + 실내 햇살 잔디 화단! ★
-    //    (좌·우 z=2.4..9.6 출입구 완전 개방 + 후면 z=ROOM.zMax 중앙 폭 8.4m 브리지로 야외 초원 직결!)
-    for (const sx of [-1, 1]) {
-      const railX = sx * (ROOM.xMax - 0.14);
-      // 좌·우 잔디 화단 & 난간을 전방(-24.2..2.4)과 후방(9.6..28.4) 두 구간으로 나누어 중앙(z=2.4..9.6)을 야외 브리지로 개방!
-      for (const [zA, zB] of [[ROOM.zMin + 0.8, 2.4], [9.6, ROOM.zMax - 0.4]]) {
-        const segL = zB - zA;
-        const segCz = (zA + zB) * 0.5;
-        const grassBed = new THREE.Mesh(makeBeveledPadGeo(2.05, segL, 0.10, 0.32, 0.025, 10), indoorGrassMat);
-        grassBed.position.set(sx * (ROOM.xMax - 1.38), yF + 0.005, segCz);
-        const whiteCurb = new THREE.Mesh(makeBeveledPadGeo(0.24, segL, 0.15, 0.08, 0.02, 8), glossWhiteMat);
-        whiteCurb.position.set(sx * (ROOM.xMax - 2.46), yF + 0.005, segCz);
-        const aquaStrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, segL - 0.4), aquaGlowMat);
-        aquaStrip.position.set(sx * (ROOM.xMax - 2.58), yF + 0.04, segCz);
-        const outerCurb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, segL), glossWhiteMat);
-        outerCurb.position.set(railX, yF + 0.12, segCz);
-        const glassPane = new THREE.Mesh(new THREE.BoxGeometry(0.036, 1.04, segL - 0.2), aeroGlassRailMat);
-        glassPane.position.set(railX, yF + 0.78, segCz);
-        const handRail = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, segL, 10), satinChromeMat);
-        handRail.rotation.x = Math.PI / 2;
-        handRail.position.set(railX, yF + 1.34, segCz);
-        g.add(grassBed, whiteCurb, aquaStrip, outerCurb, glassPane, handRail);
-      }
-      // 좌·우 야외 연결 유리 보드워크 브리지 (x = ±19.6 -> ±45.5, z = 6.0, 폭 6.8m)
-      const brLen = 26.5;
-      const brX = sx * (ROOM.xMax + brLen * 0.5 - 0.2);
-      const brDeck = new THREE.Mesh(makeBeveledPadGeo(brLen, 6.8, 0.28, 0.18, 0.03, 8), glossyFloorMat);
-      brDeck.position.set(brX, yF - 0.26, 6.0);
-      const brGlow1 = new THREE.Mesh(new THREE.BoxGeometry(brLen - 0.4, 0.04, 0.06), aquaGlowMat);
-      brGlow1.position.set(brX, yF + 0.02, 2.68);
-      const brGlow2 = brGlow1.clone();
-      brGlow2.position.z = 9.32;
-      g.add(brDeck, brGlow1, brGlow2);
-    }
-
-    // 후면 야외 연결 메인 유리 보드워크 브리지 (z = 28.8 -> 45.5, x = 0, 폭 8.4m)
-    const rearBrLen = 17.5;
-    const rearBrZ = ROOM.zMax + rearBrLen * 0.5 - 0.3;
-    const rearBrDeck = new THREE.Mesh(makeBeveledPadGeo(8.4, rearBrLen, 0.28, 0.20, 0.03, 8), glossyFloorMat);
-    rearBrDeck.position.set(0, yF - 0.26, rearBrZ);
-    const rearBrG1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, rearBrLen - 0.4), aquaGlowMat);
-    rearBrG1.position.set(-4.12, yF + 0.02, rearBrZ);
-    const rearBrG2 = rearBrG1.clone();
-    rearBrG2.position.x = 4.12;
-    g.add(rearBrDeck, rearBrG1, rearBrG2);
-
-    // 9. 전면 워터 데크 + 순백 유광 코리안 플로팅 스크린 아치 & 아쿠아 글래스 윙
-    const frontDeck = new THREE.Mesh(makeBeveledPadGeo(wallW + 4.4, 9.2, 0.42, 0.6, 0.05, 10), glossyFloorMat);
-    frontDeck.position.set(0, yF - 0.40, ROOM.zMin - 2.0);
-    frontDeck.receiveShadow = true;
-    g.add(frontDeck);
-
-    for (const sx of [-1, 1]) {
-      const strut = new THREE.Mesh(makeBeveledPadGeo(0.46, 0.62, 16.0, 0.14, 0.04, 8), glossWhiteMat);
-      strut.position.set(sx * 16.35, yF, ROOM.zMin + 0.55);
-      const ledEdge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 15.2, 0.06), aquaGlowMat);
-      ledEdge.position.set(sx * 16.10, yF + 7.8, ROOM.zMin + 0.86);
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 14.8, 0.10), aeroGlassRailMat);
-      wing.position.set(sx * 17.85, yF + 7.6, ROOM.zMin + 0.55);
-      wing.rotation.y = sx * 0.20;
-      const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.09, 0.16), satinChromeMat);
-      wingTrim.position.set(sx * 17.85, yF + 15.05, ROOM.zMin + 0.55);
-      wingTrim.rotation.y = sx * 0.20;
-      g.add(strut, ledEdge, wing, wingTrim);
-    }
-
-    // 10. 오가닉 유광 화이트 산호초 아쿠아리움 수조 2기
-    const reefTex = loadPbrTex(W + "dc_aquarium_real.webp", { repeat: [1, 1], color: true, aniso });
-    const reefMat = new THREE.MeshStandardMaterial({
-      map: reefTex, color: 0x385864, emissive: 0xffffff, emissiveMap: reefTex, emissiveIntensity: 0.96,
-      roughness: 0.16, metalness: 0.0, transparent: true, opacity: 1.0,
-    });
-    this.wonderFadeMats.push({ m: reefMat, base: 1.0, baseEmissive: 0.96, kind: "frutiger" });
-
-    for (const sx of [-1, 1]) {
-      const tank = new THREE.Group();
-      const base = new THREE.Mesh(makeBeveledPadGeo(1.24, 5.8, 0.52, 0.28, 0.06, 10), glossWhiteMat);
-      base.position.set(0, 0.0, 0);
-      const waterBox = new THREE.Mesh(new THREE.BoxGeometry(0.94, 2.05, 5.42), reefMat);
-      waterBox.position.set(0, 1.54, 0);
-      const glassShell = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.12, 5.56), aeroGlassRoofMat);
-      glassShell.position.set(0, 1.54, 0);
-      const topCap = new THREE.Mesh(makeBeveledPadGeo(1.20, 5.76, 0.16, 0.24, 0.04, 10), glossWhiteMat);
-      topCap.position.set(0, 2.58, 0);
-      const glowLine = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.035, 5.52), aquaGlowMat);
-      glowLine.position.set(0, 0.52, 0);
-      tank.add(base, waterBox, glassShell, topCap, glowLine);
-      tank.position.set(sx * (ROOM.xMax - 1.30), yF, -14.8);
-      g.add(tank);
-    }
-
-    // 11. 크리스탈 이리데슨스 물방울 렌즈 스피어 22기 (실내 + 야외 라군/초원!)
+    // 10. 크리스탈 이리데슨스 물방울 렌즈 스피어 22기 (실내·야외 부유)
     const orbGeo = new THREE.SphereGeometry(1, 32, 24);
     const waterDropMat = new THREE.MeshPhysicalMaterial({
       color: 0xf0fcff, roughness: 0.01, metalness: 0.08,
       clearcoat: 1.0, clearcoatRoughness: 0.01,
-      iridescence: 0.92, iridescenceIOR: 1.33, iridescenceThicknessRange: [180, 480],
-      envMapIntensity: 2.8, transparent: true, opacity: 0.28, depthWrite: false,
+      iridescence: 0.95, iridescenceIOR: 1.33, iridescenceThicknessRange: [180, 480],
+      envMapIntensity: 2.8, transparent: true, opacity: 0.30, depthWrite: false,
     });
-    this.wonderFadeMats.push({ m: waterDropMat, base: 0.28, kind: "frutiger" });
+    this.wonderFadeMats.push({ m: waterDropMat, base: 0.30, kind: "frutiger" });
     this.frutigerBubbles = [];
     this.frutigerFish = [];
-
     [
-      [-17.4, yF + 2.2, -9.0, 0.72], [ 17.4, yF + 2.6, -8.2, 0.78],
-      [-18.0, yF + 5.2, -2.5, 0.56], [ 18.0, yF + 5.6, -1.0, 0.62],
-      [-17.2, yF + 3.4, 13.5, 0.68], [ 17.2, yF + 3.8, 14.8, 0.64],
-      [-16.8, yF + 2.8, 21.5, 0.60], [ 16.8, yF + 3.2, 22.8, 0.54],
-      [-11.5, yF + 11.4, -4.0, 0.85], [ 11.5, yF + 11.8, -2.0, 0.88],
-      [ -7.2, yF + 13.0,  8.5, 0.70], [  7.2, yF + 13.4, 10.5, 0.74],
-      [  0.0, yF + 14.2,  4.0, 0.92], [  0.0, yF + 12.6, 18.0, 0.76],
-      [-28.0, yF + 3.2,  6.0, 0.88], [ 28.0, yF + 3.6,  6.0, 0.92],
-      [-46.0, yF + 4.8,  2.0, 1.15], [ 46.0, yF + 5.2,  8.0, 1.20],
-      [  0.0, yF + 4.2, 42.0, 1.10], [-14.0, yF + 5.4, 48.0, 0.95],
-      [ 16.0, yF + 5.0, 46.0, 1.05], [  0.0, yF + 7.5, 58.0, 1.28],
+      [-15.2, yF + 2.4, -10.5, 0.76], [ 15.2, yF + 2.8, -9.5, 0.80],
+      [-14.8, yF + 6.4,  -1.5, 0.62], [ 14.8, yF + 6.8,  0.5, 0.66],
+      [-15.4, yF + 3.6,  14.5, 0.72], [ 15.4, yF + 4.0, 15.8, 0.68],
+      [-10.2, yF + 10.2, -5.0, 0.88], [ 10.2, yF + 10.6, -3.0, 0.92],
+      [ -5.8, yF + 11.4,  6.5, 0.74], [  5.8, yF + 11.8,  8.5, 0.78],
+      [  0.0, yF + 12.2,  3.5, 0.96], [  0.0, yF + 11.2, 18.5, 0.82],
+      [-28.0, yF + 3.4,   6.0, 0.90], [ 28.0, yF + 3.8,   6.0, 0.94],
+      [-46.0, yF + 5.0,   2.0, 1.15], [ 46.0, yF + 5.4,   8.0, 1.20],
+      [  0.0, yF + 4.4,  42.0, 1.12], [-14.0, yF + 5.6,  48.0, 0.98],
+      [ 16.0, yF + 5.2,  46.0, 1.06], [  0.0, yF + 7.5,  58.0, 1.28],
     ].forEach(([bx, by, bz, rad], i) => {
       const m = new THREE.Mesh(orbGeo, waterDropMat);
-      m.position.set(bx, by, bz);
-      m.scale.setScalar(rad);
+      m.position.set(bx, by, bz); m.scale.setScalar(rad);
       g.add(m);
       this.frutigerBubbles.push({ mesh: m, baseY: by, amp: 0.30, speed: 0.42 + (i % 5) * 0.09, phase: i * 0.95 });
     });
 
-    // 12. 32분할 미러 크롬 튤립 베이스 + 순백 유광 에그 쉘 & 청량 아쿠아 쿠션 24석
+    // 11. ★ 프루티거 에어로 전용: 32분할 미러 크롬 튤립 베이스 + 순백 유광 에그 쉘 & 아쿠아·라임 쿠션 24석 ★
     const faWhiteMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, roughness: 0.06, metalness: 0.03, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.65,
+      color: 0xffffff, roughness: 0.06, metalness: 0.03, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.70,
     });
-    const faAquaMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38d2f4,
+    const faCushMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
       map: loadPbrTex(C + "seat_fullgrain_albedo.webp", { repeat: [1.2, 1.2], color: true, aniso }),
       normalMap: loadPbrTex(C + "seat_fullgrain_normal.webp", { repeat: [1.2, 1.2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      normalScale: new THREE.Vector2(0.42, 0.42),
       roughness: 0.24, metalness: 0.04, clearcoat: 0.65, clearcoatRoughness: 0.14, envMapIntensity: 1.25,
     });
     const faCnt = 24;
     const faDum = new THREE.Object3D();
+    const faCol = new THREE.Color();
+    const faPal = [0x30d4f8, 0x72e444, 0x26bdf6, 0x5ce09a];
     const faPedGeo  = makeTulipBaseGeo(0.35, 0.075, 0.24, 0.36, 32);
     const faBowlGeo = makeSculptedBowlGeo(0.22, 0.48, 0.22, 32);
     const faBackGeo = makeCurvedBackGeo(0.45, 0.66, Math.PI * 1.12, 0.055, 28);
@@ -5304,19 +5314,32 @@ export class Theater {
     const faBase = new THREE.InstancedMesh(faPedGeo,  satinChromeMat, faCnt);
     const faBowl = new THREE.InstancedMesh(faBowlGeo, faWhiteMat, faCnt);
     const faBack = new THREE.InstancedMesh(faBackGeo, faWhiteMat, faCnt);
-    const faCush = new THREE.InstancedMesh(faCushGeo, faAquaMat, faCnt);
+    const faCush = new THREE.InstancedMesh(faCushGeo, faCushMat, faCnt);
     const faShd  = new THREE.InstancedMesh(faShdGeo,  getChairContactShadowMat(), faCnt);
     for (let i = 0; i < faCnt; i++) {
       const sp = buildSeatPoseForTheme(i, "frutiger");
+      faCol.setHex(faPal[i % faPal.length]);
       faDum.rotation.set(0, 0, 0); faDum.scale.set(1, 1, 1);
       faDum.position.set(sp.x, sp.y + 0.008, sp.z); faDum.updateMatrix(); faShd.setMatrixAt(i, faDum.matrix);
       faDum.position.set(sp.x, sp.y, sp.z); faDum.updateMatrix(); faBase.setMatrixAt(i, faDum.matrix);
       faDum.position.set(sp.x, sp.y + 0.34, sp.z); faDum.updateMatrix(); faBowl.setMatrixAt(i, faDum.matrix);
-      faDum.position.set(sp.x, sp.y + 0.45, sp.z - 0.02); faDum.updateMatrix(); faCush.setMatrixAt(i, faDum.matrix);
+      faDum.position.set(sp.x, sp.y + 0.45, sp.z - 0.02); faDum.updateMatrix();
+      faCush.setMatrixAt(i, faDum.matrix); faCush.setColorAt(i, faCol);
       faDum.position.set(sp.x, sp.y + 0.50, sp.z); faDum.rotation.set(-0.10, 0, 0); faDum.updateMatrix(); faBack.setMatrixAt(i, faDum.matrix);
     }
-    [faBase, faBowl, faBack, faCush, faShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    [faBase, faBowl, faBack, faCush, faShd].forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
     g.add(faBase, faBowl, faBack, faCush, faShd);
+
+    // 12. 은은한 아쿠아 수중 산란광 2기 (셰이더 프리징 없이 신비로운 푸른빛 깊이감 연출!)
+    const faAqL = new THREE.PointLight(0x38d8ff, 34, 48, 1.5);
+    faAqL.position.set(-14.5, yF + 4.8, -10.5);
+    const faAqR = new THREE.PointLight(0x38d8ff, 34, 48, 1.5);
+    faAqR.position.set( 14.5, yF + 4.8, -10.5);
+    g.add(faAqL, faAqR);
+    this.wonderLights.push(
+      { l: faAqL, base: 34, kind: "frutiger" },
+      { l: faAqR, base: 34, kind: "frutiger" },
+    );
 
     g.visible = !!(this.pal && this.pal.frutiger);
     batchStaticGroup(g);
@@ -16450,6 +16473,10 @@ export class Theater {
         }
         if (this.frutigerGrassUniforms) {
           this.frutigerGrassUniforms.uTime.value = wt;
+        }
+        if (this.frutigerCausticTex) {
+          this.frutigerCausticTex.offset.x = (wt * 0.024) % 1;
+          this.frutigerCausticTex.offset.y = (wt * 0.018) % 1;
         }
         for (let i = 0; i < this.frutigerBubbles.length; i++) {
           const b = this.frutigerBubbles[i];

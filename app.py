@@ -737,7 +737,7 @@ def _get_curated_snapshot_bytes():
         ]
     raw = _cj.dumps({"ok": True, "v": ver_snap, "n": len(snap), "m": snap}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     etag = '"' + _hashlib.md5(raw).hexdigest()[:14] + '"'
-    gz = _gzip.compress(raw, compresslevel=6)
+    gz = _gzip.compress(raw, compresslevel=3)
     with _CUR_SNAP_LOCK:
         _CUR_SNAP_MEM.update({"ver": ver_snap, "etag": etag, "raw": raw, "gz": gz})
     return etag, raw, gz
@@ -1862,7 +1862,7 @@ def _get_hot_static_entry(url_path):
         mime = "text/css; charset=utf-8"
     else:
         mime = "text/html; charset=utf-8"
-    gz = _gzip.compress(raw, compresslevel=6)
+    gz = _gzip.compress(raw, compresslevel=3)
     entry = (mt, etag, mime, raw, gz)
     with _HOT_STATIC_LOCK:
         _HOT_STATIC_MEM[url_path] = entry
@@ -1907,12 +1907,12 @@ def _serve_hot_static_from_ram():
 
 def _prewarm_hot_static_gzip():
     """1단계: 메인 홈 핵심 에셋 즉시 RAM 상주 + Gzip 예열."""
-    for p in ("/app.css", "/app.js", "/watchroom/room.html", "/tabs/together.html"):
+    for p in ("/app.css", "/app.js"):
         try:
             _get_hot_static_entry(p)
         except Exception:
             pass
-        _time.sleep(0.08)
+        _time.sleep(0.05)
 
 
 def _ensure_perf_indexes_once():
@@ -1949,7 +1949,7 @@ def _boot_prewarm_home_worker():
         _prewarm_hot_static_gzip()
     except Exception:
         pass
-    _time.sleep(4.5)
+    _time.sleep(18.0)
     try:
         _ensure_perf_indexes_once()
     except Exception:
@@ -1969,7 +1969,7 @@ def _boot_prewarm_home_worker():
                 _get_hot_static_entry(hp)
             except Exception:
                 pass
-            _time.sleep(0.25)
+            _time.sleep(0.80)
     except Exception:
         pass
     first_pass = True
@@ -2021,7 +2021,7 @@ def _boot_prewarm_home_worker():
                                 ft.result(timeout=4.5)
                             except Exception:
                                 pass
-                        _time.sleep(0.25)
+                        _time.sleep(0.80)
             except Exception:
                 pass
         try:
@@ -2142,7 +2142,7 @@ def _get_index_bundle():
     with open(p, "rb") as fh:
         raw = fh.read()
     etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
-    gz = _gzip.compress(raw, compresslevel=6)
+    gz = _gzip.compress(raw, compresslevel=3)
     with _INDEX_LOCK:
         _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz})
     return etag, raw, gz
@@ -2170,7 +2170,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=298>; rel=preload; as=style, </app.js?v=298>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=299>; rel=preload; as=style, </app.js?v=299>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2725,7 +2725,7 @@ def _get_col_posters_http_bundle():
     data = {r[0]: [r[1], r[2], r[3]] for r in rows}
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     etag = '"' + hashlib.md5(raw).hexdigest()[:16] + '"'
-    gz = _gzip.compress(raw, compresslevel=6)
+    gz = _gzip.compress(raw, compresslevel=3)
     with _COL_HTTP_LOCK:
         _COL_HTTP_CACHE.update({"ts": _time.monotonic(), "etag": etag, "raw": raw, "gz": gz})
     return etag, raw, gz
