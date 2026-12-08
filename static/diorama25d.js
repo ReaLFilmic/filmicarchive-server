@@ -1,6 +1,6 @@
-// diorama25d.js — 브라우저 온디바이스 AI 깊이 추정 기반 2.5D 스틸컷 디오라마 뷰어 (v307)
+// diorama25d.js — 브라우저 온디바이스 AI 깊이 추정 기반 2.5D 스틸컷 디오라마 뷰어 (v311)
 //   · Transformers.js (Depth Anything V2 Small, q8) — 서버 CPU 부하 0%, 브라우저 캐시 재사용
-//   · Three.js 192x108 변위 메시 + 마우스/터치 패럴랙스 + 히치콕 달리 줌(Dolly Zoom) + 깊이 맵 시각화
+//   · Fragment-Shader Multi-Step Parallax Occlusion (iOS 공간 사진 방식): 메시 찢어짐·코 늘어남 현상 방지!
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
 
 const TF_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0";
@@ -8,7 +8,7 @@ const MODEL_ID = "onnx-community/depth-anything-v2-small";
 
 let _pipePromise = null;
 let _pipeDevice = "wasm";
-const _depthCache = new Map(); // proxyUrl -> { canvas, w, h, mode }
+const _depthCache = new Map();
 
 export function toCorsSafeStillUrl(rawUrl) {
   const s = String(rawUrl || "").trim();
@@ -42,21 +42,15 @@ async function getDepthPipeline(onProgress) {
     if (hasWebGPU) {
       try {
         const pipe = await tf.pipeline("depth-estimation", MODEL_ID, {
-          device: "webgpu",
-          dtype: "q8",
-          progress_callback,
+          device: "webgpu", dtype: "q8", progress_callback,
         });
         _pipeDevice = "webgpu";
         return pipe;
-      } catch (_) {
-        // WebGPU 미지원/실패 시 WASM 자동 폴백
-      }
+      } catch (_) {}
     }
     try {
       const pipe = await tf.pipeline("depth-estimation", MODEL_ID, {
-        device: "wasm",
-        dtype: "q8",
-        progress_callback,
+        device: "wasm", dtype: "q8", progress_callback,
       });
       _pipeDevice = "wasm";
       return pipe;
@@ -82,8 +76,8 @@ function loadImageCors(url) {
   });
 }
 
-// 부드러운 가우시안 블러로 깊이 맵의 계단 노이즈/찢어짐 방지
-function smoothDepthCanvas(srcCanvas, blurPx = 2.2) {
+// 부드러운 가우시안 블러로 깊이 경계면의 급격한 단차(코/윤곽선 찢어짐) 완화
+function smoothDepthCanvas(srcCanvas, blurPx = 4.2) {
   const out = document.createElement("canvas");
   out.width = srcCanvas.width;
   out.height = srcCanvas.height;
@@ -94,7 +88,6 @@ function smoothDepthCanvas(srcCanvas, blurPx = 2.2) {
   return out;
 }
 
-// AI 모델 다운로드 실패·오프라인 시 경량 폴백 깊이 맵 생성 (원근 + 초점 선명도 + 명도)
 function buildHeuristicDepth(img) {
   const w = 256, h = Math.max(96, Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * 256));
   const cv = document.createElement("canvas");
@@ -113,22 +106,18 @@ function buildHeuristicDepth(img) {
     for (let x = 0; x < w; x++) {
       const idx = y * w + x;
       const nx = (x / Math.max(1, w - 1)) * 2 - 1;
-      const gx = x > 0 && x < w - 1 ? Math.abs(lum[idx + 1] - lum[idx - 1]) : 0;
-      const gy = y > 0 && y < h - 1 ? Math.abs(lum[idx + w] - lum[idx - w]) : 0;
-      const sharp = Math.min(1, (gx + gy) * 2.4);
-      const centerW = Math.max(0, 1 - (nx * nx * 0.55 + (ny - 0.55) * (ny - 0.55) * 0.8));
-      const d = Math.max(0, Math.min(1, ny * 0.48 + centerW * 0.28 + sharp * 0.16 + lum[idx] * 0.08));
+      const centerW = Math.max(0, 1 - (nx * nx * 0.5 + (ny - 0.52) * (ny - 0.52) * 0.75));
+      const d = Math.max(0, Math.min(1, ny * 0.45 + centerW * 0.38 + lum[idx] * 0.17));
       const v = Math.round(d * 255);
       dst[idx * 4] = v; dst[idx * 4 + 1] = v; dst[idx * 4 + 2] = v; dst[idx * 4 + 3] = 255;
     }
   }
   ctx.putImageData(out, 0, 0);
-  return smoothDepthCanvas(cv, 4.0);
+  return smoothDepthCanvas(cv, 6.0);
 }
 
 async function estimateDepthCanvas(proxyUrl, img, onStatus) {
   if (_depthCache.has(proxyUrl)) return _depthCache.get(proxyUrl);
-
   try {
     if (onStatus) onStatus("AI 깊이 모델 준비 중… (최초 1회 브라우저 캐시)");
     const pipe = await getDepthPipeline((p) => {
@@ -138,7 +127,6 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
     });
     if (onStatus) onStatus(`브라우저 AI(${_pipeDevice.toUpperCase()}) 깊이 맵 추론 중…`);
 
-    // 추론 속도를 위해 최대 변 518px 캔버스로 입력 생성
     const maxDim = 518;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const iw = Math.max(64, Math.round(img.naturalWidth * scale));
@@ -164,17 +152,14 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
       const ch = rawDepth.channels || 1;
       for (let i = 0; i < rawDepth.width * rawDepth.height; i++) {
         const v = arr[i * ch];
-        idata.data[i * 4] = v;
-        idata.data[i * 4 + 1] = v;
-        idata.data[i * 4 + 2] = v;
-        idata.data[i * 4 + 3] = 255;
+        idata.data[i * 4] = v; idata.data[i * 4 + 1] = v; idata.data[i * 4 + 2] = v; idata.data[i * 4 + 3] = 255;
       }
       dctx.putImageData(idata, 0, 0);
     } else {
       throw new Error("지원하지 않는 깊이 텐서 형식");
     }
 
-    const smoothed = smoothDepthCanvas(depthCv, 2.0);
+    const smoothed = smoothDepthCanvas(depthCv, 4.2);
     const entry = { canvas: smoothed, w: smoothed.width, h: smoothed.height, mode: "ai", device: _pipeDevice };
     if (_depthCache.size >= 24) {
       const firstKey = _depthCache.keys().next().value;
@@ -207,7 +192,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
   const depthInfo = await estimateDepthCanvas(proxyUrl, img, onStatus);
   if (disposed) return { dispose() {} };
 
-  const aspect = Math.max(0.5, Math.min(3.2, (img.naturalWidth || 16) / Math.max(1, img.naturalHeight || 9)));
+  const imgAspect = Math.max(0.5, Math.min(3.2, (img.naturalWidth || 16) / Math.max(1, img.naturalHeight || 9)));
 
   const rect = container.getBoundingClientRect();
   const cw = Math.max(320, Math.round(rect.width || window.innerWidth * 0.8));
@@ -222,106 +207,113 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const baseFov = 42;
-  const camera = new THREE.PerspectiveCamera(baseFov, cw / ch, 0.05, 50);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
 
   const colorTex = new THREE.Texture(img);
   colorTex.colorSpace = THREE.SRGBColorSpace;
   colorTex.minFilter = THREE.LinearFilter;
   colorTex.magFilter = THREE.LinearFilter;
+  colorTex.wrapS = colorTex.wrapT = THREE.ClampToEdgeWrapping;
   colorTex.needsUpdate = true;
 
   const depthTex = new THREE.CanvasTexture(depthInfo.canvas);
   depthTex.minFilter = THREE.LinearFilter;
   depthTex.magFilter = THREE.LinearFilter;
+  depthTex.wrapS = depthTex.wrapT = THREE.ClampToEdgeWrapping;
   depthTex.needsUpdate = true;
 
-  const planeH = 2.0;
-  const planeW = planeH * aspect;
-  const geo = new THREE.PlaneGeometry(planeW, planeH, 192, 108);
-
+  // Fragment-Shader 기반 Spatial Photo Parallax Occlusion:
+  // 정점을 잡아늘리지 않아 인물 얼굴·코·팔·윤곽선이 깨지거나 고무처럼 늘어나는 현상을 원천 방지!
   const uniforms = {
     uColorMap: { value: colorTex },
     uDepthMap: { value: depthTex },
-    uDepthScale: { value: 0.48 },
+    uOffset: { value: new THREE.Vector2(0, 0) },
+    uStrength: { value: 0.028 },
+    uDolly: { value: 0.0 },
     uShowDepth: { value: 0.0 },
+    uScale: { value: new THREE.Vector2(1, 1) },
   };
 
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: `
-      uniform sampler2D uDepthMap;
-      uniform float uDepthScale;
       varying vec2 vUv;
-      varying float vDepth;
       void main() {
         vUv = uv;
-        float d = texture2D(uDepthMap, uv).r;
-        // 테두리 2.5% 구간을 부드럽게 고정해 3D 프레임 외곽 찢어짐 방지
-        vec2 edge = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
-        float edgeMask = edge.x * edge.y;
-        float disp = (d - 0.5) * uDepthScale * (0.25 + 0.75 * edgeMask);
-        vDepth = d;
-        vec3 pos = position + vec3(0.0, 0.0, disp);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = vec4(position.xy, 0.0, 1.0);
       }
     `,
     fragmentShader: `
       uniform sampler2D uColorMap;
+      uniform sampler2D uDepthMap;
+      uniform vec2 uOffset;
+      uniform float uStrength;
+      uniform float uDolly;
       uniform float uShowDepth;
+      uniform vec2 uScale;
       varying vec2 vUv;
-      varying float vDepth;
+
       vec3 depthPalette(float t) {
         vec3 a = vec3(0.07, 0.09, 0.24);
         vec3 b = vec3(0.14, 0.62, 0.88);
         vec3 c = vec3(0.98, 0.88, 0.36);
         return t < 0.5 ? mix(a, b, t * 2.0) : mix(b, c, (t - 0.5) * 2.0);
       }
+
       void main() {
-        vec4 col = texture2D(uColorMap, vUv);
-        vec3 dCol = depthPalette(vDepth);
+        // Aspect-fit UV (레터박스 여백은 투명 처리)
+        vec2 centered = (vUv - 0.5) * uScale + 0.5;
+        if (centered.x < 0.0 || centered.x > 1.0 || centered.y < 0.0 || centered.y > 1.0) {
+          discard;
+        }
+        // 미세 오버스캔(3.5%)으로 가장자리 빈 틈 방지
+        vec2 baseUv = (centered - 0.5) * 0.965 + 0.5;
+
+        // 10단계 반복 시차 보정 (Iterative Parallax Refinement)
+        vec2 uv = baseUv;
+        float d = texture2D(uDepthMap, uv).r;
+        for (int i = 0; i < 8; i++) {
+          float depthFromFocus = d - 0.52;
+          // 패럴랙스 이동 + 달리 줌(깊이별 원근 팽창/수축)
+          vec2 dollyShift = (baseUv - 0.5) * (uDolly * 0.14 * depthFromFocus);
+          vec2 targetUv = baseUv + uOffset * (uStrength * depthFromFocus) + dollyShift;
+          uv = mix(uv, clamp(targetUv, 0.002, 0.998), 0.55);
+          d = texture2D(uDepthMap, uv).r;
+        }
+
+        vec4 col = texture2D(uColorMap, uv);
+        vec3 dCol = depthPalette(d);
         gl_FragColor = vec4(mix(col.rgb, dCol, uShowDepth), 1.0);
       }
     `,
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  scene.add(mesh);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  scene.add(quad);
 
-  // 상태: 패럴랙스 + 히치콕 달리 줌(Dolly Zoom) + 자동 부유
+  function updateAspectScale() {
+    const r = container.getBoundingClientRect();
+    const w = Math.max(320, Math.round(r.width || cw));
+    const h = Math.max(220, Math.round(r.height || ch));
+    renderer.setSize(w, h, false);
+    const viewAsp = w / h;
+    if (viewAsp > imgAspect) {
+      uniforms.uScale.value.set(viewAsp / imgAspect, 1.0);
+    } else {
+      uniforms.uScale.value.set(1.0, imgAspect / viewAsp);
+    }
+  }
+  updateAspectScale();
+
   let targetX = 0, targetY = 0, curX = 0, curY = 0;
-  let dollyVal = 0.0; // -1.0 (광각 근접) ~ +1.0 (망원 원경)
+  let dollyVal = 0.0;
   let autoDrift = true;
   let pointerActive = false;
   let dragging = false, dragX = 0, dragY = 0;
   let rafId = 0;
   const tStart = performance.now();
 
-  function fitCamera(dolly) {
-    const fovDeg = Math.max(24, Math.min(72, baseFov - dolly * 18));
-    const r = container.getBoundingClientRect();
-    const w = Math.max(320, Math.round(r.width || cw));
-    const h = Math.max(220, Math.round(r.height || ch));
-    const camAsp = w / h;
-    camera.fov = fovDeg;
-    camera.aspect = camAsp;
-    camera.updateProjectionMatrix();
-    const halfFovRad = (fovDeg * Math.PI) / 360;
-    const distH = (planeH * 0.52) / Math.tan(halfFovRad);
-    const distW = (planeW * 0.52) / (Math.tan(halfFovRad) * camAsp);
-    return Math.max(distH, distW);
-  }
-
-  let baseDist = fitCamera(0);
-
-  const onResize = () => {
-    if (disposed) return;
-    const r = container.getBoundingClientRect();
-    const w = Math.max(320, Math.round(r.width || cw));
-    const h = Math.max(220, Math.round(r.height || ch));
-    renderer.setSize(w, h, false);
-    baseDist = fitCamera(dollyVal);
-  };
+  const onResize = () => { if (!disposed) updateAspectScale(); };
   window.addEventListener("resize", onResize, { passive: true });
 
   const dom = renderer.domElement;
@@ -329,8 +321,8 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     const r = dom.getBoundingClientRect();
     if (!r.width || !r.height) return;
     if (dragging) {
-      targetX = Math.max(-1, Math.min(1, targetX + ((e.clientX - dragX) / r.width) * 2.2));
-      targetY = Math.max(-1, Math.min(1, targetY - ((e.clientY - dragY) / r.height) * 2.2));
+      targetX = Math.max(-1, Math.min(1, targetX + ((e.clientX - dragX) / r.width) * 2.4));
+      targetY = Math.max(-1, Math.min(1, targetY - ((e.clientY - dragY) / r.height) * 2.4));
       dragX = e.clientX; dragY = e.clientY;
       pointerActive = true;
       return;
@@ -341,15 +333,13 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
       pointerActive = true;
     }
   };
-  const onPointerDown = (e) => {
-    dragging = true; dragX = e.clientX; dragY = e.clientY; pointerActive = true;
-  };
+  const onPointerDown = (e) => { dragging = true; dragX = e.clientX; dragY = e.clientY; pointerActive = true; };
   const onPointerUp = () => { dragging = false; };
   const onPointerLeave = () => { dragging = false; pointerActive = false; };
   const onWheel = (e) => {
     e.preventDefault();
-    dollyVal = Math.max(-1, Math.min(1, dollyVal - Math.sign(e.deltaY) * 0.12));
-    baseDist = fitCamera(dollyVal);
+    dollyVal = Math.max(-1, Math.min(1, dollyVal - Math.sign(e.deltaY) * 0.14));
+    uniforms.uDolly.value = dollyVal;
     if (opts.onDollyChange) opts.onDollyChange(dollyVal);
   };
 
@@ -365,26 +355,21 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     const sec = (performance.now() - tStart) * 0.001;
     let tx = targetX, ty = targetY;
     if (autoDrift && !pointerActive) {
-      tx = Math.sin(sec * 0.65) * 0.52;
-      ty = Math.cos(sec * 0.48) * 0.28;
+      tx = Math.sin(sec * 0.72) * 0.62;
+      ty = Math.cos(sec * 0.52) * 0.36;
     }
     curX += (tx - curX) * 0.085;
     curY += (ty - curY) * 0.085;
-
-    const maxPanX = planeW * 0.14;
-    const maxPanY = planeH * 0.12;
-    camera.position.set(curX * maxPanX, curY * maxPanY, baseDist);
-    camera.lookAt(0, 0, 0.06);
+    uniforms.uOffset.value.set(curX, curY);
     renderer.render(scene, camera);
   }
   tick();
-
   onReady(depthInfo);
 
   return {
     info: depthInfo,
-    setDepthScale(v) { uniforms.uDepthScale.value = Math.max(0.05, Math.min(1.25, Number(v) || 0.48)); },
-    setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); baseDist = fitCamera(dollyVal); },
+    setDepthScale(v) { uniforms.uStrength.value = Math.max(0.005, Math.min(0.075, (Number(v) || 0.48) * 0.058)); },
+    setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); uniforms.uDolly.value = dollyVal; },
     setShowDepth(on) { uniforms.uShowDepth.value = on ? 1.0 : 0.0; },
     setAutoDrift(on) { autoDrift = !!on; },
     dispose() {
@@ -396,7 +381,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
       dom.removeEventListener("pointerdown", onPointerDown);
       dom.removeEventListener("pointerleave", onPointerLeave);
       dom.removeEventListener("wheel", onWheel);
-      geo.dispose();
+      quad.geometry.dispose();
       mat.dispose();
       colorTex.dispose();
       depthTex.dispose();

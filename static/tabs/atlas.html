@@ -210,6 +210,29 @@ const SPOTS = [
   { id: "tp1", city: "타이베이", country: "TW", lat: 25.1755, lon: 121.4375, tmdb: 28162, film: "말할 수 없는 비밀", year: 2007, place: "단수이 담강중학교", slot: "오전 10:30", note: "상륜과 샤오위가 자전거를 타고 달리던 붉은 벽돌 회랑과 피아노 연습실." },
   { id: "tp2", city: "타이베이", country: "TW", lat: 25.0339, lon: 121.5644, tmdb: 25538, film: "하나 그리고 둘 (Yi Yi)", year: 2000, place: "타이베이 시내 고가도로 & 다안 공원", slot: "오후 16:00", note: "양양이 사람들의 뒷모습을 사진 찍으며 걷던 에드워드 양의 서정적 타이베이." },
   { id: "tp3", city: "타이베이", country: "TW", lat: 25.1099, lon: 121.8452, tmdb: 129, film: "비정성시", year: 1989, place: "지우펀 홍등 계단 거리", slot: "저녁 19:00", note: "안개 낀 바다를 내려다보며 붉은 홍등이 켜지는 대만 뉴웨이브의 상징적 언덕." },
+  // 런던
+  { id: "ld1", city: "런던", country: "GB", lat: 51.5152, lon: -0.2054, tmdb: 509, film: "노팅 힐", year: 1999, place: "포토벨로 로드 여행 서점", slot: "오전 10:00", note: "윌리엄과 애나가 처음 마주친 파란 문과 노팅 힐 거리." },
+  { id: "ld2", city: "런던", country: "GB", lat: 51.5320, lon: -0.1233, tmdb: 671, film: "해리 포터와 마법사의 돌", year: 2001, place: "킹스크로스 역 9와 3/4 승강장", slot: "오후 14:00", note: "호그와트 급행열차로 향하던 벽돌 아치 승강장." },
+  { id: "ld3", city: "런던", country: "GB", lat: 51.5081, lon: -0.0759, tmdb: 37724, film: "007 스카이폴", year: 2012, place: "내셔널 갤러리 · 템스강 야경", slot: "저녁 19:00", note: "제임스 본드와 Q가 터너의 전함 테메레르 앞에서 처음 대면한 공간." },
+  // LA
+  { id: "la1", city: "LA", country: "US", lat: 34.1184, lon: -118.3004, tmdb: 313369, film: "라라랜드", year: 2016, place: "그리피스 천문대 (Griffith Observatory)", slot: "오후 17:30", note: "세바스찬과 미아가 별빛 아래 춤추던 보랏빛 LA 황혼 명소." },
+  { id: "la2", city: "LA", country: "US", lat: 33.8617, lon: -118.4015, tmdb: 313369, film: "라라랜드", year: 2016, place: "허모사 비치 피어", slot: "오후 15:00", note: "세바스찬이 City of Stars를 흥얼거리며 걷던 해질녘 부두." },
+  { id: "la3", city: "LA", country: "US", lat: 34.0505, lon: -118.2487, tmdb: 78, film: "블레이드 러너", year: 1982, place: "브래드버리 빌딩 (Bradbury Building)", slot: "오전 11:00", note: "철제 엘리베이터와 채광 천장이 그대로 보존된 SF 누아르의 성지." },
+  // 샌프란시스코
+  { id: "sf1", city: "샌프란시스코", country: "US", lat: 37.8107, lon: -122.4770, tmdb: 426, film: "현기증 (Vertigo)", year: 1958, place: "포트 포인트 · 금문교 아래", slot: "오후 15:30", note: "매들린이 바다에 뛰어들고 스코티가 구해내던 히치콕의 전설적 앵글." },
+  { id: "sf2", city: "샌프란시스코", country: "US", lat: 37.7642, lon: -122.4267, tmdb: 426, film: "현기증 (Vertigo)", year: 1958, place: "미션 돌로레스 성당", slot: "오전 11:00", note: "스카티가 카를로타의 묘비를 찾아 뒤쫓던 고요한 정원." },
+  // 베를린
+  { id: "bl1", city: "베를린", country: "DE", lat: 52.5145, lon: 13.3501, tmdb: 144, film: "베를린 천사의 시", year: 1987, place: "전승기념탑 (Siegessäule)", slot: "오후 16:00", note: "천사 다미엘이 황금 날개 위에서 베를린 시민들의 속마음을 듣던 장소." },
+  { id: "bl2", city: "베를린", country: "DE", lat: 52.5076, lon: 13.3703, tmdb: 144, film: "베를린 천사의 시", year: 1987, place: "베를린 주립도서관 (포츠담 광장)", slot: "오전 11:00", note: "천사들이 책 읽는 사람들 사이를 거닐던 거대한 계단식 열람실." },
+  // 프라하
+  { id: "pg1", city: "프라하", country: "CZ", lat: 50.0865, lon: 14.4114, tmdb: 954, film: "미션 임파서블", year: 1996, place: "카를교 (Charles Bridge) 안개 새벽", slot: "오전 08:30", note: "안개 낀 새벽 카를교 위에서 펼쳐진 스파이 스릴러의 클래식 시퀀스." },
+  { id: "pg2", city: "프라하", country: "CZ", lat: 50.0875, lon: 14.4213, tmdb: 279, film: "아마데우스", year: 1984, place: "에스테이트 극장 (Stavovské divadlo)", slot: "오후 15:00", note: "모차르트가 직접 <돈 조반니>를 초연했고 영화가 실제 촬영된 극장." },
+  // 제주
+  { id: "jj1", city: "제주", country: "KR", lat: 33.2496, lon: 126.5618, tmdb: 110564, film: "건축학개론", year: 2012, place: "서귀포 위미리 서연의 집", slot: "오후 15:00", note: "잔디 지붕과 통창 너머로 제주 바다가 펼쳐지는 첫사랑의 공간." },
+  { id: "jj2", city: "제주", country: "KR", lat: 33.4584, lon: 126.9425, tmdb: 158445, film: "인어공주 · 제주 해녀 해안", year: 2004, place: "성산일출봉 · 우도 해안길", slot: "오전 10:30", note: "검은 현무암과 에메랄드빛 바다가 어우러진 제주 시네마 로드." },
+  // 뉴질랜드 · 아이슬란드
+  { id: "nz1", city: "뉴질랜드", country: "NZ", lat: -37.8721, lon: 175.6829, tmdb: 120, film: "반지의 제왕", year: 2001, place: "마타마타 호비튼 마을", slot: "오전 10:30", note: "샤이어의 푸른 언덕과 둥근 호빗 문이 그대로 보존된 판타지 성지." },
+  { id: "is1", city: "아이슬란드", country: "IS", lat: 64.0160, lon: -16.9750, tmdb: 157336, film: "인터스텔라", year: 2014, place: "스비나펠스요쿨 빙하 (만 박사의 행성)", slot: "오후 14:00", note: "끝없이 펼쳐진 얼음 평원이 외계 행성으로 변신한 실제 로케이션." },
 ];
 
 // 유저 서재/별점 연동
@@ -302,11 +325,37 @@ const globeGroup = new THREE.Group();
 scene.add(globeGroup);
 
 const R = 1.42;
-const earth = new THREE.Mesh(
-  new THREE.SphereGeometry(R, 56, 40),
-  new THREE.MeshPhongMaterial({ map: makeEarthTexture(), specular: 0x224466, shininess: 18 })
-);
+// 구글 어스 스타일 NASA Blue Marble 실사 위성 지구 텍스처 + 고도 범프 + 스페큘러 + 구름 레이어
+const texLoader = new THREE.TextureLoader();
+texLoader.setCrossOrigin("anonymous");
+const earthMat = new THREE.MeshPhongMaterial({
+  map: makeEarthTexture(),
+  specular: new THREE.Color(0x2d4a66),
+  shininess: 22,
+  bumpScale: 0.032,
+});
+texLoader.load("https://unpkg.com/three-globe@2.31.1/example/img/earth-blue-marble.jpg", (t) => {
+  t.colorSpace = THREE.SRGBColorSpace;
+  earthMat.map = t;
+  earthMat.needsUpdate = true;
+});
+texLoader.load("https://unpkg.com/three-globe@2.31.1/example/img/earth-topology.png", (t) => {
+  earthMat.bumpMap = t;
+  earthMat.needsUpdate = true;
+});
+texLoader.load("https://unpkg.com/three-globe@2.31.1/example/img/earth-water.png", (t) => {
+  earthMat.specularMap = t;
+  earthMat.needsUpdate = true;
+});
+const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 48), earthMat);
 globeGroup.add(earth);
+
+// 미세 구름 대기 레이어
+const cloudMat = new THREE.MeshPhongMaterial({
+  color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false,
+});
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 48, 32), cloudMat);
+globeGroup.add(clouds);
 
 // 대기권 글로우 링
 const atmo = new THREE.Mesh(
@@ -387,6 +436,10 @@ window.addEventListener("pointermove", (e) => {
   targetRotX = Math.max(-1.1, Math.min(1.1, targetRotX + (e.clientY - py) * 0.007));
   px = e.clientX; py = e.clientY;
 }, { passive: true });
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  camera.position.z = Math.max(2.15, Math.min(5.6, camera.position.z + Math.sign(e.deltaY) * 0.24));
+}, { passive: false });
 window.addEventListener("pointerup", (e) => {
   if (!dragging) return;
   dragging = false;
@@ -420,6 +473,7 @@ resize();
   rotX += (targetRotX - rotX) * 0.08;
   globeGroup.rotation.y = rotY;
   globeGroup.rotation.x = rotX;
+  if (clouds) clouds.rotation.y += 0.00035;
   renderer.render(scene, camera);
 })();
 
@@ -448,6 +502,7 @@ function renderDetail() {
   const sc = getUserScore(sp.tmdb);
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lon}`;
   const svUrl  = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}`;
+  const geUrl  = `https://earth.google.com/web/@${sp.lat},${sp.lon},400a,1200d,35y,0h,45t,0r`;
   const postUrl = `/api/watch/poster/${sp.tmdb}?lang=ko&sz=w342`;
   $("spotDetail").innerHTML =
     `<img class="spot-post" src="${esc(postUrl)}" alt="${esc(sp.film)}" loading="lazy">` +
@@ -458,6 +513,7 @@ function renderDetail() {
       `<p class="spot-note">${esc(sp.note)}</p>` +
       `<div class="spot-acts">` +
         `<a class="sbtn pri" href="${mapUrl}" target="_blank" rel="noopener">구글 지도 열기</a>` +
+        `<a class="sbtn" href="${geUrl}" target="_blank" rel="noopener">구글 어스 3D</a>` +
         `<a class="sbtn" href="${svUrl}" target="_blank" rel="noopener">스트리트뷰</a>` +
       `</div>` +
     `</div>`;

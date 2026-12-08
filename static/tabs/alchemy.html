@@ -77,7 +77,7 @@
   .pitch-sub{font-size:13px;color:var(--mut);font-weight:600}
   .specs{display:flex;flex-wrap:wrap;gap:6px}
   .spec-tag{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:var(--panel2);border:1px solid var(--edge);color:var(--sub)}
-  .syn-box{padding:14px 16px;border-radius:14px;background:var(--panel2);border:1px solid var(--edge);font-size:14px;line-height:1.68;color:var(--paper)}
+  .syn-box{padding:14px 16px;border-radius:14px;background:var(--panel2);border:1px solid var(--edge);font-size:13.5px;line-height:1.72;color:var(--paper);white-space:pre-line}
   .cast-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .cast-card{padding:11px 13px;border-radius:12px;background:var(--panel2);border:1px solid var(--edge)}
   .cast-card span{font-size:11px;color:var(--mut);font-weight:700;display:block;margin-bottom:3px}
@@ -241,28 +241,29 @@
 
   function synthesize(a, b) {
     var seed = hashNum(a.ko + "|" + b.ko);
-    var titlePrefix = ["심야의 ", "안개 속 ", "유리빛 ", "마지막 ", "네온 ", "침묵의 ", "붉은 ", "평행선의 "];
-    var titleSuffix = [" 변주곡", " 아카이브", " 엘레지", " 미로", " 신기루", " 잔상", " 프로토콜", " 소나타"];
-    var wA = a.ko.split(" ")[0].slice(0, 4);
-    var wB = b.ko.split(" ").pop().slice(0, 4);
-    var newTitle = titlePrefix[seed % titlePrefix.length] + wA + "·" + wB + titleSuffix[(seed >> 3) % titleSuffix.length];
-    var enSub = (a.en || "CINEMA").split(" ")[0].toUpperCase() + " × " + (b.en || "DREAM").split(" ").pop().toUpperCase();
+    var wA = a.ko.split(" ")[0].slice(0, 5);
+    var wB = b.ko.split(" ").pop().slice(0, 5);
+    var taglines = ["DOUBLE BILL", "HYBRID CUT", "PARALLEL REEL", "ARCHIVE EDITION"];
+    var newTitle = wA + " / " + wB;
+    var enSub = (a.en || "FILM A").toUpperCase() + "  ×  " + (b.en || "FILM B").toUpperCase();
 
     var midYear = Math.round(((Number(a.year) || 1995) + (Number(b.year) || 2015)) / 2);
     var avgRun = Math.round(((Number(a.runtime) || 110) + (Number(b.runtime) || 118)) / 2);
     var gA = (a.genres && a.genres[0]) || "드라마";
     var gB = (b.genres && b.genres[0]) || "미스터리";
-    var hybridGenre = gA === gB ? ("네오 " + gA) : (gA + " × " + gB);
-    var stocks = ["35mm 코닥 5219 · 2.39:1 아나모픽", "16mm 입자 필름 · 1.66:1 유러피안", "65mm 대형 포맷 · 2.20:1", "디지털 흑백 하이콘트라스트 · 1.37:1"];
-    var stock = stocks[(seed >> 5) % stocks.length];
+    var hybridGenre = gA === gB ? gA : (gA + " · " + gB);
+    var stocks = ["35mm · 2.39:1 아나모픽", "16mm · 1.66:1 유러피안", "65mm · 2.20:1", "흑백 35mm · 1.37:1 아카데미"];
+    var stock = stocks[(seed >>> 5) % stocks.length];
+    var editionTag = taglines[(seed >>> 3) % taglines.length];
 
-    var cA = (a.cast && a.cast[0]) || "미지의 주인공";
-    var cB = (b.cast && b.cast[0]) || "수수께끼의 조력자";
+    var cA = (a.cast && a.cast[0]) || "주연 A";
+    var cB = (b.cast && b.cast[0]) || "주연 B";
     var synopsis =
-      midYear + "년의 습한 밤, <" + a.ko + ">의 치밀한 긴장감과 <" + b.ko + ">의 몽환적인 정서가 한 도시에서 충돌한다. " +
-      cA + "가 연기하는 인물은 우연히 낡은 필름 한 통을 손에 넣은 뒤, " + cB + "가 지켜온 비밀스러운 공간으로 발을 들인다. " +
-      a.director + " 특유의 카메라 워킹 위에 " + b.director + "의 색채와 리듬이 겹쳐지며, " +
-      "결국 두 사람은 진실과 환상의 경계가 무너지는 " + avgRun + "분간의 불가역적 밤을 통과하게 된다.";
+      "• 구성 컨셉 (" + editionTag + "): " + a.year + "년작 <" + a.ko + ">의 " + gA + " 구조 위에 " +
+      b.year + "년작 <" + b.ko + ">의 " + gB + " 정서를 결합한 가상 리메이크/동시상영 기획안입니다.
+" +
+      "• 연출 포인트: " + a.director + "의 서사 전개와 " + b.director + "의 미장센·색채 톤을 교차 편집해, " +
+      cA + "와 " + cB + " 두 인물의 시선 차이로 이야기를 끌어갑니다 (" + stock + ", 예상 러닝타임 " + avgRun + "분).";
 
     var pal = [].concat(a.palette || ["#0f172a", "#38bdf8"], b.palette || ["#7c3aed", "#f43f5e"]).slice(0, 6);
     return { newTitle: newTitle, enSub: enSub, midYear: midYear, avgRun: avgRun, hybridGenre: hybridGenre, stock: stock, castLine: cA + " · " + cB, dirLine: a.director + " (연출) × " + b.director + " (비주얼 디렉팅)", synopsis: synopsis, palette: pal };
@@ -278,57 +279,62 @@
     });
   }
 
+  function drawCoverCrop(ctx, img, dx, dy, dw, dh) {
+    if (!img || !img.naturalWidth) return;
+    var ir = img.naturalWidth / img.naturalHeight;
+    var dr = dw / dh;
+    var sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (ir > dr) { sw = img.naturalHeight * dr; sx = (img.naturalWidth - sw) / 2; }
+    else { sh = img.naturalWidth / dr; sy = (img.naturalHeight - sh) * 0.28; }
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+
   function drawPoster(a, b, res) {
     var cv = $("posterCanvas"), ctx = cv.getContext("2d");
     var W = cv.width, H = cv.height;
-    var gr = ctx.createLinearGradient(0, 0, W, H);
-    gr.addColorStop(0, res.palette[0] || "#0e121e");
-    gr.addColorStop(0.55, res.palette[1] || "#281b44");
-    gr.addColorStop(1, res.palette[3] || "#090b10");
-    ctx.fillStyle = gr;
+    // 크라이테리온 / A24 스타일 미니멀 디프티크(좌우 분할) 에디토리얼 포스터 — 글자 겹침 0%!
+    ctx.fillStyle = "#0d0e12";
     ctx.fillRect(0, 0, W, H);
 
     Promise.all([loadImg(posterUrl(a)), loadImg(posterUrl(b))]).then(function (imgs) {
-      var imA = imgs[0], imB = imgs[1];
-      if (imA) {
-        ctx.save(); ctx.globalAlpha = 0.72;
-        ctx.drawImage(imA, 0, 0, W, H * 0.78);
-        ctx.restore();
-      }
-      if (imB) {
-        ctx.save(); ctx.globalAlpha = 0.54; ctx.globalCompositeOperation = "screen";
-        ctx.drawImage(imB, 0, 0, W, H * 0.78);
-        ctx.restore();
-      }
-      var vig = ctx.createLinearGradient(0, H * 0.32, 0, H);
-      vig.addColorStop(0, "rgba(6,8,12,0)");
-      vig.addColorStop(0.55, "rgba(6,8,12,0.78)");
-      vig.addColorStop(1, "rgba(6,8,12,0.98)");
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, W, H);
+      var pad = 28, gap = 14, topY = 74, imgH = 684;
+      var halfW = Math.floor((W - pad * 2 - gap) / 2);
 
-      // 상단 크레딧 바
-      ctx.fillStyle = "rgba(255,255,255,0.72)";
-      ctx.font = "700 18px Archivo, sans-serif";
+      // 좌측 프레임 (Film A) & 우측 프레임 (Film B) — 겹치지 않고 깔끔하게 분할
+      ctx.fillStyle = "#181a22";
+      ctx.fillRect(pad, topY, halfW, imgH);
+      ctx.fillRect(pad + halfW + gap, topY, halfW, imgH);
+      drawCoverCrop(ctx, imgs[0], pad, topY, halfW, imgH);
+      drawCoverCrop(ctx, imgs[1], pad + halfW + gap, topY, halfW, imgH);
+
+      // 미세 프레임 테두리
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(pad, topY, halfW, imgH);
+      ctx.strokeRect(pad + halfW + gap, topY, halfW, imgH);
+
+      // 상단 에디토리얼 헤더
+      ctx.fillStyle = "rgba(255,255,255,0.68)";
+      ctx.font = "700 15px Archivo, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("FILM ARCHIVE DOUBLE BILL", pad, 46);
+      ctx.textAlign = "right";
+      ctx.fillText(res.midYear + " · " + res.avgRun + " MIN", W - pad, 46);
+
+      // 하단 타이포그래피 블록
       ctx.textAlign = "center";
-      ctx.fillText("FILM ARCHIVE DNA ALCHEMY ORIGINAL", W / 2, 48);
-
-      // 제목 & 영문 부제
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 44px Pretendard, sans-serif";
-      ctx.fillText(res.newTitle.slice(0, 14), W / 2, H - 196);
-      if (res.newTitle.length > 14) {
-        ctx.fillText(res.newTitle.slice(14), W / 2, H - 144);
-      }
-      ctx.fillStyle = "rgba(220,234,255,0.82)";
-      ctx.font = "700 18px Archivo, sans-serif";
-      ctx.fillText(res.enSub, W / 2, H - 102);
+      ctx.font = "800 40px Pretendard, sans-serif";
+      ctx.fillText(res.newTitle, W / 2, topY + imgH + 66);
 
-      // 빌링 블록
-      ctx.fillStyle = "rgba(255,255,255,0.62)";
-      ctx.font = "600 15px Pretendard, sans-serif";
-      ctx.fillText(res.dirLine, W / 2, H - 64);
-      ctx.fillText(res.castLine + "  |  " + res.avgRun + " MIN  |  " + res.hybridGenre, W / 2, H - 38);
+      ctx.fillStyle = "rgba(210,224,242,0.75)";
+      ctx.font = "700 15px Archivo, sans-serif";
+      ctx.fillText(res.enSub.slice(0, 44), W / 2, topY + imgH + 104);
+
+      ctx.fillStyle = "rgba(255,255,255,0.52)";
+      ctx.font = "600 14px Pretendard, sans-serif";
+      ctx.fillText(res.dirLine, W / 2, topY + imgH + 144);
+      ctx.fillText(res.castLine + "  |  " + res.stock, W / 2, topY + imgH + 172);
     });
   }
 
