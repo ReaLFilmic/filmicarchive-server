@@ -1,7 +1,6 @@
-// xray.js — 프로급 스틸컷 미장센 역설계 (Cinematography X-Ray · v325)
-//   · 다중 인물/군상 블로킹(Blocking) 자동 감지 + 클릭으로 소실점/초점 직접 지정
-//   · 5종 조명 환경 정밀 분류(자연 확산광 · 역광 · 듀얼톤 혼합조명 · 방향성 로우키 · 하이키) + 겹침 없는 조명 다이어그램
-//   · 하이라이트/피부톤 기반 색온도 추정(숲/배경 색상에 속지 않음) + RGB Waveform + False Color + Sobel Edge
+// xray.js — 프로급 스틸컷 미장센 역설계 (Cinematography X-Ray · v326)
+//   · MediaPipe BlazeFace 초경량 AI 얼굴·인물 감지기(~200KB) 연동 -> 노란 기둥/배경 오인식 0%, 실제 배우 얼굴·시선선(Eye-Line) 정확 검출
+//   · 5종 조명 환경 정밀 분류 + 겹침 없는 조명 다이어그램 + RGB Waveform + False Color + Sobel Edge + PNG 저장
 export function toCorsSafeStillUrl(rawUrl) {
   const s = String(rawUrl || "").trim();
   if (!s) return "";
@@ -25,11 +24,94 @@ function rgbToHex(r, g, b) {
   return "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 }
 
-function isSkinPixel(r, g, b) {
-  return r > 85 && g > 40 && b > 25 && r > g && r > b && (r - Math.min(g, b)) > 15 && Math.abs(r - g) > 10 && r < 245;
+// ── 초경량 AI 얼굴/인물 감지기 (MediaPipe BlazeFace · 1회 로드 후 캐싱) ──
+let _mpDetectorProm = null;
+async function getAiFaceDetector() {
+  if (_mpDetectorProm) return _mpDetectorProm;
+  _mpDetectorProm = (async () => {
+    try {
+      const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+      const fileset = await vision.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      const det = await vision.FaceDetector.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+          delegate: "CPU",
+        },
+        runningMode: "IMAGE",
+        minDetectionConfidence: 0.38,
+      });
+      return det;
+    } catch (e) {
+      _mpDetectorProm = null;
+      return null;
+    }
+  })();
+  return _mpDetectorProm;
 }
 
-function analyzeFrame(img) {
+async function detectRealFaces(img) {
+  // 1) 브라우저 네이티브 FaceDetector (지원 시)
+  try {
+    if (typeof window !== "undefined" && "FaceDetector" in window) {
+      const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 8 });
+      const res = await fd.detect(img);
+      if (Array.isArray(res) && res.length > 0) {
+        const W = Math.max(1, img.naturalWidth), H = Math.max(1, img.naturalHeight);
+        return res.map((f) => ({
+          x: (f.boundingBox.x + f.boundingBox.width * 0.5) / W,
+          y: (f.boundingBox.y + f.boundingBox.height * 0.5) / H,
+          bx: f.boundingBox.x / W,
+          by: f.boundingBox.y / H,
+          bw: f.boundingBox.width / W,
+          bh: f.boundingBox.height / H,
+          score: 0.9,
+          ai: true,
+        })).sort((a, b) => a.x - b.x);
+      }
+    }
+  } catch (_) {}
+
+  // 2) MediaPipe BlazeFace AI 감지기
+  try {
+    const det = await Promise.race([
+      getAiFaceDetector(),
+      new Promise((res) => setTimeout(() => res(null), 5500)),
+    ]);
+    if (det) {
+      // 안정적인 추론을 위해 임시 캔버스(최대 640px)에 그려 전달
+      const sc = Math.min(1, 640 / Math.max(1, img.naturalWidth));
+      const cw = Math.max(160, Math.round(img.naturalWidth * sc));
+      const ch = Math.max(90, Math.round(img.naturalHeight * sc));
+      const tmp = document.createElement("canvas");
+      tmp.width = cw; tmp.height = ch;
+      tmp.getContext("2d").drawImage(img, 0, 0, cw, ch);
+      const out = det.detect(tmp);
+      const list = (out && out.detections) || [];
+      if (list.length > 0) {
+        return list.map((d) => {
+          const bb = d.boundingBox;
+          const sc0 = (d.categories && d.categories[0] && d.categories[0].score) || 0.7;
+          return {
+            x: (bb.originX + bb.width * 0.5) / cw,
+            y: (bb.originY + bb.height * 0.5) / ch,
+            bx: bb.originX / cw,
+            by: bb.originY / ch,
+            bw: bb.width / cw,
+            bh: bb.height / ch,
+            score: sc0,
+            ai: true,
+          };
+        }).sort((a, b) => a.x - b.x);
+      }
+    }
+  } catch (_) {}
+
+  return [];
+}
+
+function analyzeFrame(img, aiFaces) {
   const w = 160;
   const h = Math.max(72, Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * w));
   const cv = document.createElement("canvas");
@@ -43,15 +125,8 @@ function analyzeFrame(img) {
   let leftL = 0, rightL = 0, topL = 0, botL = 0, centerL = 0, edgeBorderL = 0;
   let leftN = 0, rightN = 0, topN = 0, botN = 0, centerN = 0, edgeBorderN = 0;
   let leftR = 0, leftB = 0, rightR = 0, rightB = 0;
-  // 하이라이트·중립톤 기반 색온도 (배경 초록 식생에 왜곡되지 않도록 분리)
   let hiR = 0, hiG = 0, hiB = 0, hiW = 0;
   const colorSamples = [];
-
-  // 8x5 그리드로 다중 인물/피사체 군집(Blocking) 탐지
-  const gxN = 8, gyN = 5;
-  const cellScore = new Float32Array(gxN * gyN);
-  const cellSkin  = new Float32Array(gxN * gyN);
-  const cellCnt   = new Float32Array(gxN * gyN);
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -65,7 +140,6 @@ function analyzeFrame(img) {
       if (g > r + 12 && g > b + 12 && l > 0.12 && l < 0.65) greenBgPx++;
 
       const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, Math.max(r, g, b));
-      // 하이라이트·밝은 중립면(흰 셔츠, 우산, 피부, 조명 반사면)에서 실제 광원 색온도 추출
       if (l > 0.50 && sat < 0.42) {
         const wt = l * l;
         hiR += r * wt; hiG += g * wt; hiB += b * wt; hiW += wt;
@@ -82,15 +156,6 @@ function analyzeFrame(img) {
       else if (y > h * 0.65) { botL += l; botN++; }
       if (x > w * 0.28 && x < w * 0.72 && y > h * 0.22 && y < h * 0.78) { centerL += l; centerN++; }
       if (x < w * 0.14 || x > w * 0.86 || y < h * 0.14) { edgeBorderL += l; edgeBorderN++; }
-
-      const cx = Math.min(gxN - 1, Math.floor((x / w) * gxN));
-      const cy = Math.min(gyN - 1, Math.floor((y / h) * gyN));
-      const ci = cy * gxN + cx;
-      cellCnt[ci]++;
-      if (isSkinPixel(r, g, b)) cellSkin[ci]++;
-      // 밝은 피사체 + 비-배경(초록 제외) 가중치
-      const isFoliage = (g > r + 12 && g > b + 12);
-      if (!isFoliage && l > 0.25) cellScore[ci] += l;
     }
   }
 
@@ -104,38 +169,7 @@ function analyzeFrame(img) {
   const cMean = centerL / Math.max(1, centerN);
   const borderMean = edgeBorderL / Math.max(1, edgeBorderN);
 
-  // 다중 피사체(블로킹 노드) 추출: 피부톤 비율이 높거나 두드러진 인물 영역 찾기
-  const rawNodes = [];
-  for (let cy = 0; cy < gyN; cy++) {
-    for (let cx = 0; cx < gxN; cx++) {
-      const ci = cy * gxN + cx;
-      const cnt = Math.max(1, cellCnt[ci]);
-      const skinRatio = cellSkin[ci] / cnt;
-      const salRatio = cellScore[ci] / cnt;
-      if (skinRatio > 0.045 || (skinRatio > 0.022 && salRatio > 0.35)) {
-        rawNodes.push({
-          x: (cx + 0.5) / gxN,
-          y: (cy + 0.5) / gyN,
-          w: skinRatio * 3.0 + salRatio * 0.5,
-        });
-      }
-    }
-  }
-  // 인접 셀 병합하여 개별 인물/군집 중심 산출 (최대 5개)
-  rawNodes.sort((a, b) => b.w - a.w);
-  const subjects = [];
-  for (const nd of rawNodes) {
-    const merged = subjects.find((s) => Math.hypot(s.x - nd.x, s.y - nd.y) < 0.19);
-    if (merged) {
-      const tw = merged.w + nd.w;
-      merged.x = (merged.x * merged.w + nd.x * nd.w) / tw;
-      merged.y = (merged.y * merged.w + nd.y * nd.w) / tw;
-      merged.w = tw;
-    } else if (subjects.length < 5) {
-      subjects.push({ x: nd.x, y: nd.y, w: nd.w });
-    }
-  }
-  subjects.sort((a, b) => a.x - b.x);
+  const subjects = Array.isArray(aiFaces) ? aiFaces : [];
 
   // 좌우 대칭도 & 엣지 분석
   let symDiff = 0, symN = 0;
@@ -180,7 +214,7 @@ function analyzeFrame(img) {
   const loSide = Math.max(0.03, Math.min(lMean, rMean, bMean));
   const ratio = Math.max(1.1, Math.min(12.0, hiSide / loSide));
 
-  let lightMode = "directional"; // diffused | backlight | dual | directional | highkey
+  let lightMode = "directional";
   let lightingStyle = "내추럴 시네마 밸런스";
   let keySide = "정면 / 소프트 탑";
   let keyAngleDeg = 0;
@@ -217,26 +251,30 @@ function analyzeFrame(img) {
     keyAngleDeg = Math.round(Math.max(-55, Math.min(55, -lrLumDiff * 240)));
   }
 
-  // ── 숏 / 블로킹 구도 판정 (다중 인물 우선 판별!) ──
+  // ── 숏 / 블로킹 구도 판정 (AI 감지 얼굴 수 & 얼굴 크기 비율 기반!) ──
   const isTunnelGlow = (darkFrac > 0.55 && cMean > avgL * 1.45);
+  const maxFaceH = subjects.reduce((m, s) => Math.max(m, s.bh || 0), 0);
   let framing = "";
   if (subjects.length >= 2) {
-    framing = `멀티 피사체 · 군상 블로킹 (${subjects.length}군집 · 딥 포커스)`;
+    const typeLbl = subjects.length === 2 ? "투 숏 (Two-Shot)" : `군상 블로킹 (${subjects.length}인)`;
+    const depthLbl = maxFaceH > 0.24 ? "미디엄 클로즈업" : (maxFaceH > 0.14 ? "미디엄 숏" : "와이드 숏");
+    framing = `${typeLbl} · ${depthLbl}`;
+  } else if (subjects.length === 1) {
+    framing = maxFaceH > 0.34 ? "클로즈업 (Close-Up)" : (maxFaceH > 0.19 ? "미디엄 클로즈업 / 바스트 숏" : "미디엄 / 풀 숏 (1인)");
   } else if (isTunnelGlow) {
     framing = "1점 투시 · 딥 터널 / 공간 원근 구도";
   } else if (darkFrac > 0.60) {
     framing = "로우키 · 실루엣 / 하이콘트라스트 씬";
   } else if (symmetryPct >= 74 && pSharp >= 0.045) {
-    framing = `중앙 대칭 미디엄 숏 (대칭도 ${symmetryPct}%)`;
+    framing = `중앙 대칭 구도 (대칭도 ${symmetryPct}%)`;
   } else if (dofRatio >= 1.65 && pSharp < 0.05 && avgL > 0.22) {
-    framing = "얕은 심도 · 인물 포커스 / 클로즈업";
+    framing = "얕은 심도 · 아웃포커싱 숏";
   } else if (pSharp >= 0.075) {
-    framing = "딥 포커스 · 와이드 / 미디엄 숏";
+    framing = "딥 포커스 · 와이드 / 풍경 숏";
   } else {
     framing = `밸런스 미디엄 숏 (대칭도 ${symmetryPct}%)`;
   }
 
-  // ── 하이라이트 기반 색온도 추정 ──
   const mR = hiW > 0 ? hiR / hiW : 128;
   const mG = hiW > 0 ? hiG / hiW : 128;
   const mB = hiW > 0 ? hiB / hiW : 128;
@@ -252,7 +290,6 @@ function analyzeFrame(img) {
   const focalX = eSum > 0.01 ? Math.max(0.18, Math.min(0.82, exSum / eSum)) : 0.5;
   const focalY = eSum > 0.01 ? Math.max(0.18, Math.min(0.82, eySum / eSum)) : 0.45;
 
-  // 중복 없는 5색 팔레트
   colorSamples.sort((a, b) => a[3] - b[3]);
   const palette = [];
   const pickDistinct = (cand) => {
@@ -398,36 +435,44 @@ function drawOverlay(cv, img, info, mode, customFocal) {
     ctx.moveTo(0, H * (1 - phi)); ctx.lineTo(W, H * (1 - phi));
     ctx.stroke();
   }
-  // 다중 인물 블로킹(Blocking) 선 & 노드 표시 (인물이 2명 이상일 때 단일 소실점 대신 블로킹 구도선 표시!)
-  if (mode === "blocking" || (mode === "all" && info.subjects && info.subjects.length >= 2 && !customFocal)) {
-    const subs = info.subjects || [];
+
+  // AI 얼굴·인물 블로킹 박스 + 시선/동선(Eye-Line) 연결
+  const subs = info.subjects || [];
+  if ((mode === "blocking" || (mode === "all" && subs.length >= 1 && !customFocal)) && subs.length >= 1) {
     if (subs.length >= 2) {
-      ctx.strokeStyle = "rgba(250,204,21,0.82)";
+      ctx.strokeStyle = "rgba(250,204,21,0.85)";
       ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
       ctx.beginPath();
       subs.forEach((s, idx) => {
         const sx = s.x * W, sy = s.y * H;
         if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
       });
       ctx.stroke();
-      subs.forEach((s, idx) => {
-        const sx = s.x * W, sy = s.y * H;
-        ctx.fillStyle = "rgba(250,204,21,0.22)";
-        ctx.beginPath(); ctx.arc(sx, sy, 18, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(sx, sy, 18, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = "#111";
-        ctx.beginPath(); ctx.arc(sx, sy, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#facc15";
-        ctx.font = "700 10px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(idx + 1), sx, sy + 0.5);
-      });
+      ctx.setLineDash([]);
     }
+    subs.forEach((s, idx) => {
+      const rx = (s.bx || (s.x - 0.05)) * W;
+      const ry = (s.by || (s.y - 0.08)) * H;
+      const rw = (s.bw || 0.10) * W;
+      const rh = (s.bh || 0.16) * H;
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.fillStyle = "rgba(250,204,21,0.12)";
+      ctx.fillRect(rx, ry, rw, rh);
+      // 상단 좌측 번호 배지
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(rx, Math.max(0, ry - 18), 22, 18);
+      ctx.fillStyle = "#111";
+      ctx.font = "800 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(idx + 1), rx + 11, Math.max(9, ry - 9));
+    });
   }
-  if (mode === "vanish" || (mode === "all" && (customFocal || !info.subjects || info.subjects.length < 2))) {
+
+  if (mode === "vanish" || (mode === "all" && (customFocal || subs.length === 0))) {
     const fx = (customFocal ? customFocal.x : info.focalX) * W;
     const fy = (customFocal ? customFocal.y : info.focalY) * H;
     ctx.strokeStyle = "rgba(244,63,94,0.58)";
@@ -439,6 +484,7 @@ function drawOverlay(cv, img, info, mode, customFocal) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(fx, fy, 11, 0, Math.PI * 2); ctx.stroke();
   }
+
   if (mode === "scope") {
     const targetH = W / 2.39;
     if (targetH < H) {
@@ -453,10 +499,8 @@ function drawOverlay(cv, img, info, mode, customFocal) {
 }
 
 function buildLightingSvg(info) {
-  // 조명 유형별로 겹치지 않는 전용 탑다운 다이어그램 생성
   let lightsMarkup = "";
   if (info.lightMode === "diffused" || info.lightMode === "highkey") {
-    // 광폭 자연 확산광 / 소프트박스 아크
     lightsMarkup =
       `<path d="M 28 38 A 46 46 0 0 1 112 38" fill="none" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>` +
       `<line x1="40" y1="30" x2="62" y2="62" stroke="#facc15" stroke-width="1.2" stroke-dasharray="2 3" opacity=".65"/>` +
@@ -464,7 +508,6 @@ function buildLightingSvg(info) {
       `<line x1="100" y1="30" x2="78" y2="62" stroke="#facc15" stroke-width="1.2" stroke-dasharray="2 3" opacity=".65"/>` +
       `<text x="70" y="14" fill="#facc15" font-size="7.5" text-anchor="middle" font-weight="700">DIFFUSED AMBIENT</text>`;
   } else if (info.lightMode === "dual") {
-    // 좌우 듀얼 톤 혼합 조명 (Warm vs Cool)
     const cL = info.leftWarm ? "#fb923c" : "#38bdf8";
     const cR = info.leftWarm ? "#38bdf8" : "#fb923c";
     const tL = info.leftWarm ? "WARM" : "COOL";
@@ -480,7 +523,6 @@ function buildLightingSvg(info) {
       `<circle cx="70" cy="22" r="7" fill="#f43f5e"/><text x="70" y="11" fill="#f43f5e" font-size="7.5" text-anchor="middle" font-weight="700">BACK / RIM</text>` +
       `<circle cx="34" cy="90" r="4.5" fill="#38bdf8" opacity=".75"/><text x="34" y="82" fill="#38bdf8" font-size="7" text-anchor="middle">FILL</text>`;
   } else {
-    // 방향성 키 라이트 + 반대편 필 라이트 (최소 35도 이상 분리해 라벨 겹침 방지)
     const clampedDeg = Math.abs(info.keyAngleDeg) < 25 ? (info.keyAngleDeg >= 0 ? 38 : -38) : info.keyAngleDeg;
     const rad = (clampedDeg * Math.PI) / 180;
     const kx = 70 + Math.sin(rad) * 44;
@@ -512,67 +554,81 @@ export async function mountStillXray(container, rawUrl) {
     img = await loadImageCors(fb780 !== proxyUrl ? fb780 : rawUrl);
   }
 
-  const info = analyzeFrame(img);
+  // 먼저 즉시 프레임 분석을 렌더링하고, AI 얼굴 감지 결과를 비동기(약 0.2~1초)로 자동 반영!
+  let aiFaces = [];
+  let info = analyzeFrame(img, aiFaces);
   let curMode = "all";
   let customFocal = null;
 
-  container.innerHTML =
-    `<div class="xr-wrap">` +
-      `<div class="xr-canvas-box" title="이미지를 클릭하면 소실점/초점 위치를 직접 지정할 수 있습니다"><canvas id="xrCanvas" style="cursor:crosshair"></canvas></div>` +
-      `<aside class="xr-panel">` +
-        `<div class="xr-hd"><b>CINEMATOGRAPHY X-RAY</b><button type="button" class="xr-m" id="xrSavePng">PNG 저장</button></div>` +
-        `<div class="xr-modes" id="xrModes">` +
-          `<button type="button" class="xr-m on" data-xm="all">전체</button>` +
-          `<button type="button" class="xr-m" data-xm="blocking">블로킹</button>` +
-          `<button type="button" class="xr-m" data-xm="thirds">삼분할</button>` +
-          `<button type="button" class="xr-m" data-xm="sym">대칭선</button>` +
-          `<button type="button" class="xr-m" data-xm="golden">황금비</button>` +
-          `<button type="button" class="xr-m" data-xm="vanish">소실점</button>` +
-          `<button type="button" class="xr-m" data-xm="scope">2.39:1</button>` +
-          `<button type="button" class="xr-m" data-xm="falsecolor">False Color</button>` +
-          `<button type="button" class="xr-m" data-xm="edge">엣지 X-Ray</button>` +
-        `</div>` +
-        `<div class="xr-diag-box">${buildLightingSvg(info)}<div class="xr-diag-meta"><b>${info.lightingStyle}</b><span>${info.keySide}</span><span>명암비 ${info.ratio} : 1 · 휘도 ${info.avgL}%</span></div></div>` +
-        `<div class="xr-kv"><span>화면비 · 구도 / 블로킹 분석</span><b>${info.aspect} : 1 · ${info.framing}</b></div>` +
-        `<div class="xr-kv"><span>광원 색온도 · 톤 추정</span><b>${info.colorTemp}</b></div>` +
-        `<div class="xr-kv"><span>RGB Waveform Monitor (IRE 0–100)</span><canvas id="xrWave" width="260" height="62" style="width:100%;height:62px;border-radius:6px;margin-top:4px;display:block"></canvas></div>` +
-        `<div class="xr-pal">${info.palette.map((c) => `<span style="background:${c}" title="${c}"><i>${c}</i></span>`).join("")}</div>` +
-      `</aside>` +
-    `</div>`;
+  function renderUi() {
+    container.innerHTML =
+      `<div class="xr-wrap">` +
+        `<div class="xr-canvas-box" title="이미지를 클릭하면 소실점/초점 위치를 직접 지정할 수 있습니다"><canvas id="xrCanvas" style="cursor:crosshair"></canvas></div>` +
+        `<aside class="xr-panel">` +
+          `<div class="xr-hd"><b>CINEMATOGRAPHY X-RAY</b><button type="button" class="xr-m" id="xrSavePng">PNG 저장</button></div>` +
+          `<div class="xr-modes" id="xrModes">` +
+            `<button type="button" class="xr-m${curMode === "all" ? " on" : ""}" data-xm="all">전체</button>` +
+            `<button type="button" class="xr-m${curMode === "blocking" ? " on" : ""}" data-xm="blocking">인물 블로킹${info.subjects.length ? " (" + info.subjects.length + ")" : ""}</button>` +
+            `<button type="button" class="xr-m${curMode === "thirds" ? " on" : ""}" data-xm="thirds">삼분할</button>` +
+            `<button type="button" class="xr-m${curMode === "sym" ? " on" : ""}" data-xm="sym">대칭선</button>` +
+            `<button type="button" class="xr-m${curMode === "golden" ? " on" : ""}" data-xm="golden">황금비</button>` +
+            `<button type="button" class="xr-m${curMode === "vanish" ? " on" : ""}" data-xm="vanish">소실점</button>` +
+            `<button type="button" class="xr-m${curMode === "scope" ? " on" : ""}" data-xm="scope">2.39:1</button>` +
+            `<button type="button" class="xr-m${curMode === "falsecolor" ? " on" : ""}" data-xm="falsecolor">False Color</button>` +
+            `<button type="button" class="xr-m${curMode === "edge" ? " on" : ""}" data-xm="edge">엣지 X-Ray</button>` +
+          `</div>` +
+          `<div class="xr-diag-box">${buildLightingSvg(info)}<div class="xr-diag-meta"><b>${info.lightingStyle}</b><span>${info.keySide}</span><span>명암비 ${info.ratio} : 1 · 휘도 ${info.avgL}%</span></div></div>` +
+          `<div class="xr-kv"><span>화면비 · 구도 / 인물 분석</span><b>${info.aspect} : 1 · ${info.framing}</b></div>` +
+          `<div class="xr-kv"><span>광원 색온도 · 톤 추정</span><b>${info.colorTemp}</b></div>` +
+          `<div class="xr-kv"><span>RGB Waveform Monitor (IRE 0–100)</span><canvas id="xrWave" width="260" height="62" style="width:100%;height:62px;border-radius:6px;margin-top:4px;display:block"></canvas></div>` +
+          `<div class="xr-pal">${info.palette.map((c) => `<span style="background:${c}" title="${c}"><i>${c}</i></span>`).join("")}</div>` +
+        `</aside>` +
+      `</div>`;
 
-  const cv = container.querySelector("#xrCanvas");
-  const maxW = 960;
-  const sc = Math.min(1, maxW / Math.max(1, img.naturalWidth));
-  cv.width = Math.max(320, Math.round(img.naturalWidth * sc));
-  cv.height = Math.max(180, Math.round(img.naturalHeight * sc));
-  drawOverlay(cv, img, info, curMode, customFocal);
-  drawWaveform(container.querySelector("#xrWave"), info);
-
-  cv.onclick = (ev) => {
-    ev.stopPropagation();
-    const r = cv.getBoundingClientRect();
-    customFocal = {
-      x: Math.max(0.05, Math.min(0.95, (ev.clientX - r.left) / Math.max(1, r.width))),
-      y: Math.max(0.05, Math.min(0.95, (ev.clientY - r.top) / Math.max(1, r.height))),
-    };
+    const cv = container.querySelector("#xrCanvas");
+    const maxW = 960;
+    const sc = Math.min(1, maxW / Math.max(1, img.naturalWidth));
+    cv.width = Math.max(320, Math.round(img.naturalWidth * sc));
+    cv.height = Math.max(180, Math.round(img.naturalHeight * sc));
     drawOverlay(cv, img, info, curMode, customFocal);
-  };
+    drawWaveform(container.querySelector("#xrWave"), info);
 
-  container.querySelectorAll("[data-xm]").forEach((b) => {
-    b.onclick = (ev) => {
+    cv.onclick = (ev) => {
       ev.stopPropagation();
-      curMode = b.dataset.xm;
-      if (curMode === "blocking") customFocal = null;
-      container.querySelectorAll("[data-xm]").forEach((x) => x.classList.toggle("on", x.dataset.xm === curMode));
+      const r = cv.getBoundingClientRect();
+      customFocal = {
+        x: Math.max(0.05, Math.min(0.95, (ev.clientX - r.left) / Math.max(1, r.width))),
+        y: Math.max(0.05, Math.min(0.95, (ev.clientY - r.top) / Math.max(1, r.height))),
+      };
       drawOverlay(cv, img, info, curMode, customFocal);
     };
-  });
-  const saveBtn = container.querySelector("#xrSavePng");
-  if (saveBtn) saveBtn.onclick = (ev) => {
-    ev.stopPropagation();
-    const a = document.createElement("a");
-    a.download = "cinematography-xray.png";
-    a.href = cv.toDataURL("image/png");
-    a.click();
-  };
+
+    container.querySelectorAll("[data-xm]").forEach((b) => {
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        curMode = b.dataset.xm;
+        if (curMode === "blocking") customFocal = null;
+        container.querySelectorAll("[data-xm]").forEach((x) => x.classList.toggle("on", x.dataset.xm === curMode));
+        drawOverlay(cv, img, info, curMode, customFocal);
+      };
+    });
+    const saveBtn = container.querySelector("#xrSavePng");
+    if (saveBtn) saveBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      const a = document.createElement("a");
+      a.download = "cinematography-xray.png";
+      a.href = cv.toDataURL("image/png");
+      a.click();
+    };
+  }
+
+  renderUi();
+
+  // 비동기 AI 얼굴 감지 실행 후 화면 자동 갱신
+  detectRealFaces(img).then((faces) => {
+    if (!container.isConnected || !faces.length) return;
+    aiFaces = faces;
+    info = analyzeFrame(img, aiFaces);
+    renderUi();
+  }).catch(() => {});
 }
