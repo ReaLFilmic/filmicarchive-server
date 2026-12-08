@@ -1833,7 +1833,7 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js",
+    "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js", "/xray.js",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js", "/watchroom/vendor/three/build/three.module.js",
@@ -2184,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=317>; rel=preload; as=style, </app.js?v=317>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=318>; rel=preload; as=style, </app.js?v=318>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3805,32 +3805,63 @@ def _try_gemini_alchemy(fa, fb, tone, twist):
 
 
 def _build_local_alchemy(fa, fb, tone, twist):
-    """GEMINI_API_KEY 미설정 시에도 두 영화의 실제 TMDB 줄거리·인물·배경을 교차해 3막 트리트먼트를 구성합니다."""
+    """두 영화의 실제 TMDB 줄거리 + 사용자가 고른 장르(tone) + 배경/반전(twist)을 반영해 완전히 다른 3막 트리트먼트를 생성합니다."""
     ov_a = [s.strip() for s in re.split(r"(?<=[.!?다])\s+", fa.get("overview") or "") if len(s.strip()) > 12]
     ov_b = [s.strip() for s in re.split(r"(?<=[.!?다])\s+", fb.get("overview") or "") if len(s.strip()) > 12]
-    hook_a = ov_a[0] if ov_a else f"<{fa['ko']}>의 사건이 시작된다."
-    hook_b = ov_b[0] if ov_b else f"<{fb['ko']}>의 인물들이 얽히기 시작한다."
-    mid_a  = ov_a[1] if len(ov_a) > 1 else f"사건은 점차 통제할 수 없는 국면으로 번진다."
-    mid_b  = ov_b[1] if len(ov_b) > 1 else f"두 사람 사이의 균열이 수면 위로 드러난다."
+    hook_a = ov_a[0] if ov_a else f"<{fa['ko']}>에서 비롯된 의문의 사건이 벌어진다."
+    hook_b = ov_b[0] if ov_b else f"<{fb['ko']}>의 인물들이 숨겨온 비밀이 드러나기 시작한다."
+    mid_a  = ov_a[1] if len(ov_a) > 1 else ""
+    mid_b  = ov_b[1] if len(ov_b) > 1 else ""
 
     c_a = (fa.get("cast") or ["주인공 A"])[0]
     c_b = (fb.get("cast") or ["주인공 B"])[0]
-    tone_map = {
-        "thriller": ("서스펜스 스릴러", "고정 카메라와 좁은 실내 구도로 압박감을 조이고, 편집 리듬을 후반부로 갈수록 급격히 당긴다.", "저역 현악 스트링과 환경 소음(시계·빗소리)을 전면에 배치한다."),
-        "melo":     ("멜로 드라마",     "인물 클로즈업과 슬로모션, 창문 너머 자연광을 활용해 감정의 여백을 남긴다.", "절제된 첼로·피아노 테마를 반복 변주해 여운을 쌓는다."),
-        "sf":       ("SF · 초현실",     "2.39:1 아나모픽 와이드 렌즈와 차가운 네온·유리 반사광으로 낯선 공간감을 만든다.", "아날로그 신스 패드와 공간 잔향(Reverb)을 길게 끌어간다."),
-        "comedy":   ("블랙코미디",      "대칭 구도와 정면 아이레벨 숏으로 인물들의 아이러니한 상황을 건조하게 포착한다.", "경쾌한 재즈·타악기 리듬으로 긴장감을 비튼다."),
-    }
-    t_lbl, v_note, s_note = tone_map.get(tone, tone_map["thriller"])
-    twist_line = f" 특히 '{twist}'라는 설정이 두 세계를 잇는 결정적 변수로 작동한다." if twist else ""
+    setting = twist if twist else f"{fa.get('year') or '현대'}년과 {fb.get('year') or '현대'}년이 교차하는 도시"
+
+    if tone == "melo":
+        t_lbl = "멜로 드라마"
+        logline = f"'{setting}'을 무대로, <{fa['ko']}>의 {c_a}와 <{fb['ko']}>의 {c_b}가 엇갈린 시간 속에서 서로를 기억해 가는 멜로 드라마."
+        act1 = f"무대는 {setting}. {hook_a} 그 곁을 스쳐 지나가던 {c_b}의 일상에서도 {hook_b}"
+        act2 = f"우연한 재회 이후 {c_a}와 {c_b}는 말하지 못한 비밀을 공유하며 가까워진다. {mid_a or mid_b or '서로의 과거가 밝혀질수록 두 사람 사이의 거리는 미묘하게 흔들린다.'}"
+        act3 = f"계절이 바뀌는 {setting}의 마지막 밤, {c_a}는 떠나야 할 이유를, {c_b}는 남아야 할 이유를 각자 삼킨 채 침묵 속에서 작별한다."
+        opening = f"EXT. {setting} — 해 질 녘. 붉은 노을이 스미는 창가에 {c_a}가 말없이 서 있다. 프레임 밖에서 {c_b}의 발소리가 천천히 가까워지다 문 앞에서 멈춘다."
+        v_note = f"{setting}의 자연광과 35mm 슬로모션 클로즈업을 중심으로 인물의 미세한 표정과 여백을 포착한다."
+        s_note = "절제된 첼로·피아노 선율과 공간의 생활 소음(발소리·빗소리)을 얇게 겹친다."
+    elif tone == "sf":
+        t_lbl = "SF · 초현실"
+        logline = f"'{setting}'에 발생한 시공간 균열 속에서 <{fa['ko']}>와 <{fb['ko']}>의 두 현실이 충돌하는 SF 미스터리."
+        act1 = f"{setting}에 원인 모를 기억 왜곡 현상이 퍼진다. {hook_a} 한편, 평행한 시간선 위에서는 {hook_b}"
+        act2 = f"{c_a}는 현실의 틈새를 추적하다 다른 시간대에서 온 {c_b}와 마주친다. {mid_a or mid_b or '두 세계의 기억이 서로를 덮어쓰기 시작하면서 도시 전체가 변형된다.'}"
+        act3 = f"{setting}의 중심부에서 두 타임라인이 하나로 봉합되기 직전, {c_a}와 {c_b}는 어느 쪽 현실을 남길지 결정적 선택을 내린다."
+        opening = f"EXT. {setting} — 새벽 안개. 정지한 하늘 아래 신호등 불빛만 비정상적으로 깜박인다. {c_a}의 시야 너머로 존재할 수 없는 {c_b}의 실루엣이 겹쳐 보였다 사라진다."
+        v_note = f"2.39:1 아나모픽 와이드 렌즈와 차가운 유리 반사광으로 {setting}을 낯설고 초현실적인 공간으로 재해석한다."
+        s_note = "저주파 아날로그 신스 드론과 길게 늘어지는 공간 잔향(Reverb)으로 비현실적 긴장감을 유지한다."
+    elif tone == "comedy":
+        t_lbl = "블랙코미디"
+        logline = f"'{setting}'에서 사소한 오해로 얽힌 <{fa['ko']}>의 {c_a}와 <{fb['ko']}>의 {c_b}가 벌이는 예측 불가 블랙코미디."
+        act1 = f"배경은 {setting}. {hook_a} 설상가상으로 바로 옆에서는 {hook_b}"
+        act2 = f"사건을 조용히 덮으려던 {c_a}의 계획에 {c_b}가 엉뚱하게 끼어들며 상황은 눈덩이처럼 커진다. {mid_a or mid_b or '거짓말이 또 다른 거짓말을 부르며 주변 인물들까지 전원 혼란에 빠진다.'}"
+        act3 = f"{setting} 한복판에서 모든 진실이 가장 어이없는 타이밍에 폭로되고, 두 사람은 엉망이 된 현장을 뒤로한 채 기묘한 연대감을 얻는다."
+        opening = f"INT. {setting}의 좁은 실내 — 낮. 정면 대칭 구도 한가운데 앉은 {c_a}가 심각한 표정으로 서류를 넘기는데, 뒤편 창문 밖에서 {c_b}가 황당한 사고를 치는 장면이 고스란히 보인다."
+        v_note = f"정면 아이레벨 대칭 구도와 빠른 휩팬(Whip Pan) 컷 전환으로 {setting} 속 인물들의 아이러니를 건조하게 포착한다."
+        s_note = "경쾌한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 블랙코미디 특유의 리듬을 살린다."
+    else:
+        t_lbl = "서스펜스 스릴러"
+        logline = f"'{setting}'을 배경으로 <{fa['ko']}>의 치밀한 추적과 <{fb['ko']}>의 숨겨진 진실이 맞붙는 서스펜스 스릴러."
+        act1 = f"{setting}에서 벌어지는 불길한 전조. {hook_a} 같은 시각, 사건의 이면에서는 {hook_b}"
+        act2 = f"단서를 쫓던 {c_a}가 용의선상에 오른 {c_b}의 영역으로 깊이 파고든다. {mid_a or mid_b or '알리바이가 하나씩 무너지며 누가 추적자이고 누가 표적인지 경계가 뒤집힌다.'}"
+        act3 = f"퇴로가 끊긴 {setting}의 폐쇄된 공간에서 {c_a}와 {c_b}가 정면으로 대치하고, 마지막 반전과 함께 사건의 진짜 배후가 드러난다."
+        opening = f"EXT. {setting} — 밤. 가로등 하나만 켜진 좁은 골목을 {c_a}가 멈칫거리며 걸어간다. 화면 구석 어둠 속에서 {c_b}가 그를 지켜보다 조용히 문을 닫는다."
+        v_note = f"고정 카메라와 좁은 실내 로우키 조명으로 {setting}의 압박감을 조이고, 후반부로 갈수록 컷 길이를 급격히 줄인다."
+        s_note = "날카로운 현악 스트링과 시계 초침·빗소리 같은 환경음을 전면에 배치해 긴장감을 끌어올린다."
+
     return {
-        "title": f"{fa['ko'].split(' ')[0]} / {fb['ko'].split(' ')[-1]}",
+        "title": f"{fa['ko']} × {fb['ko']}",
         "en_title": f"{(fa['en'] or 'FILM A').upper()} × {(fb['en'] or 'FILM B').upper()}",
-        "logline": f"<{fa['ko']}>의 사건 구조와 <{fb['ko']}>의 인물 정서를 '{t_lbl}' 톤으로 재구성한 크로스오버 프로젝트.",
-        "act1": f"[1막 · 발단] {hook_a} 한편, 같은 시기 다른 장소에서는 {hook_b}{twist_line}",
-        "act2": f"[2막 · 교차] {c_a}가 맡은 인물이 사건의 단서를 쫓다 {c_b}의 영역으로 진입한다. {mid_a} 동시에 {mid_b}",
-        "act3": f"[3막 · 결말] {fa['director']}식 서사적 긴장이 정점에 달하는 순간, {fb['director']} 특유의 정서적 반전이 터지며 두 인물은 각자의 선택을 마주한다.",
-        "opening_scene": f"EXT. 도시 외곽 — 새벽. {c_a}가 낡은 가방을 들고 정지한 화면 왼쪽에서 오른쪽으로 천천히 걸어 들어온다. 멀리서 {c_b}가 서 있는 창문 불빛이 하나 켜지며 컷이 넘어간다.",
+        "logline": logline,
+        "act1": act1,
+        "act2": act2,
+        "act3": act3,
+        "opening_scene": opening,
         "visual_note": v_note,
         "sound_note": s_note,
         "source": "tmdb_engine",

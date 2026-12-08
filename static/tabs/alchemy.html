@@ -424,7 +424,11 @@
     b.onclick = function () {
       activeTone = b.dataset.tone;
       $("tonePills").querySelectorAll("[data-tone]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.tone === activeTone)); });
+      runFusion();
     };
+  });
+  $("twistIn").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); runFusion(); }
   });
   $("btnFuse").onclick = runFusion;
   $("btnRandomPair").onclick = function () {

@@ -160,9 +160,9 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 // 전 세계 36개 아이코닉 영화 실제 촬영지 데이터베이스
 const SPOTS = [
   // 부산
-  { id: "bs1", city: "부산", country: "KR", lat: 35.0938, lon: 129.0434, tmdb: 496243, film: "기생충", year: 2019, place: "자하문 터널 & 부산 촬영 세트 동선", slot: "오전 10:00", note: "비 오는 날 계단을 내려가는 상징적 수직 동선의 영감을 떠올리며 걷기 좋은 코스." },
-  { id: "bs2", city: "부산", country: "KR", lat: 35.0772, lon: 129.0445, tmdb: 705996, film: "헤어질 결심", year: 2022, place: "영도 태종대 & 깡깡이예술마을", slot: "오후 13:30", note: "해준과 서래의 바다·안개 정서가 살아 있는 영도 해안 절벽과 붉은 배수리 조선소 골목." },
-  { id: "bs3", city: "부산", country: "KR", lat: 35.1587, lon: 129.1604, tmdb: 670, film: "올드보이", year: 2003, place: "부산역 차이나타운 장성향", slot: "오후 16:30", note: "오대수가 15년 만에 군만두를 먹던 실제 촬영 식당. 영화 속 테이블 분위기가 남아 있다." },
+  { id: "bs1", city: "부산", country: "KR", lat: 35.0983, lon: 129.0294, tmdb: 496243, film: "국제시장 · BIFF 광장", year: 2014, place: "남포동 BIFF 광장 · 국제시장", slot: "오전 10:00", note: "거장 감독들의 핸드프린팅이 깔린 부산 영화의 중심지 남포동 극장가." },
+  { id: "bs2", city: "부산", country: "KR", lat: 35.0932, lon: 129.0366, tmdb: 705996, film: "헤어질 결심", year: 2022, place: "영도 깡깡이예술마을 · 대평동 조선소", slot: "오후 13:30", note: "해준과 서래의 바다·안개 정서가 살아 있는 영도 배수리 조선소 골목과 부산항 전경." },
+  { id: "bs3", city: "부산", country: "KR", lat: 35.1149, lon: 129.0398, tmdb: 670, film: "올드보이", year: 2003, place: "부산역 차이나타운 장성향", slot: "오후 16:30", note: "오대수가 15년 만에 군만두를 먹던 부산 동구 초량동 실제 촬영 식당." },
   { id: "bs4", city: "부산", country: "KR", lat: 35.1711, lon: 129.1271, tmdb: 290098, film: "아가씨", year: 2016, place: "영화의전당 · 해운대 마린시티 야경", slot: "저녁 19:30", note: "부산국제영화제 야외극장 빅루프 아래에서 하루 성지순례를 마무리하는 야경 포인트." },
 
   // 서울
@@ -593,8 +593,14 @@ function renderDetail() {
   const sp = filteredSpots.find((s) => s.id === selectedId) || filteredSpots[0];
   if (!sp) return;
   const sc = getUserScore(sp.tmdb);
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lon}`;
-  const svUrl  = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}`;
+  const placeQ = encodeURIComponent(`${sp.city} ${sp.place}`);
+  const mapUrl = sp.country === "KR"
+    ? `https://map.naver.com/p/search/${placeQ}`
+    : `https://www.google.com/maps/search/?api=1&query=${placeQ}`;
+  const svUrl  = sp.country === "KR"
+    ? `https://map.kakao.com/link/roadview/${sp.lat},${sp.lon}`
+    : `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lon}`;
+  const svLabel = sp.country === "KR" ? "카카오 로드뷰" : "구글 지도 좌표";
   const geUrl  = `https://earth.google.com/web/@${sp.lat},${sp.lon},400a,1200d,35y,0h,45t,0r`;
   let postUrl = "";
   try {
@@ -621,9 +627,9 @@ function renderDetail() {
       `<div class="spot-place">${esc(sp.place)}</div>` +
       `<p class="spot-note">${esc(sp.note)}</p>` +
       `<div class="spot-acts">` +
-        `<a class="sbtn pri" href="${mapUrl}" target="_blank" rel="noopener">구글 지도 열기</a>` +
+        `<a class="sbtn pri" href="${mapUrl}" target="_blank" rel="noopener">${sp.country === "KR" ? "네이버 지도" : "구글 지도"}</a>` +
+        `<a class="sbtn" href="${svUrl}" target="_blank" rel="noopener">${svLabel}</a>` +
         `<a class="sbtn" href="${geUrl}" target="_blank" rel="noopener">구글 어스 3D</a>` +
-        `<a class="sbtn" href="${svUrl}" target="_blank" rel="noopener">스트리트뷰</a>` +
       `</div>` +
     `</div>`;
 }

@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=314";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=318";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=314";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=318";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=314";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=318";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=314";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=318";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3889,11 +3889,33 @@ function paintSwatches() {
 async function boot() {
   paintSwatches();
   let info = null;
+  const fetchRoomInfo = async () => {
+    const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tmr = ac ? setTimeout(() => ac.abort(), 8000) : 0;
+    try {
+      const r = await fetch(`/api/watch/${code}`, { signal: ac ? ac.signal : undefined, cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data: j };
+    } finally {
+      if (tmr) clearTimeout(tmr);
+    }
+  };
   try {
-    const r = await fetch(`/api/watch/${code}`);
-    info = await r.json();
-    if (!r.ok) { $("entry").classList.remove("is-loading"); $("entryTitle").textContent = "상영관을 찾을 수 없습니다"; $("entryErr").textContent = info.error || "이미 닫힌 방일 수 있습니다"; return; }
-  } catch (e) { $("entry").classList.remove("is-loading"); $("entryTitle").textContent = "서버에 연결할 수 없습니다"; $("entryErr").textContent = "잠시 후 다시 시도해 주세요"; return; }
+    let res = await fetchRoomInfo().catch(() => null);
+    if (!res) res = await fetchRoomInfo();
+    info = res.data;
+    if (!res.ok) {
+      $("entry").classList.remove("is-loading");
+      $("entryTitle").textContent = "상영관을 찾을 수 없습니다";
+      $("entryErr").textContent = (info && info.error) || "이미 닫힌 방일 수 있습니다";
+      return;
+    }
+  } catch (e) {
+    $("entry").classList.remove("is-loading");
+    $("entryTitle").textContent = "상영관 연결 시간이 초과되었습니다";
+    $("entryErr").textContent = "서버 응답이 지연되고 있습니다. 새로고침(F5)하거나 상영관 목록으로 돌아가 다시 입장해 주세요.";
+    return;
+  }
 
   const isMobRoom = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||

@@ -4975,7 +4975,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "317";
+  var TAB_VER = "318";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10466,7 +10466,7 @@
     });
 
     /* ══ 시네마 스틸컷 라이트박스 뷰어 (#stillViewer) ══ */
-    var svState = { urls: [], idx: 0, title: "", seq: 0, diorama: false, dioramaInst: null };
+    var svState = { urls: [], idx: 0, title: "", seq: 0, diorama: false, xray: false, dioramaInst: null };
     function disposeStillDiorama() {
       if (svState.dioramaInst) {
         try { svState.dioramaInst.dispose(); } catch (e) {}
@@ -10487,6 +10487,7 @@
       if (!el || el.hidden) return;
       disposeStillDiorama();
       svState.diorama = false;
+      svState.xray = false;
       el.hidden = true;
       el.classList.remove("anim-in");
       el.innerHTML = "";
@@ -10522,6 +10523,9 @@
             '<span class="sv-cnt">' + (i + 1) + ' / ' + total + '</span>' +
           '</div>' +
           '<div class="sv-acts">' +
+            '<button type="button" class="sv-d25-btn' + (svState.xray ? ' on' : '') + '" id="svXrayBtn" title="카메라 구도·소실점·조명 배치 역설계">' +
+              '<span>' + (svState.xray ? 'X-Ray 닫기' : '미장센 X-Ray') + '</span>' +
+            '</button>' +
             '<button type="button" class="sv-d25-btn' + (svState.diorama ? ' on' : '') + '" id="svD25Btn" title="브라우저 AI 깊이 추정 2.5D 디오라마">' +
               '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>' +
               '<span>' + (svState.diorama ? '2D 원본 보기' : '2.5D AI 디오라마') + '</span>' +
@@ -10539,8 +10543,9 @@
           '<button type="button" class="sv-nav prev" id="svPrev"' + (total <= 1 ? ' hidden' : '') + ' aria-label="이전 스틸컷">' +
             '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 18 8.5 12 14.5 6"/></svg>' +
           '</button>' +
-          '<div class="sv-frame' + (svState.diorama ? ' is-d25' : '') + '" id="svFrame">' +
-            '<img id="svImg" src="' + mEsc(rawUrl) + '" alt="' + mEsc((svState.title || "영화") + " 스틸컷 " + (i + 1)) + '"' + (svState.diorama ? ' style="opacity:.25"' : '') + '>' +
+          '<div class="sv-frame' + (svState.diorama ? ' is-d25' : (svState.xray ? ' is-xray' : '')) + '" id="svFrame">' +
+            '<img id="svImg" src="' + mEsc(rawUrl) + '" alt="' + mEsc((svState.title || "영화") + " 스틸컷 " + (i + 1)) + '"' + ((svState.diorama || svState.xray) ? ' style="display:none"' : '') + '>' +
+            (svState.xray ? '<div class="xr-mount" id="svXrayMount"><p style="color:#9ca3af;padding:28px;font-size:13px">미장센 · 조명 배치 분석 중…</p></div>' : '') +
             (svState.diorama
               ? '<div class="d25-mount" id="svD25Mount"></div>' +
                 '<div class="d25-status" id="svD25Status">AI 깊이 모델 준비 중…</div>' +
@@ -10578,18 +10583,37 @@
 
       var cBtn = document.getElementById("svCloseBtn");
       if (cBtn) cBtn.onclick = closeStillViewer;
+      var xBtn = document.getElementById("svXrayBtn");
+      if (xBtn) xBtn.onclick = function (ev) {
+        ev.stopPropagation();
+        svState.xray = !svState.xray;
+        if (svState.xray) svState.diorama = false;
+        renderStillViewer();
+      };
       var dBtn = document.getElementById("svD25Btn");
       if (dBtn) dBtn.onclick = function (ev) {
         ev.stopPropagation();
         svState.diorama = !svState.diorama;
+        if (svState.diorama) svState.xray = false;
         renderStillViewer();
       };
+      if (svState.xray) {
+        var xm = document.getElementById("svXrayMount");
+        if (xm) {
+          import("/xray.js?v=318").then(function (mod) {
+            if (svState.seq !== seqNow) return;
+            return mod.mountStillXray(xm, hdUrl || rawUrl);
+          }).catch(function () {
+            if (svState.seq === seqNow && xm) xm.innerHTML = '<p style="color:#f87171;padding:24px;font-size:13px">미장센 X-Ray 분석에 실패했습니다.</p>';
+          });
+        }
+      }
       if (svState.diorama) {
         var mountEl = document.getElementById("svD25Mount");
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=317").then(function (mod) {
+          import("/diorama25d.js?v=318").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

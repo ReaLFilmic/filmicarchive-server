@@ -3358,3 +3358,29 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .d25-bar{border-radius:16px;padding:8px 10px;gap:8px}
     .d25-bar input[type="range"]{width:64px}
   }
+
+
+  /* ══ 미장센 역설계 (Cinematography X-Ray · v318) ══ */
+  .sv-frame.is-xray{width:min(1180px,calc(100vw - 80px));max-height:calc(100dvh - 170px);background:#0c0d11;overflow:auto}
+  .xr-mount{width:100%}
+  .xr-wrap{display:grid;grid-template-columns:minmax(0,1.45fr) 310px;gap:14px;padding:14px;align-items:start}
+  @media (max-width:860px){ .xr-wrap{grid-template-columns:1fr} .sv-frame.is-xray{width:calc(100vw - 20px)} }
+  .xr-canvas-box{border-radius:10px;overflow:hidden;background:#050608;border:1px solid rgba(255,255,255,.10)}
+  .xr-canvas-box canvas{width:100%;height:auto;display:block}
+  .xr-panel{display:flex;flex-direction:column;gap:11px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+  .xr-hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.08em;color:#9ca3af}
+  .xr-hd b{color:#f4f4f7;font-size:12px}
+  .xr-modes{display:flex;gap:5px;flex-wrap:wrap}
+  .xr-m{height:27px;padding:0 9px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#d1d5db;font-size:11px;font-weight:700;cursor:pointer}
+  .xr-m.on{background:#f4f4f7;border-color:#f4f4f7;color:#111114}
+  .xr-diag-box{display:flex;gap:10px;align-items:center;padding:9px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08)}
+  .xr-diag{width:112px;height:96px;flex:none}
+  .xr-diag-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .xr-diag-meta b{font-size:12px;color:#facc15}
+  .xr-diag-meta span{font-size:11px;color:#cbd5e1;line-height:1.35}
+  .xr-kv{display:flex;flex-direction:column;gap:2px;padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}
+  .xr-kv span{font-size:10.5px;color:#94a3b8}
+  .xr-kv b{font-size:12px;color:#f4f4f7}
+  .xr-pal{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .xr-pal span{height:36px;border-radius:6px;position:relative;border:1px solid rgba(255,255,255,.15);display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px}
+  .xr-pal i{font-style:normal;font-size:8.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)}
