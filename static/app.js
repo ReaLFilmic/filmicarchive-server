@@ -4902,7 +4902,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "collection", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "collection", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -4975,7 +4975,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "309";
+  var TAB_VER = "310";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5304,11 +5304,11 @@
     { id: "home", label: "홈",
       secs: ["mhome"] },
     { id: "log",  label: "기록",
-      secs: ["rate", "shelf", "record", "collage", "taste"] },
+      secs: ["rate", "shelf", "record", "collage", "zine", "taste"] },
     { id: "show", label: "상영",
       secs: ["cinema", "seatview", "calendar", "biff", "together"] },
     { id: "coll", label: "컬렉션",
-      secs: ["collection", "quiz", "shop"] },
+      secs: ["collection", "atlas", "alchemy", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
@@ -5319,6 +5319,7 @@
     shelf:      { name: "진열장" },
     record:     { name: "기록" },
     collage:    { name: "콜라주" },
+    zine:       { name: "매거진 진(Zine)" },
     taste:      { name: "취향 분석" },
     cinema:     { name: "극장 시간표" },
     seatview:   { name: "좌석 시야" },
@@ -5326,6 +5327,8 @@
     biff:       { name: "부산국제영화제" },
     together:   { name: "온라인 시네마" },
     collection: { name: "선정 목록" },
+    atlas:      { name: "성지순례 3D" },
+    alchemy:    { name: "DNA 연금술" },
     quiz:       { name: "영화 퀴즈" },
     shop:       { name: "영화 게임" },
     board:      { name: "자유게시판" }
@@ -8324,6 +8327,18 @@
           '<div><b>온라인 시네마 · 재즈 라운지</b><span>프리미엄 3D 상영관과 보이스 라운지에서 친구들과 함께 감상해 보세요.</span></div>' +
           '<i>›</i>' +
         '</button>' +
+        '<button type="button" class="mpromo" data-mgo="atlas">' +
+          '<div><b>시네마 성지순례 아틀라스 (3D 지구본)</b><span>명작 영화의 실제 촬영지를 3D 지구본에 꽂고 하루 여행 코스를 만들어 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mgo="alchemy">' +
+          '<div><b>시네마 DNA 연금술사</b><span>전혀 다른 두 영화를 합성해 가상 신작 시놉시스와 포스터를 만들어 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
+        '<button type="button" class="mpromo" data-mgo="zine">' +
+          '<div><b>A5 독립영화 매거진 · 진(Zine) PDF</b><span>내 별점과 한줄평을 실물 출력용 A5 매거진 PDF로 자동 조판해 소장해 보세요.</span></div>' +
+          '<i>›</i>' +
+        '</button>' +
         '<button type="button" class="mpromo" data-mgo="quiz">' +
           '<div><b>영화 스틸컷 퀴즈</b><span>장면 한 컷만 보고 영화 제목을 맞혀 보세요.</span></div>' +
           '<i>›</i>' +
@@ -8643,7 +8658,7 @@
       else if (k === "rate") activeBot = "rate";
       else if (k === "mypage") activeBot = "mypage";
       else if (menuOf(k) === "show") activeBot = "cinema";
-      else if (k === "record" || k === "shelf" || k === "collage" || k === "taste") activeBot = "record";
+      else if (k === "record" || k === "shelf" || k === "collage" || k === "zine" || k === "taste") activeBot = "record";
       else if (k === "search") activeBot = "";
       else activeBot = "mhome";
       Array.prototype.forEach.call(mnav.querySelectorAll("[data-mtab]"), function (b) {
@@ -10574,7 +10589,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=309").then(function (mod) {
+          import("/diorama25d.js?v=310").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

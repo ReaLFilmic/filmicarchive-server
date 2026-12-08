@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시네필 매거진 · A5 진(Zine) PDF 조판기</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --panel:#14151a; --panel2:#1c1e26; --edge:rgba(255,255,255,.10); --paper:#f4f4f7; --mut:#8c90a0;
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
+    --serif:"Noto Serif KR",Georgia,serif;
+  }
+  html[data-mode="light"]{
+    --panel:#ffffff; --panel2:#f4f5f9; --edge:rgba(0,0,0,.09); --paper:#141518; --mut:#6d7280;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--paper);font-family:var(--sans);background:transparent}
+  .wrap{max-width:1200px;margin:0 auto;padding:12px 6px 44px;display:flex;flex-direction:column;gap:16px}
+
+  .ctrl-bar{
+    border-radius:16px;border:1px solid var(--edge);background:var(--panel);padding:16px 18px;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .ctrl-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .ctrl-top h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em}
+  .ctrl-top p{margin:3px 0 0;font-size:12.5px;color:var(--mut)}
+  .ctrl-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  @media (max-width:780px){ .ctrl-fields{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  .cf{display:flex;flex-direction:column;gap:4px}
+  .cf label{font-size:11px;font-weight:700;color:var(--mut)}
+  .cf input,.cf select{
+    height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--edge);
+    background:var(--panel2);color:var(--paper);font-family:var(--sans);font-size:12.5px;
+  }
+  .ctrl-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .zbtn{
+    height:36px;padding:0 15px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;
+    border:1px solid var(--edge);background:var(--panel2);color:var(--paper);
+  }
+  .zbtn.pri{background:var(--paper);border-color:var(--paper);color:var(--panel)}
+
+  /* A5 매거진 프리뷰 시트 (148mm × 210mm 비율) */
+  .sheets{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:8px 0}
+  .a5-page{
+    width:460px;height:652px;position:relative;overflow:hidden;border-radius:6px;
+    box-shadow:0 22px 54px rgba(0,0,0,.42);display:flex;flex-direction:column;
+    padding:26px 26px 22px;font-family:var(--sans);
+  }
+  .sheets[data-ztheme="modern"] .a5-page{background:#ffffff;color:#111114;border:1px solid #d4d4dc}
+  .sheets[data-ztheme="warm"]   .a5-page{background:#f7f2e8;color:#1f1a14;border:1px solid #dfd6c4}
+  .sheets[data-ztheme="dark"]   .a5-page{background:#111216;color:#f3f3f6;border:1px solid #2a2c36}
+
+  .p-kicker{font-family:Archivo,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.62;display:flex;justify-content:space-between}
+  .p-rule{height:1px;background:currentColor;opacity:.22;margin:8px 0 14px}
+  .p-foot{margin-top:auto;padding-top:10px;border-top:1px solid currentColor;opacity:.45;font-size:9.5px;display:flex;justify-content:space-between;font-family:Archivo,sans-serif}
+
+  /* Cover */
+  .cov-title{font-family:Archivo,sans-serif;font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:.94;margin:8px 0 6px}
+  .cov-sub{font-family:var(--serif);font-size:13px;opacity:.75;margin:0 0 14px}
+  .cov-hero{flex:1;min-height:0;border-radius:4px;overflow:hidden;position:relative;background:#1a1c22}
+  .cov-hero img{width:100%;height:100%;object-fit:cover;display:block}
+  .cov-cap{
+    position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;
+    background:rgba(10,10,14,.78);color:#fff;border-radius:4px;backdrop-filter:blur(8px);
+  }
+  .cov-cap b{font-size:14px;display:block}
+  .cov-cap span{font-size:11px;opacity:.8}
+
+  /* TOC & Stats */
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+  .stat-box{padding:10px;border:1px solid currentColor;border-radius:4px;opacity:.92}
+  .stat-box b{font-family:Archivo,sans-serif;font-size:22px;display:block;line-height:1.1}
+  .stat-box span{font-size:10px;opacity:.68}
+  .ed-note{font-family:var(--serif);font-size:12.5px;line-height:1.75;margin:0 0 14px;opacity:.88}
+  .toc-list{display:flex;flex-direction:column;gap:7px}
+  .toc-item{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px dotted currentColor;padding-bottom:4px;opacity:.86}
+
+  /* Feature Review Spread */
+  .feat-item{display:flex;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(128,128,128,.22)}
+  .feat-item:last-of-type{border-bottom:0}
+  .feat-post{width:86px;height:129px;object-fit:cover;border-radius:3px;flex:none;background:#222}
+  .feat-body{flex:1;min-width:0}
+  .feat-body h3{margin:0 0 3px;font-size:15px;font-weight:800;line-height:1.25}
+  .feat-meta{font-size:10.5px;opacity:.65;margin-bottom:6px;font-weight:700}
+  .feat-quote{font-family:var(--serif);font-size:12px;line-height:1.65;margin:0;opacity:.9}
+
+  /* Index Contact Sheet */
+  .idx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .idx-cell img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:3px;display:block;background:#222}
+  .idx-cell b{display:block;font-size:9.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .idx-cell span{display:block;font-size:9px;opacity:.65}
+
+  /* 실제 A5 인쇄 / PDF 출력 전용 스타일 */
+  @media print {
+    @page { size: A5 portrait; margin: 0; }
+    body { background: #fff !important; }
+    .ctrl-bar { display: none !important; }
+    .wrap { padding: 0; max-width: none; }
+    .sheets { display: block; padding: 0; }
+    .a5-page {
+      width: 148mm !important; height: 210mm !important; margin: 0 !important;
+      border-radius: 0 !important; box-shadow: none !important; border: 0 !important;
+      page-break-after: always; break-after: page;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .a5-page:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ctrl-bar">
+    <div class="ctrl-top">
+      <div>
+        <h1>A5 독립영화 매거진 · 진(Zine) PDF 자동 조판기</h1>
+        <p>내 별점과 한줄평을 인쇄소 규격 A5 독립출판 매거진(4페이지)으로 자동 조판해 PDF로 소장할 수 있습니다.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="zbtn" id="btnSampleToggle">샘플 에디션 보기</button>
+        <button type="button" class="zbtn pri" id="btnPrintPdf">A5 PDF 저장 · 인쇄 🖨️</button>
+      </div>
+    </div>
+    <div class="ctrl-fields">
+      <div class="cf"><label>매거진 제호 (TITLE)</label><input id="zTitle" value="CAHIERS DE MON ARCHIVE" maxlength="32"></div>
+      <div class="cf"><label>발행호 (ISSUE)</label><input id="zIssue" value="NO. 01 — 2026 WINTER" maxlength="28"></div>
+      <div class="cf"><label>편집장 (EDITOR)</label><input id="zEditor" value="CINEPHILE" maxlength="24"></div>
+      <div class="cf"><label>지류 · 디자인 테마</label>
+        <select id="zTheme">
+          <option value="warm">웜 페이퍼 독립서점 진</option>
+          <option value="modern">모더니스트 블랙 & 화이트</option>
+          <option value="dark">미드나잇 다크 아카이브</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheets" id="zineSheets" data-ztheme="warm"></div>
+</div>
+
+<script>
+(function () {
+  var APP = null;
+  try { APP = window.parent && window.parent.APP ? window.parent.APP : null; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
+
+  var SAMPLE_FILMS = [
+    { tmdbId: 843,    ko: "화양연화", year: 2000, score: 5.0, comment: "스쳐 지나가는 좁은 복도와 붉은 커튼 사이로 흘러내리는, 끝내 말하지 못한 사랑의 온도." },
+    { tmdbId: 705996, ko: "헤어질 결심", year: 2022, score: 5.0, comment: "마침내 안개가 걷히고 파도가 밀려올 때 비로소 완성되는 가장 정교한 미결의 멜로." },
+    { tmdbId: 496243, ko: "기생충", year: 2019, score: 5.0, comment: "계단을 오르내리는 수직의 미장센만으로 한 시대의 계급 구조를 해부한 완벽한 설계도." },
+    { tmdbId: 11104,  ko: "중경삼림", year: 1994, score: 4.5, comment: "유통기한이 지나지 않는 감정이 있다면, 아마 5월 1일의 파인애플 통조림 같은 이 영화일 것이다." },
+    { tmdbId: 76,     ko: "비포 선라이즈", year: 1995, score: 4.5, comment: "비엔나의 밤을 걸으며 나눈 대화만으로 평생의 기억을 지어 올리는 청춘의 마법." },
+    { tmdbId: 976893, ko: "퍼펙트 데이즈", year: 2023, score: 4.5, comment: "매일 아침 햇살에 흔들리는 나뭇잎 그림자를 올려다보는 것만으로도 충분한 하루의 시학." },
+    { tmdbId: 78,     ko: "블레이드 러너", year: 1982, score: 4.5, comment: "빗속의 눈물처럼 사라질 기억들을 붙잡으려는 네온빛 디스토피아의 서사시." },
+    { tmdbId: 120467, ko: "그랜드 부다페스트 호텔", year: 2014, score: 4.5, comment: "파스텔톤 대칭 프레임 속에 조심스럽게 봉인해 둔 사라진 시대의 우아함." },
+    { tmdbId: 539,    ko: "싸이코", year: 1960, score: 4.5, comment: "관객의 시선과 윤리를 단 한 번의 컷으로 전복시키는 서스펜스의 교과서." },
+    { tmdbId: 25538,  ko: "하나 그리고 둘", year: 2000, score: 5.0, comment: "우리가 볼 수 없는 뒤통수를 찍어 보여주던 소년의 카메라처럼, 영화는 삶의 반쪽을 채운다." },
+    { tmdbId: 129,    ko: "센과 치히로의 행방불명", year: 2001, score: 4.5, comment: "이름을 잊지 않는 한 우리는 언제든 다시 돌아갈 수 있다는 가장 찬란한 동화." },
+    { tmdbId: 153,    ko: "사랑도 통역이 되나요?", year: 2003, score: 4.0, comment: "낯선 도시의 불면 속에서 우연히 맞닿은 두 고독의 조용한 속삭임." },
+  ];
+
+  var forceSample = false;
+
+  function collectUserFilms() {
+    if (forceSample || !APP || !Array.isArray(APP.library)) return SAMPLE_FILMS;
+    var out = [];
+    APP.library.forEach(function (f) {
+      var sc = Number(APP.score ? APP.score(f.id) : 0) || 0;
+      if (sc <= 0) return;
+      var rec = (APP.records && APP.records[f.id]) || {};
+      var cmt = rec.comment || rec.note || f.comment || "";
+      out.push({
+        tmdbId: f.tmdbId || f.id,
+        ko: f.ko || f.en || "제목 없음",
+        year: f.year || "",
+        score: sc,
+        comment: String(cmt || "").trim()
+      });
+    });
+    out.sort(function (a, b) { return (b.score - a.score) || ((b.comment.length > 0 ? 1 : 0) - (a.comment.length > 0 ? 1 : 0)); });
+    return out.length >= 3 ? out : SAMPLE_FILMS;
+  }
+
+  function renderZine() {
+    var films = collectUserFilms();
+    var isSample = (films === SAMPLE_FILMS);
+    $("btnSampleToggle").textContent = forceSample ? "내 실제 기록으로 전환" : (isSample ? "샘플 미리보기 중" : "샘플 에디션 보기");
+    if (APP && APP.me && APP.me.nickname && $("zEditor").value === "CINEPHILE") {
+      $("zEditor").value = APP.me.nickname;
+    }
+
+    var title = $("zTitle").value.trim() || "FILM ARCHIVE ZINE";
+    var issue = $("zIssue").value.trim() || "NO. 01";
+    var editor = $("zEditor").value.trim() || "CINEPHILE";
+    var theme = $("zTheme").value || "warm";
+    var sheets = $("zineSheets");
+    sheets.setAttribute("data-ztheme", theme);
+
+    var avg = films.reduce(function (s, x) { return s + x.score; }, 0) / Math.max(1, films.length);
+    var fiveCnt = films.filter(function (x) { return x.score >= 5.0; }).length;
+    var hero = films[0];
+    var featA = films.slice(0, 3);
+    var featB = films.slice(3, 6);
+    var idxFilms = films.slice(0, 12);
+
+    var pUrl = function (tid) { return "/api/watch/poster/" + tid + "?lang=ko&sz=w342"; };
+
+    var page1 =
+      '<article class="a5-page">' +
+        '<div class="p-kicker"><span>' + esc(issue) + '</span><span>A5 ARCHIVAL EDITION</span></div>' +
+        '<div class="p-rule"></div>' +
+        '<h2 class="cov-title">' + esc(title) + '</h2>' +
+        '<p class="cov-sub">편집장 ' + esc(editor) + '의 개인 영화 아카이브 · 엄선 ' + films.length + '편</p>' +
+        '<div class="cov-hero">' +
+          '<img src="' + pUrl(hero.tmdbId) + '" alt="' + esc(hero.ko) + '">' +
+          '<div class="cov-cap"><b>COVER FEATURE · ' + esc(hero.ko) + ' (' + esc(hero.year) + ')</b><span>★ ' + hero.score.toFixed(1) + ' — ' + esc((hero.comment || "올해의 가장 선명한 잔상").slice(0, 58)) + '</span></div>' +
+        '</div>' +
+        '<div class="p-foot"><span>FILM ARCHIVE PRESS</span><span>PAGE 01</span></div>' +
+      '</article>';
+
+    var page2 =
+      '<article class="a5-page">' +
+        '<div class="p-kicker"><span>EDITORIAL &amp; INDEX</span><span>' + esc(issue) + '</span></div>' +
+        '<div class="p-rule"></div>' +
+        '<div class="stat-row">' +
+          '<div class="stat-box"><b>' + films.length + '</b><span>수록 작품 수</span></div>' +
+          '<div class="stat-box"><b>★ ' + avg.toFixed(2) + '</b><span>평균 별점</span></div>' +
+          '<div class="stat-box"><b>' + fiveCnt + '</b><span>만점 인생작</span></div>' +
+        '</div>' +
+        '<p class="ed-note">“극장의 불이 꺼지고 스크린에 첫 빛이 떨어지는 순간부터, 우리는 타인의 시간 속에서 자신의 기억을 발견한다. 이 작은 A5 진(Zine)은 ' + esc(editor) + '이(가) 기록해 온 ' + films.length + '편의 영화와 그 여운을 종이 위에 봉인한 개인 아카이브다.”</p>' +
+        '<div class="toc-list">' +
+          '<div class="toc-item"><span>01 · COVER FEATURE — ' + esc(hero.ko) + '</span><b>P.01</b></div>' +
+          '<div class="toc-item"><span>02 · EDITORIAL NOTE &amp; ARCHIVE STATS</span><b>P.02</b></div>' +
+          '<div class="toc-item"><span>03 · MASTERPIECE ESSAYS (PART I)</span><b>P.03</b></div>' +
+          '<div class="toc-item"><span>04 · CONTACT SHEET &amp; COLOPHON</span><b>P.04</b></div>' +
+        '</div>' +
+        '<div class="p-foot"><span>EDITED BY ' + esc(editor) + '</span><span>PAGE 02</span></div>' +
+      '</article>';
+
+    var page3 =
+      '<article class="a5-page">' +
+        '<div class="p-kicker"><span>MASTERPIECE ESSAYS</span><span>SELECTED REVIEWS</span></div>' +
+        '<div class="p-rule"></div>' +
+        featA.map(function (f) {
+          return '<div class="feat-item">' +
+            '<img class="feat-post" src="' + pUrl(f.tmdbId) + '" alt="' + esc(f.ko) + '">' +
+            '<div class="feat-body">' +
+              '<h3>' + esc(f.ko) + '</h3>' +
+              '<div class="feat-meta">' + esc(f.year) + ' · ★ ' + f.score.toFixed(1) + '</div>' +
+              '<p class="feat-quote">“' + esc(f.comment || "오래도록 기억에 남을 한 편의 영화.") + '”</p>' +
+            '</div>' +
+          '</div>';
+        }).join("") +
+        '<div class="p-foot"><span>' + esc(title) + '</span><span>PAGE 03</span></div>' +
+      '</article>';
+
+    var page4 =
+      '<article class="a5-page">' +
+        '<div class="p-kicker"><span>ARCHIVE CONTACT SHEET</span><span>12 FRAMES</span></div>' +
+        '<div class="p-rule"></div>' +
+        '<div class="idx-grid">' +
+          idxFilms.map(function (f) {
+            return '<div class="idx-cell">' +
+              '<img src="' + pUrl(f.tmdbId) + '" alt="' + esc(f.ko) + '">' +
+              '<b>' + esc(f.ko) + '</b><span>★ ' + f.score.toFixed(1) + ' · ' + esc(f.year) + '</span>' +
+            '</div>';
+          }).join("") +
+        '</div>' +
+        '<div class="p-foot"><span>PRINTED WITH FILM ARCHIVE ZINE STUDIO</span><span>PAGE 04</span></div>' +
+      '</article>';
+
+    sheets.innerHTML = page1 + page2 + page3 + page4;
+  }
+
+  ["zTitle", "zIssue", "zEditor", "zTheme"].forEach(function (id) {
+    $(id).addEventListener("input", renderZine);
+    $(id).addEventListener("change", renderZine);
+  });
+  $("btnSampleToggle").onclick = function () { forceSample = !forceSample; renderZine(); };
+  $("btnPrintPdf").onclick = function () { window.print(); };
+
+  renderZine();
+
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (d && d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
+  });
+  (function () {
+    var last = 0;
+    function report() {
+      try {
+        var h = Math.ceil(document.querySelector(".wrap").scrollHeight + 28);
+        if (Math.abs(h - last) < 8) return;
+        last = h;
+        parent.postMessage({ tag: "proto-height", k: "zine", h: h }, "*");
+      } catch (e) {}
+    }
+    window.addEventListener("load", report);
+    setInterval(report, 400);
+  })();
+})();
+</script>
+</body>
+</html>
