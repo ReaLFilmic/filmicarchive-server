@@ -2182,7 +2182,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=312>; rel=preload; as=style, </app.js?v=312>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=313>; rel=preload; as=style, </app.js?v=313>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3724,6 +3724,137 @@ def logout():
 # (RENDER_EXTERNAL_URL 이 없는 내 컴퓨터에서는 아무 일도 하지 않습니다)
 import keepalive
 keepalive.start()
+
+
+
+
+# ──────────────────────────── 시네마 DNA 연금술사 스토리 생성 API (v313) ────────────────────────────
+def _fetch_tmdb_film_brief(tmdb_id, key):
+    try:
+        d = _cur_tmdb_get(f"movie/{int(tmdb_id)}", {"language": "ko-KR", "append_to_response": "credits,keywords"}, key, 4.0)
+        if not isinstance(d, dict) or not d.get("id"):
+            return None
+        crew = (d.get("credits") or {}).get("crew") or []
+        cast = (d.get("credits") or {}).get("cast") or []
+        director = next((c.get("name") for c in crew if c.get("job") == "Director"), "") or "감독 미상"
+        dop = next((c.get("name") for c in crew if c.get("job") == "Director of Photography"), "")
+        composer = next((c.get("name") for c in crew if c.get("job") in ("Original Music Composer", "Music")), "")
+        genres = [g.get("name") for g in (d.get("genres") or []) if g.get("name")][:3]
+        kws = [k.get("name") for k in ((d.get("keywords") or {}).get("keywords") or []) if k.get("name")][:6]
+        return {
+            "id": int(d["id"]),
+            "ko": d.get("title") or d.get("original_title") or "",
+            "en": d.get("original_title") or "",
+            "year": str(d.get("release_date") or "")[:4],
+            "runtime": int(d.get("runtime") or 115),
+            "overview": str(d.get("overview") or "").strip(),
+            "tagline": str(d.get("tagline") or "").strip(),
+            "genres": genres or ["드라마"],
+            "director": director,
+            "dop": dop,
+            "composer": composer,
+            "cast": [c.get("name") for c in cast[:4] if c.get("name")],
+            "keywords": kws,
+        }
+    except Exception:
+        return None
+
+
+def _try_gemini_alchemy(fa, fb, tone, twist):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    prompt = (
+        "너는 베를린/칸 영화제 수석 프로그래머이자 시나리오 작가다. "
+        "아래 두 영화를 진짜로 창의적으로 융합한 신작 영화 기획안을 JSON으로만 작성해라. "
+        "오글거리는 AI 클리셰('불가역적 밤', '진실과 환상의 경계', '습한 밤' 등)를 절대 쓰지 말고, "
+        "실제 영화 시놉시스처럼 구체적인 인물 직업·사건·장소·갈등을 살려 써라.\n\n"
+        f"[영화 A] {fa['ko']} ({fa['year']}) / 감독: {fa['director']} / 장르: {', '.join(fa['genres'])} / 출연: {', '.join(fa['cast'][:2])}\n"
+        f"줄거리 A: {fa['overview'][:320]}\n\n"
+        f"[영화 B] {fb['ko']} ({fb['year']}) / 감독: {fb['director']} / 장르: {', '.join(fb['genres'])} / 출연: {', '.join(fb['cast'][:2])}\n"
+        f"줄거리 B: {fb['overview'][:320]}\n\n"
+        f"요청 톤: {tone}\n추가 아이디어: {twist or '없음'}\n\n"
+        '반드시 다음 키를 가진 순수 JSON 객체만 출력:\n'
+        '{"title":"한국어 신작 제목","en_title":"ENGLISH TITLE","logline":"한 문장 로그라인",'
+        '"act1":"1막 발단 (2~3문장, 구체적 사건)","act2":"2막 전개와 반전 (2~3문장)","act3":"3막 클라이맥스와 결말 여운 (2~3문장)",'
+        '"opening_scene":"오프닝 씬 묘사 (INT./EXT. 형식 2~3문장)","visual_note":"촬영·화면비·조명 컨셉 1문장","sound_note":"음악·사운드 컨셉 1문장"}'
+    )
+    try:
+        r = _requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}",
+            json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.85, "responseMimeType": "application/json"}},
+            timeout=12.0,
+        )
+        if not r.ok:
+            return None
+        txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        m = re.search(r"\{[\s\S]*\}", txt)
+        if not m:
+            return None
+        obj = json.loads(m.group(0))
+        if obj.get("title") and obj.get("act1") and obj.get("act2"):
+            return obj
+    except Exception:
+        return None
+    return None
+
+
+def _build_local_alchemy(fa, fb, tone, twist):
+    """GEMINI_API_KEY 미설정 시에도 두 영화의 실제 TMDB 줄거리·인물·배경을 교차해 3막 트리트먼트를 구성합니다."""
+    ov_a = [s.strip() for s in re.split(r"(?<=[.!?다])\s+", fa.get("overview") or "") if len(s.strip()) > 12]
+    ov_b = [s.strip() for s in re.split(r"(?<=[.!?다])\s+", fb.get("overview") or "") if len(s.strip()) > 12]
+    hook_a = ov_a[0] if ov_a else f"<{fa['ko']}>의 사건이 시작된다."
+    hook_b = ov_b[0] if ov_b else f"<{fb['ko']}>의 인물들이 얽히기 시작한다."
+    mid_a  = ov_a[1] if len(ov_a) > 1 else f"사건은 점차 통제할 수 없는 국면으로 번진다."
+    mid_b  = ov_b[1] if len(ov_b) > 1 else f"두 사람 사이의 균열이 수면 위로 드러난다."
+
+    c_a = (fa.get("cast") or ["주인공 A"])[0]
+    c_b = (fb.get("cast") or ["주인공 B"])[0]
+    tone_map = {
+        "thriller": ("서스펜스 스릴러", "고정 카메라와 좁은 실내 구도로 압박감을 조이고, 편집 리듬을 후반부로 갈수록 급격히 당긴다.", "저역 현악 스트링과 환경 소음(시계·빗소리)을 전면에 배치한다."),
+        "melo":     ("멜로 드라마",     "인물 클로즈업과 슬로모션, 창문 너머 자연광을 활용해 감정의 여백을 남긴다.", "절제된 첼로·피아노 테마를 반복 변주해 여운을 쌓는다."),
+        "sf":       ("SF · 초현실",     "2.39:1 아나모픽 와이드 렌즈와 차가운 네온·유리 반사광으로 낯선 공간감을 만든다.", "아날로그 신스 패드와 공간 잔향(Reverb)을 길게 끌어간다."),
+        "comedy":   ("블랙코미디",      "대칭 구도와 정면 아이레벨 숏으로 인물들의 아이러니한 상황을 건조하게 포착한다.", "경쾌한 재즈·타악기 리듬으로 긴장감을 비튼다."),
+    }
+    t_lbl, v_note, s_note = tone_map.get(tone, tone_map["thriller"])
+    twist_line = f" 특히 '{twist}'라는 설정이 두 세계를 잇는 결정적 변수로 작동한다." if twist else ""
+    return {
+        "title": f"{fa['ko'].split(' ')[0]} / {fb['ko'].split(' ')[-1]}",
+        "en_title": f"{(fa['en'] or 'FILM A').upper()} × {(fb['en'] or 'FILM B').upper()}",
+        "logline": f"<{fa['ko']}>의 사건 구조와 <{fb['ko']}>의 인물 정서를 '{t_lbl}' 톤으로 재구성한 크로스오버 프로젝트.",
+        "act1": f"[1막 · 발단] {hook_a} 한편, 같은 시기 다른 장소에서는 {hook_b}{twist_line}",
+        "act2": f"[2막 · 교차] {c_a}가 맡은 인물이 사건의 단서를 쫓다 {c_b}의 영역으로 진입한다. {mid_a} 동시에 {mid_b}",
+        "act3": f"[3막 · 결말] {fa['director']}식 서사적 긴장이 정점에 달하는 순간, {fb['director']} 특유의 정서적 반전이 터지며 두 인물은 각자의 선택을 마주한다.",
+        "opening_scene": f"EXT. 도시 외곽 — 새벽. {c_a}가 낡은 가방을 들고 정지한 화면 왼쪽에서 오른쪽으로 천천히 걸어 들어온다. 멀리서 {c_b}가 서 있는 창문 불빛이 하나 켜지며 컷이 넘어간다.",
+        "visual_note": v_note,
+        "sound_note": s_note,
+        "source": "tmdb_engine",
+    }
+
+
+@app.route("/api/alchemy/fuse", methods=["POST"])
+def api_alchemy_fuse():
+    body = request.get_json(silent=True) or {}
+    tid_a = int(body.get("tmdb_a") or 0)
+    tid_b = int(body.get("tmdb_b") or 0)
+    tone = str(body.get("tone") or "thriller").strip().lower()
+    twist = str(body.get("twist") or "").strip()[:120]
+    if tid_a <= 0 or tid_b <= 0:
+        return jsonify({"ok": False, "error": "두 영화를 모두 선택해 주세요"}), 400
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    fa = _fetch_tmdb_film_brief(tid_a, key) if key else None
+    fb = _fetch_tmdb_film_brief(tid_b, key) if key else None
+    if not fa:
+        fa = {"id": tid_a, "ko": str(body.get("ko_a") or "영화 A"), "en": str(body.get("en_a") or "FILM A"), "year": str(body.get("year_a") or ""), "runtime": 110, "overview": "", "genres": ["드라마"], "director": str(body.get("dir_a") or "감독 A"), "cast": []}
+    if not fb:
+        fb = {"id": tid_b, "ko": str(body.get("ko_b") or "영화 B"), "en": str(body.get("en_b") or "FILM B"), "year": str(body.get("year_b") or ""), "runtime": 115, "overview": "", "genres": ["미스터리"], "director": str(body.get("dir_b") or "감독 B"), "cast": []}
+
+    story = _try_gemini_alchemy(fa, fb, tone, twist)
+    if story:
+        story["source"] = "gemini"
+    else:
+        story = _build_local_alchemy(fa, fb, tone, twist)
+    return jsonify({"ok": True, "filmA": fa, "filmB": fb, "story": story})
 
 
 if __name__ == "__main__":

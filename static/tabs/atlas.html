@@ -111,9 +111,13 @@
       <p>전 세계 명작 영화의 실제 촬영지를 3D 지구본에 꽂고, 내가 본 영화로 하루짜리 여행 코스를 만듭니다.</p>
     </div>
     <div class="filters" id="atlasFilters">
-      <button type="button" class="pill" data-f="all" aria-pressed="true">전체 촬영지</button>
-      <button type="button" class="pill" data-f="watched" aria-pressed="false">내가 본 영화만</button>
-      <button type="button" class="pill" data-f="fav" aria-pressed="false">인생작 (★4.5+)</button>
+      <input type="search" id="atlasSearch" placeholder="도시 · 영화 · 장소 검색…" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--edge);background:var(--panel2);color:var(--paper);font-size:12px;width:170px">
+      <button type="button" class="pill" data-f="all" aria-pressed="true">전체</button>
+      <button type="button" class="pill" data-f="kr" aria-pressed="false">한국</button>
+      <button type="button" class="pill" data-f="asia" aria-pressed="false">아시아</button>
+      <button type="button" class="pill" data-f="eu" aria-pressed="false">유럽</button>
+      <button type="button" class="pill" data-f="world" aria-pressed="false">미주·기타</button>
+      <button type="button" class="pill" data-f="watched" aria-pressed="false">내 기록</button>
     </div>
   </div>
 
@@ -233,6 +237,88 @@ const SPOTS = [
   // 뉴질랜드 · 아이슬란드
   { id: "nz1", city: "뉴질랜드", country: "NZ", lat: -37.8721, lon: 175.6829, tmdb: 120, film: "반지의 제왕", year: 2001, place: "마타마타 호비튼 마을", slot: "오전 10:30", note: "샤이어의 푸른 언덕과 둥근 호빗 문이 그대로 보존된 판타지 성지." },
   { id: "is1", city: "아이슬란드", country: "IS", lat: 64.0160, lon: -16.9750, tmdb: 157336, film: "인터스텔라", year: 2014, place: "스비나펠스요쿨 빙하 (만 박사의 행성)", slot: "오후 14:00", note: "끝없이 펼쳐진 얼음 평원이 외계 행성으로 변신한 실제 로케이션." },
+
+  // 인천 · 전주 · 강릉 · 경주 · 대구 (한국 확장)
+  { id: "ic1", city: "인천", country: "KR", lat: 37.4758, lon: 126.6177, tmdb: 670, film: "올드보이", year: 2003, place: "인천 차이나타운 · 자유공원 계단", slot: "오전 10:30", note: "근대 개항장 골목과 붉은 벽돌 건물이 어우러진 한국 누아르 단골 로케이션." },
+  { id: "ic2", city: "인천", country: "KR", lat: 37.4602, lon: 126.4407, tmdb: 396535, film: "버닝", year: 2018, place: "영종도 · 파주 접경지대 노을 도로", slot: "오후 17:00", note: "해미와 종수의 공허한 황혼을 닮은 서해안 안개와 갯벌 수평선." },
+  { id: "jj3", city: "전주", country: "KR", lat: 35.8147, lon: 127.1526, tmdb: 38128, film: "8월의 크리스마스", year: 1998, place: "군산 초원사진관 · 전주 영화의 거리", slot: "오후 14:00", note: "정원과 다림의 미소가 머물던 초원사진관과 전주국제영화제 거리." },
+  { id: "gn1", city: "강릉", country: "KR", lat: 37.7955, lon: 128.9189, tmdb: 10315, film: "봄날은 간다", year: 2001, place: "삼척 맹방해변 · 강릉 대나무숲", slot: "오전 10:00", note: "상우가 붐 마이크를 들고 대나무 바람 소리를 녹음하던 서정적 동해안." },
+  { id: "gj1", city: "경주", country: "KR", lat: 35.8347, lon: 129.2189, tmdb: 294963, film: "경주", year: 2014, place: "대릉원 고분군 · 아리솔 찻집", slot: "오후 15:00", note: "최현이 7년 전 춘화를 찾아 거닐던 느린 호흡의 경주 산책로." },
+  { id: "bs5", city: "부산", country: "KR", lat: 35.1011, lon: 129.0267, tmdb: 20453, film: "친구", year: 2001, place: "자갈치시장 · 영도대교 도개 현장", slot: "오후 14:00", note: "네 친구가 골목을 뛰어다니던 옛 부산항과 영도대교의 풍경." },
+  { id: "bs6", city: "부산", country: "KR", lat: 35.0975, lon: 129.0104, tmdb: 496243, film: "브로커", year: 2022, place: "감천문화마을 · 송도 해안산책로", slot: "오후 16:00", note: "고레에다 히로카즈 감독이 담아낸 부산의 계단식 언덕과 바다." },
+  { id: "sl5", city: "서울", country: "KR", lat: 37.5610, lon: 126.9860, tmdb: 244786, film: "추격자", year: 2008, place: "망원동 · 마포 골목길", slot: "저녁 20:00", note: "비 오는 밤 숨 가쁜 추격전이 펼쳐진 서울 서부 주택가 골목." },
+  { id: "sl6", city: "서울", country: "KR", lat: 37.5559, lon: 126.9723, tmdb: 500, film: "소공녀", year: 2017, place: "해방촌 · 남산 소월길", slot: "오후 17:30", note: "미소가 위스키 한 잔을 위해 서울 곳곳을 떠돌던 노을빛 언덕길." },
+
+  // 오사카 · 오타루 · 가마쿠라 · 히로시마 (일본 확장)
+  { id: "os1", city: "오사카", country: "JP", lat: 34.6687, lon: 135.5013, tmdb: 9693, film: "블랙 레인", year: 1989, place: "도톤보리 네온 운하", slot: "저녁 19:30", note: "리들리 스콧이 사이버펑크 감성으로 담아낸 오사카의 밤." },
+  { id: "os2", city: "오사카", country: "JP", lat: 34.6525, lon: 135.5063, tmdb: 40096, film: "조제, 호랑이 그리고 물고기들", year: 2003, place: "신세카이 · 가이유칸 수족관", slot: "오후 14:30", note: "츠네오와 조제가 유모차를 밀고 데이트하던 오사카 수족관과 골목." },
+  { id: "ot1", city: "오타루", country: "JP", lat: 43.1907, lon: 140.9947, tmdb: 11219, film: "러브레터", year: 1995, place: "오타루 운하 · 후나미자카 언덕", slot: "오전 10:00", note: "'오겡끼데스까'의 설원과 편지를 배달하던 오타루의 가파른 언덕길." },
+  { id: "ot2", city: "오타루", country: "JP", lat: 43.1865, lon: 141.0020, tmdb: 11219, film: "러브레터", year: 1995, place: "구 일본우센 오타루 지점 · 텐구야마", slot: "오후 15:30", note: "눈 덮인 오타루 시내와 바다가 한눈에 내려다보이는 전망대." },
+  { id: "km1", city: "가마쿠라", country: "JP", lat: 35.3067, lon: 139.5020, tmdb: 342502, film: "바닷마을 다이어리", year: 2015, place: "에노덴 고쿠라쿠지 역 · 시치리가하마 해변", slot: "오후 14:00", note: "네 자매가 바다를 보며 걷던 낡은 목조 기차역과 벚꽃 터널." },
+  { id: "km2", city: "가마쿠라", country: "JP", lat: 35.3066, lon: 139.5005, tmdb: 78383, film: "슬램덩크", year: 2022, place: "가마쿠라코코마에 건널목", slot: "오후 16:30", note: "초록색 에노덴 열차 뒤로 에노시마 바다가 펼쳐지는 전설의 건널목." },
+  { id: "hr1", city: "히로시마", country: "JP", lat: 34.3955, lon: 132.4536, tmdb: 758866, film: "드라이브 마이 카", year: 2021, place: "히로시마 평화기념공원 · 아키나다 대교", slot: "오후 15:00", note: "빨간 사브 900 터보를 타고 안톤 체호프 대사를 들으며 달리던 해안 도로." },
+  { id: "tk5", city: "도쿄", country: "JP", lat: 35.6272, lon: 139.7711, tmdb: 1585, film: "괴물 (고레에다)", year: 2023, place: "스와호 · 도쿄 근교 폐철도 터널", slot: "오후 16:00", note: "두 소년의 비밀 기지가 숨어 있던 숲속 터널의 빛." },
+
+  // 상하이 · 방콕 · 싱가포르 · 뭄바이 · 마카오 (아시아 확장)
+  { id: "sh1", city: "상하이", country: "CN", lat: 31.2400, lon: 121.4900, tmdb: 152601, film: "그녀 (Her)", year: 2013, place: "푸둥 루자쭈이 육교 · 스카이라인", slot: "오후 17:00", note: "근미래 LA의 배경으로 실제 촬영된 상하이의 곡선 보행교와 마천루." },
+  { id: "sh2", city: "상하이", country: "CN", lat: 31.2335, lon: 121.4850, tmdb: 4977, film: "색, 계", year: 2007, place: "와이탄 · 난징시루 아르데코 거리", slot: "저녁 19:30", note: "1940년대 상하이의 팽팽한 긴장감이 흐르던 고풍스러운 거리." },
+  { id: "bk1", city: "방콕", country: "TH", lat: 13.7248, lon: 100.5140, tmdb: 843, film: "화양연화", year: 2000, place: "차로엔 크룽 옛 거리", slot: "오후 16:30", note: "1960년대 홍콩 거리 장면을 실제로 대역 촬영한 방콕의 올드타운." },
+  { id: "bk2", city: "방콕", country: "TH", lat: 13.7465, lon: 100.5347, tmdb: 45243, film: "엉클 분미", year: 2010, place: "차오프라야 강변 · 이산 정글", slot: "저녁 19:00", note: "아피찻퐁 위라세타쿤의 몽환적 슬로우 시네마 정취가 흐르는 열대의 밤." },
+  { id: "sg1", city: "싱가포르", country: "SG", lat: 1.2816, lon: 103.8636, tmdb: 455207, film: "크레이지 리치 아시안", year: 2018, place: "가든스 바이 더 베이 · 마리나 베이", slot: "저녁 20:00", note: "거대한 슈퍼트리 아래 화려한 피로연이 펼쳐진 미래형 정원." },
+  { id: "mb1", city: "뭄바이", country: "IN", lat: 18.9220, lon: 72.8347, tmdb: 12405, film: "슬럼독 밀리어네어", year: 2008, place: "차트라파티 시바지 역 · 마린 드라이브", slot: "오후 17:30", note: "자말과 라티카가 재회하고 엔딩 댄스가 펼쳐진 고딕 양식 기차역." },
+
+  // 베네치아 · 밀라노 · 바르셀로나 · 리스본 · 아테네 · 더블린 · 에든버러 · 암스테르담 · 부다페스트 (유럽 대폭 확장)
+  { id: "vz1", city: "베네치아", country: "IT", lat: 45.4342, lon: 12.3388, tmdb: 10331, film: "베니스에서의 죽음", year: 1971, place: "산 마르코 광장 · 리도 섬 호텔 데 뱅", slot: "오전 10:00", note: "루키노 비스콘티의 탐미적 시선이 머문 아드리아해의 안개 낀 해변." },
+  { id: "vz2", city: "베네치아", country: "IT", lat: 45.4311, lon: 12.3315, tmdb: 36557, film: "007 카지노 로얄", year: 2006, place: "대운하 (Grand Canal) 팔라초", slot: "오후 16:00", note: "물속으로 가라앉는 베네치아 저택 클라이맥스의 배경." },
+  { id: "ml1", city: "밀라노", country: "IT", lat: 45.3636, lon: 9.6873, tmdb: 398818, film: "콜 미 바이 유어 네임", year: 2017, place: "크레마 광장 · 북이탈리아 자갈길", slot: "오후 14:30", note: "엘리오와 올리버가 자전거를 타고 복숭아 과수원을 달리던 1983년 여름." },
+  { id: "bc1", city: "바르셀로나", country: "ES", lat: 41.3874, lon: 2.1686, tmdb: 5038, film: "내 어머니의 모든 것", year: 1999, place: "고딕 지구 · 사그라다 파밀리아", slot: "오전 11:00", note: "페드로 알모도바르 특유의 원색과 정열이 살아 숨 쉬는 카탈루냐 거리." },
+  { id: "bc2", city: "바르셀로나", country: "ES", lat: 41.4145, lon: 2.1527, tmdb: 5038, film: "비키 크리스티나 바르셀로나", year: 2008, place: "구엘 공원 · 라 람블라", slot: "오후 16:30", note: "지중해 햇살 아래 가우디의 곡선 타일이 빛나는 여름 오후." },
+  { id: "ls1", city: "리스본", country: "PT", lat: 38.7117, lon: -9.1366, tmdb: 10906, film: "리스본 스토리", year: 1994, place: "알파마 지구 28번 트램 언덕", slot: "오후 15:00", note: "음향기사 빈터가 도시의 소리를 녹음하며 걷던 붉은 지붕 골목." },
+  { id: "at1", city: "아테네", country: "GR", lat: 37.9715, lon: 23.7257, tmdb: 132344, film: "비포 미드나잇", year: 2013, place: "펠로폰네소스 카르다밀리 · 아크로폴리스", slot: "오후 17:30", note: "제시와 셀린이 황혼의 에게해를 바라보며 사랑을 논하던 그리스 해안." },
+  { id: "db1", city: "더블린", country: "IE", lat: 53.3418, lon: -6.2603, tmdb: 5723, film: "원스 (Once)", year: 2007, place: "그래프턴 스트리트 · 월튼 악기점", slot: "오후 14:00", note: "'Falling Slowly'를 함께 연주하던 더블린의 버스킹 거리와 피아노 상점." },
+  { id: "ed1", city: "에든버러", country: "GB", lat: 55.9501, lon: -3.1875, tmdb: 627, film: "트레인스포팅", year: 1996, place: "프린세스 스트리트 · 칼튼 힐", slot: "오전 11:00", note: "렌턴이 전력 질주하던 오프닝 씬의 실제 에든버러 중심가." },
+  { id: "am1", city: "암스테르담", country: "NL", lat: 52.3676, lon: 4.8897, tmdb: 222935, film: "안녕, 헤이즐", year: 2014, place: "라이츠흐라흐트 운하 벤치", slot: "오후 15:30", note: "헤이즐과 어거스터스가 운하를 바라보며 대화를 나누던 초록색 벤치." },
+  { id: "bp1", city: "부다페스트", country: "HU", lat: 47.4980, lon: 19.0408, tmdb: 335984, film: "블레이드 러너 2049", year: 2017, place: "구 증권거래소 · 다뉴브 강 야경", slot: "저녁 19:00", note: "드니 빌뇌브가 거대한 브루탈리즘 실내 세트로 활용한 부다페스트." },
+  { id: "bp2", city: "부다페스트", country: "HU", lat: 47.5071, lon: 19.0457, tmdb: 120467, film: "그랜드 부다페스트 호텔", year: 2014, place: "겔레르트 온천 · 세체니 다리", slot: "오후 14:00", note: "동유럽 아르누보 호텔 미학의 영감이 된 파스텔빛 건축물." },
+  { id: "st1", city: "스톡홀름", country: "SE", lat: 59.3251, lon: 18.0711, tmdb: 490, film: "제7의 봉인", year: 1957, place: "감라 스탄 · 포뢰 섬 해안", slot: "오후 16:00", note: "잉마르 베리만이 평생 작업하며 체스 장면을 찍은 발트해의 바위 해안." },
+  { id: "pr5", city: "파리", country: "FR", lat: 48.8656, lon: 2.3212, tmdb: 59436, film: "미드나잇 인 파리", year: 2011, place: "생테티엔 뒤 몽 성당 계단", slot: "자정 00:00", note: "자정 종소리와 함께 1920년대 푸조 클래식카가 나타나던 골목 계단." },
+  { id: "ld4", city: "런던", country: "GB", lat: 51.4994, lon: -0.1248, tmdb: 170, film: "28일 후", year: 2002, place: "웨스트민스터 다리 새벽", slot: "오전 06:30", note: "인적 하나 없이 텅 빈 런던 한복판을 짐이 홀로 걸어가던 명장면." },
+  { id: "rm4", city: "로마", country: "IT", lat: 41.8902, lon: 12.4922, tmdb: 179144, film: "그레이트 뷰티", year: 2013, place: "콜로세움 테라스 · 아벤티노 열쇠구멍", slot: "저녁 19:30", note: "제프 감바르델라가 로마의 퇴폐와 아름다움을 응시하던 밤의 테라스." },
+
+  // 시카고 · 멕시코시티 · 부에노스아이레스 · 밴쿠버 · 시드니 · 모로코 · 요르단 (미주/오세아니아/아프리카 대폭 확장)
+  { id: "ch1", city: "시카고", country: "US", lat: 41.8781, lon: -87.6298, tmdb: 155, film: "다크 나이트", year: 2008, place: "라살 스트리트 (고담시 은행 강도 거리)", slot: "오후 15:00", note: "배트포드가 벽을 타고 회전하고 조커 트럭이 전복되던 실제 고담 대로." },
+  { id: "ch2", city: "시카고", country: "US", lat: 41.8796, lon: -87.6237, tmdb: 9377, film: "페리스의 해방", year: 1986, place: "시카고 미술관 (Art Institute)", slot: "오전 11:00", note: "카메론이 쇠라의 점묘화를 끝없이 들여다보던 고요한 미술관." },
+  { id: "mx1", city: "멕시코시티", country: "MX", lat: 19.4194, lon: -99.1627, tmdb: 426426, film: "로마 (Roma)", year: 2018, place: "콜로니아 로마 지구 (테페히 거리)", slot: "오후 14:00", note: "알폰소 쿠아론 감독이 자신의 유년 시절 집을 65mm 흑백으로 복원한 거리." },
+  { id: "ba1", city: "부에노스아이레스", country: "AR", lat: -34.6037, lon: -58.3816, tmdb: 18435, film: "해피 투게더", year: 1997, place: "라 보카 · 바 수르 (Bar Sur)", slot: "저녁 20:00", note: "아휘와 보영이 탱고를 추고 이과수 폭포를 꿈꾸던 남미의 밤." },
+  { id: "vc1", city: "밴쿠버", country: "CA", lat: 49.2827, lon: -123.1207, tmdb: 293660, film: "데드풀 · X-파일", year: 2016, place: "조지아 고가도로 · 개스타운", slot: "오후 15:00", note: "수많은 할리우드 SF와 액션 영화가 실제 촬영되는 북미의 시네마 도시." },
+  { id: "sy1", city: "시드니", country: "AU", lat: -33.8688, lon: 151.2093, tmdb: 603, film: "매트릭스", year: 1999, place: "마틴 플레이스 분수 (빨간 드레스 여인)", slot: "오후 13:30", note: "네오와 모피어스가 가상현실 훈련을 하던 시드니 도심 광장." },
+  { id: "ma1", city: "모로코", country: "MA", lat: 31.0470, lon: -7.1319, tmdb: 98, film: "글래디에이터 · 로렌스", year: 2000, place: "아이트 벤 하두 (와르자자트)", slot: "오후 16:00", note: "붉은 흙벽 성채가 고대 로마와 사막 서사시의 무대로 쓰인 성지." },
+  { id: "jo1", city: "요르단", country: "JO", lat: 29.5765, lon: 35.4194, tmdb: 438631, film: "듄 (Dune) · 마션", year: 2021, place: "와디 럼 붉은 사막 (아라키스)", slot: "오후 17:00", note: "드니 빌뇌브가 아라키스 행성의 광활한 모래 언덕을 실제 촬영한 사막." },
+  { id: "la4", city: "LA", country: "US", lat: 34.0928, lon: -118.3287, tmdb: 1018, film: "멀홀랜드 드라이브", year: 2001, place: "멀홀랜드 드라이브 야경 전망대", slot: "저녁 20:30", note: "데이비드 린치의 꿈과 현실이 뒤섞이던 할리우드 언덕의 밤길." },
+  { id: "ny5", city: "뉴욕", country: "US", lat: 40.7794, lon: -73.9632, tmdb: 703, film: "애니 홀 · 맨해튼", year: 1979, place: "퀸즈보로 브리지 벤치 (서튼 플레이스)", slot: "저녁 19:00", note: "거슈윈의 랩소디 인 블루가 흐르는 흑백 뉴욕의 상징적 벤치." },
+  { id: "nz2", city: "뉴질랜드", country: "NZ", lat: -44.6716, lon: 167.9256, tmdb: 120, film: "반지의 제왕 · 에이리언 커버넌트", year: 2001, place: "밀포드 사운드 피오르드", slot: "오후 14:00", note: "안개와 폭포가 쏟아지는 원시 자연의 웅장한 협곡." },
+  { id: "is2", city: "아이슬란드", country: "IS", lat: 64.9631, lon: -19.0208, tmdb: 116745, film: "월터의 상상은 현실이 된다", year: 2013, place: "세이디스피외르뒤르 스케이트보드 도로", slot: "오후 15:00", note: "월터 미티가 롱보드를 타고 피오르드 내리막길을 질주하던 절경 도로." },
+  // 추가 명작 20곳 (총 100+곳 돌파!)
+  { id: "fr5", city: "칸", country: "FR", lat: 43.5513, lon: 7.0174, tmdb: 194, film: "칸 영화제 · 400번의 구타", year: 1959, place: "팔레 데 페스티발 레드카펫", slot: "오후 17:00", note: "세계 영화사의 결정적 순간들이 탄생한 지중해 크루아제트 해변." },
+  { id: "it5", city: "시칠리아", country: "IT", lat: 37.8526, lon: 15.2866, tmdb: 238, film: "대부 · 시네마 천국", year: 1972, place: "사보카 바 비텔리 · 팔라초 아드리아노", slot: "오후 15:00", note: "마이클 코를레오네의 결혼식과 토토의 어린 시절 극장 광장." },
+  { id: "it6", city: "피렌체", country: "IT", lat: 43.7680, lon: 11.2531, tmdb: 11257, film: "전망 좋은 방", year: 1985, place: "시뇨리아 광장 · 베키오 다리", slot: "오전 10:30", note: "르네상스 건축 사이로 스며드는 이탈리아의 황금빛 햇살." },
+  { id: "ch3", city: "취리히", country: "CH", lat: 46.5422, lon: 7.9821, tmdb: 668, film: "007 여왕 폐하 대작전 · 유스", year: 2015, place: "알프스 쉴트호른 · 다보스 산장 호텔", slot: "오후 14:00", note: "파올로 소렌티노의 <유스>가 촬영된 알프스 온천 리조트." },
+  { id: "de3", city: "뮌헨", country: "DE", lat: 48.2188, lon: 11.6247, tmdb: 1091, film: "서스페리아 · 알리안츠 아레나", year: 1977, place: "프라이부르크 발레학교 · 뮌헨 도심", slot: "오후 16:00", note: "다리오 아르젠토의 강렬한 원색 호러 미학이 깃든 독일 남부." },
+  { id: "pl1", city: "바르샤바", country: "PL", lat: 52.2297, lon: 21.0122, tmdb: 491418, film: "콜드 워 · 피아니스트", year: 2018, place: "바르샤바 구시가지 · 비스와 강변", slot: "오후 16:30", note: "파벨 파블리코프스키의 4:3 흑백 미장센이 살아 있는 폴란드 거리." },
+  { id: "gr2", city: "테살로니키", country: "GR", lat: 40.6401, lon: 22.9444, tmdb: 42159, film: "안개 속의 풍경 · 영원과 하루", year: 1988, place: "북부 그리스 안개 낀 해안과 철길", slot: "오전 09:00", note: "테오 앙겔로풀로스의 유려한 롱테이크가 펼쳐진 발칸의 겨울 바다." },
+  { id: "hu3", city: "부다페스트", country: "HU", lat: 47.4979, lon: 19.0402, tmdb: 26390, film: "사탄탱고 · 토리노의 말", year: 1994, place: "헝가리 대평원 (알푈드)", slot: "오후 15:00", note: "벨라 타르의 바람 부는 흑백 롱테이크가 새겨진 끝없는 평원." },
+  { id: "ru1", city: "모스크바", country: "RU", lat: 55.7558, lon: 37.6173, tmdb: 1398, film: "스토커 · 거울", year: 1979, place: "탈린 야갈라 강 발전소 · 모스필름", slot: "오후 14:00", note: "안드레이 타르코프스키가 '존(The Zone)'을 촬영한 신비로운 수로." },
+  { id: "tr1", city: "이스탄불", country: "TR", lat: 41.0082, lon: 28.9784, tmdb: 37724, film: "스카이폴 · 윈터 슬립", year: 2014, place: "그랜드 바자르 지붕 · 카파도키아", slot: "오후 16:00", note: "누리 빌게 제일란의 겨울 설경과 보스포루스 해협의 황혼." },
+  { id: "ir1", city: "테헤란", country: "IR", lat: 35.6892, lon: 51.3890, tmdb: 30020, film: "내 친구의 집은 어디인가 · 체리향기", year: 1997, place: "코케르 지그재그 언덕길", slot: "오후 16:30", note: "압바스 키아로스타미의 가장 시적인 지그재그 흙길." },
+  { id: "us7", city: "라스베이거스", country: "US", lat: 36.1699, lon: -115.1398, tmdb: 451, film: "라스베가스를 떠나며 · 카지노", year: 1995, place: "프리몬트 스트리트 네온 거리", slot: "저녁 21:00", note: "화려한 네온 뒤의 고독이 교차하는 사막의 불야성." },
+  { id: "us8", city: "보스턴", country: "US", lat: 42.3554, lon: -71.0640, tmdb: 489, film: "굿 윌 헌팅", year: 1997, place: "보스턴 퍼블릭 가든 호수 벤치", slot: "오후 15:00", note: "숀 교수가 윌에게 진정한 삶의 경험을 들려주던 호숫가 벤치." },
+  { id: "us9", city: "필라델피아", country: "US", lat: 39.9656, lon: -75.1810, tmdb: 1366, film: "록키 (Rocky)", year: 1976, place: "필라델피아 미술관 계단", slot: "오전 08:00", note: "록키 발보아가 두 팔을 번쩍 들어 올리던 전설의 72계단." },
+  { id: "us10", city: "뉴올리언스", country: "US", lat: 29.9584, lon: -90.0644, tmdb: 68718, film: "욕망이라는 이름의 전차 · 벤자민 버튼", year: 2008, place: "프렌치 쿼터 · 재즈 거리", slot: "저녁 19:30", note: "가스등과 재즈 선율이 흐르는 미시시피 강변의 고풍스러운 거리." },
+  { id: "ca2", city: "토론토", country: "CA", lat: 43.6532, lon: -79.3832, tmdb: 22538, film: "스콧 필그림 · 셰이프 오브 워터", year: 2017, place: "카사 로마 · 매시 홀", slot: "오후 15:00", note: "기예르모 델 토로의 동화적 판타지가 촬영된 고딕 건축물." },
+  { id: "br1", city: "리우데자네이루", country: "BR", lat: -22.9519, lon: -43.2105, tmdb: 598, film: "시티 오브 갓", year: 2002, place: "코파카바나 해변 · 리우 언덕", slot: "오후 16:30", note: "뜨거운 태양과 삼바 리듬이 요동치는 브라질 시네마의 심장." },
+  { id: "au2", city: "멜버른", country: "AU", lat: -37.8136, lon: 144.9631, tmdb: 9659, film: "매드 맥스", year: 1979, place: "그레이트 오션 로드 · 아웃백", slot: "오후 14:00", note: "황야의 폭주 액션이 시작된 호주 빅토리아 주의 도로." },
+  { id: "vn4", city: "하노이", country: "VN", lat: 21.0285, lon: 105.8542, tmdb: 49948, film: "그린 파파야 향기 · 씨클로", year: 1993, place: "호안끼엠 호수 · 구시가지", slot: "오전 10:00", note: "트란 안 훙 감독의 초록빛 열대 정원과 습한 골목." },
+  { id: "hk5", city: "마카오", country: "MO", lat: 22.1974, lon: 113.5408, tmdb: 10545, film: "도둑들 · 익사일", year: 2012, place: "성 바울 성당 유적 · 타이파 빌리지", slot: "저녁 19:00", note: "포르투갈식 파스텔 건축과 화려한 카지노 야경이 공존하는 무대." },
 ];
 
 // 유저 서재/별점 연동
@@ -484,9 +570,16 @@ function applyFilter() {
   $("stTotal").textContent = String(SPOTS.length);
   $("stWatched").textContent = String(watchedCnt);
 
+  const q = ($("atlasSearch") ? $("atlasSearch").value : "").trim().toLowerCase();
+  const ASIA_CC = new Set(["JP", "HK", "TW", "CN", "TH", "SG", "IN", "VN", "MO", "IR"]);
+  const EU_CC = new Set(["FR", "GB", "IT", "DE", "AT", "CZ", "ES", "PT", "GR", "IE", "NL", "HU", "SE", "CH", "PL", "RU", "TR", "IS"]);
   filteredSpots = SPOTS.filter((s) => {
+    if (q && !(s.city + " " + s.film + " " + s.place + " " + s.note).toLowerCase().includes(q)) return false;
+    if (activeFilter === "kr") return s.country === "KR";
+    if (activeFilter === "asia") return ASIA_CC.has(s.country);
+    if (activeFilter === "eu") return EU_CC.has(s.country);
+    if (activeFilter === "world") return s.country !== "KR" && !ASIA_CC.has(s.country) && !EU_CC.has(s.country);
     if (activeFilter === "watched") return isUserWatched(s.tmdb);
-    if (activeFilter === "fav") return getUserScore(s.tmdb) >= 4.5;
     return true;
   });
   if (!filteredSpots.length) filteredSpots = SPOTS.slice();
@@ -574,6 +667,7 @@ $("btnCopyCourse").onclick = () => {
   }).catch(() => {});
 };
 
+if ($("atlasSearch")) $("atlasSearch").addEventListener("input", () => applyFilter());
 $("atlasFilters").querySelectorAll("[data-f]").forEach((b) => {
   b.onclick = () => {
     activeFilter = b.dataset.f;
