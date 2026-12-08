@@ -1784,7 +1784,7 @@ def home_boot_bundle():
         }
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
-        gz = _gzip.compress(raw, compresslevel=5)
+        gz = _gzip.compress(raw, compresslevel=3)
         with _BOOT_BUNDLE_LOCK:
             if len(_BOOT_BUNDLE_CACHE) >= 24:
                 _BOOT_BUNDLE_CACHE.clear()
@@ -1950,7 +1950,15 @@ def _boot_prewarm_home_worker():
     except Exception:
         pass
     try:
-        _build_home_base_bundle(force=False, bg=True)
+        base_d = _build_home_base_bundle(force=False, bg=True)
+        cur_v, cur_m = _get_curated_snapshot_dict()
+        for _ck in ("seoul", "busan"):
+            _bk = (_ck, _HOME_BASE_VER, cur_v, "", len(cur_m))
+            _raw = json.dumps({"ok": True, "base": base_d, "cur": {"v": cur_v, "n": len(cur_m), "m": cur_m}, "wx": None}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            _et = '"' + _hashlib.md5(_raw).hexdigest()[:16] + '"'
+            _gz = _gzip.compress(_raw, compresslevel=3)
+            with _BOOT_BUNDLE_LOCK:
+                _BOOT_BUNDLE_CACHE[_bk] = (_et, _raw, _gz)
     except Exception:
         pass
     _time.sleep(18.0)
@@ -2099,7 +2107,7 @@ def _optimize_response(resp):
         else:
             gz = None
         if gz is None:
-            gz = _gzip.compress(raw, compresslevel=5)
+            gz = _gzip.compress(raw, compresslevel=3)
             if ckey is not None:
                 with _GZIP_LOCK:
                     if len(_GZIP_CACHE) >= 96:
@@ -2174,7 +2182,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=308>; rel=preload; as=style, </app.js?v=308>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=309>; rel=preload; as=style, </app.js?v=309>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

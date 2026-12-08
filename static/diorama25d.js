@@ -195,7 +195,13 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   const proxyUrl = toCorsSafeStillUrl(rawUrl);
   onStatus("고화질 스틸컷 불러오는 중…");
-  const img = await loadImageCors(proxyUrl);
+  let img;
+  try {
+    img = await loadImageCors(proxyUrl);
+  } catch (_) {
+    const fb780 = proxyUrl.replace("/w1280/", "/w780/").replace("/original/", "/w780/");
+    img = await loadImageCors(fb780 !== proxyUrl ? fb780 : rawUrl);
+  }
   if (disposed) return { dispose() {} };
 
   const depthInfo = await estimateDepthCanvas(proxyUrl, img, onStatus);

@@ -2572,7 +2572,7 @@ def watch_poster(tmdb_id):
 
 
 _TMDB_IMG_CACHE = {}   # subpath -> (ts, bytes, mimetype)
-_TMDB_IMG_RE = re.compile(r"^(?:w92|w154|w185|w300|w342|w500|w780|original)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$")
+_TMDB_IMG_RE = re.compile(r"^(?:w92|w154|w185|w300|w342|w500|w780|w1280|h632|original)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$")
 
 
 _LOGO_CACHE = {}   # tmdb_id -> (ts, bytes_or_None, mimetype)
