@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>시네마 DNA 연금술사 · 크로스오버 시나리오 스튜디오</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --panel:#141417; --panel2:#1b1b20; --edge:rgba(255,255,255,.09); --edge-hi:rgba(255,255,255,.22);
     --paper:#f4f4f7; --sub:#c8cad4; --mut:#8a8d9b; --accent:#f4f4f7;
     --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
-    --serif:"Noto Serif KR",Georgia,serif;
+    --serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
   }
   html[data-mode="light"]{
     --panel:#ffffff; --panel2:#f4f5f8; --edge:rgba(0,0,0,.09); --edge-hi:rgba(0,0,0,.22);
@@ -94,7 +94,7 @@
   .pitch-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .pitch-badge{font-family:Archivo,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:.10em;color:var(--mut)}
   .edit-tip{font-size:11px;color:var(--mut)}
-  .pitch-title{margin:0;font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.2;outline:none}
+  .pitch-title{margin:0;font-family:var(--sans);font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.25;outline:none}
   .pitch-sub{font-family:Archivo,sans-serif;font-size:12px;letter-spacing:.12em;color:var(--mut);font-weight:700;outline:none}
   .logline{
     padding:12px 14px;border-radius:10px;background:var(--panel2);border-left:2.5px solid var(--paper);
@@ -110,7 +110,7 @@
   .act-box p{margin:0;font-size:12.8px;line-height:1.65;color:var(--paper);outline:none}
   .scene-box{
     padding:13px 15px;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);
-    font-family:var(--serif);font-size:13px;line-height:1.7;outline:none;
+    font-family:var(--sans);font-size:13px;line-height:1.68;outline:none;
   }
   .scene-box b{display:block;font-family:Archivo,sans-serif;font-size:10px;letter-spacing:.10em;color:var(--mut);margin-bottom:5px}
   .tech-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -334,75 +334,26 @@
       else ctx.filter = "contrast(1.06) saturate(0.92)";
 
       if (isCrit) {
-        // 크라이테리온 에디션: 넉넉한 미색 여백 + 상하 와이드 2.39:1 스틸 프레임 2단
-        var pad = 44, fw = W - pad * 2, fh = 330;
-        drawCoverCrop(ctx, imA, pad, 120, fw, fh);
-        drawCoverCrop(ctx, imB, pad, 120 + fh + 18, fw, fh);
+        // 순수 화이트 갤러리 프레임: 문구 일절 없이 깨끗한 2단 스틸 사진만 배치
+        var pad = 40, gap = 22, fw = W - pad * 2, fh = Math.floor((H - pad * 2 - gap) / 2);
+        drawCoverCrop(ctx, imA, pad, pad, fw, fh);
+        drawCoverCrop(ctx, imB, pad, pad + fh + gap, fw, fh);
         ctx.filter = "none";
-        ctx.strokeStyle = "rgba(20,20,24,0.14)";
+        ctx.strokeStyle = "rgba(20,20,24,0.12)";
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(pad, 120, fw, fh);
-        ctx.strokeRect(pad, 120 + fh + 18, fw, fh);
+        ctx.strokeRect(pad, pad, fw, fh);
+        ctx.strokeRect(pad, pad + fh + gap, fw, fh);
       } else {
-        // 풀블리드 A24 / 극장판 실사 포스터: 상단 Film A 스틸 + 하단 Film B 스틸의 자연스러운 필름 그라데이션 융합
-        drawCoverCrop(ctx, imA, 0, 0, W, 560);
-        drawCoverCrop(ctx, imB, 0, 490, W, 590);
+        // 순수 풀블리드 2단 디프티크 포스터: 문구 없이 깨끗한 실제 영화 스틸컷 2장만!
+        var gapB = 10, halfH = Math.floor((H - gapB) / 2);
+        drawCoverCrop(ctx, imA, 0, 0, W, halfH);
+        drawCoverCrop(ctx, imB, 0, halfH + gapB, W, H - (halfH + gapB));
         ctx.filter = "none";
-        // 중앙 이음새 부드러운 시네마틱 페더링
-        var seam = ctx.createLinearGradient(0, 420, 0, 620);
-        seam.addColorStop(0, "rgba(10,11,14,0)");
-        seam.addColorStop(0.5, "rgba(10,11,14,0.68)");
-        seam.addColorStop(1, "rgba(10,11,14,0)");
-        ctx.fillStyle = seam;
-        ctx.fillRect(0, 420, W, 200);
-
-        // 상단·하단 극장판 비네팅 (타이포그래피 가독성)
-        var topV = ctx.createLinearGradient(0, 0, 0, 190);
-        topV.addColorStop(0, "rgba(6,7,10,0.72)");
-        topV.addColorStop(1, "rgba(6,7,10,0)");
-        ctx.fillStyle = topV; ctx.fillRect(0, 0, W, 190);
-
-        var botV = ctx.createLinearGradient(0, H - 360, 0, H);
-        botV.addColorStop(0, "rgba(6,7,10,0)");
-        botV.addColorStop(0.42, "rgba(6,7,10,0.72)");
-        botV.addColorStop(1, "rgba(6,7,10,0.96)");
-        ctx.fillStyle = botV; ctx.fillRect(0, H - 360, W, 360);
       }
       ctx.restore();
 
-      // 35mm 실사 필름 그레인 오버레이
-      addFilmGrain(ctx, W, H, isCrit ? 12 : 20);
-
-      var ink = isCrit ? "#141418" : "#f7f7fa";
-      var mut = isCrit ? "rgba(20,20,24,0.60)" : "rgba(240,242,248,0.68)";
-      var titleTxt = ($("edTitle") ? $("edTitle").textContent.trim() : st.title) || st.title;
-      var subTxt = ($("edSub") ? $("edSub").textContent.trim() : st.en_title) || st.en_title;
-      var cA = (fa.cast && fa.cast[0]) || "";
-      var cB = (fb.cast && fb.cast[0]) || "";
-
-      // 상단 크레딧 라인 (실제 극장판 포스터 스타일)
-      ctx.textAlign = "center";
-      ctx.fillStyle = mut;
-      ctx.font = "600 13px Archivo, sans-serif";
-      ctx.fillText("OFFICIAL SELECTION  ·  FILM ARCHIVE ARCHIVAL PROJECT", W / 2, isCrit ? 52 : 48);
-      ctx.fillStyle = ink;
-      ctx.font = "600 15px Pretendard, sans-serif";
-      ctx.fillText((cA && cB ? (cA + "    ·    " + cB) : (fa.director + "  ×  " + fb.director)), W / 2, isCrit ? 86 : 82);
-
-      // 메인 타이틀 (명조 세리프 극장판 타이포그래피)
-      ctx.fillStyle = ink;
-      ctx.font = "700 46px 'Noto Serif KR', Georgia, serif";
-      ctx.fillText(titleTxt.slice(0, 14), W / 2, H - 196);
-      ctx.fillStyle = mut;
-      ctx.font = "600 14px Archivo, sans-serif";
-      ctx.fillText(subTxt.slice(0, 44), W / 2, H - 154);
-
-      // 실제 극장 포스터 하단 빌링 블록 (Billing Block)
-      ctx.fillStyle = isCrit ? "rgba(20,20,24,0.52)" : "rgba(235,238,246,0.54)";
-      ctx.font = "500 11px Archivo, sans-serif";
-      ctx.fillText("A FILM ARCHIVE PRESENTATION   DIRECTED BY " + String(fa.director || "").toUpperCase() + " & " + String(fb.director || "").toUpperCase(), W / 2, H - 94);
-      ctx.fillText("STARRING " + String(cA || "CAST A").toUpperCase() + "  " + String(cB || "CAST B").toUpperCase() + "   MUSIC BY " + String(fb.composer || "ORIGINAL SCORE").toUpperCase(), W / 2, H - 74);
-      ctx.fillText("SHOT ON 35MM ANAMORPHIC   " + String(fa.year || "") + " / " + String(fb.year || "") + "   DOLBY ATMOS", W / 2, H - 54);
+      // 미세 35mm 필름 그레인만 자연스럽게 적용 (텍스트 오버레이 0%)
+      addFilmGrain(ctx, W, H, isCrit ? 10 : 16);
     });
   }
 
@@ -438,14 +389,12 @@
       }
       var st = d.story;
       currentStory = st;
-      var srcLbl = st.source === "gemini" ? "GEMINI SCENARIO ENGINE" : "TMDB ARCHIVE TREATMENT";
+      var cleanPairTitle = filmA.ko + " × " + filmB.ko;
       $("pitchBox").innerHTML =
         '<div class="pitch-top">' +
-          '<span class="pitch-badge">' + esc(srcLbl) + '</span>' +
-          '<span class="edit-tip">모든 문구를 클릭해 직접 수정할 수 있습니다</span>' +
+          '<h2 class="pitch-title" id="edTitle" contenteditable="true">' + esc(cleanPairTitle) + '</h2>' +
+          '<span class="edit-tip">내용을 클릭해 직접 수정 가능</span>' +
         '</div>' +
-        '<h2 class="pitch-title" id="edTitle" contenteditable="true">' + esc(st.title) + '</h2>' +
-        '<div class="pitch-sub" id="edSub" contenteditable="true">' + esc(st.en_title) + '</div>' +
         '<div class="logline" id="edLog" contenteditable="true">' + esc(st.logline) + '</div>' +
         '<div class="acts-grid">' +
           '<div class="act-box"><span>ACT I · 발단</span><p id="edA1" contenteditable="true">' + esc(st.act1) + '</p></div>' +

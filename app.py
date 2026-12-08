@@ -366,8 +366,8 @@ def _load_cur_resolve_db_cache():
         if persisted_base is not None:
             with _HOME_BASE_LOCK:
                 if _HOME_BASE_CACHE[1] is None:
-                    # DB 영구 백업으로 콜드스타트 직후 0.02초 응답 (백그라운드에서 최신화하도록 만료는 90초로 설정)
-                    _HOME_BASE_CACHE = (now + 90.0, persisted_base)
+                    # DB 영구 백업으로 콜드스타트 직후 0.02초 응답 (30분 유효 + 만료 후 SWR 백그라운드 갱신)
+                    _HOME_BASE_CACHE = (now + 1800.0, persisted_base)
                     _HOME_BASE_VER += 1
         global _CUR_SNAP_VER
         if loaded:
@@ -1675,12 +1675,12 @@ def _build_home_base_bundle(force=False, bg=False):
         "top":      ("discover/movie", {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_average.desc", "vote_count.gte": "1500", "vote_average.gte": "7.5", "with_runtime.gte": "75", "without_genres": "10770,99"}),
         "now":      ("movie/now_playing", {"language": "ko-KR", "region": "KR", "page": "1"}),
     }
-    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, ep, p, key, 3.6) for k, (ep, p) in specs.items()}
+    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, ep, p, key, 2.4) for k, (ep, p) in specs.items()}
     res = {"ok": True}
     got_any = False
     for k, fut in futs.items():
         try:
-            d = fut.result(timeout=4.2)
+            d = fut.result(timeout=2.8)
             lst = _slim_tmdb_list(d.get("results") if isinstance(d, dict) else [])
         except Exception:
             lst = []
@@ -1950,7 +1950,9 @@ def _boot_prewarm_home_worker():
     except Exception:
         pass
     try:
-        base_d = _build_home_base_bundle(force=False, bg=True)
+        with _HOME_BASE_LOCK:
+            has_base = _HOME_BASE_CACHE[1] is not None
+        base_d = _HOME_BASE_CACHE[1] if has_base else _build_home_base_bundle(force=False, bg=True)
         cur_v, cur_m = _get_curated_snapshot_dict()
         for _ck in ("seoul", "busan"):
             _bk = (_ck, _HOME_BASE_VER, cur_v, "", len(cur_m))
@@ -2182,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=314>; rel=preload; as=style, </app.js?v=314>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=315>; rel=preload; as=style, </app.js?v=315>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

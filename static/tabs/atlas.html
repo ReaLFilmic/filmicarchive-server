@@ -596,7 +596,23 @@ function renderDetail() {
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lon}`;
   const svUrl  = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}`;
   const geUrl  = `https://earth.google.com/web/@${sp.lat},${sp.lon},400a,1200d,35y,0h,45t,0r`;
-  const postUrl = `/api/atlas/poster?q=${encodeURIComponent(sp.film)}&y=${sp.year}&sz=w342`;
+  let postUrl = "";
+  try {
+    const lf = APP && APP.findByTmdb ? APP.findByTmdb(sp.tmdb) : null;
+    if (lf) {
+      const p = (APP.media && APP.media[lf.id] && APP.media[lf.id].poster) || lf.poster || "";
+      if (p && p.includes("image.tmdb.org/t/p/")) postUrl = p.replace(/\/t\/p\/w\d+\//, "/t/p/w342/");
+    }
+    if (!postUrl) {
+      const raw = localStorage.getItem("fa_home_cur_v4");
+      if (raw) {
+        const st = JSON.parse(raw);
+        const direct = st[sp.film + "|" + sp.year];
+        if (direct && direct.poster_path) postUrl = "https://image.tmdb.org/t/p/w342" + direct.poster_path;
+      }
+    }
+  } catch (e) {}
+  if (!postUrl) postUrl = `/api/atlas/poster?q=${encodeURIComponent(sp.film)}&y=${sp.year}&sz=w342`;
   $("spotDetail").innerHTML =
     `<img class="spot-post" src="${esc(postUrl)}" alt="${esc(sp.film)}" loading="lazy">` +
     `<div class="spot-info">` +

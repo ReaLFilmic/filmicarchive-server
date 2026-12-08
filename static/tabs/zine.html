@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>시네필 매거진 · A5 독립영화 진(Zine) 스튜디오</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --panel:#141417; --panel2:#1b1b20; --edge:rgba(255,255,255,.09); --paper:#f4f4f7; --mut:#8a8d9b;
     --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
-    --serif:"Noto Serif KR",Georgia,serif;
+    --serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
   }
   html[data-mode="light"]{
     --panel:#ffffff; --panel2:#f4f5f8; --edge:rgba(0,0,0,.09); --paper:#141518; --mut:#6d7280;
@@ -34,9 +34,9 @@
   /* 실물 인쇄 매거진 스프레드 시트 */
   .sheets{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;padding:8px 0}
   .a5-page{
-    width:468px;height:662px;position:relative;overflow:hidden;border-radius:3px;
+    width:468px;height:662px;position:relative;overflow:hidden;border-radius:6px;
     box-shadow:0 26px 64px rgba(0,0,0,.48), inset -10px 0 22px rgba(0,0,0,.05);
-    display:flex;flex-direction:column;padding:24px 26px 20px;font-family:var(--sans);
+    display:flex;flex-direction:column;padding:22px 24px 22px;font-family:var(--sans);
   }
   /* 미세 인쇄 지류 텍스처 + 책등 음영 */
   .a5-page::before{
@@ -113,7 +113,7 @@
   .crit-quote{font-family:var(--serif);font-size:11.6px;line-height:1.68;margin:0;opacity:.92;text-align:justify}
 
   /* PAGE 4: 35mm 필름 콘택트 시트 + ISSN 바코드 판권 */
-  .idx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 8px;width:100%}
+  .idx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 8px;width:100%}
   .idx-cell{min-width:0;overflow:hidden;display:flex;flex-direction:column}
   .idx-fno{font-family:Archivo,sans-serif;font-size:8px;letter-spacing:.1em;opacity:.55;margin-bottom:2px}
   .idx-post{position:relative;width:100%;aspect-ratio:2/3;border-radius:2px;overflow:hidden;background:#222;flex:none;cursor:pointer}
@@ -121,8 +121,8 @@
   .idx-cell b{display:block;font-size:9.2px;line-height:1.3;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .idx-cell span{display:block;font-size:8.6px;line-height:1.2;opacity:.65}
   .colophon{
-    margin-top:auto;padding-top:10px;border-top:1px solid currentColor;
-    display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+    flex:none;margin-top:auto;padding:8px 0 2px;border-top:1px solid currentColor;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
   }
   .colo-txt{font-size:8.5px;line-height:1.45;opacity:.64;font-family:Archivo,sans-serif}
   .barcode{
@@ -132,9 +132,9 @@
 
   .img-swap-badge{
     position:absolute;top:6px;right:6px;padding:3px 8px;border-radius:999px;font-size:9.5px;font-weight:700;
-    background:rgba(10,12,18,.80);color:#fff;border:1px solid rgba(255,255,255,.22);opacity:0;transition:opacity .15s;pointer-events:none;z-index:3;
+    background:rgba(10,12,18,.80);color:#fff;border:1px solid rgba(255,255,255,.22);opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none;z-index:3;
   }
-  .cov-bg:hover .img-swap-badge,.feat-post-wrap:hover .img-swap-badge,.idx-post:hover .img-swap-badge{opacity:1}
+  @media (hover:hover){ .cov-bg:hover .img-swap-badge,.feat-post-wrap:hover .img-swap-badge,.idx-post:hover .img-swap-badge{opacity:1;visibility:visible} }
 
   /* 교체 모달 */
   .z-modal{
@@ -291,9 +291,37 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-  function imgSrcOf(f) {
+  function fastCdnPoster(tmdbId, sz) {
+    var n = Number(tmdbId) || 0;
+    if (!n) return "";
+    try {
+      if (APP && APP.findByTmdb) {
+        var lf = APP.findByTmdb(n);
+        if (lf) {
+          var p = (APP.media && APP.media[lf.id] && APP.media[lf.id].poster) || lf.poster || "";
+          if (p && p.indexOf("image.tmdb.org/t/p/") >= 0) {
+            return p.replace(/\/t\/p\/w\d+\//, "/t/p/" + (sz || "w342") + "/");
+          }
+        }
+      }
+      var lsRaw = localStorage.getItem("fa_home_cur_v4");
+      if (lsRaw && lsRaw.indexOf(String(n)) >= 0) {
+        var store = JSON.parse(lsRaw);
+        var ks = Object.keys(store);
+        for (var i = 0; i < ks.length; i++) {
+          var row = store[ks[i]];
+          if (row && Number(row.id) === n && row.poster_path) {
+            return "https://image.tmdb.org/t/p/" + (sz || "w342") + row.poster_path;
+          }
+        }
+      }
+    } catch (e) {}
+    return "/api/watch/poster/" + n + "?lang=ko&sz=" + (sz || "w342");
+  }
+
+  function imgSrcOf(f, sz) {
     if (f && f.img) return f.img;
-    return "/api/watch/poster/" + (f ? f.tmdbId : 843) + "?lang=ko&sz=w500";
+    return fastCdnPoster(f ? f.tmdbId : 843, sz || "w342");
   }
 
   function render() {

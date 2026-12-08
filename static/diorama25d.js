@@ -228,7 +228,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     uColorMap: { value: colorTex },
     uDepthMap: { value: depthTex },
     uOffset: { value: new THREE.Vector2(0, 0) },
-    uStrength: { value: 0.010 },
+    uStrength: { value: 0.0035 },
     uDolly: { value: 0.0 },
     uShowDepth: { value: 0.0 },
     uScale: { value: new THREE.Vector2(1, 1) },
@@ -269,9 +269,10 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
         // 미세 오버스캔(4%)으로 가장자리 빈 틈 방지
         vec2 baseUv = (centered - 0.5) * 0.96 + 0.5;
 
-        // 연속 평활 시차(Continuous Smooth Parallax):
-        // 계단식 슬라이싱 없이 주변 5점 깊이 평균 + 소프트 클램프로 깊이를 끝까지 올려도 픽셀 깨짐 0%!
-        vec2 px = vec2(0.0045, 0.0045);
+        // 초저왜곡 시차 + 입체 음영(Zero-Stretch Spatial Card):
+        // UV 이동량을 픽셀이 늘어나지 않는 극미세 범위(<=0.0055)로 엄격히 제한하고,
+        // 전경·배경 미세 조명 대비와 3D 퍼스펙티브 틸트로 깔끔한 입체감을 구현합니다.
+        vec2 px = vec2(0.006, 0.006);
         float dC = texture2D(uDepthMap, baseUv).r;
         float dAvg = (
           dC * 2.0 +
@@ -280,20 +281,18 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
           texture2D(uDepthMap, clamp(baseUv + vec2(0.0, px.y), 0.002, 0.998)).r +
           texture2D(uDepthMap, clamp(baseUv - vec2(0.0, px.y), 0.002, 0.998)).r
         ) / 6.0;
-        float d = mix(dC, dAvg, 0.55);
+        float d = mix(dC, dAvg, 0.72);
+        float rel = (d - 0.50);
 
-        vec2 totalShift = uOffset * uStrength + (baseUv - 0.5) * (uDolly * 0.048);
-        vec2 uv = baseUv;
-        for (int i = 0; i < 4; i++) {
-          float rel = (d - 0.50);
-          vec2 targetUv = clamp(baseUv + totalShift * rel, 0.004, 0.996);
-          uv = mix(uv, targetUv, 0.45);
-          d = mix(d, texture2D(uDepthMap, uv).r, 0.42);
-        }
+        vec2 shift = uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.022 * rel);
+        vec2 uv = clamp(baseUv + shift, 0.003, 0.997);
 
         vec4 col = texture2D(uColorMap, uv);
+        // 전경 미세 광택 하이라이트 (시점 각도에 따라 은은하게 반응)
+        float spec = pow(max(0.0, 1.0 - length((baseUv - 0.5) - uOffset * 0.25)), 3.0) * 0.045 * (0.4 + d * 0.6);
+        vec3 lit = col.rgb + vec3(spec);
         vec3 dCol = depthPalette(d);
-        gl_FragColor = vec4(mix(col.rgb, dCol, uShowDepth), 1.0);
+        gl_FragColor = vec4(mix(lit, dCol, uShowDepth), 1.0);
       }
     `,
   });
@@ -372,8 +371,9 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     curX += (tx - curX) * 0.075;
     curY += (ty - curY) * 0.075;
     uniforms.uOffset.value.set(curX, curY);
-    const tiltMul = 1.6 + depthSlider * 3.8;
-    dom.style.transform = `perspective(1100px) rotateY(${(curX * tiltMul).toFixed(2)}deg) rotateX(${(-curY * tiltMul * 0.78).toFixed(2)}deg) scale(1.025)`;
+    const tiltMul = 2.4 + depthSlider * 6.2;
+    const zScale = (1.03 + dollyVal * 0.05).toFixed(3);
+    dom.style.transform = `perspective(1050px) rotateY(${(curX * tiltMul).toFixed(2)}deg) rotateX(${(-curY * tiltMul * 0.76).toFixed(2)}deg) scale(${zScale})`;
     renderer.render(scene, camera);
   }
   tick();
@@ -381,7 +381,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   return {
     info: depthInfo,
-    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.003, Math.min(0.015, depthSlider * 0.0145)); },
+    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.001, Math.min(0.0055, depthSlider * 0.0048)); },
     setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); uniforms.uDolly.value = dollyVal; },
     setShowDepth(on) { uniforms.uShowDepth.value = on ? 1.0 : 0.0; },
     setAutoDrift(on) { autoDrift = !!on; },
