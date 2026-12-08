@@ -39,21 +39,41 @@
   }
   html[data-mode="light"] .sheets{background:radial-gradient(ellipse at 50% 30%,#e6e2da 0%,#d5d0c6 85%)}
   .a5-page{
-    width:468px;height:662px;position:relative;overflow:hidden;border-radius:6px;
-    box-shadow:0 26px 64px rgba(0,0,0,.48), inset -10px 0 22px rgba(0,0,0,.05);
+    width:468px;height:662px;position:relative;overflow:hidden;border-radius:2px 4px 4px 2px;
+    /* 실제 인쇄 책자 겹침 두께(우측 페이지 단면) + 테이블 위 부드러운 입체 그림자 */
+    box-shadow:
+      2px 0 0 rgba(255,255,255,.22),
+      4px 1px 0 rgba(0,0,0,.18),
+      6px 2px 0 rgba(255,255,255,.14),
+      0 28px 68px rgba(0,0,0,.56),
+      inset 14px 0 24px -10px rgba(0,0,0,.16),
+      inset -2px 0 4px rgba(0,0,0,.08);
     display:flex;flex-direction:column;padding:22px 24px 22px;font-family:var(--sans);
   }
-  /* 실제 인쇄 지류 섬유 텍스처(SVG feTurbulence) + 책등 제본 음영 + 미세 광택 */
+  /* 실물 비코팅 인쇄 지류 섬유 텍스처 + 미세 한지/코튼 결 */
   .a5-page::before{
-    content:"";position:absolute;inset:0;pointer-events:none;z-index:4;opacity:.22;mix-blend-mode:multiply;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:4;opacity:.42;mix-blend-mode:multiply;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)' opacity='0.34'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(0deg,rgba(120,105,85,.028) 0 1px,transparent 1px 3px),
+      repeating-linear-gradient(90deg,rgba(120,105,85,.022) 0 1px,transparent 1px 4px);
   }
-  .sheets[data-ztheme="dark"] .a5-page::before{mix-blend-mode:soft-light;opacity:.14}
+  .sheets[data-ztheme="dark"] .a5-page::before{mix-blend-mode:soft-light;opacity:.26}
+  .sheets[data-ztheme="modern"] .a5-page::before{opacity:.20}
+  /* 좌측 책등 제본 접힘선(Gutter Crease) + 사선 스튜디오 자연광 광택 + 가장자리 미세 노화 비네팅 */
   .a5-page::after{
     content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
     background:
-      linear-gradient(90deg,rgba(0,0,0,.14) 0%,rgba(0,0,0,.04) 2.5%,rgba(255,255,255,.06) 5%,rgba(0,0,0,0) 11%,rgba(0,0,0,0) 96%,rgba(0,0,0,.06) 100%),
-      linear-gradient(135deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,0) 42%);
+      linear-gradient(90deg,
+        rgba(0,0,0,.22) 0%,
+        rgba(0,0,0,.09) 1.8%,
+        rgba(255,255,255,.26) 3.4%,
+        rgba(0,0,0,.04) 5.2%,
+        rgba(0,0,0,0) 11%,
+        rgba(0,0,0,0) 95%,
+        rgba(0,0,0,.08) 100%),
+      linear-gradient(125deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,0) 36%,rgba(0,0,0,.04) 100%),
+      radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 64%,rgba(40,30,18,.075) 100%);
   }
   [contenteditable="true"]:empty::before{content:attr(data-ph);opacity:.38;font-style:normal}
   .sheets[data-ztheme="warm"]   .a5-page{background:#f5efe2;color:#221c15;border:1px solid #d7cbb6}

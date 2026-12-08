@@ -2184,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=323>; rel=preload; as=style, </app.js?v=323>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=324>; rel=preload; as=style, </app.js?v=324>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3867,21 +3867,26 @@ def _build_local_alchemy(fa, fb, tone, twist):
 
 @app.route("/api/atlas/poster", methods=["GET"])
 def api_atlas_poster():
-    """성지순례 3D 촬영지용 정확한 영화 포스터 자동 매칭 (제목+연도 TMDB 검색 + 24시간 RAM 캐시)."""
+    """성지순례 3D 촬영지용 정확한 영화 포스터 자동 매칭 (한국어 검색 -> 괄호 영문 검색 -> tmdb ID 직접 조회 3단계 폴백)."""
     raw_q = (request.args.get("q") or "").strip()
     yr_s = (request.args.get("y") or "").strip()[:4]
+    tmdb_s = (request.args.get("tmdb") or "").strip()
+    tmdb_id = int(tmdb_s) if tmdb_s.isdigit() else 0
     sz = (request.args.get("sz") or "w342").strip()
     if sz not in ("w185", "w342", "w500", "w780"):
         sz = "w342"
-    if not raw_q:
+    if not raw_q and not tmdb_id:
         return "", 404
-    # 복합 표기 정리 (예: "칸 영화제 · 400번의 구타" -> "400번의 구타", "하나 그리고 둘 (Yi Yi)" -> "하나 그리고 둘")
+
+    # 괄호 안 영문 제목 추출 (예: "듄 (Dune) · 마션" -> en_q="Dune", q="듄")
+    en_m = re.search(r"\(([A-Za-z0-9 :'!&,.-]{2,})\)", raw_q)
+    en_q = en_m.group(1).strip() if en_m else ""
     q = raw_q.split("·")[0].strip()
     if "영화제" in q and "·" in raw_q:
         q = raw_q.split("·", 1)[1].strip()
     q = re.sub(r"\s*\([^)]*\)\s*", " ", q).strip() or raw_q
 
-    ck = (q.lower(), yr_s, sz)
+    ck = (q.lower(), yr_s, tmdb_id, sz)
     now = _time.monotonic()
     with _ATLAS_POSTER_LOCK:
         hit = _ATLAS_POSTER_CACHE.get(ck)
@@ -3894,12 +3899,23 @@ def api_atlas_poster():
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     best_pp = ""
-    if key:
+    target_y = int(yr_s) if yr_s.isdigit() else 0
+
+    def _search_best_pp(query_str, lang_code):
+        if not query_str:
+            return ""
         try:
-            d = _cur_tmdb_get("search/movie", {"language": "ko-KR", "include_adult": "false", "query": q}, key, 3.5)
+            params = {"language": lang_code, "include_adult": "false", "query": query_str}
+            if target_y:
+                params["year"] = str(target_y)
+            d = _cur_tmdb_get("search/movie", params, key, 3.5)
             rows = (d.get("results") if isinstance(d, dict) else []) or []
-            target_y = int(yr_s) if yr_s.isdigit() else 0
-            best_score = -999
+            if not rows and target_y:
+                params.pop("year", None)
+                d = _cur_tmdb_get("search/movie", params, key, 3.5)
+                rows = (d.get("results") if isinstance(d, dict) else []) or []
+            b_sc, b_pp = -999, ""
+            ql = query_str.lower()
             for r in rows[:10]:
                 pp = r.get("poster_path") or ""
                 if not pp:
@@ -3909,31 +3925,38 @@ def api_atlas_poster():
                 sc = 0
                 if target_y and ry:
                     diff = abs(ry - target_y)
-                    if diff == 0:
-                        sc += 100
-                    elif diff == 1:
-                        sc += 65
-                    elif diff <= 2:
-                        sc += 25
-                    else:
-                        sc -= min(80, diff * 4)
+                    if diff == 0: sc += 100
+                    elif diff == 1: sc += 65
+                    elif diff <= 2: sc += 25
+                    else: sc -= min(80, diff * 4)
                 t_ko = (r.get("title") or "").strip().lower()
-                if t_ko == q.lower():
-                    sc += 50
-                elif q.lower() in t_ko:
-                    sc += 20
+                t_en = (r.get("original_title") or "").strip().lower()
+                if t_ko == ql or t_en == ql: sc += 55
+                elif ql in t_ko or ql in t_en: sc += 22
                 sc += min(15, float(r.get("popularity") or 0) * 0.2)
-                if sc > best_score:
-                    best_score = sc
-                    best_pp = pp
+                if sc > b_sc:
+                    b_sc, b_pp = sc, pp
+            return b_pp
         except Exception:
-            best_pp = ""
+            return ""
+
+    if key:
+        best_pp = _search_best_pp(q, "ko-KR")
+        if not best_pp and en_q:
+            best_pp = _search_best_pp(en_q, "ko-KR") or _search_best_pp(en_q, "en-US")
+        if not best_pp and tmdb_id > 0:
+            try:
+                d_id = _cur_tmdb_get(f"movie/{tmdb_id}", {"language": "ko-KR"}, key, 3.5)
+                if isinstance(d_id, dict) and d_id.get("poster_path"):
+                    best_pp = str(d_id["poster_path"])
+            except Exception:
+                pass
 
     final_url = f"https://image.tmdb.org/t/p/{sz}{best_pp}" if best_pp else ""
     with _ATLAS_POSTER_LOCK:
         if len(_ATLAS_POSTER_CACHE) >= 600:
             _ATLAS_POSTER_CACHE.clear()
-        _ATLAS_POSTER_CACHE[ck] = (now + 86400.0, final_url)
+        _ATLAS_POSTER_CACHE[ck] = (now + (86400.0 if final_url else 60.0), final_url)
     if final_url:
         resp = redirect(final_url, code=302)
         resp.headers["Cache-Control"] = "public, max-age=86400"
