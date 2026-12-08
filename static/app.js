@@ -4975,7 +4975,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "306";
+  var TAB_VER = "307";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10451,7 +10451,13 @@
     });
 
     /* ══ 시네마 스틸컷 라이트박스 뷰어 (#stillViewer) ══ */
-    var svState = { urls: [], idx: 0, title: "", seq: 0 };
+    var svState = { urls: [], idx: 0, title: "", seq: 0, diorama: false, dioramaInst: null };
+    function disposeStillDiorama() {
+      if (svState.dioramaInst) {
+        try { svState.dioramaInst.dispose(); } catch (e) {}
+        svState.dioramaInst = null;
+      }
+    }
 
     function svUpgradeUrl(u, size) {
       var s = String(u || "");
@@ -10464,6 +10470,8 @@
     function closeStillViewer() {
       var el = document.getElementById("stillViewer");
       if (!el || el.hidden) return;
+      disposeStillDiorama();
+      svState.diorama = false;
       el.hidden = true;
       el.classList.remove("anim-in");
       el.innerHTML = "";
@@ -10479,6 +10487,7 @@
       var rawUrl = svState.urls[i];
       var hdUrl = svUpgradeUrl(rawUrl, "w1280");
       var origUrl = svUpgradeUrl(rawUrl, "original");
+      disposeStillDiorama();
       var seqNow = ++svState.seq;
 
       var stripHtml = total > 1
@@ -10498,6 +10507,10 @@
             '<span class="sv-cnt">' + (i + 1) + ' / ' + total + '</span>' +
           '</div>' +
           '<div class="sv-acts">' +
+            '<button type="button" class="sv-d25-btn' + (svState.diorama ? ' on' : '') + '" id="svD25Btn" title="브라우저 AI 깊이 추정 2.5D 디오라마">' +
+              '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>' +
+              '<span>' + (svState.diorama ? '2D 원본 보기' : '2.5D AI 디오라마') + '</span>' +
+            '</button>' +
             '<a class="sv-orig" href="' + mEsc(origUrl) + '" target="_blank" rel="noopener" title="원본 고화질로 열기">' +
               '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
               '<span>원본</span>' +
@@ -10511,8 +10524,18 @@
           '<button type="button" class="sv-nav prev" id="svPrev"' + (total <= 1 ? ' hidden' : '') + ' aria-label="이전 스틸컷">' +
             '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 18 8.5 12 14.5 6"/></svg>' +
           '</button>' +
-          '<div class="sv-frame">' +
-            '<img id="svImg" src="' + mEsc(rawUrl) + '" alt="' + mEsc((svState.title || "영화") + " 스틸컷 " + (i + 1)) + '">' +
+          '<div class="sv-frame' + (svState.diorama ? ' is-d25' : '') + '" id="svFrame">' +
+            '<img id="svImg" src="' + mEsc(rawUrl) + '" alt="' + mEsc((svState.title || "영화") + " 스틸컷 " + (i + 1)) + '"' + (svState.diorama ? ' style="opacity:.25"' : '') + '>' +
+            (svState.diorama
+              ? '<div class="d25-mount" id="svD25Mount"></div>' +
+                '<div class="d25-status" id="svD25Status">AI 깊이 모델 준비 중…</div>' +
+                '<div class="d25-bar" id="svD25Bar" hidden>' +
+                  '<label><span>입체 깊이</span><input type="range" id="d25Depth" min="10" max="115" value="48"></label>' +
+                  '<label><span>달리 줌</span><input type="range" id="d25Dolly" min="-100" max="100" value="0"></label>' +
+                  '<button type="button" class="d25-pill on" id="d25Drift">자동 무빙</button>' +
+                  '<button type="button" class="d25-pill" id="d25Map">깊이 맵</button>' +
+                '</div>'
+              : '') +
           '</div>' +
           '<button type="button" class="sv-nav next" id="svNext"' + (total <= 1 ? ' hidden' : '') + ' aria-label="다음 스틸컷">' +
             '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9.5 18 15.5 12 9.5 6"/></svg>' +
@@ -10540,6 +10563,52 @@
 
       var cBtn = document.getElementById("svCloseBtn");
       if (cBtn) cBtn.onclick = closeStillViewer;
+      var dBtn = document.getElementById("svD25Btn");
+      if (dBtn) dBtn.onclick = function (ev) {
+        ev.stopPropagation();
+        svState.diorama = !svState.diorama;
+        renderStillViewer();
+      };
+      if (svState.diorama) {
+        var mountEl = document.getElementById("svD25Mount");
+        var stEl = document.getElementById("svD25Status");
+        var barEl = document.getElementById("svD25Bar");
+        if (mountEl) {
+          import("/diorama25d.js?v=307").then(function (mod) {
+            if (svState.seq !== seqNow) return;
+            return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
+              onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },
+              onDollyChange: function (dv) { var dl = document.getElementById("d25Dolly"); if (dl) dl.value = String(Math.round(dv * 100)); },
+              onReady: function (info) {
+                if (svState.seq !== seqNow) return;
+                var im0 = document.getElementById("svImg");
+                if (im0) im0.style.display = "none";
+                if (stEl) {
+                  stEl.textContent = info.mode === "ai"
+                    ? ("AI 깊이 추론 완료 (" + String(info.device || "wasm").toUpperCase() + ") · 마우스/드래그 회전 · 휠 달리 줌")
+                    : "경량 깊이 모드 · 마우스/드래그 회전 · 휠 달리 줌";
+                  setTimeout(function () { if (svState.seq === seqNow && stEl) stEl.classList.add("fade"); }, 2600);
+                }
+                if (barEl) barEl.hidden = false;
+              }
+            });
+          }).then(function (inst) {
+            if (!inst) return;
+            if (svState.seq !== seqNow) { try { inst.dispose(); } catch (e) {} return; }
+            svState.dioramaInst = inst;
+            var dp = document.getElementById("d25Depth");
+            if (dp) dp.oninput = function () { inst.setDepthScale(Number(dp.value) / 100); };
+            var dl = document.getElementById("d25Dolly");
+            if (dl) dl.oninput = function () { inst.setDolly(Number(dl.value) / 100); };
+            var dr = document.getElementById("d25Drift");
+            if (dr) dr.onclick = function (ev) { ev.stopPropagation(); var on = !dr.classList.contains("on"); dr.classList.toggle("on", on); inst.setAutoDrift(on); };
+            var mp = document.getElementById("d25Map");
+            if (mp) mp.onclick = function (ev) { ev.stopPropagation(); var on = !mp.classList.contains("on"); mp.classList.toggle("on", on); inst.setShowDepth(on); };
+          }).catch(function (err) {
+            if (svState.seq === seqNow && stEl) stEl.textContent = "2.5D 디오라마 초기화 실패: " + ((err && err.message) || "오류");
+          });
+        }
+      }
       var pBtn = document.getElementById("svPrev");
       if (pBtn) pBtn.onclick = function (ev) { ev.stopPropagation(); svState.idx--; renderStillViewer(); };
       var nBtn = document.getElementById("svNext");

@@ -120,6 +120,7 @@ class TestFollowFeedAndModularIntegrity(unittest.TestCase):
         th_src = open(os.path.join(static_dir, "watchroom", "theater.js"), "r", encoding="utf-8").read()
         self.assertIn("/watchroom/theater_themes.js", th_src)
         self.assertTrue(os.path.isfile(os.path.join(static_dir, "watchroom", "theater_themes.js")))
+        self.assertTrue(os.path.isfile(os.path.join(static_dir, "diorama25d.js")))
 
     def test_version_queries_consistent(self):
         idx = open(os.path.join(ROOT, "static", "index.html"), "r", encoding="utf-8").read()

@@ -1833,7 +1833,7 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/shelf3d.js",
+    "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js", "/watchroom/vendor/three/build/three.module.js",
@@ -2174,7 +2174,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=306>; rel=preload; as=style, </app.js?v=306>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=307>; rel=preload; as=style, </app.js?v=307>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
