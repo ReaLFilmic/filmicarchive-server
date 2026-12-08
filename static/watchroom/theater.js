@@ -15361,8 +15361,9 @@ export class Theater {
     const midZ = (ROOM.zMax + ROOM.zMin) / 2;
     const yF = LOUNGE_FLOOR_Y;
 
+    const isBlankDefault = !spec || !spec.config || spec.config.shell === "blank";
     const cfg = (spec && spec.config) || {};
-    const shell = cfg.shell || "enclosed";
+    const shell = isBlankDefault ? "blank" : (cfg.shell || "enclosed");
     const floorKind = cfg.floor || "carpet";
     const wallKind = cfg.wall || "plaster";
     const skyKind = cfg.sky || "dark";
@@ -15418,6 +15419,26 @@ export class Theater {
       aqua:    () => new THREE.MeshPhysicalMaterial({ color: 0xc8f4ff, map: loadPbrTex(W + "pc_tile_albedo.webp", { repeat: [10, 14], color: true, aniso }), normalMap: loadPbrTex(W + "pc_tile_normal.webp", { repeat: [10, 14], color: false, aniso }), roughness: 0.14, clearcoat: 0.92 }),
       chevron: () => new THREE.MeshStandardMaterial({ map: loadPbrTex(W + "tp_chevron_albedo.webp", { repeat: [6, 9], color: true, aniso }), normalMap: loadPbrTex(W + "tp_chevron_normal.webp", { repeat: [6, 9], color: false, aniso }), roughness: 0.72 }),
     };
+    if (shell === "blank") {
+      // 완전 빈 캔버스 스튜디오: 벽·뒷벽·천장·좌석 전부 없이, 옅은 가이드 바닥 그리드 + 전면 스크린만 배치!
+      const blankFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(72, 72),
+        new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.88, metalness: 0.05 })
+      );
+      blankFloor.rotation.x = -Math.PI / 2;
+      blankFloor.position.set(0, yF - 0.01, midZ);
+      const gridHelp = new THREE.GridHelper(64, 64, 0x38bdf8, 0x2a3142);
+      gridHelp.position.set(0, yF + 0.005, midZ);
+      g.add(blankFloor, gridHelp);
+      const cL1 = new THREE.PointLight(0xffffff, 26, 70, 1.3);
+      cL1.position.set(0, yF + 14, 0);
+      g.add(cL1);
+      this.wonderLights.push({ l: cL1, base: 26, kind: "custom" });
+      g.visible = !!(this.pal && this.pal.custom);
+      this.scene.add(g);
+      this.customGroup = g;
+      return;
+    }
     const flMat = (floorMatMap[floorKind] || floorMatMap.carpet)();
     const floorPl = new THREE.Mesh(new THREE.BoxGeometry(wallW + 1.2, 0.36, ROOM.zMax - ROOM.zMin + 2.0), flMat);
     floorPl.position.set(0, yF - 0.18, midZ);
@@ -16113,7 +16134,7 @@ export class Theater {
       if (this._typing() || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (this.me.seat >= 0 && (k === "arrowleft" || k === "arrowright")) return;
-      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " "].includes(k)) { this.keys.add(k); if (k.startsWith("arrow") || (k === " " && this._archFly)) e.preventDefault(); }
+      if (["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " "].includes(k)) { this.keys.add(k); if (k.startsWith("arrow") || (k === " " && this._archFly)) e.preventDefault(); }
       if (k === "e") this.emit("interact");
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
@@ -16748,7 +16769,7 @@ export class Theater {
     const onJrStage = isJrNow && !seated && (Math.hypot(me.x, me.z + 3.8) < 5.75);
     const seatBaseY = seated ? (isAlNow ? allianzFloorY(SEATS[me.seat].x, SEATS[me.seat].z) : SEATS[me.seat].y) : 0;
     if (this._archFly) {
-      const flyV = (this.keys.has(" ") ? 1 : 0) - (this.keys.has("shift") ? 1 : 0);
+      const flyV = ((this.keys.has(" ") || this.keys.has("e")) ? 1 : 0) - ((this.keys.has("shift") || this.keys.has("q")) ? 1 : 0);
       if (flyV) this._archFlyY = clamp((this._archFlyY || 12.2) + flyV * 6.5 * dt, LOUNGE_FLOOR_Y + 1.2, LOUNGE_FLOOR_Y + 24.0);
     }
     const eye = this._archFly ? (this._archFlyY || (LOUNGE_FLOOR_Y + 2.0)) : (this._boothView ? (LOUNGE_FLOOR_Y + 5.8) : (seated ? seatBaseY + EYE_SEAT : (this._inLounge && !isAlNow ? LOUNGE_FLOOR_Y : (isAlNow ? allianzFloorY(me.x, me.z) : (isDcNow ? dreamcoreTerrainY(me.x, me.z) : (isFaNow ? frutigerTerrainY(me.x, me.z) : groundY(me.z, me.x) + (onJrStage ? 0.34 : 0))))) + EYE_STAND));

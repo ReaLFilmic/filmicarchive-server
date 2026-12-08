@@ -1949,6 +1949,10 @@ def _boot_prewarm_home_worker():
         _prewarm_hot_static_gzip()
     except Exception:
         pass
+    try:
+        _build_home_base_bundle(force=False, bg=True)
+    except Exception:
+        pass
     _time.sleep(18.0)
     try:
         _ensure_perf_indexes_once()
@@ -2170,7 +2174,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=302>; rel=preload; as=style, </app.js?v=302>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=303>; rel=preload; as=style, </app.js?v=303>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

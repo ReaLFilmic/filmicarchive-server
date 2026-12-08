@@ -381,20 +381,50 @@ export class CinemaArchitect {
     return null;
   }
 
+  _partSizeRotated(partId, rotY) {
+    const p = ARCHITECT_PARTS.find((x) => x.id === partId) || ARCHITECT_PARTS[0];
+    const [sx, sy, sz] = p.size;
+    return (rotY % 2 === 1) ? [sz, sy, sx] : [sx, sy, sz];
+  }
+
   _calcPlacePos(hit) {
-    const hh = partHalfHeight(this.part);
-    if (hit.kind === "floor") {
+    const [nxS, nyS, nzS] = this._partSizeRotated(this.part, this.rotY);
+    const hh = nyS * 0.5;
+    if (hit.kind === "floor" || !hit.block) {
       return {
         x: this._snap(hit.point.x),
         y: +(10.2 + hh).toFixed(3),
         z: this._snap(hit.point.z),
       };
     }
-    const p = hit.point.clone().addScaledVector(hit.normal, this.grid * 0.5);
+    // 마인크래프트식 정밀 면 밀착 스태킹: 맞춘 블록의 면(상/하/좌/우/전/후)에 정확히 붙이기!
+    const b = hit.block;
+    const [bxS, byS, bzS] = this._partSizeRotated(b.part, b.rot || 0);
+    const n = hit.normal;
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    let tx = b.x, ty = b.y, tz = b.z;
+    if (ay >= ax && ay >= az) {
+      // 윗면 또는 아랫면: 정확히 위/아래에 빈틈없이 적층!
+      const dir = n.y >= 0 ? 1 : -1;
+      ty = b.y + dir * (byS * 0.5 + nyS * 0.5);
+      // 넓은 판 위에 작은 블록을 올릴 때는 클릭 지점 스냅, 같은 크기면 정중앙 정렬
+      if (bxS > nxS + 0.25) tx = this._snap(hit.point.x);
+      if (bzS > nzS + 0.25) tz = this._snap(hit.point.z);
+    } else if (ax >= az) {
+      const dir = n.x >= 0 ? 1 : -1;
+      tx = b.x + dir * (bxS * 0.5 + nxS * 0.5);
+      ty = Math.max(10.2 + hh, b.y - byS * 0.5 + hh);
+      if (bzS > nzS + 0.25) tz = this._snap(hit.point.z);
+    } else {
+      const dir = n.z >= 0 ? 1 : -1;
+      tz = b.z + dir * (bzS * 0.5 + nzS * 0.5);
+      ty = Math.max(10.2 + hh, b.y - byS * 0.5 + hh);
+      if (bxS > nxS + 0.25) tx = this._snap(hit.point.x);
+    }
     return {
-      x: this._snap(p.x),
-      y: Math.max(+(10.2 + hh).toFixed(3), +(Math.round((p.y - 10.2) / this.grid) * this.grid + 10.2).toFixed(3)),
-      z: this._snap(p.z),
+      x: +tx.toFixed(3),
+      y: Math.max(+(10.2 + hh).toFixed(3), +ty.toFixed(3)),
+      z: +tz.toFixed(3),
     };
   }
 
@@ -584,5 +614,15 @@ export class CinemaArchitect {
     cv.addEventListener("contextmenu", (e) => {
       if (this.active) e.preventDefault();
     });
+
+    // 마우스 휠로 1~9 핫바 슬롯 즉시 전환 (마인크래프트 방식!)
+    cv.addEventListener("wheel", (e) => {
+      if (!this.active) return;
+      if (Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      const step = e.deltaY > 0 ? 1 : -1;
+      const next = (this.hotIdx + step + this.hotbar.length) % this.hotbar.length;
+      this.selectHotbar(next);
+    }, { passive: false });
   }
 }

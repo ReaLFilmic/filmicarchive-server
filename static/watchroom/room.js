@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=302";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=303";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=302";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=303";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=302";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=303";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=302";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=303";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4590,6 +4590,13 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
   if ($("btnArchRot")) $("btnArchRot").onclick = () => { if (arch) arch.rotate(); };
   if ($("btnArchGrid")) $("btnArchGrid").onclick = () => { if (arch) arch.cycleGrid(); };
   if ($("btnArchUndo")) $("btnArchUndo").onclick = () => { if (arch) arch.undo(); };
+  const toggleArchFps = () => {
+    const cv = theater && theater.o && theater.o.canvas;
+    if (!cv) return;
+    if (document.pointerLockElement === cv) document.exitPointerLock && document.exitPointerLock();
+    else cv.requestPointerLock && cv.requestPointerLock();
+  };
+  if ($("btnArchFps")) $("btnArchFps").onclick = toggleArchFps;
   if ($("btnArchPal")) $("btnArchPal").onclick = () => {
     paintPalette();
     if (palDlg) palDlg.showModal();
@@ -4607,7 +4614,7 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     const name = ($("asName").value || "").trim();
     if (name.length < 2) { $("asErr").textContent = "상영관 이름을 2자 이상 입력해 주세요."; return; }
     const baseCfg = (theater && theater.customSpec && theater.customSpec.config) ? { ...theater.customSpec.config } : {
-      shell: "openair", floor: "marble", wall: "aqua_glass", sky: "frutiger", seat: "tulip", mood: "aqua", accent: "#38bdf8", seatColor: "#8c2d3b", brightness: 1.0, props: []
+      shell: "blank", floor: "marble", wall: "plaster", sky: "dark", seat: "classic", mood: "warm", accent: "#38bdf8", seatColor: "#8c2d3b", brightness: 1.0, props: []
     };
     baseCfg.blocks = a.exportCompact();
     $("asErr").textContent = "";
@@ -4638,6 +4645,7 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     if (k === "p") { arch.setTool(arch.tool === "paint" ? "place" : "paint"); return; }
     if (k === "x") { arch.setTool(arch.tool === "break" ? "place" : "break"); return; }
     if (k === "i") { arch.setTool("pick"); return; }
+    if (k === "tab") { e.preventDefault(); toggleArchFps(); return; }
     if (k === "b") { e.preventDefault(); paintPalette(); if (palDlg && !palDlg.open) palDlg.showModal(); return; }
   });
 

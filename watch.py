@@ -4561,7 +4561,7 @@ def _a_score_note(room, m, b):
 # ──────────────────────────── 시네마 아키텍트: 유저 제작 3D 상영관 (v301) ────────────────────────────
 _CT_TABLE_READY = False
 _CT_LOCK = threading.Lock()
-_CT_SHELLS = ("enclosed", "openair", "dome")
+_CT_SHELLS = ("blank", "enclosed", "openair", "dome")
 _CT_FLOORS = ("carpet", "walnut", "marble", "grass", "aqua", "chevron")
 _CT_WALLS  = ("plaster", "brick", "velvet", "aqua_glass", "metal")
 _CT_SKIES  = ("dark", "frutiger", "night", "dreamcore", "space")
