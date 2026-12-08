@@ -734,6 +734,11 @@ load(); setInterval(load,8000);
     }).catch(function(){});
   }
   $("openArchBtn").onclick = function(){ $("arErr").textContent = ""; modal.classList.add("open"); };
+  window.addEventListener("pageshow", function(){
+    if($("openLive3dArchBtn")) $("openLive3dArchBtn").disabled = false;
+    [].forEach.call(document.querySelectorAll("[data-ctedit],[data-ctopen]"), function(b){ b.disabled = false; });
+    loadCustomTheaters();
+  });
   if($("openLive3dArchBtn")) $("openLive3dArchBtn").onclick = function(){
     var b = $("openLive3dArchBtn"); b.disabled = true;
     fetch("/api/watch/rooms", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({

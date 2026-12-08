@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=318";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=320";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=318";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=320";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=318";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=320";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=318";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=320";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3964,10 +3964,14 @@ async function boot() {
   }
   $("entryForm").hidden = false;
   let nm = store.get("wr_name", "");
-  if (!nm) {
-    try { const rMe = await fetch("/me", { credentials: "same-origin" }); if (rMe.ok) { const me = await rMe.json(); if (me && me.logged_in) nm = me.nickname || me.name || ""; } } catch (e) { /* 비로그인 */ }
-  }
   $("nameIn").value = nm.slice(0, 16);
+  if (!nm) {
+    fetch("/me", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((me) => {
+      if (me && me.logged_in && (me.nickname || me.name) && $("nameIn") && !$("nameIn").value.trim()) {
+        $("nameIn").value = String(me.nickname || me.name).slice(0, 16);
+      }
+    }).catch(() => {});
+  }
   $("nameIn").focus();
   $("nameIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("enterBtn").click(); });
   $("enterBtn").onclick = enter;
@@ -4719,6 +4723,12 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     }
     const a = ensureArch();
     if (a) a.applyRemote(msg);
+  });
+
+  // 페이지 이탈(뒤로가기/삭제 후 재입장) 시 SSE 연결 및 WebGL 컨텍스트 즉시 해제 (연결 고갈·무한로딩 방지)
+  window.addEventListener("pagehide", () => {
+    try { if (net && net.es) { net.es.close(); net.es = null; } } catch (e) {}
+    try { if (theater && theater.renderer) { theater.renderer.dispose(); } } catch (e) {}
   });
 
   // Auto-open Architect mode if URL has ?architect=1

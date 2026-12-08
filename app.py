@@ -762,7 +762,7 @@ def curated_snapshot():
         resp = Response(raw, status=200, mimetype="application/json")
         resp.headers["Content-Length"] = str(len(raw))
     resp.headers["ETag"] = etag
-    resp.headers["Cache-Control"] = "private, max-age=120"
+    resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
     resp.headers["Vary"] = "Accept-Encoding"
     return resp
 
@@ -1804,7 +1804,7 @@ def home_boot_bundle():
         resp = Response(raw, status=200, mimetype="application/json")
         resp.headers["Content-Length"] = str(len(raw))
     resp.headers["ETag"] = etag
-    resp.headers["Cache-Control"] = "private, max-age=120"
+    resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
     resp.headers["Vary"] = "Accept-Encoding"
     return resp
 
@@ -2184,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=319>; rel=preload; as=style, </app.js?v=319>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=320>; rel=preload; as=style, </app.js?v=320>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
