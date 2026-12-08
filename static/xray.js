@@ -121,7 +121,7 @@ function analyzeFrame(img, aiFaces) {
   const data = ctx.getImageData(0, 0, w, h).data;
 
   const lum = new Float32Array(w * h);
-  let sumL = 0, darkPx = 0, brightPx = 0, greenBgPx = 0;
+  let sumL = 0, sumSat = 0, darkPx = 0, brightPx = 0, greenBgPx = 0;
   let leftL = 0, rightL = 0, topL = 0, botL = 0, centerL = 0, edgeBorderL = 0;
   let leftN = 0, rightN = 0, topN = 0, botN = 0, centerN = 0, edgeBorderN = 0;
   let leftR = 0, leftB = 0, rightR = 0, rightB = 0;
@@ -139,6 +139,8 @@ function analyzeFrame(img, aiFaces) {
       if (l > 0.75) brightPx++;
       if (g > r + 12 && g > b + 12 && l > 0.12 && l < 0.65) greenBgPx++;
 
+      const chromaPx = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      sumSat += chromaPx;
       const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, Math.max(r, g, b));
       if (l > 0.50 && sat < 0.42) {
         const wt = l * l;
@@ -161,6 +163,8 @@ function analyzeFrame(img, aiFaces) {
 
   const total = w * h;
   const avgL = sumL / total;
+  const avgChroma = sumSat / total;
+  const isBW = avgChroma < 0.032;
   const darkFrac = darkPx / total;
   const lMean = leftL / Math.max(1, leftN);
   const rMean = rightL / Math.max(1, rightN);
@@ -206,7 +210,7 @@ function analyzeFrame(img, aiFaces) {
   const lrLumDiff = lMean - rMean;
   const leftRB = (leftR - leftB) / Math.max(1, leftN);
   const rightRB = (rightR - rightB) / Math.max(1, rightN);
-  const dualColorSplit = Math.abs(leftRB - rightRB) > 26 && avgL < 0.55;
+  const dualColorSplit = !isBW && Math.abs(leftRB - rightRB) > 26 && avgL < 0.55;
   const isBacklight = (borderMean > cMean + 0.14 && tMean > bMean + 0.10);
   const isOutdoorDiffused = (Math.abs(lrLumDiff) < 0.06 && avgL >= 0.26 && avgL <= 0.68 && (greenBgPx / total > 0.15 || (brightPx / total > 0.05 && darkFrac < 0.45)));
 
@@ -281,7 +285,11 @@ function analyzeFrame(img, aiFaces) {
   const rbDiff = mR - mB;
   const gbDiff = (mG + mB) * 0.5 - mR;
   let colorTemp = "자연광 데이라이트 (5200K~5800K)";
-  if (dualColorSplit) colorTemp = "혼합 색온도 (웜 3200K + 쿨 7000K)";
+  if (isBW) {
+    const toneType = ratio >= 3.2 ? "하이 콘트라스트 누아르 계조" : (ratio <= 1.7 ? "소프트 그레이스케일 계조" : "클래식 실버 젤라틴 계조");
+    const tintHint = rbDiff > 6 ? "웜 실버/세피아" : (rbDiff < -6 ? "쿨 실버" : "순수 흑백");
+    colorTemp = `모노크롬 · ${tintHint} (${toneType})`;
+  } else if (dualColorSplit) colorTemp = "혼합 색온도 (웜 3200K + 쿨 7000K)";
   else if (gbDiff > 15 && mB >= mR + 8) colorTemp = "시안 · 틸 쿨 톤 (6800K~8500K)";
   else if (rbDiff < -14) colorTemp = "블루 · 쿨 톤 (6500K~8000K)";
   else if (rbDiff > 20) colorTemp = "텅스텐 · 웜 톤 (3000K~4300K)";
@@ -313,7 +321,7 @@ function analyzeFrame(img, aiFaces) {
     ratio: ratio.toFixed(1),
     lightMode, lightingStyle, keySide, keyAngleDeg,
     leftWarm: leftRB > rightRB,
-    focalX, focalY, subjects, framing, symmetryPct, colorTemp,
+    focalX, focalY, subjects, framing, symmetryPct, colorTemp, isBW,
     palette: palette.map(([r, g, b]) => rgbToHex(r, g, b)),
     hasRim: (tMean > cMean + 0.08 || brightPx / total > 0.12),
     rawW: w, rawH: h, rawData: data,
@@ -579,8 +587,8 @@ export async function mountStillXray(container, rawUrl) {
           `</div>` +
           `<div class="xr-diag-box">${buildLightingSvg(info)}<div class="xr-diag-meta"><b>${info.lightingStyle}</b><span>${info.keySide}</span><span>명암비 ${info.ratio} : 1 · 휘도 ${info.avgL}%</span></div></div>` +
           `<div class="xr-kv"><span>화면비 · 구도 / 인물 분석</span><b>${info.aspect} : 1 · ${info.framing}</b></div>` +
-          `<div class="xr-kv"><span>광원 색온도 · 톤 추정</span><b>${info.colorTemp}</b></div>` +
-          `<div class="xr-kv"><span>RGB Waveform Monitor (IRE 0–100)</span><canvas id="xrWave" width="260" height="62" style="width:100%;height:62px;border-radius:6px;margin-top:4px;display:block"></canvas></div>` +
+          `<div class="xr-kv"><span>${info.isBW ? "모노크롬 계조 · 콘트라스트" : "광원 색온도 · 톤 추정"}</span><b>${info.colorTemp}</b></div>` +
+          `<div class="xr-kv"><span>${info.isBW ? "Luma Waveform Monitor (IRE 0–100)" : "RGB Waveform Monitor (IRE 0–100)"}</span><canvas id="xrWave" width="260" height="62" style="width:100%;height:62px;border-radius:6px;margin-top:4px;display:block"></canvas></div>` +
           `<div class="xr-pal">${info.palette.map((c) => `<span style="background:${c}" title="${c}"><i>${c}</i></span>`).join("")}</div>` +
         `</aside>` +
       `</div>`;
