@@ -1,11 +1,11 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=300";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=301";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=300";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=301";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=300";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=301";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
@@ -3572,7 +3572,14 @@ function addMember(m) {
 
 function loadSnapshot(snap) {
   S.title = snap.title; S.control = snap.control; S.theme = snap.theme || S.theme; S.host = snap.host;
-  if (theater && snap.theme) theater.setTheme(snap.theme);
+  if (theater) {
+    if (snap.theme === "custom" && snap.custom_theater && typeof theater.applyCustomTheater === "function") {
+      theater.applyCustomTheater(snap.custom_theater);
+    } else if (snap.theme) {
+      theater.setTheme(snap.theme);
+    }
+  }
+  if (snap.projection && typeof applyProjectionState === "function") applyProjectionState(snap.projection);
   S.members.clear();
   if (theater) [...theater.avatars.keys()].forEach((u) => theater.removeAvatar(u));
   snap.members.forEach((m) => addMember(m));
@@ -3815,10 +3822,16 @@ net.on("settings", (d) => {
   const prevTheme = S.theme;
   S.control = d.control;
   S.title = d.title;
-  if (d.theme && d.theme !== prevTheme) {
+  if ((d.theme && d.theme !== prevTheme) || (d.theme === "custom" && d.custom_theater)) {
     S.theme = d.theme;
-    if (theater) theater.setTheme(d.theme);
-    const info = THEMES[d.theme];
+    if (theater) {
+      if (d.theme === "custom" && d.custom_theater && typeof theater.applyCustomTheater === "function") {
+        theater.applyCustomTheater(d.custom_theater);
+      } else {
+        theater.setTheme(d.theme);
+      }
+    }
+    const info = d.custom_theater ? { name: d.custom_theater.name } : THEMES[d.theme];
     if (!S.media && !S.localSolo) idle("상영 대기 중", canControl() ? "하단 영상 · 발표 메뉴에서 상영할 콘텐츠를 선택하세요" : "상영이 시작되면 화면이 자동으로 켜집니다");
     if (info) toast(`극장 스타일이 「${info.name}」으로 바뀌었어요`);
   } else if (d.control && d.control !== prevControl) {
@@ -4187,3 +4200,278 @@ window.__dbg = { vp, yp, lp, live, engine, net };
   document.querySelectorAll("select").forEach(enhance);
 })();
 boot();
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   35mm 영사기사(Projectionist) & 라이브 즉흥 연주(Live Score Synth) 컨트롤러 (v301)
+   ══════════════════════════════════════════════════════════════════════════ */
+const PROJ_PRESETS = {
+  digital: { grain: 0.0,  jitter: 0.0,  vignette: 0.0,  focus: 0.0 },
+  "35mm":  { grain: 0.36, jitter: 0.16, vignette: 0.32, focus: 0.04 },
+  "16mm":  { grain: 0.68, jitter: 0.42, vignette: 0.56, focus: 0.14 },
+  vhs:     { grain: 0.78, jitter: 0.52, vignette: 0.42, focus: 0.24 },
+  noir:    { grain: 0.50, jitter: 0.22, vignette: 0.64, focus: 0.08 },
+};
+let projState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
+
+function applyProjectionState(p) {
+  if (!p) return;
+  projState = { ...projState, ...p };
+  const scr = $("screen");
+  if (scr) {
+    scr.classList.remove("pf-digital", "pf-35mm", "pf-16mm", "pf-vhs", "pf-noir", "pf-jit", "pm-239", "pm-185", "pm-133");
+    scr.classList.add("pf-" + (projState.mode || "digital"));
+    if (projState.jitter > 0.04) scr.classList.add("pf-jit");
+    if (projState.mask === "2.39") scr.classList.add("pm-239");
+    else if (projState.mask === "1.85") scr.classList.add("pm-185");
+    else if (projState.mask === "1.33") scr.classList.add("pm-133");
+    scr.style.setProperty("--pf-grain", String(projState.grain || 0));
+    scr.style.setProperty("--pf-vig", String(projState.vignette || 0));
+    scr.style.setProperty("--pf-jitter", String(projState.jitter || 0));
+    scr.style.setProperty("--pf-focus", String(projState.focus || 0));
+  }
+  const syncSl = (id, vid, val) => {
+    const el = $(id), v = $(vid);
+    const pct = Math.round((val || 0) * 100);
+    if (el) el.value = String(pct);
+    if (v) v.textContent = pct + "%";
+  };
+  syncSl("pjGrain", "pjGrainV", projState.grain);
+  syncSl("pjJitter", "pjJitterV", projState.jitter);
+  syncSl("pjVig", "pjVigV", projState.vignette);
+  syncSl("pjFocus", "pjFocusV", projState.focus);
+  document.querySelectorAll("#projModes .chip").forEach((b) => b.classList.toggle("on", b.dataset.pmode === projState.mode));
+  document.querySelectorAll("#projMasks .chip").forEach((b) => b.classList.toggle("on", b.dataset.pmask === projState.mask));
+}
+
+function flashCueMark(byName) {
+  const el = $("projCue");
+  if (el) {
+    el.classList.add("on");
+    setTimeout(() => el.classList.remove("on"), 180);
+    setTimeout(() => el.classList.add("on"), 460);
+    setTimeout(() => el.classList.remove("on"), 680);
+  }
+  if (byName) toast(`◉ 릴 교체 큐 마크 — 영사기사 ${byName}`, 1800);
+}
+
+let _projSendT = 0;
+function sendProjState(immediate = false) {
+  applyProjectionState(projState);
+  const go = () => { _projSendT = 0; net.act("proj_set", projState, true); };
+  clearTimeout(_projSendT);
+  if (immediate) go();
+  else _projSendT = setTimeout(go, 90);
+}
+
+/* ── Web Audio 폴리포닉 라이브 스코어 신시사이저 (피아노 · 패드 · 현악 · 벨) ── */
+let scoreCtx = null, scoreMaster = null;
+let scoreInst = "piano", scoreOct = 4, scoreVol = 0.72;
+function ensureScoreAudio() {
+  if (!scoreCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    scoreCtx = new AC();
+    scoreMaster = scoreCtx.createGain();
+    scoreMaster.gain.value = scoreVol * 0.42;
+    scoreMaster.connect(scoreCtx.destination);
+  }
+  if (scoreCtx.state === "suspended") scoreCtx.resume().catch(() => {});
+  return scoreCtx;
+}
+function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
+  const ctx = ensureScoreAudio();
+  if (!ctx || !scoreMaster) return;
+  const now = ctx.currentTime;
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  const g = ctx.createGain();
+  const filt = ctx.createBiquadFilter();
+  filt.type = "lowpass";
+  const v = Math.max(0.04, Math.min(1, vel)) * 0.45;
+  const oscs = [];
+
+  if (inst === "pad") {
+    filt.frequency.setValueAtTime(1400, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(v * 0.85, now + 0.32);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(1.8, dur + 0.9));
+    [-6, 0, 7].forEach((det) => {
+      const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = freq; o.detune.value = det;
+      o.connect(filt); oscs.push(o);
+    });
+  } else if (inst === "strings") {
+    filt.frequency.setValueAtTime(2200, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(v * 0.75, now + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(1.5, dur + 0.6));
+    [-9, 9].forEach((det) => {
+      const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = freq; o.detune.value = det;
+      o.connect(filt); oscs.push(o);
+    });
+  } else if (inst === "bell") {
+    filt.frequency.setValueAtTime(5200, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(v * 0.9, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+    [1, 2.756].forEach((mul, idx) => {
+      const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = freq * mul;
+      const og = ctx.createGain(); og.gain.value = idx === 0 ? 1 : 0.28;
+      o.connect(og); og.connect(filt); oscs.push(o);
+    });
+  } else {
+    // 그랜드 피아노: 배음 삼각파 + 사인파 + 빠른 어택/자연 감쇠
+    filt.frequency.setValueAtTime(3400, now);
+    filt.frequency.exponentialRampToValueAtTime(680, now + 1.3);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(v, now + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(1.3, dur));
+    [[1, "triangle", 0.72], [2, "sine", 0.22], [3, "sine", 0.08]].forEach(([mul, ty, amp]) => {
+      const o = ctx.createOscillator(); o.type = ty; o.frequency.value = freq * mul;
+      const og = ctx.createGain(); og.gain.value = amp;
+      o.connect(og); og.connect(filt); oscs.push(o);
+    });
+  }
+  filt.connect(g);
+  g.connect(scoreMaster);
+  const stopAt = now + (inst === "pad" ? 3.2 : 2.2);
+  oscs.forEach((o) => { o.start(now); o.stop(stopAt); });
+}
+
+(function initProjAndScoreUi() {
+  const dlg = $("projDlg");
+  const btn = $("btnProj");
+  if (!dlg || !btn) return;
+
+  btn.onclick = () => {
+    applyProjectionState(projState);
+    if (dlg.open) dlg.close();
+    else dlg.showModal();
+  };
+
+  dlg.querySelectorAll("[data-ptab]").forEach((tb) => {
+    tb.onclick = () => {
+      const k = tb.dataset.ptab;
+      dlg.querySelectorAll("[data-ptab]").forEach((x) => {
+        const on = x.dataset.ptab === k;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-selected", String(on));
+      });
+      if ($("projPaneBooth")) $("projPaneBooth").hidden = (k !== "booth");
+      if ($("projPaneScore")) $("projPaneScore").hidden = (k !== "score");
+    };
+  });
+
+  dlg.querySelectorAll("[data-pmode]").forEach((b) => {
+    b.onclick = () => {
+      const m = b.dataset.pmode;
+      const pre = PROJ_PRESETS[m] || PROJ_PRESETS.digital;
+      projState = { ...projState, mode: m, ...pre };
+      sendProjState(true);
+    };
+  });
+  dlg.querySelectorAll("[data-pmask]").forEach((b) => {
+    b.onclick = () => {
+      projState.mask = b.dataset.pmask;
+      sendProjState(true);
+    };
+  });
+  [["pjGrain", "grain"], ["pjJitter", "jitter"], ["pjVig", "vignette"], ["pjFocus", "focus"]].forEach(([id, key]) => {
+    const el = $(id);
+    if (el) el.oninput = () => {
+      projState[key] = Number(el.value) / 100;
+      sendProjState(false);
+    };
+  });
+  if ($("btnProjCue")) $("btnProjCue").onclick = () => {
+    flashCueMark(S.me && S.me.name);
+    net.act("proj_cue", {}, true);
+  };
+  if ($("btnProjReset")) $("btnProjReset").onclick = () => {
+    projState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
+    sendProjState(true);
+  };
+  if ($("btnProjBoothView")) $("btnProjBoothView").onclick = () => {
+    if (!theater || typeof theater.setBoothView !== "function") return;
+    const on = theater.setBoothView(!theater._boothView);
+    $("btnProjBoothView").classList.toggle("on", on);
+    $("btnProjBoothView").textContent = on ? "객석 시점으로 복귀" : "영사실 시점 보기";
+    toast(on ? "35mm 영사실 시점으로 이동했어요" : "객석 시점으로 돌아왔어요", 1800);
+  };
+
+  // 라이브 즉흥 연주 건반 생성 (C4 ~ E5, 10 흰건반 + 7 검은건반)
+  const WHITES = [
+    { off: 0, lbl: "C", key: "a" }, { off: 2, lbl: "D", key: "s" }, { off: 4, lbl: "E", key: "d" },
+    { off: 5, lbl: "F", key: "f" }, { off: 7, lbl: "G", key: "g" }, { off: 9, lbl: "A", key: "h" },
+    { off: 11, lbl: "B", key: "j" }, { off: 12, lbl: "C'", key: "k" }, { off: 14, lbl: "D'", key: "l" },
+    { off: 16, lbl: "E'", key: ";" },
+  ];
+  const BLACKS = [
+    { off: 1, left: 6.8, key: "w" }, { off: 3, left: 16.8, key: "e" },
+    { off: 6, left: 36.8, key: "t" }, { off: 8, left: 46.8, key: "y" }, { off: 10, left: 56.8, key: "u" },
+    { off: 13, left: 76.8, key: "o" }, { off: 15, left: 86.8, key: "p" },
+  ];
+  const keyToOff = {};
+  const kbd = $("scoreKbd");
+  const triggerLocalNote = (off, btnEl) => {
+    const midi = (scoreOct + 1) * 12 + off;
+    playScoreNote(midi, scoreInst, scoreVol, scoreInst === "pad" ? 2.2 : 1.2);
+    if (btnEl) {
+      btnEl.classList.add("hit");
+      setTimeout(() => btnEl.classList.remove("hit"), 160);
+    }
+    if ($("scoreLive")) $("scoreLive").textContent = `연주 중 · ${scoreInst.toUpperCase()} (MIDI ${midi})`;
+    if (S.joined) net.act("score_note", { note: midi, inst: scoreInst, vel: scoreVol, dur: scoreInst === "pad" ? 2.2 : 1.2 }, true);
+  };
+  if (kbd) {
+    WHITES.forEach((w) => {
+      keyToOff[w.key] = w.off;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "sk-w"; b.dataset.off = String(w.off);
+      b.innerHTML = `<span>${w.lbl}</span><small style="opacity:.5">${w.key.toUpperCase()}</small>`;
+      b.onpointerdown = (ev) => { ev.preventDefault(); triggerLocalNote(w.off, b); };
+      kbd.appendChild(b);
+    });
+    BLACKS.forEach((bk) => {
+      keyToOff[bk.key] = bk.off;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "sk-b"; b.style.left = bk.left + "%"; b.dataset.off = String(bk.off);
+      b.textContent = bk.key.toUpperCase();
+      b.onpointerdown = (ev) => { ev.preventDefault(); ev.stopPropagation(); triggerLocalNote(bk.off, b); };
+      kbd.appendChild(b);
+    });
+  }
+  dlg.querySelectorAll("[data-sinst]").forEach((b) => {
+    b.onclick = () => {
+      scoreInst = b.dataset.sinst;
+      dlg.querySelectorAll("[data-sinst]").forEach((x) => x.classList.toggle("on", x.dataset.sinst === scoreInst));
+    };
+  });
+  if ($("scoreVol")) $("scoreVol").oninput = () => {
+    scoreVol = Number($("scoreVol").value) / 100;
+    if ($("scoreVolV")) $("scoreVolV").textContent = Math.round(scoreVol * 100) + "%";
+    if (scoreMaster) scoreMaster.gain.value = scoreVol * 0.42;
+  };
+  if ($("scoreOctBtn")) $("scoreOctBtn").onclick = () => {
+    scoreOct = scoreOct >= 5 ? 3 : scoreOct + 1;
+    $("scoreOctBtn").textContent = "옥타브: C" + scoreOct;
+  };
+
+  window.addEventListener("keydown", (ev) => {
+    if (!dlg.open || ($("projPaneScore") && $("projPaneScore").hidden)) return;
+    if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const k = (ev.key || "").toLowerCase();
+    if (keyToOff[k] !== undefined) {
+      ev.preventDefault();
+      const btnEl = kbd && kbd.querySelector(`[data-off="${keyToOff[k]}"]`);
+      triggerLocalNote(keyToOff[k], btnEl);
+    }
+  });
+
+  net.on("projection", (p) => applyProjectionState(p));
+  net.on("proj_cue", (d) => flashCueMark(d && d.by));
+  net.on("score_note", (d) => {
+    if (!d || d.uid === (S.me && S.me.uid)) return;
+    playScoreNote(d.note || 60, d.inst || "piano", d.vel || 0.7, d.dur || 1.2);
+    if ($("scoreLive")) $("scoreLive").textContent = `♪ ${d.by || "관객"} 님이 연주 중 (${d.inst || "piano"})`;
+  });
+})();

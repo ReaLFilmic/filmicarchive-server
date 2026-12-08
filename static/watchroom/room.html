@@ -14,11 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=300">
-<link rel="stylesheet" href="/watchroom/room.css?v=300">
+<link rel="preload" as="style" href="/watchroom/room.css?v=301">
+<link rel="stylesheet" href="/watchroom/room.css?v=301">
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=300">
-<link rel="modulepreload" href="/watchroom/room.js?v=300">
+<link rel="modulepreload" href="/watchroom/theater.js?v=301">
+<link rel="modulepreload" href="/watchroom/room.js?v=301">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
@@ -46,6 +46,7 @@
     <div class="idle-rule" aria-hidden="true"></div>
     <div class="sm" id="idleSub">영상을 선택하면 상영이 시작됩니다</div>
   </div>
+  <div id="projFx" aria-hidden="true"><div class="proj-grain"></div><div class="proj-vig"></div><div class="proj-mask-t"></div><div class="proj-mask-b"></div><div class="proj-mask-l"></div><div class="proj-mask-r"></div><div id="projCue" class="proj-cue"></div></div>
 </div>
 
 <!-- 라운지 LP 바 전용 숨김 유튜브 오디오 플레이어 (상영관에서는 완전 음소거·정지) -->
@@ -67,6 +68,7 @@
       <button id="btnVoice" class="chip" title="보이스 마이크 켜기/끄기 (V)">보이스</button>
       <button id="btnAudio" class="chip" title="시네마 음향 · 서라운드 · EQ 설정">음향</button>
       <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">스타일</button>
+      <button id="btnProj" class="chip" title="35mm 영사기사 · 라이브 즉흥 연주">영사 · 연주</button>
       <button id="btnInvite" class="chip" title="초대 링크 복사">초대</button>
       <button id="btnUiLock" class="chip" title="모든 버튼 완전히 숨기기 (L 또는 ESC로 해제)" aria-label="화면 잠금" aria-pressed="false">잠금</button>
       <button id="btnSettings" class="chip" title="설정" aria-label="설정">설정</button>
@@ -750,6 +752,69 @@
 </div>
 
 <div id="fpsBadge" class="fps-badge" hidden aria-live="off">60 FPS</div>
-<script type="module" src="/watchroom/room.js?v=300"></script>
+
+<!-- 35mm 영사기사 & 라이브 즉흥 연주 패널 (v301) -->
+<dialog id="projDlg" class="audio-dlg proj-dlg">
+  <form method="dialog" class="dhead">
+    <h2>35mm 영사 · 라이브 연주</h2>
+    <button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </form>
+  <div class="proj-tabs" role="tablist">
+    <button type="button" class="chip on" data-ptab="booth" aria-selected="true">35mm 영사기사</button>
+    <button type="button" class="chip" data-ptab="score" aria-selected="false">라이브 즉흥 연주</button>
+  </div>
+
+  <div id="projPaneBooth" class="proj-pane">
+    <div class="proj-row">
+      <span class="proj-lbl">필름 프리셋</span>
+      <div class="proj-pills" id="projModes">
+        <button type="button" class="chip on" data-pmode="digital">디지털</button>
+        <button type="button" class="chip" data-pmode="35mm">35mm</button>
+        <button type="button" class="chip" data-pmode="16mm">16mm</button>
+        <button type="button" class="chip" data-pmode="vhs">VHS</button>
+        <button type="button" class="chip" data-pmode="noir">흑백 누아르</button>
+      </div>
+    </div>
+    <div class="proj-row">
+      <span class="proj-lbl">화면비 마스킹</span>
+      <div class="proj-pills" id="projMasks">
+        <button type="button" class="chip on" data-pmask="none">원본</button>
+        <button type="button" class="chip" data-pmask="2.39">2.39:1</button>
+        <button type="button" class="chip" data-pmask="1.85">1.85:1</button>
+        <button type="button" class="chip" data-pmask="1.33">4:3 아카데미</button>
+      </div>
+    </div>
+    <label class="proj-sl"><span>필름 그레인</span><input type="range" id="pjGrain" min="0" max="100" value="0"><b id="pjGrainV">0%</b></label>
+    <label class="proj-sl"><span>게이트 미세 흔들림</span><input type="range" id="pjJitter" min="0" max="100" value="0"><b id="pjJitterV">0%</b></label>
+    <label class="proj-sl"><span>렌즈 비네팅</span><input type="range" id="pjVig" min="0" max="100" value="0"><b id="pjVigV">0%</b></label>
+    <label class="proj-sl"><span>광학 포커스(소프트)</span><input type="range" id="pjFocus" min="0" max="100" value="0"><b id="pjFocusV">0%</b></label>
+    <div class="proj-acts">
+      <button type="button" class="chip" id="btnProjBoothView">영사실 시점 보기</button>
+      <button type="button" class="chip gold" id="btnProjCue">릴 교체 큐 마크 ◉</button>
+      <button type="button" class="chip" id="btnProjReset">초기화</button>
+    </div>
+  </div>
+
+  <div id="projPaneScore" class="proj-pane" hidden>
+    <p class="sub" style="margin:0 0 8px">무성영화나 음소거 상영 위에 즉흥 반주를 연주하면 방 안의 모든 관객에게 실시간으로 합쳐져 들립니다. (키보드 <b>A~L</b> · <b>W E T Y U O P</b>)</p>
+    <div class="proj-row">
+      <span class="proj-lbl">악기 음색</span>
+      <div class="proj-pills" id="scoreInsts">
+        <button type="button" class="chip on" data-sinst="piano">그랜드 피아노</button>
+        <button type="button" class="chip" data-sinst="pad">앰비언트 패드</button>
+        <button type="button" class="chip" data-sinst="strings">시네마 현악</button>
+        <button type="button" class="chip" data-sinst="bell">셀레스타 벨</button>
+      </div>
+    </div>
+    <div class="proj-row" style="justify-content:space-between">
+      <label class="proj-sl" style="flex:1;margin:0"><span>연주 음량</span><input type="range" id="scoreVol" min="0" max="100" value="72"><b id="scoreVolV">72%</b></label>
+      <button type="button" class="chip" id="scoreOctBtn">옥타브: C4</button>
+    </div>
+    <div class="score-kbd" id="scoreKbd" aria-label="라이브 스코어 건반"></div>
+    <div class="score-live" id="scoreLive">건반을 누르거나 키보드 A~L 키로 연주해 보세요</div>
+  </div>
+</dialog>
+
+<script type="module" src="/watchroom/room.js?v=301"></script>
 </body>
 </html>

@@ -45,7 +45,7 @@ THEATER_SEAT_COUNT = SEAT_ROWS * SEAT_COLS
 LOUNGE_SEAT_COUNT = 24
 SEAT_COUNT = THEATER_SEAT_COUNT + LOUNGE_SEAT_COUNT
 
-THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "allianz", "hogwarts", "starklab", "jackrabbit", "ivory")
+THEMES = ("classic", "chanel", "hk94", "imax", "sphere", "frutiger", "nostalgia", "dreamcore", "y2k", "y2k_future", "starwars", "dragoninn", "mallsoft", "twinpeaks", "poolcore", "kdept89", "kmart90", "again2016", "wallgirl", "allianz", "hogwarts", "starklab", "jackrabbit", "ivory", "custom")
 CONTROLS = ("all", "host")
 EMOJIS = ("👏", "😂", "😮", "😢", "❤️", "🔥", "👍", "🍿")
 AVATAR_COLORS = 10
@@ -129,6 +129,8 @@ class Room:
         self.sub = None                         # {"name","v","by","offset","cues"}
         self.sub_v = 0
         self.chat = []
+        self.custom_theater = None  # {"id", "name", "author", "config"}
+        self.projection = {"mode": "digital", "grain": 0.0, "jitter": 0.0, "vignette": 0.0, "focus": 0.0, "mask": "none"}
 
     # 사람 목록을 uid 로 찾기
     def by_uid(self, uid):
@@ -251,6 +253,8 @@ def _snapshot(room):
         "swarm": sorted(room.swarm),
         "lounge_music": dict(room.lounge_music) if room.lounge_music else None,
         "posters": {k: dict(v) for k, v in (room.posters or {}).items()},
+        "custom_theater": dict(room.custom_theater) if room.custom_theater else None,
+        "projection": dict(room.projection) if room.projection else None,
         "schedule": dict(room.schedule) if room.schedule else None,
         "play": {"playing": room.play["playing"], "pos": room.play["pos"],
                  "ref": room.play["ref"], "rate": room.play["rate"]},
@@ -905,7 +909,17 @@ def create_room():
     title = _clean(body.get("title"), 40) or "같이 영화 봐요"
     public = bool(body.get("public", True))
     control = body.get("control") if body.get("control") in CONTROLS else "all"
-    theme = body.get("theme") if body.get("theme") in THEMES else "classic"
+    raw_theme = str(body.get("theme") or "classic").strip()
+    custom_spec = None
+    if raw_theme.startswith("custom:"):
+        try:
+            ct_id = int(raw_theme.split(":", 1)[1])
+            custom_spec = _load_custom_theater_by_id(ct_id, bump_use=True)
+        except Exception:
+            custom_spec = None
+        theme = "custom" if custom_spec else "classic"
+    else:
+        theme = raw_theme if raw_theme in THEMES else "classic"
     max_people = int(_num(body.get("max"), 2, 60, DEFAULT_MAX_PEOPLE))
     ip = _ip()
 
@@ -916,6 +930,8 @@ def create_room():
         if mine >= MAX_ROOMS_PER_IP:
             return _err("한 번에 만들 수 있는 방은 %d개까지예요" % MAX_ROOMS_PER_IP, 429)
         room = Room(_new_code(), title, public, control, theme, max_people, ip)
+        if custom_spec:
+            room.custom_theater = custom_spec
         ROOMS[room.code] = room
         return jsonify({"ok": True, "code": room.code, "host_key": room.host_key})
 
@@ -4101,11 +4117,24 @@ def _a_settings(room, m, b):
         room.title = _clean(b.get("title"), 40) or room.title
     if "public" in b:
         room.public = bool(b["public"])
-    if b.get("theme") in THEMES:
-        room.theme = b["theme"]
+    raw_th = str(b.get("theme") or "").strip()
+    if raw_th.startswith("custom:"):
+        try:
+            ct_id = int(raw_th.split(":", 1)[1])
+            cspec = _load_custom_theater_by_id(ct_id, bump_use=True)
+        except Exception:
+            cspec = None
+        if cspec:
+            room.theme = "custom"
+            room.custom_theater = cspec
+    elif raw_th in THEMES:
+        room.theme = raw_th
+        if raw_th != "custom":
+            room.custom_theater = None
     _broadcast(room, "settings", {
         "control": room.control, "title": room.title,
         "public": room.public, "theme": room.theme,
+        "custom_theater": dict(room.custom_theater) if room.custom_theater else None,
     })
     return jsonify({"ok": True})
 
@@ -4469,6 +4498,298 @@ def _a_poster(room, m, b):
     return jsonify({"ok": True, "slot": slot, "poster": dict(entry)})
 
 
+
+
+# ──────────────────────────── 35mm 영사기사 & 라이브 즉흥 연주 (v301) ────────────────────────────
+_PROJ_MODES = ("digital", "35mm", "16mm", "vhs", "noir")
+_PROJ_MASKS = ("none", "2.39", "1.85", "1.33")
+_SCORE_INSTS = ("piano", "pad", "strings", "bell")
+
+
+def _a_proj_set(room, m, b):
+    if room.control == "host":
+        bad = _host_only(room, m)
+        if bad:
+            return bad
+    if not _allow(m, "proj", 8, 12):
+        return jsonify({"ok": True, "skipped": True})
+    p = room.projection
+    mode = str(b.get("mode") or p["mode"])
+    if mode in _PROJ_MODES:
+        p["mode"] = mode
+    if "grain" in b:
+        p["grain"] = round(_num(b.get("grain"), 0.0, 1.0, p["grain"]), 3)
+    if "jitter" in b:
+        p["jitter"] = round(_num(b.get("jitter"), 0.0, 1.0, p["jitter"]), 3)
+    if "vignette" in b:
+        p["vignette"] = round(_num(b.get("vignette"), 0.0, 1.0, p["vignette"]), 3)
+    if "focus" in b:
+        p["focus"] = round(_num(b.get("focus"), 0.0, 1.0, p["focus"]), 3)
+    mask = str(b.get("mask") or p["mask"])
+    if mask in _PROJ_MASKS:
+        p["mask"] = mask
+    _broadcast(room, "projection", dict(p))
+    return jsonify({"ok": True, "projection": dict(p)})
+
+
+def _a_proj_cue(room, m, b):
+    if room.control == "host":
+        bad = _host_only(room, m)
+        if bad:
+            return bad
+    if not _allow(m, "proj_cue", 1.5, 3):
+        return jsonify({"ok": True, "skipped": True})
+    _broadcast(room, "proj_cue", {"by": m.name, "at": _now()})
+    return jsonify({"ok": True})
+
+
+def _a_score_note(room, m, b):
+    if not _allow(m, "score", 20, 32):
+        return jsonify({"ok": True, "skipped": True})
+    note = int(_num(b.get("note"), 36, 96, 60))
+    inst = str(b.get("inst") or "piano")
+    if inst not in _SCORE_INSTS:
+        inst = "piano"
+    vel = round(_num(b.get("vel"), 0.05, 1.0, 0.72), 2)
+    dur = round(_num(b.get("dur"), 0.1, 4.0, 1.1), 2)
+    _broadcast(room, "score_note", {
+        "uid": m.uid, "by": m.name, "note": note, "inst": inst, "vel": vel, "dur": dur,
+    }, skip_mid=m.mid)
+    return jsonify({"ok": True})
+
+
+# ──────────────────────────── 시네마 아키텍트: 유저 제작 3D 상영관 (v301) ────────────────────────────
+_CT_TABLE_READY = False
+_CT_LOCK = threading.Lock()
+_CT_SHELLS = ("enclosed", "openair", "dome")
+_CT_FLOORS = ("carpet", "walnut", "marble", "grass", "aqua", "chevron")
+_CT_WALLS  = ("plaster", "brick", "velvet", "aqua_glass", "metal")
+_CT_SKIES  = ("dark", "frutiger", "night", "dreamcore", "space")
+_CT_SEATS  = ("classic", "tulip", "command", "bistro")
+_CT_MOODS  = ("warm", "aqua", "crimson", "neon", "emerald")
+_CT_PROPS  = ("bubbles", "aquarium", "neon_arches", "trees", "candles")
+
+
+def _ensure_custom_theaters_table():
+    global _CT_TABLE_READY
+    if _CT_TABLE_READY:
+        return
+    with _CT_LOCK:
+        if _CT_TABLE_READY:
+            return
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS custom_theaters (
+                      id          SERIAL PRIMARY KEY,
+                      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                      author_name TEXT NOT NULL,
+                      name        TEXT NOT NULL,
+                      description TEXT NOT NULL DEFAULT '',
+                      config      JSONB NOT NULL,
+                      is_public   BOOLEAN NOT NULL DEFAULT true,
+                      use_count   INTEGER NOT NULL DEFAULT 0,
+                      created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                      updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+                    );
+                    CREATE TABLE IF NOT EXISTS custom_theater_likes (
+                      theater_id  INTEGER NOT NULL REFERENCES custom_theaters(id) ON DELETE CASCADE,
+                      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                      created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                      PRIMARY KEY (theater_id, user_id)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_custom_theaters_pub ON custom_theaters (updated_at DESC) WHERE is_public = true;
+                    CREATE INDEX IF NOT EXISTS idx_custom_theaters_user ON custom_theaters (user_id, updated_at DESC);
+                    """
+                )
+            conn.commit()
+        _CT_TABLE_READY = True
+
+
+def _sanitize_hex(val, fallback):
+    s = str(val or "").strip()
+    if re.match(r"^#[0-9a-fA-F]{6}$", s):
+        return s.lower()
+    return fallback
+
+
+def _sanitize_custom_config(raw):
+    d = raw if isinstance(raw, dict) else {}
+    props = [str(p) for p in (d.get("props") or []) if str(p) in _CT_PROPS][:5]
+    return {
+        "shell": d.get("shell") if d.get("shell") in _CT_SHELLS else "enclosed",
+        "floor": d.get("floor") if d.get("floor") in _CT_FLOORS else "carpet",
+        "wall": d.get("wall") if d.get("wall") in _CT_WALLS else "plaster",
+        "sky": d.get("sky") if d.get("sky") in _CT_SKIES else "dark",
+        "seat": d.get("seat") if d.get("seat") in _CT_SEATS else "classic",
+        "mood": d.get("mood") if d.get("mood") in _CT_MOODS else "warm",
+        "accent": _sanitize_hex(d.get("accent"), "#38bdf8"),
+        "seatColor": _sanitize_hex(d.get("seatColor"), "#8c2d3b"),
+        "brightness": round(_num(d.get("brightness"), 0.4, 1.8, 1.0), 2),
+        "props": props,
+    }
+
+
+def _load_custom_theater_by_id(ct_id, bump_use=False):
+    _ensure_custom_theaters_table()
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, author_name, name, description, config, is_public, user_id FROM custom_theaters WHERE id = %s",
+                (int(ct_id),),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            if bump_use:
+                cur.execute("UPDATE custom_theaters SET use_count = use_count + 1 WHERE id = %s", (int(ct_id),))
+                conn.commit()
+    cfg = row[4] if isinstance(row[4], dict) else json.loads(row[4] or "{}")
+    return {
+        "id": int(row[0]),
+        "author": str(row[1] or "시네필"),
+        "name": str(row[2] or "커스텀 상영관"),
+        "description": str(row[3] or ""),
+        "config": _sanitize_custom_config(cfg),
+    }
+
+
+@bp.route("/api/watch/custom-theaters", methods=["GET"])
+def api_custom_theaters_list():
+    _ensure_custom_theaters_table()
+    me = session.get("user_id")
+    tab = (request.args.get("tab") or "public").strip().lower()
+    sort = (request.args.get("sort") or "popular").strip().lower()
+    if tab == "mine" and not me:
+        return jsonify({"ok": True, "logged_in": False, "items": []})
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            order_sql = "like_cnt DESC, c.use_count DESC, c.updated_at DESC" if sort == "popular" else "c.updated_at DESC"
+            if tab == "mine":
+                cur.execute(
+                    f"""
+                    SELECT c.id, c.user_id, c.author_name, c.name, c.description, c.config, c.is_public, c.use_count,
+                           (SELECT COUNT(*)::int FROM custom_theater_likes l WHERE l.theater_id = c.id) AS like_cnt
+                    FROM custom_theaters c
+                    WHERE c.user_id = %s
+                    ORDER BY {order_sql}
+                    LIMIT 40
+                    """,
+                    (int(me),),
+                )
+            else:
+                cur.execute(
+                    f"""
+                    SELECT c.id, c.user_id, c.author_name, c.name, c.description, c.config, c.is_public, c.use_count,
+                           (SELECT COUNT(*)::int FROM custom_theater_likes l WHERE l.theater_id = c.id) AS like_cnt
+                    FROM custom_theaters c
+                    WHERE c.is_public = true
+                    ORDER BY {order_sql}
+                    LIMIT 50
+                    """
+                )
+            rows = cur.fetchall()
+            liked_set = set()
+            if me and rows:
+                tids = [int(r[0]) for r in rows]
+                cur.execute(
+                    "SELECT theater_id FROM custom_theater_likes WHERE user_id = %s AND theater_id = ANY(%s)",
+                    (int(me), tids),
+                )
+                liked_set = {int(r[0]) for r in cur.fetchall()}
+    items = []
+    for r in rows:
+        cid = int(r[0])
+        cfg = r[5] if isinstance(r[5], dict) else json.loads(r[5] or "{}")
+        items.append({
+            "id": cid,
+            "author_id": int(r[1]),
+            "author": str(r[2]),
+            "name": str(r[3]),
+            "description": str(r[4] or ""),
+            "config": _sanitize_custom_config(cfg),
+            "is_public": bool(r[6]),
+            "use_count": int(r[7] or 0),
+            "like_count": int(r[8] or 0),
+            "liked": cid in liked_set,
+            "is_owner": bool(me and int(me) == int(r[1])),
+        })
+    return jsonify({"ok": True, "logged_in": bool(me), "items": items})
+
+
+@bp.route("/api/watch/custom-theaters", methods=["POST"])
+def api_custom_theaters_create():
+    uid = session.get("user_id")
+    if not uid:
+        return _err("상영관을 저장하려면 로그인이 필요합니다", 401)
+    _ensure_custom_theaters_table()
+    body = request.get_json(silent=True) or {}
+    name = _clean(body.get("name"), 36)
+    if len(name) < 2:
+        return _err("상영관 이름을 2자 이상 입력해 주세요", 400)
+    desc = _clean(body.get("description"), 120)
+    is_public = bool(body.get("is_public", True))
+    cfg = _sanitize_custom_config(body.get("config"))
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COALESCE(NULLIF(trim(nickname), ''), NULLIF(trim(name), ''), '시네필') FROM users WHERE id = %s", (int(uid),))
+            urow = cur.fetchone()
+            author = str(urow[0]) if urow else "시네필"
+            cur.execute("SELECT COUNT(*)::int FROM custom_theaters WHERE user_id = %s", (int(uid),))
+            cnt = int((cur.fetchone() or [0])[0] or 0)
+            if cnt >= 20:
+                return _err("커스텀 상영관은 계정당 최대 20개까지 만들 수 있습니다", 400)
+            cur.execute(
+                "INSERT INTO custom_theaters (user_id, author_name, name, description, config, is_public) VALUES (%s, %s, %s, %s, %s::jsonb, %s) RETURNING id",
+                (int(uid), author, name, desc, json.dumps(cfg, ensure_ascii=False), is_public),
+            )
+            cid = int(cur.fetchone()[0])
+        conn.commit()
+    return jsonify({"ok": True, "id": cid, "name": name, "author": author, "config": cfg}), 201
+
+
+@bp.route("/api/watch/custom-theaters/<int:ct_id>", methods=["DELETE"])
+def api_custom_theaters_delete(ct_id):
+    uid = session.get("user_id")
+    if not uid:
+        return _err("로그인이 필요합니다", 401)
+    _ensure_custom_theaters_table()
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM custom_theaters WHERE id = %s AND user_id = %s", (ct_id, int(uid)))
+            if cur.rowcount == 0:
+                return _err("삭제할 권한이 없거나 존재하지 않습니다", 404)
+        conn.commit()
+    return jsonify({"ok": True, "deleted": ct_id})
+
+
+@bp.route("/api/watch/custom-theaters/<int:ct_id>/like", methods=["POST", "DELETE"])
+def api_custom_theaters_like(ct_id):
+    uid = session.get("user_id")
+    if not uid:
+        return _err("로그인이 필요합니다", 401)
+    _ensure_custom_theaters_table()
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            if request.method == "POST":
+                cur.execute(
+                    "INSERT INTO custom_theater_likes (theater_id, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                    (ct_id, int(uid)),
+                )
+                liked = True
+            else:
+                cur.execute(
+                    "DELETE FROM custom_theater_likes WHERE theater_id = %s AND user_id = %s",
+                    (ct_id, int(uid)),
+                )
+                liked = False
+            cur.execute("SELECT COUNT(*)::int FROM custom_theater_likes WHERE theater_id = %s", (ct_id,))
+            lc = int((cur.fetchone() or [0])[0] or 0)
+        conn.commit()
+    return jsonify({"ok": True, "liked": liked, "like_count": lc})
+
+
 ACTIONS = {
     "ping": _a_ping, "move": _a_move, "jump": _a_jump, "voice": _a_voice, "sit": _a_sit, "stand": _a_stand,
     "chat": _a_chat, "react": _a_react,
@@ -4485,6 +4806,7 @@ ACTIONS = {
     "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
     "start_screening": _a_start_screening,
     "poster": _a_poster,
+    "proj_set": _a_proj_set, "proj_cue": _a_proj_cue, "score_note": _a_score_note,
 }
 
 

@@ -210,6 +210,53 @@
     background:rgba(255,255,255,.04);color:rgba(245,245,247,.72);font-size:12px;font-weight:600;cursor:pointer}
   .hp-cat[aria-selected="true"]{background:#F5F5F7;border-color:#F5F5F7;color:#111113;font-weight:700}
   .hp-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:20px}
+
+  /* ══ 시네마 아키텍트 (유저 제작 3D 상영관 빌더 & 갤러리 · v301) ══ */
+  .ct-sec{margin:18px 0 22px}
+  .ct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+  .ct-card{
+    display:flex;flex-direction:column;gap:7px;padding:12px 13px;border-radius:12px;text-align:left;
+    border:1px solid var(--edge);background:var(--panel);color:var(--paper);position:relative;overflow:hidden;
+  }
+  .ct-card::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--ct-acc,#38bdf8)}
+  .ct-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ct-top b{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ct-meta{font-size:11.5px;color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .ct-acts{display:flex;gap:6px;margin-top:4px}
+  .ct-acts button{
+    height:28px;padding:0 10px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;
+    border:1px solid var(--edge);background:rgba(255,255,255,.06);color:inherit;
+  }
+  .ct-acts button.pri{background:var(--paper);border-color:var(--paper);color:var(--bg,#111)}
+  html[data-mode="light"] .ct-acts button{background:#f0f0f5}
+  .arch-modal{
+    position:fixed;inset:0;z-index:1005;display:none;align-items:center;justify-content:center;
+    padding:16px;background:rgba(0,0,0,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .arch-modal.open{display:flex}
+  .arch-box{
+    width:min(620px,100%);max-height:86dvh;overflow-y:auto;padding:18px 20px 22px;border-radius:18px;
+    background:#141418;color:#f4f4f7;border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 64px rgba(0,0,0,.7);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  html[data-mode="light"] .arch-box{background:#ffffff;color:#141416;border-color:#dcdce4}
+  .arch-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media (max-width:600px){ .arch-row{grid-template-columns:1fr} }
+  .arch-f{display:flex;flex-direction:column;gap:5px}
+  .arch-f label{font-size:11.5px;font-weight:700;opacity:.76}
+  .arch-f input,.arch-f select{
+    height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.06);color:inherit;font-family:var(--sans);font-size:13px;
+  }
+  html[data-mode="light"] .arch-f input,html[data-mode="light"] .arch-f select{border-color:#d8d8e2;background:#f7f7fa;color:#141416}
+  .arch-props{display:flex;flex-wrap:wrap;gap:6px}
+  .arch-props button{
+    height:30px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;
+    border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;
+  }
+  .arch-props button[aria-pressed="true"]{background:#f4f4f7;color:#111114;border-color:#f4f4f7}
+  html[data-mode="light"] .arch-props button[aria-pressed="true"]{background:#141416;color:#fff;border-color:#141416}
+
 </style>
 </head>
 <body>
@@ -252,6 +299,71 @@
       </div>
     </div>
   </section>
+
+
+  <section class="ct-sec" aria-label="유저 제작 3D 상영관">
+    <div class="sec-bar">
+      <span class="sec-lbl">시네마 아키텍트 · 유저 제작 3D 상영관</span>
+      <button type="button" class="icon-btn" id="openArchBtn" style="height:32px;padding:0 12px;font-size:12px;font-weight:700">+ 3D 상영관 짓기</button>
+    </div>
+    <div class="ct-grid" id="ctGrid"><div class="empty" style="grid-column:1/-1;padding:18px">유저 제작 상영관을 불러오는 중…</div></div>
+  </section>
+
+  <div class="arch-modal" id="archModal" role="dialog" aria-modal="true" aria-label="시네마 아키텍트 3D 상영관 빌더">
+    <div class="arch-box">
+      <div class="hp-hd" style="margin:0"><b>시네마 아키텍트 · 내 3D 상영관 짓기</b><button type="button" class="hp-close" id="archClose" aria-label="닫기">✕</button></div>
+      <div class="arch-row">
+        <div class="arch-f"><label>상영관 이름</label><input id="arName" maxlength="36" placeholder="예: 심야 네온 아쿠아 시네마"></div>
+        <div class="arch-f"><label>한 줄 소개</label><input id="arDesc" maxlength="120" placeholder="예: 비 오는 밤 혼자 보기 좋은 유리 돔 극장"></div>
+      </div>
+      <div class="arch-row">
+        <div class="arch-f"><label>공간 구조</label>
+          <select id="arShell"><option value="enclosed">밀폐형 시네마</option><option value="openair">오픈에어 파빌리온</option><option value="dome">유리 돔</option></select>
+        </div>
+        <div class="arch-f"><label>하늘 · 배경</label>
+          <select id="arSky"><option value="dark">암전 시네마</option><option value="frutiger">맑은 프루티거 하늘</option><option value="night">별밤 야경</option><option value="dreamcore">드림코어 황혼</option><option value="space">우주 성운</option></select>
+        </div>
+      </div>
+      <div class="arch-row">
+        <div class="arch-f"><label>바닥 재질</label>
+          <select id="arFloor"><option value="carpet">시네마 카펫</option><option value="walnut">다크 월넛 원목</option><option value="marble">화이트 대리석</option><option value="grass">블리스 잔디</option><option value="aqua">아쿠아 타일</option><option value="chevron">트윈 픽스 셰브론</option></select>
+        </div>
+        <div class="arch-f"><label>벽면 재질</label>
+          <select id="arWall"><option value="plaster">어쿠스틱 석고</option><option value="brick">헤리티지 벽돌</option><option value="velvet">진홍 벨벳</option><option value="aqua_glass">투명 아쿠아 유리</option><option value="metal">브러시드 메탈</option></select>
+        </div>
+      </div>
+      <div class="arch-row">
+        <div class="arch-f"><label>좌석 스타일</label>
+          <select id="arSeat"><option value="classic">클래식 시네마</option><option value="tulip">유광 화이트 튤립</option><option value="command">하이백 커맨드</option><option value="bistro">라운지 비스트로</option></select>
+        </div>
+        <div class="arch-f"><label>조명 무드</label>
+          <select id="arMood"><option value="warm">따뜻한 텅스텐</option><option value="aqua">청량 아쿠아</option><option value="crimson">딥 크림슨</option><option value="neon">사이버 네온</option><option value="emerald">에메랄드 포레스트</option></select>
+        </div>
+      </div>
+      <div class="arch-row">
+        <div class="arch-f"><label>네온 · 포인트 컬러</label><input type="color" id="arAccent" value="#38bdf8" style="padding:3px"></div>
+        <div class="arch-f"><label>좌석 시트 컬러</label><input type="color" id="arSeatCol" value="#8c2d3b" style="padding:3px"></div>
+      </div>
+      <div class="arch-f">
+        <label>3D 시그니처 소품 (복수 선택)</label>
+        <div class="arch-props" id="arProps">
+          <button type="button" data-ap="bubbles" aria-pressed="false">크리스탈 물방울</button>
+          <button type="button" data-ap="aquarium" aria-pressed="false">대형 아쿠아리움</button>
+          <button type="button" data-ap="neon_arches" aria-pressed="false">네온 아치</button>
+          <button type="button" data-ap="trees" aria-pressed="false">실내 가로수</button>
+          <button type="button" data-ap="candles" aria-pressed="false">부유 촛불</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px">
+        <label style="font-size:12.5px;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="arPub" checked> 다른 유저에게 공개</label>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="icon-btn" id="arSaveOnly">저장만</button>
+          <button type="button" class="go" id="arSaveOpen" style="height:36px;padding:0 16px;font-size:13px">저장하고 바로 개설</button>
+        </div>
+      </div>
+      <div id="arErr" style="color:#f87171;font-size:12px;min-height:16px"></div>
+    </div>
+  </div>
 
   <div class="cols">
     <div>
@@ -557,6 +669,97 @@ $("join").onclick=function(){
 $("code").addEventListener("keydown",function(e){if(e.key==="Enter")$("join").click()});
 $("refresh").onclick=load;
 load(); setInterval(load,8000);
+
+/* ── 시네마 아키텍트: 유저 제작 3D 상영관 갤러리 & 빌더 (v301) ── */
+(function initArchitect(){
+  var grid = $("ctGrid"), modal = $("archModal");
+  if(!grid || !modal) return;
+  function loadCustomTheaters(){
+    fetch("/api/watch/custom-theaters?tab=public&sort=popular", {credentials:"same-origin"})
+    .then(function(r){ return r.ok ? r.json() : {items:[]}; })
+    .then(function(d){
+      var list = (d && d.items) || [];
+      if(!list.length){
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:18px">아직 공개된 유저 제작 상영관이 없습니다. 우측 상단 「+ 3D 상영관 짓기」로 첫 상영관을 만들어 보세요!</div>';
+        return;
+      }
+      grid.innerHTML = list.map(function(ct){
+        var acc = (ct.config && ct.config.accent) || "#38bdf8";
+        return '<div class="ct-card" style="--ct-acc:'+esc(acc)+'">'+
+          '<div class="ct-top"><b>'+esc(ct.name)+'</b><span style="font-size:11px;opacity:.7">♥ '+ct.like_count+'</span></div>'+
+          '<div style="font-size:12px;opacity:.72;line-height:1.4">'+(ct.description ? esc(ct.description) : (esc((ct.config&&ct.config.shell)||"")+' · '+esc((ct.config&&ct.config.floor)||"")))+'</div>'+
+          '<div class="ct-meta"><span>by '+esc(ct.author)+'</span><span>개설 '+ct.use_count+'회</span></div>'+
+          '<div class="ct-acts">'+
+            '<button type="button" class="pri" data-ctopen="'+ct.id+'" data-ctname="'+esc(ct.name)+'">이 관으로 개설</button>'+
+            '<button type="button" data-ctlike="'+ct.id+'" data-ctliked="'+(ct.liked?1:0)+'">'+(ct.liked?'♥ 좋아요됨':'♡ 좋아요')+'</button>'+
+            (ct.is_owner ? '<button type="button" data-ctdel="'+ct.id+'">삭제</button>' : '')+
+          '</div></div>';
+      }).join("");
+      [].forEach.call(grid.querySelectorAll("[data-ctopen]"), function(b){
+        b.onclick = function(){
+          b.disabled = true;
+          fetch("/api/watch/rooms", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+            title: b.dataset.ctname || "커스텀 상영관", public: true, control: "all", theme: "custom:" + b.dataset.ctopen, max: 20
+          })}).then(function(r){return r.json();}).then(function(j){
+            if(j && j.ok){ try{localStorage.setItem("wr_host_"+j.code, j.host_key);}catch(e){} go(j.code); }
+            else { alert((j && j.error) || "개설에 실패했어요"); b.disabled = false; }
+          }).catch(function(){ b.disabled = false; });
+        };
+      });
+      [].forEach.call(grid.querySelectorAll("[data-ctlike]"), function(b){
+        b.onclick = function(){
+          var liked = b.dataset.ctliked === "1";
+          fetch("/api/watch/custom-theaters/"+b.dataset.ctlike+"/like", {method: liked ? "DELETE" : "POST", credentials:"same-origin"})
+          .then(function(r){return r.json();}).then(function(j){ if(j && j.ok) loadCustomTheaters(); else if(j && j.error) alert(j.error); });
+        };
+      });
+      [].forEach.call(grid.querySelectorAll("[data-ctdel]"), function(b){
+        b.onclick = function(){
+          if(!confirm("이 커스텀 상영관을 삭제할까요?")) return;
+          fetch("/api/watch/custom-theaters/"+b.dataset.ctdel, {method:"DELETE", credentials:"same-origin"})
+          .then(function(r){return r.json();}).then(function(j){ if(j && j.ok) loadCustomTheaters(); });
+        };
+      });
+    }).catch(function(){});
+  }
+  $("openArchBtn").onclick = function(){ $("arErr").textContent = ""; modal.classList.add("open"); };
+  $("archClose").onclick = function(){ modal.classList.remove("open"); };
+  modal.onclick = function(e){ if(e.target === modal) modal.classList.remove("open"); };
+  [].forEach.call($("arProps").querySelectorAll("button"), function(b){
+    b.onclick = function(){ b.setAttribute("aria-pressed", b.getAttribute("aria-pressed")==="true" ? "false" : "true"); };
+  });
+  function saveArchitect(openNow){
+    var name = ($("arName").value || "").trim();
+    if(name.length < 2){ $("arErr").textContent = "상영관 이름을 2자 이상 입력해 주세요."; return; }
+    var props = [].filter.call($("arProps").querySelectorAll("button"), function(b){ return b.getAttribute("aria-pressed")==="true"; })
+                  .map(function(b){ return b.dataset.ap; });
+    var cfg = {
+      shell: $("arShell").value, floor: $("arFloor").value, wall: $("arWall").value,
+      sky: $("arSky").value, seat: $("arSeat").value, mood: $("arMood").value,
+      accent: $("arAccent").value, seatColor: $("arSeatCol").value, brightness: 1.0, props: props
+    };
+    $("arErr").textContent = "";
+    fetch("/api/watch/custom-theaters", {
+      method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ name: name, description: ($("arDesc").value||"").trim(), is_public: !!$("arPub").checked, config: cfg })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if(!j || !j.ok){ $("arErr").textContent = (j && j.error) || "저장에 실패했어요 (로그인을 확인해 주세요)"; return; }
+      modal.classList.remove("open");
+      loadCustomTheaters();
+      if(openNow){
+        fetch("/api/watch/rooms", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+          title: j.name, public: true, control: "all", theme: "custom:" + j.id, max: 20
+        })}).then(function(r2){return r2.json();}).then(function(j2){
+          if(j2 && j2.ok){ try{localStorage.setItem("wr_host_"+j2.code, j2.host_key);}catch(e){} go(j2.code); }
+        });
+      }
+    }).catch(function(){ $("arErr").textContent = "네트워크 오류가 발생했어요."; });
+  }
+  $("arSaveOnly").onclick = function(){ saveArchitect(false); };
+  $("arSaveOpen").onclick = function(){ saveArchitect(true); };
+  loadCustomTheaters();
+})();
+
 
 window.addEventListener("message",function(e){var d=e.data;if(d&&d.tag==="proto-mode")document.documentElement.setAttribute("data-mode",d.mode||"dark")});
 (function(){var last=0;function report(){try{var el=document.querySelector(".wrap");var h=Math.ceil(el.offsetTop+el.offsetHeight+28);if(Math.abs(h-last)<8)return;last=h;parent.postMessage({tag:"proto-height",k:MODKEY,h:h},"*")}catch(e){}}

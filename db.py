@@ -278,6 +278,29 @@ CREATE TABLE IF NOT EXISTS user_list_likes (
 CREATE INDEX IF NOT EXISTS idx_user_lists_user ON user_lists (user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_user_lists_public ON user_lists (updated_at DESC) WHERE is_public = true;
 CREATE INDEX IF NOT EXISTS idx_user_list_items_list ON user_list_items (list_id, position ASC, added_at ASC);
+
+CREATE TABLE IF NOT EXISTS custom_theaters (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  author_name TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  config      JSONB NOT NULL,
+  is_public   BOOLEAN NOT NULL DEFAULT true,
+  use_count   INTEGER NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS custom_theater_likes (
+  theater_id  INTEGER NOT NULL REFERENCES custom_theaters(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (theater_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_theaters_pub ON custom_theaters (updated_at DESC) WHERE is_public = true;
+CREATE INDEX IF NOT EXISTS idx_custom_theaters_user ON custom_theaters (user_id, updated_at DESC);
 """
 
 
