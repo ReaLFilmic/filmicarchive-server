@@ -304,7 +304,7 @@
   <section class="ct-sec" aria-label="유저 제작 3D 상영관">
     <div class="sec-bar">
       <span class="sec-lbl">시네마 아키텍트 · 유저 제작 3D 상영관</span>
-      <button type="button" class="icon-btn" id="openArchBtn" style="height:32px;padding:0 12px;font-size:12px;font-weight:700">+ 3D 상영관 짓기</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="icon-btn" id="openLive3dArchBtn" style="height:32px;padding:0 12px;font-size:12px;font-weight:700;border-color:#38bdf8;color:#38bdf8">1인칭 3D 직접 짓기 (220종 재질)</button><button type="button" class="icon-btn" id="openArchBtn" style="height:32px;padding:0 12px;font-size:12px;font-weight:700">+ 빠른 템플릿</button></div>
     </div>
     <div class="ct-grid" id="ctGrid"><div class="empty" style="grid-column:1/-1;padding:18px">유저 제작 상영관을 불러오는 중…</div></div>
   </section>
@@ -723,6 +723,15 @@ load(); setInterval(load,8000);
     }).catch(function(){});
   }
   $("openArchBtn").onclick = function(){ $("arErr").textContent = ""; modal.classList.add("open"); };
+  if($("openLive3dArchBtn")) $("openLive3dArchBtn").onclick = function(){
+    var b = $("openLive3dArchBtn"); b.disabled = true;
+    fetch("/api/watch/rooms", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+      title: "3D 시네마 아키텍트 스튜디오", public: false, control: "all", theme: "custom", max: 12
+    })}).then(function(r){return r.json();}).then(function(j){
+      if(j && j.ok){ try{localStorage.setItem("wr_host_"+j.code, j.host_key);}catch(e){} try{window.top.location.href="/watch/"+j.code+"?architect=1";}catch(e){location.href="/watch/"+j.code+"?architect=1";} }
+      else { alert((j && j.error) || "스튜디오를 열지 못했어요"); b.disabled = false; }
+    }).catch(function(){ b.disabled = false; });
+  };
   $("archClose").onclick = function(){ modal.classList.remove("open"); };
   modal.onclick = function(e){ if(e.target === modal) modal.classList.remove("open"); };
   [].forEach.call($("arProps").querySelectorAll("button"), function(b){

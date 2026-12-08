@@ -4614,9 +4614,24 @@ def _sanitize_hex(val, fallback):
     return fallback
 
 
+_CT_PARTS = ("block", "wall", "slab", "pillar", "arch", "glass", "stair", "beam", "neon", "seat", "bubble", "aquarium", "tree", "lamp")
+
+
 def _sanitize_custom_config(raw):
     d = raw if isinstance(raw, dict) else {}
     props = [str(p) for p in (d.get("props") or []) if str(p) in _CT_PROPS][:5]
+    clean_blocks = []
+    for row in (d.get("blocks") or [])[:1200]:
+        if isinstance(row, (list, tuple)) and len(row) >= 6:
+            pt = str(row[0])
+            if pt not in _CT_PARTS:
+                continue
+            bx = round(_num(row[1], -40, 40, 0), 2)
+            by = round(_num(row[2], 8, 36, 10.7), 2)
+            bz = round(_num(row[3], -32, 36, 0), 2)
+            rot = int(_num(row[4], 0, 3, 0)) % 4
+            mid = re.sub(r"[^a-zA-Z0-9_]", "", str(row[5]))[:24] or "st_mrb_wht"
+            clean_blocks.append([pt, bx, by, bz, rot, mid])
     return {
         "shell": d.get("shell") if d.get("shell") in _CT_SHELLS else "enclosed",
         "floor": d.get("floor") if d.get("floor") in _CT_FLOORS else "carpet",
@@ -4628,7 +4643,38 @@ def _sanitize_custom_config(raw):
         "seatColor": _sanitize_hex(d.get("seatColor"), "#8c2d3b"),
         "brightness": round(_num(d.get("brightness"), 0.4, 1.8, 1.0), 2),
         "props": props,
+        "blocks": clean_blocks,
     }
+
+
+def _a_arch_sync(room, m, b):
+    if room.control == "host":
+        bad = _host_only(room, m)
+        if bad:
+            return bad
+    if not _allow(m, "arch", 24, 40):
+        return jsonify({"ok": True, "skipped": True})
+    op = str(b.get("op") or "")
+    if op not in ("add", "del", "paint", "clear"):
+        return _err("알 수 없는 건축 동작이에요")
+    payload = {"op": op, "uid": m.uid}
+    if op in ("add", "del") and isinstance(b.get("block"), dict):
+        bl = b["block"]
+        payload["block"] = {
+            "part": str(bl.get("part") or "block")[:16],
+            "x": round(_num(bl.get("x"), -40, 40, 0), 2),
+            "y": round(_num(bl.get("y"), 8, 36, 10.7), 2),
+            "z": round(_num(bl.get("z"), -32, 36, 0), 2),
+            "rot": int(_num(bl.get("rot"), 0, 3, 0)) % 4,
+            "matId": re.sub(r"[^a-zA-Z0-9_]", "", str(bl.get("matId") or "st_mrb_wht"))[:24],
+        }
+    elif op == "paint":
+        payload["x"] = round(_num(b.get("x"), -40, 40, 0), 2)
+        payload["y"] = round(_num(b.get("y"), 8, 36, 10.7), 2)
+        payload["z"] = round(_num(b.get("z"), -32, 36, 0), 2)
+        payload["matId"] = re.sub(r"[^a-zA-Z0-9_]", "", str(b.get("matId") or "st_mrb_wht"))[:24]
+    _broadcast(room, "arch_sync", payload, skip_mid=m.mid)
+    return jsonify({"ok": True})
 
 
 def _load_custom_theater_by_id(ct_id, bump_use=False):
@@ -4806,7 +4852,7 @@ ACTIONS = {
     "lp_load": _a_lp_load, "lp_play": _a_lp_play, "lp_pause": _a_lp_pause, "lp_stop": _a_lp_stop,
     "start_screening": _a_start_screening,
     "poster": _a_poster,
-    "proj_set": _a_proj_set, "proj_cue": _a_proj_cue, "score_note": _a_score_note,
+    "proj_set": _a_proj_set, "proj_cue": _a_proj_cue, "score_note": _a_score_note, "arch_sync": _a_arch_sync,
 }
 
 

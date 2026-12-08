@@ -14,11 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=301">
-<link rel="stylesheet" href="/watchroom/room.css?v=301">
+<link rel="preload" as="style" href="/watchroom/room.css?v=302">
+<link rel="stylesheet" href="/watchroom/room.css?v=302">
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=301">
-<link rel="modulepreload" href="/watchroom/room.js?v=301">
+<link rel="modulepreload" href="/watchroom/theater.js?v=302">
+<link rel="modulepreload" href="/watchroom/room.js?v=302">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
@@ -69,6 +69,7 @@
       <button id="btnAudio" class="chip" title="시네마 음향 · 서라운드 · EQ 설정">음향</button>
       <button id="btnStyle" class="chip" title="극장 스타일 바꾸기">스타일</button>
       <button id="btnProj" class="chip" title="35mm 영사기사 · 라이브 즉흥 연주">영사 · 연주</button>
+      <button id="btnArch" class="chip" title="마인크래프트식 1인칭 3D 상영관 건축 (220종 PBR 재질)">3D 건축</button>
       <button id="btnInvite" class="chip" title="초대 링크 복사">초대</button>
       <button id="btnUiLock" class="chip" title="모든 버튼 완전히 숨기기 (L 또는 ESC로 해제)" aria-label="화면 잠금" aria-pressed="false">잠금</button>
       <button id="btnSettings" class="chip" title="설정" aria-label="설정">설정</button>
@@ -815,6 +816,56 @@
   </div>
 </dialog>
 
-<script type="module" src="/watchroom/room.js?v=301"></script>
+
+<!-- 마인크래프트식 1인칭 3D 시네마 아키텍트 HUD & 220종 PBR 재질 팔레트 (v302) -->
+<div id="archHud" class="arch-hud" hidden>
+  <div class="arch-top">
+    <span class="arch-badge">ARCHITECT 3D · <b id="archCount">0</b>파츠</span>
+    <div class="arch-tools" id="archTools">
+      <button type="button" class="chip on" data-atool="place" title="좌클릭 배치">배치</button>
+      <button type="button" class="chip" data-atool="paint" title="P: 조준한 블록 재질 칠하기">페인트 (P)</button>
+      <button type="button" class="chip" data-atool="break" title="우클릭/X: 삭제">삭제 (X)</button>
+      <button type="button" class="chip" data-atool="pick" title="I: 재질 복사">스포이드 (I)</button>
+    </div>
+    <select id="archPartSel" class="arch-sel" title="건축 파츠 선택"></select>
+    <button type="button" class="chip" id="btnArchRot" title="90도 회전 (R)">회전 0°</button>
+    <button type="button" class="chip" id="btnArchGrid" title="스냅 간격 (G)">1.0m</button>
+    <button type="button" class="chip" id="btnArchUndo" title="실행 취소 (Ctrl+Z)">↶</button>
+    <button type="button" class="chip" id="btnArchPal" title="220종 실사 PBR 재질 팔레트 (B)">220종 재질 (B)</button>
+    <button type="button" class="chip gold" id="btnArchSave" title="내가 지은 3D 상영관 저장 · 공유">저장 · 공유</button>
+    <button type="button" class="chip" id="btnArchExit">편집 종료</button>
+  </div>
+  <div class="arch-cross" aria-hidden="true">+</div>
+  <div class="arch-bot">
+    <div class="arch-cur-lbl" id="archCurLbl">칼라카타 화이트 대리석 · WASD 이동 · Space/Shift 비행 · 좌클릭 배치 · 우클릭 삭제</div>
+    <div class="arch-hotbar" id="archHotbar"></div>
+  </div>
+</div>
+
+<dialog id="archPalDlg" class="audio-dlg arch-pal-dlg">
+  <form method="dialog" class="dhead">
+    <h2>실사 PBR 재질 팔레트 · 220종</h2>
+    <button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </form>
+  <input type="search" id="archPalSearch" class="arch-search" placeholder="재질 검색 (예: 대리석, 월넛, 네온, 유리, 벨벳, 잔디, 스타크, 홍콩…)" autocomplete="off">
+  <div class="arch-cats" id="archPalCats" role="tablist"></div>
+  <div class="arch-mat-grid" id="archPalGrid"></div>
+</dialog>
+
+<dialog id="archSaveDlg" class="audio-dlg" style="width:min(440px,92vw)">
+  <form method="dialog" class="dhead">
+    <h2>내 3D 상영관 저장 · 공유</h2>
+    <button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </form>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <label style="font-size:12px;opacity:.8">상영관 이름<input id="asName" maxlength="36" placeholder="예: 나만의 유리 아트리움 극장" style="width:100%;margin-top:4px;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit"></label>
+    <label style="font-size:12px;opacity:.8">한 줄 소개<input id="asDesc" maxlength="120" placeholder="직접 지은 3D 상영관 설명" style="width:100%;margin-top:4px;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit"></label>
+    <label style="font-size:12.5px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="asPub" checked> 다른 유저에게 공개 (온라인 시네마 갤러리 노출)</label>
+    <div id="asErr" style="color:#f87171;font-size:12px;min-height:16px"></div>
+    <button type="button" class="chip gold" id="asSubmit" style="height:38px;justify-content:center;font-weight:700">설계도 DB 저장하기</button>
+  </div>
+</dialog>
+
+<script type="module" src="/watchroom/room.js?v=302"></script>
 </body>
 </html>

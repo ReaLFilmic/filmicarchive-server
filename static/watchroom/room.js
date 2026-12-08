@@ -1,16 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=301";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=302";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=301";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=302";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=301";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=302";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=302";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3575,6 +3576,9 @@ function loadSnapshot(snap) {
   if (theater) {
     if (snap.theme === "custom" && snap.custom_theater && typeof theater.applyCustomTheater === "function") {
       theater.applyCustomTheater(snap.custom_theater);
+      if (window.__architect && snap.custom_theater.config && Array.isArray(snap.custom_theater.config.blocks)) {
+        window.__architect.loadCompact(snap.custom_theater.config.blocks);
+      }
     } else if (snap.theme) {
       theater.setTheme(snap.theme);
     }
@@ -3827,6 +3831,9 @@ net.on("settings", (d) => {
     if (theater) {
       if (d.theme === "custom" && d.custom_theater && typeof theater.applyCustomTheater === "function") {
         theater.applyCustomTheater(d.custom_theater);
+        if (window.__architect && d.custom_theater.config && Array.isArray(d.custom_theater.config.blocks)) {
+          window.__architect.loadCompact(d.custom_theater.config.blocks);
+        }
       } else {
         theater.setTheme(d.theme);
       }
@@ -4474,4 +4481,180 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     playScoreNote(d.note || 60, d.inst || "piano", d.vel || 0.7, d.dur || 1.2);
     if ($("scoreLive")) $("scoreLive").textContent = `♪ ${d.by || "관객"} 님이 연주 중 (${d.inst || "piano"})`;
   });
+})();
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   마인크래프트식 1인칭 3D 시네마 아키텍트 UI & 220종 PBR 팔레트 컨트롤러 (v302)
+   ══════════════════════════════════════════════════════════════════════════ */
+(function initArchitectStudio() {
+  const btnArch = $("btnArch"), hud = $("archHud"), palDlg = $("archPalDlg"), saveDlg = $("archSaveDlg");
+  if (!btnArch || !hud) return;
+  let arch = null, activeCat = "all", searchQ = "";
+
+  function swatchStyleOf(m) {
+    if (!m) return "background:#334155";
+    if (m.alb) return `background-image:url(/watchroom/textures/${m.alb});background-color:${m.col || "#222"}`;
+    return `background:${m.sw || m.col || "#334155"}`;
+  }
+
+  function ensureArch() {
+    if (arch || !theater) return arch;
+    arch = new CinemaArchitect(theater, {
+      onSync: (msg) => { if (S.joined) net.act("arch_sync", msg, true); },
+      onStatus: (st) => paintArchHud(st),
+    });
+    window.__architect = arch;
+    // Populate parts select
+    const sel = $("archPartSel");
+    if (sel && !sel.options.length) {
+      ARCHITECT_PARTS.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.id; o.textContent = p.label;
+        sel.appendChild(o);
+      });
+      sel.onchange = () => arch.setPart(sel.value);
+    }
+    return arch;
+  }
+
+  function paintArchHud(st) {
+    if (!st) return;
+    hud.hidden = !st.active;
+    btnArch.classList.toggle("on", !!st.active);
+    if ($("archCount")) $("archCount").textContent = String(st.count || 0);
+    if ($("btnArchRot")) $("btnArchRot").textContent = `회전 ${st.rotY * 90}°`;
+    if ($("btnArchGrid")) $("btnArchGrid").textContent = `${st.grid.toFixed(1)}m`;
+    if ($("archPartSel")) $("archPartSel").value = st.part;
+    document.querySelectorAll("#archTools [data-atool]").forEach((b) => b.classList.toggle("on", b.dataset.atool === st.tool));
+    const mat = ARCHITECT_MAT_MAP[st.matId];
+    if ($("archCurLbl")) {
+      $("archCurLbl").textContent = `${mat ? mat.n : st.matId} · WASD 이동 · Space/Shift 비행 · 좌클릭 배치 · 우클릭 삭제 · B 220종 팔레트`;
+    }
+    const hb = $("archHotbar");
+    if (hb) {
+      hb.innerHTML = "";
+      st.hotbar.forEach((mid, idx) => {
+        const m = ARCHITECT_MAT_MAP[mid];
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ah-slot" + (idx === st.hotIdx ? " on" : "");
+        b.title = `${idx + 1}: ${m ? m.n : mid}`;
+        b.innerHTML = `<div class="ah-sw" style="${swatchStyleOf(m)}"></div><span class="ah-k">${idx + 1}</span>`;
+        b.onclick = () => arch.selectHotbar(idx);
+        hb.appendChild(b);
+      });
+    }
+  }
+
+  function paintPalette() {
+    const catsEl = $("archPalCats"), gridEl = $("archPalGrid");
+    if (!catsEl || !gridEl) return;
+    catsEl.innerHTML = "";
+    ARCHITECT_CATEGORIES.forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (c.id === activeCat ? " on" : "");
+      b.textContent = c.label;
+      b.onclick = () => { activeCat = c.id; paintPalette(); };
+      catsEl.appendChild(b);
+    });
+    const q = (searchQ || "").trim().toLowerCase();
+    const list = ARCHITECT_MATERIALS.filter((m) => {
+      if (activeCat !== "all" && m.c !== activeCat) return false;
+      if (q && !m.n.toLowerCase().includes(q) && !m.id.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    gridEl.innerHTML = "";
+    list.forEach((m) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "am-card" + (arch && arch.matId === m.id ? " on" : "");
+      b.innerHTML = `<div class="am-sw" style="${swatchStyleOf(m)}"></div><span class="am-n">${esc(m.n)}</span>`;
+      b.onclick = () => {
+        const a = ensureArch();
+        if (a) a.setMaterial(m.id, true);
+        if (palDlg && palDlg.open) palDlg.close();
+      };
+      gridEl.appendChild(b);
+    });
+  }
+
+  btnArch.onclick = () => {
+    const a = ensureArch();
+    if (!a) return;
+    const on = a.setActive(!a.active);
+    toast(on ? "3D 시네마 아키텍트 모드 시작! (Space/Shift 비행 · B 220종 PBR 재질)" : "3D 건축 모드를 종료했어요", 2600);
+  };
+  if ($("btnArchExit")) $("btnArchExit").onclick = () => { if (arch) arch.setActive(false); };
+  document.querySelectorAll("#archTools [data-atool]").forEach((b) => {
+    b.onclick = () => { const a = ensureArch(); if (a) a.setTool(b.dataset.atool); };
+  });
+  if ($("btnArchRot")) $("btnArchRot").onclick = () => { if (arch) arch.rotate(); };
+  if ($("btnArchGrid")) $("btnArchGrid").onclick = () => { if (arch) arch.cycleGrid(); };
+  if ($("btnArchUndo")) $("btnArchUndo").onclick = () => { if (arch) arch.undo(); };
+  if ($("btnArchPal")) $("btnArchPal").onclick = () => {
+    paintPalette();
+    if (palDlg) palDlg.showModal();
+  };
+  if ($("archPalSearch")) $("archPalSearch").oninput = (e) => { searchQ = e.target.value; paintPalette(); };
+
+  if ($("btnArchSave")) $("btnArchSave").onclick = () => {
+    if ($("asErr")) $("asErr").textContent = "";
+    if ($("asName") && !$("asName").value) $("asName").value = (S.title || "나만의 3D 시네마").slice(0, 32);
+    if (saveDlg) saveDlg.showModal();
+  };
+  if ($("asSubmit")) $("asSubmit").onclick = async () => {
+    const a = ensureArch();
+    if (!a) return;
+    const name = ($("asName").value || "").trim();
+    if (name.length < 2) { $("asErr").textContent = "상영관 이름을 2자 이상 입력해 주세요."; return; }
+    const baseCfg = (theater && theater.customSpec && theater.customSpec.config) ? { ...theater.customSpec.config } : {
+      shell: "openair", floor: "marble", wall: "aqua_glass", sky: "frutiger", seat: "tulip", mood: "aqua", accent: "#38bdf8", seatColor: "#8c2d3b", brightness: 1.0, props: []
+    };
+    baseCfg.blocks = a.exportCompact();
+    $("asErr").textContent = "";
+    try {
+      const r = await fetch("/api/watch/custom-theaters", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, description: ($("asDesc").value || "").trim(), is_public: !!$("asPub").checked, config: baseCfg }),
+      });
+      const j = await r.json();
+      if (!j || !j.ok) { $("asErr").textContent = (j && j.error) || "저장에 실패했어요 (로그인 상태를 확인해 주세요)"; return; }
+      if (saveDlg) saveDlg.close();
+      toast(`「${j.name}」 (${baseCfg.blocks.length}개 파츠) 저장 완료! 온라인 시네마 갤러리에서 바로 개설할 수 있어요`, 3400);
+    } catch (e) {
+      $("asErr").textContent = "네트워크 오류가 발생했어요.";
+    }
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (!arch || !arch.active) return;
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const k = (e.key || "").toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); arch.undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); arch.redo(); return; }
+    if (k >= "1" && k <= "9") { arch.selectHotbar(parseInt(k, 10) - 1); return; }
+    if (k === "r") { arch.rotate(); return; }
+    if (k === "g") { arch.cycleGrid(); return; }
+    if (k === "p") { arch.setTool(arch.tool === "paint" ? "place" : "paint"); return; }
+    if (k === "x") { arch.setTool(arch.tool === "break" ? "place" : "break"); return; }
+    if (k === "i") { arch.setTool("pick"); return; }
+    if (k === "b") { e.preventDefault(); paintPalette(); if (palDlg && !palDlg.open) palDlg.showModal(); return; }
+  });
+
+  net.on("arch_sync", (msg) => {
+    const a = ensureArch();
+    if (a) a.applyRemote(msg);
+  });
+
+  // Auto-open Architect mode if URL has ?architect=1
+  const waitJoin = setInterval(() => {
+    if (S.joined && theater) {
+      clearInterval(waitJoin);
+      ensureArch();
+      if (new URLSearchParams(location.search).get("architect") === "1") {
+        arch.setActive(true);
+        toast("1인칭 3D 시네마 아키텍트 스튜디오에 입장했어요! (B: 220종 PBR 재질)", 3200);
+      }
+    }
+  }, 400);
 })();
