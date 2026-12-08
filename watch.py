@@ -4655,7 +4655,7 @@ def _a_arch_sync(room, m, b):
     if not _allow(m, "arch", 24, 40):
         return jsonify({"ok": True, "skipped": True})
     op = str(b.get("op") or "")
-    if op not in ("add", "del", "paint", "clear"):
+    if op not in ("add", "del", "paint", "clear", "env"):
         return _err("알 수 없는 건축 동작이에요")
     payload = {"op": op, "uid": m.uid}
     if op in ("add", "del") and isinstance(b.get("block"), dict):
@@ -4673,6 +4673,10 @@ def _a_arch_sync(room, m, b):
         payload["y"] = round(_num(b.get("y"), 8, 36, 10.7), 2)
         payload["z"] = round(_num(b.get("z"), -32, 36, 0), 2)
         payload["matId"] = re.sub(r"[^a-zA-Z0-9_]", "", str(b.get("matId") or "st_mrb_wht"))[:24]
+    elif op == "env":
+        sky = str(b.get("sky") or "dark")
+        payload["sky"] = sky if sky in _CT_SKIES else "dark"
+        payload["brightness"] = round(_num(b.get("brightness"), 0.4, 1.8, 1.0), 2)
     _broadcast(room, "arch_sync", payload, skip_mid=m.mid)
     return jsonify({"ok": True})
 
@@ -4793,6 +4797,33 @@ def api_custom_theaters_create():
             cid = int(cur.fetchone()[0])
         conn.commit()
     return jsonify({"ok": True, "id": cid, "name": name, "author": author, "config": cfg}), 201
+
+
+@bp.route("/api/watch/custom-theaters/<int:ct_id>", methods=["PUT"])
+def api_custom_theaters_update(ct_id):
+    uid = session.get("user_id")
+    if not uid:
+        return _err("수정하려면 로그인이 필요합니다", 401)
+    _ensure_custom_theaters_table()
+    body = request.get_json(silent=True) or {}
+    name = _clean(body.get("name"), 36)
+    if len(name) < 2:
+        return _err("상영관 이름을 2자 이상 입력해 주세요", 400)
+    desc = _clean(body.get("description"), 120)
+    is_public = bool(body.get("is_public", True))
+    cfg = _sanitize_custom_config(body.get("config"))
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE custom_theaters SET name=%s, description=%s, config=%s::jsonb, is_public=%s, updated_at=now() "
+                "WHERE id=%s AND user_id=%s RETURNING author_name",
+                (name, desc, json.dumps(cfg, ensure_ascii=False), is_public, ct_id, int(uid)),
+            )
+            row = cur.fetchone()
+            if not row:
+                return _err("수정할 권한이 없거나 상영관이 존재하지 않습니다", 404)
+        conn.commit()
+    return jsonify({"ok": True, "id": ct_id, "name": name, "author": str(row[0]), "config": cfg})
 
 
 @bp.route("/api/watch/custom-theaters/<int:ct_id>", methods=["DELETE"])

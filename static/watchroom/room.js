@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=303";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=304";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=303";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=304";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=303";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=304";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=303";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=304";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4603,12 +4603,24 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
   };
   if ($("archPalSearch")) $("archPalSearch").oninput = (e) => { searchQ = e.target.value; paintPalette(); };
 
+  const applyLiveEnv = (broadcast = true) => {
+    const sky = ($("archSkySel") && $("archSkySel").value) || "dark";
+    const br = ($("archBright") ? Number($("archBright").value) / 100 : 1.0);
+    if (theater && typeof theater.setCustomEnv === "function") theater.setCustomEnv(sky, br);
+    if (broadcast && S.joined) net.act("arch_sync", { op: "env", sky, brightness: br }, true);
+  };
+  if ($("archSkySel")) $("archSkySel").onchange = () => applyLiveEnv(true);
+  if ($("archBright")) $("archBright").oninput = () => applyLiveEnv(true);
   if ($("btnArchSave")) $("btnArchSave").onclick = () => {
     if ($("asErr")) $("asErr").textContent = "";
-    if ($("asName") && !$("asName").value) $("asName").value = (S.title || "나만의 3D 시네마").slice(0, 32);
+    const curSpec = theater && theater.customSpec;
+    if ($("asName") && curSpec && curSpec.name) $("asName").value = curSpec.name;
+    else if ($("asName") && !$("asName").value) $("asName").value = (S.title || "나만의 3D 시네마").slice(0, 32);
+    if ($("asDesc") && curSpec && curSpec.description) $("asDesc").value = curSpec.description;
+    if ($("asOverwrite")) $("asOverwrite").hidden = !(curSpec && curSpec.id > 0);
     if (saveDlg) saveDlg.showModal();
   };
-  if ($("asSubmit")) $("asSubmit").onclick = async () => {
+  const saveCustomTheater = async (overwriteId) => {
     const a = ensureArch();
     if (!a) return;
     const name = ($("asName").value || "").trim();
@@ -4616,20 +4628,29 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     const baseCfg = (theater && theater.customSpec && theater.customSpec.config) ? { ...theater.customSpec.config } : {
       shell: "blank", floor: "marble", wall: "plaster", sky: "dark", seat: "classic", mood: "warm", accent: "#38bdf8", seatColor: "#8c2d3b", brightness: 1.0, props: []
     };
+    if ($("archSkySel")) baseCfg.sky = $("archSkySel").value;
+    if ($("archBright")) baseCfg.brightness = Number($("archBright").value) / 100;
     baseCfg.blocks = a.exportCompact();
     $("asErr").textContent = "";
     try {
-      const r = await fetch("/api/watch/custom-theaters", {
-        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      const url = overwriteId ? ("/api/watch/custom-theaters/" + overwriteId) : "/api/watch/custom-theaters";
+      const r = await fetch(url, {
+        method: overwriteId ? "PUT" : "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, description: ($("asDesc").value || "").trim(), is_public: !!$("asPub").checked, config: baseCfg }),
       });
       const j = await r.json();
       if (!j || !j.ok) { $("asErr").textContent = (j && j.error) || "저장에 실패했어요 (로그인 상태를 확인해 주세요)"; return; }
+      if (theater) theater.customSpec = { id: j.id, name: j.name, author: j.author, description: ($("asDesc").value || "").trim(), config: j.config || baseCfg };
       if (saveDlg) saveDlg.close();
-      toast(`「${j.name}」 (${baseCfg.blocks.length}개 파츠) 저장 완료! 온라인 시네마 갤러리에서 바로 개설할 수 있어요`, 3400);
+      toast(`「${j.name}」 (${baseCfg.blocks.length}개 파츠) ${overwriteId ? "수정" : "저장"} 완료!`, 3400);
     } catch (e) {
       $("asErr").textContent = "네트워크 오류가 발생했어요.";
     }
+  };
+  if ($("asSubmit")) $("asSubmit").onclick = () => saveCustomTheater(0);
+  if ($("asOverwrite")) $("asOverwrite").onclick = () => {
+    const cid = theater && theater.customSpec && theater.customSpec.id;
+    if (cid) saveCustomTheater(cid);
   };
 
   window.addEventListener("keydown", (e) => {
@@ -4650,6 +4671,12 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
   });
 
   net.on("arch_sync", (msg) => {
+    if (msg && msg.op === "env") {
+      if ($("archSkySel") && msg.sky) $("archSkySel").value = msg.sky;
+      if ($("archBright") && msg.brightness) $("archBright").value = String(Math.round(msg.brightness * 100));
+      if (theater && typeof theater.setCustomEnv === "function") theater.setCustomEnv(msg.sky, msg.brightness);
+      return;
+    }
     const a = ensureArch();
     if (a) a.applyRemote(msg);
   });

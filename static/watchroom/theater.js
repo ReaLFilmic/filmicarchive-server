@@ -40,436 +40,8 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-export const THEMES = {
-  classic: {
-    name: "클래식 (와인)",
-    swatch: "#7e1826",
-    wall: 0x2b1116, wallAlt: 0x1e0b0f, carpet: 0x38131a, carpetAcc: 0x5c202c,
-    seat: 0x801a28, hover: 0xc94254, accent: 0xd4a964, ceiling: 0x12090b,
-    curtain: 0x5f131f, stage: 0x1f1510, sconce: 0xffd296, light: 0xffbe73,
-    hemiSky: 0xc8d2f2, hemiGround: 0x321418,
-  },
-  chanel: {
-    name: "샤넬 프라이빗 VIP",
-    swatch: "#8f131b",
-    chanel: true,
-    wall: 0x12141c, wallAlt: 0x0c0e14, carpet: 0x6c0e14, carpetAcc: 0x8f141c,
-    seat: 0x8c7a6b, hover: 0xd9a86c, accent: 0xebd09a, ceiling: 0x060609,
-    curtain: 0x4a0b10, stage: 0x640d13, sconce: 0xffe1b0, light: 0xffd092,
-    hemiSky: 0xd8dce8, hemiGround: 0x360c10,
-  },
-  hk94: {
-    name: "1994 홍콩 (왕가위 · 심야 시네마)",
-    swatch: "linear-gradient(135deg,#2e5c4c,#8f4a24)",
-    hk94: true,
-    wall: 0xffffff, wallAlt: 0x1d2420, carpet: 0xffffff, carpetAcc: 0x1f362d,
-    seat: 0x6e2028, hover: 0x78bfa4, accent: 0x62a88c, ceiling: 0x0d1210,
-    curtain: 0x241710, stage: 0xffffff, sconce: 0xd9924c, light: 0x7ec2a6,
-    hemiSky: 0x5d8876, hemiGround: 0x1a120c,
-  },
-  imax: {
-    name: "IMAX GT관 (1.43:1)",
-    swatch: "#1258b8",
-    imax: true,
-    wall: 0x131519, wallAlt: 0x0b0c0f, carpet: 0x15171c, carpetAcc: 0x222630,
-    seat: 0x242730, hover: 0x5c96ff, accent: 0x3b82f6, ceiling: 0x08090c,
-    curtain: 0x101216, stage: 0x0d0e11, sconce: 0xbad7ff, light: 0x9ac4ff,
-    hemiSky: 0xd2e4ff, hemiGround: 0x101218,
-  },
-  sphere: {
-    name: "스피어 시네마 (돔 채움)",
-    swatch: "#1b4a7a",
-    sphere: true,
-    wall: 0x0b0c10, wallAlt: 0x07080b, carpet: 0x101218, carpetAcc: 0x1d222e,
-    seat: 0x1d2028, hover: 0x5ca8ff, accent: 0xf5b14c, ceiling: 0x050608,
-    curtain: 0x0c0e14, stage: 0x0b0c10, sconce: 0xffd084, light: 0x9ec8ff,
-    hemiSky: 0x9ec8ff, hemiGround: 0x0d1018,
-  },
-  frutiger: {
-    name: "프루티거 에어로 (아쿠아 글래스 생츄어리)",
-    swatch: "linear-gradient(135deg,#0ea5e9,#38ef7d)",
-    frutiger: true,
-    wall: 0xf2fbff, wallAlt: 0xd4f2ff, carpet: 0xffffff, carpetAcc: 0x1ec8f4,
-    seat: 0xf4fbff, hover: 0x0ea5e9, accent: 0x1ec8f4, ceiling: 0xbceeff,
-    curtain: 0xe2f7ff, stage: 0xffffff, sconce: 0xeafaff, light: 0x9ee8ff,
-    hemiSky: 0x86dcff, hemiGround: 0x7ee0d8,
-  },
-  nostalgia: {
-    name: "노스탤지어코어 (폐장 후 놀이방 · 복합상가)",
-    swatch: "linear-gradient(135deg,#a87c24,#161a24)",
-    nostalgia: true,
-    wall: 0x6a5e48, wallAlt: 0x1c2132, carpet: 0xffffff, carpetAcc: 0xb8862e,
-    seat: 0x2e3548, hover: 0xd4a244, accent: 0xc89a38, ceiling: 0x2a2924,
-    curtain: 0x1a1e2a, stage: 0xffffff, sconce: 0xffe49e, light: 0xffcf78,
-    hemiSky: 0x363428, hemiGround: 0x08080a,
-  },
-  dreamcore: {
-    name: "드림코어 (무한 초원 · 황혼 아치)",
-    swatch: "linear-gradient(135deg,#9f95c9,#d8cee4)",
-    dreamcore: true,
-    wall: 0xebe8ef, wallAlt: 0xdad5e4, carpet: 0xffffff, carpetAcc: 0xbcb4d4,
-    seat: 0xc8c4d4, hover: 0xdcd4f2, accent: 0xbcb2dc, ceiling: 0xc8c2d8,
-    curtain: 0xbab4c8, stage: 0xffffff, sconce: 0xe6e0f2, light: 0xd8d2ec,
-    hemiSky: 0xdad4ee, hemiGround: 0x5c6858,
-  },
-  y2k: {
-    name: "Y2K (2000s 소프트걸 · 핑크 룸)",
-    swatch: "linear-gradient(135deg,#f9b8d4,#fde8f2)",
-    y2k: true,
-    wall: 0xffffff, wallAlt: 0xf2c8dc, carpet: 0xffffff, carpetAcc: 0xf28ec0,
-    seat: 0xebb4cc, hover: 0xff85c8, accent: 0xf086bc, ceiling: 0xf6e8ef,
-    curtain: 0xf4d4e4, stage: 0xf2e2ea, sconce: 0xffeef6, light: 0xffd6ea,
-    hemiSky: 0xfff0f6, hemiGround: 0x9e788a,
-  },
-  y2k_future: {
-    name: "Y2K 퓨처리즘 (2000 크롬 · 아이스 블루)",
-    swatch: "linear-gradient(135deg,#d8e4f0,#1e88e5)",
-    y2kFuture: true,
-    wall: 0xffffff, wallAlt: 0xb8c8da, carpet: 0xffffff, carpetAcc: 0x42a5f5,
-    seat: 0xcfdbe8, hover: 0x4fc3f7, accent: 0x38b6ff, ceiling: 0x1c2734,
-    curtain: 0x90a4b8, stage: 0xffffff, sconce: 0x90e0ff, light: 0xb8ecff,
-    hemiSky: 0xd8f0ff, hemiGround: 0x3b4d62,
-  },
-  starwars: {
-    name: "스타워즈 (오비탈 함교 · 우주전)",
-    swatch: "linear-gradient(135deg,#091220,#38bdf8)",
-    starwars: true,
-    wall: 0xffffff, wallAlt: 0x141c28, carpet: 0xffffff, carpetAcc: 0x38bdf8,
-    seat: 0x262e3c, hover: 0x60d8ff, accent: 0x38bdf8, ceiling: 0x090c12,
-    curtain: 0x111620, stage: 0xffffff, sconce: 0xd8ecff, light: 0xaad8ff,
-    hemiSky: 0x8cc8ff, hemiGround: 0x0b121c,
-  },
-  dragoninn: {
-    name: "안녕, 용문객잔 (복화대희원 · 2003)",
-    swatch: "linear-gradient(135deg,#1d4f52,#9e2c1e)",
-    dragoninn: true,
-    wall: 0xffffff, wallAlt: 0x264446, carpet: 0xffffff, carpetAcc: 0x2b5a5c,
-    seat: 0x74242a, hover: 0x62c4b4, accent: 0x48a898, ceiling: 0x111716,
-    curtain: 0x3d1818, stage: 0xffffff, sconce: 0xe6a856, light: 0x82cfc4,
-    hemiSky: 0x6faea8, hemiGround: 0x1b201e,
-  },
-  mallsoft: {
-    name: "몰소프트 (1988 석양 아트리움)",
-    swatch: "linear-gradient(135deg,#b55b6a,#5c4c78)",
-    mallsoft: true,
-    wall: 0xffffff, wallAlt: 0x8c6860, carpet: 0xffffff, carpetAcc: 0xd96888,
-    seat: 0x6e4030, hover: 0xe87a96, accent: 0xd96888, ceiling: 0x1c1016,
-    curtain: 0x522a2a, stage: 0xffffff, sconce: 0xe69888, light: 0xe292a4,
-    hemiSky: 0xa68cb8, hemiGround: 0x361a1c,
-  },
-  twinpeaks: {
-    name: "트윈 픽스 · 레드 룸 (블랙 롯지)",
-    swatch: "linear-gradient(135deg,#7c0e18,#2c1810)",
-    twinpeaks: true,
-    wall: 0xffffff, wallAlt: 0x5a0a10, carpet: 0xffffff, carpetAcc: 0xa81622,
-    seat: 0x1e1816, hover: 0xd93844, accent: 0xc22834, ceiling: 0x050203,
-    curtain: 0x6e0c14, stage: 0xffffff, sconce: 0xffd296, light: 0xffe0b2,
-    hemiSky: 0xc86064, hemiGround: 0x241410,
-  },
-  poolcore: {
-    name: "풀코어 (리미널 실내 수영장)",
-    swatch: "linear-gradient(135deg,#d8ecea,#0f6b70)",
-    poolcore: true,
-    wall: 0xffffff, wallAlt: 0xa8c6c4, carpet: 0xffffff, carpetAcc: 0x22a8a4,
-    seat: 0xc8dedc, hover: 0x38d8d0, accent: 0x28c4be, ceiling: 0x8ea8a6,
-    curtain: 0x1d585c, stage: 0xffffff, sconce: 0xe6ffff, light: 0xd6f6f4,
-    hemiSky: 0xdcf6f5, hemiGround: 0x104448,
-  },
-  kdept89: {
-    name: "1989 한국 백화점 (가전 · 쇼케이스)",
-    swatch: "linear-gradient(135deg,#9cbcb2,#b84438)",
-    kdept89: true,
-    wall: 0xffffff, wallAlt: 0xc2c4b8, carpet: 0xffffff, carpetAcc: 0x6ea094,
-    seat: 0x4e362c, hover: 0x7cb8aa, accent: 0x5c9688, ceiling: 0xc8c8be,
-    curtain: 0x4c3a2e, stage: 0xffffff, sconce: 0xf4f6e8, light: 0xeaf0e4,
-    hemiSky: 0xe6eee4, hemiGround: 0x424642,
-  },
-  kmart90: {
-    name: "1990s 한국 마트 (창고형 할인매장)",
-    swatch: "linear-gradient(135deg,#d8b648,#2e7d52)",
-    kmart90: true,
-    wall: 0xffffff, wallAlt: 0x3b4244, carpet: 0xffffff, carpetAcc: 0xd8b648,
-    seat: 0x2e6448, hover: 0xe8c858, accent: 0xd8b648, ceiling: 0x222628,
-    curtain: 0x2e4a3c, stage: 0xffffff, sconce: 0xf4f8f4, light: 0xeef4ee,
-    hemiSky: 0xe8f0ec, hemiGround: 0x3c403e,
-  },
-  again2016: {
-    name: "AGAIN 2016 (흐린 봄 오후 · 거리 중정)",
-    swatch: "linear-gradient(135deg,#d8cfbe,#8e8674)",
-    again2016: true,
-    wall: 0xffffff, wallAlt: 0xbcb29e, carpet: 0xffffff, carpetAcc: 0xc8bfa8,
-    seat: 0x9c9282, hover: 0xd8cdb6, accent: 0xc8bca2, ceiling: 0xdfdcd2,
-    curtain: 0x9e9584, stage: 0xffffff, sconce: 0xf6f0e2, light: 0xefe8d6,
-    hemiSky: 0xf2eee2, hemiGround: 0x7a7364,
-  },
-  wallgirl: {
-    name: "벽지 언니 코어 (2000s 롯데리아 벽지녀)",
-    swatch: "linear-gradient(135deg,#e0408a,#a8c444)",
-    wallgirl: true,
-    wall: 0xffffff, wallAlt: 0xb8864c, carpet: 0xffffff, carpetAcc: 0xe0408a,
-    seat: 0x2a211e, hover: 0xf058a4, accent: 0xe0408a, ceiling: 0xeae2d8,
-    curtain: 0x3b2a24, stage: 0xffffff, sconce: 0xfff0dc, light: 0xffe6c8,
-    hemiSky: 0xfff2e4, hemiGround: 0x5c4434,
-  },
-  jackrabbit: {
-    name: "잭 래빗 슬림스 (펄프 픽션 · 50s 다이너)",
-    swatch: "#d9383a",
-    jackrabbit: true,
-    wall: 0x4a1618, wallAlt: 0x162442, carpet: 0x261818, carpetAcc: 0x8c2426,
-    seat: 0x8aa892, hover: 0xf05248, accent: 0x4ca8ff, ceiling: 0x0d1830,
-    curtain: 0x5c1416, stage: 0x3a241e, sconce: 0xffd28e, light: 0xffc678,
-    hemiSky: 0x3b5c9e, hemiGround: 0x482218,
-  },
-  starklab: {
-    name: "토니 스타크 연구소 (어벤져스 타워)",
-    swatch: "#0ea5e9",
-    starklab: true,
-    wall: 0x1e2630, wallAlt: 0x151b24, carpet: 0x1a2028, carpetAcc: 0x2a3644,
-    seat: 0x1e242c, hover: 0x38bdf8, accent: 0x38bdf8, ceiling: 0x141a22,
-    curtain: 0x141b24, stage: 0x18202a, sconce: 0x7dd3fc, light: 0x9be6ff,
-    hemiSky: 0x8cc8f0, hemiGround: 0x1c2632,
-  },
-  hogwarts: {
-    name: "호그와트 연회장 (고딕 대강당)",
-    swatch: "#b47b38",
-    hogwarts: true,
-    wall: 0x3a3228, wallAlt: 0x2a231c, carpet: 0x3d362d, carpetAcc: 0x5c4c38,
-    seat: 0x422b1a, hover: 0xd9a452, accent: 0xd4a456, ceiling: 0x0b0e18,
-    curtain: 0x5a1418, stage: 0x352c22, sconce: 0xffc672, light: 0xffb85e,
-    hemiSky: 0x5c78a8, hemiGround: 0x3a2614,
-  },
-  allianz: {
-    name: "알리안츠 아레나 (뮌헨 스타디움)",
-    swatch: "#3b82f6",
-    allianz: true,
-    wall: 0xbec4cc, wallAlt: 0x9aa2ad, carpet: 0x4b7d34, carpetAcc: 0x629642,
-    seat: 0xc2c7cf, hover: 0x3b82f6, accent: 0x60a5fa, ceiling: 0xdce2ea,
-    curtain: 0x1e293b, stage: 0x262a30, sconce: 0xfff4e0, light: 0xfff3de,
-    hemiSky: 0xeaf2ff, hemiGround: 0x4c6b3a,
-  },
-  ivory: {
-    name: "아트하우스 (오크 우드)",
-    swatch: "#7c5a3c",
-    wall: 0x453222, wallAlt: 0x2f2116, carpet: 0x242220, carpetAcc: 0x3a3631,
-    seat: 0x4a525c, hover: 0x8996a6, accent: 0xe6cfa8, ceiling: 0x171412,
-    curtain: 0x362a21, stage: 0x3a281a, sconce: 0xffe4bd, light: 0xffd49a,
-    hemiSky: 0xf2e8d8, hemiGround: 0x2e2319,
-  },
-  custom: {
-    name: "시네마 아키텍트 (유저 제작 상영관)",
-    swatch: "linear-gradient(135deg,#38bdf8,#818cf8)",
-    custom: true,
-    wall: 0x242834, wallAlt: 0x1c202a, carpet: 0xffffff, carpetAcc: 0x38bdf8,
-    seat: 0x8c2d3b, hover: 0x38bdf8, accent: 0x38bdf8, ceiling: 0x141720,
-    curtain: 0x1e222e, stage: 0xffffff, sconce: 0xffe4b8, light: 0x90d8ff,
-    hemiSky: 0x90c8f4, hemiGround: 0x262830,
-  },
-};
-
-/* ── 8개 상영관별 시그니처 좌석 재질 프로파일 (벨벳 · 마틀라쎄 퀄팅 가죽 · 퍼포레이티드 나파 · 풀그레인 · 헤링본 울) ── */
-const SEAT_MATERIAL_PROFILES = {
-  classic:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x8f1c2e, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
-  hk94:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.45, sheen: 0.44, sheenRoughness: 0.70, sheenColor: 0x82242c, normalScale: 1.18, aoIntensity: 0.74, envMapIntensity: 0.46 },
-  y2k_future: { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.2, 1.2], roughness: 0.36, metalness: 0.12, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.12, sheenRoughness: 0.42, sheenColor: 0xbce0ff, normalScale: 0.92, aoIntensity: 0.56, envMapIntensity: 1.24 },
-  starwars:   { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.1, 1.1], roughness: 0.38, metalness: 0.08, clearcoat: 0.38, clearcoatRoughness: 0.28, sheen: 0.08, sheenRoughness: 0.48, sheenColor: 0x455a74, normalScale: 1.05, aoIntensity: 0.66, envMapIntensity: 1.12 },
-  dragoninn:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.50, sheen: 0.46, sheenRoughness: 0.72, sheenColor: 0x7c262c, normalScale: 1.15, aoIntensity: 0.74, envMapIntensity: 0.44 },
-  mallsoft:   { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.0, 1.0], roughness: 0.48, metalness: 0.04, clearcoat: 0.22, clearcoatRoughness: 0.36, sheen: 0.14, sheenRoughness: 0.60, sheenColor: 0xe8a8b8, normalScale: 0.95, aoIntensity: 0.62, envMapIntensity: 0.78 },
-  twinpeaks:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.50, sheen: 0.45, sheenRoughness: 0.70, sheenColor: 0x5a181c, normalScale: 1.15, aoIntensity: 0.76, envMapIntensity: 0.42 },
-  poolcore:   { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.0, 1.0], roughness: 0.28, metalness: 0.02, clearcoat: 0.55, clearcoatRoughness: 0.18, sheen: 0.10, sheenRoughness: 0.50, sheenColor: 0xd8f4f2, normalScale: 0.30, aoIntensity: 0.42, envMapIntensity: 1.15 },
-  kdept89:    { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.0, 1.0], roughness: 0.48, metalness: 0.03, clearcoat: 0.22, clearcoatRoughness: 0.35, sheen: 0.12, sheenRoughness: 0.65, sheenColor: 0x7a5c4c, normalScale: 0.90, aoIntensity: 0.62, envMapIntensity: 0.65 },
-  kmart90:    { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.0, 1.0], roughness: 0.50, metalness: 0.02, clearcoat: 0.18, clearcoatRoughness: 0.38, sheen: 0.10, sheenRoughness: 0.68, sheenColor: 0x4e7c64, normalScale: 0.85, aoIntensity: 0.60, envMapIntensity: 0.62 },
-  chanel:   { base: "/watchroom/textures/chanel/", prefix: "quilted_oxblood", normalPrefix: "quilted_leather", repeat: [0.92, 0.92], roughness: 0.40, metalness: 0.06, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.24, sheenRoughness: 0.56, sheenColor: 0x8c1f2e, normalScale: 1.72, aoIntensity: 0.88, envMapIntensity: 0.94 },
-  imax:     { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.52, metalness: 0.04, clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.00, sheenRoughness: 0.76, sheenColor: 0x3b4860, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.68 },
-  sphere:   { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.15, 1.15], roughness: 0.48, metalness: 0.05, clearcoat: 0.32, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.74, sheenColor: 0x455a7c, normalScale: 1.35, aoIntensity: 0.78, envMapIntensity: 0.72 },
-  frutiger:  { base: "/watchroom/textures/wonder/", prefix: "fa_seat",         repeat: [1.00, 1.00], roughness: 0.44, metalness: 0.01, clearcoat: 0.16, clearcoatRoughness: 0.34, sheen: 0.14, sheenRoughness: 0.55, sheenColor: 0xeaf8fb, normalScale: 0.16, aoIntensity: 0.35, envMapIntensity: 0.62 },
-  nostalgia: { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.92, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.60, sheen: 0.55, sheenRoughness: 0.80, sheenColor: 0x6b5888, normalScale: 0.85, aoIntensity: 0.86, envMapIntensity: 0.20 },
-  dreamcore: { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.05, 1.05], roughness: 0.92, metalness: 0.00, clearcoat: 0.00, clearcoatRoughness: 0.65, sheen: 0.38, sheenRoughness: 0.78, sheenColor: 0xded8ec, normalScale: 0.75, aoIntensity: 0.55, envMapIntensity: 0.32 },
-  y2k:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.00, 1.00], roughness: 0.88, metalness: 0.00, clearcoat: 0.00, clearcoatRoughness: 0.55, sheen: 0.85, sheenRoughness: 0.64, sheenColor: 0xffd8ec, normalScale: 0.82, aoIntensity: 0.62, envMapIntensity: 0.34 },
-  again2016: { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.10, 1.10], roughness: 0.94, metalness: 0.00, clearcoat: 0.00, clearcoatRoughness: 0.65, sheen: 0.32, sheenRoughness: 0.80, sheenColor: 0xe2dac8, normalScale: 0.92, aoIntensity: 0.58, envMapIntensity: 0.28 },
-  wallgirl: { base: "/watchroom/textures/cinema/", prefix: "seat_fullgrain",  repeat: [1.05, 1.05], roughness: 0.44, metalness: 0.03, clearcoat: 0.22, clearcoatRoughness: 0.34, sheen: 0.00, sheenRoughness: 0.70, sheenColor: 0x48322a, normalScale: 1.15, aoIntensity: 0.78, envMapIntensity: 0.62 },
-  ivory:    { base: "/watchroom/textures/cinema/", prefix: "seat_wool_weave", repeat: [1.1, 1.1], roughness: 0.94, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.45, sheen: 0.30, sheenRoughness: 0.82, sheenColor: 0x6c7582, normalScale: 1.40, aoIntensity: 0.78, envMapIntensity: 0.30 },
-};
-
-/* ── 상영관별 시네마 포토그래픽 빛 설계 프로파일 ── */
-const LIGHTING_PROFILES = {
-  classic: {
-    ambOn: 0.32, ambOff: 0.022, hemiOn: 0.56, hemiOff: 0.032, keyOn: 1.28, keyOff: 0.08,
-    keyColor: 0xffe5c6, sconceOn: 68, houseOn: 86, washOn: 0.62,
-    glowOn: 145, glowOff: 165, sideOn: 62, sideOff: 78, ceilOn: 68, ceilOff: 84,
-    screenC: 0xffe4c2, screenL: 0xd4e4ff, screenR: 0xffd7ad,
-    fogColor: 0x0b0507, fogDensity: 0.0054, expOn: 1.18, expOff: 0.92,
-  },
-  chanel: {
-    ambOn: 0.34, ambOff: 0.024, hemiOn: 0.58, hemiOff: 0.032, keyOn: 1.32, keyOff: 0.09,
-    keyColor: 0xffe8cc, sconceOn: 62, houseOn: 78, washOn: 0.56,
-    glowOn: 148, glowOff: 165, sideOn: 64, sideOff: 80, ceilOn: 74, ceilOff: 90,
-    screenC: 0xfff0dc, screenL: 0xffe2c8, screenR: 0xffdfc4,
-    fogColor: 0x090709, fogDensity: 0.0050, expOn: 1.18, expOff: 0.93,
-  },
-  hk94: {
-    ambOn: 0.30, ambOff: 0.014, hemiOn: 0.50, hemiOff: 0.020, keyOn: 0.66, keyOff: 0.05,
-    keyColor: 0xb6decb, sconceOn: 0, houseOn: 18, washOn: 0.0,
-    glowOn: 46, glowOff: 168, sideOn: 22, sideOff: 80, ceilOn: 14, ceilOff: 86,
-    screenC: 0xd6ece0, screenL: 0x76bfa2, screenR: 0xe29852,
-    fogColor: 0x0a110e, fogDensity: 0.0056, expOn: 1.12, expOff: 0.92,
-  },
-  y2k_future: {
-    ambOn: 0.42, ambOff: 0.014, hemiOn: 0.72, hemiOff: 0.022, keyOn: 0.88, keyOff: 0.05,
-    keyColor: 0xdcf4ff, sconceOn: 0, houseOn: 28, washOn: 0.0,
-    glowOn: 54, glowOff: 175, sideOn: 28, sideOff: 84, ceilOn: 24, ceilOff: 92,
-    screenC: 0xdcf2ff, screenL: 0x78d4ff, screenR: 0xa2dcff,
-    fogColor: 0x0e1824, fogDensity: 0.0046, expOn: 1.12, expOff: 0.92,
-  },
-  starwars: {
-    ambOn: 0.24, ambOff: 0.012, hemiOn: 0.44, hemiOff: 0.018, keyOn: 0.62, keyOff: 0.04,
-    keyColor: 0xb8dcff, sconceOn: 0, houseOn: 12, washOn: 0.0,
-    glowOn: 40, glowOff: 178, sideOn: 20, sideOff: 88, ceilOn: 14, ceilOff: 94,
-    screenC: 0xd4ecff, screenL: 0x5cc4ff, screenR: 0xff6e52,
-    fogColor: 0x04070e, fogDensity: 0.0022, expOn: 1.08, expOff: 0.92,
-  },
-  dragoninn: {
-    ambOn: 0.28, ambOff: 0.014, hemiOn: 0.48, hemiOff: 0.020, keyOn: 0.56, keyOff: 0.04,
-    keyColor: 0x9ad4ce, sconceOn: 0, houseOn: 15, washOn: 0.0,
-    glowOn: 42, glowOff: 170, sideOn: 20, sideOff: 82, ceilOn: 12, ceilOff: 88,
-    screenC: 0xc2e0dc, screenL: 0x4ca6a2, screenR: 0xdf9850,
-    fogColor: 0x081314, fogDensity: 0.0064, expOn: 1.08, expOff: 0.92,
-  },
-  mallsoft: {
-    ambOn: 0.18, ambOff: 0.012, hemiOn: 0.32, hemiOff: 0.018, keyOn: 0.54, keyOff: 0.04,
-    keyColor: 0xebbcb8, sconceOn: 0, houseOn: 12, washOn: 0.0,
-    glowOn: 34, glowOff: 172, sideOn: 18, sideOff: 82, ceilOn: 10, ceilOff: 90,
-    screenC: 0xf2cfc8, screenL: 0xd87692, screenR: 0x9c82b8,
-    fogColor: 0x1a0e14, fogDensity: 0.0062, expOn: 0.96, expOff: 0.90,
-  },
-  twinpeaks: {
-    ambOn: 0.18, ambOff: 0.010, hemiOn: 0.34, hemiOff: 0.016, keyOn: 0.56, keyOff: 0.04,
-    keyColor: 0xffd8b4, sconceOn: 0, houseOn: 10, washOn: 0.0,
-    glowOn: 32, glowOff: 172, sideOn: 16, sideOff: 82, ceilOn: 8, ceilOff: 88,
-    screenC: 0xffdfc4, screenL: 0xb8242e, screenR: 0xffba78,
-    fogColor: 0x0c0305, fogDensity: 0.0076, expOn: 1.02, expOff: 0.90,
-  },
-  poolcore: {
-    ambOn: 0.13, ambOff: 0.010, hemiOn: 0.22, hemiOff: 0.014, keyOn: 0.26, keyOff: 0.03,
-    keyColor: 0x9ed4cf, sconceOn: 0, houseOn: 6, washOn: 0.0,
-    glowOn: 26, glowOff: 170, sideOn: 13, sideOff: 80, ceilOn: 7, ceilOff: 86,
-    screenC: 0xa4d4d0, screenL: 0x187e7c, screenR: 0x4ca29e,
-    fogColor: 0x030c0e, fogDensity: 0.0138, expOn: 0.93, expOff: 0.88,
-  },
-  kdept89: {
-    ambOn: 0.21, ambOff: 0.012, hemiOn: 0.34, hemiOff: 0.018, keyOn: 0.42, keyOff: 0.04,
-    keyColor: 0xdce4ca, sconceOn: 0, houseOn: 11, washOn: 0.0,
-    glowOn: 32, glowOff: 172, sideOn: 16, sideOff: 82, ceilOn: 10, ceilOff: 88,
-    screenC: 0xe2e8d8, screenL: 0x86b4aa, screenR: 0xd6ba8c,
-    fogColor: 0x101512, fogDensity: 0.0084, expOn: 0.96, expOff: 0.90,
-  },
-  kmart90: {
-    ambOn: 0.19, ambOff: 0.012, hemiOn: 0.32, hemiOff: 0.016, keyOn: 0.40, keyOff: 0.04,
-    keyColor: 0xd8ebd8, sconceOn: 0, houseOn: 10, washOn: 0.0,
-    glowOn: 30, glowOff: 172, sideOn: 15, sideOff: 82, ceilOn: 9, ceilOff: 88,
-    screenC: 0xe0eee2, screenL: 0xc2ad5e, screenR: 0x76b092,
-    fogColor: 0x0d1210, fogDensity: 0.0092, expOn: 0.94, expOff: 0.90,
-  },
-  imax: {
-    ambOn: 0.26, ambOff: 0.015, hemiOn: 0.48, hemiOff: 0.022, keyOn: 1.18, keyOff: 0.06,
-    keyColor: 0xe2efff, sconceOn: 58, houseOn: 88, washOn: 0.52,
-    glowOn: 170, glowOff: 195, sideOn: 76, sideOff: 92, ceilOn: 90, ceilOff: 112,
-    screenC: 0xdceeff, screenL: 0xb8dcff, screenR: 0xd2e8ff,
-    fogColor: 0x04060b, fogDensity: 0.0052, expOn: 1.16, expOff: 0.94,
-  },
-  sphere: {
-    ambOn: 0.28, ambOff: 0.016, hemiOn: 0.50, hemiOff: 0.024, keyOn: 1.12, keyOff: 0.05,
-    keyColor: 0xe4efff, sconceOn: 42, houseOn: 84, washOn: 0.42,
-    glowOn: 165, glowOff: 205, sideOn: 74, sideOff: 96, ceilOn: 88, ceilOff: 116,
-    screenC: 0xd6e8ff, screenL: 0xb6d8ff, screenR: 0xdcebff,
-    fogColor: 0x040509, fogDensity: 0.0044, expOn: 1.16, expOff: 0.94,
-  },
-  frutiger: {
-    ambOn: 0.42, ambOff: 0.014, hemiOn: 1.06, hemiOff: 0.022, keyOn: 1.95, keyOff: 0.06,
-    keyColor: 0xf6fcff, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 14, glowOff: 172, sideOn: 8, sideOff: 84, ceilOn: 0, ceilOff: 92,
-    screenC: 0xdcf8ff, screenL: 0x62e2ff, screenR: 0x7ef2c8,
-    fogColor: 0xbceaff, fogDensity: 0.0013, expOn: 1.02, expOff: 0.92,
-  },
-  nostalgia: {
-    ambOn: 0.14, ambOff: 0.012, hemiOn: 0.24, hemiOff: 0.016, keyOn: 0.24, keyOff: 0.04,
-    keyColor: 0xffe6b2, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 28, glowOff: 164, sideOn: 14, sideOff: 76, ceilOn: 0, ceilOff: 82,
-    screenC: 0xeae2b4, screenL: 0xe0cf8c, screenR: 0xd0d8a4,
-    fogColor: 0x08090b, fogDensity: 0.0112, expOn: 1.08, expOff: 0.91,
-  },
-  dreamcore: {
-    ambOn: 0.58, ambOff: 0.014, hemiOn: 0.74, hemiOff: 0.022, keyOn: 0.22, keyOff: 0.05,
-    keyColor: 0xe6e0f5, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 12, glowOff: 172, sideOn: 6, sideOff: 84, ceilOn: 0, ceilOff: 92,
-    screenC: 0xdad4ee, screenL: 0xc2badc, screenR: 0xdcccd8,
-    fogColor: 0xc8c2d8, fogDensity: 0.0112, expOn: 0.96, expOff: 0.92,
-  },
-  y2k: {
-    ambOn: 0.32, ambOff: 0.014, hemiOn: 0.54, hemiOff: 0.022, keyOn: 0.64, keyOff: 0.06,
-    keyColor: 0xfff4f8, sconceOn: 0, houseOn: 14, washOn: 0.0,
-    glowOn: 36, glowOff: 172, sideOn: 16, sideOff: 84, ceilOn: 18, ceilOff: 92,
-    screenC: 0xffeef6, screenL: 0xffc0e0, screenR: 0xd4e8ff,
-    fogColor: 0x6b5262, fogDensity: 0.0022, expOn: 0.92, expOff: 0.92,
-  },
-  again2016: {
-    ambOn: 0.30, ambOff: 0.014, hemiOn: 0.56, hemiOff: 0.022, keyOn: 1.08, keyOff: 0.05,
-    keyColor: 0xfff2da, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 14, glowOff: 168, sideOn: 6, sideOff: 80, ceilOn: 0, ceilOff: 86,
-    screenC: 0xf2ece0, screenL: 0xebe4d4, screenR: 0xe4dfd0,
-    fogColor: 0xdcd7ca, fogDensity: 0.0056, expOn: 0.92, expOff: 0.92,
-  },
-  wallgirl: {
-    ambOn: 0.36, ambOff: 0.014, hemiOn: 0.56, hemiOff: 0.022, keyOn: 0.68, keyOff: 0.06,
-    keyColor: 0xfff4e6, sconceOn: 0, houseOn: 22, washOn: 0.0,
-    glowOn: 32, glowOff: 168, sideOn: 14, sideOff: 80, ceilOn: 18, ceilOff: 86,
-    screenC: 0xfff2e4, screenL: 0xffe4d0, screenR: 0xfff0d8,
-    fogColor: 0x2c221e, fogDensity: 0.0024, expOn: 0.94, expOff: 0.92,
-  },
-  jackrabbit: {
-    ambOn: 0.18, ambOff: 0.02, hemiOn: 0.36, hemiOff: 0.04, keyOn: 1.45, keyOff: 0.08,
-    keyColor: 0xffdca8, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
-    screenC: 0xffe2b8, screenL: 0xff4c4c, screenR: 0x4892ff,
-    fogColor: 0x100b12, fogDensity: 0.0076, expOn: 1.06, expOff: 0.88,
-  },
-  starklab: {
-    ambOn: 0.14, ambOff: 0.02, hemiOn: 0.34, hemiOff: 0.04, keyOn: 1.55, keyOff: 0.08,
-    keyColor: 0xffcca0, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
-    screenC: 0x86dcff, screenL: 0x2ea8e8, screenR: 0xffc892,
-    fogColor: 0x7d8a98, fogDensity: 0.0022, expOn: 1.05, expOff: 0.88,
-  },
-  hogwarts: {
-    ambOn: 0.22, ambOff: 0.02, hemiOn: 0.48, hemiOff: 0.04, keyOn: 1.05, keyOff: 0.08,
-    keyColor: 0x7ea6dc, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
-    screenC: 0xffe0b2, screenL: 0xffbe74, screenR: 0x84a8dc,
-    fogColor: 0x0d0c12, fogDensity: 0.0086, expOn: 1.08, expOff: 0.90,
-  },
-  allianz: {
-    ambOn: 0.16, ambOff: 0.04, hemiOn: 0.30, hemiOff: 0.08, keyOn: 0.92, keyOff: 0.14,
-    keyColor: 0xf2f6ff, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
-    screenC: 0xc8e4ff, screenL: 0xff2820, screenR: 0xff2820,
-    fogColor: 0x0b0e14, fogDensity: 0.00115, expOn: 0.96, expOff: 0.85,
-  },
-  ivory: {
-    ambOn: 0.36, ambOff: 0.025, hemiOn: 0.60, hemiOff: 0.034, keyOn: 1.34, keyOff: 0.08,
-    keyColor: 0xffebd0, sconceOn: 70, houseOn: 88, washOn: 0.64,
-    glowOn: 142, glowOff: 162, sideOn: 60, sideOff: 76, ceilOn: 66, ceilOff: 82,
-    screenC: 0xffebd0, screenL: 0xf4dec0, screenR: 0xffe3be,
-    fogColor: 0x0f0b08, fogDensity: 0.0048, expOn: 1.20, expOff: 0.92,
-  },
-  custom: {
-    ambOn: 0.36, ambOff: 0.014, hemiOn: 0.72, hemiOff: 0.022, keyOn: 1.15, keyOff: 0.06,
-    keyColor: 0xfff4e6, sconceOn: 0, houseOn: 0, washOn: 0.0,
-    glowOn: 22, glowOff: 172, sideOn: 12, sideOff: 84, ceilOn: 0, ceilOff: 92,
-    screenC: 0xe6f4ff, screenL: 0x62d4ff, screenR: 0x8ce2ff,
-    fogColor: 0x121622, fogDensity: 0.0022, expOn: 0.98, expOff: 0.92,
-  },
-};
-
-export const AVATAR_COLORS = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a594", "#0091ff", "#6e56cf", "#d6409f", "#8d8d8d", "#e3b168"];
+import { THEMES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=304";
+export { THEMES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
 
@@ -15604,6 +15176,47 @@ export class Theater {
     batchStaticGroup(g);
     this.scene.add(g);
     this.customGroup = g;
+  }
+
+  /* ── 시네마 아키텍트: 실시간 스카이돔 · 조명 밝기 변경 (v304) ── */
+  setCustomEnv(skyKind, brightness) {
+    const sky = skyKind || "dark";
+    const br = Math.max(0.4, Math.min(1.8, Number(brightness) || 1.0));
+    if (!this.customSpec) this.customSpec = { id: 0, name: "커스텀 스튜디오", author: "", config: { shell: "blank" } };
+    if (!this.customSpec.config) this.customSpec.config = { shell: "blank" };
+    this.customSpec.config.sky = sky;
+    this.customSpec.config.brightness = br;
+
+    // 기존 동적 스카이돔 제거
+    if (this._customLiveSky) {
+      this.scene.remove(this._customLiveSky);
+      if (this._customLiveSky.geometry) this._customLiveSky.geometry.dispose();
+      if (this._customLiveSky.material) this._customLiveSky.material.dispose();
+      this._customLiveSky = null;
+    }
+    const W = "/watchroom/textures/wonder/";
+    const skyMap = {
+      frutiger:  W + "fa_skydome_360.webp",
+      night:     "/watchroom/textures/allianz/night_sky_360.webp",
+      dreamcore: W + "dc_skydome_360.webp",
+      space:     W + "sw_space_dome_360.webp",
+    };
+    if (sky !== "dark" && skyMap[sky]) {
+      const sTex = loadPbrTex(skyMap[sky], { repeat: [1, 1], color: true, aniso: this.maxAniso });
+      sTex.wrapS = THREE.RepeatWrapping; sTex.wrapT = THREE.ClampToEdgeWrapping;
+      const sMat = new THREE.MeshBasicMaterial({ map: sTex, color: 0xffffff, side: THREE.BackSide, fog: false, depthWrite: false });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(168, 40, 26), sMat);
+      dome.position.set(0, 8, 4);
+      this.scene.add(dome);
+      this._customLiveSky = dome;
+    }
+    if (LIGHTING_PROFILES.custom) {
+      LIGHTING_PROFILES.custom.ambOn = 0.38 * br;
+      LIGHTING_PROFILES.custom.hemiOn = 0.78 * br;
+      LIGHTING_PROFILES.custom.keyOn = 1.25 * br;
+      LIGHTING_PROFILES.custom.fogColor = (sky === "frutiger") ? 0xbceaff : (sky === "dreamcore" ? 0xc8c2d8 : 0x101420);
+    }
+    this._forceDimSync = true;
   }
 
   /* ── 35mm 영사실 시점(Booth View) 토글 (v301) ── */

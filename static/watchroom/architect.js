@@ -258,6 +258,9 @@ export class CinemaArchitect {
 
     this.group = new THREE.Group();
     this.theater.scene.add(this.group);
+    this.batchedGroup = new THREE.Group();
+    this.batchedGroup.visible = false;
+    this.theater.scene.add(this.batchedGroup);
 
     // Ghost preview + raycaster
     this.ray = new THREE.Raycaster();
@@ -279,10 +282,13 @@ export class CinemaArchitect {
     this.ghost.visible = false;
     this.theater._archFly = next;
     if (next) {
+      this.setBatchedView(false);
       this.flyY = Math.max(11.6, this.theater.baseCamY || 12.0);
       this.theater._archFlyY = this.flyY;
       this.theater.me.seat = -1;
       this.theater.mySeat = -1;
+    } else {
+      this.setBatchedView(true);
     }
     this._emitStatus();
     return this.active;
@@ -531,6 +537,53 @@ export class CinemaArchitect {
     this._emitStatus();
   }
 
+  /* ── 관람 모드 InstancedMesh 배칭: 동일 (파츠, 재질) 수백 개를 단 1회 Draw Call 로 통합! ── */
+  setBatchedView(on) {
+    while (this.batchedGroup.children.length) {
+      const ch = this.batchedGroup.children.pop();
+      this.batchedGroup.remove(ch);
+    }
+    if (!on || this.blocks.length < 2) {
+      this.batchedGroup.visible = false;
+      for (const b of this.blocks) { if (b.mesh) b.mesh.visible = true; }
+      return;
+    }
+    const MULTI_PARTS = new Set(["stair", "seat", "tree"]);
+    const buckets = new Map();
+    for (const b of this.blocks) {
+      if (!b.mesh) continue;
+      if (MULTI_PARTS.has(b.part)) {
+        b.mesh.visible = true;
+        continue;
+      }
+      const key = b.part + "|" + b.matId;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(b);
+    }
+    const dum = new THREE.Object3D();
+    for (const [key, list] of buckets.entries()) {
+      if (list.length < 2) {
+        list[0].mesh.visible = true;
+        continue;
+      }
+      const [partId, matId] = key.split("|");
+      const im = new THREE.InstancedMesh(getPartGeometry(partId), getArchitectMaterial(matId, this.theater.maxAniso), list.length);
+      im.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        dum.position.set(b.x, b.y, b.z);
+        dum.rotation.set(0, (b.rot || 0) * (Math.PI / 2), 0);
+        dum.scale.set(1, 1, 1);
+        dum.updateMatrix();
+        im.setMatrixAt(i, dum.matrix);
+        b.mesh.visible = false;
+      }
+      im.instanceMatrix.needsUpdate = true;
+      this.batchedGroup.add(im);
+    }
+    this.batchedGroup.visible = true;
+  }
+
   loadCompact(arr) {
     this.clearAll(false);
     if (!Array.isArray(arr)) return;
@@ -538,6 +591,7 @@ export class CinemaArchitect {
       if (!Array.isArray(row) || row.length < 6) continue;
       this.addBlock({ part: String(row[0]), x: +row[1], y: +row[2], z: +row[3], rot: +row[4] || 0, matId: String(row[5]) }, false, false);
     }
+    if (!this.active) this.setBatchedView(true);
   }
 
   applyRemote(msg) {

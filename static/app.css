@@ -3299,3 +3299,20 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       backdrop-filter:blur(14px) saturate(185%) !important;
     }
   }
+
+
+  /* ══ 팔로우 피드 타임라인 (.soc-feed · v304) ══ */
+  .soc-feed{display:flex;flex-direction:column;gap:10px}
+  .sf-card{border-radius:12px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.035);padding:12px 13px;display:flex;flex-direction:column;gap:8px}
+  html[data-mode="light"] .sf-card{border-color:#e4e4ec;background:#fafafd}
+  .sf-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sf-nick{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:inherit;cursor:pointer;font-size:13px}
+  .sf-nick:hover b{text-decoration:underline}
+  .sf-at{font-size:11px;opacity:.55;font-variant-numeric:tabular-nums}
+  .sf-body{display:flex;align-items:flex-start;gap:10px;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;width:100%}
+  .sf-post{width:46px;height:69px;border-radius:6px;object-fit:cover;flex:none;background:#1e1e24}
+  .sf-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .sf-t{font-size:13.5px;line-height:1.35;word-break:keep-all}
+  .sf-star{font-size:12px;font-weight:700;color:#fbbf24;margin-left:4px}
+  .sf-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.18);color:#38bdf8;margin-right:4px}
+  .sf-cmt{margin:0;font-size:12.5px;line-height:1.45;opacity:.82;word-break:keep-all}

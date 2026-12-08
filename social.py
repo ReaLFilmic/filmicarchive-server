@@ -432,3 +432,139 @@ def social_follow_toggle(target_uid):
         "target_follower_count": target_fwers,
         "me_following_count": me_fwing,
     })
+
+
+@bp.route("/api/social/feed", methods=["GET"])
+def social_follow_feed():
+    """팔로우한 시네필들의 최근 별점·코멘트·커스텀 리스트·3D 상영관 타임라인 (알림 없음)."""
+    me = session.get("user_id")
+    if not me:
+        return jsonify({"ok": True, "logged_in": False, "following_count": 0, "items": []})
+    _ensure_table()
+    feed = []
+    following_ids = []
+    meta_map = {}
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT followee_id FROM user_follows WHERE follower_id = %s", (int(me),))
+            following_ids = [int(r[0]) for r in cur.fetchall()]
+            if not following_ids:
+                return jsonify({"ok": True, "logged_in": True, "following_count": 0, "items": []})
+
+            # 1) 팔로잉 회원들의 최근 별점/코멘트 기록
+            cur.execute(
+                """
+                SELECT r.user_id, COALESCE(NULLIF(trim(u.nickname), ''), NULLIF(trim(u.name), ''), '시네필') AS nick,
+                       r.tmdb_id, r.score, COALESCE(r.comment, ''), r.updated_at
+                FROM records r
+                JOIN users u ON u.id = r.user_id
+                WHERE r.user_id = ANY(%s) AND r.score > 0
+                ORDER BY r.updated_at DESC
+                LIMIT 30
+                """,
+                (following_ids,),
+            )
+            rec_rows = cur.fetchall()
+            tids = sorted({int(r[2]) for r in rec_rows if r[2]})
+            if tids:
+                try:
+                    cur.execute(
+                        """
+                        SELECT (payload->>'id')::int AS tid,
+                               COALESCE(payload->>'title', '') AS title,
+                               LEFT(COALESCE(payload->>'release_date', ''), 4) AS yr,
+                               COALESCE(payload->>'poster_path', '') AS pp
+                        FROM curated_resolve_cache
+                        WHERE (payload->>'id') ~ '^[0-9]+$'
+                          AND (payload->>'id')::int = ANY(%s)
+                        """,
+                        (tids,),
+                    )
+                    for tid, title, yr, pp in cur.fetchall():
+                        if tid and tid not in meta_map:
+                            meta_map[int(tid)] = {"title": str(title or ""), "year": str(yr or ""), "poster_path": str(pp or "")}
+                except Exception:
+                    pass
+                miss = [t for t in tids if t not in meta_map]
+                if miss:
+                    try:
+                        cur.execute("SELECT tmdb_id, poster_path, year FROM collection_posters WHERE tmdb_id = ANY(%s)", (miss,))
+                        for tid, pp, yr in cur.fetchall():
+                            if tid and int(tid) not in meta_map:
+                                meta_map[int(tid)] = {"title": "", "year": str(yr or ""), "poster_path": str(pp or "")}
+                    except Exception:
+                        pass
+            for uid, nick, tid, sc, cmt, ts in rec_rows:
+                mm = meta_map.get(int(tid), {})
+                feed.append({
+                    "kind": "rating",
+                    "user_id": int(uid),
+                    "nickname": str(nick),
+                    "tmdb_id": int(tid),
+                    "title": mm.get("title") or "",
+                    "year": mm.get("year") or "",
+                    "poster_path": mm.get("poster_path") or "",
+                    "score": float(sc or 0),
+                    "comment": str(cmt or "")[:240],
+                    "at": ts.isoformat() if ts else "",
+                })
+
+            # 2) 팔로잉 회원들의 공개 커스텀 3D 상영관
+            try:
+                cur.execute(
+                    """
+                    SELECT id, user_id, author_name, name, description, updated_at
+                    FROM custom_theaters
+                    WHERE user_id = ANY(%s) AND is_public = true
+                    ORDER BY updated_at DESC
+                    LIMIT 10
+                    """,
+                    (following_ids,),
+                )
+                for cid, uid, nick, cname, desc, ts in cur.fetchall():
+                    feed.append({
+                        "kind": "theater",
+                        "user_id": int(uid),
+                        "nickname": str(nick),
+                        "theater_id": int(cid),
+                        "title": str(cname),
+                        "comment": str(desc or "")[:160],
+                        "at": ts.isoformat() if ts else "",
+                    })
+            except Exception:
+                pass
+
+            # 3) 팔로잉 회원들의 공개 커스텀 영화 리스트
+            try:
+                cur.execute(
+                    """
+                    SELECT l.id, l.user_id, COALESCE(NULLIF(trim(u.nickname), ''), NULLIF(trim(u.name), ''), '시네필') AS nick,
+                           l.title, l.description, l.updated_at
+                    FROM user_lists l
+                    JOIN users u ON u.id = l.user_id
+                    WHERE l.user_id = ANY(%s) AND l.is_public = true
+                    ORDER BY l.updated_at DESC
+                    LIMIT 10
+                    """,
+                    (following_ids,),
+                )
+                for lid, uid, nick, ltitle, desc, ts in cur.fetchall():
+                    feed.append({
+                        "kind": "list",
+                        "user_id": int(uid),
+                        "nickname": str(nick),
+                        "list_id": int(lid),
+                        "title": str(ltitle),
+                        "comment": str(desc or "")[:160],
+                        "at": ts.isoformat() if ts else "",
+                    })
+            except Exception:
+                pass
+
+    feed.sort(key=lambda x: x.get("at") or "", reverse=True)
+    return jsonify({
+        "ok": True,
+        "logged_in": True,
+        "following_count": len(following_ids),
+        "items": feed[:40],
+    })

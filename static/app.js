@@ -4975,7 +4975,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "303";
+  var TAB_VER = "304";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5097,6 +5097,10 @@
     }
     if (d && d.tag === "proto-import") {
       if (typeof window.__openQuickImport === "function") window.__openQuickImport();
+      return;
+    }
+    if (d && d.tag === "proto-social-user" && d.uid) {
+      if (typeof window.__openUserProfile === "function") window.__openUserProfile(Number(d.uid));
       return;
     }
     if (d && d.tag === "proto-lists") {
@@ -11531,6 +11535,8 @@
       q: "",
       hubLoading: false,
       users: [],
+      feedItems: [],
+      feedLoading: false,
       meFollowingCnt: 0,
       meFollowerCnt: 0,
       profileUid: 0,
@@ -11673,7 +11679,42 @@
       if (socState.view === "hub") {
         var loggedIn = !!(APP.me && APP.me.logged_in);
         var listHtml = "";
-        if (socState.hubLoading && !socState.users.length) {
+        if (socState.tab === "feed") {
+          if (!loggedIn) {
+            listHtml = '<p class="md-ov" style="text-align:center;padding:34px 12px;color:#8e8e9c">로그인하고 시네필을 팔로우하면 최근 별점·코멘트·커스텀 리스트·3D 상영관 소식이 여기에 모입니다.</p>';
+          } else if (socState.feedLoading && !socState.feedItems.length) {
+            listHtml = '<p class="md-ov" style="text-align:center;padding:34px 12px;color:#8e8e9c">팔로우 피드를 불러오는 중…</p>';
+          } else if (!socState.feedItems.length) {
+            listHtml = '<p class="md-ov" style="text-align:center;padding:34px 12px;color:#8e8e9c">아직 팔로우한 회원의 최근 활동이 없습니다. 자유게시판 닉네임을 클릭하거나 「취향 궁합 추천」에서 시네필을 팔로우해 보세요!</p>';
+          } else {
+            listHtml = '<div class="soc-feed">' + socState.feedItems.map(function (it) {
+              var whenTxt = it.at ? String(it.at).slice(0, 10) : "";
+              var head = '<div class="sf-hd"><button type="button" class="sf-nick" data-suid="' + it.user_id + '">' +
+                '<span class="soc-ava" style="width:24px;height:24px;font-size:11px;background:' + socAvatarColor(it.nickname) + '">' + mEsc((it.nickname || "C").slice(0, 1)) + '</span>' +
+                '<b>' + mEsc(it.nickname) + '</b></button><span class="sf-at">' + mEsc(whenTxt) + '</span></div>';
+              if (it.kind === "rating") {
+                var pUrl = it.poster_path ? (IMG + "w185" + it.poster_path) : "";
+                var mTitle = it.title || ("영화 #" + it.tmdb_id);
+                return '<div class="sf-card">' + head +
+                  '<button type="button" class="sf-body" data-smtid="' + it.tmdb_id + '">' +
+                    (pUrl ? '<img class="sf-post" src="' + mEsc(pUrl) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') +
+                    '<div class="sf-info"><div class="sf-t"><b>' + mEsc(mTitle) + '</b> <span class="sf-star">★ ' + Number(it.score || 0).toFixed(1) + '</span></div>' +
+                    (it.comment ? '<p class="sf-cmt">' + mEsc(it.comment) + '</p>' : '<p class="sf-cmt" style="opacity:.6">별점을 남겼습니다.</p>') +
+                    '</div></button></div>';
+              }
+              if (it.kind === "theater") {
+                return '<div class="sf-card">' + head +
+                  '<div class="sf-body"><div class="sf-info"><div class="sf-t"><span class="sf-tag">3D 상영관</span> <b>' + mEsc(it.title) + '</b></div>' +
+                  (it.comment ? '<p class="sf-cmt">' + mEsc(it.comment) + '</p>' : '') +
+                  '</div></div></div>';
+              }
+              return '<div class="sf-card">' + head +
+                '<div class="sf-body"><div class="sf-info"><div class="sf-t"><span class="sf-tag">커스텀 리스트</span> <b>' + mEsc(it.title) + '</b></div>' +
+                (it.comment ? '<p class="sf-cmt">' + mEsc(it.comment) + '</p>' : '') +
+                '</div></div></div>';
+            }).join("") + '</div>';
+          }
+        } else if (socState.hubLoading && !socState.users.length) {
           listHtml = '<p class="md-ov" style="text-align:center;padding:34px 12px;color:#8e8e9c">시네필 목록과 취향 궁합을 계산하는 중…</p>';
         } else if (!socState.users.length) {
           var emptyMsg = socState.tab === "following"
@@ -11723,6 +11764,7 @@
               '<button type="submit" class="mood-go">검색</button>' +
             '</form>' +
             '<div class="soc-tabs">' +
+              '<button type="button" class="soc-tab" data-stab="feed" aria-pressed="' + (socState.tab === "feed") + '">팔로우 피드</button>' +
               '<button type="button" class="soc-tab" data-stab="all" aria-pressed="' + (socState.tab === "all") + '">취향 궁합 추천</button>' +
               '<button type="button" class="soc-tab" data-stab="following" aria-pressed="' + (socState.tab === "following") + '">팔로잉' + (loggedIn ? ' ' + socState.meFollowingCnt : '') + '</button>' +
               '<button type="button" class="soc-tab" data-stab="followers" aria-pressed="' + (socState.tab === "followers") + '">팔로워' + (loggedIn ? ' ' + socState.meFollowerCnt : '') + '</button>' +
@@ -11762,6 +11804,12 @@
             var uid = parseInt(b.getAttribute("data-sfuid"), 10);
             var cur = b.getAttribute("aria-pressed") === "true";
             if (uid) socToggleFollow(uid, !cur, b);
+          };
+        });
+        [].forEach.call(sh.querySelectorAll("[data-smtid]"), function (b) {
+          b.onclick = function () {
+            var tid = Number(b.getAttribute("data-smtid")) || 0;
+            if (tid) openMobileDetail({ tmdbId: tid, title: "" });
           };
         });
         return;
@@ -11922,6 +11970,24 @@
 
     function loadSocialHub() {
       var seq = ++socState.seq;
+      if (socState.tab === "feed") {
+        socState.feedLoading = true;
+        renderSocialModal();
+        fetch("/api/social/feed", { credentials: "same-origin" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (seq !== socState.seq) return;
+            socState.feedLoading = false;
+            socState.feedItems = (d && Array.isArray(d.items)) ? d.items : [];
+            if (d && typeof d.following_count === "number") socState.meFollowingCnt = d.following_count;
+            renderSocialModal();
+          }).catch(function () {
+            if (seq !== socState.seq) return;
+            socState.feedLoading = false;
+            renderSocialModal();
+          });
+        return;
+      }
       socState.hubLoading = true;
       renderSocialModal();
       var qs = "?tab=" + encodeURIComponent(socState.tab) + (socState.q ? ("&q=" + encodeURIComponent(socState.q)) : "");

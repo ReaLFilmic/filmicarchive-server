@@ -298,6 +298,8 @@
     .scr-card{padding:14px 15px}
     .scr-enter{width:100%}
   }
+.nick-link{border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+.nick-link:hover{text-decoration:underline;color:var(--paper)}
 </style>
 </head>
 <body>
@@ -598,7 +600,7 @@ var reportHeight = function(){};
             '<div class="ti-line">' + scrPill + '<span class="ti-t">' + esc(p.title) + '</span></div>' +
             (p.preview ? '<span class="pv">' + esc(p.preview) + '</span>' : '') +
             '<div class="sub">' +
-              '<span>' + esc(p.who) + '</span>' +
+              (p.uid ? '<button type="button" class="nick-link" data-socuid="' + p.uid + '">' + esc(p.who) + '</button>' : '<span>' + esc(p.who) + '</span>') +
               '<span class="at">' + when(p.at) + '</span>' +
               '<span class="stat' + (p.liked ? ' liked' : '') + '">' + (p.liked ? ICO_HEART_ON : ICO_HEART) + (p.likes || 0) + '</span>' +
               '<span class="stat">' + ICO_CMT + (p.comments || 0) + '</span>' +
@@ -691,7 +693,7 @@ var reportHeight = function(){};
     return '<div class="cmt-list">' + cmts.map(function(c){
       return '<div class="cmt-it" data-cid="' + c.id + '">' +
         '<div class="cmt-top">' +
-          '<span class="cmt-who">' + esc(c.who) + '</span>' +
+          (c.uid ? '<button type="button" class="cmt-who nick-link" data-socuid="' + c.uid + '">' + esc(c.who) + '</button>' : '<span class="cmt-who">' + esc(c.who) + '</span>') +
           (c.is_author ? '<span class="cmt-author">글쓴이</span>' : '') +
           '<span class="cmt-at">' + when(c.at) + '</span>' +
           (c.mine ? '<button type="button" class="cmt-del" data-cdel="' + c.id + '">삭제</button>' : '') +
@@ -1173,6 +1175,14 @@ var reportHeight = function(){};
   }
 
   $("view").addEventListener("click", function(e){
+    var _nb = e.target && e.target.closest && e.target.closest("[data-socuid]");
+    if (_nb) {
+      e.stopPropagation();
+      var _suid = parseInt(_nb.getAttribute("data-socuid"), 10);
+      if (_suid > 0) try { parent.postMessage({ tag: "proto-social-user", uid: _suid }, "*"); } catch (ex) {}
+      return;
+    }
+
     var t = e.target;
 
     var rl = t.closest && t.closest("#retryList");

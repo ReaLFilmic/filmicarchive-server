@@ -692,7 +692,7 @@ load(); setInterval(load,8000);
           '<div class="ct-acts">'+
             '<button type="button" class="pri" data-ctopen="'+ct.id+'" data-ctname="'+esc(ct.name)+'">이 관으로 개설</button>'+
             '<button type="button" data-ctlike="'+ct.id+'" data-ctliked="'+(ct.liked?1:0)+'">'+(ct.liked?'♥ 좋아요됨':'♡ 좋아요')+'</button>'+
-            (ct.is_owner ? '<button type="button" data-ctdel="'+ct.id+'">삭제</button>' : '')+
+            (ct.is_owner ? '<button type="button" data-ctedit="'+ct.id+'" data-ctname="'+esc(ct.name)+'">3D 수정</button><button type="button" data-ctdel="'+ct.id+'">삭제</button>' : '')+
           '</div></div>';
       }).join("");
       [].forEach.call(grid.querySelectorAll("[data-ctopen]"), function(b){
@@ -711,6 +711,17 @@ load(); setInterval(load,8000);
           var liked = b.dataset.ctliked === "1";
           fetch("/api/watch/custom-theaters/"+b.dataset.ctlike+"/like", {method: liked ? "DELETE" : "POST", credentials:"same-origin"})
           .then(function(r){return r.json();}).then(function(j){ if(j && j.ok) loadCustomTheaters(); else if(j && j.error) alert(j.error); });
+        };
+      });
+      [].forEach.call(grid.querySelectorAll("[data-ctedit]"), function(b){
+        b.onclick = function(){
+          b.disabled = true;
+          fetch("/api/watch/rooms", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+            title: b.dataset.ctname || "커스텀 상영관 수정", public: false, control: "all", theme: "custom:" + b.dataset.ctedit, max: 12
+          })}).then(function(r){return r.json();}).then(function(j){
+            if(j && j.ok){ try{localStorage.setItem("wr_host_"+j.code, j.host_key);}catch(e){} try{window.top.location.href="/watch/"+j.code+"?architect=1";}catch(e){location.href="/watch/"+j.code+"?architect=1";} }
+            else { alert((j && j.error) || "편집 스튜디오를 열지 못했어요"); b.disabled = false; }
+          }).catch(function(){ b.disabled = false; });
         };
       });
       [].forEach.call(grid.querySelectorAll("[data-ctdel]"), function(b){

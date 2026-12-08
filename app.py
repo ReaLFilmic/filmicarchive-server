@@ -1836,7 +1836,7 @@ _HOT_STATIC_PATHS = frozenset((
     "/app.css", "/app.js", "/shelf3d.js",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
-    "/watchroom/theater.js", "/watchroom/vendor/three/build/three.module.js",
+    "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js", "/watchroom/vendor/three/build/three.module.js",
 ))
 _HOT_STATIC_MEM = {}   # path -> (mtime, etag, mime, raw, gz)
 _HOT_STATIC_LOCK = _threading.Lock()
@@ -2174,7 +2174,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=303>; rel=preload; as=style, </app.js?v=303>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=304>; rel=preload; as=style, </app.js?v=304>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3130,6 +3130,7 @@ def list_posts():
 
     items = [{
         "id": it["id"],
+        "uid": it["uid"],
         "who": it["who"],
         "title": it["title"],
         "preview": it["preview"],
@@ -3187,6 +3188,7 @@ def read_post(pid):
             )
             comments = [{
                 "id": c[0],
+                "uid": c[1],
                 "who": c[2] or "익명",
                 "body": c[3],
                 "at": c[4].isoformat(),
@@ -3198,6 +3200,7 @@ def read_post(pid):
 
     return jsonify({
         "id": r[0],
+        "uid": post_uid,
         "who": r[2] or "익명",
         "title": r[3],
         "body": r[4],
