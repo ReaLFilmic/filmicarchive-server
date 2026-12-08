@@ -25,7 +25,7 @@
   .ctrl-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .ctrl-top h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em}
   .ctrl-top p{margin:3px 0 0;font-size:12.5px;color:var(--mut)}
-  .ctrl-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .ctrl-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
   @media (max-width:780px){ .ctrl-fields{grid-template-columns:repeat(2,minmax(0,1fr))} }
   .cf{display:flex;flex-direction:column;gap:4px}
   .cf label{font-size:11px;font-weight:700;color:var(--mut)}
@@ -53,7 +53,7 @@
 
   .p-kicker{font-family:Archivo,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.62;display:flex;justify-content:space-between}
   .p-rule{height:1px;background:currentColor;opacity:.22;margin:8px 0 14px}
-  .p-foot{margin-top:auto;padding-top:10px;border-top:1px solid currentColor;opacity:.45;font-size:9.5px;display:flex;justify-content:space-between;font-family:Archivo,sans-serif}
+  .p-foot{flex:none;margin-top:auto;padding:8px 0 2px;border-top:1px solid currentColor;opacity:.52;font-size:9.5px;line-height:1.4;display:flex;justify-content:space-between;font-family:Archivo,sans-serif}
 
   /* Cover */
   .cov-title{font-family:Archivo,sans-serif;font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:.94;margin:8px 0 6px}
@@ -85,11 +85,13 @@
   .feat-meta{font-size:10.5px;opacity:.65;margin-bottom:6px;font-weight:700}
   .feat-quote{font-family:var(--serif);font-size:12px;line-height:1.65;margin:0;opacity:.9}
 
-  /* Index Contact Sheet */
-  .idx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .idx-cell img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:3px;display:block;background:#222}
-  .idx-cell b{display:block;font-size:9.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .idx-cell span{display:block;font-size:9px;opacity:.65}
+  /* Index Contact Sheet — 모든 포스터 2:3 비율 완전 동일 고정 */
+  .idx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 8px;width:100%}
+  .idx-cell{min-width:0;overflow:hidden;display:flex;flex-direction:column}
+  .idx-post{width:100%;aspect-ratio:2/3;border-radius:3px;overflow:hidden;background:#222;flex:none}
+  .idx-post img{width:100%;height:100%;object-fit:cover;display:block}
+  .idx-cell b{display:block;font-size:9.5px;line-height:1.3;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .idx-cell span{display:block;font-size:9px;line-height:1.25;opacity:.65}
 
   /* 실제 A5 인쇄 / PDF 출력 전용 스타일 */
   @media print {
@@ -125,6 +127,7 @@
       <div class="cf"><label>매거진 제호 (TITLE)</label><input id="zTitle" value="CAHIERS DE MON ARCHIVE" maxlength="32"></div>
       <div class="cf"><label>발행호 (ISSUE)</label><input id="zIssue" value="NO. 01 — 2026 WINTER" maxlength="28"></div>
       <div class="cf"><label>편집장 (EDITOR)</label><input id="zEditor" value="CINEPHILE" maxlength="24"></div>
+      <div class="cf"><label>편집 노트 (직접 입력)</label><input id="zNote" value="개인 관람 기록과 별점을 정리한 A5 아카이브 에디션." maxlength="120"></div>
       <div class="cf"><label>지류 · 디자인 테마</label>
         <select id="zTheme">
           <option value="warm">웜 페이퍼 독립서점 진</option>
@@ -146,18 +149,18 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
 
   var SAMPLE_FILMS = [
-    { tmdbId: 843,    ko: "화양연화", year: 2000, score: 5.0, comment: "스쳐 지나가는 좁은 복도와 붉은 커튼 사이로 흘러내리는, 끝내 말하지 못한 사랑의 온도." },
-    { tmdbId: 705996, ko: "헤어질 결심", year: 2022, score: 5.0, comment: "마침내 안개가 걷히고 파도가 밀려올 때 비로소 완성되는 가장 정교한 미결의 멜로." },
-    { tmdbId: 496243, ko: "기생충", year: 2019, score: 5.0, comment: "계단을 오르내리는 수직의 미장센만으로 한 시대의 계급 구조를 해부한 완벽한 설계도." },
-    { tmdbId: 11104,  ko: "중경삼림", year: 1994, score: 4.5, comment: "유통기한이 지나지 않는 감정이 있다면, 아마 5월 1일의 파인애플 통조림 같은 이 영화일 것이다." },
-    { tmdbId: 76,     ko: "비포 선라이즈", year: 1995, score: 4.5, comment: "비엔나의 밤을 걸으며 나눈 대화만으로 평생의 기억을 지어 올리는 청춘의 마법." },
-    { tmdbId: 976893, ko: "퍼펙트 데이즈", year: 2023, score: 4.5, comment: "매일 아침 햇살에 흔들리는 나뭇잎 그림자를 올려다보는 것만으로도 충분한 하루의 시학." },
-    { tmdbId: 78,     ko: "블레이드 러너", year: 1982, score: 4.5, comment: "빗속의 눈물처럼 사라질 기억들을 붙잡으려는 네온빛 디스토피아의 서사시." },
-    { tmdbId: 120467, ko: "그랜드 부다페스트 호텔", year: 2014, score: 4.5, comment: "파스텔톤 대칭 프레임 속에 조심스럽게 봉인해 둔 사라진 시대의 우아함." },
-    { tmdbId: 539,    ko: "싸이코", year: 1960, score: 4.5, comment: "관객의 시선과 윤리를 단 한 번의 컷으로 전복시키는 서스펜스의 교과서." },
-    { tmdbId: 25538,  ko: "하나 그리고 둘", year: 2000, score: 5.0, comment: "우리가 볼 수 없는 뒤통수를 찍어 보여주던 소년의 카메라처럼, 영화는 삶의 반쪽을 채운다." },
-    { tmdbId: 129,    ko: "센과 치히로의 행방불명", year: 2001, score: 4.5, comment: "이름을 잊지 않는 한 우리는 언제든 다시 돌아갈 수 있다는 가장 찬란한 동화." },
-    { tmdbId: 153,    ko: "사랑도 통역이 되나요?", year: 2003, score: 4.0, comment: "낯선 도시의 불면 속에서 우연히 맞닿은 두 고독의 조용한 속삭임." },
+    { tmdbId: 843,    ko: "화양연화", year: 2000, score: 5.0, comment: "4K 리마스터링 재관람. 슬로모션과 첼로 선율이 완벽하게 맞물린다." },
+    { tmdbId: 705996, ko: "헤어질 결심", year: 2022, score: 5.0, comment: "대사와 편집 리듬이 볼 때마다 다르게 읽히는 작품." },
+    { tmdbId: 496243, ko: "기생충", year: 2019, score: 5.0, comment: "전반부 코미디에서 후반부 스릴러로 넘어가는 전환이 압도적." },
+    { tmdbId: 11104,  ko: "중경삼림", year: 1994, score: 4.5, comment: "스텝 프린팅 촬영과 90년대 홍콩 거리 공기가 그대로 남아 있다." },
+    { tmdbId: 76,     ko: "비포 선라이즈", year: 1995, score: 4.5, comment: "대화만으로 러닝타임 전체를 끌어가는 구성이 인상적." },
+    { tmdbId: 976893, ko: "퍼펙트 데이즈", year: 2023, score: 4.5, comment: "반복되는 일상을 담담하게 쌓아 올린 후반부 롱테이크가 좋다." },
+    { tmdbId: 78,     ko: "블레이드 러너", year: 1982, score: 4.5, comment: "세트 디자인과 반젤리스 사운드트랙만으로도 다시 보게 된다." },
+    { tmdbId: 120467, ko: "그랜드 부다페스트 호텔", year: 2014, score: 4.5, comment: "시대별로 화면비를 바꾸는 연출과 소품 디테일이 돋보인다." },
+    { tmdbId: 539,    ko: "싸이코", year: 1960, score: 4.5, comment: "중반부 주인공 교체와 현악 스코어의 긴장감이 여전히 유효하다." },
+    { tmdbId: 25538,  ko: "하나 그리고 둘", year: 2000, score: 5.0, comment: "세 세대의 하루를 차분한 고정 숏으로 담아낸 3시간." },
+    { tmdbId: 129,    ko: "센과 치히로의 행방불명", year: 2001, score: 4.5, comment: "기차 장면의 정적과 작화 밀도가 볼 때마다 새롭다." },
+    { tmdbId: 153,    ko: "사랑도 통역이 되나요?", year: 2003, score: 4.0, comment: "도쿄의 밤 풍경과 절제된 엔딩이 여운을 남긴다." },
   ];
 
   var forceSample = false;
@@ -193,6 +196,7 @@
     var title = $("zTitle").value.trim() || "FILM ARCHIVE ZINE";
     var issue = $("zIssue").value.trim() || "NO. 01";
     var editor = $("zEditor").value.trim() || "CINEPHILE";
+    var noteTxt = $("zNote") ? ($("zNote").value.trim() || "개인 관람 기록을 정리한 A5 아카이브 에디션.") : "개인 관람 기록을 정리한 A5 아카이브 에디션.";
     var theme = $("zTheme").value || "warm";
     var sheets = $("zineSheets");
     sheets.setAttribute("data-ztheme", theme);
@@ -214,7 +218,7 @@
         '<p class="cov-sub">편집장 ' + esc(editor) + '의 개인 영화 아카이브 · 엄선 ' + films.length + '편</p>' +
         '<div class="cov-hero">' +
           '<img src="' + pUrl(hero.tmdbId) + '" alt="' + esc(hero.ko) + '">' +
-          '<div class="cov-cap"><b>COVER FEATURE · ' + esc(hero.ko) + ' (' + esc(hero.year) + ')</b><span>★ ' + hero.score.toFixed(1) + ' — ' + esc((hero.comment || "올해의 가장 선명한 잔상").slice(0, 58)) + '</span></div>' +
+          '<div class="cov-cap"><b>COVER · ' + esc(hero.ko) + ' (' + esc(hero.year) + ')</b><span>★ ' + hero.score.toFixed(1) + (hero.comment ? (' — ' + esc(hero.comment.slice(0, 56))) : ' · ARCHIVE SELECTION') + '</span></div>' +
         '</div>' +
         '<div class="p-foot"><span>FILM ARCHIVE PRESS</span><span>PAGE 01</span></div>' +
       '</article>';
@@ -228,7 +232,7 @@
           '<div class="stat-box"><b>★ ' + avg.toFixed(2) + '</b><span>평균 별점</span></div>' +
           '<div class="stat-box"><b>' + fiveCnt + '</b><span>만점 인생작</span></div>' +
         '</div>' +
-        '<p class="ed-note">“극장의 불이 꺼지고 스크린에 첫 빛이 떨어지는 순간부터, 우리는 타인의 시간 속에서 자신의 기억을 발견한다. 이 작은 A5 진(Zine)은 ' + esc(editor) + '이(가) 기록해 온 ' + films.length + '편의 영화와 그 여운을 종이 위에 봉인한 개인 아카이브다.”</p>' +
+        '<p class="ed-note">' + esc(noteTxt) + '</p>' +
         '<div class="toc-list">' +
           '<div class="toc-item"><span>01 · COVER FEATURE — ' + esc(hero.ko) + '</span><b>P.01</b></div>' +
           '<div class="toc-item"><span>02 · EDITORIAL NOTE &amp; ARCHIVE STATS</span><b>P.02</b></div>' +
@@ -248,7 +252,7 @@
             '<div class="feat-body">' +
               '<h3>' + esc(f.ko) + '</h3>' +
               '<div class="feat-meta">' + esc(f.year) + ' · ★ ' + f.score.toFixed(1) + '</div>' +
-              '<p class="feat-quote">“' + esc(f.comment || "오래도록 기억에 남을 한 편의 영화.") + '”</p>' +
+              (f.comment ? '<p class="feat-quote">' + esc(f.comment) + '</p>' : '<p class="feat-quote" style="opacity:.52;font-family:var(--sans);font-size:11.5px">코멘트 미작성 · 기록 탭에서 한줄평을 남기면 이 자리에 인쇄됩니다.</p>') +
             '</div>' +
           '</div>';
         }).join("") +
@@ -262,7 +266,7 @@
         '<div class="idx-grid">' +
           idxFilms.map(function (f) {
             return '<div class="idx-cell">' +
-              '<img src="' + pUrl(f.tmdbId) + '" alt="' + esc(f.ko) + '">' +
+              '<div class="idx-post"><img src="' + pUrl(f.tmdbId) + '" alt="' + esc(f.ko) + '"></div>' +
               '<b>' + esc(f.ko) + '</b><span>★ ' + f.score.toFixed(1) + ' · ' + esc(f.year) + '</span>' +
             '</div>';
           }).join("") +
@@ -273,7 +277,7 @@
     sheets.innerHTML = page1 + page2 + page3 + page4;
   }
 
-  ["zTitle", "zIssue", "zEditor", "zTheme"].forEach(function (id) {
+  ["zTitle", "zIssue", "zEditor", "zNote", "zTheme"].forEach(function (id) {
     $(id).addEventListener("input", renderZine);
     $(id).addEventListener("change", renderZine);
   });

@@ -159,7 +159,7 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
       throw new Error("지원하지 않는 깊이 텐서 형식");
     }
 
-    const smoothed = smoothDepthCanvas(depthCv, 4.2);
+    const smoothed = smoothDepthCanvas(depthCv, 2.2);
     const entry = { canvas: smoothed, w: smoothed.width, h: smoothed.height, mode: "ai", device: _pipeDevice };
     if (_depthCache.size >= 24) {
       const firstKey = _depthCache.keys().next().value;
@@ -228,7 +228,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     uColorMap: { value: colorTex },
     uDepthMap: { value: depthTex },
     uOffset: { value: new THREE.Vector2(0, 0) },
-    uStrength: { value: 0.028 },
+    uStrength: { value: 0.015 },
     uDolly: { value: 0.0 },
     uShowDepth: { value: 0.0 },
     uScale: { value: new THREE.Vector2(1, 1) },
@@ -266,23 +266,30 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
         if (centered.x < 0.0 || centered.x > 1.0 || centered.y < 0.0 || centered.y > 1.0) {
           discard;
         }
-        // 미세 오버스캔(3.5%)으로 가장자리 빈 틈 방지
-        vec2 baseUv = (centered - 0.5) * 0.965 + 0.5;
+        // 미세 오버스캔(4%)으로 가장자리 빈 틈 방지
+        vec2 baseUv = (centered - 0.5) * 0.96 + 0.5;
 
-        // 10단계 반복 시차 보정 (Iterative Parallax Refinement)
-        vec2 uv = baseUv;
-        float d = texture2D(uDepthMap, uv).r;
-        for (int i = 0; i < 8; i++) {
-          float depthFromFocus = d - 0.52;
-          // 패럴랙스 이동 + 달리 줌(깊이별 원근 팽창/수축)
-          vec2 dollyShift = (baseUv - 0.5) * (uDolly * 0.14 * depthFromFocus);
-          vec2 targetUv = baseUv + uOffset * (uStrength * depthFromFocus) + dollyShift;
-          uv = mix(uv, clamp(targetUv, 0.002, 0.998), 0.55);
-          d = texture2D(uDepthMap, uv).r;
+        // 역방향 레이마칭 POM (Foreground-First Occlusion):
+        // 전경(depth=1.0)에서 배경(depth=0.0) 순으로 광선을 추적해 얇은 전경 피사체 주변의 번짐·할로 현상 최소화!
+        vec2 totalShift = uOffset * uStrength + (baseUv - 0.5) * (uDolly * 0.065);
+        vec2 bestUv = baseUv;
+        float bestDepth = 0.0;
+        const int STEPS = 18;
+        for (int i = 0; i <= STEPS; i++) {
+          float layerD = 1.0 - float(i) / float(STEPS);
+          vec2 sampleUv = clamp(baseUv + totalShift * (layerD - 0.50), 0.002, 0.998);
+          float mapD = texture2D(uDepthMap, sampleUv).r;
+          if (mapD >= layerD) {
+            bestUv = sampleUv;
+            bestDepth = mapD;
+            break;
+          }
+          bestUv = sampleUv;
+          bestDepth = mapD;
         }
 
-        vec4 col = texture2D(uColorMap, uv);
-        vec3 dCol = depthPalette(d);
+        vec4 col = texture2D(uColorMap, bestUv);
+        vec3 dCol = depthPalette(bestDepth);
         gl_FragColor = vec4(mix(col.rgb, dCol, uShowDepth), 1.0);
       }
     `,
@@ -358,9 +365,10 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
       tx = Math.sin(sec * 0.72) * 0.62;
       ty = Math.cos(sec * 0.52) * 0.36;
     }
-    curX += (tx - curX) * 0.085;
-    curY += (ty - curY) * 0.085;
+    curX += (tx - curX) * 0.075;
+    curY += (ty - curY) * 0.075;
     uniforms.uOffset.value.set(curX, curY);
+    dom.style.transform = `perspective(1200px) rotateY(${(curX * 2.8).toFixed(2)}deg) rotateX(${(-curY * 2.2).toFixed(2)}deg) scale(1.02)`;
     renderer.render(scene, camera);
   }
   tick();
@@ -368,7 +376,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   return {
     info: depthInfo,
-    setDepthScale(v) { uniforms.uStrength.value = Math.max(0.005, Math.min(0.075, (Number(v) || 0.48) * 0.058)); },
+    setDepthScale(v) { uniforms.uStrength.value = Math.max(0.004, Math.min(0.032, (Number(v) || 0.48) * 0.030)); },
     setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); uniforms.uDolly.value = dollyVal; },
     setShowDepth(on) { uniforms.uShowDepth.value = on ? 1.0 : 0.0; },
     setAutoDrift(on) { autoDrift = !!on; },
