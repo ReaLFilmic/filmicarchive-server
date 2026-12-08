@@ -3533,12 +3533,13 @@ def _prewarm_more_quiz_bg(exclude_set=None, count=3):
 
 
 def _boot_prewarm_quiz():
-    """서버 기동 직후: 기존 DB 문제은행 60편을 RAM에 올리고, 미캐싱 랜덤 24편을 백그라운드로 추가 예열합니다."""
-    time.sleep(14.0)
+    """서버 기동 2.5초 후: 기존 DB 문제은행 120편을 RAM에 즉시 적재해 /api/watch/quiz-ready 를 ~1ms 응답으로 가속."""
+    time.sleep(2.5)
     try:
-        _quiz_db_hydrate_ram_sample(60)
+        _quiz_db_hydrate_ram_sample(120)
     except Exception:
         pass
+    time.sleep(6.0)
     _prewarm_more_quiz_bg(set(), count=24)
 
 
@@ -3575,17 +3576,7 @@ def watch_quiz_ready():
     now = _now()
     rng = secrets.SystemRandom()
 
-    # 1) PostgreSQL 영구 문제은행에서 미플레이 작품 무작위 1편 (수백 편 풀에서 균일 추출, ~25ms)
-    db_any = _quiz_db_get_any_ready(exclude_ids=ex_set)
-    if db_any:
-        with _MEDIA_CACHE_LOCK:
-            _QUIZ_STILLS_CACHE[db_any["tmdb_id"]] = (now, db_any)
-        _prewarm_proxied_urls_bg(db_any.get("stills"))
-        ex_set.add(db_any["tmdb_id"])
-        _prewarm_more_quiz_bg(ex_set, count=3)
-        return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
-
-    # 2) DB 미사용/초기 기동 시 RAM 캐시에서 무작위 1편 (~1ms)
+    # 1) RAM 캐시 최우선 조회 (~1ms 즉시 반환, DB 왕복 및 ORDER BY random() 풀스캔 0회!)
     with _MEDIA_CACHE_LOCK:
         ram_cands = [
             v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
@@ -3593,9 +3584,21 @@ def watch_quiz_ready():
         ]
     if ram_cands:
         picked = rng.choice(ram_cands)
+        _prewarm_proxied_urls_bg(picked.get("stills"))
         ex_set.add(picked["tmdb_id"])
-        _prewarm_more_quiz_bg(ex_set, count=3)
+        if len(ram_cands) < 12:
+            _prewarm_more_quiz_bg(ex_set, count=3)
         return jsonify({"ok": True, "bankSize": bank_size, "picked": picked})
+
+    # 2) RAM 미적재 시 PostgreSQL 영구 문제은행에서 1편 즉시 추출 + 백그라운드 RAM 보충
+    db_any = _quiz_db_get_any_ready(exclude_ids=ex_set)
+    if db_any:
+        with _MEDIA_CACHE_LOCK:
+            _QUIZ_STILLS_CACHE[db_any["tmdb_id"]] = (now, db_any)
+        _prewarm_proxied_urls_bg(db_any.get("stills"))
+        ex_set.add(db_any["tmdb_id"])
+        threading.Thread(target=_quiz_db_hydrate_ram_sample, args=(120,), daemon=True).start()
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
 
     # 3) 첫 기동 등 미캐시 상태일 때 641편 카탈로그에서 무작위 3편 병렬 First-Win 즉시 조회 (~1.5초)
     unplayed = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]

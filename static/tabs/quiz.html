@@ -897,10 +897,28 @@ window.addEventListener("message", function (e) {
     };
   }
 
+  var QUIZ_SS_KEY = "fa_quiz_next_v1";
+  function takeCachedNextQuiz() {
+    try {
+      var raw = sessionStorage.getItem(QUIZ_SS_KEY);
+      if (!raw) return null;
+      sessionStorage.removeItem(QUIZ_SS_KEY);
+      var obj = JSON.parse(raw);
+      if (obj && obj.film && obj.film.tmdbId && Array.isArray(obj.stills) && obj.stills.length >= MAX) {
+        return obj;
+      }
+    } catch (e) {}
+    return null;
+  }
   function warmNextRandomQuiz() {
     if (nextQuizPrefetch || (typeof APP.fetchQuizReady !== "function" && typeof APP.pickQuizStills !== "function")) return;
     var nextSeed = Math.floor(Math.random() * 1e7) + (quizRound + 1) * 193;
-    nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0, film && film.tmdbId).catch(function () {
+    nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0, film && film.tmdbId).then(function (r) {
+      if (r && r.film && r.film.tmdbId) {
+        try { sessionStorage.setItem(QUIZ_SS_KEY, JSON.stringify(r)); } catch (e) {}
+      }
+      return r;
+    }).catch(function () {
       nextQuizPrefetch = null;
       return null;
     });
@@ -911,6 +929,10 @@ window.addEventListener("message", function (e) {
     step = 0; viewIdx = 0; tries = []; over = false;
     var pre = nextQuizPrefetch;
     nextQuizPrefetch = null;
+    if (!pre && quizRound === 1) {
+      var ssHit = takeCachedNextQuiz();
+      if (ssHit) pre = Promise.resolve(ssHit);
+    }
     if (!pre) {
       $("stage").innerHTML = '<p class="load">랜덤 영화 스틸컷을 준비하는 중…</p>';
     }
@@ -922,7 +944,10 @@ window.addEventListener("message", function (e) {
       film = res.film;
       stills = res.stills;
       backupStills = (res.backups || []).slice();
-      stills.forEach(function (u) { var im = new Image(); im.src = u; });
+      if (stills[0]) { var im0 = new Image(); im0.src = stills[0]; }
+      setTimeout(function () {
+        stills.slice(1).forEach(function (u) { var im = new Image(); im.src = u; });
+      }, 180);
       if (film && film.tmdbId) rememberPlayed(film.tmdbId);
       render();
       if (res.needHydrate) hydrateFilmPreviewBg(film);
