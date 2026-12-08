@@ -14,11 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=320">
-<link rel="stylesheet" href="/watchroom/room.css?v=320">
+<link rel="preload" as="style" href="/watchroom/room.css?v=321">
+<link rel="stylesheet" href="/watchroom/room.css?v=321">
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=320">
-<link rel="modulepreload" href="/watchroom/room.js?v=320">
+<link rel="modulepreload" href="/watchroom/theater.js?v=321">
+<link rel="modulepreload" href="/watchroom/room.js?v=321">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
@@ -880,7 +880,37 @@
   </div>
 </dialog>
 
-<script type="module" src="/watchroom/room.js?v=320"></script>
-<script>(function(){setTimeout(function(){var en=document.getElementById("entry");if(en&&en.classList.contains("is-loading")&&!window.__ready){en.classList.remove("is-loading");var t=document.getElementById("entryTitle"),e=document.getElementById("entryErr");if(t)t.textContent="상영관 연결이 지연되고 있습니다";if(e)e.innerHTML="네트워크 또는 캐시 충돌로 초기화가 멈췄습니다. <a href=\"javascript:location.reload()\" style=\"color:#38bdf8;text-decoration:underline\">새로고침</a>해 주세요.";}},10000);})();</script>
+<script>(function(){
+  window.__bootStage = "모듈 로딩 중";
+  window.__bootErr = "";
+  function showBootFail(title, detail){
+    var en=document.getElementById("entry"); if(en) en.classList.remove("is-loading");
+    var t=document.getElementById("entryTitle"), e=document.getElementById("entryErr");
+    if(t) t.textContent = title;
+    if(e) e.innerHTML = detail + ' <a href="javascript:location.reload()" style="color:#38bdf8;text-decoration:underline">새로고침</a>';
+  }
+  window.__showBootFail = showBootFail;
+  window.addEventListener("error", function(ev){
+    if(!window.__ready){
+      window.__bootErr = (ev && ev.message) || "스크립트 오류";
+      showBootFail("상영관 초기화 오류", "[" + window.__bootStage + "] " + window.__bootErr);
+    }
+  });
+  window.addEventListener("unhandledrejection", function(ev){
+    if(!window.__ready){
+      var r = ev && ev.reason;
+      window.__bootErr = (r && r.message) || String(r || "비동기 오류");
+      showBootFail("상영관 초기화 오류", "[" + window.__bootStage + "] " + window.__bootErr);
+    }
+  });
+  setTimeout(function(){
+    var en=document.getElementById("entry");
+    if(en && en.classList.contains("is-loading") && !window.__ready){
+      var extra = window.__bootErr ? (" (" + window.__bootErr + ")") : (" (단계: " + window.__bootStage + ")");
+      showBootFail("상영관 연결이 지연되고 있습니다", "초기화가 완료되지 않았습니다" + extra + ".");
+    }
+  }, 14000);
+})();</script>
+<script type="module" src="/watchroom/room.js?v=321" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
 </body>
 </html>

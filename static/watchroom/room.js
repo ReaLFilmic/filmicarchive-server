@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=320";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=321";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=320";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=321";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=320";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=321";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=320";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=321";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3887,11 +3887,13 @@ function paintSwatches() {
 }
 
 async function boot() {
+  try {
+  window.__bootStage = "1/3 방 정보 조회 중";
   paintSwatches();
   let info = null;
   const fetchRoomInfo = async () => {
     const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tmr = ac ? setTimeout(() => ac.abort(), 8000) : 0;
+    const tmr = ac ? setTimeout(() => ac.abort(), 4500) : 0;
     try {
       const r = await fetch(`/api/watch/${code}`, { signal: ac ? ac.signal : undefined, cache: "no-store" });
       const j = await r.json().catch(() => ({}));
@@ -3928,6 +3930,7 @@ async function boot() {
   const initPreset = (savedGfx && savedGfx.preset && GFX_PRESETS[savedGfx.preset])
     ? savedGfx.preset
     : ((qSaved && GFX_PRESETS[qSaved]) ? qSaved : (isMobRoom ? "low" : "high"));
+  window.__bootStage = "2/3 3D 상영관 엔진 초기화 중";
   try {
     theater = new Theater({
       canvas: $("gl"), cssHost: $("css3d"), screenEl, theme: info.theme, joystick: $("joy"),
@@ -3975,7 +3978,14 @@ async function boot() {
   $("nameIn").focus();
   $("nameIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("enterBtn").click(); });
   $("enterBtn").onclick = enter;
+  window.__bootStage = "3/3 준비 완료";
   window.__ready = true;
+  } catch (fatalErr) {
+    console.error("Boot fatal error:", fatalErr);
+    $("entry").classList.remove("is-loading");
+    $("entryTitle").textContent = "상영관 초기화 중 오류가 발생했습니다";
+    $("entryErr").textContent = "[" + (window.__bootStage || "boot") + "] " + ((fatalErr && fatalErr.message) || String(fatalErr));
+  }
 }
 
 let entering = false;
