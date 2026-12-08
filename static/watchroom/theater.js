@@ -5,8 +5,8 @@
 //   · 상영관 뒤쪽 출입문(x = ±8.5, z = 28.8)으로 걸어 나가거나 상단 '☕ 라운지' 버튼을 누르면
 //     카페 라운지로 이동해 보이스(이어폰·마이크)로 대화할 수 있습니다.
 
-import * as THREE from "three";
-import { CSS3DRenderer, CSS3DObject } from "three/addons/renderers/CSS3DRenderer.js";
+import * as THREE from "/watchroom/vendor/three/build/three.module.js";
+import { CSS3DRenderer, CSS3DObject } from "/watchroom/vendor/three/examples/jsm/renderers/CSS3DRenderer.js";
 
 export const SEAT_ROWS = 16;
 export const SEAT_COLS = 18;
@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=321";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=323";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
