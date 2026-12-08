@@ -116,8 +116,21 @@ function buildHeuristicDepth(img) {
   return smoothDepthCanvas(cv, 6.0);
 }
 
+function isMobileDevice() {
+  const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+  return /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || (typeof window !== "undefined" && window.innerWidth <= 760);
+}
+
 async function estimateDepthCanvas(proxyUrl, img, onStatus) {
   if (_depthCache.has(proxyUrl)) return _depthCache.get(proxyUrl);
+  // 모바일 기기에서는 대용량 ONNX WASM 메인 스레드 프리징 방지를 위해 즉시 경량 깊이 엔진 사용
+  if (isMobileDevice()) {
+    if (onStatus) onStatus("모바일 고속 깊이 맵 생성 중…");
+    const fb = buildHeuristicDepth(img);
+    const entry = { canvas: fb, w: fb.width, h: fb.height, mode: "mobile_fast", device: "gpu" };
+    _depthCache.set(proxyUrl, entry);
+    return entry;
+  }
   try {
     if (onStatus) onStatus("AI 깊이 모델 준비 중… (최초 1회 브라우저 캐시)");
     const pipe = await getDepthPipeline((p) => {
@@ -228,7 +241,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     uColorMap: { value: colorTex },
     uDepthMap: { value: depthTex },
     uOffset: { value: new THREE.Vector2(0, 0) },
-    uStrength: { value: 0.0035 },
+    uStrength: { value: 0.018 },
     uDolly: { value: 0.0 },
     uShowDepth: { value: 0.0 },
     uScale: { value: new THREE.Vector2(1, 1) },
@@ -284,8 +297,13 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
         float d = mix(dC, dAvg, 0.72);
         float rel = (d - 0.50);
 
-        vec2 shift = uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.022 * rel);
-        vec2 uv = clamp(baseUv + shift, 0.003, 0.997);
+        // 전경과 배경이 실제로 어긋나며 분리되는 2단계 보정 시차 (깊이 슬라이더 체감 강화 + 과도한 늘어남 방지)
+        vec2 shift1 = uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.055 * rel);
+        vec2 uv1 = clamp(baseUv + shift1 * 0.55, 0.003, 0.997);
+        float d2 = mix(d, texture2D(uDepthMap, uv1).r, 0.5);
+        float rel2 = (d2 - 0.50);
+        vec2 shift2 = uOffset * (uStrength * rel2) + (baseUv - 0.5) * (uDolly * 0.055 * rel2);
+        vec2 uv = clamp(baseUv + shift2, 0.003, 0.997);
 
         vec4 col = texture2D(uColorMap, uv);
         // 전경 미세 광택 하이라이트 (시점 각도에 따라 은은하게 반응)
@@ -371,9 +389,9 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     curX += (tx - curX) * 0.075;
     curY += (ty - curY) * 0.075;
     uniforms.uOffset.value.set(curX, curY);
-    const tiltMul = 2.4 + depthSlider * 6.2;
+    const tiltMul = 1.8 + depthSlider * 2.4;
     const zScale = (1.03 + dollyVal * 0.05).toFixed(3);
-    dom.style.transform = `perspective(1050px) rotateY(${(curX * tiltMul).toFixed(2)}deg) rotateX(${(-curY * tiltMul * 0.76).toFixed(2)}deg) scale(${zScale})`;
+    dom.style.transform = `perspective(1200px) rotateY(${(curX * tiltMul).toFixed(2)}deg) rotateX(${(-curY * tiltMul * 0.75).toFixed(2)}deg) scale(${zScale})`;
     renderer.render(scene, camera);
   }
   tick();
@@ -381,7 +399,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   return {
     info: depthInfo,
-    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.001, Math.min(0.0055, depthSlider * 0.0048)); },
+    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.004, Math.min(0.036, depthSlider * 0.032)); },
     setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); uniforms.uDolly.value = dollyVal; },
     setShowDepth(on) { uniforms.uShowDepth.value = on ? 1.0 : 0.0; },
     setAutoDrift(on) { autoDrift = !!on; },
