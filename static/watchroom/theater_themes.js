@@ -227,7 +227,7 @@ export const THEMES = {
 };
 
 /* ── 8개 상영관별 시그니처 좌석 재질 프로파일 (벨벳 · 마틀라쎄 퀄팅 가죽 · 퍼포레이티드 나파 · 풀그레인 · 헤링본 울) ── */
-const SEAT_MATERIAL_PROFILES = {
+export const SEAT_MATERIAL_PROFILES = {
   classic:  { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.90, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.40, sheen: 0.48, sheenRoughness: 0.68, sheenColor: 0x8f1c2e, normalScale: 1.35, aoIntensity: 0.72, envMapIntensity: 0.36 },
   hk94:       { base: "/watchroom/textures/cinema/", prefix: "velvet_seat",     repeat: [1.0, 1.0], roughness: 0.88, metalness: 0.01, clearcoat: 0.00, clearcoatRoughness: 0.45, sheen: 0.44, sheenRoughness: 0.70, sheenColor: 0x82242c, normalScale: 1.18, aoIntensity: 0.74, envMapIntensity: 0.46 },
   y2k_future: { base: "/watchroom/textures/cinema/", prefix: "seat_nappa_perf", repeat: [1.2, 1.2], roughness: 0.36, metalness: 0.12, clearcoat: 0.44, clearcoatRoughness: 0.24, sheen: 0.12, sheenRoughness: 0.42, sheenColor: 0xbce0ff, normalScale: 0.92, aoIntensity: 0.56, envMapIntensity: 1.24 },

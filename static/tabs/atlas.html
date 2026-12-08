@@ -596,7 +596,7 @@ function renderDetail() {
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lon}`;
   const svUrl  = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}`;
   const geUrl  = `https://earth.google.com/web/@${sp.lat},${sp.lon},400a,1200d,35y,0h,45t,0r`;
-  const postUrl = `/api/watch/poster/${sp.tmdb}?lang=ko&sz=w342`;
+  const postUrl = `/api/atlas/poster?q=${encodeURIComponent(sp.film)}&y=${sp.year}&sz=w342`;
   $("spotDetail").innerHTML =
     `<img class="spot-post" src="${esc(postUrl)}" alt="${esc(sp.film)}" loading="lazy">` +
     `<div class="spot-info">` +

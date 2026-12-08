@@ -4,23 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>시네마 DNA 연금술사 · 크로스오버 시나리오 스튜디오</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --panel:#14151a; --panel2:#1c1e26; --edge:rgba(255,255,255,.10); --edge-hi:rgba(255,255,255,.24);
-    --paper:#f4f4f7; --sub:#cfd2de; --mut:#8c90a0; --accent:#38bdf8;
+    --panel:#141417; --panel2:#1b1b20; --edge:rgba(255,255,255,.09); --edge-hi:rgba(255,255,255,.22);
+    --paper:#f4f4f7; --sub:#c8cad4; --mut:#8a8d9b; --accent:#f4f4f7;
     --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
+    --serif:"Noto Serif KR",Georgia,serif;
   }
   html[data-mode="light"]{
-    --panel:#ffffff; --panel2:#f4f5f9; --edge:rgba(0,0,0,.09); --edge-hi:rgba(0,0,0,.22);
-    --paper:#141518; --sub:#424652; --mut:#6d7280; --accent:#0284c7;
+    --panel:#ffffff; --panel2:#f4f5f8; --edge:rgba(0,0,0,.09); --edge-hi:rgba(0,0,0,.22);
+    --paper:#141518; --sub:#424652; --mut:#6d7280; --accent:#141518;
   }
   *{box-sizing:border-box}
   body{margin:0;color:var(--paper);font-family:var(--sans);background:transparent}
-  .wrap{max-width:1200px;margin:0 auto;padding:12px 6px 40px;display:flex;flex-direction:column;gap:16px}
+  .wrap{max-width:1200px;margin:0 auto;padding:12px 6px 40px;display:flex;flex-direction:column;gap:15px}
   .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .hd h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em}
-  .hd p{margin:4px 0 0;font-size:13px;color:var(--mut)}
+  .hd h1{margin:0;font-size:23px;font-weight:800;letter-spacing:-.03em}
+  .hd p{margin:4px 0 0;font-size:12.5px;color:var(--mut)}
 
   .lab-slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media (max-width:760px){ .lab-slots{grid-template-columns:1fr} }
@@ -28,7 +29,7 @@
     border-radius:16px;border:1px solid var(--edge);background:var(--panel);padding:14px;
     display:flex;flex-direction:column;gap:9px;
   }
-  .slot-lbl{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--accent)}
+  .slot-lbl{font-family:Archivo,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:.10em;color:var(--mut)}
   .slot-card input{
     width:100%;height:36px;padding:0 11px;border-radius:9px;border:1px solid var(--edge);
     background:var(--panel2);color:var(--paper);font-family:var(--sans);font-size:13px;
@@ -41,14 +42,14 @@
   .hit-btn img{width:28px;height:42px;border-radius:4px;object-fit:cover;flex:none}
   .picked-box{
     display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;
-    background:var(--panel2);border:1px solid var(--edge);min-height:108px;
+    background:var(--panel2);border:1px solid var(--edge);min-height:104px;
   }
-  .picked-box img{width:62px;height:93px;border-radius:7px;object-fit:cover;flex:none;background:#1e2028}
+  .picked-box img{width:60px;height:90px;border-radius:6px;object-fit:cover;flex:none;background:#1e2028}
   .picked-meta b{font-size:15px;display:block;margin-bottom:3px}
-  .picked-meta span{font-size:12px;color:var(--mut);display:block;line-height:1.4}
+  .picked-meta span{font-size:12px;color:var(--mut);display:block;line-height:1.42}
 
   .ctrl-strip{
-    border-radius:16px;border:1px solid var(--edge);background:var(--panel);padding:13px 15px;
+    border-radius:16px;border:1px solid var(--edge);background:var(--panel);padding:12px 14px;
     display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;
   }
   .tone-pills{display:flex;gap:6px;flex-wrap:wrap}
@@ -62,34 +63,42 @@
     background:var(--panel2);color:var(--paper);font-family:var(--sans);font-size:12.5px;
   }
   .fuse-btn{
-    height:38px;padding:0 20px;border-radius:10px;border:0;cursor:pointer;font-family:var(--sans);
-    font-size:13px;font-weight:800;color:#061018;background:var(--accent);
+    height:36px;padding:0 18px;border-radius:10px;border:1px solid var(--paper);cursor:pointer;font-family:var(--sans);
+    font-size:12.5px;font-weight:800;color:var(--panel);background:var(--paper);
   }
-  .fuse-btn:disabled{opacity:.55;cursor:wait}
+  .fuse-btn:disabled{opacity:.5;cursor:wait}
   .rnd-btn{
     height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--edge);
     background:var(--panel2);color:var(--sub);font-size:12px;font-weight:700;cursor:pointer;
   }
 
   .result-grid{
-    display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;align-items:start;
-    border-radius:20px;border:1px solid var(--edge);background:var(--panel);padding:18px;
+    display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start;
+    border-radius:18px;border:1px solid var(--edge);background:var(--panel);padding:20px;
   }
-  @media (max-width:860px){ .result-grid{grid-template-columns:1fr} }
+  @media (max-width:880px){ .result-grid{grid-template-columns:1fr} }
   .poster-wrap{display:flex;flex-direction:column;gap:10px;align-items:center}
-  #posterCanvas{width:100%;max-width:330px;aspect-ratio:2/3;border-radius:10px;box-shadow:0 20px 48px rgba(0,0,0,.45);display:block}
-  .dna-bar{display:flex;height:14px;width:100%;border-radius:999px;overflow:hidden;border:1px solid var(--edge)}
+  #posterCanvas{
+    width:100%;max-width:360px;aspect-ratio:2/3;border-radius:4px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);display:block;border:1px solid var(--edge);
+  }
+  .poster-opts{display:flex;gap:6px;width:100%}
+  .poster-opts select{
+    flex:1;height:32px;padding:0 9px;border-radius:8px;border:1px solid var(--edge);
+    background:var(--panel2);color:var(--paper);font-size:11.5px;font-weight:600;
+  }
+  .dna-bar{display:flex;height:10px;width:100%;border-radius:999px;overflow:hidden;border:1px solid var(--edge)}
   .dna-bar span{flex:1}
 
-  .pitch{display:flex;flex-direction:column;gap:12px}
+  .pitch{display:flex;flex-direction:column;gap:13px}
   .pitch-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .pitch-badge{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--accent)}
+  .pitch-badge{font-family:Archivo,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:.10em;color:var(--mut)}
   .edit-tip{font-size:11px;color:var(--mut)}
-  .pitch-title{margin:0;font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.2;outline:none}
-  .pitch-sub{font-size:12.5px;color:var(--mut);font-weight:700;outline:none}
+  .pitch-title{margin:0;font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.2;outline:none}
+  .pitch-sub{font-family:Archivo,sans-serif;font-size:12px;letter-spacing:.12em;color:var(--mut);font-weight:700;outline:none}
   .logline{
-    padding:12px 14px;border-radius:12px;background:var(--panel2);border-left:3px solid var(--accent);
-    font-size:14px;font-weight:700;line-height:1.55;outline:none;
+    padding:12px 14px;border-radius:10px;background:var(--panel2);border-left:2.5px solid var(--paper);
+    font-size:13.8px;font-weight:600;line-height:1.58;outline:none;
   }
   .acts-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   @media (max-width:760px){ .acts-grid{grid-template-columns:1fr} }
@@ -97,46 +106,46 @@
     padding:12px 13px;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);
     display:flex;flex-direction:column;gap:5px;
   }
-  .act-box span{font-size:10.5px;font-weight:800;color:var(--accent);letter-spacing:.05em}
-  .act-box p{margin:0;font-size:12.8px;line-height:1.62;color:var(--paper);outline:none}
+  .act-box span{font-family:Archivo,sans-serif;font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.08em}
+  .act-box p{margin:0;font-size:12.8px;line-height:1.65;color:var(--paper);outline:none}
   .scene-box{
-    padding:13px 15px;border-radius:12px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.22);
-    font-size:12.8px;line-height:1.65;outline:none;
+    padding:13px 15px;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);
+    font-family:var(--serif);font-size:13px;line-height:1.7;outline:none;
   }
-  .scene-box b{display:block;font-size:11px;letter-spacing:.06em;color:var(--accent);margin-bottom:5px}
+  .scene-box b{display:block;font-family:Archivo,sans-serif;font-size:10px;letter-spacing:.10em;color:var(--mut);margin-bottom:5px}
   .tech-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   @media (max-width:640px){ .tech-grid{grid-template-columns:1fr} }
   .tech-card{padding:11px 13px;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);font-size:12.5px;line-height:1.55}
   .tech-card span{display:block;font-size:10.5px;font-weight:800;color:var(--mut);margin-bottom:4px}
-  .res-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .res-acts{display:flex;gap:8px;flex-wrap:wrap;width:100%}
   .abtn{
-    height:36px;padding:0 15px;border-radius:10px;border:1px solid var(--edge);
-    background:var(--panel2);color:var(--paper);font-size:12.5px;font-weight:700;cursor:pointer;
+    height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--edge);
+    background:var(--panel2);color:var(--paper);font-size:12px;font-weight:700;cursor:pointer;
   }
   .abtn.pri{background:var(--paper);border-color:var(--paper);color:var(--panel)}
-  [contenteditable="true"]:focus{box-shadow:0 0 0 2px rgba(56,189,248,.45);border-radius:6px}
+  [contenteditable="true"]:focus{box-shadow:0 0 0 2px var(--edge-hi);border-radius:5px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hd">
     <div>
-      <h1>시네마 DNA 연금술사 · 크로스오버 시나리오 스튜디오</h1>
-      <p>두 영화의 실제 줄거리·감독·출연진·색채를 교차해 3막 트리트먼트, 오프닝 씬, 좌우 분할 포스터를 생성하고 직접 수정할 수 있습니다.</p>
+      <h1>시네마 DNA 연금술사 · 크로스오버 스튜디오</h1>
+      <p>텍스트 없는 실제 영화 스틸컷 2장으로 극장판 실사 포스터와 3막 크로스오버 트리트먼트를 완성합니다.</p>
     </div>
-    <button type="button" class="rnd-btn" id="btnRandomPair">명작 랜덤 조합 🎲</button>
+    <button type="button" class="rnd-btn" id="btnRandomPair">명작 랜덤 조합</button>
   </div>
 
   <div class="lab-slots">
     <div class="slot-card">
-      <span class="slot-lbl">FILM A (서사 · 구조 축)</span>
-      <input id="qA" placeholder="영화 검색 (예: 싸이코, 기생충, 올드보이…)" autocomplete="off">
+      <span class="slot-lbl">FILM A · NARRATIVE AXIS</span>
+      <input id="qA" placeholder="영화 검색 (예: 싸이코, 기생충, 헤어질 결심…)" autocomplete="off">
       <div class="slot-hits" id="hitsA"></div>
       <div class="picked-box" id="pickA"></div>
     </div>
     <div class="slot-card">
-      <span class="slot-lbl">FILM B (정서 · 비주얼 축)</span>
-      <input id="qB" placeholder="두 번째 영화 검색 (예: 화양연화, 블레이드 러너, 중경삼림…)" autocomplete="off">
+      <span class="slot-lbl">FILM B · VISUAL AXIS</span>
+      <input id="qB" placeholder="두 번째 영화 검색 (예: 화양연화, 중경삼림, 블레이드 러너…)" autocomplete="off">
       <div class="slot-hits" id="hitsB"></div>
       <div class="picked-box" id="pickB"></div>
     </div>
@@ -149,16 +158,23 @@
       <button type="button" class="tpill" data-tone="sf" aria-pressed="false">SF · 초현실</button>
       <button type="button" class="tpill" data-tone="comedy" aria-pressed="false">블랙코미디</button>
     </div>
-    <input id="twistIn" class="twist-in" maxlength="100" placeholder="추가 설정/반전 입력 (선택: 예 - 배경을 1970년대 부산 영도로)">
-    <button type="button" class="fuse-btn" id="btnFuse">3막 스토리 합성하기</button>
+    <input id="twistIn" class="twist-in" maxlength="100" placeholder="추가 설정/반전 입력 (선택: 예 - 1970년대 부산 영도 배경)">
+    <button type="button" class="fuse-btn" id="btnFuse">스토리 · 포스터 생성</button>
   </div>
 
   <section class="result-grid" id="resultSec">
     <div class="poster-wrap">
-      <canvas id="posterCanvas" width="660" height="990"></canvas>
+      <canvas id="posterCanvas" width="720" height="1080"></canvas>
+      <div class="poster-opts">
+        <select id="posterStyle" aria-label="포스터 필름 스타일">
+          <option value="cinema">35mm 시네마틱 컬러</option>
+          <option value="noir">4K 흑백 필름 누아르</option>
+          <option value="criterion">크라이테리온 화이트 프레임</option>
+        </select>
+      </div>
       <div class="dna-bar" id="dnaBar"></div>
-      <div class="res-acts" style="width:100%">
-        <button type="button" class="abtn pri" id="btnDlPoster" style="flex:1">포스터 PNG 저장</button>
+      <div class="res-acts">
+        <button type="button" class="abtn pri" id="btnDlPoster" style="flex:1">극장판 포스터 PNG 저장</button>
         <button type="button" class="abtn" id="btnCopyPitch" style="flex:1">트리트먼트 복사</button>
       </div>
     </div>
@@ -174,13 +190,13 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
 
   var PRESET_FILMS = [
+    { tmdbId: 705996, ko: "헤어질 결심", en: "Decision to Leave", year: 2022, director: "박찬욱", genres: ["미스터리", "멜로"], runtime: 138, cast: ["탕웨이", "박해일"] },
+    { tmdbId: 11104,  ko: "중경삼림", en: "Chungking Express", year: 1994, director: "왕가위", genres: ["로맨스", "드라마"], runtime: 102, cast: ["금성무", "왕페이"] },
     { tmdbId: 539,    ko: "싸이코", en: "Psycho", year: 1960, director: "알프레드 히치콕", genres: ["스릴러", "미스터리"], runtime: 109, cast: ["앤서니 퍼킨스", "재닛 리"] },
     { tmdbId: 843,    ko: "화양연화", en: "In the Mood for Love", year: 2000, director: "왕가위", genres: ["로맨스", "드라마"], runtime: 98, cast: ["양조위", "장만옥"] },
     { tmdbId: 496243, ko: "기생충", en: "Parasite", year: 2019, director: "봉준호", genres: ["블랙코미디", "스릴러"], runtime: 132, cast: ["송강호", "조여정"] },
     { tmdbId: 78,     ko: "블레이드 러너", en: "Blade Runner", year: 1982, director: "리들리 스콧", genres: ["SF", "누아르"], runtime: 117, cast: ["해리슨 포드", "숀 영"] },
-    { tmdbId: 705996, ko: "헤어질 결심", en: "Decision to Leave", year: 2022, director: "박찬욱", genres: ["미스터리", "멜로"], runtime: 138, cast: ["탕웨이", "박해일"] },
     { tmdbId: 120467, ko: "그랜드 부다페스트 호텔", en: "The Grand Budapest Hotel", year: 2014, director: "웨스 앤더슨", genres: ["코미디", "어드벤처"], runtime: 100, cast: ["랄프 파인즈", "토니 레볼로리"] },
-    { tmdbId: 11104,  ko: "중경삼림", en: "Chungking Express", year: 1994, director: "왕가위", genres: ["로맨스", "드라마"], runtime: 102, cast: ["금성무", "왕페이"] },
     { tmdbId: 694,    ko: "샤이닝", en: "The Shining", year: 1980, director: "스탠리 큐브릭", genres: ["공포", "스릴러"], runtime: 146, cast: ["잭 니콜슨", "셸리 듀발"] },
     { tmdbId: 157336, ko: "인터스텔라", en: "Interstellar", year: 2014, director: "크리스토퍼 놀란", genres: ["SF", "드라마"], runtime: 169, cast: ["매튜 맥커너히", "앤 해서웨이"] },
     { tmdbId: 670,    ko: "올드보이", en: "Oldboy", year: 2003, director: "박찬욱", genres: ["스릴러", "미스터리"], runtime: 120, cast: ["최민식", "유지태"] },
@@ -192,6 +208,11 @@
   var currentStory = null;
 
   function posterUrl(f) { return "/api/watch/poster/" + f.tmdbId + "?lang=ko&sz=w342"; }
+  function cleanStillUrl(f) {
+    var bp = (f && f.stills && f.stills[0]) || (f && f.backdrop_path) || "";
+    if (bp && bp.charAt(0) === "/") return "/api/watch/tmdb-img/w1280" + bp;
+    return posterUrl(f);
+  }
 
   function renderSlot(slot, f) {
     var box = $(slot === "A" ? "pickA" : "pickB");
@@ -253,21 +274,18 @@
   }
 
   function samplePalette(img) {
-    if (!img || !img.naturalWidth) return ["#1e293b", "#38bdf8", "#94a3b8"];
+    if (!img || !img.naturalWidth) return ["#181a20", "#3b4252", "#8892a4"];
     try {
       var c = document.createElement("canvas");
-      c.width = 24; c.height = 36;
+      c.width = 24; c.height = 16;
       var x = c.getContext("2d");
-      x.drawImage(img, 0, 0, 24, 36);
-      var d = x.getImageData(0, 0, 24, 36).data;
-      var pts = [[6, 9], [18, 18], [12, 28]];
-      return pts.map(function (p) {
+      x.drawImage(img, 0, 0, 24, 16);
+      var d = x.getImageData(0, 0, 24, 16).data;
+      return [[4, 5], [12, 8], [20, 12]].map(function (p) {
         var idx = (p[1] * 24 + p[0]) * 4;
         return "rgb(" + d[idx] + "," + d[idx + 1] + "," + d[idx + 2] + ")";
       });
-    } catch (e) {
-      return ["#1e293b", "#38bdf8", "#94a3b8"];
-    }
+    } catch (e) { return ["#181a20", "#3b4252", "#8892a4"]; }
   }
 
   function drawCoverCrop(ctx, img, dx, dy, dw, dh) {
@@ -275,59 +293,124 @@
     var ir = img.naturalWidth / img.naturalHeight, dr = dw / dh;
     var sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
     if (ir > dr) { sw = img.naturalHeight * dr; sx = (img.naturalWidth - sw) / 2; }
-    else { sh = img.naturalWidth / dr; sy = (img.naturalHeight - sh) * 0.25; }
+    else { sh = img.naturalWidth / dr; sy = (img.naturalHeight - sh) * 0.35; }
     ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+
+  function addFilmGrain(ctx, W, H, amount) {
+    var gCv = document.createElement("canvas");
+    gCv.width = 180; gCv.height = 270;
+    var gx = gCv.getContext("2d");
+    var id = gx.createImageData(180, 270);
+    for (var i = 0; i < id.data.length; i += 4) {
+      var v = (Math.random() * 255) | 0;
+      id.data[i] = v; id.data[i + 1] = v; id.data[i + 2] = v; id.data[i + 3] = amount;
+    }
+    gx.putImageData(id, 0, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = "overlay";
+    ctx.drawImage(gCv, 0, 0, W, H);
+    ctx.restore();
   }
 
   function drawPoster(fa, fb, st) {
     var cv = $("posterCanvas"), ctx = cv.getContext("2d");
     var W = cv.width, H = cv.height;
-    ctx.fillStyle = "#0d0e12";
+    var style = ($("posterStyle") && $("posterStyle").value) || "cinema";
+    var isCrit = (style === "criterion");
+    var isNoir = (style === "noir");
+
+    ctx.fillStyle = isCrit ? "#f5f3ee" : "#0a0b0e";
     ctx.fillRect(0, 0, W, H);
-    Promise.all([loadImg(posterUrl(fa)), loadImg(posterUrl(fb))]).then(function (imgs) {
-      var pal = [].concat(samplePalette(imgs[0]), samplePalette(imgs[1]));
+
+    // 텍스트 없는 깨끗한 실제 영화 스틸컷(backdrop) 2장을 불러와 극장판 실사 포스터로 합성!
+    Promise.all([loadImg(cleanStillUrl(fa)), loadImg(cleanStillUrl(fb))]).then(function (imgs) {
+      var imA = imgs[0], imB = imgs[1];
+      var pal = [].concat(samplePalette(imA), samplePalette(imB));
       $("dnaBar").innerHTML = pal.map(function (c) { return '<span style="background:' + c + '"></span>'; }).join("");
 
-      var pad = 26, gap = 12, topY = 68, imgH = 668;
-      var halfW = Math.floor((W - pad * 2 - gap) / 2);
-      ctx.fillStyle = "#181a22";
-      ctx.fillRect(pad, topY, halfW, imgH);
-      ctx.fillRect(pad + halfW + gap, topY, halfW, imgH);
-      drawCoverCrop(ctx, imgs[0], pad, topY, halfW, imgH);
-      drawCoverCrop(ctx, imgs[1], pad + halfW + gap, topY, halfW, imgH);
-      ctx.strokeStyle = "rgba(255,255,255,0.16)";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(pad, topY, halfW, imgH);
-      ctx.strokeRect(pad + halfW + gap, topY, halfW, imgH);
+      ctx.save();
+      if (isNoir) ctx.filter = "grayscale(1) contrast(1.18) brightness(0.96)";
+      else ctx.filter = "contrast(1.06) saturate(0.92)";
 
-      ctx.fillStyle = "rgba(255,255,255,0.68)";
-      ctx.font = "700 14px Archivo, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText("FILM ARCHIVE CROSSOVER", pad, 44);
-      ctx.textAlign = "right";
-      ctx.fillText(String(fa.year || "") + " × " + String(fb.year || ""), W - pad, 44);
+      if (isCrit) {
+        // 크라이테리온 에디션: 넉넉한 미색 여백 + 상하 와이드 2.39:1 스틸 프레임 2단
+        var pad = 44, fw = W - pad * 2, fh = 330;
+        drawCoverCrop(ctx, imA, pad, 120, fw, fh);
+        drawCoverCrop(ctx, imB, pad, 120 + fh + 18, fw, fh);
+        ctx.filter = "none";
+        ctx.strokeStyle = "rgba(20,20,24,0.14)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pad, 120, fw, fh);
+        ctx.strokeRect(pad, 120 + fh + 18, fw, fh);
+      } else {
+        // 풀블리드 A24 / 극장판 실사 포스터: 상단 Film A 스틸 + 하단 Film B 스틸의 자연스러운 필름 그라데이션 융합
+        drawCoverCrop(ctx, imA, 0, 0, W, 560);
+        drawCoverCrop(ctx, imB, 0, 490, W, 590);
+        ctx.filter = "none";
+        // 중앙 이음새 부드러운 시네마틱 페더링
+        var seam = ctx.createLinearGradient(0, 420, 0, 620);
+        seam.addColorStop(0, "rgba(10,11,14,0)");
+        seam.addColorStop(0.5, "rgba(10,11,14,0.68)");
+        seam.addColorStop(1, "rgba(10,11,14,0)");
+        ctx.fillStyle = seam;
+        ctx.fillRect(0, 420, W, 200);
 
+        // 상단·하단 극장판 비네팅 (타이포그래피 가독성)
+        var topV = ctx.createLinearGradient(0, 0, 0, 190);
+        topV.addColorStop(0, "rgba(6,7,10,0.72)");
+        topV.addColorStop(1, "rgba(6,7,10,0)");
+        ctx.fillStyle = topV; ctx.fillRect(0, 0, W, 190);
+
+        var botV = ctx.createLinearGradient(0, H - 360, 0, H);
+        botV.addColorStop(0, "rgba(6,7,10,0)");
+        botV.addColorStop(0.42, "rgba(6,7,10,0.72)");
+        botV.addColorStop(1, "rgba(6,7,10,0.96)");
+        ctx.fillStyle = botV; ctx.fillRect(0, H - 360, W, 360);
+      }
+      ctx.restore();
+
+      // 35mm 실사 필름 그레인 오버레이
+      addFilmGrain(ctx, W, H, isCrit ? 12 : 20);
+
+      var ink = isCrit ? "#141418" : "#f7f7fa";
+      var mut = isCrit ? "rgba(20,20,24,0.60)" : "rgba(240,242,248,0.68)";
       var titleTxt = ($("edTitle") ? $("edTitle").textContent.trim() : st.title) || st.title;
       var subTxt = ($("edSub") ? $("edSub").textContent.trim() : st.en_title) || st.en_title;
+      var cA = (fa.cast && fa.cast[0]) || "";
+      var cB = (fb.cast && fb.cast[0]) || "";
+
+      // 상단 크레딧 라인 (실제 극장판 포스터 스타일)
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 36px Pretendard, sans-serif";
-      ctx.fillText(titleTxt.slice(0, 18), W / 2, topY + imgH + 62);
-      ctx.fillStyle = "rgba(210,224,242,0.75)";
-      ctx.font = "700 14px Archivo, sans-serif";
-      ctx.fillText(subTxt.slice(0, 42), W / 2, topY + imgH + 98);
-      ctx.fillStyle = "rgba(255,255,255,0.52)";
-      ctx.font = "600 13.5px Pretendard, sans-serif";
-      ctx.fillText((fa.director || "") + " × " + (fb.director || ""), W / 2, topY + imgH + 138);
-      ctx.fillText(((fa.cast || [])[0] || "") + " · " + ((fb.cast || [])[0] || ""), W / 2, topY + imgH + 166);
+      ctx.fillStyle = mut;
+      ctx.font = "600 13px Archivo, sans-serif";
+      ctx.fillText("OFFICIAL SELECTION  ·  FILM ARCHIVE ARCHIVAL PROJECT", W / 2, isCrit ? 52 : 48);
+      ctx.fillStyle = ink;
+      ctx.font = "600 15px Pretendard, sans-serif";
+      ctx.fillText((cA && cB ? (cA + "    ·    " + cB) : (fa.director + "  ×  " + fb.director)), W / 2, isCrit ? 86 : 82);
+
+      // 메인 타이틀 (명조 세리프 극장판 타이포그래피)
+      ctx.fillStyle = ink;
+      ctx.font = "700 46px 'Noto Serif KR', Georgia, serif";
+      ctx.fillText(titleTxt.slice(0, 14), W / 2, H - 196);
+      ctx.fillStyle = mut;
+      ctx.font = "600 14px Archivo, sans-serif";
+      ctx.fillText(subTxt.slice(0, 44), W / 2, H - 154);
+
+      // 실제 극장 포스터 하단 빌링 블록 (Billing Block)
+      ctx.fillStyle = isCrit ? "rgba(20,20,24,0.52)" : "rgba(235,238,246,0.54)";
+      ctx.font = "500 11px Archivo, sans-serif";
+      ctx.fillText("A FILM ARCHIVE PRESENTATION   DIRECTED BY " + String(fa.director || "").toUpperCase() + " & " + String(fb.director || "").toUpperCase(), W / 2, H - 94);
+      ctx.fillText("STARRING " + String(cA || "CAST A").toUpperCase() + "  " + String(cB || "CAST B").toUpperCase() + "   MUSIC BY " + String(fb.composer || "ORIGINAL SCORE").toUpperCase(), W / 2, H - 74);
+      ctx.fillText("SHOT ON 35MM ANAMORPHIC   " + String(fa.year || "") + " / " + String(fb.year || "") + "   DOLBY ATMOS", W / 2, H - 54);
     });
   }
 
   function runFusion() {
     var btn = $("btnFuse");
     btn.disabled = true;
-    btn.textContent = "스토리 생성 중…";
-    $("pitchBox").innerHTML = '<p style="color:var(--mut);padding:24px 0">두 영화의 실제 줄거리·인물·크레딧을 분석해 3막 트리트먼트를 짜는 중입니다…</p>';
+    btn.textContent = "생성 중…";
+    $("pitchBox").innerHTML = '<p style="color:var(--mut);padding:24px 0">실제 영화 스틸컷과 줄거리·크레딧을 불러와 3막 트리트먼트를 구성하는 중입니다…</p>';
 
     fetch("/api/alchemy/fuse", {
       method: "POST",
@@ -340,26 +423,26 @@
       })
     }).then(function (r) { return r.json(); }).then(function (d) {
       btn.disabled = false;
-      btn.textContent = "3막 스토리 합성하기";
+      btn.textContent = "스토리 · 포스터 생성";
       if (!d || !d.ok || !d.story) {
         $("pitchBox").innerHTML = '<p style="color:#f87171">스토리를 생성하지 못했습니다. 다시 시도해 주세요.</p>';
         return;
       }
       if (d.filmA) {
-        filmA = { tmdbId: d.filmA.id, ko: d.filmA.ko, en: d.filmA.en, year: d.filmA.year, director: d.filmA.director, genres: d.filmA.genres, runtime: d.filmA.runtime, cast: d.filmA.cast };
+        filmA = Object.assign({}, filmA, d.filmA, { tmdbId: d.filmA.id });
         renderSlot("A", filmA);
       }
       if (d.filmB) {
-        filmB = { tmdbId: d.filmB.id, ko: d.filmB.ko, en: d.filmB.en, year: d.filmB.year, director: d.filmB.director, genres: d.filmB.genres, runtime: d.filmB.runtime, cast: d.filmB.cast };
+        filmB = Object.assign({}, filmB, d.filmB, { tmdbId: d.filmB.id });
         renderSlot("B", filmB);
       }
       var st = d.story;
       currentStory = st;
-      var srcLbl = st.source === "gemini" ? "GEMINI AI 시나리오 엔진" : "TMDB 실데이터 3막 구조화 엔진";
+      var srcLbl = st.source === "gemini" ? "GEMINI SCENARIO ENGINE" : "TMDB ARCHIVE TREATMENT";
       $("pitchBox").innerHTML =
         '<div class="pitch-top">' +
           '<span class="pitch-badge">' + esc(srcLbl) + '</span>' +
-          '<span class="edit-tip">모든 문구를 클릭해서 직접 수정할 수 있습니다</span>' +
+          '<span class="edit-tip">모든 문구를 클릭해 직접 수정할 수 있습니다</span>' +
         '</div>' +
         '<h2 class="pitch-title" id="edTitle" contenteditable="true">' + esc(st.title) + '</h2>' +
         '<div class="pitch-sub" id="edSub" contenteditable="true">' + esc(st.en_title) + '</div>' +
@@ -369,7 +452,7 @@
           '<div class="act-box"><span>ACT II · 전개</span><p id="edA2" contenteditable="true">' + esc(st.act2) + '</p></div>' +
           '<div class="act-box"><span>ACT III · 결말</span><p id="edA3" contenteditable="true">' + esc(st.act3) + '</p></div>' +
         '</div>' +
-        '<div class="scene-box"><b>SCENE #1 · 오프닝 시퀀스</b><div id="edSc" contenteditable="true">' + esc(st.opening_scene) + '</div></div>' +
+        '<div class="scene-box"><b>SCENE #1 · OPENING SEQUENCE</b><div id="edSc" contenteditable="true">' + esc(st.opening_scene) + '</div></div>' +
         '<div class="tech-grid">' +
           '<div class="tech-card"><span>촬영 · 비주얼 디렉팅</span><div id="edVis" contenteditable="true">' + esc(st.visual_note) + '</div></div>' +
           '<div class="tech-card"><span>사운드 · 음악 컨셉</span><div id="edSnd" contenteditable="true">' + esc(st.sound_note) + '</div></div>' +
@@ -382,11 +465,12 @@
       });
     }).catch(function () {
       btn.disabled = false;
-      btn.textContent = "3막 스토리 합성하기";
+      btn.textContent = "스토리 · 포스터 생성";
       $("pitchBox").innerHTML = '<p style="color:#f87171">서버 연결에 실패했습니다.</p>';
     });
   }
 
+  $("posterStyle").addEventListener("change", function () { if (currentStory) drawPoster(filmA, filmB, currentStory); });
   $("tonePills").querySelectorAll("[data-tone]").forEach(function (b) {
     b.onclick = function () {
       activeTone = b.dataset.tone;
@@ -403,7 +487,7 @@
   };
   $("btnDlPoster").onclick = function () {
     var a = document.createElement("a");
-    a.download = "crossover-poster.png";
+    a.download = "theatrical-crossover-poster.png";
     a.href = $("posterCanvas").toDataURL("image/png");
     a.click();
   };

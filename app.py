@@ -2182,7 +2182,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=313>; rel=preload; as=style, </app.js?v=313>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=314>; rel=preload; as=style, </app.js?v=314>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3731,7 +3731,7 @@ keepalive.start()
 # ──────────────────────────── 시네마 DNA 연금술사 스토리 생성 API (v313) ────────────────────────────
 def _fetch_tmdb_film_brief(tmdb_id, key):
     try:
-        d = _cur_tmdb_get(f"movie/{int(tmdb_id)}", {"language": "ko-KR", "append_to_response": "credits,keywords"}, key, 4.0)
+        d = _cur_tmdb_get(f"movie/{int(tmdb_id)}", {"language": "ko-KR", "append_to_response": "credits,keywords,images", "include_image_language": "null,en,ko"}, key, 4.2)
         if not isinstance(d, dict) or not d.get("id"):
             return None
         crew = (d.get("credits") or {}).get("crew") or []
@@ -3755,6 +3755,9 @@ def _fetch_tmdb_film_brief(tmdb_id, key):
             "composer": composer,
             "cast": [c.get("name") for c in cast[:4] if c.get("name")],
             "keywords": kws,
+            "backdrop_path": str(d.get("backdrop_path") or ""),
+            "poster_path": str(d.get("poster_path") or ""),
+            "stills": [b.get("file_path") for b in ((d.get("images") or {}).get("backdrops") or []) if b.get("file_path") and not b.get("iso_639_1")][:3],
         }
     except Exception:
         return None
@@ -3830,6 +3833,87 @@ def _build_local_alchemy(fa, fb, tone, twist):
         "sound_note": s_note,
         "source": "tmdb_engine",
     }
+
+
+
+_ATLAS_POSTER_CACHE = {}  # (clean_q, year, sz) -> (exp, url)
+_ATLAS_POSTER_LOCK = _threading.Lock()
+
+
+@app.route("/api/atlas/poster", methods=["GET"])
+def api_atlas_poster():
+    """성지순례 3D 촬영지용 정확한 영화 포스터 자동 매칭 (제목+연도 TMDB 검색 + 24시간 RAM 캐시)."""
+    raw_q = (request.args.get("q") or "").strip()
+    yr_s = (request.args.get("y") or "").strip()[:4]
+    sz = (request.args.get("sz") or "w342").strip()
+    if sz not in ("w185", "w342", "w500", "w780"):
+        sz = "w342"
+    if not raw_q:
+        return "", 404
+    # 복합 표기 정리 (예: "칸 영화제 · 400번의 구타" -> "400번의 구타", "하나 그리고 둘 (Yi Yi)" -> "하나 그리고 둘")
+    q = raw_q.split("·")[0].strip()
+    if "영화제" in q and "·" in raw_q:
+        q = raw_q.split("·", 1)[1].strip()
+    q = re.sub(r"\s*\([^)]*\)\s*", " ", q).strip() or raw_q
+
+    ck = (q.lower(), yr_s, sz)
+    now = _time.monotonic()
+    with _ATLAS_POSTER_LOCK:
+        hit = _ATLAS_POSTER_CACHE.get(ck)
+        if hit and hit[0] > now:
+            if hit[1]:
+                resp = redirect(hit[1], code=302)
+                resp.headers["Cache-Control"] = "public, max-age=86400"
+                return resp
+            return "", 404
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    best_pp = ""
+    if key:
+        try:
+            d = _cur_tmdb_get("search/movie", {"language": "ko-KR", "include_adult": "false", "query": q}, key, 3.5)
+            rows = (d.get("results") if isinstance(d, dict) else []) or []
+            target_y = int(yr_s) if yr_s.isdigit() else 0
+            best_score = -999
+            for r in rows[:10]:
+                pp = r.get("poster_path") or ""
+                if not pp:
+                    continue
+                ry_s = str(r.get("release_date") or "")[:4]
+                ry = int(ry_s) if ry_s.isdigit() else 0
+                sc = 0
+                if target_y and ry:
+                    diff = abs(ry - target_y)
+                    if diff == 0:
+                        sc += 100
+                    elif diff == 1:
+                        sc += 65
+                    elif diff <= 2:
+                        sc += 25
+                    else:
+                        sc -= min(80, diff * 4)
+                t_ko = (r.get("title") or "").strip().lower()
+                if t_ko == q.lower():
+                    sc += 50
+                elif q.lower() in t_ko:
+                    sc += 20
+                sc += min(15, float(r.get("popularity") or 0) * 0.2)
+                if sc > best_score:
+                    best_score = sc
+                    best_pp = pp
+        except Exception:
+            best_pp = ""
+
+    final_url = f"https://image.tmdb.org/t/p/{sz}{best_pp}" if best_pp else ""
+    with _ATLAS_POSTER_LOCK:
+        if len(_ATLAS_POSTER_CACHE) >= 600:
+            _ATLAS_POSTER_CACHE.clear()
+        _ATLAS_POSTER_CACHE[ck] = (now + 86400.0, final_url)
+    if final_url:
+        resp = redirect(final_url, code=302)
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+    return "", 404
 
 
 @app.route("/api/alchemy/fuse", methods=["POST"])

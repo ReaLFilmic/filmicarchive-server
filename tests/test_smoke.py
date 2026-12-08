@@ -119,6 +119,9 @@ class TestFollowFeedAndModularIntegrity(unittest.TestCase):
                 self.assertGreater(os.path.getsize(fp), 0, f"Zero-byte static file: {fp}")
         th_src = open(os.path.join(static_dir, "watchroom", "theater.js"), "r", encoding="utf-8").read()
         self.assertIn("/watchroom/theater_themes.js", th_src)
+        self.assertIn("SEAT_MATERIAL_PROFILES", th_src)
+        tt_src = open(os.path.join(static_dir, "watchroom", "theater_themes.js"), "r", encoding="utf-8").read()
+        self.assertIn("export const SEAT_MATERIAL_PROFILES", tt_src)
         self.assertTrue(os.path.isfile(os.path.join(static_dir, "watchroom", "theater_themes.js")))
         self.assertTrue(os.path.isfile(os.path.join(static_dir, "diorama25d.js")))
         for _tab in ("atlas.html", "alchemy.html", "zine.html"):
