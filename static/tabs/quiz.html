@@ -737,7 +737,7 @@ window.addEventListener("message", function (e) {
     ans.addEventListener("input", function () {
       var q = this.value.trim();
       clearTimeout(t);
-      if (q.length < 2) { $("hits").innerHTML = ""; return; }
+      if (q.length < 1) { $("hits").innerHTML = ""; return; }
       t = setTimeout(function () { search(q); }, 380);
     });
     ans.addEventListener("keydown", function (e) {
