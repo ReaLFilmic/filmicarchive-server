@@ -4975,7 +4975,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "299";
+  var TAB_VER = "300";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5064,7 +5064,7 @@
     } catch (e) {}
   }
   window.addEventListener("scroll", pushScroll, { passive: true });
-  window.addEventListener("resize", pushScroll);
+  window.addEventListener("resize", pushScroll, { passive: true });
   setInterval(pushScroll, 250);
 
   /* 안쪽에서 만든 파일을 부모가 대신 내려받습니다.
@@ -7535,8 +7535,11 @@
 
   function mCardHtml(item, idx, rowId, rowRank) {
     var isMob = isMobileUI();
-    var isHeroCard = (rowId !== "__sect__" && typeof rowRank === "number" && rowRank < 2 && idx < (isMob ? 4 : 6));
-    var lazyAttr = isHeroCard ? ' loading="eager" fetchpriority="high"' : ' loading="lazy" fetchpriority="low"';
+    var isTopRow = (rowId !== "__sect__" && rowRank === 0 && idx < (isMob ? 4 : 6));
+    var isSecondRow = (rowId !== "__sect__" && rowRank === 1 && idx < (isMob ? 3 : 5));
+    var lazyAttr = isTopRow
+      ? ' loading="eager" fetchpriority="high"'
+      : (isSecondRow ? ' loading="eager"' : ' loading="lazy" fetchpriority="low"');
     // 모바일 홈 카드(104~115px)는 w185 포스터로 68% 경량화 (상세 모달 진입 시 원본 w342 자동 유지!)
     var cardPoster = item.poster || "";
     if (isMob && cardPoster && cardPoster.indexOf("/t/p/w342/") > 0) {
@@ -8178,7 +8181,7 @@
       } catch (e) {}
     }
     var wxCity = (function () {
-      try { return localStorage.getItem("fa-wx-city") || "seoul"; } catch (e) { return "seoul"; }
+      try { return localStorage.getItem("fa-wx-city") || localStorage.getItem("fa_wx_city_v1") || "seoul"; } catch (e) { return "seoul"; }
     })();
     if (!window.__wxCache) window.__wxCache = {};
     if (!window.__wxLoading) window.__wxLoading = {};
@@ -12490,7 +12493,7 @@
         return;
       }
       if (e.key === "Escape") {
-        var openModals = ["socialModal", "talkModal", "mdetail", "cinemaModal", "moodModal", "searchview", "msectview"].map(function (id) {
+        var openModals = ["listModal", "socialModal", "talkModal", "mdetail", "cinemaModal", "moodModal", "searchview", "msectview"].map(function (id) {
           var el = document.getElementById(id);
           if (!el || el.hidden) return null;
           var z = parseInt(el.style.zIndex || (window.getComputedStyle ? getComputedStyle(el).zIndex : "0"), 10) || 0;
@@ -12531,9 +12534,10 @@
     document.addEventListener("scroll", function (ev) {
       var t = ev.target;
       if (t && t.classList && (t.classList.contains("mrail") || t.classList.contains("md-rec-rail"))) {
-        syncRailNavEdges(t);
+        if (t._edgeRaf) return;
+        t._edgeRaf = requestAnimationFrame(function () { t._edgeRaf = 0; syncRailNavEdges(t); });
       }
-    }, true);
+    }, { capture: true, passive: true });
     document.addEventListener("pointerenter", function (ev) {
       var t = ev.target;
       if (t && t.classList && (t.classList.contains("mrail-wrap") || t.classList.contains("md-rec-wrap"))) {
@@ -12551,7 +12555,7 @@
       var wxBtn = e.target.closest && e.target.closest("[data-wxcity]");
       if (wxBtn) {
         var cid = wxBtn.getAttribute("data-wxcity") || "seoul";
-        try { localStorage.setItem("fa-wx-city", cid); } catch (ex) {}
+        try { localStorage.setItem("fa-wx-city", cid); localStorage.setItem("fa_wx_city_v1", cid); } catch (ex) {}
         window.__wxUserPicked = true;
         renderMobileHome(true);
         return;
@@ -12866,7 +12870,7 @@
     window.addEventListener("resize", function () {
       clearTimeout(t);
       t = setTimeout(function () { try { paintAcct(); } catch (e) {} }, 150);
-    });
+    }, { passive: true });
   })();
 
   /* 계정 메뉴 열고 닫기 */
