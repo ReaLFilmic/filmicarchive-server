@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=349";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=350";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -3604,6 +3604,7 @@ export class Theater {
     setBox(this.trimBot, w + fT * 2 + trimT * 2, trimT, 0.46, 0, -h / 2 - fT - trimT / 2, -0.02);
     setBox(this.trimLeft, trimT, h + fT * 2, 0.46, -w / 2 - fT - trimT / 2, 0, -0.02);
     setBox(this.trimRight, trimT, h + fT * 2, 0.46, w / 2 + fT + trimT / 2, 0, -0.02);
+    if (this._pop3dGroup) this._syncPopOut3DLayout();
 
     const isFrutiger  = !!(this.pal && this.pal.frutiger);
     const isNostalgia = !!(this.pal && this.pal.nostalgia);
@@ -14622,6 +14623,206 @@ export class Theater {
   }
 
 
+
+  /* ── 무안경 3D 스플릿-뎁스 프레임 돌파 & 영상 색채 연동 4DX 공간 돌출 (유튜브·로컬 모두 지원 · v350) ── */
+  _ensurePopOut3D() {
+    if (this._pop3dGroup) return this._pop3dGroup;
+    const grp = new THREE.Group();
+    grp.visible = false;
+    grp.renderOrder = 16;
+
+    const barMat = new THREE.MeshBasicMaterial({
+      color: 0xf4f5f8,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    const barGeo = new THREE.BoxGeometry(1, 1, 1);
+    const barL = new THREE.Mesh(barGeo, barMat);
+    const barR = new THREE.Mesh(barGeo, barMat);
+    barL.renderOrder = 15;
+    barR.renderOrder = 15;
+    grp.add(barL, barR);
+
+    const cv = document.createElement("canvas");
+    cv.width = 64; cv.height = 64;
+    const g = cv.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+    grd.addColorStop(0.0, "rgba(255,255,255,1)");
+    grd.addColorStop(0.28, "rgba(255,255,255,0.82)");
+    grd.addColorStop(0.65, "rgba(255,255,255,0.22)");
+    grd.addColorStop(1.0, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    const pTex = new THREE.CanvasTexture(cv);
+
+    const N = this.isMobile ? 96 : 168;
+    const pos = new Float32Array(N * 3);
+    const meta = new Float32Array(N * 4);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3 + 0] = (Math.random() - 0.5) * 1.0;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 1.0;
+      pos[i * 3 + 2] = Math.random() * 14.0;
+      meta[i * 4 + 0] = Math.random() * Math.PI * 2;
+      meta[i * 4 + 1] = 0.55 + Math.random() * 0.95;
+      meta[i * 4 + 2] = (Math.random() - 0.5) * 2.0;
+      meta[i * 4 + 3] = (Math.random() - 0.5) * 2.0;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const pMat = new THREE.PointsMaterial({
+      map: pTex,
+      color: 0xb8dcff,
+      size: 0.42,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    const pts = new THREE.Points(pGeo, pMat);
+    pts.renderOrder = 22;
+    pts.frustumCulled = false;
+    grp.add(pts);
+
+    this.scene.add(grp);
+    this._pop3dGroup = grp;
+    this._pop3dBarL = barL;
+    this._pop3dBarR = barR;
+    this._pop3dBarMat = barMat;
+    this._pop3dPts = pts;
+    this._pop3dPos = pos;
+    this._pop3dMeta = meta;
+    this._pop3dCount = N;
+    this._pop3dMat = pMat;
+    this._syncPopOut3DLayout();
+    return grp;
+  }
+
+  _syncPopOut3DLayout() {
+    if (!this._pop3dGroup || !this.screen) return;
+    const { w, h, x, y, z } = this.screen;
+    const tilt = this.screen.tilt || 0;
+    this._pop3dGroup.position.set(x, y, z);
+    this._pop3dGroup.rotation.set(tilt, 0, 0);
+
+    const st = this._pop3dState || { mode: "off", bars: true, strength: 0.65 };
+    const isSphere = !!(this.pal && this.pal.sphere);
+    const showBars = !isSphere && st.mode !== "off" && st.bars !== false;
+    const barW = Math.max(0.14, w * 0.0085);
+    const barH = h * 1.02;
+    const barZ = 0.68;
+    this._pop3dBarL.visible = showBars;
+    this._pop3dBarR.visible = showBars;
+    this._pop3dBarL.scale.set(barW, barH, 0.04);
+    this._pop3dBarR.scale.set(barW, barH, 0.04);
+    this._pop3dBarL.position.set(-w * 0.27, 0, barZ);
+    this._pop3dBarR.position.set(w * 0.27, 0, barZ);
+
+    if (this.subPlane && !isSphere) {
+      const stripH = h * 0.42;
+      const localY = -h * 0.5 + stripH * 0.5;
+      const localZ = (st.mode !== "off") ? (0.95 + (st.strength || 0.65) * 0.75) : 0.068;
+      this.subPlane.position.set(
+        x,
+        y + localY * Math.cos(tilt) - localZ * Math.sin(tilt),
+        z + localY * Math.sin(tilt) + localZ * Math.cos(tilt),
+      );
+    }
+  }
+
+  setPopOut3D(opts = {}) {
+    const prev = this._pop3dState || { mode: "off", bars: true, strength: 0.65 };
+    const mode = ["off", "ambient", "ember", "rain", "snow"].includes(opts.mode) ? opts.mode : prev.mode;
+    const bars = (typeof opts.bars === "boolean") ? opts.bars : prev.bars;
+    const strength = (opts.strength != null) ? Math.max(0.1, Math.min(1.0, Number(opts.strength))) : prev.strength;
+    this._pop3dState = { mode, bars, strength };
+
+    if (mode === "off") {
+      if (this._pop3dGroup) this._pop3dGroup.visible = false;
+      this._syncPopOut3DLayout();
+      return this._pop3dState;
+    }
+
+    const grp = this._ensurePopOut3D();
+    grp.visible = true;
+    this._syncPopOut3DLayout();
+
+    if (mode === "ember") {
+      this._pop3dMat.size = 0.34 + strength * 0.24;
+      this._pop3dMat.color.setHex(0xff9248);
+    } else if (mode === "rain") {
+      this._pop3dMat.size = 0.22 + strength * 0.16;
+      this._pop3dMat.color.setHex(0x8ecaff);
+    } else if (mode === "snow") {
+      this._pop3dMat.size = 0.38 + strength * 0.28;
+      this._pop3dMat.color.setHex(0xf2f7ff);
+    } else {
+      this._pop3dMat.size = 0.36 + strength * 0.28;
+      this._pop3dMat.color.setHex(0xd6e8ff);
+    }
+    this._pop3dMat.opacity = 0.45 + strength * 0.48;
+    return this._pop3dState;
+  }
+
+  _tickPopOut3D(now, dt) {
+    const st = this._pop3dState;
+    if (!st || st.mode === "off" || !this._pop3dGroup || !this._pop3dGroup.visible) return;
+    const { w, h } = this.screen || { w: 30, h: 17 };
+    const pos = this._pop3dPos;
+    const meta = this._pop3dMeta;
+    const N = this._pop3dCount;
+    const maxZ = 9.0 + st.strength * 9.5;
+    const spdScale = 0.75 + st.strength * 1.15;
+    const sec = now * 0.001;
+    const dts = Math.min(0.05, dt || 0.016);
+
+    if (st.mode === "ambient" && this.glow && this.glow.color) {
+      this._pop3dMat.color.lerp(this.glow.color, 0.08);
+      this._pop3dMat.color.offsetHSL(0, 0, 0.02);
+    }
+
+    const halfW = w * 0.56;
+    const halfH = h * 0.52;
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3, i4 = i * 4;
+      let px = pos[i3], py = pos[i3 + 1], pz = pos[i3 + 2];
+      const ph = meta[i4], sp = meta[i4 + 1], dx = meta[i4 + 2], dy = meta[i4 + 3];
+
+      if (st.mode === "rain") {
+        pz += dts * sp * 5.2 * spdScale;
+        py -= dts * (7.5 + sp * 4.5);
+        px += dts * (dx * 0.35);
+      } else if (st.mode === "ember") {
+        pz += dts * sp * 3.8 * spdScale;
+        py += dts * (1.8 + sp * 1.9);
+        px += Math.sin(sec * 2.1 + ph) * dts * 1.6;
+      } else if (st.mode === "snow") {
+        pz += dts * sp * 1.8 * spdScale;
+        py -= dts * (1.2 + sp * 1.1);
+        px += Math.sin(sec * 1.1 + ph) * dts * 1.4;
+      } else {
+        pz += dts * sp * 2.8 * spdScale;
+        px += (dx * 0.45 + Math.sin(sec * 0.8 + ph) * 0.55) * dts;
+        py += (dy * 0.32 + Math.cos(sec * 0.65 + ph) * 0.35) * dts;
+      }
+
+      if (pz > maxZ || pz < 0.05 || py < -halfH - 2.0 || py > halfH + 2.5 || Math.abs(px) > halfW + 4.0) {
+        pos[i3] = (Math.random() - 0.5) * w * 0.92;
+        pos[i3 + 1] = st.mode === "rain" ? halfH * (0.4 + Math.random() * 0.6)
+          : (st.mode === "ember" ? -halfH * (0.3 + Math.random() * 0.6) : (Math.random() - 0.5) * h * 0.88);
+        pos[i3 + 2] = 0.08 + Math.random() * 0.45;
+      } else {
+        pos[i3] = px; pos[i3 + 1] = py; pos[i3 + 2] = pz;
+      }
+    }
+    this._pop3dPts.geometry.attributes.position.needsUpdate = true;
+  }
+
   /* ── 화질 ── */
   setVideoScreen(el) {
     if (this.vel === el) return;
@@ -16423,6 +16624,7 @@ export class Theater {
       const pfSec = now * 0.001;
       if (this.vscreen && this.vscreen.visible && this.vscreen.material.uniforms) this.vscreen.material.uniforms.uTime.value = pfSec;
       if (this.sphereScreen && this.sphereScreen.visible && this.sphereScreen.material.uniforms) this.sphereScreen.material.uniforms.uTime.value = pfSec;
+      this._tickPopOut3D(now, dt);
       this.renderer.render(this.scene, this.camera);
       if (this.cssObj && this.cssObj.visible) {
         const cp = this.camera.position, cq = this.camera.quaternion, sp = this.cssObj.position;

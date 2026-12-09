@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=349";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=350";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=349";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=350";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=349";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=350";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=349";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=350";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4439,9 +4439,27 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     flashCueMark(S.me && S.me.name);
     net.act("proj_cue", {}, true);
   };
+  // 무안경 3D 팝아웃 (스플릿-뎁스 기준선 + 영상 색채 연동 4DX 입자 · 유튜브/로컬 모두 지원)
+  let pop3dState = { mode: "off", bars: true, strength: 0.65 };
+  const applyPop3dUi = () => {
+    dlg.querySelectorAll("#projPop3dModes [data-p3d]").forEach((b) => b.classList.toggle("on", b.dataset.p3d === pop3dState.mode));
+    const bb = $("btnPop3dBars");
+    if (bb) { bb.classList.toggle("on", !!pop3dState.bars); bb.textContent = pop3dState.bars ? "스플릿 기준선 ON" : "스플릿 기준선 OFF"; }
+    const pct = Math.round((pop3dState.strength || 0.65) * 100);
+    if ($("pjPop3dAmt")) $("pjPop3dAmt").value = String(pct);
+    if ($("pjPop3dAmtV")) $("pjPop3dAmtV").textContent = pct + "%";
+    if (theater && typeof theater.setPopOut3D === "function") theater.setPopOut3D(pop3dState);
+  };
+  dlg.querySelectorAll("#projPop3dModes [data-p3d]").forEach((b) => {
+    b.onclick = () => { pop3dState.mode = b.dataset.p3d; applyPop3dUi(); };
+  });
+  if ($("btnPop3dBars")) $("btnPop3dBars").onclick = () => { pop3dState.bars = !pop3dState.bars; applyPop3dUi(); };
+  if ($("pjPop3dAmt")) $("pjPop3dAmt").oninput = () => { pop3dState.strength = Number($("pjPop3dAmt").value) / 100; applyPop3dUi(); };
   if ($("btnProjReset")) $("btnProjReset").onclick = () => {
     projState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
     sendProjState(true);
+    pop3dState = { mode: "off", bars: true, strength: 0.65 };
+    applyPop3dUi();
   };
   if ($("btnProjBoothView")) $("btnProjBoothView").onclick = () => {
     if (!theater || typeof theater.setBoothView !== "function") return;

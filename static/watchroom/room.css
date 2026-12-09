@@ -2428,3 +2428,12 @@ body.is-touch .arch-mob-pad{display:flex}
   #btnArchFps{display:none}
 }
 
+
+
+/* ══ 무안경 3D 팝아웃 (스플릿-뎁스 · 4DX · v350) ══ */
+.proj-pop3d-box{
+  margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.10);
+}
+.proj-pop3d-sub{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;
+}

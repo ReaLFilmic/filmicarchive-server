@@ -1085,7 +1085,7 @@ try:
     _YT_SESSION.mount("http://", _yt_adapter)
 except Exception:
     pass
-_YT_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=14)
+_YT_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=6)
 
 
 def _yt_search_innertube(q, client_name="WEB", client_ver="2.20250501.00.00", client_id="1", ua=None, limit=10):
@@ -2431,18 +2431,11 @@ def _prewarm_shop_bundle_async(diff="s1", want_sz="w185"):
 
 
 def _boot_prewarm_shop():
-    time.sleep(18.0)
+    time.sleep(12.0)
     try:
         _hydrate_shop_ids_from_db()
     except Exception:
         pass
-    for dk in ("s1",):
-        for aisle in _SHOP_CATALOG_META[dk]:
-            try:
-                _build_shop_poster_bundle(dk, "w185", aisle)
-            except Exception:
-                pass
-            time.sleep(0.20)
 
 
 threading.Thread(target=_boot_prewarm_shop, daemon=True).start()
@@ -3035,7 +3028,7 @@ def _fetch_and_cache_quiz_img(url, timeout=2.2):
             if w < 480 or h < 220 or (w / float(h)) < 1.38:
                 return None
         with _MEDIA_CACHE_LOCK:
-            if len(_QUIZ_IMG_CACHE) >= 900:
+            if len(_QUIZ_IMG_CACHE) >= 180:
                 oldest = min(_QUIZ_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _QUIZ_IMG_CACHE.pop(oldest, None)
             _QUIZ_IMG_CACHE[u] = (now, raw, ct)
@@ -3301,7 +3294,7 @@ def _fetch_and_cache_tmdb_still(sub):
         if w > 0 and h > 0 and (w / float(h)) < 1.45:
             return False
         with _MEDIA_CACHE_LOCK:
-            if len(_TMDB_IMG_CACHE) >= 1200:
+            if len(_TMDB_IMG_CACHE) >= 260:
                 oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _TMDB_IMG_CACHE.pop(oldest, None)
             _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
@@ -3944,7 +3937,7 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
             if k_opt in spec:
                 params[k_opt] = spec[k_opt]
         # 미개봉·신작 홍보 포스터 전용 영화 차단: 최소 개봉 60일 경과 작품만 탐색!
-        cutoff_d = datetime.datetime.utcnow() - datetime.timedelta(days=60)
+        cutoff_d = datetime.now(timezone.utc) - timedelta(days=60)
         cutoff_s = cutoff_d.strftime("%Y-%m-%d")
         if not params.get("primary_release_date.lte") or params["primary_release_date.lte"] > cutoff_s:
             params["primary_release_date.lte"] = cutoff_s
@@ -4118,14 +4111,14 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
         "source": source_tag, "verified": True, "stills": st_qz,
     }
     with _MEDIA_CACHE_LOCK:
-        if len(_GLOBAL_TASTING_CACHE) >= 900:
+        if len(_GLOBAL_TASTING_CACHE) >= 250:
             # 가장 오래된 120건 정리
             old_keys = sorted(_GLOBAL_TASTING_CACHE.keys(), key=lambda k: _GLOBAL_TASTING_CACHE[k][0])[:120]
             for ok_k in old_keys:
                 _GLOBAL_TASTING_CACHE.pop(ok_k, None)
         _GLOBAL_TASTING_CACHE[tid] = (now, rec_tasting)
         if len(st_qz) >= 5:
-            if len(_GLOBAL_QUIZ_CACHE) >= 900:
+            if len(_GLOBAL_QUIZ_CACHE) >= 250:
                 old_q = sorted(_GLOBAL_QUIZ_CACHE.keys(), key=lambda k: _GLOBAL_QUIZ_CACHE[k][0])[:120]
                 for ok_q in old_q:
                     _GLOBAL_QUIZ_CACHE.pop(ok_q, None)
@@ -4192,30 +4185,12 @@ def _replenish_global_reservoir_bg(kind="tasting", exclude_set=None, target_add=
 
 
 def _boot_prewarm_quiz():
-    """서버 기동 0.6초 후: 전 세계 모든 영화 테이스팅/퀴즈 RAM 풀 + DB 문제은행 병렬 선예열."""
-    time.sleep(0.6)
-    try:
-        _replenish_global_reservoir_bg("tasting", set(), target_add=24)
-        _replenish_global_reservoir_bg("quiz", set(), target_add=24)
-        _prewarm_arthouse_tasting_bg(set(), count=16)
-    except Exception:
-        pass
-    try:
-        _quiz_db_hydrate_ram_sample(240)
-        with _MEDIA_CACHE_LOCK:
-            sample_recs = list(_QUIZ_STILLS_CACHE.values())[:10]
-        warm_urls = []
-        for _ts, rec in sample_recs:
-            st = rec.get("stills") or []
-            for u in st[:2]:
-                if isinstance(u, str) and u.startswith("/api/watch/quiz-img?"):
-                    warm_urls.append(u)
-        if warm_urls:
-            _prewarm_proxied_urls_bg(warm_urls[:14])
-    except Exception:
-        pass
+    """경량 부팅 워커(v350): 외부 HTTP 폭주 없이 DB에 저장된 검증 퀴즈 60편만 RAM에 조용히 적재."""
     time.sleep(3.5)
-    _prewarm_more_quiz_bg(set(), count=32)
+    try:
+        _quiz_db_hydrate_ram_sample(60)
+    except Exception:
+        pass
 
 
 threading.Thread(target=_boot_prewarm_quiz, daemon=True).start()
@@ -4731,7 +4706,7 @@ def watch_tmdb_img(subpath):
         if not (r.ok and r.content and ct.startswith("image/")):
             return "not found", 404
         with _MEDIA_CACHE_LOCK:
-            if len(_TMDB_IMG_CACHE) >= 1800:
+            if len(_TMDB_IMG_CACHE) >= 260:
                 oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _TMDB_IMG_CACHE.pop(oldest, None)
             _TMDB_IMG_CACHE[sub] = (now, r.content, ct)

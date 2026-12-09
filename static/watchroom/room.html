@@ -14,15 +14,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=349">
-<link rel="stylesheet" href="/watchroom/room.css?v=349">
+<link rel="preload" as="style" href="/watchroom/room.css?v=350">
+<link rel="stylesheet" href="/watchroom/room.css?v=350">
 <script>(function(){try{var m=(location.pathname||"").match(/\/watch\/([A-Za-z0-9_-]+)/);var cd=m?m[1]:"";if(cd){window.__WR_EARLY__={code:cd,info:fetch("/api/watch/"+encodeURIComponent(cd),{cache:"no-store"}).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,status:r.status,data:j};});}).catch(function(){return null;}),me:fetch("/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})};}if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){window.addEventListener("load",function(){navigator.serviceWorker.register("/watch-sw.js",{scope:"/"}).catch(function(){});},{once:true});}}catch(e){}})();</script>
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=349">
-<link rel="modulepreload" href="/watchroom/room.js?v=349">
+<link rel="modulepreload" href="/watchroom/theater.js?v=350">
+<link rel="modulepreload" href="/watchroom/room.js?v=350">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
@@ -847,6 +847,22 @@
     <label class="proj-sl"><span>게이트 미세 흔들림</span><input type="range" id="pjJitter" min="0" max="100" value="0"><b id="pjJitterV">0%</b></label>
     <label class="proj-sl"><span>렌즈 비네팅</span><input type="range" id="pjVig" min="0" max="100" value="0"><b id="pjVigV">0%</b></label>
     <label class="proj-sl"><span>광학 포커스(소프트)</span><input type="range" id="pjFocus" min="0" max="100" value="0"><b id="pjFocusV">0%</b></label>
+    <div class="proj-pop3d-box" id="projPop3dBox">
+      <div class="proj-row" style="margin-bottom:6px">
+        <span class="proj-lbl">무안경 3D 팝아웃 <small style="opacity:.62;font-weight:500">(스플릿-뎁스 · 4DX)</small></span>
+        <div class="proj-pills" id="projPop3dModes">
+          <button type="button" class="chip on" data-p3d="off">꺼짐</button>
+          <button type="button" class="chip" data-p3d="ambient">자동 광채</button>
+          <button type="button" class="chip" data-p3d="ember">불꽃</button>
+          <button type="button" class="chip" data-p3d="rain">빗방울</button>
+          <button type="button" class="chip" data-p3d="snow">눈송이</button>
+        </div>
+      </div>
+      <div class="proj-pop3d-sub">
+        <button type="button" class="chip on" id="btnPop3dBars">스플릿 기준선 ON</button>
+        <label class="proj-sl" style="flex:1;margin:0"><span>돌출 강도</span><input type="range" id="pjPop3dAmt" min="15" max="100" value="65"><b id="pjPop3dAmtV">65%</b></label>
+      </div>
+    </div>
     <div class="proj-acts">
       <button type="button" class="chip" id="btnProjBoothView">영사실 시점 보기</button>
       <button type="button" class="chip gold" id="btnProjCue">릴 교체 큐 마크 ◉</button>
@@ -969,6 +985,6 @@
     }
   }, 14000);
 })();</script>
-<script type="module" src="/watchroom/room.js?v=349" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
+<script type="module" src="/watchroom/room.js?v=350" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
 </body>
 </html>

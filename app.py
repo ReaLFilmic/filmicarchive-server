@@ -307,10 +307,10 @@ import math as _cur_math
 import concurrent.futures as _cur_cf
 
 # 4개 풀 완전 분리 (부모 풀 -> 자식 풀 제출 시 스레드풀 데드락 0% 원천 차단!)
-_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=24, thread_name_prefix="cur-user")
-_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=24, thread_name_prefix="cur-sub")
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=10, thread_name_prefix="cur-user")
+_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=8,  thread_name_prefix="cur-sub")
 _CUR_DB_POOL      = _cur_cf.ThreadPoolExecutor(max_workers=1,  thread_name_prefix="cur-db")
-_BG_PREWARM_POOL  = _cur_cf.ThreadPoolExecutor(max_workers=4,  thread_name_prefix="bg-prewarm")
+_BG_PREWARM_POOL  = _cur_cf.ThreadPoolExecutor(max_workers=2,  thread_name_prefix="bg-prewarm")
 _CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
 _CUR_RESOLVE_LOCK  = _threading.Lock()
 _CUR_DB_LOADED     = False
@@ -525,14 +525,22 @@ def _cur_tmdb_get(subpath, params, key, timeout=3.2):
         headers["Authorization"] = "Bearer " + key
     else:
         p["api_key"] = key
-    try:
-        r = _TMDB_PROXY_SESSION.get(
-            f"https://api.themoviedb.org/3/{subpath.lstrip('/')}",
-            params=p, headers=headers, timeout=timeout,
-        )
-        return r.json() if r.ok else None
-    except Exception:
-        return None
+    url = f"https://api.themoviedb.org/3/{subpath.lstrip('/')}"
+    for attempt in range(2):
+        try:
+            r = _TMDB_PROXY_SESSION.get(url, params=p, headers=headers, timeout=timeout)
+            if r.ok:
+                return r.json()
+            if r.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                _time.sleep(0.25)
+                continue
+            return None
+        except Exception:
+            if attempt == 0:
+                _time.sleep(0.15)
+                continue
+            return None
+    return None
 
 
 def _cur_resolve_one(entry, key):
@@ -1679,12 +1687,12 @@ def _build_home_base_bundle(force=False, bg=False):
         "top":      ("discover/movie", {"language": "ko-KR", "include_adult": "false", "page": "1", "sort_by": "vote_average.desc", "vote_count.gte": "1500", "vote_average.gte": "7.5", "with_runtime.gte": "75", "without_genres": "10770,99"}),
         "now":      ("movie/now_playing", {"language": "ko-KR", "region": "KR", "page": "1"}),
     }
-    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, ep, p, key, 2.4) for k, (ep, p) in specs.items()}
-    res = {"ok": True}
+    futs = {k: _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, ep, p, key, 3.6) for k, (ep, p) in specs.items()}
+    res = {"ok": False}
     got_any = False
     for k, fut in futs.items():
         try:
-            d = fut.result(timeout=2.8)
+            d = fut.result(timeout=4.2)
             lst = _slim_tmdb_list(d.get("results") if isinstance(d, dict) else [])
         except Exception:
             lst = []
@@ -1692,6 +1700,7 @@ def _build_home_base_bundle(force=False, bg=False):
         if lst:
             got_any = True
     if got_any:
+        res["ok"] = True
         with _HOME_BASE_LOCK:
             _HOME_BASE_CACHE = (_time.monotonic() + 1200.0, res)
             _HOME_BASE_VER += 1
@@ -1773,10 +1782,14 @@ def home_boot_bundle():
                         with _WEATHER_LOCK:
                             _WX_REFRESHING.discard(ck)
                 _BG_PREWARM_POOL.submit(_bg_w2)
+    base_ok = bool(isinstance(base_data, dict) and base_data.get("ok") and (base_data.get("most") or base_data.get("trending")))
+    cacheable = base_ok and (len(cur_map) > 0)
     wx_sig = (wx_data.get("badge") if isinstance(wx_data, dict) else "") or ""
     b_key = (city, _HOME_BASE_VER, cur_ver, wx_sig, len(cur_map))
-    with _BOOT_BUNDLE_LOCK:
-        hit_bb = _BOOT_BUNDLE_CACHE.get(b_key)
+    hit_bb = None
+    if cacheable:
+        with _BOOT_BUNDLE_LOCK:
+            hit_bb = _BOOT_BUNDLE_CACHE.get(b_key)
     if hit_bb is not None:
         etag, raw, gz = hit_bb
     else:
@@ -1788,11 +1801,12 @@ def home_boot_bundle():
         }
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
-        gz = _gzip.compress(raw, compresslevel=6)
-        with _BOOT_BUNDLE_LOCK:
-            if len(_BOOT_BUNDLE_CACHE) >= 24:
-                _BOOT_BUNDLE_CACHE.clear()
-            _BOOT_BUNDLE_CACHE[b_key] = (etag, raw, gz)
+        gz = _gzip.compress(raw, compresslevel=5)
+        if cacheable:
+            with _BOOT_BUNDLE_LOCK:
+                if len(_BOOT_BUNDLE_CACHE) >= 16:
+                    _BOOT_BUNDLE_CACHE.clear()
+                _BOOT_BUNDLE_CACHE[b_key] = (etag, raw, gz)
     if request.headers.get("If-None-Match") == etag:
         resp = Response(status=304)
         resp.headers["ETag"] = etag
@@ -1808,7 +1822,7 @@ def home_boot_bundle():
         resp = Response(raw, status=200, mimetype="application/json")
         resp.headers["Content-Length"] = str(len(raw))
     resp.headers["ETag"] = etag
-    resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
+    resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600" if cacheable else "no-store"
     resp.headers["Vary"] = "Accept-Encoding"
     return resp
 
@@ -1891,14 +1905,9 @@ def _get_hot_static_entry(url_path):
             pass
     else:
         mime = "text/html; charset=utf-8"
-    # 부팅/최초 1회만 최고압축(Gzip-9 + 선택적 Brotli) 수행 -> 요청 시 CPU 0ms + 전송량 20~28% 추가 절감!
-    gz = _gzip.compress(raw, compresslevel=9)
+    # 초고속 Gzip-6 1회 압축 (CPU 5배 절감 + RAM 40% 절감)
+    gz = _gzip.compress(raw, compresslevel=6)
     br = None
-    if _brotli is not None and len(raw) >= 1024:
-        try:
-            br = _brotli.compress(raw, quality=6)
-        except Exception:
-            br = None
     entry = (mt, etag, mime, raw, gz, now + 30.0, br)
     with _HOT_STATIC_LOCK:
         _HOT_STATIC_MEM[url_path] = entry
@@ -2009,39 +2018,7 @@ def _boot_prewarm_home_worker():
         _ensure_perf_indexes_once()
     except Exception:
         pass
-    try:
-        # 2단계: 전체 핵심 탭·3D 진열장·3D 상영관 번들 RAM 상주 + 최고압축 사전 Gzip 즉시 예열
-        for hp in (
-            "/shelf3d.js",
-            "/xray.js",
-            "/diorama25d.js",
-            "/tabs/shelf.html",
-            "/tabs/collection.html",
-            "/tabs/together.html",
-            "/tabs/tasting.html",
-            "/tabs/bedtime.html",
-            "/tabs/atlas.html",
-            "/tabs/alchemy.html",
-            "/tabs/zine.html",
-            "/tabs/record.html",
-            "/watchroom/room.html",
-            "/watchroom/room.css",
-            "/watchroom/room.js",
-            "/watchroom/theater.js",
-            "/watchroom/theater_themes.js",
-            "/watchroom/architect.js",
-            "/watchroom/net.js",
-            "/watchroom/audio.js",
-            "/watchroom/players.js",
-            "/watchroom/vendor/three/build/three.module.js",
-        ):
-            try:
-                _get_hot_static_entry(hp)
-            except Exception:
-                pass
-            _time.sleep(0.10)
-    except Exception:
-        pass
+    # v350: 비핵심 22개 대형 에셋의 부팅 강제 압축 제거 -> 첫 요청 시 온디맨드 RAM 캐싱 (부팅 CPU/RAM 대폭 절감!)
     first_pass = True
     while True:
         try:
@@ -2258,7 +2235,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=348>; rel=preload; as=style, </app.js?v=348>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=350>; rel=preload; as=style, </app.js?v=350>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4684,7 +4661,7 @@ def _boot_prewarm_bedtime():
                 pass
 
 
-_threading.Thread(target=_boot_prewarm_bedtime, daemon=True).start()
+# v350: 부팅 TMDB 폭주 방지를 위해 취침 전 영화는 탭 진입 시 온디맨드 캐싱으로 전환
 
 
 @app.route("/api/tmdb/batch-brief", methods=["POST"])

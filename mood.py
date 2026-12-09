@@ -22,15 +22,10 @@ _SESSION = requests.Session()
 _ADAPTER = requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=64)
 _SESSION.mount("https://", _ADAPTER)
 _SESSION.mount("http://", _ADAPTER)
-_POOL = _cf.ThreadPoolExecutor(max_workers=24, thread_name_prefix="mood-v348")
+_POOL = _cf.ThreadPoolExecutor(max_workers=8, thread_name_prefix="mood-v350")
 
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
-_TMDB_FALLBACK = (
-    "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIzMjhjMWZiNTBlOGI0NmZiM2Y5YzUxNjFl"
-    "OTk3ZjM3NyIsIm5iZiI6MTc3NjM2MDA1NS40MTg5OTk5LCJzdWIiOiI2OWUxM2Fi"
-    "Nzg4OWM2NWYwMGY0MTlkYTkiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lv"
-    "biI6MX0.d5z5W610uW0Y8gX42725i_9bH2mB5_v0q7J2tL2V0L8"
-)
+_TMDB_FALLBACK = "03d13268fd8493feaf306767a3791f7a"
 
 _KW_ID_CACHE = {}
 _MOOD_RESP_CACHE = {}
@@ -328,14 +323,22 @@ def _tmdb_get(subpath, params=None, timeout=2.4):
         headers["Authorization"] = "Bearer " + key
     else:
         p["api_key"] = key
-    try:
-        r = _SESSION.get(
-            f"https://api.themoviedb.org/3/{subpath.lstrip('/')}",
-            params=p, headers=headers, timeout=timeout,
-        )
-        return r.json() if r.ok else None
-    except Exception:
-        return None
+    url = f"https://api.themoviedb.org/3/{subpath.lstrip('/')}"
+    for attempt in range(2):
+        try:
+            r = _SESSION.get(url, params=p, headers=headers, timeout=timeout)
+            if r.ok:
+                return r.json()
+            if r.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                time.sleep(0.25)
+                continue
+            return None
+        except Exception:
+            if attempt == 0:
+                time.sleep(0.15)
+                continue
+            return None
+    return None
 
 
 def _extract_tokens(text):
@@ -904,6 +907,22 @@ def _run_open_universe_search(parsed, salt=0, gemini_obj=None):
         m["_moodFit"] = round(ent["score"], 2)
         m["_moodReason"] = ent["reason"]
         ranked.append((ent["score"] + jitter, m))
+
+    # 안전 구제: 극희귀 단어 등으로 0건일 때 원문/키워드 기반 완화 검색 1회 보강
+    if not ranked:
+        fb_p = {"language": "ko-KR", "include_adult": "false", "sort_by": "vote_average.desc", "vote_count.gte": "180", "page": str(1 + (int(salt or 0) % 3))}
+        if parsed["genres"]:
+            fb_p["with_genres"] = str(parsed["genres"][0])
+        if without_str:
+            fb_p["without_genres"] = without_str
+        fb_d = _tmdb_get("discover/movie", fb_p, timeout=2.8) or {}
+        for r in (fb_d.get("results") or [])[:12]:
+            _consider(r, 3.0, f"'{parsed['raw'][:20]}' 정서에 맞춰 제안한 작품")
+        for tid, ent in bag.items():
+            m = ent["m"]
+            m["_moodFit"] = round(ent["score"], 2)
+            m["_moodReason"] = ent["reason"]
+            ranked.append((ent["score"], m))
 
     ranked.sort(key=lambda x: x[0], reverse=True)
     direct_items = [m for _, m in ranked[:16]]

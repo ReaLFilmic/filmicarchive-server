@@ -5228,7 +5228,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "348";
+  var TAB_VER = "350";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -8098,10 +8098,14 @@
       var _earlyBootP = (window.__FA_EARLY__ && window.__FA_EARLY__.boot) ? window.__FA_EARLY__.boot : null;
       var baseProm = (location.protocol === "http:" || location.protocol === "https:")
         ? (_earlyBootP
-            ? _earlyBootP.then(function (x) { return (x && x.base && x.base.ok) ? x.base : null; })
+            ? _earlyBootP.then(function (x) {
+                var xb = x && x.base;
+                if (xb && xb.ok && ((xb.most && xb.most.length) || (xb.trending && xb.trending.length))) return xb;
+                return fetch("/api/home/base-bundle", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+              })
             : fetch("/api/home/base-bundle", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }))
             .then(function (b) {
-              if (b && b.ok && ((b.most && b.most.length) || (b.trending && b.trending.length))) {
+              if (b && ((b.most && b.most.length) || (b.trending && b.trending.length))) {
                 if (b.now && b.now.length && !(mNowPlayingCache && mNowPlayingCache.length)) mNowPlayingCache = b.now;
                 return [b.most || null, b.trending || null, b.ko || null, b.top || null];
               }
@@ -11012,7 +11016,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=348").then(function (mod) {
+          import("/xray.js?v=350").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11025,7 +11029,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=348").then(function (mod) {
+          import("/diorama25d.js?v=350").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
