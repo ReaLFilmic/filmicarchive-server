@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v359";
-const CACHE_IMG    = "fa-img-v359";
-const CACHE_API    = "fa-api-v359";
+const CACHE_STATIC = "fa-static-v360";
+const CACHE_IMG    = "fa-img-v360";
+const CACHE_API    = "fa-api-v360";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 300;
 let _imgWriteTick = 0;
@@ -28,7 +28,7 @@ self.addEventListener("activate", (e) => {
 function isCacheFirstStatic(url) {
   if (url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com") return true;
   if (url.hostname === "cdn.jsdelivr.net" && (
-    url.pathname.indexOf("pretendard") >= 0 || url.pathname.indexOf("@huggingface/transformers") >= 0
+    url.pathname.indexOf("pretendard") >= 0 || url.pathname.indexOf("@huggingface/transformers") >= 0 || url.pathname.indexOf("maplibre-gl") >= 0
   )) return true;
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;

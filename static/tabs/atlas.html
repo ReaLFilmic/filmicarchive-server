@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>성지순례 3D</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.css">
 <style>
   :root{
     --bg:transparent;--panel:#121319;--panel2:#1a1c25;--panel3:#222532;
     --ink:#f3f4f8;--mut:#9a9dad;--dim:#6f7386;
     --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.22);
-    --accent:#f4f4f7;--accent-ink:#111114;--sky:#38bdf8;--mint:#34d399;--gold:#fbbf24;--rose:#fb7185;
+    --accent:#f4f4f7;--accent-ink:#111114;--sky:#38bdf8;--mint:#34d399;--gold:#fbbf24;
     --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Noto Sans KR",system-ui,sans-serif;
   }
   html[data-mode="light"]{
     --panel:#ffffff;--panel2:#f3f4f8;--panel3:#e8eaf2;
     --ink:#141418;--mut:#555866;--dim:#7b7f90;
     --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.22);
-    --accent:#141418;--accent-ink:#ffffff;--sky:#0284c7;--mint:#059669;--gold:#b45309;--rose:#e11d48;
+    --accent:#141418;--accent-ink:#ffffff;--sky:#0284c7;--mint:#059669;--gold:#b45309;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
   .wrap{max-width:1280px;margin:0 auto;padding:8px 14px 48px}
 
-  /* 상단 지역 선택 헤더 */
   .top-bar{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
   .hd-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .hd-row h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
@@ -53,48 +53,63 @@
   .hub-pill:hover{border-color:var(--edge-hi);color:var(--ink)}
   .hub-pill.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
-  /* 메인 2열 레이아웃 (좌: 초정밀 3D 지구본 / 우: 지역 영화 목록 & 1일 코스 생성기) */
-  .main-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(340px,0.92fr);gap:14px;align-items:start}
+  .main-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,0.90fr);gap:14px;align-items:start}
 
   .globe-card{
     position:relative;border-radius:16px;overflow:hidden;
-    background:radial-gradient(circle at 50% 45%,#0b1526 0%,#050810 100%);
-    border:1px solid var(--edge);box-shadow:0 20px 52px rgba(0,0,0,.38);
+    background:#070d18;border:1px solid var(--edge);box-shadow:0 20px 52px rgba(0,0,0,.38);
+    height:580px;
   }
-  #globeCanvas{display:block;width:100%;height:560px;cursor:grab;touch-action:none}
-  #globeCanvas:active{cursor:grabbing}
+  #mapView{position:absolute;inset:0;width:100%;height:100%}
+  .maplibregl-ctrl-attrib{font-size:10px !important;background:rgba(8,10,16,.62) !important;color:rgba(255,255,255,.65) !important}
+  .maplibregl-ctrl-attrib a{color:rgba(255,255,255,.78) !important}
 
   .g-hud-top{
-    position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;
+    position:absolute;top:12px;left:12px;right:12px;z-index:5;
+    display:flex;justify-content:space-between;align-items:flex-start;
     gap:8px;pointer-events:none;flex-wrap:wrap;
   }
   .g-badge{
     pointer-events:auto;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
-    background:rgba(10,14,24,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    border:1px solid rgba(255,255,255,.14);color:#f3f4f8;font-size:12px;font-weight:700;
+    background:rgba(10,14,24,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.16);color:#f3f4f8;font-size:12px;font-weight:700;
   }
   .g-dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8}
   .g-ctrls{pointer-events:auto;display:flex;gap:5px;flex-wrap:wrap}
   .g-btn{
-    height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
-    background:rgba(10,14,24,.78);backdrop-filter:blur(10px);color:#f3f4f8;
+    height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.20);
+    background:rgba(10,14,24,.84);backdrop-filter:blur(10px);color:#f3f4f8;
     font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
   }
   .g-btn:hover{border-color:#38bdf8;color:#38bdf8}
   .g-btn.on{background:#38bdf8;border-color:#38bdf8;color:#06111c}
 
-  /* 3D 핀 호버 라벨 & 선택 스팟 카드 */
-  .g-tip{
-    position:absolute;pointer-events:none;z-index:5;padding:6px 10px;border-radius:8px;
-    background:rgba(8,10,16,.92);border:1px solid rgba(56,189,248,.45);color:#fff;
-    font-size:11.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-125%);
-    box-shadow:0 8px 24px rgba(0,0,0,.5);
+  /* 커스텀 3D 지도 마커 */
+  .fa-pin{
+    display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+    transform-origin:bottom center;transition:transform .16s ease;
   }
+  .fa-pin:hover{z-index:20;transform:scale(1.12)}
+  .fa-pin-dot{
+    width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+    background:#0ea5e9;border:2.5px solid #ffffff;color:#ffffff;
+    font-size:11px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.55);
+  }
+  .fa-pin.course .fa-pin-dot{background:#10b981;width:28px;height:28px;font-size:12px}
+  .fa-pin.sel .fa-pin-dot{background:#f59e0b;width:30px;height:30px;box-shadow:0 0 0 5px rgba(251,191,36,.32),0 6px 18px rgba(0,0,0,.6)}
+  .fa-pin-lbl{
+    padding:3px 7px;border-radius:7px;background:rgba(8,10,16,.88);border:1px solid rgba(255,255,255,.18);
+    color:#f4f5f8;font-size:11px;font-weight:700;white-space:nowrap;
+    box-shadow:0 4px 12px rgba(0,0,0,.45);max-width:130px;overflow:hidden;text-overflow:ellipsis;
+  }
+  .fa-pin.sel .fa-pin-lbl{border-color:#fbbf24;color:#fef08a}
+  .fa-pin.course .fa-pin-lbl{border-color:#34d399}
+
   .g-spot-pop{
-    position:absolute;left:12px;right:12px;bottom:12px;z-index:6;
+    position:absolute;left:12px;right:12px;bottom:12px;z-index:8;
     display:flex;gap:12px;align-items:center;padding:11px 13px;border-radius:13px;
-    background:rgba(11,14,22,.90);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    border:1px solid rgba(255,255,255,.16);color:#f3f4f8;
+    background:rgba(11,14,22,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.18);color:#f3f4f8;
   }
   .g-spot-pop[hidden]{display:none}
   .g-spot-pop img{width:48px;height:70px;border-radius:6px;object-fit:cover;flex:none;background:#1e2230}
@@ -106,14 +121,14 @@
   .g-spot-acts .btn{height:28px;padding:0 9px;font-size:11px;border-radius:8px}
   .g-close{
     position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;border:0;
-    background:rgba(255,255,255,.10);color:#fff;cursor:pointer;font-size:13px;line-height:1;
+    background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:13px;line-height:1;
   }
 
-  /* 우측 패널: 영화 목록 & 1일 코스 생성기 */
+  /* 우측 패널 */
   .side-panel{
     display:flex;flex-direction:column;gap:10px;padding:13px;border-radius:16px;
     background:var(--panel);border:1px solid var(--edge);
-    max-height:660px;overflow:hidden;
+    height:580px;overflow:hidden;
   }
   .side-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .stab{
@@ -127,7 +142,7 @@
     flex:1;min-width:120px;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--edge);
     background:var(--panel2);color:var(--ink);font:inherit;font-size:12px;outline:none;
   }
-  .scroll-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;min-height:240px}
+  .scroll-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;min-height:200px}
 
   .film-row{
     display:flex;gap:10px;align-items:center;padding:9px;border-radius:11px;
@@ -149,7 +164,6 @@
   }
   .pick-btn.on{background:var(--mint);border-color:var(--mint);color:#041c14}
 
-  /* 하루짜리 코스 생성기 UI */
   .course-ctrl{
     display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:11px;
     background:var(--panel2);border:1px solid var(--edge);
@@ -167,7 +181,7 @@
   }
   .stop-card:hover{border-color:var(--sky)}
   .stop-num{
-    width:26px;height:26px;border-radius:50%;flex:none;background:var(--sky);color:#041624;
+    width:26px;height:26px;border-radius:50%;flex:none;background:var(--mint);color:#041c14;
     font-size:12px;font-weight:800;display:grid;place-items:center;margin-top:2px;
   }
   .stop-body{flex:1;min-width:0}
@@ -175,16 +189,14 @@
   .stop-title{font-size:13.5px;font-weight:800;margin-top:1px}
   .stop-place{font-size:11.5px;color:var(--sky);font-weight:600}
   .stop-note{font-size:11.5px;color:var(--mut);margin-top:3px;line-height:1.45}
-  .leg-bar{
-    font-size:11px;color:var(--dim);padding:0 0 0 22px;display:flex;align-items:center;gap:6px;
-  }
+  .leg-bar{font-size:11px;color:var(--dim);padding:0 0 0 22px;display:flex;align-items:center;gap:6px}
   .course-foot{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--edge)}
   .empty{padding:28px 14px;text-align:center;color:var(--mut);font-size:12.5px}
 
   @media (max-width:940px){
     .main-grid{grid-template-columns:1fr}
-    #globeCanvas{height:400px}
-    .side-panel{max-height:none}
+    .globe-card{height:420px}
+    .side-panel{height:auto;max-height:none}
     .scroll-list{max-height:460px}
   }
 </style>
@@ -223,17 +235,19 @@
 
   <div class="main-grid">
     <section class="globe-card">
-      <canvas id="globeCanvas"></canvas>
+      <div id="mapView"></div>
       <div class="g-hud-top">
         <div class="g-badge"><i class="g-dot"></i><span id="globeStat">부산 촬영지 불러오는 중…</span></div>
         <div class="g-ctrls">
-          <button type="button" class="g-btn on" id="btnMapStyle" title="정밀 도로지도 / 위성사진 전환">정밀 지도</button>
-          <button type="button" class="g-btn" id="btnZoomIn" title="세세하게 확대">+</button>
-          <button type="button" class="g-btn" id="btnZoomOut" title="지구본 축소">−</button>
+          <button type="button" class="g-btn on" data-mstyle="osm">정밀 지도</button>
+          <button type="button" class="g-btn" data-mstyle="dark">다크</button>
+          <button type="button" class="g-btn" data-mstyle="sat">위성</button>
+          <button type="button" class="g-btn on" id="btnPitch">3D 각도</button>
+          <button type="button" class="g-btn" id="btnGlobeOut" title="지구본 전체로 축소">지구본</button>
           <button type="button" class="g-btn" id="btnRefocus" title="선택 지역 밀착 보기">도시 밀착</button>
         </div>
       </div>
-      <div class="g-tip" id="globeTip" hidden></div>
+
       <div class="g-spot-pop" id="spotPop" hidden>
         <button type="button" class="g-close" id="btnClosePop" aria-label="닫기">×</button>
         <img id="popImg" src="" alt="">
@@ -257,7 +271,6 @@
         <button type="button" class="stab" data-stab="course" id="tabCourse">하루 성지순례 코스 <span id="courseCntBadge"></span></button>
       </div>
 
-      <!-- 탭 1: 선택한 지역 촬영 영화 리스트 -->
       <div id="paneFilms" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
         <div class="sub-tools">
           <input type="text" class="mini-in" id="filterIn" placeholder="이 지역 영화·장소 필터…">
@@ -267,7 +280,6 @@
         <div class="scroll-list" id="filmList"><div class="empty">선택한 지역의 촬영 영화를 불러오는 중…</div></div>
       </div>
 
-      <!-- 탭 2: 하루짜리 시네마 성지순례 코스 생성기 -->
       <div id="paneCourse" hidden style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
         <div class="course-ctrl">
           <div class="course-row">
@@ -292,735 +304,557 @@
   </div>
 </div>
 
-<script type="module">
-import * as THREE from "/watchroom/vendor/three/build/three.module.js";
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+<script>
+(function () {
+  "use strict";
 
-const $ = (id) => document.getElementById(id);
-const APP = (() => { try { return (window.parent && window.parent !== window && window.parent.APP) ? window.parent.APP : null; } catch { return null; } })();
-const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-
-function apiOrigin() {
-  try { if (window.parent && window.parent.location && window.parent.location.origin !== "null") return window.parent.location.origin; } catch {}
-  return (location.origin && location.origin !== "null") ? location.origin : "";
-}
-
-/* ── 상태 ── */
-let curRegion = { name: "부산", en: "Busan", country: "대한민국", lat: 35.125, lon: 129.065, radius_km: 22, zoom_deg: 0.22 };
-let allSpots = [];
-let selectedSpot = null;
-let courseStops = [];
-let desiredStops = 5;
-let activeTab = "films";
-let mapLayer = "voyager"; // "voyager" (정밀 지도) | "sat" (위성사진)
-let loadSeq = 0;
-
-/* ── 거리 & 동선 최적화 (Haversine + Nearest-Neighbor + 2-Opt TSP) ── */
-function haversineKm(lat1, lon1, lat2, lon2) {
-  const R = 6371, rad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function optimizeRouteOrder(list) {
-  if (!list || list.length <= 2) return (list || []).slice();
-  const rem = list.slice();
-  // 가장 서쪽/중심에 가까운 지점부터 시작해 자연스러운 한 방향 동선 구성
-  rem.sort((a, b) => a.lon - b.lon);
-  const path = [rem.shift()];
-  while (rem.length) {
-    const last = path[path.length - 1];
-    let bestI = 0, bestD = Infinity;
-    for (let i = 0; i < rem.length; i++) {
-      const d = haversineKm(last.lat, last.lon, rem[i].lat, rem[i].lon);
-      if (d < bestD) { bestD = d; bestI = i; }
-    }
-    path.push(rem.splice(bestI, 1)[0]);
+  var $ = function (id) { return document.getElementById(id); };
+  var APP = (function () {
+    try { return (window.parent && window.parent !== window && window.parent.APP) ? window.parent.APP : null; }
+    catch (e) { return null; }
+  })();
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
   }
-  // 2-opt 교차 경로 제거
-  let improved = true;
-  while (improved) {
-    improved = false;
-    for (let i = 1; i < path.length - 2; i++) {
-      for (let j = i + 1; j < path.length - 1; j++) {
-        const d0 = haversineKm(path[i - 1].lat, path[i - 1].lon, path[i].lat, path[i].lon)
-                 + haversineKm(path[j].lat, path[j].lon, path[j + 1].lat, path[j + 1].lon);
-        const d1 = haversineKm(path[i - 1].lat, path[i - 1].lon, path[j].lat, path[j].lon)
-                 + haversineKm(path[i].lat, path[i].lon, path[j + 1].lat, path[j + 1].lon);
-        if (d1 + 0.05 < d0) {
-          const rev = path.slice(i, j + 1).reverse();
-          path.splice(i, j - i + 1, ...rev);
-          improved = true;
+  function apiOrigin() {
+    try { if (window.parent && window.parent.location && window.parent.location.origin !== "null") return window.parent.location.origin; } catch (e) {}
+    return (location.origin && location.origin !== "null") ? location.origin : "";
+  }
+
+  var curRegion = { name: "부산", en: "Busan", country: "대한민국", lat: 35.125, lon: 129.065, radius_km: 22, zoom_deg: 0.22 };
+  var allSpots = [];
+  var selectedSpot = null;
+  var courseStops = [];
+  var desiredStops = 5;
+  var curStyle = "osm";
+  var is3dPitch = true;
+  var loadSeq = 0;
+
+  var map = null;
+  var mapReady = false;
+  var markers = [];
+
+  /* ── Haversine 거리 & Nearest-Neighbor + 2-Opt TSP 동선 최적화 ── */
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    var R = 6371, rad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function optimizeRouteOrder(list) {
+    if (!list || list.length <= 2) return (list || []).slice();
+    var rem = list.slice().sort(function (a, b) { return a.lon - b.lon; });
+    var path = [rem.shift()];
+    while (rem.length) {
+      var last = path[path.length - 1], bestI = 0, bestD = Infinity;
+      for (var i = 0; i < rem.length; i++) {
+        var d = haversineKm(last.lat, last.lon, rem[i].lat, rem[i].lon);
+        if (d < bestD) { bestD = d; bestI = i; }
+      }
+      path.push(rem.splice(bestI, 1)[0]);
+    }
+    var improved = true;
+    while (improved) {
+      improved = false;
+      for (var a = 1; a < path.length - 2; a++) {
+        for (var b = a + 1; b < path.length - 1; b++) {
+          var d0 = haversineKm(path[a - 1].lat, path[a - 1].lon, path[a].lat, path[a].lon) +
+                   haversineKm(path[b].lat, path[b].lon, path[b + 1].lat, path[b + 1].lon);
+          var d1 = haversineKm(path[a - 1].lat, path[a - 1].lon, path[b].lat, path[b].lon) +
+                   haversineKm(path[a].lat, path[a].lon, path[b + 1].lat, path[b + 1].lon);
+          if (d1 + 0.05 < d0) {
+            var rev = path.slice(a, b + 1).reverse();
+            Array.prototype.splice.apply(path, [a, b - a + 1].concat(rev));
+            improved = true;
+          }
         }
       }
     }
-  }
-  return path;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   초정밀 3D 지구본 + 곡면 실시간 슬리피맵 타일 투영 패치 (Three.js)
-   선택한 지역으로 가까이 줌인하면 3D 구체 표면 위에 실제 도로·항구·다리 지도가 선명하게 펼쳐집니다!
-═══════════════════════════════════════════════════════════════════════════ */
-const EARTH_R = 10.0;
-const canvas = $("globeCanvas");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 200);
-
-// 조명
-scene.add(new THREE.AmbientLight(0xdbe8ff, 1.35));
-const sun = new THREE.DirectionalLight(0xffffff, 1.05);
-sun.position.set(16, 12, 18);
-scene.add(sun);
-
-// 1) 베이스 3D 지구본 (경량 고대비 벡터 위경도 + 대륙 실루엣 캔버스)
-function makeBaseEarthTex() {
-  const W = 1024, H = 512;
-  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const g = cv.getContext("2d");
-  const grd = g.createLinearGradient(0, 0, 0, H);
-  grd.addColorStop(0, "#0b1a2e"); grd.addColorStop(0.5, "#071120"); grd.addColorStop(1, "#0b1a2e");
-  g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  // 위경도 그리드
-  g.strokeStyle = "rgba(56,189,248,0.12)"; g.lineWidth = 1;
-  for (let x = 0; x <= W; x += W / 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-  for (let y = 0; y <= H; y += H / 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-const earthMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(EARTH_R, 64, 48),
-  new THREE.MeshStandardMaterial({ map: makeBaseEarthTex(), roughness: 0.85, metalness: 0.08 })
-);
-scene.add(earthMesh);
-
-// 대기권 프레넬 림 글로우
-const atmoMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(EARTH_R * 1.032, 48, 36),
-  new THREE.ShaderMaterial({
-    transparent: true, side: THREE.BackSide, depthWrite: false,
-    vertexShader: "varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-    fragmentShader: "varying vec3 vN; void main(){ float i=pow(max(0.0,0.68-dot(vN,vec3(0.,0.,1.))),3.0); gl_FragColor=vec4(0.22,0.74,0.98,i*0.55); }"
-  })
-);
-scene.add(atmoMesh);
-
-// 2) 선택 지역 초정밀 곡면 슬리피맵 타일 오버레이 그룹 (줌인 시 도로·항구·해변·다리까지 선명!)
-const tileGroup = new THREE.Group();
-scene.add(tileGroup);
-const tileTexCache = new Map();
-
-function latLonToVec3(lat, lon, radius = EARTH_R) {
-  const phi = (90 - lat) * (Math.PI / 180);
-  const theta = (lon + 180) * (Math.PI / 180);
-  return new THREE.Vector3(
-    -radius * Math.sin(phi) * Math.cos(theta),
-     radius * Math.cos(phi),
-     radius * Math.sin(phi) * Math.sin(theta)
-  );
-}
-
-function lon2tile(lon, z) { return Math.floor(((lon + 180) / 360) * Math.pow(2, z)); }
-function lat2tile(lat, z) {
-  const r = lat * Math.PI / 180;
-  return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
-}
-function tile2lon(x, z) { return (x / Math.pow(2, z)) * 360 - 180; }
-function tile2lat(y, z) {
-  const n = Math.PI - (2 * Math.PI * y) / Math.pow(2, z);
-  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-}
-
-function buildSphericalTileGeo(lonW, lonE, latN, latS, r = EARTH_R * 1.0018, seg = 8) {
-  const verts = [], uvs = [], idx = [];
-  for (let iy = 0; iy <= seg; iy++) {
-    const v = iy / seg;
-    const lat = latN + (latS - latN) * v;
-    for (let ix = 0; ix <= seg; ix++) {
-      const u = ix / seg;
-      const lon = lonW + (lonE - lonW) * u;
-      const p = latLonToVec3(lat, lon, r);
-      verts.push(p.x, p.y, p.z);
-      uvs.push(u, 1 - v);
-    }
-  }
-  const st = seg + 1;
-  for (let iy = 0; iy < seg; iy++) {
-    for (let ix = 0; ix < seg; ix++) {
-      const a = iy * st + ix, b = a + 1, c = (iy + 1) * st + ix, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-const texLoader = new THREE.TextureLoader();
-texLoader.setCrossOrigin("anonymous");
-
-function getTileUrl(z, x, y) {
-  const maxN = Math.pow(2, z);
-  const wx = ((x % maxN) + maxN) % maxN;
-  if (mapLayer === "sat") {
-    return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${wx}`;
-  }
-  const sub = ["a", "b", "c", "d"][(wx + y) & 3];
-  return `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/${z}/${wx}/${y}@2x.png`;
-}
-
-let lastTileSig = "";
-function syncRegionTiles(force = false) {
-  // 카메라 거리(camDist)에 따라 자동으로 줌 레벨(z = 4 .. 13) 결정 -> 가까이 당길수록 도로·다리까지 초선명!
-  const alt = Math.max(0.18, camDist - EARTH_R);
-  let z = 5;
-  if (alt < 0.35) z = 13;
-  else if (alt < 0.72) z = 12;
-  else if (alt < 1.35) z = 11;
-  else if (alt < 2.6) z = 10;
-  else if (alt < 5.0) z = 8;
-  else if (alt < 9.5) z = 6;
-  else z = 4;
-
-  const cx = lon2tile(camLon, z);
-  const cy = lat2tile(camLat, z);
-  const sig = `${mapLayer}|${z}|${cx}|${cy}`;
-  if (!force && sig === lastTileSig) return;
-  lastTileSig = sig;
-
-  while (tileGroup.children.length) {
-    const ch = tileGroup.children.pop();
-    if (ch.geometry) ch.geometry.dispose();
+    return path;
   }
 
-  const maxN = Math.pow(2, z);
-  const half = z >= 11 ? 3 : 2; // 7x7 또는 5x5 정밀 타일 격자
-  for (let dy = -half; dy <= half; dy++) {
-    const ty = cy + dy;
-    if (ty < 0 || ty >= maxN) continue;
-    const latN = tile2lat(ty, z), latS = tile2lat(ty + 1, z);
-    for (let dx = -half; dx <= half; dx++) {
-      const tx = cx + dx;
-      const lonW = tile2lon(tx, z), lonE = tile2lon(tx + 1, z);
-      const url = getTileUrl(z, tx, ty);
-      let mat = tileTexCache.get(url);
-      if (!mat) {
-        const tex = texLoader.load(url);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
-        mat = new THREE.MeshBasicMaterial({ map: tex, transparent: false, polygonOffset: true, polygonOffsetFactor: -1 });
-        if (tileTexCache.size > 320) tileTexCache.clear();
-        tileTexCache.set(url, mat);
+  /* ── MapLibre GL JS v5: 3D 지구본(Globe Projection) + 도시 밀착 정밀 3D 지도 ── */
+  function buildMapStyle(styleKey) {
+    var sources = {
+      osm: {
+        type: "raster",
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: "© OpenStreetMap"
+      },
+      dark: {
+        type: "raster",
+        tiles: [
+          "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+          "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+          "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
+        ],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: "© CARTO · OSM"
+      },
+      sat: {
+        type: "raster",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        tileSize: 256,
+        maxzoom: 18,
+        attribution: "© Esri"
       }
-      const mesh = new THREE.Mesh(buildSphericalTileGeo(lonW, lonE, latN, latS, EARTH_R * 1.0018, 6), mat);
-      tileGroup.add(mesh);
+    };
+    return {
+      version: 8,
+      projection: { type: "globe" },
+      sources: { base: sources[styleKey] || sources.osm },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#070e1b" } },
+        { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 180 } }
+      ]
+    };
+  }
+
+  function ensureRouteLayers() {
+    if (!map || !mapReady) return;
+    var geojson = buildRouteGeoJson();
+    if (map.getSource("course-route")) {
+      map.getSource("course-route").setData(geojson);
+      return;
+    }
+    map.addSource("course-route", { type: "geojson", data: geojson });
+    map.addLayer({
+      id: "course-route-glow",
+      type: "line",
+      source: "course-route",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#34d399", "line-width": 8, "line-opacity": 0.28, "line-blur": 4 }
+    });
+    map.addLayer({
+      id: "course-route-line",
+      type: "line",
+      source: "course-route",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#34d399", "line-width": 3.2, "line-dasharray": [2, 1.4] }
+    });
+  }
+
+  function buildRouteGeoJson() {
+    if (courseStops.length < 2) return { type: "FeatureCollection", features: [] };
+    var coords = [];
+    for (var i = 0; i < courseStops.length - 1; i++) {
+      var a = courseStops[i], b = courseStops[i + 1];
+      // 구간마다 부드러운 곡선 보간
+      var steps = 16;
+      var dLon = b.lon - a.lon, dLat = b.lat - a.lat;
+      var curveOff = Math.min(0.012, Math.hypot(dLon, dLat) * 0.14);
+      var perpLon = -dLat, perpLat = dLon;
+      var pLen = Math.hypot(perpLon, perpLat) || 1;
+      perpLon /= pLen; perpLat /= pLen;
+      for (var s = 0; s <= steps; s++) {
+        var t = s / steps;
+        var arc = Math.sin(t * Math.PI) * curveOff;
+        coords.push([a.lon + dLon * t + perpLon * arc, a.lat + dLat * t + perpLat * arc]);
+      }
+    }
+    return {
+      type: "FeatureCollection",
+      features: [{ type: "Feature", geometry: { type: "LineString", coordinates: coords }, properties: {} }]
+    };
+  }
+
+  function initMap() {
+    if (typeof maplibregl === "undefined") {
+      $("globeStat").textContent = "지도 엔진을 불러오는 중입니다…";
+      return;
+    }
+    map = new maplibregl.Map({
+      container: "mapView",
+      style: buildMapStyle(curStyle),
+      center: [curRegion.lon, curRegion.lat],
+      zoom: 11.4,
+      pitch: 46,
+      bearing: -8,
+      antialias: true,
+      maxPitch: 70
+    });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    map.on("style.load", function () {
+      mapReady = true;
+      try { map.setProjection({ type: "globe" }); } catch (e) {}
+      ensureRouteLayers();
+    });
+    map.on("load", function () {
+      mapReady = true;
+      ensureRouteLayers();
+      rebuildMarkers();
+    });
+  }
+
+  function clearMarkers() {
+    while (markers.length) {
+      try { markers.pop().remove(); } catch (e) {}
     }
   }
-}
 
-// 3) 핀 & 1일 코스 3D 아크 라인 레이어
-const pinGroup = new THREE.Group();
-const routeGroup = new THREE.Group();
-scene.add(pinGroup, routeGroup);
+  function rebuildMarkers() {
+    clearMarkers();
+    if (!map) return;
+    var courseOrder = {};
+    courseStops.forEach(function (s, idx) { courseOrder[s.id] = idx + 1; });
 
-let pinMeshes = [];
-const pinGeo = new THREE.SphereGeometry(1, 14, 10);
-const stemGeo = new THREE.CylinderGeometry(0.18, 0.04, 1, 8);
-const ringGeo = new THREE.RingGeometry(1.1, 1.55, 20);
-
-function rebuildPins() {
-  while (pinGroup.children.length) pinGroup.remove(pinGroup.children[0]);
-  pinMeshes = [];
-  const inCourseIds = new Map();
-  courseStops.forEach((s, idx) => inCourseIds.set(s.id, idx + 1));
-
-  const scaleBase = Math.max(0.012, Math.min(0.14, (camDist - EARTH_R) * 0.022));
-  allSpots.forEach((sp) => {
-    const num = inCourseIds.get(sp.id) || 0;
-    const isSel = !!(selectedSpot && selectedSpot.id === sp.id);
-    const col = isSel ? 0xfbbf24 : (num > 0 ? 0x34d399 : 0x38bdf8);
-
-    const g = new THREE.Group();
-    const pos = latLonToVec3(sp.lat, sp.lon, EARTH_R * 1.0025);
-    const nrm = pos.clone().normalize();
-    g.position.copy(pos);
-    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm);
-
-    const stemH = scaleBase * (isSel ? 3.2 : (num > 0 ? 2.8 : 2.1));
-    const stem = new THREE.Mesh(stemGeo, new THREE.MeshBasicMaterial({ color: col }));
-    stem.scale.set(scaleBase * 0.7, stemH, scaleBase * 0.7);
-    stem.position.y = stemH * 0.5;
-
-    const headR = scaleBase * (isSel ? 1.35 : (num > 0 ? 1.15 : 0.85));
-    const head = new THREE.Mesh(pinGeo, new THREE.MeshBasicMaterial({ color: col }));
-    head.scale.setScalar(headR);
-    head.position.y = stemH + headR * 0.4;
-    head.userData = { spot: sp };
-
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: isSel ? 0.95 : 0.48 }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.scale.setScalar(scaleBase * (isSel ? 1.45 : 1.0));
-    ring.position.y = 0.002;
-
-    g.add(stem, head, ring);
-    g.userData = { spot: sp, baseScale: scaleBase, head, stem, ring, isSel, num };
-    pinGroup.add(g);
-    pinMeshes.push(head);
-  });
-}
-
-function updatePinScales() {
-  const sc = Math.max(0.007, Math.min(0.14, (camDist - EARTH_R) * 0.020));
-  for (const g of pinGroup.children) {
-    const u = g.userData;
-    if (!u || !u.head) continue;
-    const stemH = sc * (u.isSel ? 3.2 : (u.num > 0 ? 2.8 : 2.1));
-    u.stem.scale.set(sc * 0.7, stemH, sc * 0.7);
-    u.stem.position.y = stemH * 0.5;
-    const headR = sc * (u.isSel ? 1.35 : (u.num > 0 ? 1.15 : 0.85));
-    u.head.scale.setScalar(headR);
-    u.head.position.y = stemH + headR * 0.4;
-    u.ring.scale.setScalar(sc * (u.isSel ? 1.5 : 1.0));
+    allSpots.forEach(function (sp) {
+      var num = courseOrder[sp.id] || 0;
+      var isSel = !!(selectedSpot && selectedSpot.id === sp.id);
+      var el = document.createElement("div");
+      el.className = "fa-pin" + (num ? " course" : "") + (isSel ? " sel" : "");
+      el.innerHTML =
+        '<span class="fa-pin-dot">' + (num ? num : "●") + '</span>' +
+        '<span class="fa-pin-lbl">' + esc(sp.ko) + '</span>';
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        selectSpot(sp, true);
+      });
+      var mk = new maplibregl.Marker({ element: el, anchor: "left" })
+        .setLngLat([sp.lon, sp.lat])
+        .addTo(map);
+      markers.push(mk);
+    });
+    ensureRouteLayers();
   }
-}
 
-function rebuildCourseArcs() {
-  while (routeGroup.children.length) {
-    const ch = routeGroup.children.pop();
-    if (ch.geometry) ch.geometry.dispose();
-  }
-  if (courseStops.length < 2) return;
-  for (let i = 0; i < courseStops.length - 1; i++) {
-    const a = courseStops[i], b = courseStops[i + 1];
-    const v0 = latLonToVec3(a.lat, a.lon, EARTH_R * 1.003);
-    const v1 = latLonToVec3(b.lat, b.lon, EARTH_R * 1.003);
-    const chord = v0.distanceTo(v1);
-    const lift = Math.min(0.45, Math.max(0.012, chord * 0.24));
-    const mid = v0.clone().add(v1).multiplyScalar(0.5).normalize().multiplyScalar(EARTH_R * 1.003 + lift);
-    const curve = new THREE.QuadraticBezierCurve3(v0, mid, v1);
-    const pts = curve.getPoints(32);
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x34d399, linewidth: 2 }));
-    routeGroup.add(line);
-  }
-}
-
-/* ── 오비탈 카메라 컨트롤 (도시 밀착 확대 ~ 전체 지구본 부드러운 비행) ── */
-let camLat = 35.125, camLon = 129.065, camDist = 10.65;
-let tgtLat = 35.125, tgtLon = 129.065, tgtDist = 10.65;
-
-function flyTo(lat, lon, dist) {
-  tgtLat = Math.max(-82, Math.min(82, lat));
-  tgtLon = lon;
-  if (dist != null) tgtDist = Math.max(EARTH_R + 0.14, Math.min(EARTH_R + 18.0, dist));
-}
-
-function focusRegionView() {
-  const span = Math.max(0.14, Math.min(1.0, Number(curRegion.zoom_deg) || 0.22));
-  const dist = EARTH_R + Math.max(0.32, Math.min(2.4, span * 2.45));
-  flyTo(curRegion.lat, curRegion.lon, dist);
-}
-
-let dragging = false, movedPx = 0, px0 = 0, py0 = 0;
-const raycaster = new THREE.Raycaster();
-const ndc = new THREE.Vector2();
-
-canvas.addEventListener("pointerdown", (e) => {
-  dragging = true; movedPx = 0; px0 = e.clientX; py0 = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-});
-canvas.addEventListener("pointermove", (e) => {
-  const rect = canvas.getBoundingClientRect();
-  if (dragging) {
-    const dx = e.clientX - px0, dy = e.clientY - py0;
-    px0 = e.clientX; py0 = e.clientY;
-    movedPx += Math.hypot(dx, dy);
-    const altScale = Math.max(0.012, (camDist - EARTH_R) * 0.14);
-    tgtLon -= dx * altScale * 0.22;
-    tgtLat = Math.max(-82, Math.min(82, tgtLat + dy * altScale * 0.22));
-    $("globeTip").hidden = true;
-    return;
-  }
-  // 호버 핀 툴팁
-  ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-  raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects(pinMeshes, false);
-  const tip = $("globeTip");
-  if (hits.length && hits[0].object.userData.spot) {
-    const sp = hits[0].object.userData.spot;
-    tip.textContent = `${sp.ko} · ${sp.spot}`;
-    tip.style.left = (e.clientX - rect.left) + "px";
-    tip.style.top  = (e.clientY - rect.top) + "px";
-    tip.hidden = false;
-    canvas.style.cursor = "pointer";
-  } else {
-    tip.hidden = true;
-    canvas.style.cursor = "grab";
-  }
-});
-canvas.addEventListener("pointerup", (e) => {
-  if (!dragging) return;
-  dragging = false;
-  if (movedPx < 6) {
-    const rect = canvas.getBoundingClientRect();
-    ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(pinMeshes, false);
-    if (hits.length && hits[0].object.userData.spot) {
-      selectSpot(hits[0].object.userData.spot, true);
+  function fitSpotsOnMap(list) {
+    if (!map) return;
+    var arr = (list && list.length) ? list : allSpots;
+    if (!arr.length) {
+      map.flyTo({ center: [curRegion.lon, curRegion.lat], zoom: 11.5, pitch: is3dPitch ? 46 : 0, duration: 950 });
+      return;
     }
-  }
-});
-canvas.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  const alt = Math.max(0.14, tgtDist - EARTH_R);
-  const factor = e.deltaY > 0 ? 1.24 : 0.80;
-  tgtDist = Math.max(EARTH_R + 0.14, Math.min(EARTH_R + 18.0, EARTH_R + alt * factor));
-}, { passive: false });
-
-function resizeGlobe() {
-  const w = canvas.clientWidth || 640, h = canvas.clientHeight || 520;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener("resize", resizeGlobe);
-resizeGlobe();
-
-function animate() {
-  requestAnimationFrame(animate);
-  if (document.hidden) return;
-  camLat += (tgtLat - camLat) * 0.12;
-  camLon += (tgtLon - camLon) * 0.12;
-  camDist += (tgtDist - camDist) * 0.14;
-
-  const pCam = latLonToVec3(camLat, camLon, camDist);
-  camera.position.copy(pCam);
-  camera.up.set(0, 1, 0);
-  camera.lookAt(0, 0, 0);
-
-  syncRegionTiles(false);
-  updatePinScales();
-  renderer.render(scene, camera);
-}
-animate();
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   UI: 지역 로딩 · 영화 리스트 · 스팟 팝업 · 하루 성지순례 코스 생성기
-═══════════════════════════════════════════════════════════════════════════ */
-function isInCourse(id) { return courseStops.some((x) => x.id === id); }
-
-function toggleCourseSpot(sp) {
-  if (!sp) return;
-  if (isInCourse(sp.id)) {
-    courseStops = courseStops.filter((x) => x.id !== sp.id);
-  } else {
-    if (courseStops.length >= 8) return;
-    courseStops.push(sp);
-  }
-  rebuildPins();
-  rebuildCourseArcs();
-  renderFilmList();
-  renderCourse();
-  if (selectedSpot && selectedSpot.id === sp.id) updateSpotPopButton();
-}
-
-function updateSpotPopButton() {
-  if (!selectedSpot) return;
-  const on = isInCourse(selectedSpot.id);
-  $("popAddCourse").textContent = on ? "✓ 코스에 담김" : "+ 코스 담기";
-  $("popAddCourse").classList.toggle("mint", !on);
-  $("popAddCourse").classList.toggle("pri", on);
-}
-
-function selectSpot(sp, zoomClose = false) {
-  selectedSpot = sp;
-  rebuildPins();
-  renderFilmList();
-  if (zoomClose) {
-    flyTo(sp.lat, sp.lon, Math.min(camDist, EARTH_R + 0.34));
-  } else {
-    flyTo(sp.lat, sp.lon, Math.min(camDist, EARTH_R + 0.58));
-  }
-  $("popImg").src = sp.poster || "";
-  $("popImg").style.display = sp.poster ? "block" : "none";
-  $("popTitle").textContent = sp.ko + (sp.year ? ` (${sp.year})` : "");
-  $("popSpot").textContent = `${sp.spot}${sp.area ? " · " + sp.area : ""}`;
-  $("popNote").textContent = sp.note || sp.overview || "";
-  $("popStreetView").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}`;
-  $("popMaps").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sp.spot + " " + curRegion.name)}&center=${sp.lat},${sp.lon}`;
-  $("popDetail").hidden = !(sp.tmdb > 0);
-  updateSpotPopButton();
-  $("spotPop").hidden = false;
-}
-
-function renderFilmList() {
-  const q = ($("filterIn").value || "").trim().toLowerCase();
-  const list = allSpots.filter((s) => !q || (s.ko + " " + s.en + " " + s.spot + " " + (s.area || "")).toLowerCase().includes(q));
-  $("filmCntBadge").textContent = allSpots.length ? `(${allSpots.length})` : "";
-  if (!list.length) {
-    $("filmList").innerHTML = '<div class="empty">조건에 맞는 촬영 영화가 없습니다. 반경을 넓히거나 다른 지역을 검색해 보세요.</div>';
-    return;
-  }
-  $("filmList").innerHTML = list.map((sp) => {
-    const inC = isInCourse(sp.id);
-    const sel = selectedSpot && selectedSpot.id === sp.id;
-    return `<div class="film-row${sel ? " sel" : ""}${inC ? " in-course" : ""}" data-sid="${esc(sp.id)}">
-      ${sp.poster ? `<img src="${esc(sp.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="fr-ph">${esc(sp.year || "FILM")}</div>`}
-      <div class="fr-body">
-        <div class="fr-t">${esc(sp.ko)}${sp.year ? ` <span style="opacity:.55;font-weight:600;font-size:11.5px">${esc(sp.year)}</span>` : ""}</div>
-        <div class="fr-sp">📍 ${esc(sp.spot)}</div>
-        <div class="fr-nt">${esc(sp.note || sp.overview || "")}</div>
-      </div>
-      <div class="fr-act">
-        <button type="button" class="pick-btn${inC ? " on" : ""}" data-pick="${esc(sp.id)}">${inC ? "담김 ✓" : "+ 코스"}</button>
-      </div>
-    </div>`;
-  }).join("");
-
-  $("filmList").querySelectorAll(".film-row").forEach((row) => {
-    row.onclick = (e) => {
-      if (e.target.closest("[data-pick]")) return;
-      const sp = allSpots.find((x) => x.id === row.dataset.sid);
-      if (sp) selectSpot(sp, true);
-    };
-  });
-  $("filmList").querySelectorAll("[data-pick]").forEach((btn) => {
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const sp = allSpots.find((x) => x.id === btn.dataset.pick);
-      if (sp) toggleCourseSpot(sp);
-    };
-  });
-}
-
-function generateAutoCourse(nStops) {
-  if (!allSpots.length) return;
-  const k = Math.min(allSpots.length, Math.max(2, Number(nStops) || desiredStops));
-  // 서로 다른 좌표·포스터 우선으로 고르게 선발한 뒤 지리적 최단 동선(TSP) 정렬!
-  const pool = allSpots.slice();
-  const picked = [];
-  for (const sp of pool) {
-    if (picked.length >= k) break;
-    // 이미 뽑은 지점과 150m 이상 떨어진 장소 우선
-    const tooClose = picked.some((p) => haversineKm(p.lat, p.lon, sp.lat, sp.lon) < 0.15);
-    if (!tooClose || pool.length <= k) picked.push(sp);
-  }
-  while (picked.length < k && pool.length > picked.length) {
-    const next = pool.find((x) => !picked.includes(x));
-    if (!next) break;
-    picked.push(next);
-  }
-  courseStops = optimizeRouteOrder(picked);
-  rebuildPins();
-  rebuildCourseArcs();
-  renderFilmList();
-  renderCourse();
-  switchTab("course");
-  // 코스 전체가 한눈에 들어오도록 지구본 자동 포커스!
-  if (courseStops.length) {
-    let sLat = 0, sLon = 0, maxD = 0;
-    courseStops.forEach((s) => { sLat += s.lat; sLon += s.lon; });
-    const mLat = sLat / courseStops.length, mLon = sLon / courseStops.length;
-    courseStops.forEach((s) => { maxD = Math.max(maxD, Math.hypot(s.lat - mLat, s.lon - mLon)); });
-    flyTo(mLat, mLon, EARTH_R + Math.max(0.28, Math.min(2.2, maxD * 4.5 + 0.18)));
-  }
-}
-
-function renderCourse() {
-  $("courseCntBadge").textContent = courseStops.length ? `(${courseStops.length})` : "";
-  const box = $("courseList"), foot = $("courseFoot");
-  if (!courseStops.length) {
-    box.innerHTML = `<div class="empty"><b>${esc(curRegion.name)}</b> 하루짜리 시네마 성지순례 코스가 비어 있습니다.<br>위의 <b>⚡ 최적 동선 1일 코스 생성</b>을 누르거나 영화 목록에서 직접 담아 보세요.</div>`;
-    foot.hidden = true;
-    return;
-  }
-  const slotTimes = ["10:00 오전", "12:15 점심·이동", "14:15 오후", "16:40 골든아워", "19:00 야경", "21:00 심야"];
-  let totalKm = 0;
-  let html = "";
-  courseStops.forEach((sp, idx) => {
-    const timeLbl = slotTimes[idx] || `${10 + idx * 2}:00`;
-    html += `<div class="stop-card" data-cstop="${idx}">
-      <div class="stop-num">${idx + 1}</div>
-      <div class="stop-body">
-        <div class="stop-time"><span>${timeLbl}</span><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}" target="_blank" rel="noopener" style="color:var(--sky);text-decoration:none" onclick="event.stopPropagation()">거리뷰 ↗</a></div>
-        <div class="stop-title">${esc(sp.ko)}${sp.year ? ` (${esc(sp.year)})` : ""}</div>
-        <div class="stop-place">📍 ${esc(sp.spot)}</div>
-        <div class="stop-note">${esc(sp.note || sp.overview || "")}</div>
-      </div>
-    </div>`;
-    if (idx < courseStops.length - 1) {
-      const nxt = courseStops[idx + 1];
-      const km = haversineKm(sp.lat, sp.lon, nxt.lat, nxt.lon);
-      totalKm += km;
-      const mins = km < 1.2 ? Math.max(4, Math.round(km * 14)) + "분 도보" : Math.max(8, Math.round(km * 3.8 + 6)) + "분 대중교통/차량";
-      html += `<div class="leg-bar">↓ ${km.toFixed(1)} km · 약 ${mins}</div>`;
+    if (arr.length === 1) {
+      map.flyTo({ center: [arr[0].lon, arr[0].lat], zoom: 14.5, pitch: is3dPitch ? 52 : 0, duration: 900 });
+      return;
     }
-  });
-  html = `<div style="font-size:11.5px;color:var(--mint);font-weight:700;padding:2px 4px">${esc(curRegion.name)} 1일 순례 · ${courseStops.length}곳 · 총 이동 ${totalKm.toFixed(1)} km</div>` + html;
-  box.innerHTML = html;
+    var bounds = new maplibregl.LngLatBounds();
+    arr.forEach(function (s) { bounds.extend([s.lon, s.lat]); });
+    map.fitBounds(bounds, {
+      padding: { top: 68, bottom: 90, left: 48, right: 64 },
+      maxZoom: 14.2,
+      pitch: is3dPitch ? 46 : 0,
+      duration: 950
+    });
+  }
 
-  box.querySelectorAll("[data-cstop]").forEach((el) => {
-    el.onclick = () => {
-      const sp = courseStops[parseInt(el.dataset.cstop, 10)];
-      if (sp) selectSpot(sp, true);
-    };
-  });
+  /* ── 코스 · 리스트 · 팝업 UI ── */
+  function isInCourse(id) { return courseStops.some(function (x) { return x.id === id; }); }
 
-  // Google Maps 다중 경유지 길찾기 링크
-  const pts = courseStops.map((s) => `${s.lat},${s.lon}`).join("/");
-  $("btnGmapsRoute").href = `https://www.google.com/maps/dir/${pts}`;
-  foot.hidden = false;
-}
+  function toggleCourseSpot(sp) {
+    if (!sp) return;
+    if (isInCourse(sp.id)) {
+      courseStops = courseStops.filter(function (x) { return x.id !== sp.id; });
+    } else {
+      if (courseStops.length >= 8) return;
+      courseStops.push(sp);
+    }
+    rebuildMarkers();
+    renderFilmList();
+    renderCourse();
+    if (selectedSpot && selectedSpot.id === sp.id) updateSpotPopButton();
+  }
 
-function switchTab(tab) {
-  activeTab = tab;
-  $("tabFilms").classList.toggle("on", tab === "films");
-  $("tabCourse").classList.toggle("on", tab === "course");
-  $("paneFilms").hidden = (tab !== "films");
-  $("paneCourse").hidden = (tab !== "course");
-}
+  function updateSpotPopButton() {
+    if (!selectedSpot) return;
+    var on = isInCourse(selectedSpot.id);
+    $("popAddCourse").textContent = on ? "✓ 코스에 담김" : "+ 코스 담기";
+    $("popAddCourse").classList.toggle("mint", !on);
+    $("popAddCourse").classList.toggle("pri", on);
+  }
 
-async function loadRegion(regionName, radiusKm = 0) {
-  const mySeq = ++loadSeq;
-  const q = String(regionName || "부산").trim();
-  $("spotPop").hidden = true;
-  selectedSpot = null;
-  $("globeStat").textContent = `${q} 촬영지 탐색 중 (Wikidata 실시간 연동)…`;
-  $("filmList").innerHTML = `<div class="empty">${esc(q)}에서 촬영한 영화를 불러오는 중…</div>`;
+  function selectSpot(sp, zoomClose) {
+    selectedSpot = sp;
+    rebuildMarkers();
+    renderFilmList();
+    if (map) {
+      map.flyTo({
+        center: [sp.lon, sp.lat],
+        zoom: zoomClose ? Math.max(map.getZoom(), 14.6) : Math.max(map.getZoom(), 13.2),
+        pitch: is3dPitch ? 54 : 0,
+        duration: 850
+      });
+    }
+    $("popImg").src = sp.poster || "";
+    $("popImg").style.display = sp.poster ? "block" : "none";
+    $("popTitle").textContent = sp.ko + (sp.year ? (" (" + sp.year + ")") : "");
+    $("popSpot").textContent = sp.spot + (sp.area ? (" · " + sp.area) : "");
+    $("popNote").textContent = sp.note || sp.overview || "";
+    $("popStreetView").href = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + sp.lat + "," + sp.lon;
+    $("popMaps").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(sp.spot + " " + curRegion.name) + "&center=" + sp.lat + "," + sp.lon;
+    $("popDetail").hidden = !(sp.tmdb > 0);
+    updateSpotPopButton();
+    $("spotPop").hidden = false;
+  }
 
-  // 허브 버튼 활성화 동기화
-  document.querySelectorAll("#hubStrip .hub-pill").forEach((b) => {
-    b.classList.toggle("on", b.dataset.reg.toLowerCase() === q.toLowerCase());
-  });
+  function renderFilmList() {
+    var q = ($("filterIn").value || "").trim().toLowerCase();
+    var list = allSpots.filter(function (s) {
+      return !q || (s.ko + " " + s.en + " " + s.spot + " " + (s.area || "")).toLowerCase().indexOf(q) >= 0;
+    });
+    $("filmCntBadge").textContent = allSpots.length ? ("(" + allSpots.length + ")") : "";
+    if (!list.length) {
+      $("filmList").innerHTML = '<div class="empty">조건에 맞는 촬영 영화가 없습니다. 반경을 넓히거나 다른 지역을 검색해 보세요.</div>';
+      return;
+    }
+    $("filmList").innerHTML = list.map(function (sp) {
+      var inC = isInCourse(sp.id);
+      var sel = selectedSpot && selectedSpot.id === sp.id;
+      return '<div class="film-row' + (sel ? ' sel' : '') + (inC ? ' in-course' : '') + '" data-sid="' + esc(sp.id) + '">' +
+        (sp.poster ? '<img src="' + esc(sp.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<div class="fr-ph">' + esc(sp.year || "FILM") + '</div>') +
+        '<div class="fr-body">' +
+          '<div class="fr-t">' + esc(sp.ko) + (sp.year ? ' <span style="opacity:.55;font-weight:600;font-size:11.5px">' + esc(sp.year) + '</span>' : '') + '</div>' +
+          '<div class="fr-sp">📍 ' + esc(sp.spot) + '</div>' +
+          '<div class="fr-nt">' + esc(sp.note || sp.overview || "") + '</div>' +
+        '</div>' +
+        '<div class="fr-act">' +
+          '<button type="button" class="pick-btn' + (inC ? ' on' : '') + '" data-pick="' + esc(sp.id) + '">' + (inC ? '담김 ✓' : '+ 코스') + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
 
-  try {
-    const r = await fetch(apiOrigin() + "/api/atlas/region-films", {
+    Array.prototype.forEach.call($("filmList").querySelectorAll(".film-row"), function (row) {
+      row.onclick = function (e) {
+        if (e.target.closest && e.target.closest("[data-pick]")) return;
+        var sid = row.getAttribute("data-sid");
+        var sp = allSpots.filter(function (x) { return x.id === sid; })[0];
+        if (sp) selectSpot(sp, true);
+      };
+    });
+    Array.prototype.forEach.call($("filmList").querySelectorAll("[data-pick]"), function (btn) {
+      btn.onclick = function (e) {
+        e.stopPropagation();
+        var sid = btn.getAttribute("data-pick");
+        var sp = allSpots.filter(function (x) { return x.id === sid; })[0];
+        if (sp) toggleCourseSpot(sp);
+      };
+    });
+  }
+
+  function generateAutoCourse(nStops) {
+    if (!allSpots.length) return;
+    var k = Math.min(allSpots.length, Math.max(2, Number(nStops) || desiredStops));
+    var pool = allSpots.slice(), picked = [];
+    for (var i = 0; i < pool.length && picked.length < k; i++) {
+      var sp = pool[i];
+      var tooClose = picked.some(function (p) { return haversineKm(p.lat, p.lon, sp.lat, sp.lon) < 0.15; });
+      if (!tooClose || pool.length <= k) picked.push(sp);
+    }
+    while (picked.length < k && pool.length > picked.length) {
+      var nxt = pool.filter(function (x) { return picked.indexOf(x) < 0; })[0];
+      if (!nxt) break;
+      picked.push(nxt);
+    }
+    courseStops = optimizeRouteOrder(picked);
+    rebuildMarkers();
+    renderFilmList();
+    renderCourse();
+    switchTab("course");
+    fitSpotsOnMap(courseStops);
+  }
+
+  function renderCourse() {
+    $("courseCntBadge").textContent = courseStops.length ? ("(" + courseStops.length + ")") : "";
+    var box = $("courseList"), foot = $("courseFoot");
+    if (!courseStops.length) {
+      box.innerHTML = '<div class="empty"><b>' + esc(curRegion.name) + '</b> 하루짜리 시네마 성지순례 코스가 비어 있습니다.<br>위의 <b>⚡ 최적 동선 1일 코스 생성</b>을 누르거나 영화 목록에서 직접 담아 보세요.</div>';
+      foot.hidden = true;
+      return;
+    }
+    var slotTimes = ["10:00 오전", "12:15 점심·이동", "14:15 오후", "16:40 골든아워", "19:00 야경", "21:00 심야"];
+    var totalKm = 0, html = "";
+    courseStops.forEach(function (sp, idx) {
+      var timeLbl = slotTimes[idx] || ((10 + idx * 2) + ":00");
+      html += '<div class="stop-card" data-cstop="' + idx + '">' +
+        '<div class="stop-num">' + (idx + 1) + '</div>' +
+        '<div class="stop-body">' +
+          '<div class="stop-time"><span>' + timeLbl + '</span><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + sp.lat + ',' + sp.lon + '" target="_blank" rel="noopener" style="color:var(--sky);text-decoration:none" onclick="event.stopPropagation()">거리뷰 ↗</a></div>' +
+          '<div class="stop-title">' + esc(sp.ko) + (sp.year ? (' (' + esc(sp.year) + ')') : '') + '</div>' +
+          '<div class="stop-place">📍 ' + esc(sp.spot) + '</div>' +
+          '<div class="stop-note">' + esc(sp.note || sp.overview || "") + '</div>' +
+        '</div>' +
+      '</div>';
+      if (idx < courseStops.length - 1) {
+        var nx = courseStops[idx + 1];
+        var km = haversineKm(sp.lat, sp.lon, nx.lat, nx.lon);
+        totalKm += km;
+        var mins = km < 1.2 ? (Math.max(4, Math.round(km * 14)) + "분 도보") : (Math.max(8, Math.round(km * 3.8 + 6)) + "분 대중교통/차량");
+        html += '<div class="leg-bar">↓ ' + km.toFixed(1) + ' km · 약 ' + mins + '</div>';
+      }
+    });
+    html = '<div style="font-size:11.5px;color:var(--mint);font-weight:700;padding:2px 4px">' + esc(curRegion.name) + ' 1일 순례 · ' + courseStops.length + '곳 · 총 이동 ' + totalKm.toFixed(1) + ' km</div>' + html;
+    box.innerHTML = html;
+
+    Array.prototype.forEach.call(box.querySelectorAll("[data-cstop]"), function (el) {
+      el.onclick = function () {
+        var sp = courseStops[parseInt(el.getAttribute("data-cstop"), 10)];
+        if (sp) selectSpot(sp, true);
+      };
+    });
+
+    $("btnGmapsRoute").href = "https://www.google.com/maps/dir/" + courseStops.map(function (s) { return s.lat + "," + s.lon; }).join("/");
+    foot.hidden = false;
+  }
+
+  function switchTab(tab) {
+    $("tabFilms").classList.toggle("on", tab === "films");
+    $("tabCourse").classList.toggle("on", tab === "course");
+    $("paneFilms").hidden = (tab !== "films");
+    $("paneCourse").hidden = (tab !== "course");
+  }
+
+  function loadRegion(regionName, radiusKm) {
+    var mySeq = ++loadSeq;
+    var q = String(regionName || "부산").trim();
+    $("spotPop").hidden = true;
+    selectedSpot = null;
+    $("globeStat").textContent = q + " 촬영지 탐색 중…";
+    $("filmList").innerHTML = '<div class="empty">' + esc(q) + '에서 촬영한 영화를 불러오는 중…</div>';
+
+    Array.prototype.forEach.call(document.querySelectorAll("#hubStrip .hub-pill"), function (b) {
+      b.classList.toggle("on", (b.getAttribute("data-reg") || "").toLowerCase() === q.toLowerCase());
+    });
+
+    fetch(apiOrigin() + "/api/atlas/region-films", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ region: q, radius_km: radiusKm }),
+      body: JSON.stringify({ region: q, radius_km: radiusKm || 0 })
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+    }).then(function (res) {
+      if (mySeq !== loadSeq) return;
+      if (!res.ok || !res.d || !res.d.ok) {
+        $("globeStat").textContent = (res.d && res.d.error) || "지역을 찾지 못했습니다";
+        $("filmList").innerHTML = '<div class="empty">' + esc((res.d && res.d.error) || "해당 지역 데이터를 불러오지 못했습니다.") + '</div>';
+        return;
+      }
+      curRegion = res.d.region;
+      allSpots = Array.isArray(res.d.spots) ? res.d.spots : [];
+      courseStops = [];
+      $("globeStat").textContent = curRegion.name + (curRegion.country ? (" (" + curRegion.country + ")") : "") + " · " + allSpots.length + "편 (반경 " + curRegion.radius_km + "km)";
+      rebuildMarkers();
+      renderFilmList();
+      renderCourse();
+      fitSpotsOnMap(allSpots);
+    }).catch(function () {
+      if (mySeq !== loadSeq) return;
+      $("globeStat").textContent = "연결 오류";
+      $("filmList").innerHTML = '<div class="empty">네트워크 오류가 발생했습니다. 다시 시도해 주세요.</div>';
     });
-    const d = await r.json();
-    if (mySeq !== loadSeq) return;
-    if (!r.ok || !d || !d.ok) {
-      $("globeStat").textContent = (d && d.error) || "지역을 찾지 못했습니다";
-      $("filmList").innerHTML = `<div class="empty">${esc((d && d.error) || "해당 지역 데이터를 불러오지 못했습니다.")}</div>`;
-      return;
-    }
-    curRegion = d.region;
-    allSpots = Array.isArray(d.spots) ? d.spots : [];
-    courseStops = [];
-    $("globeStat").textContent = `${curRegion.name}${curRegion.country ? " (" + curRegion.country + ")" : ""} · ${allSpots.length}편 (반경 ${curRegion.radius_km}km)`;
-    focusRegionView();
-    rebuildPins();
-    rebuildCourseArcs();
-    renderFilmList();
-    renderCourse();
-  } catch (e) {
-    if (mySeq !== loadSeq) return;
-    $("globeStat").textContent = "연결 오류";
-    $("filmList").innerHTML = '<div class="empty">네트워크 오류가 발생했습니다. 다시 시도해 주세요.</div>';
   }
-}
 
-/* ── 이벤트 바인딩 ── */
-$("regionForm").onsubmit = (e) => {
-  e.preventDefault();
-  const v = ($("regionIn").value || "").trim();
-  if (v) loadRegion(v, 0);
-};
-document.querySelectorAll("#hubStrip .hub-pill").forEach((b) => {
-  b.onclick = () => { $("regionIn").value = ""; loadRegion(b.dataset.reg, 0); };
-});
-$("tabFilms").onclick = () => switchTab("films");
-$("tabCourse").onclick = () => switchTab("course");
-$("filterIn").oninput = renderFilmList;
-
-$("btnExpandRad").onclick = () => {
-  const nextRad = Math.min(75, (Number(curRegion.radius_km) || 22) + 20);
-  loadRegion(curRegion.name, nextRad);
-};
-$("btnQuickCourse").onclick = () => generateAutoCourse(desiredStops);
-$("btnGenAuto").onclick = () => generateAutoCourse(desiredStops);
-$("btnOptCur").onclick = () => {
-  if (courseStops.length < 2) return;
-  courseStops = optimizeRouteOrder(courseStops);
-  rebuildPins(); rebuildCourseArcs(); renderCourse();
-};
-$("btnClearCourse").onclick = () => {
-  courseStops = [];
-  rebuildPins(); rebuildCourseArcs(); renderFilmList(); renderCourse();
-};
-document.querySelectorAll("[data-csize]").forEach((b) => {
-  b.onclick = () => {
-    desiredStops = parseInt(b.dataset.csize, 10) || 5;
-    document.querySelectorAll("[data-csize]").forEach((x) => x.classList.toggle("on", x === b));
-    if (courseStops.length) generateAutoCourse(desiredStops);
+  /* ── 이벤트 바인딩 ── */
+  $("regionForm").onsubmit = function (e) {
+    e.preventDefault();
+    var v = ($("regionIn").value || "").trim();
+    if (v) loadRegion(v, 0);
   };
-});
+  Array.prototype.forEach.call(document.querySelectorAll("#hubStrip .hub-pill"), function (b) {
+    b.onclick = function () { $("regionIn").value = ""; loadRegion(b.getAttribute("data-reg"), 0); };
+  });
+  $("tabFilms").onclick = function () { switchTab("films"); };
+  $("tabCourse").onclick = function () { switchTab("course"); };
+  $("filterIn").oninput = renderFilmList;
 
-$("btnMapStyle").onclick = () => {
-  mapLayer = (mapLayer === "voyager") ? "sat" : "voyager";
-  $("btnMapStyle").textContent = (mapLayer === "voyager") ? "정밀 지도" : "위성 사진";
-  syncRegionTiles(true);
-};
-$("btnZoomIn").onclick = () => { tgtDist = Math.max(EARTH_R + 0.14, EARTH_R + (tgtDist - EARTH_R) * 0.62); };
-$("btnZoomOut").onclick = () => { tgtDist = Math.min(EARTH_R + 18.0, EARTH_R + (tgtDist - EARTH_R) * 1.55); };
-$("btnRefocus").onclick = focusRegionView;
+  $("btnExpandRad").onclick = function () {
+    loadRegion(curRegion.name, Math.min(75, (Number(curRegion.radius_km) || 22) + 20));
+  };
+  $("btnQuickCourse").onclick = function () { generateAutoCourse(desiredStops); };
+  $("btnGenAuto").onclick = function () { generateAutoCourse(desiredStops); };
+  $("btnOptCur").onclick = function () {
+    if (courseStops.length < 2) return;
+    courseStops = optimizeRouteOrder(courseStops);
+    rebuildMarkers(); renderCourse(); fitSpotsOnMap(courseStops);
+  };
+  $("btnClearCourse").onclick = function () {
+    courseStops = [];
+    rebuildMarkers(); renderFilmList(); renderCourse();
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-csize]"), function (b) {
+    b.onclick = function () {
+      desiredStops = parseInt(b.getAttribute("data-csize"), 10) || 5;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-csize]"), function (x) { x.classList.toggle("on", x === b); });
+      if (courseStops.length) generateAutoCourse(desiredStops);
+    };
+  });
 
-$("btnClosePop").onclick = () => { $("spotPop").hidden = true; selectedSpot = null; rebuildPins(); renderFilmList(); };
-$("popAddCourse").onclick = () => { if (selectedSpot) toggleCourseSpot(selectedSpot); };
-$("popDetail").onclick = () => {
-  if (!selectedSpot || !selectedSpot.tmdb) return;
-  const item = { kind: "tmdb", id: null, tmdbId: Number(selectedSpot.tmdb), title: selectedSpot.ko, en: selectedSpot.en, year: selectedSpot.year, poster: selectedSpot.poster || "" };
-  try { window.parent.postMessage({ tag: "proto-detail", item }, "*"); } catch {}
-  if (APP && typeof APP.openDetail === "function") APP.openDetail(item);
-};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (b) {
+    b.onclick = function () {
+      curStyle = b.getAttribute("data-mstyle") || "osm";
+      Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (x) { x.classList.toggle("on", x === b); });
+      if (map) {
+        mapReady = false;
+        map.setStyle(buildMapStyle(curStyle));
+      }
+    };
+  });
+  $("btnPitch").onclick = function () {
+    is3dPitch = !is3dPitch;
+    $("btnPitch").classList.toggle("on", is3dPitch);
+    if (map) map.easeTo({ pitch: is3dPitch ? 48 : 0, duration: 500 });
+  };
+  $("btnGlobeOut").onclick = function () {
+    if (map) map.flyTo({ center: [curRegion.lon, curRegion.lat], zoom: 2.1, pitch: 0, bearing: 0, duration: 1100 });
+  };
+  $("btnRefocus").onclick = function () { fitSpotsOnMap(courseStops.length ? courseStops : allSpots); };
 
-$("btnCopyCourse").onclick = () => {
-  if (!courseStops.length) return;
-  const txt = `[${curRegion.name} 하루 시네마 성지순례 코스]\n` +
-    courseStops.map((s, i) => `${i + 1}. ${s.ko}${s.year ? ` (${s.year})` : ""} — ${s.spot}`).join("\n");
-  try { navigator.clipboard.writeText(txt); $("btnCopyCourse").textContent = "복사 완료 ✓"; setTimeout(() => { $("btnCopyCourse").textContent = "일정 복사"; }, 1600); } catch {}
-};
-
-window.addEventListener("message", (e) => {
-  const d = e.data;
-  if (d && d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
-});
-
-(function autoHeight() {
-  let last = 0;
-  function report() {
-    if (document.hidden) return;
+  $("btnClosePop").onclick = function () { $("spotPop").hidden = true; selectedSpot = null; rebuildMarkers(); renderFilmList(); };
+  $("popAddCourse").onclick = function () { if (selectedSpot) toggleCourseSpot(selectedSpot); };
+  $("popDetail").onclick = function () {
+    if (!selectedSpot || !selectedSpot.tmdb) return;
+    var item = { kind: "tmdb", id: null, tmdbId: Number(selectedSpot.tmdb), title: selectedSpot.ko, en: selectedSpot.en, year: selectedSpot.year, poster: selectedSpot.poster || "" };
+    try { window.parent.postMessage({ tag: "proto-detail", item: item }, "*"); } catch (e) {}
+    if (APP && typeof APP.openDetail === "function") APP.openDetail(item);
+  };
+  $("btnCopyCourse").onclick = function () {
+    if (!courseStops.length) return;
+    var txt = "[" + curRegion.name + " 하루 시네마 성지순례 코스]\n" +
+      courseStops.map(function (s, i) { return (i + 1) + ". " + s.ko + (s.year ? (" (" + s.year + ")") : "") + " — " + s.spot; }).join("\n");
     try {
-      const el = document.querySelector(".wrap");
-      if (!el) return;
-      const h = Math.ceil(el.offsetTop + el.offsetHeight + 28);
-      if (Math.abs(h - last) < 8) return;
-      last = h;
-      parent.postMessage({ tag: "proto-height", k: "atlas", h }, "*");
-    } catch {}
-  }
-  window.addEventListener("load", report);
-  if (typeof ResizeObserver !== "undefined" && document.querySelector(".wrap")) {
-    try { new ResizeObserver(report).observe(document.querySelector(".wrap")); } catch {}
-  }
-  setInterval(report, 900);
-})();
+      navigator.clipboard.writeText(txt);
+      $("btnCopyCourse").textContent = "복사 완료 ✓";
+      setTimeout(function () { $("btnCopyCourse").textContent = "일정 복사"; }, 1600);
+    } catch (e) {}
+  };
 
-// 기본 시작 지역: 부산
-loadRegion("부산", 0);
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (d && d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
+  });
+
+  (function autoHeight() {
+    var last = 0;
+    function report() {
+      if (document.hidden) return;
+      try {
+        var el = document.querySelector(".wrap");
+        if (!el) return;
+        var h = Math.ceil(el.offsetTop + el.offsetHeight + 28);
+        if (Math.abs(h - last) < 8) return;
+        last = h;
+        parent.postMessage({ tag: "proto-height", k: "atlas", h: h }, "*");
+      } catch (e) {}
+    }
+    window.addEventListener("load", report);
+    if (typeof ResizeObserver !== "undefined" && document.querySelector(".wrap")) {
+      try { new ResizeObserver(report).observe(document.querySelector(".wrap")); } catch (e) {}
+    }
+    setInterval(report, 900);
+  })();
+
+  initMap();
+  loadRegion("부산", 0);
+})();
 </script>
 </body>
 </html>

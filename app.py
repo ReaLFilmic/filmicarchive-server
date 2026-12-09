@@ -2264,7 +2264,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=359>; rel=preload; as=style, </app.js?v=359>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=360>; rel=preload; as=style, </app.js?v=360>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5169,7 +5169,7 @@ LIMIT {limit}
                     "User-Agent": "FilmicArchive/1.0 (https://filmicarchive-server.onrender.com)",
                     "Accept": "application/sparql-results+json",
                 },
-                timeout=6.0,
+                timeout=3.4,
             )
             if not r.ok:
                 return []
@@ -5182,12 +5182,12 @@ LIMIT {limit}
     f_city = _CUR_RESOLVE_POOL.submit(_run_sparql, sparql_city) if sparql_city else None
     rows = []
     try:
-        rows.extend(f_geo.result(timeout=6.5) or [])
+        rows.extend(f_geo.result(timeout=3.6) or [])
     except Exception:
         pass
     if f_city:
         try:
-            rows.extend(f_city.result(timeout=6.5) or [])
+            rows.extend(f_city.result(timeout=3.6) or [])
         except Exception:
             pass
 
@@ -5292,7 +5292,7 @@ def _hydrate_atlas_spots_tmdb(spots, key):
 
         futs = [_CUR_RESOLVE_POOL.submit(_fetch_one, sp) for sp in need_fetch[:26]]
         try:
-            for fut in _cur_cf.as_completed(futs, timeout=3.6):
+            for fut in _cur_cf.as_completed(futs, timeout=2.4):
                 try:
                     res = fut.result()
                     if not res:
