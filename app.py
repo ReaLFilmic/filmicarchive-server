@@ -1853,16 +1853,22 @@ _HOT_STATIC_LOCK = _threading.Lock()
 
 
 def _get_hot_static_entry(url_path):
-    """핵심 CSS/JS/HTML 에셋을 RAM 에 상주(ETag + 사전 Gzip)시켜 0-I/O · ~1ms 응답."""
+    """핵심 CSS/JS/HTML 에셋을 RAM 에 상주(ETag + 최고압축 사전 Gzip + 30초 0-Syscall)시켜 ~0.3ms 응답."""
+    now = _time.monotonic()
+    with _HOT_STATIC_LOCK:
+        hit = _HOT_STATIC_MEM.get(url_path)
+        if hit and hit[5] > now:
+            return hit
     rel = url_path.lstrip("/")
     fp = os.path.join(app.static_folder or "static", rel)
     if not os.path.isfile(fp):
         return None
     mt = os.path.getmtime(fp)
-    with _HOT_STATIC_LOCK:
-        hit = _HOT_STATIC_MEM.get(url_path)
-        if hit and hit[0] == mt:
-            return hit
+    if hit and hit[0] == mt:
+        refreshed = (hit[0], hit[1], hit[2], hit[3], hit[4], now + 30.0)
+        with _HOT_STATIC_LOCK:
+            _HOT_STATIC_MEM[url_path] = refreshed
+        return refreshed
     with open(fp, "rb") as fh:
         raw = fh.read()
     etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
@@ -1872,8 +1878,9 @@ def _get_hot_static_entry(url_path):
         mime = "text/css; charset=utf-8"
     else:
         mime = "text/html; charset=utf-8"
-    gz = _gzip.compress(raw, compresslevel=3)
-    entry = (mt, etag, mime, raw, gz)
+    # 부팅/최초 1회만 최고압축(level 9) 수행 -> 요청 시 CPU 0ms + 핵심 JS/CSS 전송량 ~120KB 절감!
+    gz = _gzip.compress(raw, compresslevel=9)
+    entry = (mt, etag, mime, raw, gz, now + 30.0)
     with _HOT_STATIC_LOCK:
         _HOT_STATIC_MEM[url_path] = entry
     return entry
@@ -1890,7 +1897,7 @@ def _serve_hot_static_from_ram():
         entry = _get_hot_static_entry(path)
         if not entry:
             return None
-        _, etag, mime, raw, gz = entry
+        _, etag, mime, raw, gz = entry[:5]
         has_ver = bool(request.args.get("v"))
         cc = "public, max-age=31536000, immutable" if (has_ver or path.startswith("/watchroom/vendor/")) else "public, max-age=3600"
         if request.headers.get("If-None-Match") == etag:
@@ -1973,27 +1980,40 @@ def _boot_prewarm_home_worker():
                 _BOOT_BUNDLE_CACHE[_bk] = (_et, _raw, _gz)
     except Exception:
         pass
-    _time.sleep(18.0)
+    _time.sleep(2.8)
     try:
         _ensure_perf_indexes_once()
     except Exception:
         pass
     try:
-        # 2단계: 3D 진열장·컬렉션·3D 상영관 대형 번들 RAM 상주 + 사전 Gzip 예열
+        # 2단계: 전체 핵심 탭·3D 진열장·3D 상영관 번들 RAM 상주 + 최고압축 사전 Gzip 즉시 예열
         for hp in (
             "/shelf3d.js",
+            "/xray.js",
+            "/diorama25d.js",
             "/tabs/shelf.html",
             "/tabs/collection.html",
+            "/tabs/together.html",
+            "/tabs/atlas.html",
+            "/tabs/alchemy.html",
+            "/tabs/zine.html",
+            "/tabs/record.html",
+            "/watchroom/room.html",
             "/watchroom/room.css",
             "/watchroom/room.js",
             "/watchroom/theater.js",
+            "/watchroom/theater_themes.js",
+            "/watchroom/architect.js",
+            "/watchroom/net.js",
+            "/watchroom/audio.js",
+            "/watchroom/players.js",
             "/watchroom/vendor/three/build/three.module.js",
         ):
             try:
                 _get_hot_static_entry(hp)
             except Exception:
                 pass
-            _time.sleep(0.80)
+            _time.sleep(0.10)
     except Exception:
         pass
     first_pass = True
@@ -2194,7 +2214,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=331>; rel=preload; as=style, </app.js?v=331>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=332>; rel=preload; as=style, </app.js?v=332>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

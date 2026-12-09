@@ -3418,3 +3418,14 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     .xr-pal span{height:30px}
     .xr-pal i{font-size:8px}
   }
+
+
+  /* ══ PC · 모바일 홈 스크롤 & 초기 페인트 가속 (v332) ══ */
+  .msect:nth-child(n+3){
+    content-visibility:auto;
+    contain-intrinsic-size:auto 310px;
+  }
+  .mcard{contain:layout style}
+  @media (max-width:760px){
+    .msect:nth-child(n+3){contain-intrinsic-size:auto 250px}
+  }

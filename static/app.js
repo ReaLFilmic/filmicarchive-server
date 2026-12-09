@@ -4989,7 +4989,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "331";
+  var TAB_VER = "332";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5058,28 +5058,36 @@
 
   /* 바깥 스크롤 위치를 보이는 화면에 알려줍니다.
      iframe 은 스크롤이 없으므로 이 값이 있어야 안쪽에서 패널을 따라 내릴 수 있습니다. */
-  function pushScroll() {
-    /* 보이는 iframe 에 보내야 합니다. 부산국제영화제는 하위 탭이 따로 있어
-       current("biff") 와 실제 화면(biffSub) 이 다릅니다. 그래서 current 로
-       찾으면 엉뚱한 iframe 에 보내게 되고, 패널이 스크롤을 못 따라옵니다. */
+  var _pushScrollRaf = 0;
+  var _lastPushKey = "";
+  function pushScrollNow() {
+    _pushScrollRaf = 0;
+    if (document.hidden || current === "home") return;
     var f = null;
     for (var k in made) {
       if (made[k] && !made[k].hidden) { f = made[k]; break; }
     }
-    if (!f) f = made[current];
-    if (!f) return;
+    if (!f || f.hidden) return;
     try {
       var r = f.getBoundingClientRect();
+      var topVal = Math.round(-r.top);
+      var vhVal = window.innerHeight;
+      var key = (f.getAttribute("data-k") || "") + ":" + topVal + ":" + vhVal;
+      if (key === _lastPushKey) return;
+      _lastPushKey = key;
       f.contentWindow.postMessage({
         tag: "proto-scroll",
-        top: -r.top,                       // 화면 위로 지나간 만큼
-        vh: window.innerHeight
+        top: topVal,
+        vh: vhVal
       }, "*");
     } catch (e) {}
   }
+  function pushScroll() {
+    if (_pushScrollRaf) return;
+    _pushScrollRaf = requestAnimationFrame(pushScrollNow);
+  }
   window.addEventListener("scroll", pushScroll, { passive: true });
   window.addEventListener("resize", pushScroll, { passive: true });
-  setInterval(pushScroll, 250);
 
   /* 안쪽에서 만든 파일을 부모가 대신 내려받습니다.
      iframe 에서 시작한 다운로드는 브라우저가 막는 경우가 있는데,
@@ -10623,7 +10631,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=331").then(function (mod) {
+          import("/xray.js?v=332").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10636,7 +10644,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=331").then(function (mod) {
+          import("/diorama25d.js?v=332").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

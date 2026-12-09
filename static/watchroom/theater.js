@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=328";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=332";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -14761,6 +14761,7 @@ export class Theater {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.cssRenderer.setSize(w, h);
+    this._lastCssSig = "";
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.w = w; this.h = h;
@@ -16134,7 +16135,14 @@ export class Theater {
       }
       this.renderer.render(this.scene, this.camera);
       if (this.cssObj && this.cssObj.visible) {
-        this.cssRenderer.render(this.cssScene, this.camera);
+        const cp = this.camera.position, cq = this.camera.quaternion, sp = this.cssObj.position;
+        const cssSig = `${cp.x.toFixed(4)},${cp.y.toFixed(4)},${cp.z.toFixed(4)}|${cq.x.toFixed(4)},${cq.y.toFixed(4)},${cq.z.toFixed(4)},${cq.w.toFixed(4)}|${this.camera.fov.toFixed(2)}|${sp.x.toFixed(3)},${sp.y.toFixed(3)},${sp.z.toFixed(3)},${this.cssObj.scale.x.toFixed(5)}`;
+        if (this._lastCssSig !== cssSig) {
+          this._lastCssSig = cssSig;
+          this.cssRenderer.render(this.cssScene, this.camera);
+        }
+      } else if (this._lastCssSig) {
+        this._lastCssSig = "";
       }
       if (this.gfx && this.gfx.showFps) {
         this._fpsFrames++;

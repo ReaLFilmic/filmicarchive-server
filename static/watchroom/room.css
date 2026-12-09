@@ -1069,6 +1069,11 @@ dialog[open], #notice:not([hidden]) .card {
   max-width:100%;
 }
 .rb-dock .chip{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  line-height:1;
   height:30px;
   padding:0 11px;
   font-size:12.5px;
@@ -1610,7 +1615,7 @@ body.mob-chat-open #mobActs{
 }
 
 /* S-Pen / 갤럭시 등 pointer:coarse 누락 기기까지 완벽 지원하는 body.is-touch 규칙 */
-body.is-touch .mob-only{display:inline-flex !important}
+body.is-touch .mob-only{display:inline-flex !important;align-items:center !important;justify-content:center !important}
 body.is-touch #joy{
   display:block;
   left:max(16px,env(safe-area-inset-left)) !important;
@@ -1664,7 +1669,7 @@ body.joy-active #mobActs{
 
 /* 모바일 / 터치 기기 전용 조작 레이아웃 */
 @media (pointer:coarse),(max-width:760px){
-  .mob-only{display:inline-flex !important}
+  .mob-only{display:inline-flex !important;align-items:center !important;justify-content:center !important}
   #btnMobChat.on{
     background:var(--lamp) !important;
     border-color:var(--lamp) !important;
@@ -1704,7 +1709,21 @@ body.joy-active #mobActs{
     border-radius:13px !important;
   }
   .rb-dock::-webkit-scrollbar{display:none}
+  .rb-dock{
+    backdrop-filter:none !important;
+    -webkit-backdrop-filter:none !important;
+    background:rgba(14,15,20,.88) !important;
+  }
+  #roomBar .rt,#roomBar > .ib,#player{
+    backdrop-filter:none !important;
+    -webkit-backdrop-filter:none !important;
+    background:rgba(14,15,20,.86) !important;
+  }
   .rb-dock .chip{
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    line-height:1 !important;
     flex:none !important;
     white-space:nowrap !important;
     height:32px !important;
@@ -1724,9 +1743,9 @@ body.joy-active #mobActs{
     right:8px !important;
     width:auto !important;
     bottom:max(114px,calc(env(safe-area-inset-bottom) + 106px)) !important;
-    background:rgba(12,12,16,.84);
-    backdrop-filter:blur(14px);
-    -webkit-backdrop-filter:blur(14px);
+    background:rgba(12,12,16,.90);
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
     border:1px solid rgba(255,255,255,.14);
     border-radius:14px;
     padding:8px;
