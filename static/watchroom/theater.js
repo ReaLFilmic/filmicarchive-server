@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=332";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=333";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -8679,22 +8679,24 @@ export class Theater {
     const etfeMat = new THREE.MeshPhysicalMaterial({
       map: etfeMap,
       emissiveMap: etfeMap,
-      emissive: new THREE.Color(0xdc1a12),
-      emissiveIntensity: 0.72,
+      emissive: new THREE.Color(0xe01812),
+      emissiveIntensity: 0.68,
       normalMap: etfeNrm,
-      normalScale: new THREE.Vector2(0.72, 0.72),
+      normalScale: new THREE.Vector2(1.08, 1.08),
       roughnessMap: etfeRough,
-      color: 0xc8c8ce,
-      roughness: 0.94,
-      metalness: 0.04,
-      ior: 1.44,
-      reflectivity: 0.52,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.36,
-      sheen: 0.12,
-      sheenRoughness: 0.48,
-      sheenColor: new THREE.Color(0xd4e2f4),
-      envMapIntensity: 0.62,
+      color: 0xdce4ee,
+      roughness: 0.28,
+      metalness: 0.08,
+      ior: 1.50,
+      reflectivity: 0.94,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      iridescence: 0.24,
+      iridescenceIOR: 1.38,
+      sheen: 0.22,
+      sheenRoughness: 0.32,
+      sheenColor: new THREE.Color(0xeaf2ff),
+      envMapIntensity: 1.48,
     });
     const etfeShell = new THREE.Mesh(buildAllianzEtfeShell(), etfeMat);
     etfeShell.position.set(0, 0, EZ);
@@ -8754,8 +8756,97 @@ export class Theater {
     houseInst.instanceMatrix.needsUpdate = true;
     gExt.add(houseInst);
 
-    // 3) 전면 LED 발광 아크릴 페이스 (야간: 순백 LED / 주간: 알리안츠 로얄블루 메탈릭)
-    const logoTextMat = new THREE.MeshBasicMaterial({ map: logoMap, transparent: true, depthWrite: false });
+    // 3) 초고해상도 2048px 실사 알루미늄 채널 레터 & 아크릴 디퓨저 페이스 ("Allianz (|||) Arena")
+    const buildAllianzSignTex = (mode) => {
+      const cv = document.createElement("canvas");
+      cv.width = 2048; cv.height = 384;
+      const g = cv.getContext("2d");
+      g.clearRect(0, 0, cv.width, cv.height);
+      const isDayMode = mode === "day";
+      const isGlowMode = mode === "glow" || mode === "blueglow";
+      g.save();
+      g.textBaseline = "middle";
+      g.textAlign = "left";
+      g.font = "700 182px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
+
+      const drawEmblem = (cx, cy, r) => {
+        g.save();
+        g.lineWidth = 17;
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+        const bars = [[-36, 86], [0, 108], [36, 86]];
+        for (const [bx, bh] of bars) {
+          g.fillRect(cx + bx - 11, cy - bh * 0.52, 22, bh);
+        }
+        g.restore();
+      };
+
+      const drawWordmark = () => {
+        g.fillText("Allianz", 128, 198);
+        drawEmblem(960, 194, 78);
+        g.font = "500 176px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
+        g.fillText("Arena", 1110, 198);
+      };
+
+      if (isGlowMode) {
+        g.shadowColor = mode === "blueglow" ? "rgba(76, 154, 255, 0.95)" : "rgba(255, 244, 232, 0.92)";
+        g.shadowBlur = 46;
+        g.fillStyle = mode === "blueglow" ? "rgba(130, 195, 255, 0.65)" : "rgba(255, 250, 245, 0.55)";
+        g.strokeStyle = g.fillStyle;
+        drawWordmark();
+      } else {
+        g.lineJoin = "round";
+        g.lineWidth = 14;
+        g.strokeStyle = isDayMode ? "#263448" : "#1d212a";
+        g.strokeText("Allianz", 128, 198);
+        g.font = "500 176px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
+        g.strokeText("Arena", 1110, 198);
+        g.font = "700 182px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
+
+        const grad = g.createLinearGradient(0, 90, 0, 290);
+        if (isDayMode) {
+          grad.addColorStop(0, "#1d5ba8");
+          grad.addColorStop(0.45, "#0d3e82");
+          grad.addColorStop(1, "#082858");
+        } else {
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.55, "#f4f6fa");
+          grad.addColorStop(1, "#dbe2ee");
+        }
+        g.fillStyle = grad;
+        g.strokeStyle = grad;
+        drawWordmark();
+        g.globalCompositeOperation = "source-atop";
+        const hi = g.createLinearGradient(0, 100, 0, 180);
+        hi.addColorStop(0, "rgba(255,255,255,0.28)");
+        hi.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = hi;
+        g.fillRect(0, 90, 2048, 110);
+      }
+      g.restore();
+      const tx = new THREE.CanvasTexture(cv);
+      tx.colorSpace = THREE.SRGBColorSpace;
+      tx.anisotropy = Math.min(8, this._gpuMaxAniso || 4);
+      tx.needsUpdate = true;
+      return tx;
+    };
+    const hiLogoNightMap = buildAllianzSignTex("night");
+    const hiLogoDayMap   = buildAllianzSignTex("day");
+    const hiLogoGlowMap  = buildAllianzSignTex("glow");
+    const hiLogoBlueMap  = buildAllianzSignTex("blueglow");
+
+    const logoTextMat = new THREE.MeshPhysicalMaterial({
+      map: hiLogoNightMap,
+      emissiveMap: hiLogoNightMap,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.92,
+      roughness: 0.16,
+      metalness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      transparent: true,
+      alphaTest: 0.12,
+      depthWrite: false,
+    });
     const logoTextMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, 0.36), logoTextMat);
     logoTextMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoTextMesh.rotation.y = Math.PI;
@@ -8790,8 +8881,8 @@ export class Theater {
       etfeRedMap: etfeMap, etfeSilverMap,
       intNightSkyMap: intSkyMap, extNightSkyMap: extSkyMap, daySunSkyMap,
       roofNightMap: roofMap, roofDayMap,
-      logoNightMap: logoMap, logoDayMap,
-      logoWarmGlowMap: logoGlowMap, logoBlueGlowMap: logoBlueGlow,
+      logoNightMap: hiLogoNightMap, logoDayMap: hiLogoDayMap,
+      logoWarmGlowMap: hiLogoGlowMap, logoBlueGlowMap: hiLogoBlueMap,
       // Materials & meshes
       etfeMat, intSkyMat, extSkyMat, roofMat, oculusRimMat,
       pitchMat, apronMat, concMat, plazaMat,
@@ -8884,14 +8975,17 @@ export class Theater {
     if (isDay) {
       al.etfeMat.map = al.etfeSilverMap;
       al.etfeMat.emissiveMap = al.etfeSilverMap;
-      al.etfeMat.color.setHex(0xeef2f7);
-      al.etfeMat.emissive.setHex(0xd4e2f4);
-      al.etfeMat.emissiveIntensity = 0.12;
-      al.etfeMat.roughness = 0.88;
-      al.etfeMat.clearcoat = 0.42;
-      al.etfeMat.clearcoatRoughness = 0.30;
-      al.etfeMat.envMapIntensity = 0.76;
+      al.etfeMat.color.setHex(0xf2f7fc);
+      al.etfeMat.emissive.setHex(0xd8e8fa);
+      al.etfeMat.emissiveIntensity = 0.10;
+      al.etfeMat.roughness = 0.22;
+      al.etfeMat.clearcoat = 1.0;
+      al.etfeMat.clearcoatRoughness = 0.06;
+      al.etfeMat.envMapIntensity = 1.65;
       al.logoTextMat.map = al.logoDayMap;
+      al.logoTextMat.emissiveMap = null;
+      al.logoTextMat.emissiveIntensity = 0.0;
+      al.logoTextMat.metalness = 0.55;
       al.logoGlowMesh.visible = false;
       al.gateGlowMat.color.setHex(0x888c94);
       al.signLedWash.intensity = 0;
@@ -8904,14 +8998,17 @@ export class Theater {
     } else if (isSilver) {
       al.etfeMat.map = al.etfeSilverMap;
       al.etfeMat.emissiveMap = al.etfeSilverMap;
-      al.etfeMat.color.setHex(0xcfd8e2);
-      al.etfeMat.emissive.setHex(0x6b7c94);
-      al.etfeMat.emissiveIntensity = 0.28;
-      al.etfeMat.roughness = 0.90;
-      al.etfeMat.clearcoat = 0.38;
-      al.etfeMat.clearcoatRoughness = 0.34;
-      al.etfeMat.envMapIntensity = 0.68;
+      al.etfeMat.color.setHex(0xdbe6f4);
+      al.etfeMat.emissive.setHex(0x6e85a6);
+      al.etfeMat.emissiveIntensity = 0.26;
+      al.etfeMat.roughness = 0.24;
+      al.etfeMat.clearcoat = 1.0;
+      al.etfeMat.clearcoatRoughness = 0.07;
+      al.etfeMat.envMapIntensity = 1.55;
       al.logoTextMat.map = al.logoNightMap;
+      al.logoTextMat.emissiveMap = al.logoNightMap;
+      al.logoTextMat.emissiveIntensity = 0.95;
+      al.logoTextMat.metalness = 0.14;
       al.logoGlowMat.map = al.logoBlueGlowMap;
       al.logoGlowMat.opacity = 0.90;
       al.logoGlowMesh.visible = true;
@@ -8928,14 +9025,17 @@ export class Theater {
     } else {
       al.etfeMat.map = al.etfeRedMap;
       al.etfeMat.emissiveMap = al.etfeRedMap;
-      al.etfeMat.color.setHex(0xc8c8ce);
-      al.etfeMat.emissive.setHex(0xdc1a12);
-      al.etfeMat.emissiveIntensity = 0.74;
-      al.etfeMat.roughness = 0.94;
-      al.etfeMat.clearcoat = 0.36;
-      al.etfeMat.clearcoatRoughness = 0.36;
-      al.etfeMat.envMapIntensity = 0.62;
+      al.etfeMat.color.setHex(0xdce4ee);
+      al.etfeMat.emissive.setHex(0xe01812);
+      al.etfeMat.emissiveIntensity = 0.68;
+      al.etfeMat.roughness = 0.28;
+      al.etfeMat.clearcoat = 1.0;
+      al.etfeMat.clearcoatRoughness = 0.08;
+      al.etfeMat.envMapIntensity = 1.48;
       al.logoTextMat.map = al.logoNightMap;
+      al.logoTextMat.emissiveMap = al.logoNightMap;
+      al.logoTextMat.emissiveIntensity = 0.95;
+      al.logoTextMat.metalness = 0.14;
       al.logoGlowMat.map = al.logoWarmGlowMap;
       al.logoGlowMat.opacity = 0.68;
       al.logoGlowMesh.visible = true;
@@ -9541,21 +9641,26 @@ export class Theater {
     vTexs.forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
 
     // ── 실제 포토스캔 기반 하이테크 PBR 머티리얼 ──
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: flAlb, normalMap: flNrm, normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: flRgh, roughness: 1.0, color: 0xb6c2ce, metalness: 0.34, envMapIntensity: 1.05,
+    // 실사 폴리싱 콘크리트·에폭시 클리어코트 바닥 + 다크 아노다이징 티타늄 벽체
+    const floorMat = new THREE.MeshPhysicalMaterial({
+      map: flAlb, normalMap: flNrm, normalScale: new THREE.Vector2(1.10, 1.10),
+      roughnessMap: flRgh, roughness: 0.62, color: 0x5c6672, metalness: 0.28,
+      clearcoat: 0.72, clearcoatRoughness: 0.22, envMapIntensity: 1.55,
     });
-    const wallMat = new THREE.MeshStandardMaterial({
-      map: wpAlb, normalMap: wpNrm, normalScale: new THREE.Vector2(1.20, 1.20),
-      roughnessMap: wpRgh, roughness: 1.0, color: 0x8a96a4, metalness: 0.52, envMapIntensity: 0.85,
+    const wallMat = new THREE.MeshPhysicalMaterial({
+      map: wpAlb, normalMap: wpNrm, normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: wpRgh, roughness: 0.64, color: 0x4c5662, metalness: 0.72,
+      clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 1.25,
     });
-    const darkSteelMat = new THREE.MeshStandardMaterial({
+    const darkSteelMat = new THREE.MeshPhysicalMaterial({
+      map: bmAlb, normalMap: bmNrm, normalScale: new THREE.Vector2(0.92, 0.92),
+      roughnessMap: bmRgh, roughness: 0.42, color: 0x1d232b, metalness: 0.88,
+      clearcoat: 0.35, clearcoatRoughness: 0.26, envMapIntensity: 1.38,
+    });
+    const brushedAluMat = new THREE.MeshPhysicalMaterial({
       map: bmAlb, normalMap: bmNrm, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: bmRgh, roughness: 0.52, color: 0x2a323c, metalness: 0.84, envMapIntensity: 1.10,
-    });
-    const brushedAluMat = new THREE.MeshStandardMaterial({
-      map: bmAlb, normalMap: bmNrm, normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: bmRgh, roughness: 0.38, color: 0xa4b0bc, metalness: 0.88, envMapIntensity: 1.30,
+      roughnessMap: bmRgh, roughness: 0.30, color: 0x8d99a6, metalness: 0.92,
+      clearcoat: 0.45, clearcoatRoughness: 0.18, envMapIntensity: 1.55,
     });
     const gunmetalArmMat = new THREE.MeshStandardMaterial({
       map: bmAlb, normalMap: bmNrm, normalScale: new THREE.Vector2(0.90, 0.90),
@@ -9584,8 +9689,8 @@ export class Theater {
       color: 0x9acae6, transparent: true, opacity: 0.14, roughness: 0.06, metalness: 0.10,
       reflectivity: 0.92, side: THREE.DoubleSide, depthWrite: false,
     });
-    const cyanLedMat = new THREE.MeshBasicMaterial({ color: 0x56d8ff });
-    const amberLedMat = new THREE.MeshBasicMaterial({ color: 0xffa642 });
+    const cyanLedMat = new THREE.MeshStandardMaterial({ color: 0x8be2ff, emissive: 0x3ec8ff, emissiveIntensity: 1.35, roughness: 0.2 });
+    const amberLedMat = new THREE.MeshStandardMaterial({ color: 0xffc67d, emissive: 0xff9a38, emissiveIntensity: 1.30, roughness: 0.2 });
 
     const LAB_HW = 17.6;
     const LAB_Z0 = -24.2;
@@ -9611,7 +9716,7 @@ export class Theater {
     pitGlass.position.set(0, yF + 0.014, deskZ);
     const pitLines = new THREE.Mesh(
       new THREE.PlaneGeometry(10.0, 7.6),
-      new THREE.MeshBasicMaterial({ map: holoFl, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: holoFl, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     pitLines.rotation.x = -Math.PI / 2;
     pitLines.position.set(0, yF + 0.022, deskZ);
@@ -10366,16 +10471,16 @@ export class Theater {
     g.add(lcBase, lcStem, lcSeat, lcBack);
 
     // ── 9. 물리 역제곱(decay=2.0) 시네마틱 조명 (과노출 0% · 따뜻한 맨해튼 노을빛 + 정밀 시안 악센트!) ──
-    const holoKeyL = new THREE.PointLight(0x3ec8ff, 260, 28, 2.0);
+    const holoKeyL = new THREE.PointLight(0x4cc4f4, 155, 24, 2.0);
     holoKeyL.position.set(0, yF + 2.8, deskZ);
-    const gantryWeldL = new THREE.PointLight(0x64dcff, 340, 26, 2.0);
+    const gantryWeldL = new THREE.PointLight(0x78d8ff, 210, 24, 2.0);
     gantryWeldL.position.set(0.0, yF + 2.5, gantryZ + 0.9);
     this.starkWeldLight = gantryWeldL;
-    const arcWallL = new THREE.PointLight(0x32b4f2, 220, 22, 2.0);
+    const arcWallL = new THREE.PointLight(0xffd29a, 180, 24, 2.0);
     arcWallL.position.set(-LAB_HW + 2.8, yF + 3.5, arcZ);
-    const sunsetWindowL = new THREE.PointLight(0xffb874, 520, 48, 2.0);
+    const sunsetWindowL = new THREE.PointLight(0xffae66, 390, 46, 2.0);
     sunsetWindowL.position.set(0, yF + 6.8, LAB_Z0 + 4.2);
-    const skylightFill = new THREE.PointLight(0xbee8ff, 260, 38, 2.0);
+    const skylightFill = new THREE.PointLight(0xdce8f4, 165, 36, 2.0);
     skylightFill.position.set(0, yF + CEIL_H - 1.8, 10.5);
     g.add(holoKeyL, gantryWeldL, arcWallL, sunsetWindowL, skylightFill);
     this.wonderLights.push(
@@ -10780,14 +10885,51 @@ export class Theater {
     const trunkGeo = new THREE.ExtrudeGeometry(hoodArcShape, { depth: 1.38, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 });
     trunkGeo.translate(0, 0, -0.69);
 
+    const carAoTex = (() => {
+      const cv = document.createElement("canvas");
+      cv.width = 128; cv.height = 256;
+      const g = cv.getContext("2d");
+      const rg = g.createRadialGradient(64, 128, 12, 64, 128, 118);
+      rg.addColorStop(0, "rgba(0,0,0,0.86)");
+      rg.addColorStop(0.55, "rgba(0,0,0,0.58)");
+      rg.addColorStop(1, "rgba(0,0,0,0.0)");
+      g.fillStyle = rg;
+      g.fillRect(0, 0, 128, 256);
+      const t = new THREE.CanvasTexture(cv);
+      t.needsUpdate = true;
+      return t;
+    })();
+    const carAoMat = new THREE.MeshBasicMaterial({ map: carAoTex, transparent: true, depthWrite: false, opacity: 0.88 });
+    const caPlateTex = (() => {
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 128;
+      const g = cv.getContext("2d");
+      g.fillStyle = "#e6b83c"; g.fillRect(0, 0, 256, 128);
+      g.strokeStyle = "#141414"; g.lineWidth = 8; g.strokeRect(6, 6, 244, 116);
+      g.fillStyle = "#141414"; g.textAlign = "center";
+      g.font = "700 22px sans-serif"; g.fillText("CALIFORNIA 59", 128, 34);
+      g.font = "800 58px monospace"; g.fillText("JRS 59", 128, 94);
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
+      return t;
+    })();
+    const caPlateMat = new THREE.MeshStandardMaterial({ map: caPlateTex, roughness: 0.32, metalness: 0.35 });
+    const steerMat = new THREE.MeshStandardMaterial({ color: 0xf0e4ce, roughness: 0.28, metalness: 0.15 });
+    const headBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff5dc, emissive: 0xffe4ad, emissiveIntensity: 1.45, roughness: 0.12 });
+
     const buildClassicCarBooth = (paintHex, vinylMat, px, pz, rotY) => {
       const cg = new THREE.Group();
       cg.position.set(px, yF, pz);
       cg.rotation.y = rotY;
       const paintMat = new THREE.MeshPhysicalMaterial({
-        color: paintHex, roughness: 0.24, metalness: 0.38,
-        clearcoat: 0.94, clearcoatRoughness: 0.12, envMapIntensity: 0.95,
+        color: paintHex, roughness: 0.14, metalness: 0.52,
+        clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 0.96, envMapIntensity: 1.65,
       });
+      const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 6.25), carAoMat);
+      aoPlane.rotation.x = -Math.PI * 0.5;
+      aoPlane.position.set(0, 0.015, 0);
+      cg.add(aoPlane);
 
       // 1) 좌·우 곡면 1959 캐딜락 펜더 & 테일핀 + 중앙 아치형 보닛 & 트렁크 + 어두운 언더바디 팬
       const fenderL = new THREE.Mesh(sideFenderGeo, paintMat); fenderL.position.x = -0.84;
@@ -10804,7 +10946,11 @@ export class Theater {
       const rearBumper = frontBumper.clone(); rearBumper.position.set(0, 0.44, -halfL - 0.04);
       const grilleMesh = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.30, 0.08), grilleMat);
       grilleMesh.position.set(0, 0.64, halfL - 0.02);
-      const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.04), new THREE.MeshStandardMaterial({ color: 0xe6c858, roughness: 0.45 }));
+      const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.19, 0.03), caPlateMat);
+      const frontPlate = rearPlate.clone(); frontPlate.position.set(0, 0.42, halfL + 0.15);
+      const hoodOrn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.28, 10), chromeMat);
+      hoodOrn.rotation.x = Math.PI * 0.5; hoodOrn.position.set(0, 0.90, halfL - 0.34);
+      cg.add(frontPlate, hoodOrn);
       rearPlate.position.set(0, 0.56, -halfL - 0.03);
       cg.add(frontBumper, rearBumper, grilleMesh, rearPlate);
 
@@ -10816,7 +10962,7 @@ export class Theater {
         for (const hOff of [0.64, 0.84]) {
           const hBez = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 8, 16), chromeMat);
           hBez.position.set(sx * hOff, 0.72, halfL - 0.01);
-          const hLens = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 14), headGlassMat);
+          const hLens = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 14), headBulbMat);
           hLens.rotation.x = Math.PI * 0.5; hLens.position.set(sx * hOff, 0.72, halfL - 0.02);
           cg.add(hBez, hLens);
         }
@@ -10834,16 +10980,44 @@ export class Theater {
         cg.add(dagmar, spear);
       }
 
-      // 3) 4개 클래식 화이트월 타이어 + 크롬 디쉬 휠캡 (휠아치 안에 정확히 안착!)
+      // 3) 4개 실차 조형 화이트월 타이어 (둥근 트레드 토러스 + 딥디쉬 크롬 림 + 스피너 노크오프 캡!)
       for (const [wx, wz] of [[-0.86, fAxZ], [0.86, fAxZ], [-0.86, rAxZ], [0.86, rAxZ]]) {
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.24, 24), tireMat);
-        tire.rotation.z = Math.PI * 0.5; tire.position.set(wx, wR, wz);
-        const ww = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.25, 24), whitewallMat);
-        ww.rotation.z = Math.PI * 0.5; ww.position.set(wx, wR, wz);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 0.265, 20), chromeMat);
-        cap.rotation.z = Math.PI * 0.5; cap.position.set(wx, wR, wz);
-        cg.add(tire, ww, cap);
+        const outSign = wx < 0 ? -1 : 1;
+        const tireRing = new THREE.Mesh(new THREE.TorusGeometry(wR - 0.085, 0.095, 14, 26), tireMat);
+        tireRing.rotation.y = Math.PI * 0.5; tireRing.position.set(wx, wR, wz);
+        const tireCore = new THREE.Mesh(new THREE.CylinderGeometry(wR - 0.07, wR - 0.07, 0.21, 22), tireMat);
+        tireCore.rotation.z = Math.PI * 0.5; tireCore.position.set(wx, wR, wz);
+        const ww = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.036, 10, 24), whitewallMat);
+        ww.rotation.y = Math.PI * 0.5; ww.position.set(wx + outSign * 0.092, wR, wz);
+        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 10, 22), chromeMat);
+        rimRing.rotation.y = Math.PI * 0.5; rimRing.position.set(wx + outSign * 0.105, wR, wz);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), chromeMat);
+        cap.rotation.z = outSign < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        cap.position.set(wx + outSign * 0.02, wR, wz);
+        const spinner = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.038, 0.07, 10), chromeMat);
+        spinner.rotation.z = Math.PI * 0.5; spinner.position.set(wx + outSign * 0.165, wR, wz);
+        cg.add(tireRing, tireCore, ww, rimRing, cap, spinner);
       }
+      for (const sx of [-1, 1]) {
+        const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 12), chromeMat);
+        exh.rotation.x = Math.PI * 0.5; exh.position.set(sx * 0.54, 0.34, -halfL - 0.02);
+        const aPil = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.52, 8), chromeMat);
+        aPil.position.set(sx * 0.78, 1.08, 0.74); aPil.rotation.x = -0.34; aPil.rotation.z = sx * 0.14;
+        const sMir = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), chromeMat);
+        sMir.scale.set(1.2, 0.85, 0.7); sMir.position.set(sx * 0.99, 0.98, 0.82);
+        const sMirArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.12, 6), chromeMat);
+        sMirArm.position.set(sx * 0.95, 0.92, 0.82); sMirArm.rotation.z = -sx * 0.45;
+        cg.add(exh, aPil, sMir, sMirArm);
+      }
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.18, 0.34), paintMat);
+      dash.position.set(0, 0.82, 0.78);
+      const dashTrim = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 0.05), chromeMat);
+      dashTrim.position.set(0, 0.84, 0.60);
+      const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 10, 22), steerMat);
+      steerWheel.position.set(-0.44, 0.94, 0.56); steerWheel.rotation.x = -0.52;
+      const steerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 12), chromeMat);
+      steerHub.position.set(-0.44, 0.94, 0.56); steerHub.rotation.x = Math.PI * 0.5 - 0.52;
+      cg.add(dash, dashTrim, steerWheel, steerHub);
 
       // 4) 곡면 랩어라운드 윈드실드 + 크롬 A필러 + 백미러 + 접힌 크림 컨버터블 탑 부트! (sources 76 & 77!)
       const wsGlass = new THREE.Mesh(

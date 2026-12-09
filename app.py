@@ -2214,7 +2214,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=332>; rel=preload; as=style, </app.js?v=332>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=333>; rel=preload; as=style, </app.js?v=333>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4177,23 +4177,8 @@ _ATLAS_POSTER_CACHE = {}  # cache_key -> (expires_at, final_url)
 _ATLAS_POSTER_LOCK = _threading.Lock()
 
 
-@app.route("/api/atlas/poster", methods=["GET"])
-def api_atlas_poster():
-    """성지순례 3D 촬영지용 정밀 영화 포스터 매칭 (v2):
-       1) 검증된 tmdb ID는 개봉연도 ±2년 일치 확인 후 즉시 사용
-       2) 한국어 제목(q) + 영문 원제(en) + 원어(lang) + 정확한 개봉연도(y) 교차 채점으로 동명이작 오매칭 차단."""
-    raw_q = (request.args.get("q") or "").strip()
-    en_arg = (request.args.get("en") or "").strip()
-    yr_s = (request.args.get("y") or "").strip()[:4]
-    want_lang = (request.args.get("lang") or "").strip().lower()
-    tmdb_s = (request.args.get("tmdb") or "").strip()
-    tmdb_id = int(tmdb_s) if tmdb_s.isdigit() else 0
-    sz = (request.args.get("sz") or "w342").strip()
-    if sz not in ("w185", "w342", "w500", "w780"):
-        sz = "w342"
-    if not raw_q and not en_arg and not tmdb_id:
-        return "", 404
 
+def _resolve_atlas_poster_url(raw_q, en_arg, yr_s, want_lang, tmdb_id, sz="w342"):
     en_m = re.search(r"\(([A-Za-z0-9 :'!&,.-]{2,})\)", raw_q)
     en_q = en_arg or (en_m.group(1).strip() if en_m else "")
     q = raw_q.split("·")[0].strip()
@@ -4206,11 +4191,7 @@ def api_atlas_poster():
     with _ATLAS_POSTER_LOCK:
         hit = _ATLAS_POSTER_CACHE.get(ck)
         if hit and hit[0] > now:
-            if hit[1]:
-                resp = redirect(hit[1], code=302)
-                resp.headers["Cache-Control"] = "public, max-age=86400"
-                return resp
-            return "", 404
+            return hit[1]
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     target_y = int(yr_s) if yr_s.isdigit() else 0
@@ -4230,10 +4211,37 @@ def api_atlas_poster():
             return -45
         return -15
 
-    # 1) 검증된 tmdb ID가 전달된 경우: 연도 정합성(±2년) 검증 후 즉시 사용
-    if key and tmdb_id > 0:
+    # 0차: 이미 RAM에 올라온 큐레이션/브리프 캐시에서 0ms 즉시 검색!
+    if tmdb_id > 0:
+        with _TMDB_BRIEF_LOCK:
+            bh = _TMDB_BRIEF_CACHE.get(tmdb_id)
+            if bh and bh[0] > now and bh[1].get("poster_path"):
+                by = str(bh[1].get("year") or "")[:4]
+                if not target_y or not by.isdigit() or abs(int(by) - target_y) <= 2:
+                    best_pp = str(bh[1]["poster_path"])
+                    best_score = 300
+
+    if not best_pp:
+        with _CUR_RESOLVE_LOCK:
+            for _ck2, (_e2, pl) in _CUR_RESOLVE_CACHE.items():
+                if not isinstance(pl, dict) or not pl.get("poster_path"):
+                    continue
+                if tmdb_id > 0 and int(pl.get("id") or 0) == tmdb_id:
+                    best_pp = str(pl["poster_path"])
+                    best_score = 300
+                    break
+                ry_s = str(pl.get("release_date") or "")[:4]
+                if target_y and ry_s.isdigit() and abs(int(ry_s) - target_y) <= 1:
+                    pt = str(pl.get("title") or "").strip().lower()
+                    po = str(pl.get("original_title") or "").strip().lower()
+                    if (q and pt == q.lower()) or (en_q and (pt == en_q.lower() or po == en_q.lower())):
+                        best_pp = str(pl["poster_path"])
+                        best_score = 260
+                        break
+
+    if key and not best_pp and tmdb_id > 0:
         try:
-            d_id = _cur_tmdb_get(f"movie/{tmdb_id}", {"language": "ko-KR"}, key, 3.2)
+            d_id = _cur_tmdb_get(f"movie/{tmdb_id}", {"language": "ko-KR"}, key, 2.8)
             if isinstance(d_id, dict) and d_id.get("poster_path"):
                 ry_s = str(d_id.get("release_date") or "")[:4]
                 ry = int(ry_s) if ry_s.isdigit() else 0
@@ -4252,15 +4260,14 @@ def api_atlas_poster():
             params = {"language": api_lang, "include_adult": "false", "query": query_str}
             if target_y:
                 params["primary_release_year"] = str(target_y)
-            d = _cur_tmdb_get("search/movie", params, key, 3.2)
+            d = _cur_tmdb_get("search/movie", params, key, 2.8)
             rows = (d.get("results") if isinstance(d, dict) else []) or []
             if not rows and target_y:
                 params.pop("primary_release_year", None)
-                d = _cur_tmdb_get("search/movie", params, key, 3.2)
+                d = _cur_tmdb_get("search/movie", params, key, 2.8)
                 rows = (d.get("results") if isinstance(d, dict) else []) or []
-            ql = q.lower()
-            enl = en_q.lower()
-            for r in rows[:12]:
+            ql, enl = q.lower(), en_q.lower()
+            for r in rows[:10]:
                 pp = r.get("poster_path") or ""
                 if not pp:
                     continue
@@ -4268,18 +4275,13 @@ def api_atlas_poster():
                 ry = int(ry_s) if ry_s.isdigit() else 0
                 sc = 0
                 if target_y:
-                    if not ry:
-                        sc -= 50
+                    if not ry: sc -= 50
                     else:
                         diff = abs(ry - target_y)
-                        if diff == 0:
-                            sc += 120
-                        elif diff == 1:
-                            sc += 75
-                        elif diff == 2:
-                            sc += 25
-                        else:
-                            sc -= 140
+                        if diff == 0: sc += 120
+                        elif diff == 1: sc += 75
+                        elif diff == 2: sc += 25
+                        else: sc -= 140
                 sc += _lang_match(r.get("original_language"))
                 t_loc = (r.get("title") or "").strip().lower()
                 t_org = (r.get("original_title") or "").strip().lower()
@@ -4289,9 +4291,7 @@ def api_atlas_poster():
                     sc += 22
                 sc += min(18, float(r.get("popularity") or 0) * 0.25)
                 if sc > best_score:
-                    best_score = sc
-                    best_pp = pp
-                    best_id = int(r.get("id") or 0)
+                    best_score, best_pp, best_id = sc, pp, int(r.get("id") or 0)
         except Exception:
             pass
 
@@ -4300,32 +4300,72 @@ def api_atlas_poster():
             _eval_search(q, "ko-KR")
             if best_score < 160 and en_q:
                 _eval_search(en_q, "ko-KR")
-                if best_score < 140:
-                    _eval_search(en_q, "en-US")
         else:
             if en_q:
                 _eval_search(en_q, "ko-KR")
-                if best_score < 160:
+                if best_score < 140:
                     _eval_search(en_q, "en-US")
-            if best_score < 140 and q:
+            if best_score < 120 and q:
                 _eval_search(q, "ko-KR")
-
-        # 영문 검색으로 찾은 경우 가능하면 한국어 포스터 우선 적용
-        if best_id > 0 and best_score >= 60:
-            try:
-                d_ko = _cur_tmdb_get(f"movie/{best_id}", {"language": "ko-KR"}, key, 2.5)
-                if isinstance(d_ko, dict) and d_ko.get("poster_path"):
-                    best_pp = str(d_ko["poster_path"])
-            except Exception:
-                pass
-        elif best_score < 60:
+        if best_score < 60:
             best_pp = ""
 
     final_url = f"https://image.tmdb.org/t/p/{sz}{best_pp}" if best_pp else ""
     with _ATLAS_POSTER_LOCK:
-        if len(_ATLAS_POSTER_CACHE) >= 800:
+        if len(_ATLAS_POSTER_CACHE) >= 1200:
             _ATLAS_POSTER_CACHE.clear()
         _ATLAS_POSTER_CACHE[ck] = (now + (86400.0 if final_url else 60.0), final_url)
+    return final_url
+
+
+@app.route("/api/atlas/posters-batch", methods=["POST"])
+def api_atlas_posters_batch():
+    """성지순례 3D 촬영지 포스터 최대 40편을 1회 병렬 배치 호출로 ~0.3초 만에 일괄 반환!"""
+    body = request.get_json(silent=True) or {}
+    items = body.get("items") or []
+    sz = str(body.get("sz") or "w342").strip()
+    if sz not in ("w185", "w342", "w500"):
+        sz = "w342"
+    out = {}
+    futs = {}
+    for it in items[:40]:
+        if not isinstance(it, dict):
+            continue
+        sid = str(it.get("id") or "").strip()
+        if not sid:
+            continue
+        raw_q = str(it.get("q") or "").strip()
+        en_arg = str(it.get("en") or "").strip()
+        yr_s = str(it.get("y") or "").strip()[:4]
+        want_lang = str(it.get("lang") or "").strip().lower()
+        tmdb_id = int(it.get("tmdb") or 0)
+        futs[sid] = _CUR_RESOLVE_POOL.submit(_resolve_atlas_poster_url, raw_q, en_arg, yr_s, want_lang, tmdb_id, sz)
+    for sid, fut in futs.items():
+        try:
+            u = fut.result(timeout=4.2)
+            if u:
+                out[sid] = u
+        except Exception:
+            pass
+    resp = jsonify({"ok": True, "urls": out})
+    resp.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=3600"
+    return resp
+
+
+@app.route("/api/atlas/poster", methods=["GET"])
+def api_atlas_poster():
+    raw_q = (request.args.get("q") or "").strip()
+    en_arg = (request.args.get("en") or "").strip()
+    yr_s = (request.args.get("y") or "").strip()[:4]
+    want_lang = (request.args.get("lang") or "").strip().lower()
+    tmdb_s = (request.args.get("tmdb") or "").strip()
+    tmdb_id = int(tmdb_s) if tmdb_s.isdigit() else 0
+    sz = (request.args.get("sz") or "w342").strip()
+    if sz not in ("w185", "w342", "w500", "w780"):
+        sz = "w342"
+    if not raw_q and not en_arg and not tmdb_id:
+        return "", 404
+    final_url = _resolve_atlas_poster_url(raw_q, en_arg, yr_s, want_lang, tmdb_id, sz)
     if final_url:
         resp = redirect(final_url, code=302)
         resp.headers["Cache-Control"] = "public, max-age=86400"

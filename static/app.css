@@ -3329,7 +3329,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .sv-d25-btn.on{background:#f4f4f7;border-color:#f4f4f7;color:#111114}
   .sv-frame.is-d25{width:min(1140px,calc(100vw - 140px));height:min(640px,calc(100dvh - 200px));background:#06070a}
   .d25-mount{position:absolute;inset:0;z-index:2}
-  .d25-canvas{width:100% !important;height:100% !important;display:block;cursor:grab}
+  .d25-canvas{width:100% !important;height:100% !important;display:block;cursor:grab;touch-action:none}
   .d25-canvas:active{cursor:grabbing}
   .d25-status{
     position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;

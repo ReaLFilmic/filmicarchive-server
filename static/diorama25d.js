@@ -1,6 +1,6 @@
-// diorama25d.js — 브라우저 온디바이스 AI 깊이 추정 기반 2.5D 스틸컷 디오라마 뷰어 (v311)
-//   · Transformers.js (Depth Anything V2 Small, q8) — 서버 CPU 부하 0%, 브라우저 캐시 재사용
-//   · Fragment-Shader Multi-Step Parallax Occlusion (iOS 공간 사진 방식): 메시 찢어짐·코 늘어남 현상 방지!
+// diorama25d.js — 브라우저 온디바이스 AI 깊이 추정 기반 2.5D 스틸컷 디오라마 뷰어 (v333)
+//   · 모바일 크롬 완전 호환: touch-action:none + pointercancel 복구 + 셰이더 내장 3D 틸트(CSS3D WebGL 블랙스크린 차단) + 2D 폴백
+//   · 데스크톱: Transformers.js (Depth Anything V2 Small, q8) · 모바일: 고속 엣지-포커스 깊이 엔진
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
 
 const TF_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0";
@@ -76,44 +76,56 @@ function loadImageCors(url) {
   });
 }
 
-// 부드러운 가우시안 블러로 깊이 경계면의 급격한 단차(코/윤곽선 찢어짐) 완화
 function smoothDepthCanvas(srcCanvas, blurPx = 4.2) {
   const out = document.createElement("canvas");
   out.width = srcCanvas.width;
   out.height = srcCanvas.height;
   const ctx = out.getContext("2d");
-  if (blurPx > 0) ctx.filter = `blur(${blurPx}px)`;
+  try {
+    if (blurPx > 0 && "filter" in ctx) ctx.filter = `blur(${blurPx}px)`;
+  } catch (_) {}
   ctx.drawImage(srcCanvas, 0, 0);
-  ctx.filter = "none";
+  try { ctx.filter = "none"; } catch (_) {}
   return out;
 }
 
+// 모바일 고속 엣지-포커스 깊이 맵 (선명한 피사체 + 하단 전경 + 배경 아웃포커싱 분리!)
 function buildHeuristicDepth(img) {
-  const w = 256, h = Math.max(96, Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * 256));
+  const w = 192, h = Math.max(96, Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * 192));
   const cv = document.createElement("canvas");
   cv.width = w; cv.height = h;
   const ctx = cv.getContext("2d");
   ctx.drawImage(img, 0, 0, w, h);
   const src = ctx.getImageData(0, 0, w, h).data;
-  const out = ctx.createImageData(w, h);
-  const dst = out.data;
   const lum = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) {
     lum[i] = (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255;
   }
+  // 국소 엣지 에너지(인포커스 피사체 추정)
+  const edge = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      edge[i] = Math.min(1, Math.hypot(lum[i + 1] - lum[i - 1], lum[i + w] - lum[i - w]) * 3.2);
+    }
+  }
+  const out = ctx.createImageData(w, h);
+  const dst = out.data;
   for (let y = 0; y < h; y++) {
     const ny = y / Math.max(1, h - 1);
     for (let x = 0; x < w; x++) {
       const idx = y * w + x;
       const nx = (x / Math.max(1, w - 1)) * 2 - 1;
-      const centerW = Math.max(0, 1 - (nx * nx * 0.5 + (ny - 0.52) * (ny - 0.52) * 0.75));
-      const d = Math.max(0, Math.min(1, ny * 0.45 + centerW * 0.38 + lum[idx] * 0.17));
-      const v = Math.round(d * 255);
+      const centerW = Math.max(0, 1 - (nx * nx * 0.62 + (ny - 0.50) * (ny - 0.50) * 0.85));
+      const rawD = ny * 0.38 + centerW * 0.34 + edge[idx] * 0.22 + lum[idx] * 0.12;
+      // S-커브로 전경/배경 대비 강화
+      const cD = Math.max(0, Math.min(1, (rawD - 0.14) / 0.72));
+      const v = Math.round(cD * 255);
       dst[idx * 4] = v; dst[idx * 4 + 1] = v; dst[idx * 4 + 2] = v; dst[idx * 4 + 3] = 255;
     }
   }
   ctx.putImageData(out, 0, 0);
-  return smoothDepthCanvas(cv, 6.0);
+  return smoothDepthCanvas(cv, 4.5);
 }
 
 function isMobileDevice() {
@@ -123,7 +135,6 @@ function isMobileDevice() {
 
 async function estimateDepthCanvas(proxyUrl, img, onStatus) {
   if (_depthCache.has(proxyUrl)) return _depthCache.get(proxyUrl);
-  // 모바일 기기에서는 대용량 ONNX WASM 메인 스레드 프리징 방지를 위해 즉시 경량 깊이 엔진 사용
   if (isMobileDevice()) {
     if (onStatus) onStatus("모바일 고속 깊이 맵 생성 중…");
     const fb = buildHeuristicDepth(img);
@@ -148,7 +159,7 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
     inCv.width = iw; inCv.height = ih;
     inCv.getContext("2d").drawImage(img, 0, 0, iw, ih);
 
-    const out = await pipe(inCv.toDataURL("image/jpeg", 0.92));
+    const out = await pipe(inCv.toDataURL("image/jpeg", 0.90));
     const rawDepth = out && (out.depth || (Array.isArray(out) && out[0] && out[0].depth));
     if (!rawDepth) throw new Error("깊이 맵 결과가 비어 있습니다");
 
@@ -172,12 +183,9 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
       throw new Error("지원하지 않는 깊이 텐서 형식");
     }
 
-    const smoothed = smoothDepthCanvas(depthCv, 5.5);
+    const smoothed = smoothDepthCanvas(depthCv, 5.2);
     const entry = { canvas: smoothed, w: smoothed.width, h: smoothed.height, mode: "ai", device: _pipeDevice };
-    if (_depthCache.size >= 24) {
-      const firstKey = _depthCache.keys().next().value;
-      _depthCache.delete(firstKey);
-    }
+    if (_depthCache.size >= 24) _depthCache.delete(_depthCache.keys().next().value);
     _depthCache.set(proxyUrl, entry);
     return entry;
   } catch (err) {
@@ -186,10 +194,88 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
   }
 }
 
+// WebGL 생성 실패 시 2D Canvas 시차 폴백 (모바일 저사양/컨텍스트 고갈 환경에서도 100% 동작 보장)
+function mountCanvas2DFallback(container, img, depthInfo, onReady) {
+  const cv = document.createElement("canvas");
+  cv.className = "d25-canvas";
+  cv.style.touchAction = "none";
+  container.innerHTML = "";
+  container.appendChild(cv);
+  const ctx = cv.getContext("2d");
+  let disposed = false, rafId = 0;
+  let targetX = 0, targetY = 0, curX = 0, curY = 0;
+  let dollyVal = 0, depthSlider = 0.56, autoDrift = true, showDepth = false;
+  let dragging = false, dragX = 0, dragY = 0, lastInteract = 0;
+  const tStart = performance.now();
+
+  const resize = () => {
+    const r = container.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    cv.width = Math.max(240, Math.round((r.width || window.innerWidth) * dpr));
+    cv.height = Math.max(180, Math.round((r.height || 340) * dpr));
+  };
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+
+  const onDown = (e) => { dragging = true; dragX = e.clientX; dragY = e.clientY; lastInteract = performance.now(); };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const r = cv.getBoundingClientRect();
+    targetX = Math.max(-1, Math.min(1, targetX + ((e.clientX - dragX) / Math.max(1, r.width)) * 2.6));
+    targetY = Math.max(-1, Math.min(1, targetY - ((e.clientY - dragY) / Math.max(1, r.height)) * 2.6));
+    dragX = e.clientX; dragY = e.clientY; lastInteract = performance.now();
+  };
+  const onUp = () => { dragging = false; };
+  cv.addEventListener("pointerdown", onDown, { passive: true });
+  cv.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("pointerup", onUp, { passive: true });
+  cv.addEventListener("pointercancel", onUp, { passive: true });
+
+  function tick() {
+    if (disposed) return;
+    rafId = requestAnimationFrame(tick);
+    if (document.hidden) return;
+    const now = performance.now();
+    const sec = (now - tStart) * 0.001;
+    let tx = targetX, ty = targetY;
+    if (autoDrift && !dragging && (now - lastInteract > 2400)) {
+      tx = Math.sin(sec * 0.85) * 0.72;
+      ty = Math.cos(sec * 0.58) * 0.42;
+    }
+    curX += (tx - curX) * 0.09;
+    curY += (ty - curY) * 0.09;
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    const src = showDepth ? depthInfo.canvas : img;
+    const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    const scale = Math.min(W / sw, H / sh) * (1.06 + dollyVal * 0.07);
+    const dw = sw * scale, dh = sh * scale;
+    const ox = (W - dw) * 0.5 - curX * (16 * depthSlider);
+    const oy = (H - dh) * 0.5 + curY * (12 * depthSlider);
+    ctx.drawImage(src, ox, oy, dw, dh);
+  }
+  tick();
+  onReady(depthInfo);
+  return {
+    info: depthInfo,
+    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.56)); },
+    setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); },
+    setShowDepth(on) { showDepth = !!on; },
+    setAutoDrift(on) { autoDrift = !!on; },
+    dispose() {
+      disposed = true; cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointerup", onUp);
+      container.innerHTML = "";
+    },
+  };
+}
+
 export async function mountStillDiorama(container, rawUrl, opts = {}) {
   const onStatus = opts.onStatus || (() => {});
   const onReady = opts.onReady || (() => {});
   let disposed = false;
+  const isMob = isMobileDevice();
 
   const proxyUrl = toCorsSafeStillUrl(rawUrl);
   onStatus("고화질 스틸컷 불러오는 중…");
@@ -206,16 +292,27 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
   if (disposed) return { dispose() {} };
 
   const imgAspect = Math.max(0.5, Math.min(3.2, (img.naturalWidth || 16) / Math.max(1, img.naturalHeight || 9)));
-
   const rect = container.getBoundingClientRect();
-  const cw = Math.max(320, Math.round(rect.width || window.innerWidth * 0.8));
-  const ch = Math.max(220, Math.round(rect.height || window.innerHeight * 0.68));
+  const cw = Math.max(280, Math.round(rect.width || window.innerWidth * 0.92));
+  const ch = Math.max(200, Math.round(rect.height || window.innerHeight * 0.58));
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.5 : 1.75));
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: !isMob,
+      alpha: true,
+      powerPreference: isMob ? "default" : "high-performance",
+      preserveDrawingBuffer: false,
+    });
+  } catch (_) {
+    return mountCanvas2DFallback(container, img, depthInfo, onReady);
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.5 : 1.75));
   renderer.setSize(cw, ch, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = "d25-canvas";
+  renderer.domElement.style.touchAction = "none";
   container.innerHTML = "";
   container.appendChild(renderer.domElement);
 
@@ -227,21 +324,21 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
   colorTex.minFilter = THREE.LinearFilter;
   colorTex.magFilter = THREE.LinearFilter;
   colorTex.wrapS = colorTex.wrapT = THREE.ClampToEdgeWrapping;
+  colorTex.generateMipmaps = false;
   colorTex.needsUpdate = true;
 
   const depthTex = new THREE.CanvasTexture(depthInfo.canvas);
   depthTex.minFilter = THREE.LinearFilter;
   depthTex.magFilter = THREE.LinearFilter;
   depthTex.wrapS = depthTex.wrapT = THREE.ClampToEdgeWrapping;
+  depthTex.generateMipmaps = false;
   depthTex.needsUpdate = true;
 
-  // Fragment-Shader 기반 Spatial Photo Parallax Occlusion:
-  // 정점을 잡아늘리지 않아 인물 얼굴·코·팔·윤곽선이 깨지거나 고무처럼 늘어나는 현상을 원천 방지!
   const uniforms = {
     uColorMap: { value: colorTex },
     uDepthMap: { value: depthTex },
     uOffset: { value: new THREE.Vector2(0, 0) },
-    uStrength: { value: 0.0085 },
+    uStrength: { value: isMob ? 0.0155 : 0.011 },
     uDolly: { value: 0.0 },
     uShowDepth: { value: 0.0 },
     uScale: { value: new THREE.Vector2(1, 1) },
@@ -257,6 +354,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
       }
     `,
     fragmentShader: `
+      precision highp float;
       uniform sampler2D uColorMap;
       uniform sampler2D uDepthMap;
       uniform vec2 uOffset;
@@ -274,19 +372,16 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
       }
 
       void main() {
-        // Aspect-fit UV (레터박스 여백은 투명 처리)
-        vec2 centered = (vUv - 0.5) * uScale + 0.5;
+        // 셰이더 내장 3D 원근 틸트 + 달리 줌 (모바일 크롬 CSS3D WebGL 블랙스크린 원천 회피!)
+        vec2 p = vUv - 0.5;
+        float persp = 1.0 + (p.x * uOffset.x * 0.055 + p.y * uOffset.y * 0.042);
+        vec2 tilted = (p / max(0.85, persp)) / (1.03 + uDolly * 0.075);
+        vec2 centered = tilted * uScale + 0.5;
         if (centered.x < 0.0 || centered.x > 1.0 || centered.y < 0.0 || centered.y > 1.0) {
           discard;
         }
-        // 미세 오버스캔(4%)으로 가장자리 빈 틈 방지
-        vec2 baseUv = (centered - 0.5) * 0.96 + 0.5;
+        vec2 baseUv = (centered - 0.5) * 0.94 + 0.5;
 
-        // 초저왜곡 시차 + 입체 음영(Zero-Stretch Spatial Card):
-        // UV 이동량을 픽셀이 늘어나지 않는 극미세 범위(<=0.0055)로 엄격히 제한하고,
-        // 전경·배경 미세 조명 대비와 3D 퍼스펙티브 틸트로 깔끔한 입체감을 구현합니다.
-        // 엣지 감쇠 시차(Edge-Aware Damped Parallax):
-        // 깊이 경계선(인물 윤곽/소품 테두리)의 기울기(grad)를 측정해 경계면 늘어남을 자동 억제합니다.
         vec2 px = vec2(0.008, 0.008);
         float dC = texture2D(uDepthMap, baseUv).r;
         float dR = texture2D(uDepthMap, clamp(baseUv + vec2(px.x, 0.0), 0.002, 0.998)).r;
@@ -295,19 +390,17 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
         float dD = texture2D(uDepthMap, clamp(baseUv - vec2(0.0, px.y), 0.002, 0.998)).r;
         float dAvg = (dC * 2.0 + dR + dL + dU + dD) / 6.0;
         float grad = length(vec2(dR - dL, dU - dD));
-        float edgeDamp = 1.0 - smoothstep(0.05, 0.24, grad) * 0.72;
+        float edgeDamp = 1.0 - smoothstep(0.06, 0.28, grad) * 0.62;
 
-        float d = mix(dC, dAvg, 0.65);
-        float rel = (d - 0.50);
-        vec2 shift = (uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.032 * rel)) * edgeDamp;
-        // 최대 픽셀 변위를 안전 한계(0.012)로 소프트 클램프해 고깊이에서도 늘어짐 방지
+        float d = mix(dC, dAvg, 0.55);
+        float rel = (d - 0.48);
+        vec2 shift = (uOffset * (uStrength * rel) + (baseUv - 0.5) * (uDolly * 0.042 * rel)) * edgeDamp;
         float sLen = length(shift);
-        if (sLen > 0.012) shift *= (0.012 / sLen);
+        if (sLen > 0.024) shift *= (0.024 / sLen);
         vec2 uv = clamp(baseUv + shift, 0.003, 0.997);
 
         vec4 col = texture2D(uColorMap, uv);
-        // 전경 미세 광택 하이라이트 (시점 각도에 따라 은은하게 반응)
-        float spec = pow(max(0.0, 1.0 - length((baseUv - 0.5) - uOffset * 0.25)), 3.0) * 0.045 * (0.4 + d * 0.6);
+        float spec = pow(max(0.0, 1.0 - length((baseUv - 0.5) - uOffset * 0.25)), 3.0) * 0.052 * (0.38 + d * 0.62);
         vec3 lit = col.rgb + vec3(spec);
         vec3 dCol = depthPalette(d);
         gl_FragColor = vec4(mix(lit, dCol, uShowDepth), 1.0);
@@ -320,8 +413,8 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   function updateAspectScale() {
     const r = container.getBoundingClientRect();
-    const w = Math.max(320, Math.round(r.width || cw));
-    const h = Math.max(220, Math.round(r.height || ch));
+    const w = Math.max(260, Math.round(r.width || cw));
+    const h = Math.max(180, Math.round(r.height || ch));
     renderer.setSize(w, h, false);
     const viewAsp = w / h;
     if (viewAsp > imgAspect) {
@@ -334,10 +427,10 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   let targetX = 0, targetY = 0, curX = 0, curY = 0;
   let dollyVal = 0.0;
-  let depthSlider = 0.48;
+  let depthSlider = 0.58;
   let autoDrift = true;
   let pointerActive = false;
-  let dragging = false, dragX = 0, dragY = 0;
+  let dragging = false, dragX = 0, dragY = 0, lastInteract = 0;
   let rafId = 0;
   const tStart = performance.now();
 
@@ -349,20 +442,29 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
     const r = dom.getBoundingClientRect();
     if (!r.width || !r.height) return;
     if (dragging) {
-      targetX = Math.max(-1, Math.min(1, targetX + ((e.clientX - dragX) / r.width) * 2.4));
-      targetY = Math.max(-1, Math.min(1, targetY - ((e.clientY - dragY) / r.height) * 2.4));
+      targetX = Math.max(-1, Math.min(1, targetX + ((e.clientX - dragX) / r.width) * 2.8));
+      targetY = Math.max(-1, Math.min(1, targetY - ((e.clientY - dragY) / r.height) * 2.8));
       dragX = e.clientX; dragY = e.clientY;
       pointerActive = true;
+      lastInteract = performance.now();
       return;
     }
     if (e.pointerType === "mouse") {
       targetX = ((e.clientX - r.left) / r.width) * 2 - 1;
       targetY = -(((e.clientY - r.top) / r.height) * 2 - 1);
       pointerActive = true;
+      lastInteract = performance.now();
     }
   };
-  const onPointerDown = (e) => { dragging = true; dragX = e.clientX; dragY = e.clientY; pointerActive = true; };
-  const onPointerUp = () => { dragging = false; };
+  const onPointerDown = (e) => {
+    dragging = true; dragX = e.clientX; dragY = e.clientY;
+    pointerActive = true; lastInteract = performance.now();
+    try { dom.setPointerCapture && dom.setPointerCapture(e.pointerId); } catch (_) {}
+  };
+  const onPointerUp = (e) => {
+    dragging = false;
+    try { if (e && dom.releasePointerCapture) dom.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
   const onPointerLeave = () => { dragging = false; pointerActive = false; };
   const onWheel = (e) => {
     e.preventDefault();
@@ -374,25 +476,25 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
   dom.addEventListener("pointermove", onPointerMove, { passive: true });
   dom.addEventListener("pointerdown", onPointerDown, { passive: true });
   window.addEventListener("pointerup", onPointerUp, { passive: true });
+  dom.addEventListener("pointercancel", onPointerUp, { passive: true });
   dom.addEventListener("pointerleave", onPointerLeave, { passive: true });
   dom.addEventListener("wheel", onWheel, { passive: false });
 
   function tick() {
     if (disposed) return;
-    if (document.hidden) { rafId = requestAnimationFrame(tick); return; }
     rafId = requestAnimationFrame(tick);
-    const sec = (performance.now() - tStart) * 0.001;
+    if (document.hidden) return;
+    const now = performance.now();
+    const sec = (now - tStart) * 0.001;
     let tx = targetX, ty = targetY;
-    if (autoDrift && !pointerActive) {
-      tx = Math.sin(sec * 0.72) * 0.62;
-      ty = Math.cos(sec * 0.52) * 0.36;
+    // 모바일에서 드래그 후 손을 떼면 2.4초 뒤 부드럽게 자동 무빙 복귀
+    if (autoDrift && (!pointerActive || (isMob && !dragging && (now - lastInteract > 2400)))) {
+      tx = Math.sin(sec * 0.78) * 0.72;
+      ty = Math.cos(sec * 0.56) * 0.42;
     }
-    curX += (tx - curX) * 0.075;
-    curY += (ty - curY) * 0.075;
+    curX += (tx - curX) * 0.085;
+    curY += (ty - curY) * 0.085;
     uniforms.uOffset.value.set(curX, curY);
-    const tiltMul = 2.0 + depthSlider * 4.2;
-    const zScale = (1.03 + dollyVal * 0.05).toFixed(3);
-    dom.style.transform = `perspective(1200px) rotateY(${(curX * tiltMul).toFixed(2)}deg) rotateX(${(-curY * tiltMul * 0.75).toFixed(2)}deg) scale(${zScale})`;
     renderer.render(scene, camera);
   }
   tick();
@@ -400,7 +502,10 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   return {
     info: depthInfo,
-    setDepthScale(v) { depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.48)); uniforms.uStrength.value = Math.max(0.002, Math.min(0.0125, depthSlider * 0.011)); },
+    setDepthScale(v) {
+      depthSlider = Math.max(0.1, Math.min(1.15, Number(v) || 0.58));
+      uniforms.uStrength.value = Math.max(0.004, Math.min(0.024, depthSlider * (isMob ? 0.025 : 0.019)));
+    },
     setDolly(v) { dollyVal = Math.max(-1, Math.min(1, Number(v) || 0)); uniforms.uDolly.value = dollyVal; },
     setShowDepth(on) { uniforms.uShowDepth.value = on ? 1.0 : 0.0; },
     setAutoDrift(on) { autoDrift = !!on; },
@@ -411,13 +516,15 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
       window.removeEventListener("pointerup", onPointerUp);
       dom.removeEventListener("pointermove", onPointerMove);
       dom.removeEventListener("pointerdown", onPointerDown);
+      dom.removeEventListener("pointercancel", onPointerUp);
       dom.removeEventListener("pointerleave", onPointerLeave);
       dom.removeEventListener("wheel", onWheel);
-      quad.geometry.dispose();
-      mat.dispose();
       colorTex.dispose();
       depthTex.dispose();
+      mat.dispose();
+      quad.geometry.dispose();
       renderer.dispose();
+      container.innerHTML = "";
     },
   };
 }

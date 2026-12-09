@@ -377,8 +377,25 @@ function isUserWatched(sp) {
     return !!f;
   } catch (e) { return false; }
 }
+const ATLAS_PKEY = "fa_atlas_posters_v2";
+const atlasPosterMem = (() => { try { return JSON.parse(localStorage.getItem(ATLAS_PKEY) || "{}"); } catch (_) { return {}; } })();
+function saveAtlasPosterMem() { try { localStorage.setItem(ATLAS_PKEY, JSON.stringify(atlasPosterMem)); } catch (_) {} }
+function prefetchAtlasPosters(spotList) {
+  const todo = (spotList || []).filter((s) => s && !atlasPosterMem[s.id]).slice(0, 36);
+  if (!todo.length) return;
+  fetch("/api/atlas/posters-batch", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sz: "w342", items: todo.map((s) => ({ id: s.id, q: s.film, en: s.en || "", y: s.year, lang: s.lang || "", tmdb: s.tmdb || 0 })) })
+  }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (!d || !d.ok || !d.urls) return;
+    let changed = false;
+    Object.keys(d.urls).forEach((sid) => { if (d.urls[sid]) { atlasPosterMem[sid] = d.urls[sid]; changed = true; } });
+    if (changed) { saveAtlasPosterMem(); renderDetail(); renderCourse(); }
+  }).catch(() => {});
+}
 function getSpotPosterUrl(sp, sz) {
   const size = sz || "w342";
+  if (sp && atlasPosterMem[sp.id]) return atlasPosterMem[sp.id].replace(/\/t\/p\/w\d+\//, "/t/p/" + size + "/");
   try {
     const lf = findUserFilm(sp);
     if (lf) {
@@ -775,6 +792,9 @@ $("atlasFilters").querySelectorAll("[data-f]").forEach((b) => {
 applyFilter();
 renderCourse();
 focusSpot(SPOTS[0]);
+prefetchAtlasPosters(SPOTS.slice(0, 36));
+setTimeout(() => prefetchAtlasPosters(SPOTS.slice(36, 80)), 1400);
+setTimeout(() => prefetchAtlasPosters(SPOTS.slice(80)), 3200);
 
 // 호스트 테마 & iframe 높이 동기화
 window.addEventListener("message", (e) => {
