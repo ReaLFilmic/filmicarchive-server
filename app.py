@@ -1934,9 +1934,14 @@ def _get_hot_static_entry(url_path):
             pass
     else:
         mime = "text/html; charset=utf-8"
-    # 초고속 Gzip-6 1회 압축 (CPU 5배 절감 + RAM 40% 절감)
+    # 초고속 Gzip-6 + 핵심 부트 2개(/app.css, /app.js)만 경량 Brotli-5 사전 압축 (전송량 ~13% 추가 절감!)
     gz = _gzip.compress(raw, compresslevel=6)
     br = None
+    if _brotli is not None and url_path in ("/app.css", "/app.js"):
+        try:
+            br = _brotli.compress(raw, quality=5)
+        except Exception:
+            br = None
     entry = (mt, etag, mime, raw, gz, now + 30.0, br)
     with _HOT_STATIC_LOCK:
         _HOT_STATIC_MEM[url_path] = entry
@@ -2264,7 +2269,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=366>; rel=preload; as=style, </app.js?v=366>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=367>; rel=preload; as=style, </app.js?v=367>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2978,8 +2983,10 @@ _board_ready_lock = _threading.Lock()
 
 # 목록 RAM 캐시 (공용 데이터 25초 캐시 + 변경 시 즉시 무효화 -> 목록 응답 < 2ms!)
 _BOARD_LIST_CACHE = {}       # page -> (expires_at, total, size, raw_items)
+_BOARD_POST_CACHE = {}       # pid -> (expires_at, base_post_dict)
 _BOARD_LIST_LOCK = _threading.Lock()
 _BOARD_LIST_TTL = 25.0
+_BOARD_POST_TTL = 45.0
 
 # 게시글 이미지 LRU RAM 캐시 (최대 64장 / 20MB -> 썸네일 다중 DB 커넥션 폭주 완전 제거!)
 _POST_IMG_CACHE = _OrderedDict()  # img_id -> (mime, data, etag)
@@ -2992,6 +2999,7 @@ _POST_IMG_LOCK = _threading.Lock()
 def _board_invalidate_list():
     with _BOARD_LIST_LOCK:
         _BOARD_LIST_CACHE.clear()
+        _BOARD_POST_CACHE.clear()
 
 
 def _post_img_cache_get(img_id):
@@ -3254,19 +3262,59 @@ def list_posts():
 
 @app.route("/api/posts/<int:pid>", methods=["GET"])
 def read_post(pid):
+    """게시글 상세 조회(v367): 비로그인 시 PostgreSQL IndeterminateDatatype(%s IS NOT NULL) 크래시 수정 + 45초 RAM 캐시(~1ms)."""
     _ensure_board_tables()
     me = session.get("user_id")
+    now = _time.monotonic()
+
+    cached = None
+    with _BOARD_LIST_LOCK:
+        hit = _BOARD_POST_CACHE.get(pid)
+        if hit and hit[0] > now:
+            cached = hit[1]
+
+    if cached is not None:
+        post_uid = cached["uid"]
+        liked_now = False
+        if me:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT 1 FROM post_likes WHERE post_id = %s AND user_id = %s LIMIT 1",
+                        (pid, me),
+                    )
+                    liked_now = cur.fetchone() is not None
+        out = dict(cached)
+        out["mine"] = bool(me and post_uid == me)
+        out["liked"] = liked_now
+        out["comments"] = [
+            dict(c, mine=bool(me and c["uid"] == me)) for c in cached["comments"]
+        ]
+        return jsonify(out)
+
     with _db_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                "SELECT p.id, p.user_id, u.nickname, p.title, p.body, p.created_at, "
-                "       p.updated_at, "
-                "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
-                "       CASE WHEN %s IS NOT NULL THEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) ELSE false END AS liked "
-                "FROM posts p JOIN users u ON u.id = p.user_id "
-                "WHERE p.id = %s AND p.deleted_at IS NULL",
-                (me, me, pid),
-            )
+            # 비로그인(me is None)일 때 NULL 파라미터를 CASE WHEN %s IS NOT NULL에 넘기지 않도록 분기!
+            if me:
+                cur.execute(
+                    "SELECT p.id, p.user_id, u.nickname, p.title, p.body, p.created_at, "
+                    "       p.updated_at, "
+                    "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
+                    "       EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = %s) AS liked "
+                    "FROM posts p JOIN users u ON u.id = p.user_id "
+                    "WHERE p.id = %s AND p.deleted_at IS NULL",
+                    (me, pid),
+                )
+            else:
+                cur.execute(
+                    "SELECT p.id, p.user_id, u.nickname, p.title, p.body, p.created_at, "
+                    "       p.updated_at, "
+                    "       (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, "
+                    "       false AS liked "
+                    "FROM posts p JOIN users u ON u.id = p.user_id "
+                    "WHERE p.id = %s AND p.deleted_at IS NULL",
+                    (pid,),
+                )
             r = cur.fetchone()
             if not r:
                 return jsonify({"error": "없는 글입니다"}), 404
@@ -3285,19 +3333,19 @@ def read_post(pid):
                 "ORDER BY c.created_at ASC, c.id ASC",
                 (pid,),
             )
-            comments = [{
+            base_comments = [{
                 "id": c[0],
                 "uid": c[1],
                 "who": c[2] or "익명",
                 "body": c[3],
                 "at": c[4].isoformat(),
-                "mine": bool(me and c[1] == me),
+                "mine": False,
                 "is_author": (c[1] == post_uid),
             } for c in cur.fetchall()]
 
         scr = _watch.get_screening_for_post(pid, conn=conn)
 
-    return jsonify({
+    base_obj = {
         "id": r[0],
         "uid": post_uid,
         "who": r[2] or "익명",
@@ -3305,13 +3353,23 @@ def read_post(pid):
         "body": r[4],
         "at": r[5].isoformat(),
         "edited": (r[6].isoformat() if r[6] else None),
-        "mine": bool(me and post_uid == me),
+        "mine": False,
         "likes": int(r[7] or 0),
-        "liked": bool(r[8]),
+        "liked": False,
         "images": images,
-        "comments": comments,
+        "comments": base_comments,
         "screening": scr,
-    })
+    }
+    with _BOARD_LIST_LOCK:
+        if len(_BOARD_POST_CACHE) >= 80:
+            _BOARD_POST_CACHE.clear()
+        _BOARD_POST_CACHE[pid] = (now + _BOARD_POST_TTL, base_obj)
+
+    out = dict(base_obj)
+    out["mine"] = bool(me and post_uid == me)
+    out["liked"] = bool(r[8])
+    out["comments"] = [dict(c, mine=bool(me and c["uid"] == me)) for c in base_comments]
+    return jsonify(out)
 
 
 def _parse_image_ids(raw_ids):

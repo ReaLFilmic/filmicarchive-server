@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v366";
-const CACHE_IMG    = "fa-img-v366";
-const CACHE_API    = "fa-api-v366";
+const CACHE_STATIC = "fa-static-v367";
+const CACHE_IMG    = "fa-img-v367";
+const CACHE_API    = "fa-api-v367";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -21,6 +21,9 @@ self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => !KEEP_CACHES.has(k)).map((k) => caches.delete(k)));
+    if (self.registration && self.registration.navigationPreload) {
+      try { await self.registration.navigationPreload.enable(); } catch (_) {}
+    }
     await self.clients.claim();
   })());
 });
@@ -138,12 +141,19 @@ async function staleWhileRevalidateApi(req, urlPath) {
   return net || new Response('{"ok":false}', { status: 503, headers: { "Content-Type": "application/json" } });
 }
 
-async function networkFirstNav(req) {
+async function networkFirstNav(e, req) {
   const cache = await caches.open(CACHE_STATIC);
   const shellKey = new Request("/");
   try {
+    const pre = e && e.preloadResponse ? await e.preloadResponse : null;
+    if (pre && pre.ok) {
+      cache.put(shellKey, pre.clone()).catch(() => {});
+      return pre;
+    }
+  } catch (_) {}
+  try {
     const ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    const tmr = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, 2800) : 0;
+    const tmr = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, 2500) : 0;
     const resp = await fetch(req, ac ? { signal: ac.signal } : undefined);
     if (tmr) clearTimeout(tmr);
     if (resp && resp.ok) {
@@ -169,7 +179,7 @@ self.addEventListener("fetch", (e) => {
   if (acc.includes("text/event-stream")) return;
 
   if (req.mode === "navigate" && url.origin === self.location.origin && SPA_SHELL_PATHS.has(url.pathname)) {
-    e.respondWith(networkFirstNav(req));
+    e.respondWith(networkFirstNav(e, req));
     return;
   }
 

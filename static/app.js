@@ -5295,7 +5295,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "366";
+  var TAB_VER = "367";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5704,6 +5704,10 @@
         window.__atlasPreWarmed = true;
         fetch("/api/atlas/region-films?region=%EB%B6%80%EC%82%B0", { credentials: "same-origin" }).catch(function () {});
       }
+      else if (secKey === "board" && !window.__boardPreWarmed && (location.protocol === "http:" || location.protocol === "https:")) {
+        window.__boardPreWarmed = true;
+        fetch("/api/posts?page=1", { credentials: "same-origin" }).catch(function () {});
+      }
     }
     window.__prewarmSectionData = prewarmSectionData;
     Array.prototype.forEach.call(el.querySelectorAll("[data-menu]"), function (b) {
@@ -5795,27 +5799,31 @@
     preScheduled = true;
     if (!navigator.onLine) return;
     // 홈 렌더링이 안정된 유휴 시간에 핵심 탭 HTML 텍스트만 가볍게 선적재 (iframe 미생성 · 0ms 탭 전환!)
-    var warmTabs = ["rate", "collection", "record", "tasting", "bedtime", "quiz", "cinema", "together", "board", "collage", "zine", "taste", "calendar", "seatview", "biff", "shelf", "atlas", "alchemy", "mypage"];
+    // v367: 부팅 직후 19개 탭 동시 요청으로 홈 포스터/API 대역폭을 잠식하던 병목 제거!
+    // 모바일은 핵심 3개, PC는 핵심 5개만 유휴 시 가볍게 예열 (나머지 탭은 호버·터치 즉시 프리패치!)
+    var warmTabs = isMobileUI()
+      ? ["rate", "collection", "record"]
+      : ["rate", "collection", "record", "tasting", "board"];
     var runWarm = function () {
       var idx = 0;
       function next() {
         if (idx >= warmTabs.length || document.hidden) return;
         var k = warmTabs[idx++];
         if (!_tabDocCache[k]) loadTabDoc(k).catch(function () {});
-        setTimeout(next, 130);
+        setTimeout(next, 320);
       }
       next();
-      // 평가 탭 1·2페이지 목록도 유휴 시 선적재 -> 평가 탭 클릭 즉시 ~0ms 렌더!
-      setTimeout(function () {
-        if (document.hidden || typeof APP.popular !== "function") return;
-        APP.popular(1, { sort: "vote_count.desc", minVotes: 300 }).catch(function () {});
-        APP.popular(2, { sort: "vote_count.desc", minVotes: 300 }).catch(function () {});
-      }, 450);
+      if (!isMobileUI()) {
+        setTimeout(function () {
+          if (document.hidden || typeof APP.popular !== "function") return;
+          APP.popular(2, { sort: "vote_count.desc", minVotes: 300 }).catch(function () {});
+        }, 900);
+      }
     };
     setTimeout(function () {
-      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 2200 });
+      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 3000 });
       else runWarm();
-    }, 650);
+    }, isMobileUI() ? 2200 : 1400);
   }
   // 홈/모달 카드 포인터 호버·터치 시 작품 상세(APP.preview) 선행 프리패치 (클릭 즉시 모달 표시!)
   (function bindCardDetailPrefetch() {
@@ -6010,17 +6018,24 @@
   var mMostRatedCache = _hbInit.most || null, mTrendingCache = _hbInit.trending || null,
       mKoCache = _hbInit.ko || null, mTopRatedCache = _hbInit.top || null,
       mPredCache = null, mNowPlayingCache = _hbInit.now || null;
+  var _baseSaveT = 0;
   function saveHomeBaseCache() {
-    try {
-      localStorage.setItem(HOME_BASE_LS_KEY, JSON.stringify({
-        _ts: Date.now(),
-        most: mMostRatedCache && mMostRatedCache.length ? mMostRatedCache : null,
-        trending: mTrendingCache && mTrendingCache.length ? mTrendingCache : null,
-        ko: mKoCache && mKoCache.length ? mKoCache : null,
-        top: mTopRatedCache && mTopRatedCache.length ? mTopRatedCache : null,
-        now: mNowPlayingCache && mNowPlayingCache.length ? mNowPlayingCache : null
-      }));
-    } catch (e) {}
+    if (_baseSaveT) return;
+    var flush = function () {
+      _baseSaveT = 0;
+      try {
+        localStorage.setItem(HOME_BASE_LS_KEY, JSON.stringify({
+          _ts: Date.now(),
+          most: mMostRatedCache && mMostRatedCache.length ? mMostRatedCache : null,
+          trending: mTrendingCache && mTrendingCache.length ? mTrendingCache : null,
+          ko: mKoCache && mKoCache.length ? mKoCache : null,
+          top: mTopRatedCache && mTopRatedCache.length ? mTopRatedCache : null,
+          now: mNowPlayingCache && mNowPlayingCache.length ? mNowPlayingCache : null
+        }));
+      } catch (e) {}
+    };
+    if (typeof requestIdleCallback === "function") _baseSaveT = requestIdleCallback(flush, { timeout: 1500 });
+    else _baseSaveT = setTimeout(flush, 180);
   }
   var mHomeLoading = false, mHomeRetry = 0, mPredKey = "";
   var mHomeExpStore = (function () {
@@ -11153,7 +11168,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=366").then(function (mod) {
+          import("/xray.js?v=367").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11166,7 +11181,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=366").then(function (mod) {
+          import("/diorama25d.js?v=367").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
