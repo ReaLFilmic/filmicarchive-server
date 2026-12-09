@@ -1080,7 +1080,7 @@ def _yt_search_api_v3(q, limit=10):
 _YT_SESSION = requests.Session()
 try:
     from requests.adapters import HTTPAdapter as _YTHTTPAdapter
-    _yt_adapter = _YTHTTPAdapter(pool_connections=16, pool_maxsize=24)
+    _yt_adapter = _YTHTTPAdapter(pool_connections=32, pool_maxsize=64)
     _YT_SESSION.mount("https://", _yt_adapter)
     _YT_SESSION.mount("http://", _yt_adapter)
 except Exception:
@@ -3696,7 +3696,7 @@ def watch_quiz_img():
     res = _fetch_and_cache_quiz_img(u, timeout=4.0)
     if not res:
         return "not found", 404
-    return Response(res[0], mimetype=res[1], headers={"Cache-Control": "public, max-age=86400"})
+    return Response(res[0], mimetype=res[1], headers={"Cache-Control": "public, max-age=2592000, immutable"})
 
 
 @bp.route("/api/watch/tmdb-img/<path:subpath>", methods=["GET"])
@@ -3708,7 +3708,7 @@ def watch_tmdb_img(subpath):
     now = _now()
     hit = _TMDB_IMG_CACHE.get(sub)
     if hit and now - hit[0] < _POSTER_TTL:
-        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=86400"})
+        return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=2592000, immutable"})
     try:
         r = _YT_SESSION.get(
             f"https://image.tmdb.org/t/p/{sub}",
@@ -3719,11 +3719,11 @@ def watch_tmdb_img(subpath):
         if not (r.ok and r.content and ct.startswith("image/")):
             return "not found", 404
         with _MEDIA_CACHE_LOCK:
-            if len(_TMDB_IMG_CACHE) >= 500:
+            if len(_TMDB_IMG_CACHE) >= 1200:
                 oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _TMDB_IMG_CACHE.pop(oldest, None)
             _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
-        return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=86400"})
+        return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=2592000, immutable"})
     except Exception:
         return "upstream error", 502
 

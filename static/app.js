@@ -4989,7 +4989,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "334";
+  var TAB_VER = "335";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -7580,8 +7580,9 @@
       : (isSecondRow ? ' loading="eager"' : ' loading="lazy" fetchpriority="low"');
     // 모바일 홈 카드(104~115px)는 w185 포스터로 68% 경량화 (상세 모달 진입 시 원본 w342 자동 유지!)
     var cardPoster = item.poster || "";
-    if (isMob && cardPoster && cardPoster.indexOf("/t/p/w342/") > 0) {
-      cardPoster = cardPoster.replace("/t/p/w342/", "/t/p/w185/");
+    if (cardPoster) {
+      if (isMob) cardPoster = cardPoster.replace(/\/t\/p\/(?:w342|w500|original)\//, "/t/p/w185/");
+      else cardPoster = cardPoster.replace(/\/t\/p\/(?:w500|original)\//, "/t/p/w342/");
     }
     var img = cardPoster
       ? '<img src="' + mEsc(cardPoster) + '" alt="' + mEsc(item.title) + '" width="120" height="180"' + lazyAttr + ' decoding="async" referrerpolicy="no-referrer" onerror="window.__mImgErr(this)">'
@@ -10631,7 +10632,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=334").then(function (mod) {
+          import("/xray.js?v=335").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10644,7 +10645,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=334").then(function (mod) {
+          import("/diorama25d.js?v=335").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

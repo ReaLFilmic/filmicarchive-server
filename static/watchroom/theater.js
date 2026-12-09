@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=334";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=335";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -8270,7 +8270,7 @@ export class Theater {
     };
 
     // 44단 고정밀 3단 보울 (모바일 GPU 프레임 확보를 위한 자동 밀도 스케일링!)
-    const mobS = this.isMobile ? 1.38 : 1.0;
+    const mobS = this.isMobile ? 1.75 : 1.0;
     buildSteppedTier({ tierIdx: 1, rows: 16, hw0: 32.8, hl0: 44.8, r0: 9.5,  y0: 1.35, dr: 0.84, dy: 0.555, seatStep: 0.66 * mobS, aisleEvery: 32, skipSouthCenter: true,  uRep: 48 });
 
     const vipBand1 = new THREE.Mesh(buildRRLoft([
@@ -14319,7 +14319,7 @@ export class Theater {
     if (pal.allianz && this.me) {
       this._inLounge = false;
       this.me.seat = -1; this.mySeat = -1;
-      this.me.x = 0; this.me.z = 38.6; this.me.yaw = 0; this.me.pitch = -0.15;
+      this.me.x = 0; this.me.z = 29.8; this.me.yaw = 0; this.me.pitch = 0.04;
       this.baseCamY = allianzFloorY(this.me.x, this.me.z) + EYE_STAND;
       this.cam.set(this.me.x, this.baseCamY, this.me.z);
       this._syncZone();
@@ -14937,11 +14937,12 @@ export class Theater {
     const isAl = !!(this.pal && this.pal.allianz);
     if (isAl) {
       this._inLounge = false;
-      const isDefaultSpawn = Math.abs(x) < 0.2 && Math.abs(z - 26.6) < 0.8 && Math.abs(yaw) < 0.2;
+      const isDefaultSpawn = (Math.abs(x) < 0.2 && Math.abs(z - 26.6) < 0.8 && Math.abs(yaw) < 0.2)
+        || (z >= 35.4 && z < 100.0 && Math.abs(x) <= 5.0);
       this.me.x = isDefaultSpawn ? 0 : clamp(x, -145, 145);
-      this.me.z = isDefaultSpawn ? 38.6 : clamp(z, -98, 378);
-      this.me.yaw = yaw;
-      this.me.pitch = this.me.z >= 100.0 ? 0.09 : -0.15;
+      this.me.z = isDefaultSpawn ? 29.8 : clamp(z, -98, 378);
+      this.me.yaw = isDefaultSpawn ? 0 : yaw;
+      this.me.pitch = this.me.z >= 100.0 ? 0.09 : 0.04;
       this.me.jy = 0; this.me.vy = 0;
       this.baseCamY = allianzFloorY(this.me.x, this.me.z) + EYE_STAND;
       this.cam.set(this.me.x, this.baseCamY, this.me.z);
@@ -15347,8 +15348,8 @@ export class Theater {
   goToTheater() {
     if (this.pal && this.pal.allianz) {
       this.focusAnim = null;
-      this.setMe(0, 38.6, 0);
-      this.me.pitch = -0.15;
+      this.setMe(0, 29.8, 0);
+      this.me.pitch = 0.04;
       this.lastSent.at = 0;
       return { x: this.me.x, z: this.me.z, ry: this.me.yaw };
     }
@@ -16307,20 +16308,10 @@ export class Theater {
               nz = ez + (dRelZ / eNorm);
             }
           } else {
-            // 내부 스타디움 자유 보행: 피치 전체 + 1층 360° 모든 계단·좌석 통로 + 남측 보미토리 터널 (관중석 절벽/벽 관통 원천 차단!)
-            const prevInTunnel = (me.z >= 35.8 && Math.abs(me.x) <= 3.6);
+            // 내부 스타디움 자유 보행: 피치 전체 + 1층 360° 개방 계단/좌석 (VIP 유리벽·LED 리본 뒷면 침투 차단)
             const nextD = allianzBowlDist(nx, nz);
-            const inTunnelCorridor = (nz >= 35.4 && nz <= 44.6 && Math.abs(nx) <= 3.25);
-            if (inTunnelCorridor) {
-              nx = clamp(nx, -3.10, 3.10);
-              nz = clamp(nz, 35.4, 44.4);
-            } else if (nextD > 13.35) {
-              // 1층 최상단 VIP 유리벽(d = 13.35m) 바깥으로 파고들지 못하게 이전 유효 좌표 유지
-              if (prevInTunnel && nz < 36.0) {
-                nx = clamp(nx, -3.10, 3.10);
-              } else {
-                nx = me.x; nz = me.z;
-              }
+            if (nextD > 13.10) {
+              nx = me.x; nz = me.z;
             }
           }
         } else if (this._inLounge) {

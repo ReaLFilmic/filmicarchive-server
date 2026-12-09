@@ -236,7 +236,7 @@ def robots_txt():
 # ── 2단계 보안: 서버 전용 TMDB 프록시 (클라이언트 소스에 API 키 0% 노출) ──
 _SERVER_TMDB_KEY = (os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a").strip()
 _TMDB_PROXY_SESSION = _sec_requests.Session()
-_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=48, pool_maxsize=48, max_retries=0))
+_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=64, pool_maxsize=64, max_retries=0))
 _TMDB_PROXY_CACHE = {}  # cache_key -> (expires_at, status_code, body_bytes)
 _TMDB_PROXY_LOCK = _threading.Lock()
 _TMDB_ALLOWED_PREFIXES = (
@@ -737,7 +737,7 @@ def _get_curated_snapshot_bytes():
         ]
     raw = _cj.dumps({"ok": True, "v": ver_snap, "n": len(snap), "m": snap}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     etag = '"' + _hashlib.md5(raw).hexdigest()[:14] + '"'
-    gz = _gzip.compress(raw, compresslevel=3)
+    gz = _gzip.compress(raw, compresslevel=6)
     with _CUR_SNAP_LOCK:
         _CUR_SNAP_MEM.update({"ver": ver_snap, "etag": etag, "raw": raw, "gz": gz})
     return etag, raw, gz
@@ -1784,7 +1784,7 @@ def home_boot_bundle():
         }
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
-        gz = _gzip.compress(raw, compresslevel=3)
+        gz = _gzip.compress(raw, compresslevel=6)
         with _BOOT_BUNDLE_LOCK:
             if len(_BOOT_BUNDLE_CACHE) >= 24:
                 _BOOT_BUNDLE_CACHE.clear()
@@ -2214,7 +2214,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=334>; rel=preload; as=style, </app.js?v=334>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=335>; rel=preload; as=style, </app.js?v=335>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

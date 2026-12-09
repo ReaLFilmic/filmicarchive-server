@@ -135,6 +135,30 @@
   .done .ov{font-size:11.5px;color:#B8B8B8;line-height:1.7;margin:0 0 10px}
   .done .acts{display:flex;gap:7px;flex-wrap:wrap}
 
+  .done .p-btn{padding:0;border:0;background:none;cursor:pointer;border-radius:5px;overflow:hidden;flex:none;transition:transform .16s ease,box-shadow .16s ease}
+  .done .p-btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.45)}
+  .done .title-link{
+    background:none;border:0;padding:0;color:var(--ink,#F2F2F2);font:inherit;font-weight:700;
+    cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.32);text-underline-offset:3px;
+  }
+  .done .title-link:hover{color:#38bdf8;text-decoration-color:#38bdf8}
+  html[data-mode="light"] .done .title-link{color:#141416;text-decoration-color:rgba(0,0,0,.28)}
+  html[data-mode="light"] .done .title-link:hover{color:#0284c7;text-decoration-color:#0284c7}
+  .log li.right{cursor:pointer;transition:background .15s}
+  .log li.right:hover{background:rgba(74,222,128,.16)}
+  .solved-strip{margin:18px 0 0;padding:12px 14px;border-radius:10px;border:1px solid var(--edge);background:var(--panel)}
+  .solved-strip-hd{font-size:11.5px;font-weight:700;color:var(--dim);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+  .solved-chips{display:flex;gap:7px;flex-wrap:wrap}
+  .solved-chip{
+    display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:999px;
+    border:1px solid var(--edge);background:rgba(255,255,255,.05);color:inherit;
+    font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  .solved-chip:hover{border-color:#38bdf8;background:rgba(56,189,248,.12)}
+  .solved-chip img{width:20px;height:20px;border-radius:50%;object-fit:cover;display:block}
+  html[data-mode="light"] .solved-chip{background:#f4f5f8}
+
+
   .load{padding:48px 0;text-align:center;font-size:13px;color:var(--dim)}
   .note{font-size:11.5px;color:var(--dim);line-height:1.8;margin:22px 0 0;
     padding-top:14px;border-top:1px solid #292929}
@@ -195,6 +219,7 @@
   <h1>영화 퀴즈</h1>
 
   <div id="stage"><p class="load">랜덤 영화 스틸컷을 준비하는 중…</p></div>
+  <div id="solvedBar"></div>
 
   <p aria-live="polite" class="sr" id="live"></p>
 </div>
@@ -503,6 +528,9 @@ window.addEventListener("message", function (e) {
   var MAX = 5;
   var PLAYED_LS_KEY = "quiz_played_v3";
   var STATS_LS_KEY  = "quiz_stats_v3";
+  var SOLVED_LS_KEY = "quiz_solved_films_v1";
+  var solvedFilms = [];
+  var searchCache = {};
   var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, step = 0, viewIdx = 0, tries = [], over = false;
   var bankSize = 641;
   var playedOrder = [];
@@ -525,7 +553,73 @@ window.addEventListener("message", function (e) {
         quizStats.best   = Number(st.best) || 0;
       }
     } catch (e) {}
+    try {
+      var sf = JSON.parse(window.localStorage.getItem(SOLVED_LS_KEY) || "[]");
+      if (Array.isArray(sf)) solvedFilms = sf.filter(function (x) { return x && x.tmdbId; }).slice(0, 12);
+    } catch (e) {}
   })();
+
+  function openQuizFilmDetail(fObj) {
+    var target = fObj || film;
+    if (!target || !target.tmdbId) return;
+    var item = {
+      kind: "tmdb",
+      id: null,
+      tmdbId: Number(target.tmdbId),
+      title: target.ko || target.en || "",
+      en: target.en || "",
+      year: target.year || "",
+      poster: target.poster || ""
+    };
+    try {
+      var lf = APP && APP.findByTmdb ? APP.findByTmdb(item.tmdbId) : null;
+      if (lf) {
+        item.kind = "lib";
+        item.id = lf.id;
+        if (!item.title) item.title = lf.ko || lf.en || "";
+      }
+    } catch (e) {}
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tag: "proto-detail", item: item }, "*");
+        return;
+      }
+    } catch (e) {}
+    if (APP && typeof APP.openDetail === "function") APP.openDetail(item);
+  }
+
+  function rememberSolvedFilm(fObj) {
+    if (!fObj || !fObj.tmdbId) return;
+    var tid = Number(fObj.tmdbId);
+    var rec = { tmdbId: tid, ko: fObj.ko || fObj.en || "", en: fObj.en || "", year: fObj.year || "", poster: fObj.poster || "" };
+    solvedFilms = [rec].concat(solvedFilms.filter(function (x) { return Number(x.tmdbId) !== tid; })).slice(0, 12);
+    try { window.localStorage.setItem(SOLVED_LS_KEY, JSON.stringify(solvedFilms)); } catch (e) {}
+    renderSolvedBar();
+  }
+
+  function renderSolvedBar() {
+    var bar = $("solvedBar");
+    if (!bar) return;
+    if (!solvedFilms.length) { bar.innerHTML = ""; return; }
+    bar.innerHTML =
+      '<div class="solved-strip">' +
+        '<div class="solved-strip-hd"><span>최근 맞힌 영화 (클릭해 작품 상세 보기)</span><span>' + solvedFilms.length + '편</span></div>' +
+        '<div class="solved-chips">' +
+          solvedFilms.map(function (sf, idx) {
+            return '<button type="button" class="solved-chip" data-sidx="' + idx + '">' +
+              (sf.poster ? '<img src="' + escQ(sf.poster.replace("/t/p/w342/", "/t/p/w92/")) + '" alt="" loading="lazy">' : "") +
+              '<span>' + escQ(sf.ko || sf.en) + (sf.year ? " (" + escQ(sf.year) + ")" : "") + '</span>' +
+            '</button>';
+          }).join("") +
+        '</div>' +
+      '</div>';
+    Array.prototype.forEach.call(bar.querySelectorAll("[data-sidx]"), function (btn) {
+      btn.addEventListener("click", function () {
+        var sf = solvedFilms[parseInt(btn.getAttribute("data-sidx"), 10)];
+        if (sf) openQuizFilmDetail(sf);
+      });
+    });
+  }
 
   function rememberPlayed(tid) {
     var n = Number(tid) || 0;
@@ -738,7 +832,7 @@ window.addEventListener("message", function (e) {
       var q = this.value.trim();
       clearTimeout(t);
       if (q.length < 1) { $("hits").innerHTML = ""; return; }
-      t = setTimeout(function () { search(q); }, 380);
+      t = setTimeout(function () { search(q); }, 200);
     });
     ans.addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
@@ -755,16 +849,18 @@ window.addEventListener("message", function (e) {
   function renderLog() {
     if (!tries.length) return "";
     return '<ul class="log">' + tries.map(function (t, i) {
-      return '<li class="' + (t.ok ? "right" : "wrong") + '"><b>' +
+      return '<li class="' + (t.ok ? "right" : "wrong") + '"' + (t.ok ? ' data-open-quiz-detail="1" title="클릭해 작품 상세 보기"' : "") + '><b>' +
         (t.ok ? escQ(t.text) : (t.skip ? "넘김" : escQ(t.text))) + "</b>" +
-        "<em>" + (i + 1) + "번째</em></li>";
+        "<em>" + (i + 1) + "번째" + (t.ok ? " · 상세 ↗" : "") + "</em></li>";
     }).join("") + "</ul>";
   }
 
   function search(q) {
     var box = $("hits");
-    box.innerHTML = '<p class="hnone">찾는 중…</p>';
-    APP.searchMovies(q).then(function (hits) {
+    var ck = q.toLowerCase();
+    var prom = searchCache[ck] ? Promise.resolve(searchCache[ck]) : APP.searchMovies(q).then(function (h) { searchCache[ck] = h || []; return searchCache[ck]; });
+    if (!searchCache[ck]) box.innerHTML = '<p class="hnone">찾는 중…</p>';
+    prom.then(function (hits) {
       if (!hits || !hits.length) {
         box.innerHTML = '<p class="hnone">결과가 없습니다.</p>'; return;
       }
@@ -792,6 +888,7 @@ window.addEventListener("message", function (e) {
     if (!skip && pick && pick.id === film.tmdbId) {
       over = true; tries.push({ text: pick.name, ok: true });
       recordOutcome(true);
+      rememberSolvedFilm(film);
       renderDone(true);
       say("맞혔습니다 — " + (film.ko || film.en));
       return;
@@ -830,10 +927,10 @@ window.addEventListener("message", function (e) {
       '</div>' +
       '<div class="done ' + (won ? "win" : "lose") + '">' +
         "<h2>" + (won ? n + "번째에 맞혔습니다" : "다음에 다시") + "</h2>" +
-        '<p class="meta">정답 · <b>' + escQ(film.ko || film.en || '정보 불러오는 중…') + "</b>" +
+        '<p class="meta">정답 · <button type="button" class="title-link" data-open-quiz-detail="1" title="작품 상세 모달 열기">' + escQ(film.ko || film.en || '정보 불러오는 중…') + "</button>" +
           (film.en && film.en !== film.ko ? " (" + escQ(film.en) + ")" : "") + "</p>" +
         '<div class="row">' +
-          (film.poster ? '<img class="p" src="' + film.poster + '" alt="">' : "") +
+          (film.poster ? '<button type="button" class="p-btn" data-open-quiz-detail="1" title="작품 상세 보기"><img class="p" src="' + film.poster + '" alt=""></button>' : "") +
           '<div class="txt">' +
             '<p class="meta">' + [film.year, film.runtime && (film.runtime + "분"),
               escQ(film.genres), film.crew.length && ("감독 " + escQ(film.crew[0][1]))]
@@ -841,6 +938,7 @@ window.addEventListener("message", function (e) {
             (film.overview ? '<p class="ov">' + escQ(film.overview.slice(0, 200)) +
               (film.overview.length > 200 ? "…" : "") + "</p>" : "") +
             '<div class="acts">' +
+              '<button type="button" class="chipbtn" data-open-quiz-detail="1">작품 상세</button>' +
               (film.trailer ? '<a class="chipbtn" style="text-decoration:none" ' +
                 'href="https://www.youtube.com/watch?v=' + film.trailer +
                 '" target="_blank" rel="noopener">예고편 보기</a>' : "") +
@@ -875,6 +973,9 @@ window.addEventListener("message", function (e) {
         }).catch(function () { ab.disabled = false; ab.textContent = "실패"; });
       });
     }
+    Array.prototype.forEach.call($("stage").querySelectorAll("[data-open-quiz-detail]"), function (el) {
+      el.addEventListener("click", function () { openQuizFilmDetail(film); });
+    });
     var nb = $("nextQuiz");
     if (nb) nb.addEventListener("click", function () { startRandomQuiz(); });
   }
@@ -961,6 +1062,7 @@ window.addEventListener("message", function (e) {
   }
 
   /* ── 시작: 하루 1문제 제한 없이 641편 문제은행에서 매번 랜덤 출제 ── */
+  renderSolvedBar();
   (function boot() {
     if (!APP.canSearch()) {
       $("stage").innerHTML =
