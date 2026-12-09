@@ -98,10 +98,12 @@
   .fa-pin.course .fa-pin-dot{background:#10b981;width:28px;height:28px;font-size:12px}
   .fa-pin.sel .fa-pin-dot{background:#f59e0b;width:30px;height:30px;box-shadow:0 0 0 5px rgba(251,191,36,.32),0 6px 18px rgba(0,0,0,.6)}
   .fa-pin-lbl{
-    padding:3px 7px;border-radius:7px;background:rgba(8,10,16,.88);border:1px solid rgba(255,255,255,.18);
-    color:#f4f5f8;font-size:11px;font-weight:700;white-space:nowrap;
-    box-shadow:0 4px 12px rgba(0,0,0,.45);max-width:130px;overflow:hidden;text-overflow:ellipsis;
+    padding:2px 6px;border-radius:6px;background:rgba(8,10,16,.86);border:1px solid rgba(255,255,255,.16);
+    color:#f4f5f8;font-size:10.5px;font-weight:700;white-space:nowrap;
+    box-shadow:0 4px 12px rgba(0,0,0,.45);max-width:104px;overflow:hidden;text-overflow:ellipsis;
   }
+  .side-pane{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+  .side-pane[hidden]{display:none !important}
   .fa-pin.sel .fa-pin-lbl{border-color:#fbbf24;color:#fef08a}
   .fa-pin.course .fa-pin-lbl{border-color:#34d399}
 
@@ -239,7 +241,7 @@
       <div class="g-hud-top">
         <div class="g-badge"><i class="g-dot"></i><span id="globeStat">부산 촬영지 불러오는 중…</span></div>
         <div class="g-ctrls">
-          <button type="button" class="g-btn on" data-mstyle="osm">정밀 지도</button>
+          <button type="button" class="g-btn on" data-mstyle="voyager">정밀 지도</button>
           <button type="button" class="g-btn" data-mstyle="dark">다크</button>
           <button type="button" class="g-btn" data-mstyle="sat">위성</button>
           <button type="button" class="g-btn on" id="btnPitch">3D 각도</button>
@@ -271,7 +273,7 @@
         <button type="button" class="stab" data-stab="course" id="tabCourse">하루 성지순례 코스 <span id="courseCntBadge"></span></button>
       </div>
 
-      <div id="paneFilms" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+      <div id="paneFilms" class="side-pane">
         <div class="sub-tools">
           <input type="text" class="mini-in" id="filterIn" placeholder="이 지역 영화·장소 필터…">
           <button type="button" class="btn sky" id="btnExpandRad" title="Wikidata 검색 반경을 넓혀 더 많은 영화 불러오기">반경 넓히기</button>
@@ -280,7 +282,7 @@
         <div class="scroll-list" id="filmList"><div class="empty">선택한 지역의 촬영 영화를 불러오는 중…</div></div>
       </div>
 
-      <div id="paneCourse" hidden style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+      <div id="paneCourse" class="side-pane" hidden>
         <div class="course-ctrl">
           <div class="course-row">
             <span style="font-size:11.5px;font-weight:700;color:var(--mut)">일정 길이</span>
@@ -329,7 +331,7 @@
   var selectedSpot = null;
   var courseStops = [];
   var desiredStops = 5;
-  var curStyle = "osm";
+  var curStyle = "voyager";
   var is3dPitch = true;
   var loadSeq = 0;
   var regionMemCache = {};
@@ -383,23 +385,29 @@
   /* ── MapLibre GL JS v5: 3D 지구본(Globe Projection) + 도시 밀착 정밀 3D 지도 ── */
   function buildMapStyle(styleKey) {
     var sources = {
-      osm: {
+      voyager: {
         type: "raster",
-        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tiles: [
+          "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+          "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+          "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+          "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png"
+        ],
         tileSize: 256,
         maxzoom: 19,
-        attribution: "© OpenStreetMap"
+        attribution: "© CARTO · OpenStreetMap"
       },
       dark: {
         type: "raster",
         tiles: [
           "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
           "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
+          "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+          "https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
         ],
         tileSize: 256,
         maxzoom: 19,
-        attribution: "© CARTO · OSM"
+        attribution: "© CARTO · OpenStreetMap"
       },
       sat: {
         type: "raster",
@@ -412,7 +420,7 @@
     return {
       version: 8,
       projection: { type: "globe" },
-      sources: { base: sources[styleKey] || sources.osm },
+      sources: { base: sources[styleKey] || sources.voyager },
       layers: [
         { id: "bg", type: "background", paint: { "background-color": "#070e1b" } },
         { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 180 } }
@@ -802,7 +810,7 @@
 
   Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (b) {
     b.onclick = function () {
-      curStyle = b.getAttribute("data-mstyle") || "osm";
+      curStyle = b.getAttribute("data-mstyle") || "voyager";
       Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (x) { x.classList.toggle("on", x === b); });
       if (map) {
         mapReady = false;
