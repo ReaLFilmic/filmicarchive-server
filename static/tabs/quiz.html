@@ -532,7 +532,8 @@ window.addEventListener("message", function (e) {
   var solvedFilms = [];
   var searchCache = {};
   var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, quizQueue = [], step = 0, viewIdx = 0, tries = [], over = false;
-  var bankSize = 641;
+  var bankSize = 0;
+  var quizPool = "all"; // "all" = 전 세계 모든 영화, "bank" = 핵심 641편
   var playedOrder = [];
   var playedIds = {};
   var quizStats = { solved: 0, streak: 0, best: 0 };
@@ -697,7 +698,7 @@ window.addEventListener("message", function (e) {
     var excl = playedOrder.slice(-120);
     if (extraExcludeId && excl.indexOf(extraExcludeId) < 0) excl.push(extraExcludeId);
     if ((attempt || 0) === 0 && typeof APP.fetchQuizReady === "function") {
-      return APP.fetchQuizReady("random", "", excl).then(function (hit) {
+      return APP.fetchQuizReady("random", "", excl, false, quizPool).then(function (hit) {
         if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
           if (hit.bankSize) bankSize = hit.bankSize;
           hit.stills.slice(0, 2).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
@@ -784,7 +785,7 @@ window.addEventListener("message", function (e) {
 
     $("stage").innerHTML =
       '<div class="head">' +
-        '<span class="day">랜덤 출제 · ' + bankSize + '편 문제은행</span>' +
+        '<button type="button" class="qnew" id="btnQuizPool" style="height:26px;padding:0 10px;font-size:11px;border-color:rgba(56,189,248,.45)" title="전 세계 모든 영화와 핵심 641편 문제은행 전환">' + (quizPool === "all" ? "전 세계 모든 영화" : ("핵심 " + (bankSize || 641) + "편")) + '</button>' +
         (quizStats.streak > 0 ? '<span class="qstat streak">연속 정답 ' + quizStats.streak + '</span>' : '') +
         (quizStats.solved > 0 ? '<span class="qstat">정답 ' + quizStats.solved + '편</span>' : '') +
         '<div class="hright">' +
@@ -843,6 +844,13 @@ window.addEventListener("message", function (e) {
     $("skip").addEventListener("click", function () { submit(null, true); });
     var bn = $("btnNewNow");
     if (bn) bn.addEventListener("click", function () { startRandomQuiz(); });
+    var bp = $("btnQuizPool");
+    if (bp) bp.addEventListener("click", function () {
+      quizPool = (quizPool === "all") ? "bank" : "all";
+      quizQueue = []; nextQuizPrefetch = null;
+      try { sessionStorage.removeItem(QUIZ_SS_KEY); } catch (e) {}
+      startRandomQuiz();
+    });
     ans.focus();
   }
 
@@ -1017,7 +1025,7 @@ window.addEventListener("message", function (e) {
       var excl = playedOrder.slice(-140);
       if (film && film.tmdbId && excl.indexOf(film.tmdbId) < 0) excl.push(film.tmdbId);
       quizQueue.forEach(function (q) { if (q && q.film && q.film.tmdbId) excl.push(q.film.tmdbId); });
-      APP.fetchQuizBatch(3, excl).then(function (list) {
+      APP.fetchQuizBatch(3, excl, quizPool).then(function (list) {
         (list || []).forEach(function (hit) {
           if (!hit || !hit.tmdbId || !hit.stills || hit.stills.length < MAX) return;
           if (hit.bankSize) bankSize = hit.bankSize;

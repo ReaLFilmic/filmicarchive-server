@@ -3310,9 +3310,9 @@ def _fetch_and_cache_tmdb_still(sub):
         return False
 
 
-def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
-    """TMDB 상단 45%(공식 가로 포스터·키아트 밀집 구간)와 유투표 키아트를 완전히 제외하고,
-    하단 vote_count==0 순수 본편 캡처 프레임(1920x1080/3840x2160)만 바이트 선검증 후 반환합니다."""
+def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop="", hd=False, fast_direct=True):
+    """TMDB 상단 45%(공식 가로 포스터·키아트 구간)와 유투표 키아트를 제외하고,
+    하단 vote_count==0 순수 본편 캡처 프레임만 JSON 해상도·비율 검증으로 ~0.25초 내 고속 반환합니다."""
     if not key:
         return []
     headers = {"User-Agent": _YT_UA}
@@ -3345,35 +3345,38 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
         w = int(b.get("width") or 0)
         h = int(b.get("height") or 0)
         ar = float(b.get("aspect_ratio") or ((w / float(h)) if (w and h) else 1.778))
-        if w < 1200 or ar < 1.60 or ar > 2.55:
+        if w < 1000 or ar < 1.50 or ar > 2.65:
             continue
         seen.add(fp)
         clean.append((int(b.get("vote_count") or 0), fp, w))
 
-    if len(clean) < 5:
+    min_need = 3 if hd else 5
+    if len(clean) < min_need:
         return []
-    # 상단 45% (인기 가로 포스터·키아트 구간) 과감히 스킵!
-    skip = min(len(clean) - 5, max(3, int(len(clean) * 0.45))) if len(clean) >= 9 else 0
+    skip = min(len(clean) - min_need, max(3, int(len(clean) * 0.45))) if len(clean) >= 9 else (1 if len(clean) >= 5 else 0)
     tail = clean[skip:]
     zero_votes = [x for x in tail if x[0] == 0]
-    pool = zero_votes if len(zero_votes) >= 5 else sorted(tail, key=lambda x: x[0])
-    # 맨 뒤쪽(순수 HD/4K 본편 캡처)에서 균등하게 7장 추출
+    pool = zero_votes if len(zero_votes) >= min_need else sorted(tail, key=lambda x: x[0])
     pool = list(reversed(pool))
-    if len(pool) > 7:
-        step = len(pool) / 7.0
-        pool = [pool[int(i * step)] for i in range(7)]
+    if len(pool) > 6:
+        step = len(pool) / 6.0
+        pool = [pool[int(i * step)] for i in range(6)]
 
-    subs = [f"w780{x[1]}" for x in pool]
+    sz = "w1280" if hd else "w780"
+    if fast_direct:
+        return [f"https://image.tmdb.org/t/p/{sz}{x[1]}" for x in pool[:6]]
+
+    subs = [f"{sz}{x[1]}" for x in pool]
     ok_subs = []
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(7, len(subs)))
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(subs)))
     try:
         futs = {ex.submit(_fetch_and_cache_tmdb_still, s): s for s in subs}
         try:
-            for fut in concurrent.futures.as_completed(futs, timeout=2.2):
+            for fut in concurrent.futures.as_completed(futs, timeout=2.0):
                 s = futs[fut]
                 try:
                     if fut.result():
-                        ok_subs.append(f"/api/watch/tmdb-img/{s}")
+                        ok_subs.append(f"https://image.tmdb.org/t/p/{s}")
                         if len(ok_subs) >= 6:
                             break
                 except Exception:
@@ -3382,7 +3385,7 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop=""):
             pass
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
-    return ok_subs if len(ok_subs) >= 5 else []
+    return ok_subs if len(ok_subs) >= min_need else []
 
 
 def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
@@ -3605,9 +3608,553 @@ def _prewarm_more_quiz_bg(exclude_set=None, count=3):
     threading.Thread(target=_job, daemon=True).start()
 
 
+
+# ── 블라인드 테이스팅 전용 예술 · 작가주의 · 슬로우 시네마 · 모더니즘 카탈로그 (112편 · v344) ──
+_TASTING_ARTHOUSE_CATALOG = [
+    # 슬로우 시네마 · 모더니즘 · 유럽 거장
+    (1398, "스토커", "Stalker", 1979),
+    (1396, "거울", "Mirror", 1975),
+    (593, "솔라리스", "Solaris", 1972),
+    (895, "안드레이 루블료프", "Andrei Rublev", 1966),
+    (1394, "노스탤지아", "Nostalghia", 1983),
+    (11829, "희생", "The Sacrifice", 1986),
+    (21873, "사탄탱고", "Sátántangó", 1994),
+    (44106, "토리노의 말", "The Turin Horse", 2011),
+    (44943, "베크마이스터 하모니즈", "Werckmeister Harmonies", 2000),
+    (43967, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives", 2010),
+    (44112, "열대병", "Tropical Malady", 2004),
+    (542178, "메모리아", "Memoria", 2021),
+    (490132, "콜드 워", "Cold War", 2018),
+    (223702, "이다", "Ida", 2013),
+    (797, "페르소나", "Persona", 1966),
+    (490, "제7의 봉인", "The Seventh Seal", 1957),
+    (614, "산딸기", "Wild Strawberries", 1957),
+    (5961, "화니와 알렉산더", "Fanny and Alexander", 1982),
+    (10242, "정사", "L'Avventura", 1960),
+    (19426, "밤", "La Notte", 1961),
+    (27346, "일식", "L'Eclisse", 1962),
+    (1059, "욕망", "Blow-Up", 1966),
+    (11312, "붉은 사막", "Red Desert", 1964),
+    (422, "8과 1/2", "8½", 1963),
+    (439, "달콤한 인생", "La Dolce Vita", 1960),
+    (108, "세 가지 색: 블루", "Three Colors: Blue", 1993),
+    (110, "세 가지 색: 레드", "Three Colors: Red", 1994),
+    (4232, "베로니카의 이중생활", "The Double Life of Véronique", 1991),
+    (1288, "소매치기", "Pickpocket", 1959),
+    (10234, "당나귀 발타자르", "Au Hasard Balthazar", 1966),
+    (269, "네 멋대로 해라", "Breathless", 1960),
+    (3604, "경멸", "Contempt", 1963),
+    (147, "400번의 구타", "The 400 Blows", 1959),
+    (531428, "타오르는 여인의 초상", "Portrait of a Lady on Fire", 2019),
+    (721625, "쁘띠 마망", "Petite Maman", 2021),
+    (838, "클레오 from 5 to 7", "Cléo from 5 to 7", 1962),
+    (43074, "녹색 광선", "The Green Ray", 1986),
+    (773, "파리, 텍사스", "Paris, Texas", 1984),
+    (144, "베를린 천사의 시", "Wings of Desire", 1987),
+    (976893, "퍼펙트 데이즈", "Perfect Days", 2023),
+    (864, "아무르", "Amour", 2012),
+    (32631, "하얀 리본", "The White Ribbon", 2009),
+    (499, "피아니스트", "The Piano Teacher", 2001),
+    (284293, "윈터 슬립", "Winter Sleep", 2014),
+    (86000, "원스 어폰 어 타임 인 아나톨리아", "Once Upon a Time in Anatolia", 2011),
+    (11021, "잔 다르크의 수난", "The Passion of Joan of Arc", 1928),
+    (35691, "오데트", "Ordet", 1955),
+    (10331, "잔느 딜망", "Jeanne Dielman", 1975),
+    (10997, "사랑의 예감", "The Man Without a Past", 2002),
+    (986280, "사랑은 낙엽을 타고", "Fallen Leaves", 2023),
+    (660120, "사랑할 땐 누구나 최악이 된다", "The Worst Person in the World", 2021),
+    (335777, "더 랍스터", "The Lobster", 2015),
+    (915935, "추락의 해부", "Anatomy of a Fall", 2023),
+    (467244, "존 오브 인터레스트", "The Zone of Interest", 2023),
+    # 한국 작가주의 · 모더니즘 · 독립
+    (705996, "헤어질 결심", "Decision to Leave", 2022),
+    (290098, "아가씨", "The Handmaiden", 2016),
+    (670, "올드보이", "Oldboy", 2003),
+    (491584, "버닝", "Burning", 2018),
+    (39344, "시", "Poetry", 2010),
+    (25461, "밀양", "Secret Sunshine", 2007),
+    (28874, "오아시스", "Oasis", 2002),
+    (26758, "박하사탕", "Peppermint Candy", 1999),
+    (11423, "살인의 추억", "Memories of Murder", 2003),
+    (30018, "마더", "Mother", 2009),
+    (496243, "기생충", "Parasite", 2019),
+    (360814, "지금은맞고그때는틀리다", "Right Now, Wrong Then", 2015),
+    (441578, "밤의 해변에서 혼자", "On the Beach at Night Alone", 2017),
+    (656663, "도망친 여자", "The Woman Who Ran", 2020),
+    (13855, "추격자", "The Chaser", 2008),
+    (293670, "곡성", "The Wailing", 2016),
+    (1669, "봄 여름 가을 겨울 그리고 봄", "Spring, Summer, Fall, Winter... and Spring", 2003),
+    (615469, "벌새", "House of Hummingbird", 2018),
+    (666277, "패스트 라이브즈", "Past Lives", 2023),
+    (524047, "윤희에게", "Moonlit Winter", 2019),
+    # 동아시아 (홍콩 · 대만 · 일본 · 중국 · 이란)
+    (843, "화양연화", "In the Mood for Love", 2000),
+    (11104, "중경삼림", "Chungking Express", 1994),
+    (11220, "타락천사", "Fallen Angels", 1995),
+    (18429, "해피 투게더", "Happy Together", 1997),
+    (18339, "아비정전", "Days of Being Wild", 1990),
+    (25538, "하나 그리고 둘", "Yi Yi", 2000),
+    (15804, "고령가 소년 살인사건", "A Brighter Summer Day", 1991),
+    (49206, "공포분자", "Terrorizers", 1986),
+    (44110, "밀레니엄 맘보", "Millennium Mambo", 2001),
+    (51513, "비정성시", "A City of Sadness", 1989),
+    (43919, "안녕, 용문객잔", "Goodbye, Dragon Inn", 2003),
+    (517839, "지구 최후의 밤", "Long Day's Journey Into Night", 2018),
+    (39345, "스틸 라이프", "Still Life", 2006),
+    (758009, "드라이브 마이 카", "Drive My Car", 2021),
+    (780609, "우연과 상상", "Wheel of Fortune and Fantasy", 2021),
+    (1131438, "악은 존재하지 않는다", "Evil Does Not Exist", 2023),
+    (18148, "동경 이야기", "Tokyo Story", 1953),
+    (19404, "만춘", "Late Spring", 1949),
+    (12493, "천국과 지옥", "High and Low", 1963),
+    (346, "7인의 사무라이", "Seven Samurai", 1954),
+    (11645, "란", "Ran", 1985),
+    (14537, "할복", "Harakiri", 1962),
+    (505192, "어느 가족", "Shoplifters", 2018),
+    (2670, "아무도 모른다", "Nobody Knows", 2004),
+    (1050035, "괴물", "Monster", 2023),
+    (31059, "클로즈업", "Close-Up", 1990),
+    (44113, "체리 향기", "Taste of Cherry", 1997),
+    (47274, "내 친구의 집은 어디인가", "Where Is the Friend's House?", 1987),
+    (60243, "씨민과 나데르의 별거", "A Separation", 2011),
+    # 미국·영국 작가주의 · 초현실 · 누아르
+    (1018, "멀홀랜드 드라이브", "Mulholland Drive", 2001),
+    (793, "블루 벨벳", "Blue Velvet", 1986),
+    (426, "현기증", "Vertigo", 1958),
+    (567, "이창", "Rear Window", 1954),
+    (539, "싸이코", "Psycho", 1960),
+    (3175, "배리 린든", "Barry Lyndon", 1975),
+    (7345, "데어 윌 비 블러드", "There Will Be Blood", 2007),
+    (400617, "팬텀 스레드", "Phantom Thread", 2017),
+    (8967, "트리 오브 라이프", "The Tree of Life", 2011),
+    (76, "비포 선라이즈", "Before Sunrise", 1995),
+    (153, "사랑도 통역이 되나요?", "Lost in Translation", 2003),
+    (290250, "문라이트", "Moonlight", 2016),
+    (965150, "애프터썬", "Aftersun", 2022),
+    (424694, "퍼스트 카우", "First Cow", 2019),
+]
+_TASTING_ARTHOUSE_MAP = {row[0]: row for row in _TASTING_ARTHOUSE_CATALOG}
+_TASTING_ARTHOUSE_CACHE = {}  # tid -> (ts, rec)
+_TASTING_PREWARM_RUNNING = False
+_TASTING_PREWARM_LOCK = threading.Lock()
+
+
+def _resolve_tasting_arthouse_stills(tmdb_id):
+    """예술영화 블라인드 테이스팅 초고속 HD 무문자 스틸 추출 (~0.25초, JPEG 프록시 다운로드 0회!)."""
+    tid = int(tmdb_id or 0)
+    if tid <= 0:
+        return None
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        hit = _TASTING_ARTHOUSE_CACHE.get(tid)
+        if hit and now - hit[0] < _POSTER_TTL:
+            return hit[1]
+        qhit = _QUIZ_STILLS_CACHE.get(tid)
+        if qhit and now - qhit[0] < _POSTER_TTL and len(qhit[1].get("stills") or []) >= 3:
+            rec = dict(qhit[1])
+            rec["stills"] = _fast_still_urls(rec.get("stills"), hd=True)
+            if len(rec["stills"]) >= 3:
+                _TASTING_ARTHOUSE_CACHE[tid] = (now, rec)
+                return rec
+
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    meta = _TASTING_ARTHOUSE_MAP.get(tid) or _QUIZ_CATALOG_MAP.get(tid)
+    st_urls = _fetch_tmdb_strict_scene_stills(tid, key, "", hd=True, fast_direct=True)
+    if len(st_urls) < 3:
+        # 무문자 백드롭이 부족하면 최소 1장 이상 구제 (고전 흑백/희귀 예술영화 대응)
+        headers = {"User-Agent": _YT_UA}
+        params = {"include_image_language": "null,en"}
+        if len(key) > 80 or key.startswith("eyJ"):
+            headers["Authorization"] = "Bearer " + key
+        else:
+            params["api_key"] = key
+        try:
+            r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}/images", params=params, headers=headers, timeout=1.8)
+            bds = (r.json() or {}).get("backdrops") or [] if r.ok else []
+            seen_fp = set()
+            alt = []
+            for b in bds:
+                fp = str((b or {}).get("file_path") or "").strip()
+                if not fp or fp in seen_fp:
+                    continue
+                if b.get("iso_639_1") not in (None, "", "xx"):
+                    continue
+                w = int(b.get("width") or 0)
+                if w < 800:
+                    continue
+                seen_fp.add(fp)
+                alt.append(f"https://image.tmdb.org/t/p/w1280{fp}")
+            if len(alt) >= 3:
+                skip = min(len(alt) - 3, max(1, int(len(alt) * 0.35))) if len(alt) >= 6 else 0
+                tail = list(reversed(alt[skip:]))
+                step = len(tail) / 6.0 if len(tail) > 6 else 1.0
+                st_urls = [tail[int(i * step)] for i in range(min(6, len(tail)))]
+        except Exception:
+            pass
+
+    if len(st_urls) < 3:
+        return None
+
+    rec = {
+        "ok": True,
+        "tmdb_id": tid,
+        "ko": meta[1] if meta else "",
+        "en": meta[2] if meta else "",
+        "year": meta[3] if meta else 0,
+        "source": "tmdb_arthouse",
+        "verified": True,
+        "stills": st_urls[:6],
+    }
+    with _MEDIA_CACHE_LOCK:
+        _TASTING_ARTHOUSE_CACHE[tid] = (now, rec)
+    return rec
+
+
+def _prewarm_arthouse_tasting_bg(exclude_set=None, count=18):
+    global _TASTING_PREWARM_RUNNING
+    with _TASTING_PREWARM_LOCK:
+        if _TASTING_PREWARM_RUNNING:
+            return
+        _TASTING_PREWARM_RUNNING = True
+    ex_copy = set(exclude_set or ())
+
+    def _job():
+        global _TASTING_PREWARM_RUNNING
+        try:
+            with _MEDIA_CACHE_LOCK:
+                have = set(_TASTING_ARTHOUSE_CACHE.keys())
+            todo = [r[0] for r in _TASTING_ARTHOUSE_CATALOG if r[0] not in have and r[0] not in ex_copy]
+            if not todo:
+                return
+            rng = secrets.SystemRandom()
+            rng.shuffle(todo)
+            batch = todo[: min(count + 4, len(todo))]
+            ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+            try:
+                futs = [ex.submit(_resolve_tasting_arthouse_stills, tid) for tid in batch]
+                for fut in concurrent.futures.as_completed(futs, timeout=8.0):
+                    try:
+                        fut.result()
+                    except Exception:
+                        pass
+            except concurrent.futures.TimeoutError:
+                pass
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
+        finally:
+            with _TASTING_PREWARM_LOCK:
+                _TASTING_PREWARM_RUNNING = False
+
+    threading.Thread(target=_job, daemon=True).start()
+
+
+
+# ── 전 세계 모든 영화 무한 탐색 엔진 (Global Open-Universe TMDB Discover · v345) ──
+_GLOBAL_TASTING_CACHE = {}   # tid -> (ts, rec) — 3장+ HD 무문자 스틸 보유 (전 세계 모든 영화)
+_GLOBAL_QUIZ_CACHE    = {}   # tid -> (ts, rec) — 5장+ 무문자 스틸 보유 (전 세계 모든 영화 퀴즈)
+_GLOBAL_REFILL_LOCK   = threading.Lock()
+_GLOBAL_REFILL_BUSY   = {"tasting": False, "quiz": False}
+_GLOBAL_TOTAL_PAGES   = {}   # slice_idx -> cached total_pages
+
+# 전 세계 시대·언어·장르·정렬 축을 고루 횡단하는 28개 글로벌 탐색 슬라이스
+_GLOBAL_UNIVERSE_SLICES = [
+    # 1) 전 세계 무제한 오픈 풀 (최대 500페이지 = 10,000편+ 직접 도달)
+    {"sort_by": "vote_count.desc", "max_p": 320, "vc_t": 40, "vc_q": 180},
+    {"sort_by": "popularity.desc", "max_p": 320, "vc_t": 35, "vc_q": 160},
+    {"sort_by": "vote_average.desc", "max_p": 240, "vc_t": 80, "vc_q": 240},
+    {"sort_by": "revenue.desc", "max_p": 200, "vc_t": 50, "vc_q": 200},
+    {"sort_by": "primary_release_date.desc", "max_p": 180, "vc_t": 40, "vc_q": 150},
+    # 2) 시대별 전편 (1920년대 무성·고전 ~ 2026 최신작)
+    {"sort_by": "vote_count.desc", "primary_release_date.gte": "1920-01-01", "primary_release_date.lte": "1959-12-31", "max_p": 60, "vc_t": 25, "vc_q": 100},
+    {"sort_by": "vote_count.desc", "primary_release_date.gte": "1960-01-01", "primary_release_date.lte": "1979-12-31", "max_p": 100, "vc_t": 30, "vc_q": 120},
+    {"sort_by": "vote_count.desc", "primary_release_date.gte": "1980-01-01", "primary_release_date.lte": "1994-12-31", "max_p": 140, "vc_t": 35, "vc_q": 150},
+    {"sort_by": "vote_count.desc", "primary_release_date.gte": "1995-01-01", "primary_release_date.lte": "2009-12-31", "max_p": 200, "vc_t": 40, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "primary_release_date.gte": "2010-01-01", "primary_release_date.lte": "2019-12-31", "max_p": 220, "vc_t": 40, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "primary_release_date.gte": "2020-01-01", "primary_release_date.lte": "2026-12-31", "max_p": 160, "vc_t": 35, "vc_q": 150},
+    # 3) 전 세계 언어·지역별 영화 (한국·일본·프랑스·이탈리아·중화권·스페인·유럽·아시아)
+    {"sort_by": "vote_count.desc", "with_original_language": "ko", "max_p": 50, "vc_t": 20, "vc_q": 90},
+    {"sort_by": "vote_count.desc", "with_original_language": "ja", "max_p": 80, "vc_t": 25, "vc_q": 110},
+    {"sort_by": "vote_count.desc", "with_original_language": "fr", "max_p": 90, "vc_t": 25, "vc_q": 110},
+    {"sort_by": "vote_count.desc", "with_original_language": "it", "max_p": 60, "vc_t": 25, "vc_q": 100},
+    {"sort_by": "vote_count.desc", "with_original_language": "zh", "max_p": 45, "vc_t": 20, "vc_q": 85},
+    {"sort_by": "vote_count.desc", "with_original_language": "cn", "max_p": 35, "vc_t": 20, "vc_q": 85},
+    {"sort_by": "vote_count.desc", "with_original_language": "es", "max_p": 70, "vc_t": 25, "vc_q": 100},
+    {"sort_by": "vote_count.desc", "with_original_language": "de", "max_p": 50, "vc_t": 25, "vc_q": 100},
+    {"sort_by": "vote_count.desc", "with_original_language": "sv", "max_p": 25, "vc_t": 20, "vc_q": 80},
+    {"sort_by": "vote_count.desc", "with_original_language": "ru", "max_p": 35, "vc_t": 20, "vc_q": 80},
+    # 4) 장르 스펙트럼 (드라마·스릴러·미스터리·범죄·공포·SF·로맨스·애니·코미디·역사)
+    {"sort_by": "vote_average.desc", "with_genres": "18", "max_p": 180, "vc_t": 50, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "with_genres": "53", "max_p": 150, "vc_t": 45, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "with_genres": "9648", "max_p": 110, "vc_t": 40, "vc_q": 160},
+    {"sort_by": "vote_count.desc", "with_genres": "80", "max_p": 130, "vc_t": 45, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "with_genres": "27", "max_p": 140, "vc_t": 45, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "with_genres": "878", "max_p": 120, "vc_t": 45, "vc_q": 180},
+    {"sort_by": "vote_count.desc", "with_genres": "10749", "max_p": 130, "vc_t": 40, "vc_q": 160},
+    {"sort_by": "vote_count.desc", "with_genres": "16", "max_p": 100, "vc_t": 40, "vc_q": 180},
+]
+
+
+def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18):
+    """TMDB /discover/movie 전 세계 28개 시대·언어·장르 슬라이스에서 무작위 페이지를 병렬 샘플링."""
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    if not key:
+        return []
+    rng = secrets.SystemRandom()
+    ex = exclude_set or set()
+    headers = {"User-Agent": _YT_UA, "Accept": "application/json"}
+    is_bearer = (len(key) > 80 or key.startswith("eyJ"))
+    if is_bearer:
+        headers["Authorization"] = "Bearer " + key
+
+    slice_idxs = rng.sample(range(len(_GLOBAL_UNIVERSE_SLICES)), min(3, len(_GLOBAL_UNIVERSE_SLICES)))
+
+    def _query_slice(s_idx):
+        spec = _GLOBAL_UNIVERSE_SLICES[s_idx]
+        max_p = min(500, _GLOBAL_TOTAL_PAGES.get((s_idx, kind), spec.get("max_p", 120)))
+        # 앞쪽(유명작)과 뒤쪽(숨은 작품·비상업작)을 균형 있게 섞어 비선형 랜덤 페이지 선택
+        if max_p <= 1:
+            page = 1
+        elif rng.random() < 0.45:
+            page = rng.randint(1, min(max_p, 28))
+        else:
+            page = rng.randint(1, max_p)
+        params = {
+            "language": "ko-KR",
+            "include_adult": "false",
+            "include_video": "false",
+            "sort_by": spec.get("sort_by", "vote_count.desc"),
+            "vote_count.gte": str(spec["vc_q"] if kind == "quiz" else spec["vc_t"]),
+            "vote_average.gte": "5.8" if kind == "tasting" else "6.0",
+            "page": str(page),
+        }
+        if not is_bearer:
+            params["api_key"] = key
+        for k_opt in ("primary_release_date.gte", "primary_release_date.lte", "with_original_language", "with_genres"):
+            if k_opt in spec:
+                params[k_opt] = spec[k_opt]
+        try:
+            r = _YT_SESSION.get("https://api.themoviedb.org/3/discover/movie", params=params, headers=headers, timeout=2.2)
+            if not r.ok:
+                return []
+            body = r.json() or {}
+            tp = int(body.get("total_pages") or 0)
+            if tp > 0:
+                _GLOBAL_TOTAL_PAGES[(s_idx, kind)] = min(500, tp)
+            rows = body.get("results") or []
+            if not rows and tp > 0 and page > tp:
+                params["page"] = str(rng.randint(1, min(500, tp)))
+                r2 = _YT_SESSION.get("https://api.themoviedb.org/3/discover/movie", params=params, headers=headers, timeout=2.0)
+                if r2.ok:
+                    rows = (r2.json() or {}).get("results") or []
+            out = []
+            for row in rows:
+                tid = int((row or {}).get("id") or 0)
+                if tid <= 0 or tid in ex or not row.get("backdrop_path"):
+                    continue
+                ko = str(row.get("title") or row.get("original_title") or "").strip()
+                en = str(row.get("original_title") or ko).strip()
+                yr_s = str(row.get("release_date") or "")[:4]
+                yr = int(yr_s) if yr_s.isdigit() else 0
+                out.append((tid, ko, en, yr, str(row.get("backdrop_path") or "")))
+            return out
+        except Exception:
+            return []
+
+    found = []
+    seen_ids = set()
+    ex_pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(slice_idxs))
+    try:
+        futs = [ex_pool.submit(_query_slice, idx) for idx in slice_idxs]
+        for fut in concurrent.futures.as_completed(futs, timeout=2.6):
+            try:
+                for item in (fut.result() or []):
+                    if item[0] not in seen_ids:
+                        seen_ids.add(item[0])
+                        found.append(item)
+            except Exception:
+                pass
+    except concurrent.futures.TimeoutError:
+        pass
+    finally:
+        ex_pool.shutdown(wait=False, cancel_futures=True)
+
+    rng.shuffle(found)
+    return found[:want]
+
+
+def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop="", min_stills=3, hd=True):
+    """임의의 TMDB 영화 1편의 무문자 고화질 본편 스틸을 ~0.2초 만에 고속 추출하고
+       3장 이상이면 테이스팅 풀, 5장 이상이면 퀴즈 풀까지 동시에 적재합니다."""
+    tid = int(tmdb_id or 0)
+    if tid <= 0:
+        return None
+    now = _now()
+    with _MEDIA_CACHE_LOCK:
+        if min_stills >= 5:
+            qh = _GLOBAL_QUIZ_CACHE.get(tid) or _QUIZ_STILLS_CACHE.get(tid)
+            if qh and now - qh[0] < _POSTER_TTL and len(qh[1].get("stills") or []) >= 5:
+                return qh[1]
+        else:
+            th = _GLOBAL_TASTING_CACHE.get(tid) or _TASTING_ARTHOUSE_CACHE.get(tid)
+            if th and now - th[0] < _POSTER_TTL and len(th[1].get("stills") or []) >= 3:
+                return th[1]
+
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+    if not key:
+        return None
+    headers = {"User-Agent": _YT_UA, "Accept": "application/json"}
+    params = {"include_image_language": "null"}
+    if len(key) > 80 or key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        params["api_key"] = key
+
+    try:
+        r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}/images", params=params, headers=headers, timeout=1.9)
+        if not r.ok:
+            return None
+        bds = (r.json() or {}).get("backdrops") or []
+    except Exception:
+        return None
+
+    clean = []
+    seen_fp = set()
+    for b in bds:
+        fp = str((b or {}).get("file_path") or "").strip()
+        if not fp or fp in seen_fp:
+            continue
+        if b.get("iso_639_1") not in (None, "", "xx"):
+            continue
+        if exclude_backdrop and fp == exclude_backdrop:
+            continue
+        w = int(b.get("width") or 0)
+        h = int(b.get("height") or 0)
+        ar = float(b.get("aspect_ratio") or ((w / float(h)) if (w and h) else 1.778))
+        if w < 900 or ar < 1.48 or ar > 2.75:
+            continue
+        seen_fp.add(fp)
+        clean.append((int(b.get("vote_count") or 0), fp, w))
+
+    # 고전/비주류 영화 중 대표 백드롭 제외 후 3장이 안 될 때 대표 백드롭도 무문자면 허용
+    if len(clean) < 3 and exclude_backdrop:
+        for b in bds:
+            fp = str((b or {}).get("file_path") or "").strip()
+            if not fp or fp in seen_fp or b.get("iso_639_1") not in (None, "", "xx"):
+                continue
+            w = int(b.get("width") or 0)
+            if w < 780:
+                continue
+            seen_fp.add(fp)
+            clean.append((int(b.get("vote_count") or 0), fp, w))
+
+    if len(clean) < 3:
+        return None
+
+    # 상단 인기 키아트/포스터 구간 회피 + vote_count==0 순수 본편 캡처 우선
+    need_cap = max(6, min_stills)
+    skip = min(len(clean) - min(len(clean), need_cap), max(2, int(len(clean) * 0.35))) if len(clean) >= 9 else (1 if len(clean) >= 6 else 0)
+    tail = clean[skip:]
+    zero_votes = [x for x in tail if x[0] == 0]
+    pool = zero_votes if len(zero_votes) >= min(len(tail), need_cap) else sorted(tail, key=lambda x: x[0])
+    pool = list(reversed(pool))
+    if len(pool) > 6:
+        step = len(pool) / 6.0
+        pool = [pool[int(i * step)] for i in range(6)]
+
+    st_hd = [f"https://image.tmdb.org/t/p/w1280{x[1]}" for x in pool[:6]]
+    st_qz = [f"https://image.tmdb.org/t/p/w780{x[1]}" for x in pool[:6]]
+
+    rec_tasting = {
+        "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
+        "source": "tmdb_global", "verified": True, "stills": st_hd,
+    }
+    rec_quiz = {
+        "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
+        "source": "tmdb_global", "verified": True, "stills": st_qz,
+    }
+    with _MEDIA_CACHE_LOCK:
+        if len(_GLOBAL_TASTING_CACHE) >= 900:
+            # 가장 오래된 120건 정리
+            old_keys = sorted(_GLOBAL_TASTING_CACHE.keys(), key=lambda k: _GLOBAL_TASTING_CACHE[k][0])[:120]
+            for ok_k in old_keys:
+                _GLOBAL_TASTING_CACHE.pop(ok_k, None)
+        _GLOBAL_TASTING_CACHE[tid] = (now, rec_tasting)
+        if len(st_qz) >= 5:
+            if len(_GLOBAL_QUIZ_CACHE) >= 900:
+                old_q = sorted(_GLOBAL_QUIZ_CACHE.keys(), key=lambda k: _GLOBAL_QUIZ_CACHE[k][0])[:120]
+                for ok_q in old_q:
+                    _GLOBAL_QUIZ_CACHE.pop(ok_q, None)
+            _GLOBAL_QUIZ_CACHE[tid] = (now, rec_quiz)
+
+    if min_stills >= 5:
+        return rec_quiz if len(st_qz) >= 5 else None
+    return rec_tasting
+
+
+def _fetch_global_live_batch(kind="tasting", exclude_set=None, want=8, timeout_s=2.8):
+    """RAM 풀 부족 시 전 세계 TMDB Discover → 10-병렬 스틸 검증으로 즉시 신선한 영화 배치 생성."""
+    ex = set(exclude_set or ())
+    cands = _discover_global_movie_candidates(kind=kind, exclude_set=ex, want=max(16, want * 3))
+    if not cands:
+        return []
+    min_s = 5 if kind == "quiz" else 3
+    hd_flag = (kind == "tasting")
+    out = []
+    seen = set()
+    ex_p = concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(cands)))
+    try:
+        futs = [
+            ex_p.submit(_resolve_global_movie_stills, c[0], c[1], c[2], c[3], c[4], min_s, hd_flag)
+            for c in cands[:16]
+        ]
+        for fut in concurrent.futures.as_completed(futs, timeout=timeout_s):
+            try:
+                rec = fut.result()
+            except Exception:
+                continue
+            if rec and rec["tmdb_id"] not in seen:
+                seen.add(rec["tmdb_id"])
+                out.append(rec)
+                if len(out) >= want:
+                    break
+    except concurrent.futures.TimeoutError:
+        pass
+    finally:
+        ex_p.shutdown(wait=False, cancel_futures=True)
+    return out
+
+
+def _replenish_global_reservoir_bg(kind="tasting", exclude_set=None, target_add=14):
+    """백그라운드에서 전 세계 새로운 영화들을 계속 RAM 저수지에 채워 다음 요청을 ~1ms로 유지."""
+    with _GLOBAL_REFILL_LOCK:
+        if _GLOBAL_REFILL_BUSY.get(kind):
+            return
+        _GLOBAL_REFILL_BUSY[kind] = True
+    ex_copy = set(exclude_set or ())
+
+    def _job():
+        try:
+            with _MEDIA_CACHE_LOCK:
+                have = set(_GLOBAL_QUIZ_CACHE.keys() if kind == "quiz" else _GLOBAL_TASTING_CACHE.keys())
+            _fetch_global_live_batch(kind=kind, exclude_set=ex_copy | have, want=target_add, timeout_s=7.5)
+        except Exception:
+            pass
+        finally:
+            with _GLOBAL_REFILL_LOCK:
+                _GLOBAL_REFILL_BUSY[kind] = False
+
+    threading.Thread(target=_job, daemon=True).start()
+
+
 def _boot_prewarm_quiz():
-    """서버 기동 0.8초 후: DB 검증 스틸 은행 240편 RAM 적재 + 상위 10편 첫 스틸 이미지 바이트 선예열."""
-    time.sleep(0.8)
+    """서버 기동 0.6초 후: 전 세계 모든 영화 테이스팅/퀴즈 RAM 풀 + DB 문제은행 병렬 선예열."""
+    time.sleep(0.6)
+    try:
+        _replenish_global_reservoir_bg("tasting", set(), target_add=24)
+        _replenish_global_reservoir_bg("quiz", set(), target_add=24)
+        _prewarm_arthouse_tasting_bg(set(), count=16)
+    except Exception:
+        pass
     try:
         _quiz_db_hydrate_ram_sample(240)
         with _MEDIA_CACHE_LOCK:
@@ -3622,7 +4169,7 @@ def _boot_prewarm_quiz():
             _prewarm_proxied_urls_bg(warm_urls[:14])
     except Exception:
         pass
-    time.sleep(4.0)
+    time.sleep(3.5)
     _prewarm_more_quiz_bg(set(), count=32)
 
 
@@ -3655,7 +4202,10 @@ def watch_quiz_ready():
             return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
         return jsonify({"ok": False, "bankSize": bank_size, "picked": None}), 503
 
-    # mode == "random" (기본): 전체 문제은행에서 매번 진짜 무작위 출제!
+    # mode == "random" (기본): pool="all"이면 전 세계 모든 영화 무한 무작위 출제, pool="bank"이면 641편 핵심 문제은행!
+    pool_mode = (request.args.get("pool") or "all").strip().lower()
+    if pool_mode not in ("all", "bank"):
+        pool_mode = "all"
     now = _now()
     rng = secrets.SystemRandom()
 
@@ -3667,7 +4217,33 @@ def watch_quiz_ready():
         out = dict(rec)
         out["stills"] = _fast_still_urls(rec.get("stills"))
         return out
-    # 1) RAM 캐시 최우선 조회 (~1ms 즉시 반환 + 다건 배치 지원 + 프록시 이미지 즉시 예열)
+
+    # 0) 전 세계 모든 영화 모드 (기본): _GLOBAL_QUIZ_CACHE(~1ms) 우선 추출 + 백그라운드 무한 보충!
+    if pool_mode == "all":
+        with _MEDIA_CACHE_LOCK:
+            glob_cands = [
+                v[1] for tid, v in _GLOBAL_QUIZ_CACHE.items()
+                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 5
+            ]
+        if len(glob_cands) >= want_cnt:
+            rng.shuffle(glob_cands)
+            chosen = glob_cands[:want_cnt]
+            for ch in chosen:
+                ex_set.add(ch["tmdb_id"])
+            if len(glob_cands) < 22:
+                _replenish_global_reservoir_bg("quiz", ex_set, target_add=18)
+            fast_chosen = [_fast_pick(ch) for ch in chosen]
+            return jsonify({"ok": True, "pool": "all", "bankSize": 0, "picked": fast_chosen[0], "batch": fast_chosen})
+        # RAM이 비었거나 부족하면 전 세계 TMDB Discover 10-병렬 즉시 추출(~1.5초) + 백그라운드 대량 보충
+        live_q = _fetch_global_live_batch("quiz", exclude_set=ex_set, want=max(want_cnt, 3), timeout_s=2.8)
+        if live_q:
+            for ch in live_q:
+                ex_set.add(ch["tmdb_id"])
+            _replenish_global_reservoir_bg("quiz", ex_set, target_add=20)
+            fast_chosen = [_fast_pick(ch) for ch in live_q[:want_cnt]]
+            return jsonify({"ok": True, "pool": "all", "bankSize": 0, "picked": fast_chosen[0], "batch": fast_chosen})
+
+    # 1) RAM 캐시 최우선 조회 (pool="bank" 또는 글로벌 폴백)
     with _MEDIA_CACHE_LOCK:
         ram_cands = [
             v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
@@ -3691,7 +4267,7 @@ def watch_quiz_ready():
         if len(ram_cands) < 18:
             _prewarm_more_quiz_bg(ex_set, count=6)
         fast_chosen = [_fast_pick(ch) for ch in chosen]
-        return jsonify({"ok": True, "bankSize": bank_size, "picked": fast_chosen[0], "batch": fast_chosen})
+        return jsonify({"ok": True, "pool": pool_mode, "bankSize": bank_size, "picked": fast_chosen[0], "batch": fast_chosen})
 
     # 2) RAM 미적재 시 PostgreSQL 영구 문제은행에서 1편 즉시 추출 + 백그라운드 RAM 보충
     db_any = _quiz_db_get_any_ready(exclude_ids=ex_set)
@@ -3824,7 +4400,10 @@ def watch_tasting_batch():
             if tok.isdigit():
                 ex_set.add(int(tok))
 
-    bank_size = len(_QUIZ_CATALOG)
+    pool_mode = str(body.get("pool") or request.args.get("pool") or "all").strip().lower()
+    if pool_mode not in ("all", "arthouse"):
+        pool_mode = "all"
+    bank_size = 0 if pool_mode == "all" else len(_TASTING_ARTHOUSE_CATALOG)
     now = _now()
     rng = secrets.SystemRandom()
     picked_list = []
@@ -3850,21 +4429,97 @@ def watch_tasting_batch():
             "backup": fast_st[3:6],
         }
 
-    # 1) RAM 캐시에서 ~1ms 내 즉시 무작위 추출
-    with _MEDIA_CACHE_LOCK:
-        ram_cands = [
-            v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
-            if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
-        ]
-    if ram_cands:
-        rng.shuffle(ram_cands)
-        for rec in ram_cands:
-            item = _pack_item(rec)
-            if item and item["tmdb_id"] not in picked_ids:
-                picked_ids.add(item["tmdb_id"])
-                picked_list.append(item)
-                if len(picked_list) >= count:
-                    break
+    # 0-A) 전 세계 모든 영화 풀(기본): _GLOBAL_TASTING_CACHE(~1ms) 우선 추출 + 부족 시 10-병렬 TMDB Discover 무한 확장!
+    ram_cands = []
+    if pool_mode == "all":
+        with _MEDIA_CACHE_LOCK:
+            glob_ram = [
+                v[1] for tid, v in _GLOBAL_TASTING_CACHE.items()
+                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+            ]
+        if glob_ram:
+            rng.shuffle(glob_ram)
+            for rec in glob_ram:
+                item = _pack_item(rec)
+                if item and item["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item["tmdb_id"])
+                    picked_list.append(item)
+                    if len(picked_list) >= count:
+                        break
+        if len(picked_list) < count:
+            live_t = _fetch_global_live_batch("tasting", exclude_set=ex_set | picked_ids, want=max(4, count - len(picked_list)), timeout_s=2.8)
+            for rec_g in live_t:
+                item_g = _pack_item(rec_g)
+                if item_g and item_g["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item_g["tmdb_id"])
+                    picked_list.append(item_g)
+                    if len(picked_list) >= count:
+                        break
+        if len(glob_ram) < 28:
+            _replenish_global_reservoir_bg("tasting", ex_set | picked_ids, target_add=20)
+
+    # 0-B) 예술·작가주의 큐레이션 풀 선택 시
+    if pool_mode == "arthouse":
+        with _MEDIA_CACHE_LOCK:
+            art_ram = [
+                v[1] for tid, v in _TASTING_ARTHOUSE_CACHE.items()
+                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+            ]
+        if art_ram:
+            rng.shuffle(art_ram)
+            for rec in art_ram:
+                item = _pack_item(rec)
+                if item and item["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item["tmdb_id"])
+                    picked_list.append(item)
+                    if len(picked_list) >= count:
+                        break
+        if len(picked_list) < count:
+            art_todo = [r[0] for r in _TASTING_ARTHOUSE_CATALOG if r[0] not in ex_set and r[0] not in picked_ids]
+            if art_todo:
+                sample_art = rng.sample(art_todo, min(max(6, (count - len(picked_list)) + 3), len(art_todo)))
+                ex_a = concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(sample_art)))
+                try:
+                    futs_a = [ex_a.submit(_resolve_tasting_arthouse_stills, tid) for tid in sample_art]
+                    for fut in concurrent.futures.as_completed(futs_a, timeout=2.6):
+                        try:
+                            rec_a = fut.result()
+                        except Exception:
+                            continue
+                        item_a = _pack_item(rec_a)
+                        if item_a and item_a["tmdb_id"] not in picked_ids:
+                            picked_ids.add(item_a["tmdb_id"])
+                            picked_list.append(item_a)
+                            if len(picked_list) >= count:
+                                break
+                except concurrent.futures.TimeoutError:
+                    pass
+                finally:
+                    ex_a.shutdown(wait=False, cancel_futures=True)
+        if len(art_ram) < 28:
+            _prewarm_arthouse_tasting_bg(ex_set | picked_ids, count=16)
+
+    # 1) 전체 혼합 모드 또는 예술 풀 소진 시 RAM 퀴즈 캐시(~1ms) 보충
+    if len(picked_list) < count:
+        with _MEDIA_CACHE_LOCK:
+            ram_cands = [
+                v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
+                if tid not in ex_set and tid not in picked_ids and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+            ]
+            if pool_mode == "all":
+                ram_cands.extend([
+                    v[1] for tid, v in _TASTING_ARTHOUSE_CACHE.items()
+                    if tid not in ex_set and tid not in picked_ids and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+                ])
+        if ram_cands:
+            rng.shuffle(ram_cands)
+            for rec in ram_cands:
+                item = _pack_item(rec)
+                if item and item["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item["tmdb_id"])
+                    picked_list.append(item)
+                    if len(picked_list) >= count:
+                        break
 
     # 2) 부족분은 PostgreSQL 영구 검증 스틸 은행에서 1회 쿼리로 보충
     if len(picked_list) < count and _ensure_quiz_db():

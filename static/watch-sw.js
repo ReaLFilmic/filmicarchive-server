@@ -1,8 +1,8 @@
 // watch-sw.js — 통합 초고속 캐시(Cache-First + SWR) & 파일 영상 P2P 스트리밍 서비스 워커 (v338)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v343";
-const CACHE_IMG    = "fa-img-v343";
-const CACHE_API    = "fa-api-v343";
+const CACHE_STATIC = "fa-static-v345";
+const CACHE_IMG    = "fa-img-v345";
+const CACHE_API    = "fa-api-v345";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 260;
 
@@ -19,6 +19,7 @@ self.addEventListener("activate", (e) => {
 });
 
 function isCacheFirstStatic(url) {
+  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("@huggingface/transformers") >= 0) return true;
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;
   if (p === "/watch-sw.js") return false;

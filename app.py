@@ -2233,7 +2233,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=343>; rel=preload; as=style, </app.js?v=343>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=345>; rel=preload; as=style, </app.js?v=345>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3894,6 +3894,34 @@ _ALCHEMY_WORLDS = {
         ("심야 경매가 열리는 지방 수산물 냉동 창고", "항만 검역관", "봉인된 컨테이너 안쪽 벽면에 긁혀 있는 오래된 일련번호"),
         ("리모델링이 중단된 지방 오페라 극장 지하 무대", "무대 음향 엔지니어", "객석이 비어 있는데도 마이크에 계속 잡히는 미세한 발소리"),
         ("장마철 수위가 오르는 낙동강 변 수력발전소 사택", "수문 점검원", "10년 전 실종된 동료의 사물함에서 발견된 열쇠 꾸러미"),
+        ("해무가 자욱한 인천 구항의 폐쇄된 세관 검역 창고", "야간 항만 통관 감시원", "선하증권에 존재하지 않는 목재 궤짝 안에서 들려오는 초침 소리"),
+        ("자정이 넘으면 출입이 통제되는 오래된 대학 해부학 도서관", "고문서 디지털 아키비스트", "1974년 열람 대장 끝 페이지에 자신의 필체와 똑같이 적힌 경고문"),
+        ("지하철 막차가 끊긴 뒤 불이 꺼지는 환승역 비상 연락 통로", "심야 선로 유지보수 기사", "차단기 너머 폐역 승강장에 매주 금요일마다 놓여 있는 젖은 우산"),
+        ("폭우로 도로가 끊긴 지리산 외곽의 민박 겸 옛 우체국", "지방지 탐사 기자", "정전 직후 팩스 기계에서 발신 번호 없이 출력되기 시작한 20년 전 사건 조서"),
+    ],
+    "noir": [
+        ("네온 간판이 빗물에 번지는 1970년대 부산 중앙동 부두가 여관", "퇴직을 앞둔 강력계 형사", "사건 종결 보고서에서 의도적으로 찢겨 나간 마지막 목격자 진술서"),
+        ("석탄 연기와 안개가 뒤섞인 항구 도시의 심야 재즈 클럽 분장실", "전속 흑백 스틸 사진가", "현상액에 담근 필름 속에서 결코 찍은 적 없는 두 번째 그림자를 발견한 밤"),
+        ("자정이 되면 셔터가 내려가는 구도심 시계 수리 골목", "전직 금고 기술자", "10년 전 공범이 남기고 간 멈춘 회중시계 뒷면의 전당포 번호"),
+        ("장대비가 쏟아지는 국도변 낡은 모텔과 주유소", "야간 장거리 화물 운송 기사", "운송 의뢰인이 트렁크 대신 조수석에 올려두고 사라진 잠긴 가죽 서류가방"),
+        ("폐업을 앞둔 항만 선원 회관 3층 당구장", "보험 조사관", "침몰한 어선의 유일한 생존자가 사실 다른 사람의 신분으로 살고 있다는 제보"),
+        ("겨울 바람이 몰아치는 영도 조선소 맞은편 선술집", "항만 통역 브로커", "외국 선장이 술값 대신 건네고 간 오래된 흑백 여권 사진 한 장"),
+    ],
+    "arthouse": [
+        ("물안개가 천천히 흘러가는 강원도 산골의 낡은 저수지 관리 초소", "말수가 적은 노년 수문장", "계절이 바뀔 때마다 아무 말 없이 찾아와 낚싯대만 드리우다 가는 낯선 청년"),
+        ("기차 소리만 가끔 들려오는 1970년대 영도 깡깡이 마을 골목길", "수십 년째 같은 자리를 지키는 뱃머리 수리공", "철거 예고장이 붙은 골목 끝 빈집 창문 너머로 비치는 오래된 영사기 불빛"),
+        ("비 내리는 오후 텅 빈 시골 초등학교의 삐걱거리는 나무 복도", "폐교 직전 마지막 음악 교사", "운동장 구석에 묻힌 타임캡슐에서 꺼낸 30년 전 녹음 카세트"),
+        ("파도가 방파제를 때리는 겨울 동해안의 외딴 공중목욕탕", "새벽마다 보일러를 지피는 노인", "손님들이 남기고 간 사물함 열쇠와 잊힌 물건들이 만들어 내는 조용한 연대기"),
+        ("오후 햇살이 먼지 위로 천천히 기우는 옛 방직공장 기숙사 마당", "야간 교대를 마친 젊은 재단사", "창틀에 올려둔 낡은 거울을 통해 하루 동안 스쳐 지나가는 골목의 시간들"),
+        ("안개에 잠긴 섬마을의 하루 두 번만 운항하는 연락선 대합실", "매표소를 지키는 중년 여성", "배를 타지 않고 매번 부두 끝까지 걸어갔다 돌아오는 한 남자의 침묵"),
+    ],
+    "horror": [
+        ("40년 된 복도식 아파트의 3층과 4층 사이에서 자꾸 멈추는 낡은 승강기", "야근 후 귀가하던 입주민", "비상벨 너머에서 관리실 대신 젖은 파도 소리와 아기 울음소리가 들려오는 밤"),
+        ("폐교된 해안 마을 분교를 개조한 레지던시 숙소", "사운드 아티스트", "아무도 없는 밤에 녹음해 둔 룸톤 파형 속에서 인간의 호흡 리듬이 검출되는 현상"),
+        ("지하 4층까지 이어지는 낡은 종합병원 구관의 기록물 보관실", "임시 문서 폐기 아르바이트생", "소각해야 할 차트 목록 맨 아래에 오늘 날짜로 적힌 자신의 병록 번호"),
+        ("안개가 짙게 깔린 외곽 터널의 심야 CCTV 관제 센터", "신입 야간 관제 요원", "터널로 진입한 차량이 반대편 출구 화면에는 끝내 나타나지 않는 새벽 2시"),
+        ("재개발이 멈춘 구도심 언덕 끝 2층 목조 가옥", "빈집 철거 전 유품 정리사", "벽지를 뜯어낼수록 안쪽 합판에 수백 번 덧그려진 같은 창문의 스케치"),
+        ("겨울철 영업을 중단한 산간 케이블카 상부 승강장", "시설 동파 점검 기사", "전원을 차단한 곤돌라 한 대가 어둠 속에서 천천히 승강장으로 올라오는 소리"),
     ],
     "melo": [
         ("폐관을 앞둔 종로의 단관 재개봉 극장 영사실", "35mm 필름 영사기사", "매주 수요일 같은 좌석에 앉아 엔딩 크레딧 끝까지 남는 관객"),
@@ -3973,6 +4001,30 @@ _ALCHEMY_TITLES = {
         ("예기치 않은 명연기", "ACCIDENTAL MASTERPIECE"),
         ("비밀 장부와 경품 화분", "LEDGER IN THE POT"),
         ("생방송의 기적", "MIRACLE ON AIR"),
+    ],
+    "noir": [
+        ("빗속의 회중시계", "POCKET WATCH IN THE RAIN"),
+        ("부두가 3호실", "HARBOR ROOM 3"),
+        ("찢긴 진술서", "TORN TESTIMONY"),
+        ("젖은 필름의 그림자", "SHADOW ON WET FILM"),
+        ("자정의 전당포", "MIDNIGHT PAWNSHOP"),
+        ("침몰선의 생존자", "THE SURVIVOR OF PIER 4"),
+    ],
+    "arthouse": [
+        ("물안개가 걷히는 시간", "WHEN THE MIST LIFTS"),
+        ("오후 네 시의 그림자", "SHADOWS AT FOUR"),
+        ("방파제 너머의 침묵", "SILENCE BEYOND THE BREAKWATER"),
+        ("마지막 연락선", "THE LAST FERRY"),
+        ("빈 복도의 햇살", "SUNLIGHT IN AN EMPTY HALL"),
+        ("느린 계절의 기록", "CHRONICLE OF A SLOW SEASON"),
+    ],
+    "horror": [
+        ("닫히지 않는 문", "THE DOOR THAT STAYS AJAR"),
+        ("새벽 두 시의 룸톤", "ROOM TONE AT 2 AM"),
+        ("지하 4층의 병록번호", "CHART FROM BASEMENT FOUR"),
+        ("출구 없는 터널", "TUNNEL WITHOUT EXIT"),
+        ("벽지 뒤의 창문", "WINDOW BEHIND THE WALLPAPER"),
+        ("멈춘 승강기의 파도", "TIDE INSIDE THE ELEVATOR"),
     ],
 }
 
@@ -4559,6 +4611,51 @@ def api_bedtime_enrich_library():
         except Exception:
             pass
     return jsonify({"ok": True, "items": out})
+
+
+def _boot_prewarm_bedtime():
+    """서버 기동 1.8초 후: 취침 전 영화 대표 시간대(95·125·145·165분)를 RAM에 미리 채워 첫 진입 ~5ms 응답!"""
+    _time.sleep(1.8)
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return
+    windows = [(65, 100), (85, 130), (105, 150), (125, 170)]
+    all_tids = []
+    seen = set()
+    now = _time.monotonic()
+    for b_min, b_max in windows:
+        ck = (b_min, b_max, "", False)
+        base_p = {
+            "language": "ko-KR", "include_adult": "false", "include_video": "false",
+            "sort_by": "vote_average.desc", "vote_count.gte": "700",
+            "with_runtime.gte": str(b_min), "with_runtime.lte": str(b_max), "page": "1",
+        }
+        try:
+            res = _cur_tmdb_get("discover/movie", base_p, key, 3.0) or {}
+            cands = []
+            for row in (res.get("results") or []):
+                tid = int((row or {}).get("id") or 0)
+                if tid > 0 and row.get("poster_path"):
+                    cands.append(tid)
+                    if tid not in seen:
+                        seen.add(tid)
+                        all_tids.append(tid)
+            if cands:
+                with _BEDTIME_LOCK:
+                    _BEDTIME_DISC_CACHE[ck] = (now + 1800.0, cands)
+        except Exception:
+            pass
+    # 상위 28편 상세+OTT 병렬 예열
+    if all_tids:
+        futs = [_BG_PREWARM_POOL.submit(_fetch_bedtime_movie_detail, tid, key) for tid in all_tids[:28]]
+        for fut in futs:
+            try:
+                fut.result(timeout=4.0)
+            except Exception:
+                pass
+
+
+_threading.Thread(target=_boot_prewarm_bedtime, daemon=True).start()
 
 
 @app.route("/api/tmdb/batch-brief", methods=["POST"])

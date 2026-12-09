@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=338";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=344";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -14453,6 +14453,11 @@ export class Theater {
       uFocus:    { value: 0.0 },
       uMask:     { value: 0 }, // 0=none, 1=2.39:1, 2=1.85:1, 3=4:3
       uTime:     { value: 0.0 },
+      uD25Mode:     { value: 0 }, // 0=off, 1=AI depth, 2=60fps GLSL shader
+      uD25Strength: { value: 0.010 },
+      uD25Offset:   { value: new THREE.Vector2(0, 0) },
+      uDepthMap:    { value: null },
+      uHasDepth:    { value: 0.0 },
     };
     return new THREE.ShaderMaterial({
       uniforms,
@@ -14479,6 +14484,11 @@ export class Theater {
         uniform float uFocus;
         uniform int uMask;
         uniform float uTime;
+        uniform int uD25Mode;
+        uniform float uD25Strength;
+        uniform vec2 uD25Offset;
+        uniform sampler2D uDepthMap;
+        uniform float uHasDepth;
         varying vec2 vUv;
 
         float hash12(vec2 p) {
@@ -14518,6 +14528,40 @@ export class Theater {
 
           float f24 = floor(uTime * 24.0);
           vec2 uv = vUv;
+          // PC 전용 실시간 2.5D 영상 디오라마 (Mode 1: AI 깊이 맵 / Mode 2: 60fps GLSL 초점-원근 깊이)
+          if (uD25Mode > 0 && uD25Strength > 0.0005) {
+            vec2 baseUv = (uv - 0.5) * 0.955 + 0.5;
+            float dVal = 0.5;
+            float edgeDamp = 1.0;
+            if (uD25Mode == 1 && uHasDepth > 0.5) {
+              vec2 px = vec2(0.010, 0.014);
+              float dC = texture2D(uDepthMap, baseUv).r;
+              float dR = texture2D(uDepthMap, clamp(baseUv + vec2(px.x, 0.0), 0.002, 0.998)).r;
+              float dL = texture2D(uDepthMap, clamp(baseUv - vec2(px.x, 0.0), 0.002, 0.998)).r;
+              float dU = texture2D(uDepthMap, clamp(baseUv + vec2(0.0, px.y), 0.002, 0.998)).r;
+              float dD = texture2D(uDepthMap, clamp(baseUv - vec2(0.0, px.y), 0.002, 0.998)).r;
+              dVal = mix(dC, (dC * 2.0 + dR + dL + dU + dD) / 6.0, 0.55);
+              float grad = length(vec2(dR - dL, dU - dD));
+              edgeDamp = 1.0 - smoothstep(0.06, 0.28, grad) * 0.65;
+            } else {
+              // Mode 2 (60fps GLSL): 국소 초점 선명도(인포커스 피사체) + 하단 원근 + 중앙 가중
+              vec2 sp = vec2(0.006, 0.010);
+              float lC = dot(sampleVideo(baseUv), vec3(0.299, 0.587, 0.114));
+              float lR = dot(sampleVideo(baseUv + vec2(sp.x, 0.0)), vec3(0.299, 0.587, 0.114));
+              float lL = dot(sampleVideo(baseUv - vec2(sp.x, 0.0)), vec3(0.299, 0.587, 0.114));
+              float lU = dot(sampleVideo(baseUv + vec2(0.0, sp.y)), vec3(0.299, 0.587, 0.114));
+              float lD = dot(sampleVideo(baseUv - vec2(0.0, sp.y)), vec3(0.299, 0.587, 0.114));
+              float focusE = clamp(length(vec2(lR - lL, lU - lD)) * 2.6, 0.0, 1.0);
+              vec2 pN = (baseUv - 0.5) * vec2(1.4, 1.6);
+              float centerW = max(0.0, 1.0 - dot(pN, pN));
+              float perspW = 1.0 - baseUv.y;
+              dVal = clamp(perspW * 0.38 + centerW * 0.34 + focusE * 0.28, 0.0, 1.0);
+            }
+            vec2 shift = uD25Offset * (uD25Strength * (dVal - 0.48)) * edgeDamp;
+            float sLen = length(shift);
+            if (sLen > 0.022) shift *= (0.022 / sLen);
+            uv = clamp(baseUv + shift, vec2(0.002), vec2(0.998));
+          }
           if (uJitter > 0.01) {
             float jx = (hash12(vec2(f24, 1.7)) - 0.5) * 0.0024 * uJitter;
             float jy = (hash12(vec2(f24, 9.3)) - 0.5) * 0.0040 * uJitter;
@@ -14619,6 +14663,201 @@ export class Theater {
     };
     if (this.vscreen) applyTo(this.vscreen.material);
     if (this.sphereScreen) applyTo(this.sphereScreen.material);
+  }
+
+
+  /* ── PC 전용 실시간 2.5D 영상 디오라마 (1+2 하이브리드: WebGPU AI 깊이 + 60fps GLSL 셰이더 · v342) ── */
+  setVideoDiorama(opts = {}, onStatus = null) {
+    if (this.isMobile) return;
+    const prev = this._vidD25 || { mode: "off", strength: 0.55 };
+    const nextMode = (opts.mode === "ai" || opts.mode === "shader") ? opts.mode : "off";
+    const nextStr = (opts.strength != null) ? Math.max(0.05, Math.min(1.0, Number(opts.strength))) : prev.strength;
+    this._vidD25 = { mode: nextMode, strength: nextStr };
+    if (onStatus) this._vidD25StatusCb = onStatus;
+
+    const mCode = nextMode === "ai" ? 1 : (nextMode === "shader" ? 2 : 0);
+    const strUniform = nextStr * 0.018;
+    const syncMat = (mat) => {
+      if (!mat || !mat.uniforms || !mat.uniforms.uD25Mode) return;
+      mat.uniforms.uD25Mode.value = mCode;
+      mat.uniforms.uD25Strength.value = strUniform;
+      if (this._vidD25Tex) {
+        mat.uniforms.uDepthMap.value = this._vidD25Tex;
+        mat.uniforms.uHasDepth.value = this._vidD25Ready ? 1.0 : 0.0;
+      }
+    };
+    if (this.vscreen) syncMat(this.vscreen.material);
+    if (this.sphereScreen) syncMat(this.sphereScreen.material);
+
+    if (nextMode === "off") {
+      if (this._vidD25StatusCb) this._vidD25StatusCb("꺼짐 · 로컬 영상/직접 스트리밍에서 실시간 2.5D 입체감 적용 (PC 전용)");
+      return;
+    }
+    if (nextMode === "shader") {
+      if (this._vidD25StatusCb) this._vidD25StatusCb("60fps 실시간 GLSL 셰이더 깊이 활성 (무지연)");
+      return;
+    }
+    // Mode 1 (AI Depth): 모델 로딩 중에도 즉시 60fps 셰이더로 부드럽게 폴백 작동!
+    if (!this._vidD25Tex) {
+      const cIn = document.createElement("canvas");
+      cIn.width = 224; cIn.height = 126;
+      const cOut = document.createElement("canvas");
+      cOut.width = 224; cOut.height = 126;
+      const cTmp = document.createElement("canvas");
+      cTmp.width = 224; cTmp.height = 126;
+      const ctxOut = cOut.getContext("2d");
+      ctxOut.fillStyle = "#808080";
+      ctxOut.fillRect(0, 0, 224, 126);
+      const dTex = new THREE.CanvasTexture(cOut);
+      dTex.minFilter = THREE.LinearFilter;
+      dTex.magFilter = THREE.LinearFilter;
+      dTex.wrapS = dTex.wrapT = THREE.ClampToEdgeWrapping;
+      dTex.generateMipmaps = false;
+      this._vidD25In = cIn;
+      this._vidD25InCtx = cIn.getContext("2d", { willReadFrequently: true });
+      this._vidD25Out = cOut;
+      this._vidD25OutCtx = ctxOut;
+      this._vidD25Tmp = cTmp;
+      this._vidD25TmpCtx = cTmp.getContext("2d");
+      this._vidD25Tex = dTex;
+      if (this.vscreen) syncMat(this.vscreen.material);
+      if (this.sphereScreen) syncMat(this.sphereScreen.material);
+    }
+    this._ensureVideoDepthPipe();
+  }
+
+  async _ensureVideoDepthPipe() {
+    if (this._vidD25Pipe) {
+      if (this._vidD25StatusCb) this._vidD25StatusCb(`AI 실시간 깊이 활성 (${(this._vidD25Dev || "webgpu").toUpperCase()})`);
+      return this._vidD25Pipe;
+    }
+    if (this._vidD25PipeProm) return this._vidD25PipeProm;
+    const report = (msg) => { if (this._vidD25StatusCb) this._vidD25StatusCb(msg); };
+    report("AI 깊이 모델 준비 중… (대기 중 60fps 셰이더 자동 작동)");
+    this._vidD25PipeProm = (async () => {
+      const tf = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0");
+      if (tf.env) {
+        tf.env.allowLocalModels = false;
+        tf.env.useBrowserCache = true;
+      }
+      let isCached = false;
+      try {
+        if (typeof caches !== "undefined" && caches.open) {
+          const tc = await caches.open("transformers-cache");
+          const ks = await tc.keys();
+          isCached = !!(ks && ks.some((r) => String(r.url || "").includes("depth-anything")));
+        }
+      } catch (_) {}
+      const progress_callback = (p) => {
+        if (!p) return;
+        if (p.status === "progress" && typeof p.progress === "number") {
+          const pct = Math.min(99, Math.round(p.progress));
+          report(isCached ? `캐시된 AI 모델 불러오는 중… ${pct}% (추가 다운로드 없음)` : `AI 깊이 모델 최초 다운로드 중… ${pct}% (셰이더 선적용)`);
+        }
+      };
+      const hasWebGPU = typeof navigator !== "undefined" && !!navigator.gpu;
+      if (hasWebGPU) {
+        try {
+          const pipe = await tf.pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
+            device: "webgpu", dtype: "q8", progress_callback,
+          });
+          this._vidD25Dev = "webgpu";
+          this._vidD25Pipe = pipe;
+          report("AI 실시간 깊이 활성 (WEBGPU · 시간축 스무딩)");
+          return pipe;
+        } catch (_) {}
+      }
+      const pipe = await tf.pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
+        device: "wasm", dtype: "q8", progress_callback,
+      });
+      this._vidD25Dev = "wasm";
+      this._vidD25Pipe = pipe;
+      report("AI 실시간 깊이 활성 (WASM · 저부하 보간)");
+      return pipe;
+    })().catch(() => {
+      this._vidD25PipeProm = null;
+      report("AI 모델 로드 실패 · 60fps GLSL 셰이더 모드로 유지됩니다");
+      return null;
+    });
+    return this._vidD25PipeProm;
+  }
+
+  _tickVideoDiorama(now) {
+    const cfg = this._vidD25;
+    if (this.isMobile || !cfg || cfg.mode === "off") return;
+    const activeMesh = (this.sphereScreen && this.sphereScreen.visible) ? this.sphereScreen
+      : ((this.vscreen && this.vscreen.visible) ? this.vscreen : null);
+    if (!activeMesh || !activeMesh.material || !activeMesh.material.uniforms) return;
+
+    // 1) 카메라 실제 시점 각도(좌석 위치·시선 회전) + 미세 호흡 드리프트로 자연스러운 2.5D 시차 벡터 계산
+    const scr = this.screen || { x: 0, y: 8, z: -18 };
+    const dx = (this.camera.position.x - scr.x) / Math.max(8, Math.abs(this.camera.position.z - scr.z));
+    const dy = (this.camera.position.y - scr.y) / Math.max(8, Math.abs(this.camera.position.z - scr.z));
+    const sec = now * 0.001;
+    const ox = clamp(dx * 1.45 + Math.sin(sec * 0.62) * 0.34, -1.0, 1.0);
+    const oy = clamp(dy * 1.15 + Math.cos(sec * 0.44) * 0.22, -1.0, 1.0);
+    activeMesh.material.uniforms.uD25Offset.value.set(ox, oy);
+
+    // 2) AI 깊이 모드: 비동기 프레임 추론 + 시간축 지수 평활화(Flicker 억제)
+    if (cfg.mode !== "ai" || !this._vidD25Pipe || this._vidD25Busy) return;
+    const v = this.vel;
+    if (!v || v.readyState < 2 || v.videoWidth <= 0 || v.videoHeight <= 0) return;
+    const minGap = (this._vidD25Dev === "webgpu") ? 120 : 380;
+    if (now - (this._vidD25LastAt || 0) < minGap) return;
+    // 일시정지 상태에서 이미 같은 프레임(currentTime)을 추론했다면 불필요한 재추론 생략
+    if (v.paused && Math.abs((this._vidD25LastVt || -1) - v.currentTime) < 0.02 && this._vidD25Ready) return;
+
+    this._vidD25Busy = true;
+    this._vidD25LastAt = now;
+    this._vidD25LastVt = v.currentTime;
+    try {
+      this._vidD25InCtx.drawImage(v, 0, 0, 224, 126);
+      const dataUrl = this._vidD25In.toDataURL("image/jpeg", 0.72);
+      this._vidD25Pipe(dataUrl).then((out) => {
+        const rawDepth = out && (out.depth || (Array.isArray(out) && out[0] && out[0].depth));
+        if (!rawDepth || !this._vidD25OutCtx) return;
+        let srcCv = null;
+        if (typeof rawDepth.toCanvas === "function") {
+          srcCv = rawDepth.toCanvas();
+        } else if (rawDepth.data && rawDepth.width && rawDepth.height) {
+          const tc = this._vidD25Tmp;
+          if (tc.width !== rawDepth.width || tc.height !== rawDepth.height) {
+            tc.width = rawDepth.width; tc.height = rawDepth.height;
+          }
+          const tctx = this._vidD25TmpCtx;
+          const idata = tctx.createImageData(rawDepth.width, rawDepth.height);
+          const arr = rawDepth.data, ch = rawDepth.channels || 1;
+          for (let i = 0; i < rawDepth.width * rawDepth.height; i++) {
+            const val = arr[i * ch];
+            idata.data[i * 4] = val; idata.data[i * 4 + 1] = val; idata.data[i * 4 + 2] = val; idata.data[i * 4 + 3] = 255;
+          }
+          tctx.putImageData(idata, 0, 0);
+          srcCv = tc;
+        }
+        if (!srcCv) return;
+        const octx = this._vidD25OutCtx;
+        // 시간축 스무딩(alpha 0.45) + 미세 블러로 빠른 움직임·컷 전환 시 깊이 깜빡임 완화
+        octx.save();
+        octx.globalAlpha = this._vidD25Ready ? 0.45 : 1.0;
+        try { octx.filter = "blur(2.5px)"; } catch (_) {}
+        octx.drawImage(srcCv, 0, 0, 224, 126);
+        octx.restore();
+        this._vidD25Ready = true;
+        this._vidD25Tex.needsUpdate = true;
+        if (this.vscreen && this.vscreen.material.uniforms) {
+          this.vscreen.material.uniforms.uDepthMap.value = this._vidD25Tex;
+          this.vscreen.material.uniforms.uHasDepth.value = 1.0;
+        }
+        if (this.sphereScreen && this.sphereScreen.material.uniforms) {
+          this.sphereScreen.material.uniforms.uDepthMap.value = this._vidD25Tex;
+          this.sphereScreen.material.uniforms.uHasDepth.value = 1.0;
+        }
+      }).catch(() => {}).finally(() => {
+        this._vidD25Busy = false;
+      });
+    } catch (_) {
+      this._vidD25Busy = false;
+    }
   }
 
   /* ── 화질 ── */
@@ -16422,6 +16661,7 @@ export class Theater {
       const pfSec = now * 0.001;
       if (this.vscreen && this.vscreen.visible && this.vscreen.material.uniforms) this.vscreen.material.uniforms.uTime.value = pfSec;
       if (this.sphereScreen && this.sphereScreen.visible && this.sphereScreen.material.uniforms) this.sphereScreen.material.uniforms.uTime.value = pfSec;
+      this._tickVideoDiorama(now);
       this.renderer.render(this.scene, this.camera);
       if (this.cssObj && this.cssObj.visible) {
         const cp = this.camera.position, cq = this.camera.quaternion, sp = this.cssObj.position;

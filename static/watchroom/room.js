@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=338";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=344";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=338";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=344";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=338";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=344";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=338";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=344";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4439,9 +4439,33 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     flashCueMark(S.me && S.me.name);
     net.act("proj_cue", {}, true);
   };
+  // PC 전용 실시간 2.5D 영상 디오라마 컨트롤 바인딩 (로컬 개인 뷰 전용)
+  let vidD25State = { mode: "off", strength: 0.55 };
+  const applyVidD25Ui = () => {
+    dlg.querySelectorAll("#projD25Modes [data-d25]").forEach((b) => b.classList.toggle("on", b.dataset.d25 === vidD25State.mode));
+    const sl = $("pjD25Amt"), sv = $("pjD25AmtV");
+    const pct = Math.round((vidD25State.strength || 0.55) * 100);
+    if (sl) sl.value = String(pct);
+    if (sv) sv.textContent = pct + "%";
+    if (theater && typeof theater.setVideoDiorama === "function") {
+      theater.setVideoDiorama(vidD25State, (msg) => { if ($("pjD25Stat")) $("pjD25Stat").textContent = msg; });
+    }
+  };
+  dlg.querySelectorAll("#projD25Modes [data-d25]").forEach((b) => {
+    b.onclick = () => {
+      vidD25State.mode = b.dataset.d25;
+      applyVidD25Ui();
+    };
+  });
+  if ($("pjD25Amt")) $("pjD25Amt").oninput = () => {
+    vidD25State.strength = Number($("pjD25Amt").value) / 100;
+    applyVidD25Ui();
+  };
   if ($("btnProjReset")) $("btnProjReset").onclick = () => {
     projState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
     sendProjState(true);
+    vidD25State = { mode: "off", strength: 0.55 };
+    applyVidD25Ui();
   };
   if ($("btnProjBoothView")) $("btnProjBoothView").onclick = () => {
     if (!theater || typeof theater.setBoothView !== "function") return;

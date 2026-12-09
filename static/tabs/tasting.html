@@ -238,9 +238,10 @@
   <header class="hd">
     <div class="hd-l">
       <h1>블라인드 테이스팅</h1>
-      <p>아직 별점을 매기지 않은 영화들의 순수 스틸컷만 보고, 직감으로 끌리는 작품을 열어보세요.</p>
+      <p>아직 별점을 매기지 않은 전 세계 모든 영화의 순수 스틸컷만 보고, 직감으로 끌리는 작품을 열어보세요.</p>
     </div>
     <div class="hd-r">
+      <button type="button" class="ghost-btn" id="btnPoolToggle" style="border-color:var(--sky);color:var(--ink)" title="전 세계 모든 영화 풀과 예술·작가주의 선별 풀 전환">전 세계 모든 영화</button>
       <span class="stat-pill" id="statPill">미평가 탐색 중</span>
       <button type="button" class="ghost-btn" id="btnResetHist" title="넘긴 기록 초기화">초기화</button>
     </div>
@@ -287,6 +288,7 @@
   var revealSeq = 0;
   var fetchingBatch = false;
   var passedCnt = 0;
+  var poolMode = "all";
 
   (function loadState() {
     try {
@@ -517,12 +519,12 @@
     fetchingBatch = true;
     var ex = buildExcludeList();
     var reqProm = (APP && typeof APP.fetchTastingBatch === "function")
-      ? APP.fetchTastingBatch(wantCount || 8, ex)
+      ? APP.fetchTastingBatch(wantCount || 8, ex, poolMode)
       : fetch(getApiOrigin() + "/api/watch/tasting-batch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ count: wantCount || 8, exclude: ex })
+          body: JSON.stringify({ count: wantCount || 8, exclude: ex, pool: poolMode })
         }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
           return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
         });
@@ -972,6 +974,12 @@
   }
 
   if ($("btnResetHist")) $("btnResetHist").onclick = resetHistory;
+  if ($("btnPoolToggle")) $("btnPoolToggle").onclick = function () {
+    poolMode = (poolMode === "all") ? "arthouse" : "all";
+    this.textContent = (poolMode === "all") ? "전 세계 모든 영화" : "예술 · 작가주의";
+    queue = [];
+    nextMovie(false);
+  };
 
   document.addEventListener("keydown", function (e) {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
