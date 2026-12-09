@@ -1835,7 +1835,7 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 _HOT_STATIC_PATHS = frozenset((
     "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
-    "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
+    "/tabs/tasting.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
     "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html",
@@ -2003,6 +2003,7 @@ def _boot_prewarm_home_worker():
             "/tabs/shelf.html",
             "/tabs/collection.html",
             "/tabs/together.html",
+            "/tabs/tasting.html",
             "/tabs/atlas.html",
             "/tabs/alchemy.html",
             "/tabs/zine.html",
@@ -2179,7 +2180,7 @@ google = oauth.register(
 # SPA History API 경로 목록 (정적 파일/API/상영관 경로와 충돌하지 않도록 명시 등록)
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
-    "collection", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
+    "collection", "tasting", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
     "quiz", "shop", "board", "search",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
@@ -2231,7 +2232,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=338>; rel=preload; as=style, </app.js?v=338>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=339>; rel=preload; as=style, </app.js?v=339>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

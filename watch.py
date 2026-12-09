@@ -3690,6 +3690,164 @@ def watch_quiz_pick():
     return jsonify({"ok": False, "picked": None})
 
 
+
+
+@bp.route("/api/watch/tasting-batch", methods=["POST", "GET"])
+def watch_tasting_batch():
+    """블라인드 테이스팅 전용 초고속 배치 출제 API (v339):
+       유저가 이미 별점을 매긴 영화·본 후보(exclude)를 제외하고, 무문자 검증 스틸컷 3장+를 가진
+       미평가 영화 최대 count편을 RAM 캐시(~1ms) → PostgreSQL → 병렬 폴백 순으로 즉시 반환합니다."""
+    body = request.get_json(silent=True) if request.method == "POST" else None
+    body = body if isinstance(body, dict) else {}
+    try:
+        count = max(1, min(12, int(body.get("count") or request.args.get("count") or 6)))
+    except Exception:
+        count = 6
+
+    ex_set = set()
+    raw_ex = body.get("exclude")
+    if isinstance(raw_ex, list):
+        for x in raw_ex[:3000]:
+            try:
+                n = int(x)
+                if n > 0:
+                    ex_set.add(n)
+            except Exception:
+                pass
+    else:
+        qs_ex = (request.args.get("exclude") or "").strip()
+        for tok in qs_ex.split(","):
+            tok = tok.strip()
+            if tok.isdigit():
+                ex_set.add(int(tok))
+
+    bank_size = len(_QUIZ_CATALOG)
+    now = _now()
+    rng = secrets.SystemRandom()
+    picked_list = []
+    picked_ids = set()
+
+    def _pack_item(rec):
+        if not rec or not isinstance(rec, dict):
+            return None
+        tid = int(rec.get("tmdb_id") or 0)
+        st = [u for u in (rec.get("stills") or []) if u]
+        if tid <= 0 or len(st) < 3:
+            return None
+        return {
+            "tmdb_id": tid,
+            "ko": str(rec.get("ko") or ""),
+            "en": str(rec.get("en") or ""),
+            "year": rec.get("year") or "",
+            "source": str(rec.get("source") or "imdb"),
+            "stills": st[:3],
+            "backup": st[3:6],
+        }
+
+    # 1) RAM 캐시에서 ~1ms 내 즉시 무작위 추출
+    with _MEDIA_CACHE_LOCK:
+        ram_cands = [
+            v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
+            if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+        ]
+    if ram_cands:
+        rng.shuffle(ram_cands)
+        for rec in ram_cands:
+            item = _pack_item(rec)
+            if item and item["tmdb_id"] not in picked_ids:
+                picked_ids.add(item["tmdb_id"])
+                picked_list.append(item)
+                if len(picked_list) >= count:
+                    break
+
+    # 2) 부족분은 PostgreSQL 영구 검증 스틸 은행에서 1회 쿼리로 보충
+    if len(picked_list) < count and _ensure_quiz_db():
+        need = count - len(picked_list)
+        all_ex = list(ex_set | picked_ids)
+        try:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    if all_ex:
+                        cur.execute(
+                            "SELECT tmdb_id, source, stills FROM quiz_stills_cache "
+                            "WHERE NOT (tmdb_id = ANY(%s)) "
+                            "ORDER BY (CASE WHEN source IN ('imdb','filmgrab') THEN 0 ELSE 1 END), random() LIMIT %s",
+                            (all_ex, need + 4),
+                        )
+                    else:
+                        cur.execute(
+                            "SELECT tmdb_id, source, stills FROM quiz_stills_cache "
+                            "ORDER BY (CASE WHEN source IN ('imdb','filmgrab') THEN 0 ELSE 1 END), random() LIMIT %s",
+                            (need + 4,),
+                        )
+                    rows = cur.fetchall()
+            for tid, src, st in rows:
+                if isinstance(st, str):
+                    try:
+                        st = json.loads(st)
+                    except Exception:
+                        continue
+                if not isinstance(st, list) or len(st) < 3:
+                    continue
+                tid_i = int(tid)
+                meta = _QUIZ_CATALOG_MAP.get(tid_i)
+                rec = {
+                    "ok": True,
+                    "tmdb_id": tid_i,
+                    "ko": meta[1] if meta else "",
+                    "en": meta[2] if meta else "",
+                    "year": meta[3] if meta else 0,
+                    "source": str(src or "imdb"),
+                    "verified": True,
+                    "stills": st,
+                }
+                with _MEDIA_CACHE_LOCK:
+                    _QUIZ_STILLS_CACHE[tid_i] = (now, rec)
+                item = _pack_item(rec)
+                if item and item["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item["tmdb_id"])
+                    picked_list.append(item)
+                    if len(picked_list) >= count:
+                        break
+        except Exception:
+            pass
+
+    # 3) 첫 기동 등 미적재 시 641편 카탈로그에서 3편 병렬 즉시 리졸브
+    if not picked_list:
+        avail = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]
+        batch = rng.sample(avail, min(3, len(avail)))
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(batch))
+        try:
+            futs = [ex.submit(_resolve_quiz_stills_for_movie, tid) for tid in batch]
+            try:
+                for fut in concurrent.futures.as_completed(futs, timeout=4.5):
+                    try:
+                        res = fut.result()
+                    except Exception:
+                        continue
+                    item = _pack_item(res)
+                    if item and item["tmdb_id"] not in picked_ids:
+                        picked_ids.add(item["tmdb_id"])
+                        picked_list.append(item)
+            except concurrent.futures.TimeoutError:
+                pass
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+
+    # 상위 2편 스틸 백그라운드 예열 + RAM 캐시 여유 부족 시 자동 보충
+    if picked_list:
+        pre_urls = []
+        for it in picked_list[:2]:
+            pre_urls.extend(it.get("stills") or [])
+        _prewarm_proxied_urls_bg(pre_urls)
+        if len(ram_cands) < 16:
+            _prewarm_more_quiz_bg(ex_set | picked_ids, count=6)
+
+    resp = jsonify({"ok": bool(picked_list), "bankSize": bank_size, "items": picked_list})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.route("/api/watch/quiz-img", methods=["GET"])
 def watch_quiz_img():
     u = (request.args.get("u") or "").strip()
