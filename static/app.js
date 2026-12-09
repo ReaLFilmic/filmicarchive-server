@@ -5228,7 +5228,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "347";
+  var TAB_VER = "348";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5336,6 +5336,11 @@
      최상위 문서인 부모가 하면 막히지 않습니다. */
   window.addEventListener("message", function (e) {
     var d = e.data;
+    if (d && d.tag === "proto-iframe-modal") {
+      _iframeModalOpen = !!d.open;
+      if (_iframeModalOpen) _pushOverlayHistory("iframe:" + (d.name || "modal"));
+      return;
+    }
     if (d && d.tag === "proto-detail" && d.item) {
       if (typeof APP.openDetail === "function") APP.openDetail(d.item);
       else if (typeof window.__openMovieDetail === "function") window.__openMovieDetail(d.item);
@@ -5767,9 +5772,112 @@
   }
   function hashOf() { return routeOf(); }
 
-  function onHistoryNav() {
+  /* ══ 크롬·모바일 뒤로가기 통합 오버레이 & 탭 히스토리 매니저 (v348) ══ */
+  var OVERLAY_MODAL_IDS = [
+    "stillViewer", "msheetWrap", "mdetail", "moodModal",
+    "searchview", "msectview", "cinemaModal", "talkModal", "socialModal", "listModal"
+  ];
+  var _overlayOrder = [];
+  var _iframeModalOpen = false;
+  var _suppressOverlayPush = false;
+
+  function _pushOverlayHistory(ovId) {
+    if (_suppressOverlayPush) return;
+    try {
+      var st = history.state;
+      if (st && st.faOverlay === ovId) return;
+      history.pushState({ faOverlay: ovId, tab: current || "mhome", ts: Date.now() }, "", location.pathname + location.search + location.hash);
+    } catch (e) {}
+  }
+
+  function _getTopVisibleOverlay() {
+    var openList = [];
+    for (var i = 0; i < OVERLAY_MODAL_IDS.length; i++) {
+      var id = OVERLAY_MODAL_IDS[i];
+      var el = document.getElementById(id);
+      if (!el || el.hidden) continue;
+      var z = parseInt(el.style.zIndex || "0", 10) || (id === "stillViewer" ? 1300 : (id === "msheetWrap" ? 1290 : 1180));
+      var ord = _overlayOrder.lastIndexOf(id);
+      openList.push({ id: id, el: el, prio: (id === "stillViewer" ? 3 : (id === "msheetWrap" ? 2 : 1)), z: z, ord: ord });
+    }
+    if (!openList.length) return null;
+    openList.sort(function (a, b) {
+      return (b.prio - a.prio) || (b.z - a.z) || (b.ord - a.ord);
+    });
+    return openList[0];
+  }
+
+  function _closeOverlayById(id, el) {
+    _suppressOverlayPush = true;
+    try {
+      if (id === "stillViewer" && typeof window.__closeStillViewer === "function") {
+        window.__closeStillViewer();
+      } else if (id === "talkModal" && typeof window.__closeTalkModal === "function") {
+        window.__closeTalkModal();
+      } else if (el) {
+        el.hidden = true;
+        el.classList.remove("anim-in");
+        if (id === "stillViewer") el.innerHTML = "";
+      }
+      _overlayOrder = _overlayOrder.filter(function (x) { return x !== id; });
+    } catch (e) {}
+    setTimeout(function () { _suppressOverlayPush = false; }, 0);
+  }
+
+  function _initOverlayHistoryObserver() {
+    if (typeof MutationObserver === "undefined") return;
+    var prevHidden = {};
+    var obs = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var el = muts[i].target;
+        if (!el || !el.id) continue;
+        var isHid = !!el.hidden;
+        var wasHid = prevHidden[el.id];
+        prevHidden[el.id] = isHid;
+        if (wasHid && !isHid) {
+          _overlayOrder = _overlayOrder.filter(function (x) { return x !== el.id; });
+          _overlayOrder.push(el.id);
+          _pushOverlayHistory(el.id);
+        } else if (!wasHid && isHid) {
+          _overlayOrder = _overlayOrder.filter(function (x) { return x !== el.id; });
+        }
+      }
+    });
+    OVERLAY_MODAL_IDS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      prevHidden[id] = !!el.hidden;
+      obs.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _initOverlayHistoryObserver);
+  else _initOverlayHistoryObserver();
+
+  function onHistoryNav(ev) {
+    // 1) iframe 내부 모달(예: 24개 상영관 선택 시트)이 열려 있으면 최우선으로 닫기
+    if (_iframeModalOpen) {
+      _iframeModalOpen = false;
+      var curF = made[current];
+      if (curF && curF.contentWindow) {
+        try { curF.contentWindow.postMessage({ tag: "proto-close-modal" }, "*"); } catch (e) {}
+        return;
+      }
+    }
+    // 2) 열려 있는 최상위 오버레이 모달이 있으면 사이트를 나가지 않고 해당 모달만 깔끔하게 닫기!
+    var topOv = _getTopVisibleOverlay();
+    if (topOv) {
+      _closeOverlayById(topOv.id, topOv.el);
+      return;
+    }
+    // 3) 모달이 이미 X 버튼으로 닫혀 있고 같은 탭의 낡은 faOverlay 히스토리 엔트리에 걸렸으면 자동 스킵
     var k = routeOf() || "mhome";
-    if (k === current) return;
+    var st = (ev && ev.state) || history.state;
+    if (k === current) {
+      if (st && st.faOverlay) {
+        try { history.back(); } catch (e) {}
+      }
+      return;
+    }
     muteHash = true;
     show(k);
     muteHash = false;
@@ -10796,6 +10904,7 @@
       el.innerHTML = "";
       svState.seq++;
     }
+    window.__closeStillViewer = closeStillViewer;
 
     function renderStillViewer() {
       var el = document.getElementById("stillViewer");
@@ -10903,7 +11012,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=347").then(function (mod) {
+          import("/xray.js?v=348").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10916,7 +11025,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=347").then(function (mod) {
+          import("/diorama25d.js?v=348").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
@@ -11398,6 +11507,7 @@
         tm.classList.remove("anim-in");
       }
     }
+    window.__closeTalkModal = closeTalkModal;
 
     function talkRelTime(iso) {
       if (!iso) return "";
@@ -13508,9 +13618,14 @@
         if (USE_HISTORY_PATH) {
           var pwant = pathOf(isMHome ? "mhome" : k);
           var curUrl = (location.pathname || "/") + (location.hash || "");
-          if (curUrl !== pwant) {
+          if (!routeInited && !isMHome) {
+            history.replaceState({ tab: "mhome", seed: true }, "", "/");
+            history.pushState({ tab: k }, "", pwant);
+          } else if (curUrl !== pwant) {
             if (routeInited) history.pushState({ tab: isMHome ? "mhome" : k }, "", pwant);
             else history.replaceState({ tab: isMHome ? "mhome" : k }, "", pwant);
+          } else if (!routeInited) {
+            history.replaceState({ tab: isMHome ? "mhome" : k }, "", pwant);
           }
         } else {
           var hwant = "#" + (isMHome ? "home" : k);

@@ -3082,15 +3082,15 @@ def _verify_and_prewarm_quiz_urls(raw_urls, need=5, max_keep=6):
     return verified if len(verified) >= need else []
 
 
-def _normalize_imdb_still_url(url, max_w=780):
+def _normalize_imdb_still_url(url, max_w=1400):
     u = str(url or "").strip()
     if not u.startswith("https://"):
         return ""
     if "media-amazon.com/images/" in u:
-        u = re.sub(r"\._V1_.*?\.(jpg|jpeg|png|webp)$", f"._V1_QL80_UX{max_w}_.jpg", u, flags=re.I)
+        u = re.sub(r"\._V1_.*?\.(jpg|jpeg|png|webp)$", f"._V1_QL85_UX{max_w}_.jpg", u, flags=re.I)
         if "._V1_" not in u and u.lower().endswith((".jpg", ".jpeg", ".png")):
             base, ext = u.rsplit(".", 1)
-            u = f"{base}._V1_QL80_UX{max_w}_.{ext}"
+            u = f"{base}._V1_QL85_UX{max_w}_.{ext}"
     return u
 
 
@@ -3116,7 +3116,7 @@ def _filter_imdb_still_nodes(nodes, max_out=8):
         cap = (cap_obj.get("plainText") if isinstance(cap_obj, dict) else str(cap_obj or "")).strip()
         if cap and _QUIZ_BAD_CAPTION_RE.search(cap):
             continue
-        norm_u = _normalize_imdb_still_url(url, 780)
+        norm_u = _normalize_imdb_still_url(url, 1400)
         if not norm_u or norm_u in seen:
             continue
         seen.add(norm_u)
@@ -3351,13 +3351,15 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop="", hd=False,
         clean.append((int(b.get("vote_count") or 0), fp, w))
 
     min_need = 3 if hd else 5
-    if len(clean) < min_need:
+    # 상단 55% 포스터·키아트·프로모션 배너 구간 + 유투표 키아트 전면 배제 (vote_count == 0 본편 캡처만 허용!)
+    if len(clean) < max(9, min_need + 4):
         return []
-    skip = min(len(clean) - min_need, max(3, int(len(clean) * 0.45))) if len(clean) >= 9 else (1 if len(clean) >= 5 else 0)
+    skip = max(5, int(len(clean) * 0.55))
     tail = clean[skip:]
     zero_votes = [x for x in tail if x[0] == 0]
-    pool = zero_votes if len(zero_votes) >= min_need else sorted(tail, key=lambda x: x[0])
-    pool = list(reversed(pool))
+    if len(zero_votes) < min_need:
+        return []
+    pool = list(reversed(zero_votes))
     if len(pool) > 10:
         step = len(pool) / 10.0
         pool = [pool[int(i * step)] for i in range(10)]
@@ -3757,8 +3759,17 @@ def _resolve_tasting_arthouse_stills(tmdb_id):
                 _TASTING_ARTHOUSE_CACHE[tid] = (now, rec)
                 return rec
 
-    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
     meta = _TASTING_ARTHOUSE_MAP.get(tid) or _QUIZ_CATALOG_MAP.get(tid)
+    ko_m = meta[1] if meta else ""
+    en_m = meta[2] if meta else ""
+    yr_m = meta[3] if meta else 0
+    glob_res = _resolve_global_movie_stills(tid, ko=ko_m, en=en_m, year=yr_m, min_stills=3, hd=True)
+    if glob_res and len(glob_res.get("stills") or []) >= 3:
+        with _MEDIA_CACHE_LOCK:
+            _TASTING_ARTHOUSE_CACHE[tid] = (now, glob_res)
+        return glob_res
+    return None
+    key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
     st_urls = _fetch_tmdb_strict_scene_stills(tid, key, "", hd=True, fast_direct=True)
     if len(st_urls) < 3:
         # 무문자 백드롭이 부족하면 최소 1장 이상 구제 (고전 흑백/희귀 예술영화 대응)
@@ -3932,6 +3943,11 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
         for k_opt in ("primary_release_date.gte", "primary_release_date.lte", "with_original_language", "with_genres"):
             if k_opt in spec:
                 params[k_opt] = spec[k_opt]
+        # 미개봉·신작 홍보 포스터 전용 영화 차단: 최소 개봉 60일 경과 작품만 탐색!
+        cutoff_d = datetime.datetime.utcnow() - datetime.timedelta(days=60)
+        cutoff_s = cutoff_d.strftime("%Y-%m-%d")
+        if not params.get("primary_release_date.lte") or params["primary_release_date.lte"] > cutoff_s:
+            params["primary_release_date.lte"] = cutoff_s
         try:
             r = _YT_SESSION.get("https://api.themoviedb.org/3/discover/movie", params=params, headers=headers, timeout=2.2)
             if not r.ok:
@@ -3983,8 +3999,9 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
 
 
 def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop="", min_stills=3, hd=True):
-    """임의의 TMDB 영화 1편의 무문자 고화질 본편 스틸을 ~0.2초 만에 고속 추출하고
-       3장 이상이면 테이스팅 풀, 5장 이상이면 퀴즈 풀까지 동시에 적재합니다."""
+    """포스터·프로모션 키아트 원천 차단(v348):
+       1) IMDb still_frame(순수 본편 프레임, HD UX1400) & Film-Grab 최우선 추출
+       2) 폴백 시 TMDB 상단 55% + 유투표 키아트 전면 배제, vote_count==0 & vote_average==0 본편 캡처만 허용!"""
     tid = int(tmdb_id or 0)
     if tid <= 0:
         return None
@@ -4003,75 +4020,102 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
     if not key:
         return None
     headers = {"User-Agent": _YT_UA, "Accept": "application/json"}
-    params = {"include_image_language": "null"}
+    params = {"language": "en-US", "append_to_response": "images", "include_image_language": "null"}
     if len(key) > 80 or key.startswith("eyJ"):
         headers["Authorization"] = "Bearer " + key
     else:
         params["api_key"] = key
 
     try:
-        r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}/images", params=params, headers=headers, timeout=1.9)
+        r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}", params=params, headers=headers, timeout=1.9)
         if not r.ok:
             return None
-        bds = (r.json() or {}).get("backdrops") or []
+        d_mv = r.json() or {}
     except Exception:
         return None
 
-    clean = []
-    seen_fp = set()
-    for b in bds:
-        fp = str((b or {}).get("file_path") or "").strip()
-        if not fp or fp in seen_fp:
-            continue
-        if b.get("iso_639_1") not in (None, "", "xx"):
-            continue
-        if exclude_backdrop and fp == exclude_backdrop:
-            continue
-        w = int(b.get("width") or 0)
-        h = int(b.get("height") or 0)
-        ar = float(b.get("aspect_ratio") or ((w / float(h)) if (w and h) else 1.778))
-        if w < 900 or ar < 1.48 or ar > 2.75:
-            continue
-        seen_fp.add(fp)
-        clean.append((int(b.get("vote_count") or 0), fp, w))
+    imdb_id = str(d_mv.get("imdb_id") or "").strip()
+    if not en:
+        en = str(d_mv.get("title") or d_mv.get("original_title") or "").strip()
+    if not year:
+        yr_s = str(d_mv.get("release_date") or "")[:4]
+        if yr_s.isdigit():
+            year = int(yr_s)
+    primary_bp = str(d_mv.get("backdrop_path") or exclude_backdrop or "").strip()
+    bds = ((d_mv.get("images") or {}).get("backdrops")) or []
 
-    # 고전/비주류 영화 중 대표 백드롭 제외 후 3장이 안 될 때 대표 백드롭도 무문자면 허용
-    if len(clean) < 3 and exclude_backdrop:
+    st_hd = []
+    source_tag = "tmdb_scene_only"
+
+    # 1순위: IMDb still_frame (포스터·키아트 절대 미포함, 실제 영화 본편 스틸 프레임 HD UX1400!)
+    if imdb_id and not _prov_is_cooled("imdb_gql"):
+        try:
+            from urllib.parse import quote as _uq
+            im_raw = _fetch_imdb_stills_graphql(imdb_id)
+            if len(im_raw) >= max(5, min_stills):
+                st_hd = [f"/api/watch/quiz-img?u={_uq(u, safe='')}" for u in im_raw[:10]]
+                source_tag = "imdb_still"
+        except Exception:
+            pass
+
+    # 2순위: Film-Grab 순수 시네마 프레임 캡처
+    if len(st_hd) < min_stills and en and not _prov_is_cooled("filmgrab"):
+        try:
+            from urllib.parse import quote as _uq
+            fg_raw = _fetch_filmgrab_stills(en, str(year or ""))
+            if len(fg_raw) >= max(5, min_stills):
+                st_hd = [f"/api/watch/quiz-img?u={_uq(u, safe='')}" for u in fg_raw[:10]]
+                source_tag = "filmgrab"
+        except Exception:
+            pass
+
+    # 3순위: TMDB 극엄격 본편 캡처 필터 (대표 백드롭 절대 제외 + 총 10장 이상 보유작 + 상위 55% 키아트 구간 스킵 + 무투표 0점 캡처만!)
+    if len(st_hd) < min_stills:
+        all_clean = []
+        seen_fp = set()
         for b in bds:
             fp = str((b or {}).get("file_path") or "").strip()
-            if not fp or fp in seen_fp or b.get("iso_639_1") not in (None, "", "xx"):
+            if not fp or fp in seen_fp:
+                continue
+            if b.get("iso_639_1") not in (None, "", "xx"):
+                continue
+            if primary_bp and fp == primary_bp:
                 continue
             w = int(b.get("width") or 0)
-            if w < 780:
+            h = int(b.get("height") or 0)
+            ar = float(b.get("aspect_ratio") or ((w / float(h)) if (w and h) else 1.778))
+            if w < 1200 or ar < 1.55 or ar > 2.65:
                 continue
             seen_fp.add(fp)
-            clean.append((int(b.get("vote_count") or 0), fp, w))
+            all_clean.append((int(b.get("vote_count") or 0), float(b.get("vote_average") or 0.0), fp, w))
 
-    if len(clean) < 3:
+        # 백드롭이 10장 미만인 영화는 대부분 홍보용 가로 포스터/키아트뿐이므로 과감히 탈락!
+        if len(all_clean) < 10:
+            return None
+        skip = max(5, int(len(all_clean) * 0.55))
+        tail = all_clean[skip:]
+        # 오직 vote_count == 0 AND vote_average == 0 인 순수 무투표 본편 캡처만 통과!
+        pure_frames = [x for x in tail if x[0] == 0 and x[1] <= 0.0]
+        if len(pure_frames) < min_stills:
+            return None
+        pool = list(reversed(pure_frames))
+        if len(pool) > 10:
+            step = len(pool) / 10.0
+            pool = [pool[int(i * step)] for i in range(10)]
+        st_hd = [f"https://image.tmdb.org/t/p/w1280{x[2]}" for x in pool[:10]]
+        source_tag = "tmdb_pure_frame"
+
+    if len(st_hd) < 3:
         return None
 
-    # 상단 인기 키아트/포스터 구간 회피 + vote_count==0 순수 본편 캡처 우선 + 최대 10장 균등 분산 추출
-    need_cap = max(10, min_stills)
-    skip = min(len(clean) - min(len(clean), need_cap), max(2, int(len(clean) * 0.32))) if len(clean) >= 12 else (1 if len(clean) >= 7 else 0)
-    tail = clean[skip:]
-    zero_votes = [x for x in tail if x[0] == 0]
-    pool = zero_votes if len(zero_votes) >= min(len(tail), need_cap) else sorted(tail, key=lambda x: x[0])
-    pool = list(reversed(pool))
-    if len(pool) > 10:
-        step = len(pool) / 10.0
-        pool = [pool[int(i * step)] for i in range(10)]
-
-    # 블라인드 테이스팅 & 영화 퀴즈 모두 동일한 고해상도(w1280) 통일!
-    st_hd = [f"https://image.tmdb.org/t/p/w1280{x[1]}" for x in pool[:10]]
     st_qz = list(st_hd)
-
     rec_tasting = {
         "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
-        "source": "tmdb_global", "verified": True, "stills": st_hd,
+        "source": source_tag, "verified": True, "stills": st_hd,
     }
     rec_quiz = {
         "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
-        "source": "tmdb_global", "verified": True, "stills": st_qz,
+        "source": source_tag, "verified": True, "stills": st_qz,
     }
     with _MEDIA_CACHE_LOCK:
         if len(_GLOBAL_TASTING_CACHE) >= 900:

@@ -650,12 +650,13 @@ function syncOpenModalPos(){
     }
   }
 }
+function notifyParentModal(open, name){ try{ parent.postMessage({tag:"proto-iframe-modal", open:!!open, name:name||"hp"}, "*"); }catch(e){} }
 if($("mobHallPick")) $("mobHallPick").onclick = function(){
   paintModalHalls();
-  if($("hpModal")){ $("hpModal").classList.add("open"); syncOpenModalPos(); }
+  if($("hpModal")){ $("hpModal").classList.add("open"); syncOpenModalPos(); notifyParentModal(true, "hpModal"); }
 };
-if($("hpClose")) $("hpClose").onclick = function(){ if($("hpModal")) $("hpModal").classList.remove("open"); };
-if($("hpModal")) $("hpModal").onclick = function(e){ if(e.target === $("hpModal")) $("hpModal").classList.remove("open"); };
+if($("hpClose")) $("hpClose").onclick = function(){ if($("hpModal")){ $("hpModal").classList.remove("open"); notifyParentModal(false, "hpModal"); } };
+if($("hpModal")) $("hpModal").onclick = function(e){ if(e.target === $("hpModal")){ $("hpModal").classList.remove("open"); notifyParentModal(false, "hpModal"); } };
 $("theme").addEventListener("change", paintHalls);
 paintHalls();
 
@@ -846,6 +847,11 @@ window.addEventListener("message",function(e){
   var d=e.data;
   if(!d) return;
   if(d.tag==="proto-mode") document.documentElement.setAttribute("data-mode",d.mode||"dark");
+  if(d.tag==="proto-close-modal"){
+    if($("hpModal")) $("hpModal").classList.remove("open");
+    if($("archModal")) $("archModal").classList.remove("open");
+    return;
+  }
   if(d.tag==="proto-scroll"){
     _outerScrollState.top = Number(d.top)||0;
     _outerScrollState.vh  = Number(d.vh)||0;

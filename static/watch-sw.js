@@ -1,8 +1,8 @@
 // watch-sw.js — 초고속 통합 캐시(App-Shell SWR + Font/Static Cache-First + 450-Img LRU) & P2P 스트리밍 (v347)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v347";
-const CACHE_IMG    = "fa-img-v347";
-const CACHE_API    = "fa-api-v347";
+const CACHE_STATIC = "fa-static-v348";
+const CACHE_IMG    = "fa-img-v348";
+const CACHE_API    = "fa-api-v348";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 450;
 let _imgWriteTick = 0;
