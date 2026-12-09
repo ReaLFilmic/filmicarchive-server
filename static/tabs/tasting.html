@@ -512,24 +512,55 @@
     });
   }
 
+  function syncStillUiInPlace() {
+    if (!current) return;
+    var list = getActiveStills();
+    if (!list.length) return;
+    if (stillIdx >= list.length) stillIdx = 0;
+    if (stillIdx < 0) stillIdx = 0;
+    var im = $("stillImg");
+    if (im && im.getAttribute("data-src") !== list[stillIdx]) {
+      im.setAttribute("data-src", list[stillIdx]);
+      im.src = list[stillIdx];
+    }
+    var bd = $("frameBadge");
+    if (bd) bd.textContent = (revealed ? "STILL " : "BLIND FRAME ") + (stillIdx + 1) + " / " + list.length;
+    var dotsWrap = $("frameDots");
+    if (dotsWrap) {
+      if (dotsWrap.children.length !== list.length) {
+        dotsWrap.innerHTML = list.map(function (_, i) {
+          return '<button type="button" class="fdot' + (i === stillIdx ? ' on' : '') + '" data-fdot="' + i + '" aria-label="장면 ' + (i + 1) + '"></button>';
+        }).join("");
+        Array.prototype.forEach.call(dotsWrap.querySelectorAll("[data-fdot]"), function (b) {
+          b.onclick = function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var idx = parseInt(b.getAttribute("data-fdot"), 10);
+            if (!isNaN(idx)) { stillIdx = idx; stepStill(0); }
+          };
+        });
+      } else {
+        Array.prototype.forEach.call(dotsWrap.querySelectorAll(".fdot"), function (d, i) {
+          d.classList.toggle("on", i === stillIdx);
+        });
+      }
+    }
+  }
+
   function cleanItemStillsBg(item, isCurrent) {
     if (!item || item._deduped) return Promise.resolve(item);
     item._deduped = true;
     var allCand = [].concat(item.stills || [], item.backup || []);
     return dedupeVisualStills(allCand, 8).then(function (clean) {
       if (clean && clean.length) {
-        var prevKey = (item.stills || []).join("|");
+        // 최소 2장 이상 원천 후보가 있었는데 1장으로 과도 축소되면 백업 1장 보존
+        if (clean.length === 1 && allCand.length >= 2) {
+          var alt = allCand.find(function (u) { return canonicalStillKey(u) !== canonicalStillKey(clean[0]); });
+          if (alt) clean.push(toHdStillUrl(alt));
+        }
         item.stills = clean.slice(0, 3);
         item.backup = clean.slice(3, 8);
         if (isCurrent && current && current.tmdb_id === item.tmdb_id) {
-          var changed = item.stills.join("|") !== prevKey;
-          if (stillIdx >= item.stills.length) stillIdx = 0;
-          if (changed && !revealed) {
-            renderStage();
-          } else {
-            var bd = $("frameBadge");
-            if (bd && !revealed) bd.textContent = "BLIND FRAME " + (stillIdx + 1) + " / " + item.stills.length;
-          }
+          syncStillUiInPlace();
         }
       }
       return item;
@@ -880,16 +911,18 @@
 
   function stepStill(delta) {
     var list = getActiveStills();
-    if (list.length <= 1) return;
-    stillIdx = (stillIdx + delta + list.length) % list.length;
+    if (!list.length) return;
+    if (list.length > 1 && delta !== 0) {
+      stillIdx = (stillIdx + delta + list.length) % list.length;
+    } else if (stillIdx < 0 || stillIdx >= list.length) {
+      stillIdx = 0;
+    }
     var im = $("stillImg");
     var fr = $("stillFrame");
-    if (im && fr) {
-      fr.classList.add("is-switching");
-      setTimeout(function () {
-        im.src = list[stillIdx];
-        fr.classList.remove("is-switching");
-      }, 90);
+    if (fr) fr.classList.remove("is-switching");
+    if (im) {
+      im.setAttribute("data-src", list[stillIdx]);
+      im.src = list[stillIdx];
     }
     var bd = $("frameBadge");
     if (bd) bd.textContent = (revealed ? "STILL " : "BLIND FRAME ") + (stillIdx + 1) + " / " + list.length;
@@ -914,7 +947,7 @@
           (list.length > 1
             ? '<button type="button" class="nav-arr prev" id="btnPrevStill" aria-label="이전 스틸컷"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>' +
               '<button type="button" class="nav-arr next" id="btnNextStill" aria-label="다음 스틸컷"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>' +
-              '<div class="frame-dots">' +
+              '<div class="frame-dots" id="frameDots">' +
                 list.map(function (_, i) {
                   return '<button type="button" class="fdot' + (i === stillIdx ? ' on' : '') + '" data-fdot="' + i + '" aria-label="장면 ' + (i + 1) + '"></button>';
                 }).join("") +
@@ -945,33 +978,35 @@
 
     var fr = $("stillFrame");
     if (fr) {
-      var tx0 = 0, ty0 = 0, swiped = false;
+      var tx0 = 0, ty0 = 0, lastTouchSwipeAt = 0;
       fr.addEventListener("touchstart", function (e) {
         if (!e.touches || !e.touches[0]) return;
-        tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; swiped = false;
+        if (e.target.closest && e.target.closest("button")) { tx0 = 0; return; }
+        tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY;
       }, { passive: true });
       fr.addEventListener("touchend", function (e) {
-        if (!e.changedTouches || !e.changedTouches[0]) return;
+        if (!tx0 || !e.changedTouches || !e.changedTouches[0]) return;
         var dx = e.changedTouches[0].clientX - tx0;
         var dy = e.changedTouches[0].clientY - ty0;
+        tx0 = 0;
         if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          swiped = true;
+          lastTouchSwipeAt = Date.now();
           stepStill(dx < 0 ? 1 : -1);
         }
       }, { passive: true });
       fr.addEventListener("click", function (e) {
-        if (swiped) { swiped = false; return; }
+        if (Date.now() - lastTouchSwipeAt < 320) return;
         if (e.target.closest && e.target.closest("button")) return;
         stepStill(1);
       });
     }
 
     var ps = $("btnPrevStill"), ns = $("btnNextStill");
-    if (ps) ps.onclick = function (e) { e.stopPropagation(); stepStill(-1); };
-    if (ns) ns.onclick = function (e) { e.stopPropagation(); stepStill(1); };
+    if (ps) ps.onclick = function (e) { e.preventDefault(); e.stopPropagation(); stepStill(-1); };
+    if (ns) ns.onclick = function (e) { e.preventDefault(); e.stopPropagation(); stepStill(1); };
     Array.prototype.forEach.call(document.querySelectorAll("[data-fdot]"), function (b) {
       b.onclick = function (e) {
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         var idx = parseInt(b.getAttribute("data-fdot"), 10);
         if (!isNaN(idx)) { stillIdx = idx; stepStill(0); }
       };
@@ -1023,18 +1058,32 @@
     nextMovie(false);
   };
 
+  var _lastKeyAct = { k: "", t: 0 };
+  function handleKeyAction(key) {
+    var now = Date.now();
+    if (_lastKeyAct.k === key && now - _lastKeyAct.t < 45) return;
+    _lastKeyAct = { k: key, t: now };
+    if (key === "ArrowRight") { stepStill(1); }
+    else if (key === "ArrowLeft") { stepStill(-1); }
+    else if (key === "Enter" && !revealed && current) { triggerReveal(); }
+    else if ((key === " " || key === "n" || key === "N") && current) { nextMovie(!revealed); }
+  }
+
   document.addEventListener("keydown", function (e) {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.key === "ArrowRight") { e.preventDefault(); stepStill(1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); stepStill(-1); }
-    else if (e.key === "Enter" && !revealed && current) { e.preventDefault(); triggerReveal(); }
-    else if ((e.key === " " || e.key === "n" || e.key === "N") && current) { e.preventDefault(); nextMovie(!revealed); }
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === " " || e.key === "Enter" || e.key === "n" || e.key === "N") {
+      e.preventDefault();
+      handleKeyAction(e.key);
+    }
   });
 
   window.addEventListener("message", function (e) {
     var d = e.data;
-    if (d && d.tag === "proto-mode") {
+    if (!d) return;
+    if (d.tag === "proto-mode") {
       document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    } else if (d.tag === "proto-key" && d.key) {
+      handleKeyAction(d.key);
     }
   });
 

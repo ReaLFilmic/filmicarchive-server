@@ -2437,3 +2437,14 @@ body.is-touch .arch-mob-pad{display:flex}
 .proj-pop3d-sub{
   display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;
 }
+
+
+/* ══ AI 관객 채우기 컨트롤 (0%~100%, 10% 단위 · v351) ══ */
+.crowd-box{
+  margin:10px 0 12px;padding:10px 12px;border-radius:11px;
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.035);
+}
+.crowd-pills{
+  display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;
+}
+.crowd-pills .chip{height:28px;padding:0 10px;font-size:11.5px}

@@ -14,15 +14,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=350">
-<link rel="stylesheet" href="/watchroom/room.css?v=350">
+<link rel="preload" as="style" href="/watchroom/room.css?v=351">
+<link rel="stylesheet" href="/watchroom/room.css?v=351">
 <script>(function(){try{var m=(location.pathname||"").match(/\/watch\/([A-Za-z0-9_-]+)/);var cd=m?m[1]:"";if(cd){window.__WR_EARLY__={code:cd,info:fetch("/api/watch/"+encodeURIComponent(cd),{cache:"no-store"}).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,status:r.status,data:j};});}).catch(function(){return null;}),me:fetch("/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})};}if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){window.addEventListener("load",function(){navigator.serviceWorker.register("/watch-sw.js",{scope:"/"}).catch(function(){});},{once:true});}}catch(e){}})();</script>
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=350">
-<link rel="modulepreload" href="/watchroom/room.js?v=350">
+<link rel="modulepreload" href="/watchroom/theater.js?v=351">
+<link rel="modulepreload" href="/watchroom/room.js?v=351">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
@@ -451,6 +451,20 @@
 <dialog id="peopleDlg">
   <form method="dialog" class="dhead"><h2>이 방 사람들</h2><button class="ib icon-sq" aria-label="닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>
   <ul id="peopleList"></ul>
+  <div class="crowd-box" style="margin-top:12px">
+    <div class="row between" style="margin-bottom:6px">
+      <span>AI 관객 좌석 채우기 <small id="crowdCntBadge2" style="opacity:.62;font-weight:600">(0% · 빈 객석)</small></span>
+      <b id="crowdPctVal2" style="font-size:13px">0%</b>
+    </div>
+    <input type="range" id="setCrowd2" min="0" max="100" step="10" value="0" style="width:100%;accent-color:#38bdf8">
+    <div class="crowd-pills" id="setCrowdPills2">
+      <button type="button" class="chip on" data-cpct="0">0%</button>
+      <button type="button" class="chip" data-cpct="30">30%</button>
+      <button type="button" class="chip" data-cpct="60">60%</button>
+      <button type="button" class="chip" data-cpct="100">100% 만석</button>
+    </div>
+  </div>
+
   <div id="hostTools" hidden>
     <h3>방장 도구</h3>
     <label class="chk"><input type="checkbox" id="optHostOnly"> 재생 · 영상 · 자막 조작을 방장만</label>
@@ -773,6 +787,20 @@
       <span id="setLightVal" class="set-light-val">100%</span>
     </div>
   </div>
+  <div class="crowd-box">
+    <div class="row between" style="margin-bottom:6px">
+      <span>AI 관객 채우기 <small id="crowdCntBadge" style="opacity:.62;font-weight:600">(0% · 빈 객석)</small></span>
+      <b id="crowdPctVal" style="font-size:13px">0%</b>
+    </div>
+    <input type="range" id="setCrowd" min="0" max="100" step="10" value="0" style="width:100%;accent-color:#38bdf8">
+    <div class="crowd-pills" id="setCrowdPills">
+      <button type="button" class="chip on" data-cpct="0">0% 비움</button>
+      <button type="button" class="chip" data-cpct="20">20%</button>
+      <button type="button" class="chip" data-cpct="50">50%</button>
+      <button type="button" class="chip" data-cpct="80">80%</button>
+      <button type="button" class="chip" data-cpct="100">100% 만석</button>
+    </div>
+  </div>
   <div class="row between"><span>이름 표시</span>
     <select id="setTags"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
   <div class="row between"><span>마이크 장치 (이어폰·헤드셋)</span>
@@ -985,6 +1013,6 @@
     }
   }, 14000);
 })();</script>
-<script type="module" src="/watchroom/room.js?v=350" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
+<script type="module" src="/watchroom/room.js?v=351" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
 </body>
 </html>

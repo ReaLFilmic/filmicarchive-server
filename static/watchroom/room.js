@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=350";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=351";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=350";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=351";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=350";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=351";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=350";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=351";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3195,6 +3195,32 @@ if ($("gfxResetBtn")) $("gfxResetBtn").onclick = () => {
   toast("그래픽을 기기 권장값으로 복원했어요");
 };
 $("setTags").onchange = (e) => { store.set("wr_tags", e.target.value); if (theater) theater.showTags(e.target.value === "1"); };
+
+// ── AI 관객 채우기 (0% ~ 100%, 10% 단위) 양쪽 패널 실시간 동기화 (v351) ──
+let crowdPctPref = Math.max(0, Math.min(100, Math.round((Number(store.get("wr_crowd_pct", "0")) || 0) / 10) * 10));
+function applyCrowdPct(pct, save) {
+  crowdPctPref = Math.max(0, Math.min(100, Math.round((Number(pct) || 0) / 10) * 10));
+  if (save) store.set("wr_crowd_pct", String(crowdPctPref));
+  let st = { pct: crowdPctPref, active: 0, total: 0 };
+  if (theater && typeof theater.setCrowdDensity === "function") {
+    st = theater.setCrowdDensity(crowdPctPref) || st;
+  }
+  const badgeTxt = st.active > 0 ? `(${st.active} / ${st.total}석)` : "(빈 객석)";
+  ["setCrowd", "setCrowd2"].forEach((id) => { if ($(id)) $(id).value = String(crowdPctPref); });
+  ["crowdPctVal", "crowdPctVal2"].forEach((id) => { if ($(id)) $(id).textContent = crowdPctPref + "%"; });
+  ["crowdCntBadge", "crowdCntBadge2"].forEach((id) => { if ($(id)) $(id).textContent = badgeTxt; });
+  document.querySelectorAll("#setCrowdPills [data-cpct], #setCrowdPills2 [data-cpct]").forEach((b) => {
+    b.classList.toggle("on", Number(b.dataset.cpct) === crowdPctPref);
+  });
+}
+["setCrowd", "setCrowd2"].forEach((id) => {
+  if ($(id)) $(id).oninput = (e) => applyCrowdPct(e.target.value, true);
+});
+document.querySelectorAll("#setCrowdPills [data-cpct], #setCrowdPills2 [data-cpct]").forEach((b) => {
+  b.onclick = () => applyCrowdPct(Number(b.dataset.cpct), true);
+});
+setTimeout(() => { if (theater) applyCrowdPct(crowdPctPref, false); }, 450);
+
 $("btnInvite").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); toast("초대 링크를 복사했어요"); }
   catch (e) { prompt("이 링크를 복사해서 친구에게 보내세요", location.href); }

@@ -5228,7 +5228,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "350";
+  var TAB_VER = "351";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5885,6 +5885,22 @@
 
   window.addEventListener("popstate", onHistoryNav);
   window.addEventListener("hashchange", onHistoryNav);
+
+  // 블라인드 테이스팅 탭 진입 시 부모 창에 포커스가 남아 있어도 방향키·Space·Enter가 씹히지 않도록 즉시 전달!
+  window.addEventListener("keydown", function (e) {
+    if (current !== "tasting") return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (_getTopVisibleOverlay && _getTopVisibleOverlay()) return;
+    var k = e.key;
+    if (k === "ArrowLeft" || k === "ArrowRight" || k === " " || k === "Enter" || k === "n" || k === "N") {
+      var tf = made["tasting"];
+      if (tf && tf.contentWindow) {
+        e.preventDefault();
+        try { tf.contentWindow.postMessage({ tag: "proto-key", key: k }, "*"); } catch (err) {}
+      }
+    }
+  });
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
@@ -11016,7 +11032,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=350").then(function (mod) {
+          import("/xray.js?v=351").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11029,7 +11045,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=350").then(function (mod) {
+          import("/diorama25d.js?v=351").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {

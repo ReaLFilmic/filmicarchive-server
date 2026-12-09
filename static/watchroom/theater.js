@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=350";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=351";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -1826,6 +1826,338 @@ const lambert = (hex) => {
   return matCache.get(hex);
 };
 
+/* ──────────────────────────── 리얼리스틱 휴먼 아바타 & 살아 움직이는 AI 관객 엔진 (v351) ──────────────────────────── */
+const HUMAN_SKINS = ["#f6d5b8", "#ecc39d", "#dfb088", "#c89062", "#9e6840", "#6f4427"];
+const HUMAN_HAIRS = ["#161518", "#231d19", "#3b291d", "#583c27", "#7e5534", "#a87e4d", "#5a5c64"];
+const HUMAN_TOPS = [
+  "#1e222b", "#2a3548", "#3b2f2f", "#273830", "#4b2630", "#695542", "#c8bfb2",
+  "#303a4c", "#474a54", "#1b2b3a", "#5c3d2e", "#2d2a3a", "#8d7b68", "#38463c",
+];
+const HUMAN_PANTS = ["#1a1d26", "#232a38", "#292726", "#313640", "#3d3730", "#1f2430"];
+const HUMAN_SHOES = ["#18181c", "#2d241e", "#d6d4cf", "#232934"];
+
+let _HUMAN_GEO = null;
+const _HUMAN_MAT_POOL = new Map();
+
+function _humanMat(hex, rough = 0.78, metal = 0.02) {
+  const key = `${hex}|${rough}|${metal}`;
+  let m = _HUMAN_MAT_POOL.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color: hex,
+      roughness: rough,
+      metalness: metal,
+      envMapIntensity: 0.42,
+    });
+    _HUMAN_MAT_POOL.set(key, m);
+  }
+  return m;
+}
+
+function _getHumanGeo() {
+  if (_HUMAN_GEO) return _HUMAN_GEO;
+  _HUMAN_GEO = {
+    pelvis:    new THREE.BoxGeometry(0.32, 0.16, 0.21),
+    torso:     new THREE.CylinderGeometry(0.185, 0.145, 0.44, 10),
+    chest:     new THREE.SphereGeometry(0.175, 10, 8),
+    shoulder:  new THREE.SphereGeometry(0.072, 8, 6),
+    collar:    new THREE.CylinderGeometry(0.088, 0.115, 0.06, 10),
+    lapel:     new THREE.BoxGeometry(0.055, 0.28, 0.045),
+    hood:      new THREE.SphereGeometry(0.115, 8, 6),
+    neck:      new THREE.CylinderGeometry(0.052, 0.060, 0.11, 8),
+    head:      new THREE.SphereGeometry(0.118, 14, 12),
+    nose:      new THREE.ConeGeometry(0.018, 0.042, 6),
+    ear:       new THREE.SphereGeometry(0.024, 6, 6),
+    eyeWhite:  new THREE.SphereGeometry(0.017, 6, 6),
+    pupil:     new THREE.SphereGeometry(0.011, 6, 6),
+    brow:      new THREE.BoxGeometry(0.036, 0.008, 0.010),
+    mouth:     new THREE.BoxGeometry(0.036, 0.007, 0.008),
+    // Hairstyles
+    hairCap:   new THREE.SphereGeometry(0.126, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    hairTop:   new THREE.SphereGeometry(0.112, 10, 7),
+    hairSide:  new THREE.BoxGeometry(0.048, 0.16, 0.14),
+    hairLong:  new THREE.CylinderGeometry(0.118, 0.145, 0.34, 10, 1, false, Math.PI * 0.15, Math.PI * 1.7),
+    hairBun:   new THREE.SphereGeometry(0.062, 8, 6),
+    capDome:   new THREE.SphereGeometry(0.129, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54),
+    capBrim:   new THREE.BoxGeometry(0.15, 0.012, 0.095),
+    glassRim:  new THREE.TorusGeometry(0.027, 0.004, 6, 12),
+    glassBrg:  new THREE.BoxGeometry(0.022, 0.005, 0.005),
+    // Limbs
+    upperArm:  new THREE.CylinderGeometry(0.050, 0.043, 0.27, 8),
+    elbow:     new THREE.SphereGeometry(0.043, 6, 6),
+    foreArm:   new THREE.CylinderGeometry(0.041, 0.033, 0.25, 8),
+    hand:      new THREE.SphereGeometry(0.036, 7, 6),
+    thigh:     new THREE.CylinderGeometry(0.080, 0.064, 0.38, 8),
+    knee:      new THREE.SphereGeometry(0.062, 6, 6),
+    shin:      new THREE.CylinderGeometry(0.060, 0.045, 0.37, 8),
+    shoe:      new THREE.BoxGeometry(0.092, 0.072, 0.22),
+    // Cinema Props
+    popTub:    new THREE.CylinderGeometry(0.082, 0.058, 0.17, 10),
+    popTop:    new THREE.DodecahedronGeometry(0.076, 0),
+    cupBody:   new THREE.CylinderGeometry(0.044, 0.033, 0.14, 8),
+    cupStraw:  new THREE.CylinderGeometry(0.004, 0.004, 0.09, 5),
+  };
+  return _HUMAN_GEO;
+}
+
+/**
+ * 해부학적 비례와 헤어·의상·소품을 갖춘 리얼리스틱 3D 휴먼 리그 생성기.
+ * 공유 지오메트리·재질 풀을 사용해 288명 만석에서도 드로우 오버헤드를 최소화합니다.
+ */
+function buildRealisticHuman(seed, opts = {}) {
+  const G = _getHumanGeo();
+  const h = (typeof seed === "number") ? (Math.abs(seed) | 0) : hash(String(seed));
+  const skinHex  = HUMAN_SKINS[h % HUMAN_SKINS.length];
+  const hairHex  = HUMAN_HAIRS[(h >> 3) % HUMAN_HAIRS.length];
+  const topHex   = opts.shirtHex || HUMAN_TOPS[(h >> 6) % HUMAN_TOPS.length];
+  const pantsHex = HUMAN_PANTS[(h >> 10) % HUMAN_PANTS.length];
+  const shoeHex  = HUMAN_SHOES[(h >> 13) % HUMAN_SHOES.length];
+  const innerHex = ((h >> 15) & 1) ? "#e8e6e1" : "#22242c";
+
+  const matSkin  = _humanMat(skinHex, 0.68, 0.01);
+  const matHair  = _humanMat(hairHex, 0.50, 0.04);
+  const matTop   = _humanMat(topHex, 0.84, 0.02);
+  const matInner = _humanMat(innerHex, 0.80, 0.01);
+  const matPants = _humanMat(pantsHex, 0.88, 0.02);
+  const matShoe  = _humanMat(shoeHex, 0.42, 0.06);
+  const matEyeW  = _humanMat("#f2f2f0", 0.30, 0.0);
+  const matDark  = _humanMat("#151418", 0.25, 0.0);
+  const matLip   = _humanMat("#9c6458", 0.65, 0.0);
+
+  const isFem     = ((h >> 2) & 1) === 1;
+  const heightSc  = 0.93 + ((h >> 4) % 15) * 0.0095; // 0.93 ~ 1.06
+  const shoulderW = isFem ? 0.91 : (1.00 + ((h >> 8) % 5) * 0.028);
+  const hairStyle = (h >> 7) % 6;   // 0=crop, 1=parted, 2=bob, 3=long, 4=bun, 5=cap/beanie
+  const hasGlass  = ((h >> 11) % 4) === 0;
+  const jacketTyp = (h >> 12) % 3;  // 0=coat/jacket, 1=hoodie, 2=knit/turtleneck
+  const propKind  = opts.allowProps ? ((h >> 16) % 7) : 0; // 1=popcorn, 2=drink
+
+  const body = new THREE.Group();
+  body.scale.set(heightSc, heightSc, heightSc);
+
+  // ── 골반 & 상체 그룹 (호흡·기대기 애니메이션 타겟) ──
+  const pelvis = new THREE.Mesh(G.pelvis, matPants);
+  pelvis.position.set(0, 0.84, 0.01);
+  pelvis.scale.set(isFem ? 1.04 : 0.98, 1, 1);
+  body.add(pelvis);
+
+  const upperBody = new THREE.Group();
+  upperBody.position.set(0, 0.90, 0);
+  body.add(upperBody);
+
+  const torso = new THREE.Mesh(G.torso, matTop);
+  torso.position.set(0, 0.24, 0);
+  torso.scale.set(shoulderW * 1.05, 1.0, 0.78);
+  upperBody.add(torso);
+
+  const chest = new THREE.Mesh(G.chest, matTop);
+  chest.position.set(0, 0.36, -0.01);
+  chest.scale.set(shoulderW * 1.12, 0.72, 0.74);
+  upperBody.add(chest);
+
+  // 옷깃 / 셔츠 / 재킷 라펠 / 후드 디테일
+  const collar = new THREE.Mesh(G.collar, jacketTyp === 2 ? matTop : matInner);
+  collar.position.set(0, 0.47, 0);
+  upperBody.add(collar);
+  if (jacketTyp === 0) {
+    for (const s of [-1, 1]) {
+      const lap = new THREE.Mesh(G.lapel, matTop);
+      lap.position.set(s * 0.065, 0.30, -0.125);
+      lap.rotation.z = -s * 0.14;
+      upperBody.add(lap);
+    }
+  } else if (jacketTyp === 1) {
+    const hood = new THREE.Mesh(G.hood, matTop);
+    hood.position.set(0, 0.44, 0.12);
+    hood.scale.set(1.25, 0.65, 0.85);
+    upperBody.add(hood);
+  }
+
+  // ── 목 & 해부학적 두상 (머리·귀·코·눈·눈썹·헤어·안경) ──
+  const neck = new THREE.Mesh(G.neck, matSkin);
+  neck.position.set(0, 0.51, 0);
+  upperBody.add(neck);
+
+  const head = new THREE.Group();
+  head.position.set(0, 0.65, -0.005);
+  upperBody.add(head);
+
+  const skull = new THREE.Mesh(G.head, matSkin);
+  skull.scale.set(0.91, 1.08, 0.97);
+  head.add(skull);
+
+  const nose = new THREE.Mesh(G.nose, matSkin);
+  nose.position.set(0, -0.012, -0.112);
+  nose.rotation.x = -Math.PI * 0.42;
+  head.add(nose);
+
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(G.ear, matSkin);
+    ear.position.set(s * 0.106, -0.005, 0.005);
+    ear.scale.set(0.52, 1.15, 0.85);
+    head.add(ear);
+
+    const ew = new THREE.Mesh(G.eyeWhite, matEyeW);
+    ew.position.set(s * 0.039, 0.018, -0.098);
+    ew.scale.set(1.05, 0.72, 0.65);
+    head.add(ew);
+
+    const pu = new THREE.Mesh(G.pupil, matDark);
+    pu.position.set(s * 0.039, 0.018, -0.106);
+    head.add(pu);
+
+    const br = new THREE.Mesh(G.brow, matHair);
+    br.position.set(s * 0.040, 0.042, -0.104);
+    br.rotation.z = -s * 0.08;
+    head.add(br);
+  }
+
+  const mouth = new THREE.Mesh(G.mouth, matLip);
+  mouth.position.set(0, -0.052, -0.102);
+  head.add(mouth);
+
+  // 헤어스타일 6종
+  const hCap = new THREE.Mesh(G.hairCap, matHair);
+  hCap.scale.set(0.95, 1.08, 1.02);
+  hCap.position.set(0, 0.015, 0.010);
+  hCap.rotation.x = -0.22;
+  head.add(hCap);
+
+  if (hairStyle === 0 || hairStyle === 1) {
+    const hTop = new THREE.Mesh(G.hairTop, matHair);
+    hTop.scale.set(0.92, 0.56, 0.96);
+    hTop.position.set(hairStyle === 1 ? 0.018 : 0, 0.095, -0.012);
+    head.add(hTop);
+  } else if (hairStyle === 2) {
+    for (const s of [-1, 1]) {
+      const hs = new THREE.Mesh(G.hairSide, matHair);
+      hs.position.set(s * 0.102, -0.045, 0.015);
+      head.add(hs);
+    }
+    const hBack = new THREE.Mesh(G.hairLong, matHair);
+    hBack.scale.set(0.98, 0.68, 0.96);
+    hBack.position.set(0, -0.085, 0.025);
+    head.add(hBack);
+  } else if (hairStyle === 3) {
+    const hLong = new THREE.Mesh(G.hairLong, matHair);
+    hLong.position.set(0, -0.145, 0.035);
+    head.add(hLong);
+    for (const s of [-1, 1]) {
+      const hs = new THREE.Mesh(G.hairSide, matHair);
+      hs.scale.set(0.95, 1.45, 0.85);
+      hs.position.set(s * 0.104, -0.08, 0.01);
+      head.add(hs);
+    }
+  } else if (hairStyle === 4) {
+    const bun = new THREE.Mesh(G.hairBun, matHair);
+    bun.position.set(0, 0.075, 0.125);
+    head.add(bun);
+  } else {
+    const capCol = ((h >> 14) & 1) ? "#23262e" : "#5a332b";
+    const matCap = _humanMat(capCol, 0.85, 0.02);
+    const dome = new THREE.Mesh(G.capDome, matCap);
+    dome.scale.set(0.98, 1.04, 1.04);
+    dome.position.set(0, 0.03, 0.005);
+    head.add(dome);
+    if ((h >> 14) & 1) {
+      const brim = new THREE.Mesh(G.capBrim, matCap);
+      brim.position.set(0, 0.038, -0.135);
+      brim.rotation.x = 0.12;
+      head.add(brim);
+    }
+  }
+
+  if (hasGlass) {
+    const matGlass = _humanMat("#2b2e38", 0.25, 0.72);
+    for (const s of [-1, 1]) {
+      const rim = new THREE.Mesh(G.glassRim, matGlass);
+      rim.position.set(s * 0.040, 0.018, -0.118);
+      head.add(rim);
+    }
+    const brg = new THREE.Mesh(G.glassBrg, matGlass);
+    brg.position.set(0, 0.020, -0.118);
+    head.add(brg);
+  }
+
+  // ── 관절 팔 (어깨 → 상완 → 팔꿈치 → 하완 → 손) ──
+  const arms = [];
+  const shX = 0.215 * shoulderW;
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Group();
+    sh.position.set(s * shX, 0.41, 0);
+    const shCap = new THREE.Mesh(G.shoulder, matTop);
+    sh.add(shCap);
+    const ua = new THREE.Mesh(G.upperArm, matTop);
+    ua.position.y = -0.14;
+    sh.add(ua);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.28;
+    const elCap = new THREE.Mesh(G.elbow, matTop);
+    elbow.add(elCap);
+    const fa = new THREE.Mesh(G.foreArm, matTop);
+    fa.position.y = -0.125;
+    elbow.add(fa);
+    const hand = new THREE.Mesh(G.hand, matSkin);
+    hand.position.y = -0.265;
+    hand.scale.set(0.88, 1.05, 0.75);
+    elbow.add(hand);
+
+    sh.add(elbow);
+    upperBody.add(sh);
+    arms.push({ shoulder: sh, elbow, hand });
+  }
+
+  // ── 관절 다리 (고관절 → 허벅지 → 무릎 → 종아리 → 신발) ──
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(s * 0.095, 0.80, 0.01);
+    const thigh = new THREE.Mesh(G.thigh, matPants);
+    thigh.position.y = -0.19;
+    hip.add(thigh);
+
+    const shin = new THREE.Group();
+    shin.position.y = -0.38;
+    const knee = new THREE.Mesh(G.knee, matPants);
+    shin.add(knee);
+    const calf = new THREE.Mesh(G.shin, matPants);
+    calf.position.y = -0.185;
+    shin.add(calf);
+    const shoe = new THREE.Mesh(G.shoe, matShoe);
+    shoe.position.set(0, -0.385, -0.048);
+    shin.add(shoe);
+
+    hip.add(shin);
+    body.add(hip);
+    legs.push({ thigh: hip, shin });
+  }
+
+  // ── 극장 소품 (무릎 위 팝콘 통 또는 오른손 음료 컵) ──
+  let propType = "none";
+  if (propKind === 1) {
+    propType = "popcorn";
+    const tub = new THREE.Mesh(G.popTub, _humanMat("#c73832", 0.72, 0.02));
+    tub.position.set(0.02, 0.06, -0.25);
+    const top = new THREE.Mesh(G.popTop, _humanMat("#f2df9b", 0.90, 0.0));
+    top.position.set(0, 0.095, 0);
+    top.scale.set(1.02, 0.65, 1.02);
+    tub.add(top);
+    upperBody.add(tub);
+  } else if (propKind === 2) {
+    propType = "drink";
+    const cup = new THREE.Mesh(G.cupBody, _humanMat("#24527a", 0.45, 0.05));
+    cup.position.set(0, -0.24, -0.04);
+    cup.rotation.x = Math.PI * 0.45;
+    const straw = new THREE.Mesh(G.cupStraw, _humanMat("#e8e8e8", 0.35, 0.0));
+    straw.position.set(0, 0.09, 0);
+    cup.add(straw);
+    arms[1].elbow.add(cup);
+  }
+
+  return { body, upperBody, head, arms, legs, propType, heightSc };
+}
+
 class Avatar {
   constructor(theater, info) {
     this.th = theater;
@@ -1833,54 +2165,16 @@ class Avatar {
     this.name = info.name || "";
     const h = hash(info.uid);
     const shirt = AVATAR_COLORS[(info.color ?? h) % AVATAR_COLORS.length];
-    const skin = SKINS[h % SKINS.length], hair = HAIRS[(h >> 3) % HAIRS.length];
 
     this.root = new THREE.Group();
-    this.body = new THREE.Group();
+    const rig = buildRealisticHuman(h, { shirtHex: shirt, allowProps: false });
+    this.body = rig.body;
+    this.upperBody = rig.upperBody;
+    this.head = rig.head;
+    this.arms = rig.arms;
+    this.legs = rig.legs;
     this.root.add(this.body);
 
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 10), lambert(shirt));
-    torso.position.y = 1.18;
-    this.body.add(torso);
-
-    this.head = new THREE.Group();
-    this.head.position.y = 1.62;
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), lambert(skin));
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), lambert(hair));
-    cap.rotation.x = -0.25; cap.position.set(0, 0.015, 0.012);
-    this.head.add(skull, cap);
-    this.body.add(this.head);
-
-    const eyeM = lambert("#161616");
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), eyeM);
-      eye.position.set(s * 0.055, 0.02, -0.145);
-      this.head.add(eye);
-    }
-
-    const pants = lambert("#222530");
-    this.legs = [];
-    for (const s of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(s * 0.1, 0.82, 0);
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.28, 4, 8), pants);
-      thigh.position.y = -0.2;
-      const shin = new THREE.Group(); shin.position.y = -0.4;
-      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.28, 4, 8), pants);
-      calf.position.y = -0.2;
-      shin.add(calf); hip.add(thigh, shin);
-      this.body.add(hip);
-      this.legs.push({ thigh: hip, shin });
-    }
-    this.arms = [];
-    for (const s of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(s * 0.27, 1.38, 0);
-      const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.36, 4, 8), lambert(shirt));
-      a.position.y = -0.22;
-      sh.add(a); this.body.add(sh);
-      this.arms.push(sh);
-    }
-
-    // 말하기 표시 링 (카페 라운지 보이스 대화 시 초록 링 발광)
     const ringGeo = new THREE.RingGeometry(0.32, 0.42, 24);
     ringGeo.rotateX(-Math.PI / 2);
     this.speakRing = new THREE.Mesh(
@@ -1905,6 +2199,7 @@ class Avatar {
     this.moving = false;
     this.movingUntil = 0;
     this.phase = Math.random() * 6;
+    this.breathPhase = Math.random() * 6.28;
     this.sitBlend = 0;
     this.jy = 0;
     this.vy = 0;
@@ -1984,13 +2279,13 @@ class Avatar {
       const baseYaw = s.yaw || 0;
       this.body.rotation.y = lerpAngle(this.body.rotation.y, baseYaw, k);
       const relYaw = ((this.target.ry - baseYaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-      this.head.rotation.y = lerpAngle(this.head.rotation.y, clamp(relYaw, -1.2, 1.2), k);
+      this.head.rotation.y = lerpAngle(this.head.rotation.y, clamp(relYaw, -1.1, 1.1), k);
     } else {
       this.yaw = lerpAngle(this.yaw, this.target.ry, k);
       this.body.rotation.y = this.yaw;
       this.head.rotation.y = lerpAngle(this.head.rotation.y, 0, k);
     }
-    this.head.rotation.x += (clamp(this.target.hp, -0.9, 0.9) - this.head.rotation.x) * k;
+    this.head.rotation.x += (clamp(this.target.hp, -0.75, 0.75) - this.head.rotation.x) * k;
     this.apply(dt, walking);
 
     if (this.speaking) {
@@ -2022,16 +2317,30 @@ class Avatar {
 
   _apply(dt, walking = false) {
     const sb = this.sitBlend;
-    this.root.position.set(this.pos.x, this.pos.y + this.jy - 0.38 * sb, this.pos.z);
+    this.root.position.set(this.pos.x, this.pos.y + this.jy - 0.36 * sb, this.pos.z);
     this.phase += dt * 9 * (walking ? 1 : 0);
-    const sw = walking && sb < 0.5 ? Math.sin(this.phase) * 0.7 : 0;
-    this.legs[0].thigh.rotation.x = sw * (1 - sb) + (Math.PI / 2) * sb;
-    this.legs[1].thigh.rotation.x = -sw * (1 - sb) + (Math.PI / 2) * sb;
-    this.legs[0].shin.rotation.x = -(Math.PI / 2) * sb + (sw > 0 ? 0 : Math.abs(sw) * 0.5) * (1 - sb);
-    this.legs[1].shin.rotation.x = -(Math.PI / 2) * sb + (-sw > 0 ? 0 : Math.abs(sw) * 0.5) * (1 - sb);
-    this.arms[0].rotation.x = -sw * 0.6 * (1 - sb) - 0.3 * sb;
-    this.arms[1].rotation.x = sw * 0.6 * (1 - sb) - 0.3 * sb;
-    this.body.position.y = walking && sb < 0.5 ? Math.abs(Math.sin(this.phase)) * 0.03 : 0;
+    this.breathPhase += dt * 1.9;
+    const br = Math.sin(this.breathPhase);
+    const sw = walking && sb < 0.5 ? Math.sin(this.phase) * 0.65 : 0;
+
+    // 다리: 착석 시 자연스러운 90도 굽힘, 보행 시 자연스러운 무릎 스윙
+    this.legs[0].thigh.rotation.x = sw * (1 - sb) + (Math.PI * 0.48) * sb;
+    this.legs[1].thigh.rotation.x = -sw * (1 - sb) + (Math.PI * 0.48) * sb;
+    this.legs[0].shin.rotation.x = -(Math.PI * 0.48) * sb + (sw > 0 ? 0 : Math.abs(sw) * 0.55) * (1 - sb);
+    this.legs[1].shin.rotation.x = -(Math.PI * 0.48) * sb + (-sw > 0 ? 0 : Math.abs(sw) * 0.55) * (1 - sb);
+
+    // 관절 팔: 착석 시 팔걸이/무릎 위 편안한 각도 + 호흡 미세 움직임
+    this.arms[0].shoulder.rotation.x = -sw * 0.55 * (1 - sb) + (0.28 + br * 0.015) * sb;
+    this.arms[1].shoulder.rotation.x =  sw * 0.55 * (1 - sb) + (0.28 - br * 0.015) * sb;
+    this.arms[0].shoulder.rotation.z =  0.08 * (1 - sb) + 0.14 * sb;
+    this.arms[1].shoulder.rotation.z = -0.08 * (1 - sb) - 0.14 * sb;
+    this.arms[0].elbow.rotation.x = (0.18 + Math.max(0, sw) * 0.35) * (1 - sb) + 1.05 * sb;
+    this.arms[1].elbow.rotation.x = (0.18 + Math.max(0, -sw) * 0.35) * (1 - sb) + 1.05 * sb;
+
+    // 상체 호흡 및 보행 바운스
+    this.upperBody.position.y = 0.90 + br * 0.008;
+    this.upperBody.rotation.x = -0.07 * sb + br * 0.012;
+    this.body.position.y = walking && sb < 0.5 ? Math.abs(Math.sin(this.phase)) * 0.028 : 0;
   }
 
   dispose() {
@@ -14430,6 +14739,7 @@ export class Theater {
     this.avatars.forEach((a) => {
       if (a.seat >= 0 && a.seat < THEATER_SEAT_COUNT) a.sit(a.seat, false);
     });
+    if (this._crowdPct > 0) this._syncCrowdSeats();
 
     this._applyScreenLayout();
     this._fitVideoState = "";
@@ -15254,6 +15564,259 @@ export class Theater {
     this.w = w; this.h = h;
   }
 
+
+  /* ── 살아 움직이는 AI 인간 관객 채우기 (0% ~ 100%, 10% 단위 · v351) ── */
+  _getValidTheaterSeatIds() {
+    const out = [];
+    for (let i = 0; i < THEATER_SEAT_COUNT; i++) {
+      const s = SEATS[i];
+      if (!s || s.hidden) continue;
+      out.push(i);
+    }
+    return out;
+  }
+
+  _orderedCrowdSeatPool() {
+    const valid = this._getValidTheaterSeatIds();
+    // 실제 관객처럼 중앙·중단 열 선호 가중치 + 결정적 셔플로 10%->100% 확장 시 기존 관객이 튀지 않고 자연스럽게 추가됨!
+    const scored = valid.map((sid) => {
+      const s = SEATS[sid];
+      const h = ((sid * 2654435761) >>> 0) % 1000 / 1000;
+      const distMid = Math.abs(s.x || 0) * 0.022 + Math.abs((s.row || 6) - 6.5) * 0.045;
+      return { sid, key: distMid + h * 0.95 };
+    });
+    scored.sort((a, b) => a.key - b.key);
+    return scored.map((x) => x.sid);
+  }
+
+  setCrowdDensity(pct) {
+    const clean = Math.max(0, Math.min(100, Math.round((Number(pct) || 0) / 10) * 10));
+    this._crowdPct = clean;
+    this._syncCrowdSeats();
+    return this.getCrowdStatus();
+  }
+
+  getCrowdStatus() {
+    const total = this._getValidTheaterSeatIds().length;
+    const active = this._crowdList ? this._crowdList.filter((m) => m.root.visible).length : 0;
+    return { pct: this._crowdPct || 0, active, total };
+  }
+
+  _syncCrowdSeats() {
+    const pct = this._crowdPct || 0;
+    if (!this._crowdGroup) {
+      if (pct <= 0) return;
+      this._crowdGroup = new THREE.Group();
+      this._crowdGroup.name = "aiCrowdGroup";
+      this.scene.add(this._crowdGroup);
+      this._crowdMap = new Map();  // seatId -> member
+      this._crowdList = [];
+      this._crowdTickIdx = 0;
+    }
+
+    if (pct <= 0) {
+      this._crowdGroup.visible = false;
+      return;
+    }
+    this._crowdGroup.visible = true;
+
+    const ordered = this._orderedCrowdSeatPool();
+    const total = ordered.length;
+    const targetCount = pct >= 100 ? total : Math.round(total * (pct / 100));
+
+    // 실제 유저가 앉았거나 내가 앉은 좌석은 AI 관객이 자동으로 비움!
+    const taken = new Set();
+    if (this.mySeat >= 0) taken.add(this.mySeat);
+    if (this.occupied) {
+      for (const sid of this.occupied.keys()) taken.add(sid);
+    }
+
+    const wantSeats = new Set();
+    for (let i = 0; i < ordered.length && wantSeats.size < targetCount; i++) {
+      const sid = ordered[i];
+      if (!taken.has(sid)) wantSeats.add(sid);
+    }
+
+    // 기존 관객 숨김 처리 (wantSeats에 없거나 실제 유저가 착석한 경우)
+    for (const [sid, m] of this._crowdMap.entries()) {
+      m.root.visible = wantSeats.has(sid);
+    }
+
+    const scr = this.screen || { x: 0, y: 10.8, z: -24.2 };
+    for (const sid of wantSeats) {
+      const s = SEATS[sid];
+      if (!s) continue;
+      let m = this._crowdMap.get(sid);
+      if (!m) {
+        const seed = ((sid + 17) * 73856093) ^ 0x5bd1e995;
+        const rig = buildRealisticHuman(seed, { allowProps: true });
+        const root = new THREE.Group();
+        root.add(rig.body);
+
+        // 착석 기본 포즈 설정
+        rig.legs[0].thigh.rotation.x = Math.PI * 0.48;
+        rig.legs[1].thigh.rotation.x = Math.PI * 0.48;
+        rig.legs[0].shin.rotation.x = -Math.PI * 0.48;
+        rig.legs[1].shin.rotation.x = -Math.PI * 0.48;
+        // 다리 미세 개성(다리 벌림/엇갈림)
+        const legSpread = (((seed >> 5) % 5) - 2) * 0.04;
+        rig.legs[0].thigh.rotation.y = 0.05 + legSpread * 0.5;
+        rig.legs[1].thigh.rotation.y = -0.05 - legSpread * 0.5;
+
+        rig.arms[0].shoulder.rotation.set(0.28, 0, 0.14);
+        rig.arms[1].shoulder.rotation.set(0.28, 0, -0.14);
+        rig.arms[0].elbow.rotation.set(1.06, 0, -0.10);
+        rig.arms[1].elbow.rotation.set(1.06, 0, 0.10);
+        if (rig.propType === "popcorn") {
+          rig.arms[0].elbow.rotation.set(1.22, 0.24, -0.25);
+          rig.arms[1].elbow.rotation.set(1.22, -0.24, 0.25);
+        } else if (rig.propType === "drink") {
+          rig.arms[1].elbow.rotation.set(1.18, -0.15, 0.12);
+        }
+
+        this._crowdGroup.add(root);
+        m = {
+          sid,
+          root,
+          body: rig.body,
+          upperBody: rig.upperBody,
+          head: rig.head,
+          arms: rig.arms,
+          propType: rig.propType,
+          phase: ((seed & 255) / 255) * Math.PI * 2,
+          breathSpd: 1.45 + (((seed >> 8) & 15) / 15) * 0.75,
+          gazeTimer: 1.5 + (((seed >> 12) & 31) / 31) * 6.5,
+          gazeYawT: 0,
+          gazePitchT: 0,
+          gazeYaw: 0,
+          gazePitch: 0,
+          actTimer: 2.0 + (((seed >> 17) & 31) / 31) * 8.0,
+          actKind: 0,   // 0=idle, 1=popcorn bite, 2=drink sip, 3=nod, 4=lean-in/shift
+          actProg: 0,
+          basePitch: 0.08,
+          accumDt: 0,
+        };
+        this._crowdMap.set(sid, m);
+        this._crowdList.push(m);
+      }
+
+      // 좌석 위치·경사·스크린 바라보는 고개 각도 동기화
+      m.root.position.set(s.x, s.y - 0.36, s.z + 0.04);
+      m.body.rotation.y = s.yaw || 0;
+      const dy = (scr.y - (s.y + 1.25));
+      const dz = Math.max(4.0, Math.hypot(scr.x - s.x, scr.z - s.z));
+      m.basePitch = clamp(Math.atan2(dy, dz) * 0.65, -0.15, 0.32);
+      m.root.visible = true;
+    }
+  }
+
+  _tickCrowd(dt) {
+    if (!this._crowdGroup || !this._crowdGroup.visible || !this._crowdList || !this._crowdList.length) return;
+    const list = this._crowdList;
+    const len = list.length;
+    const cx = this.cam ? this.cam.x : 0;
+    const cz = this.cam ? this.cam.z : 20;
+    this._crowdTickIdx = ((this._crowdTickIdx || 0) + 1) % 3;
+    const slice = this._crowdTickIdx;
+
+    for (let i = 0; i < len; i++) {
+      const m = list[i];
+      if (!m.root.visible) continue;
+      // 거리 기반 LOD 스로틀: 15m 이내 가까운 관객은 매 프레임 60fps, 뒷열 먼 관객은 3프레임 교대 갱신으로 288명 만석도 부드럽게!
+      const dSq = (m.root.position.x - cx) * (m.root.position.x - cx) + (m.root.position.z - cz) * (m.root.position.z - cz);
+      if (dSq > 225 && (i % 3) !== slice) {
+        m.accumDt += dt;
+        continue;
+      }
+      const stepDt = Math.min(0.12, dt + m.accumDt);
+      m.accumDt = 0;
+
+      // 1) 유기적 호흡 (가슴·어깨 미세 상하)
+      m.phase += stepDt * m.breathSpd;
+      const br = Math.sin(m.phase);
+      m.upperBody.position.y = 0.90 + br * 0.0085;
+
+      // 2) 시선 전환 / 고개 끄덕임 / 옆자리 힐끗 보기
+      m.gazeTimer -= stepDt;
+      if (m.gazeTimer <= 0) {
+        m.gazeTimer = 2.4 + Math.random() * 5.2;
+        const r = Math.random();
+        if (r < 0.58) {
+          // 스크린 집중 (미세 좌우 스캔)
+          m.gazeYawT = (Math.random() - 0.5) * 0.18;
+          m.gazePitchT = (Math.random() - 0.5) * 0.08;
+        } else if (r < 0.84) {
+          // 옆 사람이나 다른 쪽 화면 살짝 보기
+          m.gazeYawT = (Math.random() < 0.5 ? -1 : 1) * (0.26 + Math.random() * 0.28);
+          m.gazePitchT = -0.04 + Math.random() * 0.08;
+        } else {
+          // 살짝 기대거나 고개 갸웃
+          m.gazeYawT = (Math.random() - 0.5) * 0.14;
+          m.gazePitchT = 0.10 + Math.random() * 0.08;
+        }
+      }
+      const kg = 1 - Math.exp(-3.6 * stepDt);
+      m.gazeYaw += (m.gazeYawT - m.gazeYaw) * kg;
+      m.gazePitch += (m.gazePitchT - m.gazePitch) * kg;
+
+      // 3) 개별 액션 (팝콘 먹기 · 음료 마시기 · 끄덕임 · 자세 고쳐 앉기)
+      let nodAdd = 0, leanAdd = 0, rArmLift = 0, rElbowBend = 0, lArmShift = 0;
+      if (m.actKind === 0) {
+        m.actTimer -= stepDt;
+        if (m.actTimer <= 0) {
+          m.actProg = 0;
+          const r = Math.random();
+          if (m.propType === "popcorn" && r < 0.55) m.actKind = 1;
+          else if (m.propType === "drink" && r < 0.50) m.actKind = 2;
+          else if (r < 0.72) m.actKind = 3;
+          else m.actKind = 4;
+        }
+      } else {
+        m.actProg += stepDt;
+        if (m.actKind === 1) {
+          // 팝콘 먹기 (2.2초: 무릎에서 입으로 올렸다가 내리기)
+          const u = m.actProg / 2.2;
+          const bell = u < 1 ? Math.sin(u * Math.PI) : 0;
+          rArmLift = bell * 0.52;
+          rElbowBend = bell * 0.78;
+          nodAdd = -bell * 0.10;
+          if (u >= 1) { m.actKind = 0; m.actTimer = 4.5 + Math.random() * 7.5; }
+        } else if (m.actKind === 2) {
+          // 음료 한 모금 (2.5초)
+          const u = m.actProg / 2.5;
+          const bell = u < 1 ? Math.sin(u * Math.PI) : 0;
+          rArmLift = bell * 0.45;
+          rElbowBend = bell * 0.65;
+          nodAdd = bell * 0.09;
+          if (u >= 1) { m.actKind = 0; m.actTimer = 5.5 + Math.random() * 8.5; }
+        } else if (m.actKind === 3) {
+          // 영화에 몰입해 자연스럽게 고개 끄덕임 (1.5초)
+          const u = m.actProg / 1.5;
+          nodAdd = u < 1 ? Math.sin(u * Math.PI * 2) * 0.10 : 0;
+          if (u >= 1) { m.actKind = 0; m.actTimer = 3.5 + Math.random() * 6.5; }
+        } else {
+          // 상체 살짝 앞으로 기대며 자세 고쳐 앉기 (3.2초)
+          const u = m.actProg / 3.2;
+          const bell = u < 1 ? Math.sin(u * Math.PI) : 0;
+          leanAdd = bell * 0.11;
+          lArmShift = bell * 0.16;
+          if (u >= 1) { m.actKind = 0; m.actTimer = 4.5 + Math.random() * 7.5; }
+        }
+      }
+
+      m.head.rotation.y = m.gazeYaw;
+      m.head.rotation.x = m.basePitch + m.gazePitch + nodAdd;
+      m.head.rotation.z = Math.sin(m.phase * 0.45) * 0.035;
+      m.upperBody.rotation.x = -0.06 + br * 0.014 + leanAdd;
+      m.upperBody.rotation.y = m.gazeYaw * 0.18;
+
+      const baseElbR = m.propType === "popcorn" ? 1.22 : (m.propType === "drink" ? 1.18 : 1.06);
+      m.arms[1].shoulder.rotation.x = 0.28 + rArmLift + br * 0.014;
+      m.arms[1].elbow.rotation.x = baseElbR + rElbowBend;
+      m.arms[0].shoulder.rotation.x = 0.28 + lArmShift - br * 0.012;
+    }
+  }
+
   /* ── 사람들 ── */
   addAvatar(info) {
     if (this.avatars.has(info.uid)) this.removeAvatar(info.uid);
@@ -15262,6 +15825,7 @@ export class Theater {
     this.scene.add(a.root);
     if (info.seat >= 0 && info.seat < SEAT_COUNT) this.occupied.set(info.seat, info.uid);
     this._paintSeats();
+    if (this._crowdPct > 0) this._syncCrowdSeats();
     return a;
   }
 
@@ -15272,11 +15836,13 @@ export class Theater {
     this.avatars.delete(uid);
     for (const [s, u] of this.occupied) if (u === uid) this.occupied.delete(s);
     this._paintSeats();
+    if (this._crowdPct > 0) this._syncCrowdSeats();
   }
 
   setOccupancy(map) {
     this.occupied = new Map(Object.entries(map).map(([s, u]) => [+s, u]));
     this._paintSeats();
+    if (this._crowdPct > 0) this._syncCrowdSeats();
   }
 
   seatChanged(uid, seat, extra = {}) {
@@ -15287,6 +15853,7 @@ export class Theater {
       if (seat >= 0 && seat < SEAT_COUNT) a.sit(seat); else a.stand(extra.x, extra.z);
     }
     this._paintSeats();
+    if (this._crowdPct > 0) this._syncCrowdSeats();
   }
 
   setAvatarSpeaking(uid, on) {
@@ -15778,6 +16345,7 @@ export class Theater {
       this.focusScreen(true);
     }
     this._paintSeats();
+    if (this._crowdPct > 0) this._syncCrowdSeats();
     this._syncZone();
     document.body.classList.add("is-seated");
     if (this.o.joystick) this.o.joystick.classList.add("hide");
@@ -15798,6 +16366,7 @@ export class Theater {
     this.me.seat = -1; this.mySeat = -1;
     this.me.x = nx; this.me.z = nz;
     this._paintSeats();
+    if (this._crowdPct > 0) this._syncCrowdSeats();
     this._syncZone();
     document.body.classList.remove("is-seated");
     if (this.o.joystick) this.o.joystick.classList.remove("hide");
@@ -16894,6 +17463,7 @@ export class Theater {
     this.camera.rotation.set(me.pitch, me.yaw, 0, "YXZ");
 
     for (const a of this.avatars.values()) a.update(dt, this.cam);
+    this._tickCrowd(dt);
 
     // 카페 출입문 자동 여닫이 (가까이 가면 양개 문이 부드럽게 열림)
     if (this.cafeDoors && this.cafeDoors.length) {
