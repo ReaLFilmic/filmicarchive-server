@@ -2428,15 +2428,3 @@ body.is-touch .arch-mob-pad{display:flex}
   #btnArchFps{display:none}
 }
 
-
-/* ══ PC 전용 실시간 2.5D 영상 디오라마 컨트롤 (모바일 자동 숨김 · v342) ══ */
-.proj-d25-box{
-  margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.10);
-}
-.proj-d25-stat{
-  margin:4px 0 0;font-size:11px;color:rgba(244,244,247,.62);line-height:1.45;
-}
-body.is-touch .pc-only-d25{display:none !important}
-@media (pointer:coarse),(max-width:760px){
-  .pc-only-d25{display:none !important}
-}
