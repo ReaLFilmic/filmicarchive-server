@@ -357,23 +357,38 @@
     item.stills.forEach(function (u) {
       if (!u) return;
       var im = new Image();
+      im.referrerPolicy = "no-referrer";
       im.decoding = "async";
       im.src = u;
     });
+  }
+
+  function getApiOrigin() {
+    try {
+      if (window.parent && window.parent.location && window.parent.location.origin && window.parent.location.origin !== "null") {
+        return window.parent.location.origin;
+      }
+    } catch (e) {}
+    return (location.origin && location.origin !== "null") ? location.origin : "";
   }
 
   function fetchMoreBatch(wantCount) {
     if (fetchingBatch) return Promise.resolve([]);
     fetchingBatch = true;
     var ex = buildExcludeList();
-    return fetch("/api/watch/tasting-batch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ count: wantCount || 6, exclude: ex })
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    var reqProm = (APP && typeof APP.fetchTastingBatch === "function")
+      ? APP.fetchTastingBatch(wantCount || 8, ex)
+      : fetch(getApiOrigin() + "/api/watch/tasting-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ count: wantCount || 8, exclude: ex })
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+        });
+    return reqProm.then(function (items) {
       fetchingBatch = false;
-      var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+      items = Array.isArray(items) ? items : [];
       var ratedNow = getRatedTmdbIds();
       items.forEach(function (it) {
         if (!it || !it.tmdb_id || !Array.isArray(it.stills) || !it.stills.length) return;
@@ -707,7 +722,7 @@
     $("stage").innerHTML =
       '<div class="stage-card">' +
         '<div class="frame" id="stillFrame" title="클릭 또는 좌우 스와이프로 다른 스틸컷 보기">' +
-          '<img id="stillImg" src="' + esc(imgUrl) + '" alt="블라인드 스틸컷 ' + (stillIdx + 1) + '">' +
+          '<img id="stillImg" src="' + esc(imgUrl) + '" alt="블라인드 스틸컷 ' + (stillIdx + 1) + '" referrerpolicy="no-referrer" decoding="async">' +
           '<div class="frame-shade"></div>' +
           '<span class="frame-top-badge" id="frameBadge">' + (revealed ? "STILL " : "BLIND FRAME ") + (stillIdx + 1) + " / " + list.length + '</span>' +
           (list.length > 1

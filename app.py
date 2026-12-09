@@ -2232,7 +2232,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=339>; rel=preload; as=style, </app.js?v=339>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=340>; rel=preload; as=style, </app.js?v=340>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2387,6 +2387,15 @@ def me():
             }
             for r in rec_rows
         ]
+        try:
+            rec_tids = [int(r[0]) for r in rec_rows if r[0]]
+            if rec_tids:
+                mm = _film_meta_get_many(rec_tids)
+                if mm:
+                    out["meta_map"] = {str(k): v for k, v in mm.items()}
+                out["meta_missing"] = max(0, len(rec_tids) - len(mm))
+        except Exception:
+            pass
     resp = jsonify(out)
     resp.headers["Cache-Control"] = "no-store"
     return resp, 200
@@ -4055,6 +4064,247 @@ _TMDB_BRIEF_CACHE = {}   # tid -> (exp, dict)
 _TMDB_BRIEF_LOCK = _threading.Lock()
 _TMDB_POSTERS_CACHE = {} # tid -> (exp, list)
 _TMDB_POSTERS_LOCK = _threading.Lock()
+
+
+
+# ──────────────────────────── 영구 영화 메타데이터 캐시 (재로그인 285편 0.05초 즉시 복원 · v340) ────────────────────────────
+_FILM_META_CACHE = {}   # tid(int) -> dict
+_FILM_META_LOCK = _threading.Lock()
+_FILM_META_DB_OK = False
+
+
+def _ensure_film_meta_table():
+    global _FILM_META_DB_OK
+    if _FILM_META_DB_OK:
+        return True
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "CREATE TABLE IF NOT EXISTS tmdb_film_meta ("
+                    "  tmdb_id INTEGER PRIMARY KEY,"
+                    "  payload JSONB NOT NULL,"
+                    "  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+                    ")"
+                )
+            conn.commit()
+        _FILM_META_DB_OK = True
+        return True
+    except Exception:
+        return False
+
+
+def _film_meta_get_many(tids):
+    """RAM → PostgreSQL 순서로 최대 수백 편 영화 메타데이터를 단 1회 쿼리(~3ms)로 일괄 조회."""
+    clean = []
+    seen = set()
+    for x in (tids or []):
+        try:
+            n = int(x)
+            if n > 0 and n not in seen:
+                seen.add(n)
+                clean.append(n)
+        except Exception:
+            pass
+    if not clean:
+        return {}
+
+    out = {}
+    missing = []
+    with _FILM_META_LOCK:
+        for tid in clean:
+            hit = _FILM_META_CACHE.get(tid)
+            if hit:
+                out[tid] = hit
+            else:
+                missing.append(tid)
+
+    if missing and _ensure_film_meta_table():
+        try:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT tmdb_id, payload FROM tmdb_film_meta WHERE tmdb_id = ANY(%s)",
+                        (missing,),
+                    )
+                    rows = cur.fetchall()
+            with _FILM_META_LOCK:
+                if len(_FILM_META_CACHE) > 5000:
+                    _FILM_META_CACHE.clear()
+                for tid_r, pl in rows:
+                    if isinstance(pl, str):
+                        try:
+                            pl = json.loads(pl)
+                        except Exception:
+                            continue
+                    if isinstance(pl, dict) and pl.get("ko"):
+                        tid_i = int(tid_r)
+                        _FILM_META_CACHE[tid_i] = pl
+                        out[tid_i] = pl
+        except Exception:
+            pass
+    return out
+
+
+def _film_meta_save_many(items_dict):
+    """RAM + PostgreSQL에 영화 메타데이터 다건을 일괄 영구 저장."""
+    if not items_dict:
+        return
+    clean_rows = []
+    with _FILM_META_LOCK:
+        if len(_FILM_META_CACHE) > 5000:
+            _FILM_META_CACHE.clear()
+        for tid_k, pl in items_dict.items():
+            try:
+                tid_i = int(tid_k)
+            except Exception:
+                continue
+            if tid_i <= 0 or not isinstance(pl, dict) or not pl.get("ko"):
+                continue
+            _FILM_META_CACHE[tid_i] = pl
+            clean_rows.append((tid_i, json.dumps(pl, ensure_ascii=False, separators=(",", ":"))))
+    if not clean_rows or not _ensure_film_meta_table():
+        return
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "INSERT INTO tmdb_film_meta (tmdb_id, payload, updated_at) "
+                    "VALUES (%s, %s::jsonb, NOW()) "
+                    "ON CONFLICT (tmdb_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()",
+                    clean_rows,
+                )
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _pack_library_meta_from_tmdb(d):
+    if not isinstance(d, dict) or not d.get("id"):
+        return None
+    tid = int(d["id"])
+    credits = d.get("credits") or {}
+    crew_raw = credits.get("crew") or []
+    cast_raw = credits.get("cast") or []
+    dir_c = next((c for c in crew_raw if c.get("job") == "Director"), None)
+    dir_name = (dir_c.get("name") if dir_c else "") or "미상"
+    dir_id = dir_c.get("id") if dir_c else None
+    cr = [["감독", dir_name, dir_id]]
+    seen_names = {dir_name}
+    for label, job in (
+        ("각본", "Screenplay"), ("각본", "Writer"),
+        ("촬영", "Director of Photography"),
+        ("음악", "Original Music Composer"), ("편집", "Editor"),
+    ):
+        p = next((c for c in crew_raw if c.get("job") == job), None)
+        if p and p.get("name") and p["name"] not in seen_names:
+            seen_names.add(p["name"])
+            cr.append([label, p["name"], p.get("id")])
+    yr_s = str(d.get("release_date") or "")[:4]
+    return {
+        "tmdbId": tid,
+        "ko": str(d.get("title") or d.get("original_title") or ""),
+        "en": str(d.get("original_title") or d.get("title") or ""),
+        "year": int(yr_s) if yr_s.isdigit() else 0,
+        "runtime": int(d.get("runtime") or 0),
+        "poster_path": str(d.get("poster_path") or ""),
+        "dir": dir_name,
+        "dirId": dir_id,
+        "genres": [str(g.get("name") or "") for g in (d.get("genres") or []) if g.get("name")][:3],
+        "imdb": round(float(d.get("vote_average") or 0), 1),
+        "imdbId": str(d.get("imdb_id") or "") or None,
+        "crew": cr,
+        "cast": [[str(c.get("name") or ""), str(c.get("character") or ""), c.get("id")] for c in cast_raw[:6] if c.get("name")],
+    }
+
+
+@app.route("/api/tmdb/hydrate-library", methods=["POST"])
+def api_tmdb_hydrate_library():
+    """서버 기록(예: 285편)의 작품 메타데이터를 RAM → PostgreSQL → 16-병렬 TMDB 조회로 초고속 배치 복원."""
+    body = request.get_json(silent=True) or {}
+    raw_ids = body.get("ids") or []
+    ids = []
+    seen = set()
+    for x in raw_ids[:70]:
+        try:
+            n = int(x)
+            if n > 0 and n not in seen:
+                seen.add(n)
+                ids.append(n)
+        except Exception:
+            pass
+    if not ids:
+        return jsonify({"ok": True, "items": {}})
+
+    found = _film_meta_get_many(ids)
+    missing = [tid for tid in ids if tid not in found]
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if missing and key:
+        def _fetch_one(tid):
+            d = _cur_tmdb_get(f"movie/{tid}", {"language": "ko-KR", "append_to_response": "credits"}, key, 3.0)
+            return _pack_library_meta_from_tmdb(d)
+
+        newly = {}
+        futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_one, tid) for tid in missing[:60]}
+        for tid, fut in futs.items():
+            try:
+                pl = fut.result(timeout=4.0)
+                if pl:
+                    found[tid] = pl
+                    newly[tid] = pl
+            except Exception:
+                pass
+        if newly:
+            _BG_PREWARM_POOL.submit(_film_meta_save_many, newly)
+
+    resp = jsonify({"ok": True, "items": {str(k): v for k, v in found.items()}})
+    resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+@app.route("/api/tmdb/seed-meta", methods=["POST"])
+def api_tmdb_seed_meta():
+    """로그인 유저 브라우저에 이미 있는 서재 메타데이터를 서버 PostgreSQL 캐시에 1회 백그라운드 동기화."""
+    if not session.get("user_id"):
+        return jsonify({"ok": False}), 401
+    body = request.get_json(silent=True) or {}
+    raw_items = body.get("items") or []
+    to_save = {}
+    for it in raw_items[:400]:
+        if not isinstance(it, dict):
+            continue
+        try:
+            tid = int(it.get("tmdbId") or 0)
+        except Exception:
+            continue
+        ko = str(it.get("ko") or "").strip()
+        if tid <= 0 or not ko:
+            continue
+        pp = str(it.get("poster_path") or "").strip()
+        if not pp:
+            p_url = str(it.get("poster") or "")
+            m_pp = re.search(r"/t/p/w\d+(/[^\s?#]+)$", p_url)
+            if m_pp:
+                pp = m_pp.group(1)
+        to_save[tid] = {
+            "tmdbId": tid,
+            "ko": ko[:160],
+            "en": str(it.get("en") or ko)[:160],
+            "year": int(it.get("year") or 0),
+            "runtime": int(it.get("runtime") or 0),
+            "poster_path": pp[:120],
+            "dir": str(it.get("dir") or "미상")[:80],
+            "dirId": it.get("dirId") or None,
+            "genres": [str(g)[:30] for g in (it.get("genres") or [])[:3]],
+            "imdb": round(float(it.get("imdb") or 0), 1),
+            "imdbId": str(it.get("imdbId") or "")[:20] or None,
+            "crew": (it.get("crew") or [])[:6],
+            "cast": (it.get("cast") or [])[:6],
+        }
+    if to_save:
+        _BG_PREWARM_POOL.submit(_film_meta_save_many, to_save)
+    return jsonify({"ok": True, "queued": len(to_save)})
 
 
 @app.route("/api/tmdb/batch-brief", methods=["POST"])

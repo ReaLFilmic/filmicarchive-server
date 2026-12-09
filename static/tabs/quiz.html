@@ -531,7 +531,7 @@ window.addEventListener("message", function (e) {
   var SOLVED_LS_KEY = "quiz_solved_films_v1";
   var solvedFilms = [];
   var searchCache = {};
-  var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, step = 0, viewIdx = 0, tries = [], over = false;
+  var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, quizQueue = [], step = 0, viewIdx = 0, tries = [], over = false;
   var bankSize = 641;
   var playedOrder = [];
   var playedIds = {};
@@ -700,7 +700,7 @@ window.addEventListener("message", function (e) {
       return APP.fetchQuizReady("random", "", excl).then(function (hit) {
         if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
           if (hit.bankSize) bankSize = hit.bankSize;
-          hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
+          hit.stills.slice(0, 2).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
           var stub = {
             tmdbId: hit.tmdbId,
             ko: hit.ko || "",
@@ -736,7 +736,7 @@ window.addEventListener("message", function (e) {
       if (typeof APP.pickQuizStills === "function") {
         return APP.pickQuizStills(batch, MAX, playedIds).then(function (hit) {
           if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
-            hit.stills.forEach(function (u) { var im = new Image(); im.src = u; });
+            hit.stills.slice(0, 2).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
             var candMeta = batch.filter(function (c) { return c.id === hit.tmdbId; })[0] || {};
             var stub = {
               tmdbId: hit.tmdbId,
@@ -795,7 +795,7 @@ window.addEventListener("message", function (e) {
         '</div>' +
       '</div>' +
       '<div class="frame">' +
-        (img ? '<img id="quizFrameImg" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
+        (img ? '<img id="quizFrameImg" referrerpolicy="no-referrer" decoding="async" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
              : '<div class="no">스틸컷을 불러오는 중입니다.</div>') +
         '<span class="num">장면 ' + (viewIdx + 1) + " / " + MAX + "</span>" +
       "</div>" +
@@ -917,7 +917,7 @@ window.addEventListener("message", function (e) {
 
     $("stage").innerHTML =
       '<div class="frame">' +
-        (showImg ? '<img id="quizFrameImg" src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
+        (showImg ? '<img id="quizFrameImg" referrerpolicy="no-referrer" decoding="async" src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
         '<span class="num">장면 ' + (viewIdx + 1) + ' / ' + (stills.length || 1) + '</span>' +
       "</div>" +
       '<div class="dots" role="tablist" aria-label="전체 스틸컷 보기">' +
@@ -1012,6 +1012,26 @@ window.addEventListener("message", function (e) {
     return null;
   }
   function warmNextRandomQuiz() {
+    if (quizQueue.length >= 2) return;
+    if (typeof APP.fetchQuizBatch === "function") {
+      var excl = playedOrder.slice(-140);
+      if (film && film.tmdbId && excl.indexOf(film.tmdbId) < 0) excl.push(film.tmdbId);
+      quizQueue.forEach(function (q) { if (q && q.film && q.film.tmdbId) excl.push(q.film.tmdbId); });
+      APP.fetchQuizBatch(3, excl).then(function (list) {
+        (list || []).forEach(function (hit) {
+          if (!hit || !hit.tmdbId || !hit.stills || hit.stills.length < MAX) return;
+          if (hit.bankSize) bankSize = hit.bankSize;
+          hit.stills.slice(0, 2).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
+          var item = {
+            film: { tmdbId: hit.tmdbId, ko: hit.ko || "", en: hit.en || "", year: hit.year || "", runtime: 0, genres: "", crew: [], cast: [], overview: "", poster: "", trailer: "" },
+            stills: hit.stills.slice(0, MAX), backups: (hit.backups || []).slice(), needHydrate: true
+          };
+          if (!quizQueue.some(function (x) { return x.film.tmdbId === hit.tmdbId; })) quizQueue.push(item);
+        });
+        if (quizQueue[0]) { try { sessionStorage.setItem(QUIZ_SS_KEY, JSON.stringify(quizQueue[0])); } catch (e) {} }
+      }).catch(function () {});
+      return;
+    }
     if (nextQuizPrefetch || (typeof APP.fetchQuizReady !== "function" && typeof APP.pickQuizStills !== "function")) return;
     var nextSeed = Math.floor(Math.random() * 1e7) + (quizRound + 1) * 193;
     nextQuizPrefetch = pickQuizWithCleanStills(nextSeed, 0, film && film.tmdbId).then(function (r) {
@@ -1019,17 +1039,19 @@ window.addEventListener("message", function (e) {
         try { sessionStorage.setItem(QUIZ_SS_KEY, JSON.stringify(r)); } catch (e) {}
       }
       return r;
-    }).catch(function () {
-      nextQuizPrefetch = null;
-      return null;
-    });
+    }).catch(function () { nextQuizPrefetch = null; return null; });
   }
 
   function startRandomQuiz() {
     quizRound++;
     step = 0; viewIdx = 0; tries = []; over = false;
-    var pre = nextQuizPrefetch;
-    nextQuizPrefetch = null;
+    var pre = null;
+    if (quizQueue.length) {
+      pre = Promise.resolve(quizQueue.shift());
+    } else {
+      pre = nextQuizPrefetch;
+      nextQuizPrefetch = null;
+    }
     if (!pre && quizRound === 1) {
       var ssHit = takeCachedNextQuiz();
       if (ssHit) pre = Promise.resolve(ssHit);
@@ -1045,14 +1067,14 @@ window.addEventListener("message", function (e) {
       film = res.film;
       stills = res.stills;
       backupStills = (res.backups || []).slice();
-      if (stills[0]) { var im0 = new Image(); im0.src = stills[0]; }
+      if (stills[0]) { var im0 = new Image(); im0.referrerPolicy = "no-referrer"; im0.src = stills[0]; }
       setTimeout(function () {
-        stills.slice(1).forEach(function (u) { var im = new Image(); im.src = u; });
-      }, 180);
+        stills.slice(1).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
+      }, 120);
       if (film && film.tmdbId) rememberPlayed(film.tmdbId);
       render();
       if (res.needHydrate) hydrateFilmPreviewBg(film);
-      setTimeout(warmNextRandomQuiz, 700);
+      setTimeout(warmNextRandomQuiz, 220);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';

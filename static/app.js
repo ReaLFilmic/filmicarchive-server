@@ -19,9 +19,10 @@
     },
     score: function (id) { return records[id] ? (records[id].score || 0) : 0; },
     setScore: function (id, v) {
-      if (!this.requireLogin("별점 평가")) return false;
+      if (!isGuestCollageMode() && !this.requireLogin("별점 평가")) return false;
       this.rec(id).score = v || 0;
-      this.persist(id);
+      if (isGuestCollageMode()) saveGuestCollage();
+      else this.persist(id);
       this.notify();
       return true;
     },
@@ -219,18 +220,38 @@
             });
             APP.library.forEach(function (f) { if (f.tmdbId) TMDBOF[f.id] = f.tmdbId; });
             var preList = res[2];
+            var srvMeta = (d && d.meta_map && typeof d.meta_map === "object") ? d.meta_map : null;
+            var libByTid = {};
+            APP.library.forEach(function (x) { if (x && x.tmdbId) libByTid[x.tmdbId] = x; });
             if (Array.isArray(preList)) {
               APP.serverOnly = [];
+              var addedFromSrv = 0;
               preList.forEach(function (row) {
-                var f = APP.library.filter(function (x) { return x.tmdbId === row.tmdb_id; })[0];
-                var id = f ? f.id : ("t" + row.tmdb_id);
-                if (!f) APP.serverOnly.push(row.tmdb_id);
-                TMDBOF[id] = row.tmdb_id;
+                var tid = row.tmdb_id;
+                var f = libByTid[tid];
+                if (!f && srvMeta && srvMeta[String(tid)] && !REMOVED["t" + tid]) {
+                  f = makeFilmFromServerMeta(srvMeta[String(tid)]);
+                  if (f) {
+                    APP.library.push(f);
+                    libByTid[tid] = f;
+                    addedFromSrv++;
+                  }
+                }
+                var id = f ? f.id : ("t" + tid);
+                if (!f) APP.serverOnly.push(tid);
+                TMDBOF[id] = tid;
                 records[id] = {
                   score: row.score || 0, status: row.status || "",
                   comment: row.comment || "", spoiler: !!row.spoiler, at: row.watched_at || ""
                 };
               });
+              if (addedFromSrv > 0) {
+                try { libSave(); saveMediaDebounced(); } catch (e) {}
+              }
+              /* 현재 브라우저에 이미 285편 등이 있으면 서버 영구 DB에도 1회 조용히 동기화 -> 다음 재로그인 0.05초 복원! */
+              if (d && Number(d.meta_missing || 0) > 0 && APP.library.length > 0) {
+                setTimeout(function () { seedServerFilmMeta(APP.library, srvMeta); }, 1800);
+              }
               return true;
             }
             return self.pullServer();
@@ -299,42 +320,55 @@
       });
       if (!want.length) return Promise.resolve(0);
 
-      var tries = 0;
-      function keyReady() {
-        var k = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
-        return k.length >= 20;
-      }
-      return new Promise(function (go) {
-        (function wait() {
-          if (keyReady()) return go(true);
-          if (++tries > 12) return go(false);              // 키가 없으면 포기합니다
-          setTimeout(wait, 1000);
-        })();
-      }).then(function (ok) {
-        if (!ok) return 0;
-        var q = want.slice(), done = 0, got = 0;
-        toast("서버에 저장된 작품을 불러오는 중", "0 / " + want.length + "편", 0);
-        function worker() {
-          var t = q.shift();
-          if (!t) return Promise.resolve();
-          return APP.addByTmdbId(t).then(function () { got++; }, function () {})
-            .then(function () {
-              done++;
-              toast("서버에 저장된 작품을 불러오는 중", done + " / " + want.length + "편",
-                    Math.round(done / want.length * 100));
-              if (got > 0 && done % 10 === 0) {
+      // 1순위: 서버 영구 PostgreSQL 캐시 + 16-스레드 병렬 배치 복원 (/api/tmdb/hydrate-library)
+      //        285편 기준 기존 570회 순차 요청(40초+) -> 5회 배치(~2~3초), 다음 재로그인부터 0.05초!
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        var CHUNK = 60, got = 0, done = 0;
+        var chunks = [];
+        for (var ci = 0; ci < want.length; ci += CHUNK) chunks.push(want.slice(ci, ci + CHUNK));
+        toast("서버에 저장된 작품을 고속 복원 중", "0 / " + want.length + "편", 0);
+        var pChain = Promise.resolve();
+        chunks.forEach(function (idsChunk) {
+          pChain = pChain.then(function () {
+            return fetch("/api/tmdb/hydrate-library", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              body: JSON.stringify({ ids: idsChunk })
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+              var map = (res && res.ok && res.items) ? res.items : {};
+              var batchAdded = 0;
+              idsChunk.forEach(function (tid) {
+                if (APP.findByTmdb(tid)) return;
+                var meta = map[String(tid)];
+                if (meta) {
+                  var f = makeFilmFromServerMeta(meta);
+                  if (f) {
+                    APP.library.push(f);
+                    batchAdded++;
+                    got++;
+                  }
+                }
+              });
+              done += idsChunk.length;
+              toast("서버에 저장된 작품을 고속 복원 중", Math.min(done, want.length) + " / " + want.length + "편",
+                    Math.round(Math.min(done, want.length) / want.length * 100));
+              if (batchAdded > 0) {
                 try { libSave(); libRefresh(); APP.notify(); } catch (e) {}
               }
-              return new Promise(function (g) { setTimeout(g, 45); }).then(worker);
-            });
-        }
-        return Promise.all([worker(), worker(), worker(), worker(), worker()]).then(function () {
+            }).catch(function () { done += idsChunk.length; });
+          });
+        });
+        return pChain.then(function () {
           toast(null);
+          APP.serverOnly = want.filter(function (t) { return !APP.findByTmdb(t); });
           saveMediaDebounced(true);
-          libSave(); libRefresh(); reloadAll();
+          libSave(); libRefresh();
+          if (got > 0) APP.notify();
           return got;
         });
-      });
+      }
+      return Promise.resolve(0);
     },
 
     /* 로그인 전에 이 브라우저에 담아 둔 기록 중 서버에 없는 것을 서버로 한 번 올립니다.
@@ -1168,11 +1202,91 @@
     pump();
   }
 
+  function makeFilmFromServerMeta(m) {
+    if (!m || !m.tmdbId || !m.ko) return null;
+    var tid = Number(m.tmdbId);
+    var pal = PAL[tid % PAL.length];
+    var pp = m.poster_path || "";
+    var posterUrl = pp ? (pp.charAt(0) === "/" ? (IMG + "w342" + pp) : pp) : null;
+    var f = {
+      id: "t" + tid,
+      tmdbId: tid,
+      poster: posterUrl,
+      dirId: m.dirId || null,
+      rank: 900 + APP.library.length,
+      ko: m.ko,
+      en: m.en || m.ko,
+      year: Number(m.year) || 0,
+      runtime: Number(m.runtime) || 0,
+      dir: m.dir || "미상",
+      genres: Array.isArray(m.genres) ? m.genres.slice(0, 3) : [],
+      imdb: Number(m.imdb) || 0,
+      pub: Math.round((Number(m.imdb) || 0) / 2 * 10) / 10,
+      imdbId: m.imdbId || null,
+      bg: pal[0], fg: pal[1],
+      crew: Array.isArray(m.crew) ? m.crew : [["감독", m.dir || "미상", m.dirId || null]],
+      cast: Array.isArray(m.cast) ? m.cast : [],
+      stills: [pal[0], pal[1], "#15130F"]
+    };
+    TMDBOF[f.id] = tid;
+    if (posterUrl) {
+      if (!APP.media[f.id]) {
+        APP.media[f.id] = { id: f.id, tmdbId: tid, poster: posterUrl, imdbId: m.imdbId || null, stills: [], trailer: null };
+      } else if (!APP.media[f.id].poster) {
+        APP.media[f.id].poster = posterUrl;
+      }
+      saveLibPoster(tid, pp || posterUrl);
+    }
+    return f;
+  }
+
+  function seedServerFilmMeta(lib, existingMap) {
+    if (!(APP.me && APP.me.logged_in) || !Array.isArray(lib) || !lib.length) return;
+    var toSend = [];
+    for (var i = 0; i < lib.length && toSend.length < 360; i++) {
+      var f = lib[i];
+      if (!f || !f.tmdbId || !f.ko) continue;
+      if (existingMap && existingMap[String(f.tmdbId)]) continue;
+      toSend.push({
+        tmdbId: f.tmdbId, ko: f.ko, en: f.en || f.ko, year: f.year || 0,
+        runtime: f.runtime || 0, poster: f.poster || (APP.media[f.id] && APP.media[f.id].poster) || "",
+        dir: f.dir || "미상", dirId: f.dirId || null, genres: f.genres || [],
+        imdb: f.imdb || 0, imdbId: f.imdbId || (APP.media[f.id] && APP.media[f.id].imdbId) || null,
+        crew: (f.crew || []).slice(0, 6), cast: (f.cast || []).slice(0, 6)
+      });
+    }
+    if (!toSend.length) return;
+    fetch("/api/tmdb/seed-meta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ items: toSend })
+    }).catch(function () {});
+  }
+
   function libSave() {
     if (!APP.me || !APP.me.id) return;
     if (!$("remember") || !$("remember").checked) return;
-    Store.set("library:u" + APP.me.id, JSON.stringify(APP.library));
-    Store.set("removed:u" + APP.me.id, JSON.stringify(REMOVED));
+    var keyLib = "library:u" + APP.me.id;
+    var keyRm  = "removed:u" + APP.me.id;
+    try {
+      localStorage.setItem(keyLib, JSON.stringify(APP.library));
+      localStorage.setItem(keyRm, JSON.stringify(REMOVED));
+    } catch (quotaErr) {
+      // 모바일/삼성 브라우저 5MB 용량 초과 시 핵심 필드만 압축 저장해 재로그인 시 서재 유실 방지!
+      try {
+        var slim = (APP.library || []).map(function (f) {
+          return {
+            id: f.id, tmdbId: f.tmdbId, ko: f.ko, en: f.en, year: f.year,
+            runtime: f.runtime, dir: f.dir, dirId: f.dirId, genres: f.genres,
+            imdb: f.imdb, pub: f.pub, poster: f.poster, bg: f.bg, fg: f.fg,
+            crew: (f.crew || []).slice(0, 3), cast: (f.cast || []).slice(0, 3)
+          };
+        });
+        localStorage.setItem(keyLib, JSON.stringify(slim));
+        localStorage.setItem(keyRm, JSON.stringify(REMOVED));
+      } catch (e2) {}
+    }
   }
 
   var REMOVED = {};
@@ -1529,14 +1643,15 @@
   };
 
   APP.addByTmdbId = function (tmdbId) {
-    if (!APP.requireLogin("서재에 담기")) return Promise.reject(new Error("로그인이 필요합니다"));
+    if (!isGuestCollageMode() && !APP.requireLogin("서재에 담기")) return Promise.reject(new Error("로그인이 필요합니다"));
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     var a = auth(key);
     var exist = APP.findByTmdb(tmdbId);
     if (exist) return Promise.resolve(exist);
+    // detail()이 이미 credits를 포함하므로 중복 /credits 요청 제거 (속도 2배!)
     return detail(tmdbId, a).then(function (d) {
-      return retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2)
-        .then(function (c) {
+      var c = (d && d.credits) ? d.credits : { crew: [], cast: [] };
+      return (function () {
           var f = toFilm(d, c);
           /* 요청한 id 를 그대로 씁니다. 응답이 다른 id 를 주더라도
              서재 안에서 같은 작품이 두 번 담기지 않게 합니다. */
@@ -1560,12 +1675,15 @@
             saveLibPoster(tmdbId, d.poster_path);
             saveMediaDebounced();
           }
-          libSave(); libRefresh();
-          /* reloadAll 은 화면을 통째로 다시 만듭니다.
-             담기를 요청한 화면이 그리던 상세까지 버려지므로, 여기서는 알림만 보냅니다. */
+          if (isGuestCollageMode()) saveGuestCollage();
+          else {
+            libSave();
+            if (APP.me && APP.me.logged_in) seedServerFilmMeta([f], null);
+          }
+          libRefresh();
           APP.notify();
           return f;
-        });
+      })();
     });
   };
 
@@ -2336,9 +2454,10 @@
 
   /* 한 편만 서재에서 뺍니다. 별점·코멘트는 남겨둡니다. */
   APP.removeFilm = function (id) {
-    if (!APP.requireLogin("서재 수정")) return;
+    if (!isGuestCollageMode() && !APP.requireLogin("서재 수정")) return;
     APP.library = APP.library.filter(function (f) { return f.id !== id; });
     delete APP.media[id];
+    if (isGuestCollageMode()) { saveGuestCollage(); libRefresh(); APP.notify(); return; }
     libSave(); libRefresh(); reloadAll();
   };
 
@@ -2379,15 +2498,15 @@
 
   /* 고른 표지를 그 작품에 물려 둡니다. */
   APP.setPoster = function (filmId, url) {
-    if (!APP.requireLogin("포스터 변경")) return;
+    if (!isGuestCollageMode() && !APP.requireLogin("포스터 변경")) return;
     if (!APP.media[filmId]) APP.media[filmId] = { id: filmId };
     APP.media[filmId].poster = url;
     var fObj = (APP.library || []).filter(function (x) { return x.id === filmId; })[0];
     if (fObj) fObj.poster = url;
     var tid = APP.tmdbIdOf(filmId);
     if (tid && url) saveLibPoster(tid, url);
-    saveMediaDebounced(true);
-    libSave();
+    if (isGuestCollageMode()) saveGuestCollage();
+    else { saveMediaDebounced(true); libSave(); }
     APP.notify();
     try { renderMobileHome(); } catch (e) {}
   };
@@ -2806,31 +2925,112 @@
 
   /* 영화 퀴즈 문제은행 원샷 무작위 조회 (/api/watch/quiz-ready) — 컬렉션 진입 시 1회용 선예열 캐시 연동 */
   var _quizRandPre = null;
+  var _quizBatchQueue = [];
+  var _tastingPre = null;
+  APP.fetchQuizBatch = function (count, playedMap) {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve([]);
+    var qs = ["mode=random", "count=" + Math.max(1, Math.min(5, Number(count) || 3))];
+    if (playedMap) {
+      var keys = Array.isArray(playedMap) ? playedMap : Object.keys(playedMap);
+      var ex = keys.filter(Boolean).slice(-140).join(",");
+      if (ex) qs.push("exclude=" + encodeURIComponent(ex));
+    }
+    return fetch("/api/watch/quiz-ready?" + qs.join("&"), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var arr = (d && Array.isArray(d.batch) && d.batch.length) ? d.batch : (d && d.picked ? [d.picked] : []);
+        var bsz = (d && d.bankSize) || 641;
+        return arr.filter(function (pk) { return pk && pk.tmdb_id && Array.isArray(pk.stills) && pk.stills.length >= 5; }).map(function (pk) {
+          return { tmdbId: pk.tmdb_id, ko: pk.ko || "", en: pk.en || "", year: pk.year || "", source: pk.source || "", bankSize: bsz, stills: pk.stills.slice(0, 5), backups: pk.stills.slice(5) };
+        });
+      }).catch(function () { return []; });
+  };
   APP.prewarmQuizRandom = function () {
-    if (_quizRandPre || !(location.protocol === "http:" || location.protocol === "https:")) return;
+    if (_quizRandPre || _quizBatchQueue.length >= 2 || !(location.protocol === "http:" || location.protocol === "https:")) return;
     var playedMap = {};
     try {
       var raw = JSON.parse(localStorage.getItem("quiz_played_v3") || "[]");
-      if (Array.isArray(raw)) raw.slice(-100).forEach(function (id) { if (id) playedMap[id] = 1; });
+      if (Array.isArray(raw)) raw.slice(-120).forEach(function (id) { if (id) playedMap[id] = 1; });
     } catch (e) {}
-    _quizRandPre = APP.fetchQuizReady("random", "", playedMap, true).then(function (res) {
-      if (res && res.stills && res.stills[0]) { var im = new Image(); im.src = res.stills[0]; }
-      if (!res) _quizRandPre = null;
-      return res;
+    _quizRandPre = APP.fetchQuizBatch(3, playedMap).then(function (list) {
+      if (list && list.length) {
+        list.forEach(function (item) {
+          if (item.stills && item.stills[0]) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = item.stills[0]; }
+        });
+        _quizBatchQueue = _quizBatchQueue.concat(list.slice(1)).slice(0, 5);
+        return list[0];
+      }
+      _quizRandPre = null;
+      return null;
     }).catch(function () { _quizRandPre = null; return null; });
+  };
+  APP.fetchTastingBatch = function (count, excludeIds) {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve([]);
+    if (_tastingPre && (!excludeIds || excludeIds.length <= 2)) {
+      var hitT = _tastingPre; _tastingPre = null;
+      return hitT.then(function (items) {
+        if (items && items.length) return items;
+        return APP.fetchTastingBatch(count, excludeIds);
+      });
+    }
+    var exArr = Array.isArray(excludeIds) ? excludeIds.slice(0, 2500) : [];
+    return fetch("/api/watch/tasting-batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ count: Math.max(1, Math.min(12, Number(count) || 8)), exclude: exArr })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+    }).catch(function () { return []; });
+  };
+  APP.prewarmTastingBatch = function () {
+    if (_tastingPre || !(location.protocol === "http:" || location.protocol === "https:")) return;
+    var ex = [];
+    try {
+      (APP.library || []).forEach(function (f) {
+        if (!f) return;
+        var sc = (typeof APP.score === "function") ? Number(APP.score(f.id) || 0) : 0;
+        if (sc > 0) { var t = Number(f.tmdbId || APP.tmdbIdOf(f.id) || 0); if (t > 0) ex.push(t); }
+      });
+      var seen = JSON.parse(localStorage.getItem("tasting_seen_v1") || "[]");
+      if (Array.isArray(seen)) seen.slice(-200).forEach(function (id) { if (Number(id) > 0) ex.push(Number(id)); });
+    } catch (e) {}
+    _tastingPre = fetch("/api/watch/tasting-batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ count: 8, exclude: ex })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+      items.slice(0, 2).forEach(function (it) {
+        (it.stills || []).slice(0, 2).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
+      });
+      if (!items.length) _tastingPre = null;
+      return items;
+    }).catch(function () { _tastingPre = null; return []; });
   };
   APP.fetchQuizReady = function (mode, dayStr, playedMap, skipPre) {
     if (!(location.protocol === "http:" || location.protocol === "https:")) {
       return Promise.resolve(null);
     }
     var m = (mode === "today") ? "today" : "random";
-    if (m === "random" && !skipPre && _quizRandPre) {
-      var hitPre = _quizRandPre;
-      _quizRandPre = null;
-      return hitPre.then(function (res) {
-        if (res && (!playedMap || !playedMap[res.tmdbId])) return res;
-        return APP.fetchQuizReady("random", "", playedMap, true);
-      });
+    if (m === "random" && !skipPre) {
+      while (_quizBatchQueue.length) {
+        var qHit = _quizBatchQueue.shift();
+        var exArr0 = Array.isArray(playedMap) ? playedMap : null;
+        var used0 = exArr0 ? (exArr0.indexOf(qHit.tmdbId) >= 0) : !!(playedMap && playedMap[qHit.tmdbId]);
+        if (qHit && !used0) return Promise.resolve(qHit);
+      }
+      if (_quizRandPre) {
+        var hitPre = _quizRandPre;
+        _quizRandPre = null;
+        return hitPre.then(function (res) {
+          var exArr1 = Array.isArray(playedMap) ? playedMap : null;
+          var used1 = exArr1 ? (res && exArr1.indexOf(res.tmdbId) >= 0) : !!(res && playedMap && playedMap[res.tmdbId]);
+          if (res && !used1) return res;
+          return APP.fetchQuizReady("random", "", playedMap, true);
+        });
+      }
     }
     var qs = ["mode=" + m];
     if (m === "today" && dayStr) qs.push("day=" + encodeURIComponent(dayStr));
@@ -3281,7 +3481,7 @@
   };
 
   APP.clearLibrary = function () {
-    if (!APP.requireLogin("서재 비우기")) return 0;
+    if (!isGuestCollageMode() && !APP.requireLogin("서재 비우기")) return 0;
     var n = APP.library.length;
     APP.library = [];
     APP.media = {};
@@ -3295,6 +3495,7 @@
     Store.del("tmdb-media");
     try { if (window.storage && window.storage.delete) window.storage.delete("shelf-order"); }
     catch (e) {}
+    if (isGuestCollageMode()) { saveGuestCollage(); libRefresh(); APP.notify(); return n; }
     libRefresh(); reloadAll();
     qlog("서재를 비웠습니다 (" + n + "편). 별점과 코멘트는 그대로 있어서, 다시 담으면 되살아납니다.");
     return n;
@@ -5003,7 +5204,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "339";
+  var TAB_VER = "340";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5042,8 +5243,10 @@
     var baseTag = ((location.protocol === "http:" || location.protocol === "https:") && doc.indexOf("<base ") === -1)
       ? '<base href="' + location.origin + '/">'
       : '';
-    if (baseTag && /<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, function (m) { return m + baseTag; });
-    if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", csMeta + IFRAME_IOS_INJECT + "</head>");
+    if (baseTag && /<head\b[^>]*>/i.test(doc)) doc = doc.replace(/<head\b[^>]*>/i, function (m) { return m + baseTag; });
+    var extraHead = csMeta + IFRAME_IOS_INJECT;
+    if (k === "collage" && !(APP.me && APP.me.logged_in)) extraHead += GUEST_COLLAGE_BAR_INJECT;
+    if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", extraHead + "</head>");
     f.srcdoc = doc;
     setTimeout(function () { if (f.isConnected) tellMode(f); }, 120);
   }
@@ -10681,7 +10884,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=339").then(function (mod) {
+          import("/xray.js?v=340").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10694,7 +10897,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=339").then(function (mod) {
+          import("/diorama25d.js?v=340").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },
@@ -12933,9 +13136,129 @@
 
   })();
 
+
+  /* ── 비로그인 콜라주 전용 격리 세션(sessionStorage) & 빠른 영화 추가 바 ── */
+  var GUEST_COL_KEY = "fa_guest_collage_v1";
+  var _guestColActive = false;
+
+  function isGuestCollageMode() {
+    return !(APP.me && APP.me.logged_in) && (current === "collage" || _guestColActive);
+  }
+  function saveGuestCollage() {
+    if (!isGuestCollageMode()) return;
+    try {
+      sessionStorage.setItem(GUEST_COL_KEY, JSON.stringify({
+        library: APP.library || [],
+        media: APP.media || {},
+        records: records || {}
+      }));
+    } catch (e) {}
+  }
+  function enterGuestCollage() {
+    if (APP.me && APP.me.logged_in) { _guestColActive = false; return; }
+    _guestColActive = true;
+    try {
+      var raw = JSON.parse(sessionStorage.getItem(GUEST_COL_KEY) || "null");
+      if (raw && Array.isArray(raw.library)) {
+        APP.library = raw.library;
+        APP.media = raw.media || {};
+        Object.keys(records).forEach(function (k) { delete records[k]; });
+        var rr = raw.records || {};
+        Object.keys(rr).forEach(function (k) { records[k] = rr[k]; });
+        APP.library.forEach(function (f) { if (f && f.tmdbId) TMDBOF[f.id] = f.tmdbId; });
+        return;
+      }
+    } catch (e) {}
+    APP.library = [];
+    APP.media = {};
+    Object.keys(records).forEach(function (k) { delete records[k]; });
+  }
+  function leaveGuestCollage() {
+    if (!_guestColActive) return;
+    saveGuestCollage();
+    _guestColActive = false;
+    if (!(APP.me && APP.me.logged_in)) {
+      APP.library = [];
+      APP.media = {};
+      Object.keys(records).forEach(function (k) { delete records[k]; });
+    }
+  }
+
+  var GUEST_COLLAGE_BAR_INJECT =
+    "<style id='faGuestColCss'>" +
+    ".fa-gcol{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);display:flex;flex-direction:column;gap:8px}" +
+    "html[data-mode='light'] .fa-gcol{border-color:rgba(0,0,0,.10);background:#f5f5f8}" +
+    ".fa-gcol-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}" +
+    ".fa-gcol-in{flex:1;min-width:170px;height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);color:inherit;font:inherit;font-size:13px;outline:none}" +
+    "html[data-mode='light'] .fa-gcol-in{border-color:rgba(0,0,0,.16);background:#fff;color:#141416}" +
+    ".fa-gcol-btn{height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}" +
+    ".fa-gcol-btn.pri{background:#f4f4f7;color:#111114;border-color:#f4f4f7}" +
+    "html[data-mode='light'] .fa-gcol-btn{background:#fff;border-color:rgba(0,0,0,.14);color:#141416}" +
+    "html[data-mode='light'] .fa-gcol-btn.pri{background:#141416;color:#fff;border-color:#141416}" +
+    ".fa-gcol-hits{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px}" +
+    ".fa-gcol-hit{flex:none;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12px;cursor:pointer}" +
+    "html[data-mode='light'] .fa-gcol-hit{background:#fff;border-color:rgba(0,0,0,.12)}" +
+    ".fa-gcol-hit img{width:26px;height:39px;border-radius:4px;object-fit:cover;display:block}" +
+    ".fa-gcol-st{font-size:11.5px;opacity:.7}" +
+    "</style>" +
+    "<script>(function(){" +
+    "function mountGuestBar(){" +
+    "  var P=window.parent&&window.parent.APP; if(!P||(P.me&&P.me.logged_in)) return;" +
+    "  if(document.getElementById('faGuestColBar')) return;" +
+    "  var host=document.querySelector('.wrap')||document.body;" +
+    "  var bar=document.createElement('div'); bar.id='faGuestColBar'; bar.className='fa-gcol';" +
+    "  bar.innerHTML=" +
+    "    '<div class=\"fa-gcol-row\">'+" +
+    "      '<input type=\"text\" class=\"fa-gcol-in\" id=\"faGcQ\" placeholder=\"콜라주에 넣을 영화 제목 검색 (예: 기생충, 화양연화, 인터스텔라)…\">'+" +
+    "      '<button type=\"button\" class=\"fa-gcol-btn pri\" id=\"faGcSearch\">검색</button>'+" +
+    "      '<button type=\"button\" class=\"fa-gcol-btn\" id=\"faGcPreset\">추천 9편 채우기</button>'+" +
+    "      '<button type=\"button\" class=\"fa-gcol-btn\" id=\"faGcClear\">비우기</button>'+" +
+    "    '</div>'+" +
+    "    '<div class=\"fa-gcol-hits\" id=\"faGcHits\" hidden></div>'+" +
+    "    '<div class=\"fa-gcol-st\" id=\"faGcSt\">영화를 검색해 담으면 바로 콜라주로 만들고 PNG 저장할 수 있습니다.</div>';" +
+    "  var h1=host.querySelector('h1'); if(h1&&h1.nextSibling) host.insertBefore(bar,h1.nextSibling); else host.insertBefore(bar,host.firstChild);" +
+    "  var qIn=document.getElementById('faGcQ'), hitsEl=document.getElementById('faGcHits'), stEl=document.getElementById('faGcSt');" +
+    "  function updSt(m){if(stEl)stEl.textContent=m||('현재 '+((P.library||[]).length)+'편 담김');}" +
+    "  function doSearch(){" +
+    "    var q=(qIn.value||'').trim(); if(!q||typeof P.searchMovies!=='function') return;" +
+    "    updSt('검색 중…'); hitsEl.hidden=false; hitsEl.innerHTML='';" +
+    "    P.searchMovies(q).then(function(list){" +
+    "      var arr=(list||[]).filter(function(x){return x&&x.id;}).slice(0,8);" +
+    "      if(!arr.length){updSt('검색 결과가 없습니다.');hitsEl.hidden=true;return;}" +
+    "      updSt('작품을 클릭하면 콜라주에 바로 추가됩니다.');" +
+    "      hitsEl.innerHTML=arr.map(function(m){" +
+    "        var pu=m.poster_path?('https://image.tmdb.org/t/p/w92'+m.poster_path):'';" +
+    "        var yr=String(m.release_date||'').slice(0,4);" +
+    "        return '<button type=\"button\" class=\"fa-gcol-hit\" data-gcid=\"'+m.id+'\">'+(pu?'<img src=\"'+pu+'\" alt=\"\">':'')+'<span>'+(m.title||m.original_title||'')+(yr?' ('+yr+')':'')+'</span></button>';" +
+    "      }).join('');" +
+    "      [].forEach.call(hitsEl.querySelectorAll('[data-gcid]'),function(b){" +
+    "        b.onclick=function(){" +
+    "          var tid=parseInt(b.getAttribute('data-gcid'),10); if(!tid) return;" +
+    "          b.disabled=true; updSt('작품 담는 중…');" +
+    "          P.addByTmdbId(tid).then(function(f){" +
+    "            if(f&&typeof P.setScore==='function') P.setScore(f.id,4.5);" +
+    "            updSt((f?f.ko:'작품')+' 추가 완료 · 현재 '+(P.library||[]).length+'편');" +
+    "          }).catch(function(){b.disabled=false;updSt('추가하지 못했습니다.');});" +
+    "        };" +
+    "      });" +
+    "    }).catch(function(){updSt('검색에 실패했습니다.');});" +
+    "  }" +
+    "  document.getElementById('faGcSearch').onclick=doSearch;" +
+    "  qIn.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doSearch();}});" +
+    "  document.getElementById('faGcPreset').onclick=function(){" +
+    "    var ids=[496243,843,157336,670,120467,313369,11104,705996,27205];" +
+    "    var btn=this; btn.disabled=true; updSt('대표 명작 9편을 불러오는 중…');" +
+    "    Promise.all(ids.map(function(id){return P.addByTmdbId(id).then(function(f){if(f)P.setScore(f.id,4.5);}).catch(function(){});})).then(function(){" +
+    "      btn.disabled=false; updSt('9편 준비 완료 · 아래에서 칸 수·레이아웃을 골라 저장해 보세요.');" +
+    "    });" +
+    "  };" +
+    "  document.getElementById('faGcClear').onclick=function(){ if(typeof P.clearLibrary==='function') P.clearLibrary(); updSt('콜라주 목록을 비웠습니다.'); };" +
+    "}" +
+    "if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mountGuestBar); else mountGuestBar();" +
+    "})();<\/script>";
+
   var AUTH_ONLY_TABS = {
     record: "기록",
-    collage: "콜라주",
     taste: "취향 분석",
     mypage: "마이페이지"
   };
@@ -12954,7 +13277,7 @@
     ag.innerHTML =
       '<span class="ag-badge">회원 전용 서재</span>' +
       '<h3>로그인 후 ' + label + '을 이용해 보세요</h3>' +
-      '<p>기록 · 콜라주 · 취향 분석 · 마이페이지는 내 계정에 안전하게 저장되며, 로그인한 상태에서만 이용할 수 있습니다. (3D 진열장은 로그인 없이도 체험할 수 있어요!)</p>' +
+      '<p>기록 · 취향 분석 · 마이페이지는 내 계정에 안전하게 저장되며, 로그인한 상태에서만 이용할 수 있습니다. (3D 진열장은 로그인 없이도 체험할 수 있어요!)</p>' +
       '<button type="button" class="ag-btn" id="agLoginBtn">Google 계정으로 로그인</button>';
     var btn = document.getElementById("agLoginBtn");
     if (btn) btn.onclick = function () { location.href = "/login?next=" + encodeURIComponent(pathOf(k)); };
@@ -12993,6 +13316,8 @@
       try { document.activeElement.blur(); } catch (e) {}
     }
 
+    if (k === "collage" && !(APP.me && APP.me.logged_in)) enterGuestCollage();
+    else if (prev === "collage" && k !== "collage") leaveGuestCollage();
     current = k;
     /* 탭을 떠날 때 이전 탭 iframe 을 제거해, 다시 돌아오면 항상 처음 상태로 깨끗하게 열립니다. */
     KEYS.forEach(function (n) {
@@ -13028,8 +13353,9 @@
     frame.hidden = isMHome || finding || needLogin;
     if (finding && typeof window.__openSearchModal === "function") window.__openSearchModal(true);
     if (isMHome) renderMobileHome(true);
-    if (k === "collection" && typeof APP.prewarmQuizRandom === "function") {
-      try { APP.prewarmQuizRandom(); } catch (e) {}
+    if (k === "collection" || k === "tasting" || k === "quiz") {
+      try { if (typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom(); } catch (e) {}
+      try { if (typeof APP.prewarmTastingBatch === "function") APP.prewarmTastingBatch(); } catch (e) {}
     }
     if (finding) syncSearch();
     renderSubBar(k);

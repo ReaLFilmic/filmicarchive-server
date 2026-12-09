@@ -2938,6 +2938,23 @@ def _probe_image_dims(data):
     return 0, 0
 
 
+_QUIZ_IMG_INFLIGHT = {}
+_QUIZ_IMG_INFLIGHT_LOCK = threading.Lock()
+
+
+def _fast_still_urls(urls):
+    """TMDB 스틸은 Render 프록시 경유 대신 TMDB 엣지 CDN 직통 URL로 변환해 로딩 지연 대폭 단축."""
+    out = []
+    for u in (urls or []):
+        if not isinstance(u, str) or not u:
+            continue
+        if u.startswith("/api/watch/tmdb-img/"):
+            out.append("https://image.tmdb.org/t/p/" + u[len("/api/watch/tmdb-img/"):])
+        else:
+            out.append(u)
+    return out
+
+
 def _fetch_and_cache_quiz_img(url, timeout=2.2):
     u = str(url or "").strip()
     if not u.startswith("https://") or len(u) > 600:
@@ -2951,6 +2968,19 @@ def _fetch_and_cache_quiz_img(url, timeout=2.2):
         hit = _QUIZ_IMG_CACHE.get(u)
     if hit and now - hit[0] < _POSTER_TTL:
         return hit[1], hit[2]
+    wait_ev = None
+    with _QUIZ_IMG_INFLIGHT_LOCK:
+        existing = _QUIZ_IMG_INFLIGHT.get(u)
+        if existing is not None:
+            wait_ev = existing
+        else:
+            my_ev = threading.Event()
+            _QUIZ_IMG_INFLIGHT[u] = my_ev
+    if wait_ev is not None:
+        wait_ev.wait(timeout=min(3.5, timeout + 0.5))
+        with _MEDIA_CACHE_LOCK:
+            hit2 = _QUIZ_IMG_CACHE.get(u)
+        return (hit2[1], hit2[2]) if hit2 else None
     try:
         headers = {"User-Agent": _YT_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"}
         if "film-grab.com" in host:
@@ -2967,13 +2997,18 @@ def _fetch_and_cache_quiz_img(url, timeout=2.2):
             if w < 480 or h < 220 or (w / float(h)) < 1.38:
                 return None
         with _MEDIA_CACHE_LOCK:
-            if len(_QUIZ_IMG_CACHE) >= 400:
+            if len(_QUIZ_IMG_CACHE) >= 900:
                 oldest = min(_QUIZ_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _QUIZ_IMG_CACHE.pop(oldest, None)
             _QUIZ_IMG_CACHE[u] = (now, raw, ct)
         return raw, ct
     except Exception:
         return None
+    finally:
+        with _QUIZ_IMG_INFLIGHT_LOCK:
+            ev = _QUIZ_IMG_INFLIGHT.pop(u, None)
+            if ev:
+                ev.set()
 
 
 def _verify_and_prewarm_quiz_urls(raw_urls, need=5, max_keep=6):
@@ -3228,7 +3263,7 @@ def _fetch_and_cache_tmdb_still(sub):
         if w > 0 and h > 0 and (w / float(h)) < 1.45:
             return False
         with _MEDIA_CACHE_LOCK:
-            if len(_TMDB_IMG_CACHE) >= 500:
+            if len(_TMDB_IMG_CACHE) >= 1200:
                 oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _TMDB_IMG_CACHE.pop(oldest, None)
             _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
@@ -3533,14 +3568,24 @@ def _prewarm_more_quiz_bg(exclude_set=None, count=3):
 
 
 def _boot_prewarm_quiz():
-    """서버 기동 2.5초 후: 기존 DB 문제은행 120편을 RAM에 즉시 적재해 /api/watch/quiz-ready 를 ~1ms 응답으로 가속."""
-    time.sleep(2.5)
+    """서버 기동 0.8초 후: DB 검증 스틸 은행 240편 RAM 적재 + 상위 10편 첫 스틸 이미지 바이트 선예열."""
+    time.sleep(0.8)
     try:
-        _quiz_db_hydrate_ram_sample(120)
+        _quiz_db_hydrate_ram_sample(240)
+        with _MEDIA_CACHE_LOCK:
+            sample_recs = list(_QUIZ_STILLS_CACHE.values())[:10]
+        warm_urls = []
+        for _ts, rec in sample_recs:
+            st = rec.get("stills") or []
+            for u in st[:2]:
+                if isinstance(u, str) and u.startswith("/api/watch/quiz-img?"):
+                    warm_urls.append(u)
+        if warm_urls:
+            _prewarm_proxied_urls_bg(warm_urls[:14])
     except Exception:
         pass
-    time.sleep(6.0)
-    _prewarm_more_quiz_bg(set(), count=24)
+    time.sleep(4.0)
+    _prewarm_more_quiz_bg(set(), count=32)
 
 
 threading.Thread(target=_boot_prewarm_quiz, daemon=True).start()
@@ -3576,19 +3621,39 @@ def watch_quiz_ready():
     now = _now()
     rng = secrets.SystemRandom()
 
-    # 1) RAM 캐시 최우선 조회 (~1ms 즉시 반환, DB 왕복 및 ORDER BY random() 풀스캔 0회!)
+    try:
+        want_cnt = max(1, min(5, int(request.args.get("count") or 1)))
+    except Exception:
+        want_cnt = 1
+    def _fast_pick(rec):
+        out = dict(rec)
+        out["stills"] = _fast_still_urls(rec.get("stills"))
+        return out
+    # 1) RAM 캐시 최우선 조회 (~1ms 즉시 반환 + 다건 배치 지원 + 프록시 이미지 즉시 예열)
     with _MEDIA_CACHE_LOCK:
         ram_cands = [
             v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
             if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 5
         ]
     if ram_cands:
-        picked = rng.choice(ram_cands)
-        _prewarm_proxied_urls_bg(picked.get("stills"))
-        ex_set.add(picked["tmdb_id"])
-        if len(ram_cands) < 12:
-            _prewarm_more_quiz_bg(ex_set, count=3)
-        return jsonify({"ok": True, "bankSize": bank_size, "picked": picked})
+        rng.shuffle(ram_cands)
+        hot_first = []
+        cold_rest = []
+        for rec in ram_cands:
+            st0 = (rec.get("stills") or [""])[0]
+            if isinstance(st0, str) and (st0.startswith("/api/watch/tmdb-img/") or st0.startswith("https://image.tmdb.org/")):
+                hot_first.append(rec)
+            else:
+                cold_rest.append(rec)
+        ordered = hot_first + cold_rest
+        chosen = ordered[:want_cnt]
+        for ch in chosen:
+            _prewarm_proxied_urls_bg(ch.get("stills"))
+            ex_set.add(ch["tmdb_id"])
+        if len(ram_cands) < 18:
+            _prewarm_more_quiz_bg(ex_set, count=6)
+        fast_chosen = [_fast_pick(ch) for ch in chosen]
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": fast_chosen[0], "batch": fast_chosen})
 
     # 2) RAM 미적재 시 PostgreSQL 영구 문제은행에서 1편 즉시 추출 + 백그라운드 RAM 보충
     db_any = _quiz_db_get_any_ready(exclude_ids=ex_set)
@@ -3734,14 +3799,15 @@ def watch_tasting_batch():
         st = [u for u in (rec.get("stills") or []) if u]
         if tid <= 0 or len(st) < 3:
             return None
+        fast_st = _fast_still_urls(st)
         return {
             "tmdb_id": tid,
             "ko": str(rec.get("ko") or ""),
             "en": str(rec.get("en") or ""),
             "year": rec.get("year") or "",
             "source": str(rec.get("source") or "imdb"),
-            "stills": st[:3],
-            "backup": st[3:6],
+            "stills": fast_st[:3],
+            "backup": fast_st[3:6],
         }
 
     # 1) RAM 캐시에서 ~1ms 내 즉시 무작위 추출
@@ -3833,6 +3899,33 @@ def watch_tasting_batch():
                 pass
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
+
+    # 4) RAM/DB/병렬 모두 비어있을 때 TMDB 직통 순수 백드롭으로 즉시 구제
+    if not picked_list:
+        key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
+        avail2 = [r for r in _QUIZ_CATALOG if r[0] not in ex_set] or list(_QUIZ_CATALOG)
+        sample2 = rng.sample(avail2, min(4, len(avail2)))
+        def _quick_tmdb_row(row):
+            tid0, ko0, en0, yr0 = row[0], row[1], row[2], row[3]
+            st_urls = _fetch_tmdb_strict_scene_stills(tid0, key, "")
+            if len(st_urls) >= 3:
+                return {"tmdb_id": int(tid0), "ko": ko0, "en": en0, "year": yr0, "source": "tmdb_strict", "stills": st_urls}
+            return None
+        ex2 = concurrent.futures.ThreadPoolExecutor(max_workers=len(sample2))
+        try:
+            for fut in concurrent.futures.as_completed([ex2.submit(_quick_tmdb_row, r) for r in sample2], timeout=3.8):
+                try:
+                    rec2 = fut.result()
+                    item2 = _pack_item(rec2)
+                    if item2 and item2["tmdb_id"] not in picked_ids:
+                        picked_ids.add(item2["tmdb_id"])
+                        picked_list.append(item2)
+                except Exception:
+                    pass
+        except concurrent.futures.TimeoutError:
+            pass
+        finally:
+            ex2.shutdown(wait=False, cancel_futures=True)
 
     # 상위 2편 스틸 백그라운드 예열 + RAM 캐시 여유 부족 시 자동 보충
     if picked_list:
