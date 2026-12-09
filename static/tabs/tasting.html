@@ -406,7 +406,7 @@
         if (done) return;
         done = true; clearTimeout(tmr);
         try {
-          // 1) 전체 프레임 9x9 그레이스케일 -> 가로(64b) + 세로(64b) = 128비트 dHash + 좌우 반전 dHash
+          // 1) 9x9 그레이스케일 -> 128비트 H+V dHash + 좌우 반전 dHash
           var cv = document.createElement("canvas");
           cv.width = 9; cv.height = 9;
           var g = cv.getContext("2d");
@@ -429,26 +429,60 @@
               bitsFlip.push(lum[y * 9 + fx] > lum[(y + 1) * 9 + fx] ? 1 : 0);
             }
           }
-          // 2) 중앙 80% 크롭 8x8 정규화 휘도 벡터 (레터박스·가장자리 미세 크롭·밝기 보정 중복까지 완벽 포착!)
-          var cw = im.naturalWidth || im.width || 300;
-          var ch = im.naturalHeight || im.height || 168;
-          var cv2 = document.createElement("canvas");
-          cv2.width = 8; cv2.height = 8;
-          var g2 = cv2.getContext("2d");
-          g2.drawImage(im, cw * 0.10, ch * 0.10, cw * 0.80, ch * 0.80, 0, 0, 8, 8);
-          var d2 = g2.getImageData(0, 0, 8, 8).data;
-          var vec = new Float32Array(64), mean = 0;
-          for (var k = 0; k < 64; k++) {
-            var v = (0.299 * d2[k * 4] + 0.587 * d2[k * 4 + 1] + 0.114 * d2[k * 4 + 2]) / 255.0;
-            vec[k] = v; mean += v;
-          }
-          mean /= 64.0;
-          var norm = 0;
-          for (var k2 = 0; k2 < 64; k2++) { vec[k2] -= mean; norm += vec[k2] * vec[k2]; }
-          norm = Math.sqrt(norm) || 1e-6;
-          for (var k3 = 0; k3 < 64; k3++) vec[k3] /= norm;
 
-          var res = { bits: bits, flip: bitsFlip, vec: vec, rgb: [mr / (81 * 255), mg / (81 * 255), mb / (81 * 255)] };
+          // 2) 64x36 분석 캔버스 -> 스튜디오 포스터/키아트 평탄도·흰색 그래픽 판별 + 전경 64-bin RGB 히스토그램!
+          var cv64 = document.createElement("canvas");
+          cv64.width = 64; cv64.height = 36;
+          var g64 = cv64.getContext("2d");
+          g64.drawImage(im, 0, 0, 64, 36);
+          var d64 = g64.getImageData(0, 0, 64, 36).data;
+          var lum64 = new Float32Array(64 * 36);
+          var fgHist = new Float32Array(64);
+          var fgSum = 0, whiteCnt = 0;
+          for (var p = 0; p < 64 * 36; p++) {
+            var r0 = d64[p * 4] / 255.0, g0 = d64[p * 4 + 1] / 255.0, b0 = d64[p * 4 + 2] / 255.0;
+            var lv = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+            lum64[p] = lv;
+            var isW = (r0 > 0.89 && g0 > 0.89 && b0 > 0.89);
+            if (isW) whiteCnt++;
+            if (!isW && lv > 0.05) {
+              var rb = Math.min(3, (r0 * 4) | 0), gb = Math.min(3, (g0 * 4) | 0), bb = Math.min(3, (b0 * 4) | 0);
+              fgHist[rb * 16 + gb * 4 + bb] += 1;
+              fgSum += 1;
+            }
+          }
+          if (fgSum > 0) for (var hb = 0; hb < 64; hb++) fgHist[hb] /= fgSum;
+
+          var flatCnt = 0, gradTot = 63 * 35;
+          for (var py = 0; py < 35; py++) {
+            for (var px = 0; px < 63; px++) {
+              var idx64 = py * 64 + px;
+              var dx = lum64[idx64 + 1] - lum64[idx64];
+              var dy = lum64[idx64 + 64] - lum64[idx64];
+              if (Math.hypot(dx, dy) < 0.024) flatCnt++;
+            }
+          }
+          var flatRatio = flatCnt / gradTot;
+          var whiteRatio = whiteCnt / (64 * 36);
+          // 스튜디오 단색 그라데이션 + 흰색 봉투/그래픽 홍보 키아트 포스터 자동 판별!
+          var isPromoPoster = (whiteRatio > 0.10 && flatRatio > 0.48) || (flatRatio > 0.66);
+
+          // 3) 24x14 시프트 불변 템플릿 매칭용 휘도 맵
+          var cv24 = document.createElement("canvas");
+          cv24.width = 24; cv24.height = 14;
+          var g24 = cv24.getContext("2d");
+          g24.drawImage(im, 0, 0, 24, 14);
+          var d24 = g24.getImageData(0, 0, 24, 14).data;
+          var grid24 = new Float32Array(24 * 14);
+          for (var q = 0; q < 24 * 14; q++) {
+            grid24[q] = (0.299 * d24[q * 4] + 0.587 * d24[q * 4 + 1] + 0.114 * d24[q * 4 + 2]) / 255.0;
+          }
+
+          var res = {
+            bits: bits, flip: bitsFlip, fgHist: fgHist, grid24: grid24,
+            flatRatio: flatRatio, whiteRatio: whiteRatio, isPromoPoster: isPromoPoster,
+            rgb: [mr / (81 * 255), mg / (81 * 255), mb / (81 * 255)]
+          };
           if (ck) _hashMemo[ck] = res;
           resolve(res);
         } catch (e) { resolve(null); }
@@ -464,22 +498,60 @@
     return c;
   }
 
-  function cosineSim(a, b) {
-    if (!a || !b) return 0;
-    var dot = 0;
-    for (var i = 0; i < a.length; i++) dot += a[i] * b[i];
-    return dot;
+  function bhattSim(hA, hB) {
+    if (!hA || !hB) return 0;
+    var s = 0;
+    for (var i = 0; i < 64; i++) s += Math.sqrt(hA[i] * hB[i]);
+    return s;
+  }
+
+  function maxShiftedPatchNcc(gA, gB) {
+    if (!gA || !gB) return 0;
+    var tw = 10, th = 7;
+    var starts = [[7, 1], [3, 2], [11, 2]];
+    var best = 0;
+    for (var si = 0; si < starts.length; si++) {
+      var sx0 = starts[si][0], sy0 = starts[si][1];
+      var tMean = 0;
+      for (var y = 0; y < th; y++) for (var x = 0; x < tw; x++) tMean += gA[(sy0 + y) * 24 + (sx0 + x)];
+      tMean /= (tw * th);
+      var tNorm = 0;
+      for (var y2 = 0; y2 < th; y2++) for (var x2 = 0; x2 < tw; x2++) {
+        var dv = gA[(sy0 + y2) * 24 + (sx0 + x2)] - tMean;
+        tNorm += dv * dv;
+      }
+      if (tNorm < 0.015) continue;
+      tNorm = Math.sqrt(tNorm);
+      for (var by = 0; by <= 14 - th; by += 1) {
+        for (var bx = 0; bx <= 24 - tw; bx += 2) {
+          var pMean = 0;
+          for (var yy = 0; yy < th; yy++) for (var xx = 0; xx < tw; xx++) pMean += gB[(by + yy) * 24 + (bx + xx)];
+          pMean /= (tw * th);
+          var dot = 0, pNorm = 0;
+          for (var yy2 = 0; yy2 < th; yy2++) for (var xx2 = 0; xx2 < tw; xx2++) {
+            var tv = gA[(sy0 + yy2) * 24 + (sx0 + xx2)] - tMean;
+            var pv = gB[(by + yy2) * 24 + (bx + xx2)] - pMean;
+            dot += tv * pv; pNorm += pv * pv;
+          }
+          if (pNorm < 0.015) continue;
+          var ncc = dot / (tNorm * Math.sqrt(pNorm));
+          if (ncc > best) best = ncc;
+        }
+      }
+    }
+    return best;
   }
 
   function isVisualDuplicate(h1, h2) {
     if (!h1 || !h2) return false;
-    var hd0 = hammingArr(h1.bits, h2.bits); // 128비트 기준
+    var hd0 = hammingArr(h1.bits, h2.bits);
     var hdF = hammingArr(h1.bits, h2.flip);
-    var cos = cosineSim(h1.vec, h2.vec);
-    var cDiff = Math.abs(h1.rgb[0] - h2.rgb[0]) + Math.abs(h1.rgb[1] - h2.rgb[1]) + Math.abs(h1.rgb[2] - h2.rgb[2]);
-    if (hd0 < 28 || hdF < 24) return true;
-    if (cos > 0.89 && cDiff < 0.24) return true;
-    if (hd0 < 38 && cos > 0.80 && cDiff < 0.14) return true;
+    if (hd0 < 30 || hdF < 26) return true;
+    var fgB = bhattSim(h1.fgHist, h2.fgHist);
+    var shNcc = maxShiftedPatchNcc(h1.grid24, h2.grid24);
+    if (shNcc > 0.84) return true;
+    if (fgB > 0.85 && shNcc > 0.65) return true;
+    if (fgB > 0.94 && hd0 < 48) return true;
     return false;
   }
 
@@ -498,9 +570,10 @@
     return Promise.all(probeList.map(function (u) {
       return computeStillHash(u).then(function (h) { return { u: u, h: h }; });
     })).then(function (rows) {
+      var pool = rows.filter(function (r) { return !(r.h && r.h.isPromoPoster); });
       var chosen = [];
-      for (var i = 0; i < rows.length && chosen.length < (cap || 8); i++) {
-        var cur = rows[i], dup = false;
+      for (var i = 0; i < pool.length && chosen.length < (cap || 8); i++) {
+        var cur = pool[i], dup = false;
         if (cur.h) {
           for (var j = 0; j < chosen.length; j++) {
             if (isVisualDuplicate(cur.h, chosen[j].h)) { dup = true; break; }
@@ -551,17 +624,17 @@
     item._deduped = true;
     var allCand = [].concat(item.stills || [], item.backup || []);
     return dedupeVisualStills(allCand, 8).then(function (clean) {
-      if (clean && clean.length) {
-        // 최소 2장 이상 원천 후보가 있었는데 1장으로 과도 축소되면 백업 1장 보존
-        if (clean.length === 1 && allCand.length >= 2) {
-          var alt = allCand.find(function (u) { return canonicalStillKey(u) !== canonicalStillKey(clean[0]); });
-          if (alt) clean.push(toHdStillUrl(alt));
+      if (!clean || clean.length < 2) {
+        item._badStills = true;
+        if (isCurrent && current && current.tmdb_id === item.tmdb_id && !revealed) {
+          nextMovie(false);
         }
-        item.stills = clean.slice(0, 3);
-        item.backup = clean.slice(3, 8);
-        if (isCurrent && current && current.tmdb_id === item.tmdb_id) {
-          syncStillUiInPlace();
-        }
+        return item;
+      }
+      item.stills = clean.slice(0, 3);
+      item.backup = clean.slice(3, 8);
+      if (isCurrent && current && current.tmdb_id === item.tmdb_id) {
+        syncStillUiInPlace();
       }
       return item;
     });
@@ -665,11 +738,12 @@
     stillIdx = 0;
     revealSeq++;
 
+    while (queue.length > 0 && queue[0] && queue[0]._badStills) queue.shift();
     if (queue.length > 0) {
       current = queue.shift();
       cleanItemStillsBg(current, true);
       preloadStills(current);
-      if (queue.length > 0) cleanItemStillsBg(queue[0], false).then(preloadStills);
+      if (queue.length > 0) cleanItemStillsBg(queue[0], false).then(function (q0) { if (q0 && !q0._badStills) preloadStills(q0); });
       renderStage();
       if (queue.length <= 3) fetchMoreBatch(6);
       return;

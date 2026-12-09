@@ -4040,13 +4040,22 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
     st_hd = []
     source_tag = "tmdb_scene_only"
 
-    # 1순위: IMDb still_frame (포스터·키아트 절대 미포함, 실제 영화 본편 스틸 프레임 HD UX1400!)
+    # 1순위: IMDb still_frame GraphQL + HTML 폴백 (포스터·키아트 절대 미포함, 실제 영화 본편 스틸 프레임 HD UX1400!)
     if imdb_id and not _prov_is_cooled("imdb_gql"):
         try:
             from urllib.parse import quote as _uq
             im_raw = _fetch_imdb_stills_graphql(imdb_id)
-            if len(im_raw) >= max(5, min_stills):
+            if len(im_raw) >= max(4, min_stills):
                 st_hd = [f"/api/watch/quiz-img?u={_uq(u, safe='')}" for u in im_raw[:10]]
+                source_tag = "imdb_still"
+        except Exception:
+            pass
+    if len(st_hd) < min_stills and imdb_id and not _prov_is_cooled("imdb_htm"):
+        try:
+            from urllib.parse import quote as _uq
+            im_h = _fetch_imdb_stills_html(imdb_id)
+            if len(im_h) >= max(4, min_stills):
+                st_hd = [f"/api/watch/quiz-img?u={_uq(u, safe='')}" for u in im_h[:10]]
                 source_tag = "imdb_still"
         except Exception:
             pass
@@ -4082,10 +4091,10 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
             seen_fp.add(fp)
             all_clean.append((int(b.get("vote_count") or 0), float(b.get("vote_average") or 0.0), fp, w))
 
-        # 백드롭이 10장 미만인 영화는 대부분 홍보용 가로 포스터/키아트뿐이므로 과감히 탈락!
-        if len(all_clean) < 10:
+        # 백드롭이 14장 미만인 영화는 스트리밍 플랫폼별 홍보 키아트 변형(봉투·좌우시프트)만 있을 확률이 높아 탈락!
+        if len(all_clean) < 14:
             return None
-        skip = max(5, int(len(all_clean) * 0.55))
+        skip = max(7, int(len(all_clean) * 0.60))
         tail = all_clean[skip:]
         # 오직 vote_count == 0 AND vote_average == 0 인 순수 무투표 본편 캡처만 통과!
         pure_frames = [x for x in tail if x[0] == 0 and x[1] <= 0.0]

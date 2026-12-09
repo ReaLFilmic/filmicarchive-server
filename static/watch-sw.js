@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v354";
-const CACHE_IMG    = "fa-img-v354";
-const CACHE_API    = "fa-api-v354";
+const CACHE_STATIC = "fa-static-v355";
+const CACHE_IMG    = "fa-img-v355";
+const CACHE_API    = "fa-api-v355";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 300;
 let _imgWriteTick = 0;
@@ -63,7 +63,10 @@ function isSwrApi(url) {
     p === "/api/home/curated-snapshot" ||
     p === "/api/critics/snapshot" ||
     p === "/api/cinema/now" ||
-    p.startsWith("/api/tmdb/posters/")
+    p.startsWith("/api/tmdb/posters/") ||
+    p.startsWith("/api/tmdb/discover/") ||
+    p.startsWith("/api/tmdb/trending/") ||
+    p.startsWith("/api/tmdb/movie/")
   );
 }
 

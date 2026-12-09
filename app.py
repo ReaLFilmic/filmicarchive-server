@@ -248,6 +248,10 @@ _TMDB_ALLOWED_PREFIXES = (
 )
 
 
+_TMDB_PROXY_INFLIGHT = {}
+_TMDB_PROXY_IF_LOCK = _threading.Lock()
+
+
 @app.route("/api/tmdb/<path:subpath>", methods=["GET"])
 def tmdb_proxy(subpath):
     clean = (subpath or "").lstrip("/")
@@ -279,13 +283,32 @@ def tmdb_proxy(subpath):
     else:
         upstream_params["api_key"] = key
 
+    wait_ev = None
+    with _TMDB_PROXY_IF_LOCK:
+        ex_ev = _TMDB_PROXY_INFLIGHT.get(ckey)
+        if ex_ev is not None:
+            wait_ev = ex_ev
+        else:
+            _TMDB_PROXY_INFLIGHT[ckey] = _threading.Event()
+    if wait_ev is not None:
+        wait_ev.wait(timeout=4.5)
+        with _TMDB_PROXY_LOCK:
+            hit2 = _TMDB_PROXY_CACHE.get(ckey)
+            if hit2 and hit2[0] > _time.monotonic():
+                return Response(hit2[2], status=hit2[1], mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800"})
+
     try:
-        r = _TMDB_PROXY_SESSION.get(
-            f"https://api.themoviedb.org/3/{clean}",
-            params=upstream_params,
-            headers=headers,
-            timeout=6.0,
-        )
+        r = None
+        for _att in range(2):
+            r = _TMDB_PROXY_SESSION.get(
+                f"https://api.themoviedb.org/3/{clean}",
+                params=upstream_params,
+                headers=headers,
+                timeout=4.5,
+            )
+            if r.status_code not in (429, 500, 502, 503, 504) or _att == 1:
+                break
+            _time.sleep(0.22)
         body = r.content
         if r.status_code == 200 and len(body) < 400_000:
             ttl = 3600.0 if clean.startswith(("configuration", "genre/")) else (1800.0 if clean.startswith("movie/") else 900.0)
@@ -301,6 +324,12 @@ def tmdb_proxy(subpath):
         return Response(body, status=r.status_code, mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800"})
     except Exception:
         return jsonify({"error": "TMDB 서버 연결에 실패했습니다"}), 502
+    finally:
+        if wait_ev is None:
+            with _TMDB_PROXY_IF_LOCK:
+                ev_done = _TMDB_PROXY_INFLIGHT.pop(ckey, None)
+                if ev_done:
+                    ev_done.set()
 
 # ── 홈 상단 큐레이션 1-요청 초고속 일괄 리졸버 (서버 RAM 캐시 + 12병렬 TMDB 조회) ──
 import math as _cur_math
@@ -2235,7 +2264,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=351>; rel=preload; as=style, </app.js?v=351>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=355>; rel=preload; as=style, </app.js?v=355>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

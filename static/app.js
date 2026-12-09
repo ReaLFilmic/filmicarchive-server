@@ -480,6 +480,10 @@
              label: isToken ? "v4 읽기 토큰" : "v3 API 키" };
   }
 
+  var _tmdbMemCache = {};    // url -> { exp, data }
+  var _tmdbInflight = {};    // url -> Promise
+  var _tmdbMemKeys  = [];
+
   function tmdb(path, a, extra) {
     var u, opt;
     if (a && a.proxy) {
@@ -494,7 +498,12 @@
           "language=ko-KR" + (extra || "");
       opt = a.bearer ? { headers: { Authorization: "Bearer " + a.key } } : {};
     }
-    return fetch(u, opt).then(function (r) {
+    var nowMs = Date.now();
+    var hit = _tmdbMemCache[u];
+    if (hit && hit.exp > nowMs) return Promise.resolve(hit.data);
+    if (_tmdbInflight[u]) return _tmdbInflight[u];
+
+    var p = fetch(u, opt).then(function (r) {
       if (r.status === 401) { var e = new Error("키가 거부되었습니다 (401)"); e.code = 401; throw e; }
       if (r.status === 404) { var e4 = new Error("경로를 찾을 수 없습니다 (404)"); e4.code = 404; throw e4; }
       if (r.status === 429) { var e9 = new Error("요청이 너무 잦습니다 (429)"); e9.code = 429; throw e9; }
@@ -504,7 +513,23 @@
       var e = new Error("네트워크 요청 자체가 막혔습니다 (" + (netErr && netErr.message || "fetch 실패") + ")");
       e.code = "net";
       throw e;
+    }).then(function (data) {
+      delete _tmdbInflight[u];
+      if (data && typeof data === "object") {
+        if (!_tmdbMemCache[u]) _tmdbMemKeys.push(u);
+        _tmdbMemCache[u] = { exp: Date.now() + 900000, data: data };
+        if (_tmdbMemKeys.length > 360) {
+          var drop = _tmdbMemKeys.splice(0, 80);
+          drop.forEach(function (dk) { delete _tmdbMemCache[dk]; });
+        }
+      }
+      return data;
+    }, function (err) {
+      delete _tmdbInflight[u];
+      throw err;
     });
+    _tmdbInflight[u] = p;
+    return p;
   }
 
   /* 원인별 안내 — 이 부분이 없으면 "0편 받았습니다" 만 보이고 이유를 알 수 없습니다. */
@@ -2581,6 +2606,23 @@
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (key.length < 20) return Promise.reject(new Error("TMDB 키가 없습니다"));
     var o = opts || {};
+    var pg = Number(page) || 1;
+    // 평가 탭 첫 진입 0ms 가속: 부트 번들에서 이미 받은 홈 4대 목록과 조건이 맞으면 즉시 반환!
+    if (pg === 1 && !o.genre && !o.from && !o.to && !o.maxRuntime && !o.originCountry && !o.nonEn && !o.maxVotes) {
+      var sBy = o.sort || "vote_count.desc";
+      if (!o.lang && sBy === "vote_count.desc" && mMostRatedCache && mMostRatedCache.length >= 16) {
+        return Promise.resolve(mMostRatedCache.slice());
+      }
+      if (!o.lang && sBy === "popularity.desc" && mTrendingCache && mTrendingCache.length >= 16) {
+        return Promise.resolve(mTrendingCache.slice());
+      }
+      if (o.lang === "ko" && sBy === "vote_count.desc" && mKoCache && mKoCache.length >= 14) {
+        return Promise.resolve(mKoCache.slice());
+      }
+      if (!o.lang && sBy === "vote_average.desc" && mTopRatedCache && mTopRatedCache.length >= 14) {
+        return Promise.resolve(mTopRatedCache.slice());
+      }
+    }
     var gStr = String(o.genre || "");
     var wantsDoc = !!o.allowDocu || /(^|[,|])99($|[,|])/.test(gStr);
     var wgList = String(o.withoutGenres || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
@@ -5228,7 +5270,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "351";
+  var TAB_VER = "355";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5708,21 +5750,27 @@
     preScheduled = true;
     if (!navigator.onLine) return;
     // 홈 렌더링이 안정된 유휴 시간에 핵심 탭 HTML 텍스트만 가볍게 선적재 (iframe 미생성 · 0ms 탭 전환!)
-    var warmTabs = ["shelf", "together", "tasting", "bedtime", "atlas", "record", "quiz", "alchemy"];
+    var warmTabs = ["rate", "collection", "record", "tasting", "bedtime", "quiz", "cinema", "together", "shelf", "atlas", "alchemy"];
     var runWarm = function () {
       var idx = 0;
       function next() {
         if (idx >= warmTabs.length || document.hidden) return;
         var k = warmTabs[idx++];
         if (!_tabDocCache[k]) loadTabDoc(k).catch(function () {});
-        setTimeout(next, 240);
+        setTimeout(next, 130);
       }
       next();
+      // 평가 탭 1·2페이지 목록도 유휴 시 선적재 -> 평가 탭 클릭 즉시 ~0ms 렌더!
+      setTimeout(function () {
+        if (document.hidden || typeof APP.popular !== "function") return;
+        APP.popular(1, { sort: "vote_count.desc", minVotes: 300 }).catch(function () {});
+        APP.popular(2, { sort: "vote_count.desc", minVotes: 300 }).catch(function () {});
+      }, 450);
     };
     setTimeout(function () {
-      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 3500 });
+      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 2200 });
       else runWarm();
-    }, 1500);
+    }, 650);
   }
   // 홈/모달 카드 포인터 호버·터치 시 작품 상세(APP.preview) 선행 프리패치 (클릭 즉시 모달 표시!)
   (function bindCardDetailPrefetch() {
@@ -9118,6 +9166,15 @@
     });
 
     var mnav = document.getElementById("mnav");
+    if (mnav) {
+      var preMobNav = function (e) {
+        var b = e.target.closest && e.target.closest("[data-mtab]");
+        var tk = b && b.getAttribute("data-mtab");
+        if (tk && tk !== "mhome" && tk !== "search" && !_tabDocCache[tk]) loadTabDoc(tk).catch(function () {});
+      };
+      mnav.addEventListener("pointerenter", preMobNav, { passive: true, capture: true });
+      mnav.addEventListener("touchstart", preMobNav, { passive: true });
+    }
     if (mnav) mnav.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-mtab]");
       if (!b) return;
@@ -11032,7 +11089,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=351").then(function (mod) {
+          import("/xray.js?v=355").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11045,7 +11102,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=351").then(function (mod) {
+          import("/diorama25d.js?v=355").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
@@ -13584,12 +13641,26 @@
     if (k === "collage" && !(APP.me && APP.me.logged_in)) enterGuestCollage();
     else if (prev === "collage" && k !== "collage") leaveGuestCollage();
     current = k;
-    /* 탭을 떠날 때 이전 탭 iframe 을 제거해, 다시 돌아오면 항상 처음 상태로 깨끗하게 열립니다. */
+    /* v355 초고속 LRU 탭 풀: 무거운 WebGL 탭(shelf/atlas/shop)만 떠날 때 해제하고,
+       평가·기록·컬렉션·테이스팅·퀴즈·취침 전 영화 등 경량 탭은 최대 5개까지 메모리에 유지해 재진입 0ms! */
+    var HEAVY_DISPOSE_TABS = { shelf: 1, atlas: 1, shop: 1 };
+    if (!window.__faTabLru) window.__faTabLru = [];
+    if (!isMHome && !finding && !needLogin && want && !HEAVY_DISPOSE_TABS[want]) {
+      window.__faTabLru = window.__faTabLru.filter(function (x) { return x !== want; });
+      window.__faTabLru.push(want);
+      while (window.__faTabLru.length > 5) {
+        var evict = window.__faTabLru.shift();
+        if (evict !== want && made[evict]) {
+          made[evict].remove();
+          delete made[evict];
+        }
+      }
+    }
     KEYS.forEach(function (n) {
       var f = made[n];
       if (!f) return;
       if (isMHome || finding || needLogin || n !== want) {
-        if (f._prefetch) {
+        if (f._prefetch || (!HEAVY_DISPOSE_TABS[n] && window.__faTabLru.indexOf(n) >= 0)) {
           f.hidden = true;
         } else {
           f.remove();
