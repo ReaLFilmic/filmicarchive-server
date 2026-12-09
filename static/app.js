@@ -2983,6 +2983,24 @@
       return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
     }).catch(function () { return []; });
   };
+  APP.fetchBedtimeRecommend = function (payload) {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve([]);
+    return fetch("/api/bedtime/recommend", {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+      body: JSON.stringify(payload || {})
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+    }).catch(function () { return []; });
+  };
+  APP.enrichBedtimeLibrary = function (ids) {
+    if (!(location.protocol === "http:" || location.protocol === "https:") || !ids || !ids.length) return Promise.resolve({});
+    return fetch("/api/bedtime/enrich-library", {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+      body: JSON.stringify({ ids: ids })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      return (d && d.ok && d.items) ? d.items : {};
+    }).catch(function () { return {}; });
+  };
   APP.prewarmTastingBatch = function () {
     if (_tastingPre || !(location.protocol === "http:" || location.protocol === "https:")) return;
     var ex = [];
@@ -5131,7 +5149,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "collection", "tasting", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -5204,7 +5222,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "340";
+  var TAB_VER = "341";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5547,7 +5565,7 @@
     { id: "show", label: "상영",
       secs: ["cinema", "seatview", "calendar", "biff", "together"] },
     { id: "coll", label: "컬렉션",
-      secs: ["collection", "tasting", "atlas", "alchemy", "quiz", "shop"] },
+      secs: ["collection", "tasting", "bedtime", "atlas", "alchemy", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
@@ -5567,6 +5585,7 @@
     together:   { name: "온라인 시네마" },
     collection: { name: "선정 목록" },
     tasting:    { name: "블라인드 테이스팅" },
+    bedtime:    { name: "취침 전 영화" },
     atlas:      { name: "성지순례 3D" },
     alchemy:    { name: "DNA 연금술" },
     quiz:       { name: "영화 퀴즈" },
@@ -5677,7 +5696,7 @@
     preScheduled = true;
     if (!navigator.onLine) return;
     // 홈 렌더링이 안정된 유휴 시간에 핵심 탭 HTML 텍스트만 가볍게 선적재 (iframe 미생성 · 0ms 탭 전환!)
-    var warmTabs = ["shelf", "together", "tasting", "atlas", "record", "quiz", "alchemy"];
+    var warmTabs = ["shelf", "together", "tasting", "bedtime", "atlas", "record", "quiz", "alchemy"];
     var runWarm = function () {
       var idx = 0;
       function next() {
@@ -10884,7 +10903,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=340").then(function (mod) {
+          import("/xray.js?v=341").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10897,7 +10916,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=340").then(function (mod) {
+          import("/diorama25d.js?v=341").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

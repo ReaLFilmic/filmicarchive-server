@@ -1835,7 +1835,7 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 _HOT_STATIC_PATHS = frozenset((
     "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
-    "/tabs/tasting.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
+    "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
     "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html",
@@ -2004,6 +2004,7 @@ def _boot_prewarm_home_worker():
             "/tabs/collection.html",
             "/tabs/together.html",
             "/tabs/tasting.html",
+            "/tabs/bedtime.html",
             "/tabs/atlas.html",
             "/tabs/alchemy.html",
             "/tabs/zine.html",
@@ -2180,7 +2181,7 @@ google = oauth.register(
 # SPA History API 경로 목록 (정적 파일/API/상영관 경로와 충돌하지 않도록 명시 등록)
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
-    "collection", "tasting", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
+    "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
     "quiz", "shop", "board", "search",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
@@ -2232,7 +2233,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=340>; rel=preload; as=style, </app.js?v=340>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=341>; rel=preload; as=style, </app.js?v=341>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4305,6 +4306,254 @@ def api_tmdb_seed_meta():
     if to_save:
         _BG_PREWARM_POOL.submit(_film_meta_save_many, to_save)
     return jsonify({"ok": True, "queued": len(to_save)})
+
+
+
+# ──────────────────────────── 취침 전 딱 끝나는 영화 (Exact Bedtime Picker · v341) ────────────────────────────
+_BEDTIME_DISC_CACHE = {}   # (min_rt, max_rt, genre, ott_only) -> (expires_at, [tid, ...])
+_BEDTIME_DET_CACHE  = {}   # tid -> (expires_at, packed_dict)
+_BEDTIME_LOCK = _threading.Lock()
+
+_BEDTIME_KR_OTT = {
+    "netflix": ("넷플릭스", "https://www.netflix.com/search?q="),
+    "netflix standard with ads": ("넷플릭스", "https://www.netflix.com/search?q="),
+    "watcha": ("왓챠", "https://watcha.com/search?query="),
+    "wavve": ("웨이브", "https://www.wavve.com/search?searchWord="),
+    "tving": ("티빙", "https://www.tving.com/search/main?keyword="),
+    "disney plus": ("디즈니+", "https://www.disneyplus.com/ko-kr/search?q="),
+    "coupang play": ("쿠팡플레이", "https://www.coupangplay.com/search?query="),
+    "apple tv plus": ("Apple TV+", "https://tv.apple.com/kr/search?term="),
+    "apple tv+": ("Apple TV+", "https://tv.apple.com/kr/search?term="),
+    "apple tv": ("Apple TV", "https://tv.apple.com/kr/search?term="),
+    "amazon prime video": ("프라임 비디오", "https://www.primevideo.com/search/ref=atv_nb_sr?phrase="),
+    "google play movies": ("Google Play", "https://play.google.com/store/search?c=movies&q="),
+    "naver store": ("시리즈온", "https://serieson.naver.com/v3/search?query="),
+}
+
+
+def _extract_bedtime_kr_ott(wp_obj, title):
+    from urllib.parse import quote as _uquote
+    kr = ((wp_obj or {}).get("results") or {}).get("KR") or {}
+    fb_link = str(kr.get("link") or "")
+    q = _uquote(str(title or "").strip())
+
+    def _map(arr):
+        seen = set()
+        out = []
+        for p in (arr or []):
+            if not isinstance(p, dict):
+                continue
+            raw_n = str(p.get("provider_name") or "").strip()
+            if not raw_n:
+                continue
+            info = _BEDTIME_KR_OTT.get(raw_n.lower())
+            name = info[0] if info else raw_n
+            if name in seen:
+                continue
+            seen.add(name)
+            url = (info[1] + q) if (info and q) else fb_link
+            lp = str(p.get("logo_path") or "")
+            out.append({
+                "name": name,
+                "logo": ("https://image.tmdb.org/t/p/w92" + lp) if lp else "",
+                "url": url,
+            })
+        return out
+
+    flat = _map((kr.get("flatrate") or []) + (kr.get("free") or []) + (kr.get("ads") or []))
+    rent = _map((kr.get("rent") or []) + (kr.get("buy") or []))
+    return {"link": fb_link, "flatrate": flat[:6], "rent": rent[:4]}
+
+
+def _fetch_bedtime_movie_detail(tid, key):
+    tid_i = int(tid or 0)
+    if tid_i <= 0 or not key:
+        return None
+    now = _time.monotonic()
+    with _BEDTIME_LOCK:
+        hit = _BEDTIME_DET_CACHE.get(tid_i)
+        if hit and hit[0] > now:
+            return dict(hit[1])
+    d = _cur_tmdb_get(
+        f"movie/{tid_i}",
+        {"language": "ko-KR", "append_to_response": "credits,watch/providers"},
+        key,
+        3.0,
+    )
+    if not isinstance(d, dict) or not d.get("id"):
+        return None
+    rt = int(d.get("runtime") or 0)
+    if rt < 45 or rt > 260:
+        return None
+    title_ko = str(d.get("title") or d.get("original_title") or "").strip()
+    title_en = str(d.get("original_title") or title_ko).strip()
+    crew = (d.get("credits") or {}).get("crew") or []
+    dir_name = next((str(c.get("name") or "") for c in crew if c.get("job") == "Director"), "")
+    genres = [str(g.get("name") or "") for g in (d.get("genres") or []) if g.get("name")][:3]
+    pp = str(d.get("poster_path") or "")
+    bp = str(d.get("backdrop_path") or "")
+    ott = _extract_bedtime_kr_ott(d.get("watch/providers"), title_ko or title_en)
+    out = {
+        "tmdbId": tid_i,
+        "ko": title_ko,
+        "en": title_en,
+        "year": str(d.get("release_date") or "")[:4],
+        "runtime": rt,
+        "director": dir_name,
+        "genres": genres,
+        "vote": round(float(d.get("vote_average") or 0), 1),
+        "overview": str(d.get("overview") or "").strip()[:160],
+        "poster": ("https://image.tmdb.org/t/p/w342" + pp) if pp else "",
+        "backdrop": ("https://image.tmdb.org/t/p/w780" + bp) if bp else "",
+        "ott": ott,
+        "hasFlatrate": bool(ott["flatrate"]),
+    }
+    with _BEDTIME_LOCK:
+        if len(_BEDTIME_DET_CACHE) >= 1500:
+            _BEDTIME_DET_CACHE.clear()
+        _BEDTIME_DET_CACHE[tid_i] = (now + 86400.0, out)
+    return dict(out)
+
+
+@app.route("/api/bedtime/recommend", methods=["POST"])
+def api_bedtime_recommend():
+    """취침 전 딱 끝나는 영화: 희망 최대 러닝타임(max_runtime)에 딱 맞는 명작 + 한국 OTT 바로가기 고속 반환."""
+    body = request.get_json(silent=True) or {}
+    try:
+        max_rt = max(55, min(240, int(body.get("max_runtime") or 120)))
+    except Exception:
+        max_rt = 120
+    try:
+        min_rt = max(45, min(max_rt - 5, int(body.get("min_runtime") or max(65, max_rt - 38))))
+    except Exception:
+        min_rt = max(65, max_rt - 38)
+    genre_s = str(body.get("genre") or "").strip()
+    genre_id = genre_s if re.match(r"^\d+(?:,\d+)*$", genre_s) else ""
+    ott_only = bool(body.get("ott_only"))
+
+    ex_set = set()
+    for x in (body.get("exclude") or [])[:3000]:
+        try:
+            n = int(x)
+            if n > 0:
+                ex_set.add(n)
+        except Exception:
+            pass
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "items": []}), 500
+
+    # 캐시 효율을 위해 5분 단위로 버킷화하여 다이얼 조작 시 즉시 응답!
+    b_max = min(240, ((max_rt + 4) // 5) * 5)
+    b_min = max(45, (min_rt // 5) * 5)
+    ck = (b_min, b_max, genre_id, ott_only)
+    now = _time.monotonic()
+    cand_ids = None
+    with _BEDTIME_LOCK:
+        hit = _BEDTIME_DISC_CACHE.get(ck)
+        if hit and hit[0] > now:
+            cand_ids = list(hit[1])
+
+    if cand_ids is None:
+        base_p = {
+            "language": "ko-KR",
+            "include_adult": "false",
+            "include_video": "false",
+            "sort_by": "vote_average.desc",
+            "vote_count.gte": "350" if (b_max - b_min <= 25 or genre_id) else "700",
+            "with_runtime.gte": str(b_min),
+            "with_runtime.lte": str(b_max),
+        }
+        if genre_id:
+            base_p["with_genres"] = genre_id
+        if ott_only:
+            base_p["watch_region"] = "KR"
+            base_p["with_watch_monetization_types"] = "flatrate|free"
+
+        # 2페이지 병렬 조회로 충분한 미평가 명작 풀 확보
+        f1 = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", dict(base_p, page="1"), key, 3.0)
+        f2 = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", dict(base_p, page="2"), key, 3.0)
+        ids_seen = set()
+        cand_ids = []
+        for fut in (f1, f2):
+            try:
+                res = fut.result(timeout=3.4) or {}
+                for row in (res.get("results") or []):
+                    tid = int((row or {}).get("id") or 0)
+                    if tid > 0 and tid not in ids_seen and row.get("poster_path"):
+                        ids_seen.add(tid)
+                        cand_ids.append(tid)
+            except Exception:
+                pass
+        # 결과가 너무 적으면 투표수 문턱을 낮춰 1회 보강
+        if len(cand_ids) < 8:
+            p_fb = dict(base_p, page="1")
+            p_fb["vote_count.gte"] = "120"
+            d_fb = _cur_tmdb_get("discover/movie", p_fb, key, 2.8) or {}
+            for row in (d_fb.get("results") or []):
+                tid = int((row or {}).get("id") or 0)
+                if tid > 0 and tid not in ids_seen and row.get("poster_path"):
+                    ids_seen.add(tid)
+                    cand_ids.append(tid)
+        with _BEDTIME_LOCK:
+            if len(_BEDTIME_DISC_CACHE) >= 300:
+                _BEDTIME_DISC_CACHE.clear()
+            _BEDTIME_DISC_CACHE[ck] = (now + 1200.0, list(cand_ids))
+
+    filtered = [tid for tid in cand_ids if tid not in ex_set][:18]
+    if not filtered:
+        filtered = cand_ids[:16]
+
+    futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_bedtime_movie_detail, tid, key) for tid in filtered}
+    items = []
+    for tid in filtered:
+        try:
+            it = futs[tid].result(timeout=3.6)
+            if not it:
+                continue
+            if it["runtime"] > max_rt or it["runtime"] < min_rt:
+                continue
+            if ott_only and not it["hasFlatrate"]:
+                continue
+            items.append(it)
+        except Exception:
+            pass
+
+    # 취침 목표 시각에 가장 딱 맞게 끝나는 작품 우선(여유 0~15분), 동률 시 평점순
+    items.sort(key=lambda x: (abs(max_rt - x["runtime"]), -x["vote"]))
+    resp = jsonify({"ok": True, "items": items[:14]})
+    resp.headers["Cache-Control"] = "private, max-age=180"
+    return resp
+
+
+@app.route("/api/bedtime/enrich-library", methods=["POST"])
+def api_bedtime_enrich_library():
+    """유저의 미관람·보고 싶어요 서재 작품들에 정확한 러닝타임과 한국 OTT 바로가기를 병렬 보강."""
+    body = request.get_json(silent=True) or {}
+    ids = []
+    seen = set()
+    for x in (body.get("ids") or [])[:24]:
+        try:
+            n = int(x)
+            if n > 0 and n not in seen:
+                seen.add(n)
+                ids.append(n)
+        except Exception:
+            pass
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not ids or not key:
+        return jsonify({"ok": True, "items": {}})
+    futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_bedtime_movie_detail, tid, key) for tid in ids}
+    out = {}
+    for tid, fut in futs.items():
+        try:
+            it = fut.result(timeout=3.6)
+            if it:
+                out[str(tid)] = it
+        except Exception:
+            pass
+    return jsonify({"ok": True, "items": out})
 
 
 @app.route("/api/tmdb/batch-brief", methods=["POST"])

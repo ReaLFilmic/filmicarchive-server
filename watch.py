@@ -2942,16 +2942,54 @@ _QUIZ_IMG_INFLIGHT = {}
 _QUIZ_IMG_INFLIGHT_LOCK = threading.Lock()
 
 
-def _fast_still_urls(urls):
-    """TMDB 스틸은 Render 프록시 경유 대신 TMDB 엣지 CDN 직통 URL로 변환해 로딩 지연 대폭 단축."""
+def _still_canonical_key(url):
+    """동일 이미지의 해상도/프록시 변형 URL을 하나의 고유 자산 키로 정규화해 중복 차단."""
+    from urllib.parse import parse_qs as _pqs, urlparse as _up
+    s = str(url or "").strip()
+    if not s:
+        return ""
+    if s.startswith("/api/watch/quiz-img?"):
+        qs = _pqs(_up(s).query)
+        s = (qs.get("u") or [s])[0]
+    elif s.startswith("/api/watch/tmdb-img/"):
+        s = "https://image.tmdb.org/t/p/" + s[len("/api/watch/tmdb-img/"):]
+    m_tm = re.search(r"image\.tmdb\.org/t/p/[^/]+(/[^?#]+)", s)
+    if m_tm:
+        return "tmdb:" + m_tm.group(1).lower()
+    if "media-amazon.com/images/" in s:
+        base = re.sub(r"\._V1_.*$", "", s.split("?", 1)[0], flags=re.I)
+        return "imdb:" + base.rsplit("/", 1)[-1].lower()
+    return "url:" + s.split("?", 1)[0].lower()
+
+
+def _fast_still_urls(urls, hd=False):
+    """TMDB 엣지 CDN 직통 변환 + 블라인드 테이스팅 고해상도(TMDB w1280 · IMDb UX1400) 승격 + URL 중복 제거."""
+    from urllib.parse import parse_qs as _pqs, urlparse as _up, quote as _uq
     out = []
+    seen = set()
     for u in (urls or []):
         if not isinstance(u, str) or not u:
             continue
-        if u.startswith("/api/watch/tmdb-img/"):
-            out.append("https://image.tmdb.org/t/p/" + u[len("/api/watch/tmdb-img/"):])
-        else:
-            out.append(u)
+        ck = _still_canonical_key(u)
+        if ck and ck in seen:
+            continue
+        if ck:
+            seen.add(ck)
+        nu = u
+        if nu.startswith("/api/watch/tmdb-img/"):
+            sub = nu[len("/api/watch/tmdb-img/"):]
+            if hd:
+                sub = re.sub(r"^w(?:300|500|780)/", "w1280/", sub)
+            nu = "https://image.tmdb.org/t/p/" + sub
+        elif hd and "image.tmdb.org/t/p/" in nu:
+            nu = re.sub(r"/t/p/w(?:300|500|780)/", "/t/p/w1280/", nu)
+        elif hd and nu.startswith("/api/watch/quiz-img?"):
+            qs = _pqs(_up(nu).query)
+            raw_u = (qs.get("u") or [""])[0]
+            if raw_u and "media-amazon.com/images/" in raw_u:
+                hi_u = re.sub(r"\._V1_.*?\.(jpg|jpeg|png|webp)$", "._V1_QL85_UX1400_.jpg", raw_u, flags=re.I)
+                nu = f"/api/watch/quiz-img?u={_uq(hi_u, safe='')}"
+        out.append(nu)
     return out
 
 
@@ -3799,7 +3837,9 @@ def watch_tasting_batch():
         st = [u for u in (rec.get("stills") or []) if u]
         if tid <= 0 or len(st) < 3:
             return None
-        fast_st = _fast_still_urls(st)
+        fast_st = _fast_still_urls(st, hd=True)
+        if len(fast_st) < 3:
+            return None
         return {
             "tmdb_id": tid,
             "ko": str(rec.get("ko") or ""),
