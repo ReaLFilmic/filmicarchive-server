@@ -1,542 +1,420 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>시네마 성지순례 아틀라스 · 3D 지구본</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>성지순례 3D</title>
 <style>
   :root{
-    --panel:#14151a; --panel2:#1c1d24; --edge:rgba(255,255,255,.10); --edge-hi:rgba(255,255,255,.24);
-    --paper:#f4f4f7; --sub:#c8cad6; --mut:#8c90a0; --accent:#38bdf8; --gold:#fbbf24;
-    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
+    --bg:transparent;--panel:#121319;--panel2:#1a1c25;--panel3:#222532;
+    --ink:#f3f4f8;--mut:#9a9dad;--dim:#6f7386;
+    --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.22);
+    --accent:#f4f4f7;--accent-ink:#111114;--sky:#38bdf8;--mint:#34d399;--gold:#fbbf24;--rose:#fb7185;
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Noto Sans KR",system-ui,sans-serif;
   }
   html[data-mode="light"]{
-    --panel:#ffffff; --panel2:#f4f5f9; --edge:rgba(0,0,0,.09); --edge-hi:rgba(0,0,0,.22);
-    --paper:#141518; --sub:#424652; --mut:#6d7280; --accent:#0284c7; --gold:#d97706;
+    --panel:#ffffff;--panel2:#f3f4f8;--panel3:#e8eaf2;
+    --ink:#141418;--mut:#555866;--dim:#7b7f90;
+    --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.22);
+    --accent:#141418;--accent-ink:#ffffff;--sky:#0284c7;--mint:#059669;--gold:#b45309;--rose:#e11d48;
   }
   *{box-sizing:border-box}
-  body{margin:0;color:var(--paper);font-family:var(--sans);background:transparent}
-  .wrap{max-width:1240px;margin:0 auto;padding:12px 6px 36px;display:flex;flex-direction:column;gap:16px}
-  .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .hd h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em}
-  .hd p{margin:4px 0 0;font-size:13px;color:var(--mut)}
-  .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .pill{
-    height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;
-    border:1px solid var(--edge);background:var(--panel2);color:var(--sub);font-family:var(--sans);
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:8px 14px 48px}
+
+  /* 상단 지역 선택 헤더 */
+  .top-bar{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+  .hd-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .hd-row h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
+  .hd-row p{margin:3px 0 0;font-size:12px;color:var(--mut)}
+  .search-form{display:flex;gap:6px;align-items:center;flex:1;max-width:390px;min-width:230px}
+  .search-in{
+    flex:1;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--edge-hi);
+    background:var(--panel);color:var(--ink);font:inherit;font-size:13px;outline:none;
   }
-  .pill[aria-pressed="true"]{background:var(--paper);color:var(--panel);border-color:var(--paper)}
-  .main-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(310px,.9fr);gap:14px;align-items:stretch}
-  @media (max-width:860px){ .main-grid{grid-template-columns:1fr} }
+  .search-in:focus{border-color:var(--sky)}
+  .btn{
+    height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--edge-hi);
+    background:var(--panel2);color:var(--ink);font:inherit;font-size:12px;font-weight:700;
+    cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    text-decoration:none;
+  }
+  .btn:hover{border-color:var(--sky)}
+  .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800}
+  .btn.sky{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:var(--sky)}
+  .btn.mint{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.45);color:var(--mint)}
+
+  .hub-strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .hub-strip::-webkit-scrollbar{display:none}
+  .hub-pill{
+    flex:none;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--edge);
+    background:var(--panel);color:var(--mut);font:inherit;font-size:12px;font-weight:700;cursor:pointer;
+  }
+  .hub-pill:hover{border-color:var(--edge-hi);color:var(--ink)}
+  .hub-pill.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+  /* 메인 2열 레이아웃 (좌: 초정밀 3D 지구본 / 우: 지역 영화 목록 & 1일 코스 생성기) */
+  .main-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(340px,0.92fr);gap:14px;align-items:start}
 
   .globe-card{
-    position:relative;border-radius:18px;overflow:hidden;min-height:470px;
-    background:radial-gradient(ellipse at 50% 42%,#0e192c 0%,#060911 72%);
-    border:1px solid var(--edge);box-shadow:0 20px 54px rgba(0,0,0,.35);
+    position:relative;border-radius:16px;overflow:hidden;
+    background:radial-gradient(circle at 50% 45%,#0b1526 0%,#050810 100%);
+    border:1px solid var(--edge);box-shadow:0 20px 52px rgba(0,0,0,.38);
   }
-  #globeCanvas{width:100%;height:100%;min-height:470px;display:block;cursor:grab;touch-action:none}
+  #globeCanvas{display:block;width:100%;height:560px;cursor:grab;touch-action:none}
   #globeCanvas:active{cursor:grabbing}
-  .globe-hud{
-    position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none;
+
+  .g-hud-top{
+    position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;
+    gap:8px;pointer-events:none;flex-wrap:wrap;
   }
-  .g-stat{
-    padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700;color:#e6f4ff;
-    background:rgba(8,12,22,.76);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);
+  .g-badge{
+    pointer-events:auto;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+    background:rgba(10,14,24,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.14);color:#f3f4f8;font-size:12px;font-weight:700;
   }
-  .g-stat b{color:#fbbf24}
-  .globe-hint{
-    position:absolute;left:14px;bottom:12px;font-size:11px;color:rgba(226,238,255,.72);
-    background:rgba(8,12,22,.68);padding:4px 10px;border-radius:999px;pointer-events:none;
+  .g-dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+  .g-ctrls{pointer-events:auto;display:flex;gap:5px;flex-wrap:wrap}
+  .g-btn{
+    height:30px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(10,14,24,.78);backdrop-filter:blur(10px);color:#f3f4f8;
+    font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
+  }
+  .g-btn:hover{border-color:#38bdf8;color:#38bdf8}
+  .g-btn.on{background:#38bdf8;border-color:#38bdf8;color:#06111c}
+
+  /* 3D 핀 호버 라벨 & 선택 스팟 카드 */
+  .g-tip{
+    position:absolute;pointer-events:none;z-index:5;padding:6px 10px;border-radius:8px;
+    background:rgba(8,10,16,.92);border:1px solid rgba(56,189,248,.45);color:#fff;
+    font-size:11.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-125%);
+    box-shadow:0 8px 24px rgba(0,0,0,.5);
+  }
+  .g-spot-pop{
+    position:absolute;left:12px;right:12px;bottom:12px;z-index:6;
+    display:flex;gap:12px;align-items:center;padding:11px 13px;border-radius:13px;
+    background:rgba(11,14,22,.90);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.16);color:#f3f4f8;
+  }
+  .g-spot-pop[hidden]{display:none}
+  .g-spot-pop img{width:48px;height:70px;border-radius:6px;object-fit:cover;flex:none;background:#1e2230}
+  .g-spot-info{flex:1;min-width:0}
+  .g-spot-info h4{margin:0;font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g-spot-info .sub{font-size:11.5px;color:#9cc8e8;margin-top:2px;font-weight:600}
+  .g-spot-info p{margin:3px 0 0;font-size:11.5px;color:rgba(243,244,248,.74);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .g-spot-acts{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+  .g-spot-acts .btn{height:28px;padding:0 9px;font-size:11px;border-radius:8px}
+  .g-close{
+    position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;border:0;
+    background:rgba(255,255,255,.10);color:#fff;cursor:pointer;font-size:13px;line-height:1;
   }
 
-  .side-card{
-    border-radius:18px;border:1px solid var(--edge);background:var(--panel);
-    padding:16px;display:flex;flex-direction:column;gap:12px;max-height:520px;overflow:hidden;
+  /* 우측 패널: 영화 목록 & 1일 코스 생성기 */
+  .side-panel{
+    display:flex;flex-direction:column;gap:10px;padding:13px;border-radius:16px;
+    background:var(--panel);border:1px solid var(--edge);
+    max-height:660px;overflow:hidden;
   }
-  .spot-detail{
-    display:flex;gap:12px;padding:12px;border-radius:14px;background:var(--panel2);border:1px solid var(--edge);
+  .side-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .stab{
+    height:36px;border-radius:10px;border:1px solid var(--edge);background:var(--panel2);
+    color:var(--mut);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;
   }
-  .spot-post{width:68px;height:102px;border-radius:8px;object-fit:cover;flex:none;background:#1e2028}
-  .spot-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-  .spot-city{font-size:11px;font-weight:800;color:var(--accent);letter-spacing:.03em}
-  .spot-title{font-size:15px;font-weight:800;line-height:1.25}
-  .spot-place{font-size:12.5px;font-weight:700;color:var(--paper)}
-  .spot-note{font-size:12px;color:var(--mut);line-height:1.45;margin:2px 0 0}
-  .spot-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-  .sbtn{
-    display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:8px;
-    font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;
-    border:1px solid var(--edge);background:var(--panel);color:var(--paper);
-  }
-  .sbtn.pri{background:var(--accent);border-color:var(--accent);color:#061018}
+  .stab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
-  .spot-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
-  .spot-row{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;
-    border-radius:11px;border:1px solid var(--edge);background:transparent;color:var(--paper);
-    cursor:pointer;text-align:left;font-family:var(--sans);transition:background .12s,border-color .12s;
+  .sub-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .mini-in{
+    flex:1;min-width:120px;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--edge);
+    background:var(--panel2);color:var(--ink);font:inherit;font-size:12px;outline:none;
   }
-  .spot-row:hover{background:var(--panel2)}
-  .spot-row.on{border-color:var(--accent);background:rgba(56,189,248,.10)}
-  .sr-l{min-width:0;display:flex;flex-direction:column;gap:2px}
-  .sr-l b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sr-l span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sr-badge{flex:none;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--mut)}
-  .sr-badge.watched{background:rgba(251,191,36,.18);color:var(--gold)}
+  .scroll-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;min-height:240px}
 
-  .course-sec{
-    border-radius:18px;border:1px solid var(--edge);background:var(--panel);padding:18px;
-    display:flex;flex-direction:column;gap:14px;
+  .film-row{
+    display:flex;gap:10px;align-items:center;padding:9px;border-radius:11px;
+    border:1px solid var(--edge);background:var(--panel2);cursor:pointer;transition:border-color .14s;
   }
-  .course-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .course-hd h2{margin:0;font-size:17px;font-weight:800}
-  .city-chips{display:flex;gap:6px;flex-wrap:wrap}
-  .course-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-  .c-step{
-    border-radius:13px;padding:13px;border:1px solid var(--edge);background:var(--panel2);
-    display:flex;flex-direction:column;gap:6px;position:relative;
+  .film-row:hover{border-color:var(--edge-hi)}
+  .film-row.sel{border-color:var(--sky);background:rgba(56,189,248,.09)}
+  .film-row.in-course{border-color:var(--mint)}
+  .film-row img{width:42px;height:62px;border-radius:6px;object-fit:cover;flex:none;background:var(--panel3)}
+  .fr-ph{width:42px;height:62px;border-radius:6px;flex:none;background:var(--panel3);display:grid;place-items:center;font-size:10px;color:var(--dim);text-align:center;padding:3px}
+  .fr-body{flex:1;min-width:0}
+  .fr-t{font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fr-sp{font-size:11.5px;color:var(--sky);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fr-nt{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .fr-act{flex:none;display:flex;flex-direction:column;gap:4px}
+  .pick-btn{
+    height:27px;padding:0 9px;border-radius:8px;border:1px solid var(--edge-hi);
+    background:var(--panel);color:var(--ink);font:inherit;font-size:11px;font-weight:700;cursor:pointer;
   }
-  .c-time{font-size:11px;font-weight:800;color:var(--accent);letter-spacing:.03em}
-  .c-place{font-size:14px;font-weight:800}
-  .c-film{font-size:12px;color:var(--sub);font-weight:600}
-  .c-tip{font-size:12px;color:var(--mut);line-height:1.45;margin:0}
+  .pick-btn.on{background:var(--mint);border-color:var(--mint);color:#041c14}
 
-  /* ══ 모바일 가시성 · 터치 최적화 (v324) ══ */
-  @media (max-width: 760px){
-    .wrap{padding:8px 4px 28px;gap:12px}
-    .hd{gap:8px}
-    .hd h1{font-size:20px}
-    .hd p{font-size:12px;line-height:1.45}
-    .filters{
-      width:100%;display:flex;flex-wrap:wrap;gap:6px;
-    }
-    #atlasSearch{width:100% !important;height:38px !important;font-size:13.5px !important;padding:0 13px !important}
-    .pill{height:34px;padding:0 13px;font-size:12.5px;flex:none}
-    .main-grid{gap:10px}
-    .globe-card{min-height:300px;height:300px;border-radius:14px}
-    #globeCanvas{min-height:300px;height:300px}
-    .globe-hud{left:10px;top:10px;gap:6px}
-    .g-stat{font-size:11px;padding:4px 9px}
-    .globe-hint{left:10px;right:10px;bottom:8px;font-size:10.5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .side-card{max-height:none;padding:12px;border-radius:14px;gap:10px}
-    .spot-detail{padding:11px;gap:11px;align-items:flex-start}
-    .spot-post{width:76px;height:114px;border-radius:8px}
-    .spot-title{font-size:15.5px}
-    .spot-place{font-size:13px}
-    .spot-note{font-size:12.5px;line-height:1.5}
-    .spot-acts{gap:7px;margin-top:8px}
-    .sbtn{height:34px;padding:0 12px;font-size:12px;border-radius:9px}
-    .spot-list{max-height:300px;gap:7px}
-    .spot-row{padding:11px 12px;border-radius:12px}
-    .sr-l b{font-size:13.5px}
-    .sr-l span{font-size:12px}
-    .course-sec{padding:14px;border-radius:14px;gap:11px}
-    .course-hd h2{font-size:16px}
-    .city-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-    .city-chips::-webkit-scrollbar{display:none}
-    .course-grid{grid-template-columns:1fr;gap:8px}
-    .c-step{padding:12px}
+  /* 하루짜리 코스 생성기 UI */
+  .course-ctrl{
+    display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:11px;
+    background:var(--panel2);border:1px solid var(--edge);
   }
+  .course-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .cpill{
+    height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--edge);
+    background:var(--panel);color:var(--mut);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
+  }
+  .cpill.on{background:var(--sky);border-color:var(--sky);color:#041624}
 
+  .stop-card{
+    display:flex;gap:10px;padding:10px;border-radius:11px;border:1px solid var(--edge);
+    background:var(--panel2);cursor:pointer;position:relative;
+  }
+  .stop-card:hover{border-color:var(--sky)}
+  .stop-num{
+    width:26px;height:26px;border-radius:50%;flex:none;background:var(--sky);color:#041624;
+    font-size:12px;font-weight:800;display:grid;place-items:center;margin-top:2px;
+  }
+  .stop-body{flex:1;min-width:0}
+  .stop-time{font-size:11px;font-weight:800;color:var(--gold);display:flex;justify-content:space-between;gap:6px}
+  .stop-title{font-size:13.5px;font-weight:800;margin-top:1px}
+  .stop-place{font-size:11.5px;color:var(--sky);font-weight:600}
+  .stop-note{font-size:11.5px;color:var(--mut);margin-top:3px;line-height:1.45}
+  .leg-bar{
+    font-size:11px;color:var(--dim);padding:0 0 0 22px;display:flex;align-items:center;gap:6px;
+  }
+  .course-foot{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--edge)}
+  .empty{padding:28px 14px;text-align:center;color:var(--mut);font-size:12.5px}
+
+  @media (max-width:940px){
+    .main-grid{grid-template-columns:1fr}
+    #globeCanvas{height:400px}
+    .side-panel{max-height:none}
+    .scroll-list{max-height:460px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hd">
-    <div>
-      <h1>시네마 성지순례 아틀라스</h1>
-      <p>전 세계 명작 영화의 실제 촬영지를 3D 지구본에 꽂고, 내가 본 영화로 하루짜리 여행 코스를 만듭니다.</p>
+  <header class="top-bar">
+    <div class="hd-row">
+      <div>
+        <h1>성지순례 3D · 지역별 하루 코스</h1>
+        <p>지역을 고르면 해당 도시 촬영 영화만 정밀 3D 지구본에 집중 표시하고 최적 1일 순례 동선을 짜드립니다.</p>
+      </div>
+      <form class="search-form" id="regionForm">
+        <input type="text" class="search-in" id="regionIn" placeholder="전 세계 도시·지역 검색 (예: 부산, 전주, 오사카, 베니스…)" autocomplete="off">
+        <button type="submit" class="btn pri">이동</button>
+      </form>
     </div>
-    <div class="filters" id="atlasFilters">
-      <input type="search" id="atlasSearch" placeholder="도시 · 영화 · 장소 검색…" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--edge);background:var(--panel2);color:var(--paper);font-size:12px;width:170px">
-      <button type="button" class="pill" data-f="all" aria-pressed="true">전체</button>
-      <button type="button" class="pill" data-f="kr" aria-pressed="false">한국</button>
-      <button type="button" class="pill" data-f="asia" aria-pressed="false">아시아</button>
-      <button type="button" class="pill" data-f="eu" aria-pressed="false">유럽</button>
-      <button type="button" class="pill" data-f="world" aria-pressed="false">미주·기타</button>
-      <button type="button" class="pill" data-f="watched" aria-pressed="false">내 기록</button>
+    <div class="hub-strip" id="hubStrip">
+      <button type="button" class="hub-pill on" data-reg="부산">부산</button>
+      <button type="button" class="hub-pill" data-reg="서울">서울</button>
+      <button type="button" class="hub-pill" data-reg="제주">제주</button>
+      <button type="button" class="hub-pill" data-reg="전주">전주</button>
+      <button type="button" class="hub-pill" data-reg="도쿄">도쿄</button>
+      <button type="button" class="hub-pill" data-reg="교토">교토</button>
+      <button type="button" class="hub-pill" data-reg="홍콩">홍콩</button>
+      <button type="button" class="hub-pill" data-reg="타이베이">타이베이</button>
+      <button type="button" class="hub-pill" data-reg="파리">파리</button>
+      <button type="button" class="hub-pill" data-reg="런던">런던</button>
+      <button type="button" class="hub-pill" data-reg="뉴욕">뉴욕</button>
+      <button type="button" class="hub-pill" data-reg="로마">로마</button>
+      <button type="button" class="hub-pill" data-reg="LA">LA</button>
+      <button type="button" class="hub-pill" data-reg="베를린">베를린</button>
+      <button type="button" class="hub-pill" data-reg="빈">빈</button>
     </div>
-  </div>
+  </header>
 
   <div class="main-grid">
-    <div class="globe-card">
+    <section class="globe-card">
       <canvas id="globeCanvas"></canvas>
-      <div class="globe-hud">
-        <span class="g-stat">총 촬영지 <b id="stTotal">0</b>곳</span>
-        <span class="g-stat">내 기록 매칭 <b id="stWatched">0</b>곳</span>
+      <div class="g-hud-top">
+        <div class="g-badge"><i class="g-dot"></i><span id="globeStat">부산 촬영지 불러오는 중…</span></div>
+        <div class="g-ctrls">
+          <button type="button" class="g-btn on" id="btnMapStyle" title="정밀 도로지도 / 위성사진 전환">정밀 지도</button>
+          <button type="button" class="g-btn" id="btnZoomIn" title="세세하게 확대">+</button>
+          <button type="button" class="g-btn" id="btnZoomOut" title="지구본 축소">−</button>
+          <button type="button" class="g-btn" id="btnRefocus" title="선택 지역 밀착 보기">도시 밀착</button>
+        </div>
       </div>
-      <div class="globe-hint">드래그: 지구본 회전 · 핀 클릭: 촬영지 이동 · 골드 핀: 내가 본 영화</div>
-    </div>
+      <div class="g-tip" id="globeTip" hidden></div>
+      <div class="g-spot-pop" id="spotPop" hidden>
+        <button type="button" class="g-close" id="btnClosePop" aria-label="닫기">×</button>
+        <img id="popImg" src="" alt="">
+        <div class="g-spot-info">
+          <h4 id="popTitle"></h4>
+          <div class="sub" id="popSpot"></div>
+          <p id="popNote"></p>
+          <div class="g-spot-acts">
+            <button type="button" class="btn mint" id="popAddCourse">+ 코스 담기</button>
+            <a class="btn sky" id="popStreetView" href="#" target="_blank" rel="noopener">실제 거리뷰</a>
+            <a class="btn" id="popMaps" href="#" target="_blank" rel="noopener">지도 열기</a>
+            <button type="button" class="btn" id="popDetail">작품 상세</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <div class="side-card">
-      <div class="spot-detail" id="spotDetail"></div>
-      <div class="spot-list" id="spotList"></div>
-    </div>
+    <aside class="side-panel">
+      <div class="side-tabs">
+        <button type="button" class="stab on" data-stab="films" id="tabFilms">지역 촬영 영화 <span id="filmCntBadge"></span></button>
+        <button type="button" class="stab" data-stab="course" id="tabCourse">하루 성지순례 코스 <span id="courseCntBadge"></span></button>
+      </div>
+
+      <!-- 탭 1: 선택한 지역 촬영 영화 리스트 -->
+      <div id="paneFilms" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+        <div class="sub-tools">
+          <input type="text" class="mini-in" id="filterIn" placeholder="이 지역 영화·장소 필터…">
+          <button type="button" class="btn sky" id="btnExpandRad" title="Wikidata 검색 반경을 넓혀 더 많은 영화 불러오기">반경 넓히기</button>
+          <button type="button" class="btn mint" id="btnQuickCourse">⚡ 1일 코스 자동생성</button>
+        </div>
+        <div class="scroll-list" id="filmList"><div class="empty">선택한 지역의 촬영 영화를 불러오는 중…</div></div>
+      </div>
+
+      <!-- 탭 2: 하루짜리 시네마 성지순례 코스 생성기 -->
+      <div id="paneCourse" hidden style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+        <div class="course-ctrl">
+          <div class="course-row">
+            <span style="font-size:11.5px;font-weight:700;color:var(--mut)">일정 길이</span>
+            <button type="button" class="cpill" data-csize="3">반나절 3곳</button>
+            <button type="button" class="cpill on" data-csize="5">하루 알차게 5곳</button>
+            <button type="button" class="cpill" data-csize="6">풀코스 6곳</button>
+          </div>
+          <div class="course-row">
+            <button type="button" class="btn pri" id="btnGenAuto" style="flex:1;height:32px">⚡ 최적 동선 1일 코스 생성</button>
+            <button type="button" class="btn" id="btnOptCur" style="height:32px">담은 영화 동선 최적화</button>
+            <button type="button" class="btn" id="btnClearCourse" style="height:32px">비우기</button>
+          </div>
+        </div>
+        <div class="scroll-list" id="courseList"><div class="empty">위 버튼을 눌러 하루짜리 시네마 성지순례 코스를 생성해 보세요.</div></div>
+        <div class="course-foot" id="courseFoot" hidden>
+          <a class="btn pri" id="btnGmapsRoute" href="#" target="_blank" rel="noopener" style="flex:1">Google Maps 전체 경로 열기</a>
+          <button type="button" class="btn" id="btnCopyCourse">일정 복사</button>
+        </div>
+      </div>
+    </aside>
   </div>
-
-  <section class="course-sec" aria-label="하루짜리 성지순례 코스 자동 생성">
-    <div class="course-hd">
-      <div>
-        <h2>하루짜리 시네마 성지순례 코스 생성기</h2>
-        <span style="font-size:12px;color:var(--mut)">도시를 선택하면 오전부터 야경까지 실제 촬영지 동선을 자동으로 짜드립니다.</span>
-      </div>
-      <button type="button" class="pill" id="btnCopyCourse">코스 일정 복사</button>
-    </div>
-    <div class="city-chips" id="cityChips"></div>
-    <div class="course-grid" id="courseGrid"></div>
-  </section>
 </div>
 
 <script type="module">
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
 
-const APP = (() => { try { return window.parent && window.parent.APP ? window.parent.APP : null; } catch (e) { return null; } })();
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const APP = (() => { try { return (window.parent && window.parent !== window && window.parent.APP) ? window.parent.APP : null; } catch { return null; } })();
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
-// 전 세계 36개 아이코닉 영화 실제 촬영지 데이터베이스
-const SPOTS = [
-  // 부산 (전부 실제 부산 로케이션 검증 완료)
-  { id: "bs1", city: "부산", country: "KR", lat: 35.1011, lon: 129.0285, tmdb: 313108, film: "국제시장", en: "Ode to My Father", lang: "ko", year: 2014, place: "남포동 국제시장 꽃분이네", slot: "오전 10:00", note: "덕수 가족의 터전이자 영화의 실제 메인 로케이션인 부산 중구 신창동 국제시장 골목." },
-  { id: "bs2", city: "부산", country: "KR", lat: 35.0764, lon: 129.0882, tmdb: 705996, film: "헤어질 결심", en: "Decision to Leave", lang: "ko", year: 2022, place: "영도 아치해변 · 태종대", slot: "오후 13:00", note: "해준과 서래의 쓸쓸한 바다와 안개 정서가 담긴 영도 아치해변 및 태종대 실제 촬영지." },
-  { id: "bs3", city: "부산", country: "KR", lat: 35.1149, lon: 129.0398, tmdb: 670, film: "올드보이", en: "Oldboy", lang: "ko", year: 2003, place: "부산역 차이나타운 장성향", slot: "오후 15:30", note: "오대수가 15년 만에 군만두를 먹던 부산 동구 초량동 실제 촬영 식당." },
-  { id: "bs4", city: "부산", country: "KR", lat: 35.1544, lon: 129.1449, tmdb: 284054, film: "블랙 팬서", en: "Black Panther", lang: "en", year: 2018, place: "해운대 마린시티 · 광안대교", slot: "저녁 19:30", note: "티찰라와 나키아가 차량 추격전을 벌인 마블 스튜디오 공식 부산 로케이션 구간." },
-  { id: "bs5", city: "부산", country: "KR", lat: 35.1404, lon: 129.0628, tmdb: 0, film: "친구", en: "Friend", lang: "ko", year: 2001, place: "범일동 · 문현동 친구 육교", slot: "오후 14:00", note: "네 친구가 전력 질주하던 부산 동구 범일동 철길 구름다리 실제 촬영지." },
-  { id: "bs6", city: "부산", country: "KR", lat: 35.0785, lon: 129.0442, tmdb: 0, film: "변호인", en: "The Attorney", lang: "ko", year: 2013, place: "영도 흰여울문화마을", slot: "오후 16:30", note: "송우석이 진우 어머니를 찾아가던 절벽 위 바닷가 골목길 실제 촬영지." },
+function apiOrigin() {
+  try { if (window.parent && window.parent.location && window.parent.location.origin !== "null") return window.parent.location.origin; } catch {}
+  return (location.origin && location.origin !== "null") ? location.origin : "";
+}
 
-  // 서울
-  { id: "sl1", city: "서울", country: "KR", lat: 37.5902, lon: 126.9669, tmdb: 496243, film: "기생충", en: "Parasite", lang: "ko", year: 2019, place: "자하문 터널 계단 (부암동)", slot: "오전 10:30", note: "폭우 속 기택 가족이 반지하 집으로 뛰어내려가던 가장 상징적인 실제 촬영 계단." },
-  { id: "sl2", city: "서울", country: "KR", lat: 37.5512, lon: 126.9577, tmdb: 496243, film: "기생충", en: "Parasite", lang: "ko", year: 2019, place: "아현동 돼지쌀슈퍼 (우리슈퍼)", slot: "오후 13:00", note: "기우와 민혁이 소주를 마시며 과외를 제안받던 골목 모퉁이 슈퍼마켓." },
-  { id: "sl3", city: "서울", country: "KR", lat: 37.5284, lon: 126.9330, tmdb: 1255, film: "괴물", en: "The Host", lang: "ko", year: 2006, place: "원효대교 남단 한강 둔치", slot: "오후 16:00", note: "강두 가족이 매점을 운영하고 괴물이 처음 출현하던 한강 원효대교 교각 아래." },
-  { id: "sl4", city: "서울", country: "KR", lat: 37.5806, lon: 127.0075, tmdb: 666277, film: "패스트 라이브즈", en: "Past Lives", lang: "en", year: 2023, place: "낙산공원 · 성동구 금호동 계단길", slot: "저녁 19:00", note: "어린 나영과 해성이 갈림길에서 헤어지던 성동구 금호동 골목과 낙산 서울 전경." },
-  { id: "sl5", city: "서울", country: "KR", lat: 37.5562, lon: 126.9052, tmdb: 0, film: "추격자", en: "The Chaser", lang: "ko", year: 2008, place: "마포구 망원동 · 서대문 골목길", slot: "저녁 20:00", note: "비 오는 밤 중호와 영민의 숨 가쁜 추격전이 촬영된 서울 서부 주택가 골목." },
-  { id: "sl6", city: "서울", country: "KR", lat: 37.5453, lon: 126.9854, tmdb: 0, film: "소공녀", en: "Microhabitat", lang: "ko", year: 2018, place: "해방촌 · 남산 소월길", slot: "오후 17:30", note: "미소가 위스키 한 잔과 담배를 지키기 위해 서울 곳곳을 떠돌던 노을빛 언덕길." },
+/* ── 상태 ── */
+let curRegion = { name: "부산", en: "Busan", country: "대한민국", lat: 35.125, lon: 129.065, radius_km: 22, zoom_deg: 0.22 };
+let allSpots = [];
+let selectedSpot = null;
+let courseStops = [];
+let desiredStops = 5;
+let activeTab = "films";
+let mapLayer = "voyager"; // "voyager" (정밀 지도) | "sat" (위성사진)
+let loadSeq = 0;
 
-  // 한국 기타 도시 (실제 촬영 도시로 전수 보정)
-  { id: "ic1", city: "인천", country: "KR", lat: 37.4758, lon: 126.6177, tmdb: 0, film: "차이나타운", en: "Coin Locker Girl", lang: "ko", year: 2015, place: "인천 차이나타운 · 자유공원 계단", slot: "오전 10:30", note: "엄마와 일영의 차가운 누아르 세계가 펼쳐진 인천 중구 차이나타운 실제 촬영지." },
-  { id: "pj1", city: "파주", country: "KR", lat: 37.7905, lon: 126.6975, tmdb: 491584, film: "버닝", en: "Burning", lang: "ko", year: 2018, place: "파주 탄현면 · 접경지대 농가 도로", slot: "오후 17:00", note: "종수의 집과 비닐하우스가 자리한 파주 접경지대의 적막한 황혼." },
-  { id: "gs1", city: "군산", country: "KR", lat: 35.9873, lon: 126.7106, tmdb: 0, film: "8월의 크리스마스", en: "Christmas in August", lang: "ko", year: 1998, place: "군산 월명동 초원사진관", slot: "오후 14:00", note: "정원과 다림의 미소가 머물던 실제 촬영지 군산 초원사진관과 월명동 골목." },
-  { id: "sc1", city: "삼척", country: "KR", lat: 37.3389, lon: 129.1806, tmdb: 0, film: "봄날은 간다", en: "One Fine Spring Day", lang: "ko", year: 2001, place: "삼척 신흥사 대나무숲 · 상맹방해변", slot: "오전 10:00", note: "상우와 은수가 붐 마이크를 들고 대나무 바람과 파도 소리를 녹음하던 실제 촬영지." },
-  { id: "gj1", city: "경주", country: "KR", lat: 35.8380, lon: 129.2116, tmdb: 0, film: "경주", en: "Gyeongju", lang: "ko", year: 2014, place: "대릉원 고분군 · 황남동 아리솔 찻집", slot: "오후 15:00", note: "최현이 7년 전 춘화를 찾아 거닐던 장률 감독의 느린 호흡이 깃든 경주." },
-  { id: "jj1", city: "제주", country: "KR", lat: 33.2712, lon: 126.6525, tmdb: 0, film: "건축학개론", en: "Architecture 101", lang: "ko", year: 2012, place: "서귀포 위미리 서연의 집", slot: "오후 15:00", note: "잔디 지붕과 통창 너머로 제주 바다가 펼쳐지는 실제 촬영 건축물." },
-  { id: "jj2", city: "제주", country: "KR", lat: 33.5043, lon: 126.9540, tmdb: 0, film: "인어공주", en: "My Mother, the Mermaid", lang: "ko", year: 2004, place: "제주 우도 해안길", slot: "오전 10:30", note: "어린 시절 어머니의 해녀 마을을 실제 촬영한 제주 우도의 에메랄드빛 해안." },
+/* ── 거리 & 동선 최적화 (Haversine + Nearest-Neighbor + 2-Opt TSP) ── */
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
-  // 홍콩
-  { id: "hk1", city: "홍콩", country: "HK", lat: 22.2830, lon: 114.1550, tmdb: 11104, film: "중경삼림", en: "Chungking Express", lang: "cn", year: 1994, place: "미드레벨 에스컬레이터 (센트럴)", slot: "오전 10:00", note: "페이가 경찰 663의 집을 엿보며 매일 오르내리던 세계 최장 옥외 에스컬레이터." },
-  { id: "hk2", city: "홍콩", country: "HK", lat: 22.2966, lon: 114.1726, tmdb: 11104, film: "중경삼림", en: "Chungking Express", lang: "cn", year: 1994, place: "침사추이 청킹맨션", slot: "오후 13:30", note: "금발 가발의 여인과 경찰 223이 0.01cm 차이로 스쳐 지나가던 영화의 심장부." },
-  { id: "hk3", city: "홍콩", country: "HK", lat: 22.2819, lon: 114.1558, tmdb: 843, film: "화양연화", en: "In the Mood for Love", lang: "cn", year: 2000, place: "골드핀치 레스토랑 · 란콰이퐁 계단", slot: "오후 17:00", note: "차우와 첸 부인이 마주 앉던 레스토랑과 1960년대 홍콩 골목의 습한 낭만." },
-  { id: "hk4", city: "홍콩", country: "HK", lat: 22.2930, lon: 114.1689, tmdb: 0, film: "타락천사", en: "Fallen Angels", lang: "cn", year: 1995, place: "크로스하버 해저터널 · 침사추이 야경", slot: "저녁 20:00", note: "오토바이를 타고 터널을 질주하던 네온 불빛의 홍콩 밤거리." },
-
-  // 일본 (전부 실제 로케이션·정확한 도시로 재검증)
-  { id: "tk1", city: "도쿄", country: "JP", lat: 35.6852, lon: 139.7226, tmdb: 372058, film: "너의 이름은.", en: "Your Name.", lang: "ja", year: 2016, place: "요츠야 스가 신사 계단", slot: "오전 09:30", note: "타키와 미츠하가 마지막에 서로를 돌아보던 빨간 난간 계단." },
-  { id: "tk2", city: "도쿄", country: "JP", lat: 35.6595, lon: 139.7004, tmdb: 153, film: "사랑도 통역이 되나요?", en: "Lost in Translation", lang: "en", year: 2003, place: "시부야 스크램블 교차로", slot: "오후 13:00", note: "샬롯이 투명 우산을 쓰고 인파 속을 걸어가던 도쿄의 상징적 풍경." },
-  { id: "tk3", city: "도쿄", country: "JP", lat: 35.6852, lon: 139.6908, tmdb: 153, film: "사랑도 통역이 되나요?", en: "Lost in Translation", lang: "en", year: 2003, place: "파크 하얏트 도쿄 뉴욕 바", slot: "오후 17:30", note: "밥과 샬롯이 위스키를 마시며 신주쿠 스카이라인을 내려다보던 52층 라운지." },
-  { id: "tk4", city: "도쿄", country: "JP", lat: 35.7126, lon: 139.7966, tmdb: 976893, film: "퍼펙트 데이즈", en: "Perfect Days", lang: "ja", year: 2023, place: "아사쿠사 · 스미다강 & 시부야 공중화장실", slot: "저녁 19:30", note: "히라야마가 카세트테이프를 들으며 자전거를 타고 퇴근하던 강변과 아사쿠사 지하상가." },
-  { id: "kt1", city: "교토", country: "JP", lat: 35.0345, lon: 135.7183, tmdb: 0, film: "만춘", en: "Late Spring", lang: "ja", year: 1949, place: "료안지 돌정원 (龍安寺)", slot: "오전 10:00", note: "오즈 야스지로가 아버지와 딸의 마지막 교토 여행을 실제 촬영한 고요한 돌정원." },
-  { id: "kt2", city: "교토", country: "JP", lat: 35.0294, lon: 135.7717, tmdb: 0, film: "나는 내일, 어제의 너와 만난다", en: "My Tomorrow, Your Yesterday", lang: "ja", year: 2016, place: "카모가와 델타 · 산조 다리", slot: "오후 14:30", note: "타카토시와 에미가 강변 징검다리를 건너며 시간을 쌓아가던 교토 대표 로케이션." },
-  { id: "kt3", city: "교토", country: "JP", lat: 35.0112, lon: 135.7936, tmdb: 153, film: "사랑도 통역이 되나요?", en: "Lost in Translation", lang: "en", year: 2003, place: "난젠지 · 헤이안 신궁", slot: "오후 17:00", note: "샬롯이 홀로 신칸센을 타고 교토로 내려와 사색에 잠겼던 사찰과 정원." },
-  { id: "ku1", city: "구와나", country: "JP", lat: 35.0695, lon: 136.6950, tmdb: 290098, film: "아가씨", en: "The Handmaiden", lang: "ko", year: 2016, place: "미에현 구와나 롯카엔 (六華苑)", slot: "오후 14:00", note: "박찬욱 감독이 코우즈키의 서양식·일본식 절충 대저택 외관을 실제 촬영한 1913년 건축물." },
-  { id: "on1", city: "오노미치", country: "JP", lat: 34.4090, lon: 133.2049, tmdb: 18148, film: "동경 이야기", en: "Tokyo Story", lang: "ja", year: 1953, place: "조도지 · 오노미치 해협 언덕", slot: "오전 10:30", note: "오즈 야스지로의 <동경 이야기> 속 노부부가 살던 세토내해 항구 마을 실제 촬영지." },
-  { id: "ng1", city: "나가노", country: "JP", lat: 36.0489, lon: 138.1140, tmdb: 0, film: "괴물", en: "Monster", lang: "ja", year: 2023, place: "스와호 · 후지미정 폐철도 터널", slot: "오후 15:30", note: "고레에다 히로카즈 감독작 속 두 소년의 비밀 기지가 있던 나가노현 스와 지역 실제 촬영지." },
-  { id: "os1", city: "오사카", country: "JP", lat: 34.6687, lon: 135.5013, tmdb: 0, film: "블랙 레인", en: "Black Rain", lang: "en", year: 1989, place: "도톤보리 네온 운하", slot: "저녁 19:30", note: "리들리 스콧이 사이버펑크 감성으로 담아낸 오사카의 밤." },
-  { id: "os2", city: "오사카", country: "JP", lat: 34.6525, lon: 135.5063, tmdb: 0, film: "조제, 호랑이 그리고 물고기들", en: "Josee, the Tiger and the Fish", lang: "ja", year: 2003, place: "신세카이 · 가이유칸 수족관", slot: "오후 14:30", note: "츠네오와 조제가 유모차를 밀고 데이트하던 오사카 수족관과 골목." },
-  { id: "ot1", city: "오타루", country: "JP", lat: 43.1907, lon: 140.9947, tmdb: 0, film: "러브레터", en: "Love Letter", lang: "ja", year: 1995, place: "오타루 운하 · 후나미자카 언덕", slot: "오전 10:00", note: "'오겡끼데스까'의 설원과 편지를 배달하던 오타루의 가파른 언덕길." },
-  { id: "ot2", city: "오타루", country: "JP", lat: 43.1865, lon: 141.0020, tmdb: 0, film: "러브레터", en: "Love Letter", lang: "ja", year: 1995, place: "구 일본우센 오타루 지점 · 텐구야마", slot: "오후 15:30", note: "눈 덮인 오타루 시내와 바다가 한눈에 내려다보이는 실제 로케이션 전망대." },
-  { id: "km1", city: "가마쿠라", country: "JP", lat: 35.3067, lon: 139.5020, tmdb: 0, film: "바닷마을 다이어리", en: "Our Little Sister", lang: "ja", year: 2015, place: "에노덴 고쿠라쿠지 역 · 시치리가하마 해변", slot: "오후 14:00", note: "네 자매가 바다를 보며 걷던 낡은 목조 기차역과 벚꽃 터널." },
-  { id: "km2", city: "가마쿠라", country: "JP", lat: 35.3066, lon: 139.5005, tmdb: 0, film: "더 퍼스트 슬램덩크", en: "The First Slam Dunk", lang: "ja", year: 2022, place: "가마쿠라코코마에 건널목", slot: "오후 16:30", note: "초록색 에노덴 열차 뒤로 에노시마 바다가 펼쳐지는 전설의 건널목." },
-  { id: "hr1", city: "히로시마", country: "JP", lat: 34.3955, lon: 132.4536, tmdb: 758866, film: "드라이브 마이 카", en: "Drive My Car", lang: "ja", year: 2021, place: "히로시마 평화기념공원 · 아키나다 대교", slot: "오후 15:00", note: "빨간 사브 900 터보를 타고 안톤 체호프 대사를 들으며 달리던 해안 도로." },
-
-  // 타이베이 · 아시아
-  { id: "tp1", city: "타이베이", country: "TW", lat: 25.1755, lon: 121.4375, tmdb: 0, film: "말할 수 없는 비밀", en: "Secret", lang: "zh", year: 2007, place: "단수이 담강중학교", slot: "오전 10:30", note: "상륜과 샤오위가 자전거를 타고 달리던 붉은 벽돌 회랑과 피아노 연습실." },
-  { id: "tp2", city: "타이베이", country: "TW", lat: 25.0339, lon: 121.5644, tmdb: 25538, film: "하나 그리고 둘", en: "Yi Yi", lang: "zh", year: 2000, place: "타이베이 시내 고가도로 & 다안 공원", slot: "오후 16:00", note: "양양이 사람들의 뒷모습을 사진 찍으며 걷던 에드워드 양의 서정적 타이베이." },
-  { id: "tp3", city: "타이베이", country: "TW", lat: 25.1099, lon: 121.8452, tmdb: 0, film: "비정성시", en: "A City of Sadness", lang: "zh", year: 1989, place: "지우펀 홍등 계단 거리", slot: "저녁 19:00", note: "허우샤오시엔의 <비정성시> 실제 촬영지이자 대만 뉴웨이브의 상징적 언덕." },
-  { id: "sh1", city: "상하이", country: "CN", lat: 31.2400, lon: 121.4900, tmdb: 152601, film: "그녀", en: "Her", lang: "en", year: 2013, place: "푸둥 루자쭈이 육교 · 스카이라인", slot: "오후 17:00", note: "근미래 LA의 배경으로 실제 촬영된 상하이의 곡선 보행교와 마천루." },
-  { id: "sh2", city: "상하이", country: "CN", lat: 31.2335, lon: 121.4850, tmdb: 0, film: "색, 계", en: "Lust, Caution", lang: "zh", year: 2007, place: "와이탄 · 난징시루 아르데코 거리", slot: "저녁 19:30", note: "1940년대 상하이의 팽팽한 긴장감이 흐르던 실제 촬영 거리." },
-  { id: "bk1", city: "방콕", country: "TH", lat: 13.7248, lon: 100.5140, tmdb: 843, film: "화양연화", en: "In the Mood for Love", lang: "cn", year: 2000, place: "차로엔 크룽 옛 거리", slot: "오후 16:30", note: "1960년대 홍콩 거리 장면을 실제로 대역 촬영한 방콕의 올드타운." },
-  { id: "np1", city: "나콘파놈", country: "TH", lat: 17.4048, lon: 104.7786, tmdb: 0, film: "엉클 분미", en: "Uncle Boonmee Who Can Recall His Past Lives", lang: "th", year: 2010, place: "나부아 마을 · 태국 북동부 이산 정글", slot: "저녁 18:30", note: "아피찻퐁 위라세타쿤이 전생의 기억을 실제 촬영한 태국 북동부 시골 마을." },
-  { id: "sg1", city: "싱가포르", country: "SG", lat: 1.2816, lon: 103.8636, tmdb: 0, film: "크레이지 리치 아시안", en: "Crazy Rich Asians", lang: "en", year: 2018, place: "가든스 바이 더 베이 · 마리나 베이", slot: "저녁 20:00", note: "거대한 슈퍼트리 아래 화려한 피로연이 실제 촬영된 미래형 정원." },
-  { id: "mb1", city: "뭄바이", country: "IN", lat: 18.9220, lon: 72.8347, tmdb: 12405, film: "슬럼독 밀리어네어", en: "Slumdog Millionaire", lang: "en", year: 2008, place: "차트라파티 시바지 역 · 마린 드라이브", slot: "오후 17:30", note: "자말과 라티카가 재회하고 엔딩 댄스가 펼쳐진 고딕 양식 기차역." },
-  { id: "vn4", city: "하노이", country: "VN", lat: 21.0285, lon: 105.8542, tmdb: 0, film: "그린 파파야 향기", en: "The Scent of Green Papaya", lang: "vi", year: 1993, place: "호안끼엠 호수 · 구시가지", slot: "오전 10:00", note: "트란 안 훙 감독의 초록빛 열대 정원과 베트남 구시가지의 정서." },
-  { id: "hk5", city: "마카오", country: "MO", lat: 22.1974, lon: 113.5408, tmdb: 0, film: "도둑들", en: "The Thieves", lang: "ko", year: 2012, place: "성 바울 성당 유적 · 타이파 빌리지", slot: "저녁 19:00", note: "한국·홍콩 도둑 팀이 모여 작전을 펼친 마카오 실제 로케이션." },
-  { id: "ir1", city: "테헤란", country: "IR", lat: 35.7590, lon: 51.4910, tmdb: 0, film: "체리 향기", en: "Taste of Cherry", lang: "fa", year: 1997, place: "테헤란 외곽 황토 언덕 도로", slot: "오후 16:30", note: "바디 씨가 지프를 몰며 삶의 의미를 묻던 압바스 키아로스타미의 실제 촬영 언덕." },
-
-  // 파리 · 런던 · 로마 · 비엔나 · 유럽 (전부 실제 촬영 도시로 보정)
-  { id: "pr1", city: "파리", country: "FR", lat: 48.8841, lon: 2.3335, tmdb: 194, film: "아멜리에", en: "Amélie", lang: "fr", year: 2001, place: "몽마르트 카페 데 되 물랭", slot: "오전 10:00", note: "아멜리에가 일하던 실제 카페. 크렘 브륄레를 숟가락으로 톡 깨며 시작하는 파리 아침." },
-  { id: "pr2", city: "파리", country: "FR", lat: 48.8555, lon: 2.2877, tmdb: 27205, film: "인셉션", en: "Inception", lang: "en", year: 2010, place: "비르아켐 다리 (Pont de Bir-Hakeim)", slot: "오후 13:30", note: "아리아드네가 거울을 마주 보게 해 파리 거리를 무한 접기 하던 철제 교각." },
-  { id: "pr3", city: "파리", country: "FR", lat: 48.8526, lon: 2.3471, tmdb: 80, film: "비포 선셋", en: "Before Sunset", lang: "en", year: 2004, place: "셰익스피어 앤 컴퍼니 서점", slot: "오후 16:30", note: "제시와 셀린이 9년 만에 재회한 센 강변의 전설적인 영문 서점." },
-  { id: "pr4", city: "파리", country: "FR", lat: 48.8698, lon: 2.3078, tmdb: 269, film: "네 멋대로 해라", en: "Breathless", lang: "fr", year: 1960, place: "샹젤리제 거리 & 센 강변", slot: "저녁 19:30", note: "진 세버그가 '뉴욕 헤럴드 트리뷴!'을 외치며 걷던 누벨바그의 거리." },
-  { id: "pr5", city: "파리", country: "FR", lat: 48.8466, lon: 2.3481, tmdb: 59436, film: "미드나잇 인 파리", en: "Midnight in Paris", lang: "en", year: 2011, place: "생테티엔 뒤 몽 성당 계단", slot: "자정 00:00", note: "자정 종소리와 함께 1920년대 푸조 클래식카가 나타나던 골목 계단." },
-  { id: "fr5", city: "칸", country: "FR", lat: 43.5513, lon: 7.0174, tmdb: 0, film: "400번의 구타", en: "The 400 Blows", lang: "fr", year: 1959, place: "팔레 데 페스티발 레드카펫", slot: "오후 17:00", note: "프랑수아 트뤼포가 감독상을 수상한 칸 영화제의 중심, 크루아제트 해변." },
-  { id: "ld1", city: "런던", country: "GB", lat: 51.5152, lon: -0.2054, tmdb: 509, film: "노팅 힐", en: "Notting Hill", lang: "en", year: 1999, place: "포토벨로 로드 여행 서점", slot: "오전 10:00", note: "윌리엄과 애나가 처음 마주친 파란 문과 노팅 힐 거리." },
-  { id: "ld2", city: "런던", country: "GB", lat: 51.5320, lon: -0.1233, tmdb: 671, film: "해리 포터와 마법사의 돌", en: "Harry Potter and the Philosopher's Stone", lang: "en", year: 2001, place: "킹스크로스 역 9와 3/4 승강장", slot: "오후 14:00", note: "호그와트 급행열차로 향하던 벽돌 아치 승강장." },
-  { id: "ld3", city: "런던", country: "GB", lat: 51.5089, lon: -0.1283, tmdb: 37724, film: "007 스카이폴", en: "Skyfall", lang: "en", year: 2012, place: "내셔널 갤러리 · 트라팔가 광장", slot: "저녁 19:00", note: "제임스 본드와 Q가 터너의 전함 테메레르 앞에서 처음 대면한 공간." },
-  { id: "ld4", city: "런던", country: "GB", lat: 51.5009, lon: -0.1219, tmdb: 170, film: "28일 후", en: "28 Days Later", lang: "en", year: 2002, place: "웨스트민스터 다리 새벽", slot: "오전 06:30", note: "인적 하나 없이 텅 빈 런던 한복판을 짐이 홀로 걸어가던 실제 새벽 촬영지." },
-  { id: "ed1", city: "에든버러", country: "GB", lat: 55.9501, lon: -3.1875, tmdb: 627, film: "트레인스포팅", en: "Trainspotting", lang: "en", year: 1996, place: "프린세스 스트리트 · 칼튼 힐", slot: "오전 11:00", note: "렌턴이 전력 질주하던 오프닝 씬의 실제 에든버러 중심가." },
-  { id: "db1", city: "더블린", country: "IE", lat: 53.3418, lon: -6.2603, tmdb: 5723, film: "원스", en: "Once", lang: "en", year: 2007, place: "그래프턴 스트리트 · 월튼 악기점", slot: "오후 14:00", note: "'Falling Slowly'를 함께 연주하던 더블린의 버스킹 거리와 피아노 상점." },
-  { id: "rm1", city: "로마", country: "IT", lat: 41.9057, lon: 12.4823, tmdb: 804, film: "로마의 휴일", en: "Roman Holiday", lang: "en", year: 1953, place: "스페인 계단 (Piazza di Spagna)", slot: "오전 09:30", note: "앤 공주가 젤라토를 먹으며 앉아 있던 고전 로맨스의 성지." },
-  { id: "rm2", city: "로마", country: "IT", lat: 41.9009, lon: 12.4833, tmdb: 439, film: "달콤한 인생", en: "La Dolce Vita", lang: "it", year: 1960, place: "트레비 분수", slot: "오후 14:00", note: "아니타 에크베르그가 드레스 차림으로 분수 속에 들어가 마르첼로를 부르던 명장면." },
-  { id: "rm3", city: "로마", country: "IT", lat: 41.8881, lon: 12.4815, tmdb: 804, film: "로마의 휴일", en: "Roman Holiday", lang: "en", year: 1953, place: "진실의 입 (산타 마리아 인 코스메딘)", slot: "오후 17:00", note: "그레고리 펙의 즉흥 장난에 오드리 헵번이 진짜로 놀랐던 실제 촬영지." },
-  { id: "rm4", city: "로마", country: "IT", lat: 41.8902, lon: 12.4922, tmdb: 179144, film: "그레이트 뷰티", en: "The Great Beauty", lang: "it", year: 2013, place: "콜로세움 테라스 · 아벤티노 열쇠구멍", slot: "저녁 19:30", note: "제프 감바르델라가 로마의 퇴폐와 아름다움을 응시하던 밤의 테라스." },
-  { id: "vz1", city: "베네치아", country: "IT", lat: 45.4342, lon: 12.3388, tmdb: 0, film: "베니스에서의 죽음", en: "Death in Venice", lang: "it", year: 1971, place: "리도 섬 호텔 데 뱅 · 산 마르코 광장", slot: "오전 10:00", note: "루키노 비스콘티의 탐미적 시선이 머문 아드리아해의 안개 낀 해변." },
-  { id: "vz2", city: "베네치아", country: "IT", lat: 45.4311, lon: 12.3315, tmdb: 36557, film: "007 카지노 로얄", en: "Casino Royale", lang: "en", year: 2006, place: "대운하 (Grand Canal) 팔라초", slot: "오후 16:00", note: "물속으로 가라앉는 베네치아 저택 클라이맥스의 배경." },
-  { id: "ml1", city: "크레마", country: "IT", lat: 45.3636, lon: 9.6873, tmdb: 398818, film: "콜 미 바이 유어 네임", en: "Call Me by Your Name", lang: "en", year: 2017, place: "크레마 두오모 광장 · 롬바르디아 시골길", slot: "오후 14:30", note: "엘리오와 올리버가 자전거를 타고 복숭아 과수원을 달리던 실제 촬영 소도시." },
-  { id: "it5", city: "시칠리아", country: "IT", lat: 37.8526, lon: 15.2866, tmdb: 238, film: "대부", en: "The Godfather", lang: "en", year: 1972, place: "사보카 바 비텔리 (Bar Vitelli)", slot: "오후 15:00", note: "마이클 코를레오네가 아폴로니아의 아버지를 만나고 결혼식을 올린 실제 촬영지." },
-  { id: "it6", city: "피렌체", country: "IT", lat: 43.7680, lon: 11.2531, tmdb: 0, film: "전망 좋은 방", en: "A Room with a View", lang: "en", year: 1985, place: "시뇨리아 광장 · 베키오 다리", slot: "오전 10:30", note: "르네상스 건축 사이로 스며드는 이탈리아의 황금빛 햇살을 담은 실제 촬영지." },
-  { id: "vn1", city: "비엔나", country: "AT", lat: 48.2044, lon: 16.3695, tmdb: 76, film: "비포 선라이즈", en: "Before Sunrise", lang: "en", year: 1995, place: "알트 & 노이 레코드 샵 · 마리아힐퍼", slot: "오전 11:00", note: "제시와 셀린이 좁은 청음 부스에서 서로를 몰래 훔쳐보던 설렘의 공간." },
-  { id: "vn2", city: "비엔나", country: "AT", lat: 48.2166, lon: 16.3959, tmdb: 76, film: "비포 선라이즈", en: "Before Sunrise", lang: "en", year: 1995, place: "프라터 대관람차 (Riesenrad)", slot: "오후 17:00", note: "비엔나의 황혼 아래 두 사람이 첫 키스를 나누던 붉은 관람차." },
-  { id: "vn3", city: "비엔나", country: "AT", lat: 48.2082, lon: 16.3660, tmdb: 76, film: "비포 선라이즈", en: "Before Sunrise", lang: "en", year: 1995, place: "카페 슈페를 (Café Sperl)", slot: "저녁 19:30", note: "가상 전화놀이를 하며 밤새 대화를 나누던 19세기 고풍스러운 비엔나 카페." },
-  { id: "bl1", city: "베를린", country: "DE", lat: 52.5145, lon: 13.3501, tmdb: 144, film: "베를린 천사의 시", en: "Wings of Desire", lang: "de", year: 1987, place: "전승기념탑 (Siegessäule)", slot: "오후 16:00", note: "천사 다미엘이 황금 날개 위에서 베를린 시민들의 속마음을 듣던 장소." },
-  { id: "bl2", city: "베를린", country: "DE", lat: 52.5076, lon: 13.3703, tmdb: 144, film: "베를린 천사의 시", en: "Wings of Desire", lang: "de", year: 1987, place: "베를린 주립도서관 (포츠담 광장)", slot: "오전 11:00", note: "천사들이 책 읽는 사람들 사이를 거닐던 거대한 계단식 열람실." },
-  { id: "de3", city: "뮌헨", country: "DE", lat: 48.1455, lon: 11.5656, tmdb: 0, film: "서스페리아", en: "Suspiria", lang: "it", year: 1977, place: "쾨니히스플라츠 · 뮐러 국민욕장", slot: "오후 16:00", note: "다리오 아르젠토가 광장 맹인견 씬과 실내 수영장 씬을 실제 촬영한 뮌헨 로케이션." },
-  { id: "pg1", city: "프라하", country: "CZ", lat: 50.0865, lon: 14.4114, tmdb: 954, film: "미션 임파서블", en: "Mission: Impossible", lang: "en", year: 1996, place: "카를교 (Charles Bridge) 안개 새벽", slot: "오전 08:30", note: "안개 낀 새벽 카를교 위에서 펼쳐진 스파이 스릴러의 클래식 시퀀스." },
-  { id: "pg2", city: "프라하", country: "CZ", lat: 50.0875, lon: 14.4213, tmdb: 279, film: "아마데우스", en: "Amadeus", lang: "en", year: 1984, place: "에스테이트 극장 (Stavovské divadlo)", slot: "오후 15:00", note: "모차르트가 직접 <돈 조반니>를 초연했고 영화가 실제 촬영된 극장." },
-  { id: "bc1", city: "바르셀로나", country: "ES", lat: 41.3874, lon: 2.1686, tmdb: 0, film: "내 어머니의 모든 것", en: "All About My Mother", lang: "es", year: 1999, place: "고딕 지구 · 사그라다 파밀리아", slot: "오전 11:00", note: "페드로 알모도바르 특유의 원색과 정열이 살아 숨 쉬는 카탈루냐 거리." },
-  { id: "bc2", city: "바르셀로나", country: "ES", lat: 41.4145, lon: 2.1527, tmdb: 5038, film: "비키 크리스티나 바르셀로나", en: "Vicky Cristina Barcelona", lang: "en", year: 2008, place: "구엘 공원 · 라 람블라", slot: "오후 16:30", note: "지중해 햇살 아래 가우디의 곡선 타일이 빛나는 여름 오후." },
-  { id: "ls1", city: "리스본", country: "PT", lat: 38.7117, lon: -9.1366, tmdb: 0, film: "리스본 스토리", en: "Lisbon Story", lang: "de", year: 1994, place: "알파마 지구 28번 트램 언덕", slot: "오후 15:00", note: "음향기사 빈터가 도시의 소리를 녹음하며 걷던 붉은 지붕 골목." },
-  { id: "at1", city: "카르다밀리", country: "GR", lat: 36.8878, lon: 22.2345, tmdb: 132344, film: "비포 미드나잇", en: "Before Midnight", lang: "en", year: 2013, place: "펠로폰네소스 카르다밀리 해안", slot: "오후 17:30", note: "제시와 셀린이 황혼의 에게해를 바라보며 사랑을 논하던 실제 그리스 촬영 마을." },
-  { id: "gr2", city: "테살로니키", country: "GR", lat: 40.6401, lon: 22.9444, tmdb: 0, film: "안개 속의 풍경", en: "Landscape in the Mist", lang: "el", year: 1988, place: "테살로니키 안개 낀 항구와 철길", slot: "오전 09:00", note: "테오 앙겔로풀로스의 유려한 롱테이크가 펼쳐진 북부 그리스의 겨울 바다." },
-  { id: "am1", city: "암스테르담", country: "NL", lat: 52.3676, lon: 4.8897, tmdb: 222935, film: "안녕, 헤이즐", en: "The Fault in Our Stars", lang: "en", year: 2014, place: "라이츠흐라흐트 운하 벤치", slot: "오후 15:30", note: "헤이즐과 어거스터스가 운하를 바라보며 대화를 나누던 초록색 벤치." },
-  { id: "bp1", city: "부다페스트", country: "HU", lat: 47.4980, lon: 19.0408, tmdb: 335984, film: "블레이드 러너 2049", en: "Blade Runner 2049", lang: "en", year: 2017, place: "구 증권거래소 · 다뉴브 강 야경", slot: "저녁 19:00", note: "드니 빌뇌브가 거대한 브루탈리즘 실내 세트로 활용한 부다페스트." },
-  { id: "bp2", city: "부다페스트", country: "HU", lat: 47.5071, lon: 19.0457, tmdb: 120467, film: "그랜드 부다페스트 호텔", en: "The Grand Budapest Hotel", lang: "en", year: 2014, place: "겔레르트 온천 · 세체니 다리", slot: "오후 14:00", note: "동유럽 아르누보 호텔 미학의 영감이 된 부다페스트 파스텔빛 건축물." },
-  { id: "hu3", city: "알푈드", country: "HU", lat: 46.9062, lon: 19.6913, tmdb: 0, film: "사탄탱고", en: "Sátántangó", lang: "hu", year: 1994, place: "헝가리 알푈드 대평원 (케치케메트 근교)", slot: "오후 15:00", note: "벨라 타르의 바람 부는 흑백 롱테이크가 실제 촬영된 헝가리 중남부 평원." },
-  { id: "st1", city: "호브스 할라르", country: "SE", lat: 56.4694, lon: 12.7058, tmdb: 490, film: "제7의 봉인", en: "The Seventh Seal", lang: "sv", year: 1957, place: "호브스 할라르 바위 해안 (Hovs Hallar)", slot: "오후 16:00", note: "잉마르 베리만이 기사와 죽음의 체스 대국을 실제 촬영한 스웨덴 남부 바위 해안." },
-  { id: "ch3", city: "다보스", country: "CH", lat: 46.8091, lon: 9.8322, tmdb: 0, film: "유스", en: "Youth", lang: "en", year: 2015, place: "다보스 샤츠알프 산장 호텔", slot: "오후 14:00", note: "파올로 소렌티노의 <유스>가 실제 촬영된 스위스 알프스 온천 리조트." },
-  { id: "pl1", city: "바르샤바", country: "PL", lat: 52.2297, lon: 21.0122, tmdb: 440298, film: "콜드 워", en: "Cold War", lang: "pl", year: 2018, place: "바르샤바 구시가지 · 비스와 강변", slot: "오후 16:30", note: "파벨 파블리코프스키의 4:3 흑백 미장센이 담긴 폴란드 촬영지." },
-  { id: "ru1", city: "탈린", country: "EE", lat: 59.4508, lon: 25.1511, tmdb: 1398, film: "스토커", en: "Stalker", lang: "ru", year: 1979, place: "탈린 야갈라 강 수력발전소", slot: "오후 14:00", note: "안드레이 타르코프스키가 '존(The Zone)'을 실제 촬영한 에스토니아 탈린 근교 수로." },
-  { id: "tr1", city: "카파도키아", country: "TR", lat: 38.6431, lon: 34.8289, tmdb: 0, film: "윈터 슬립", en: "Winter Sleep", lang: "tr", year: 2014, place: "카파도키아 오텔로 동굴 호텔", slot: "오후 16:00", note: "누리 빌게 제일란의 칸 황금종려상 수상작이 실제 촬영된 아나톨리아 설원." },
-  { id: "tr2", city: "이스탄불", country: "TR", lat: 41.0107, lon: 28.9681, tmdb: 37724, film: "007 스카이폴", en: "Skyfall", lang: "en", year: 2012, place: "그랜드 바자르 지붕 · 에미뇌뉘", slot: "오후 17:00", note: "제임스 본드가 오토바이를 타고 지붕 위를 질주하던 이스탄불 오프닝 실제 촬영지." },
-
-  // 미주 · 오세아니아 · 아프리카
-  { id: "ny1", city: "뉴욕", country: "US", lat: 40.7033, lon: -73.9881, tmdb: 311, film: "원스 어폰 어 타임 인 아메리카", en: "Once Upon a Time in America", lang: "en", year: 1984, place: "브루클린 덤보 워싱턴 스트리트", slot: "오전 10:00", note: "맨해튼 브리지 아치 사이로 엠파이어 스테이트 빌딩이 걸리는 가장 유명한 포스터 뷰." },
-  { id: "ny2", city: "뉴욕", country: "US", lat: 40.7222, lon: -73.9874, tmdb: 639, film: "해리가 샐리를 만났을 때", en: "When Harry Met Sally...", lang: "en", year: 1989, place: "카츠 델리카테슨 (Katz's Deli)", slot: "오후 13:00", note: "명대사 '그녀가 먹는 걸로 주세요'가 탄생한 실제 테이블 표지판이 걸린 식당." },
-  { id: "ny3", city: "뉴욕", country: "US", lat: 40.8359, lon: -73.9239, tmdb: 475557, film: "조커", en: "Joker", lang: "en", year: 2019, place: "브롱크스 셰익스피어 애비뉴 계단", slot: "오후 16:30", note: "아서 플렉이 붉은 수트를 입고 춤추며 내려오던 가파른 도시 계단." },
-  { id: "ny4", city: "뉴욕", country: "US", lat: 40.7580, lon: -73.9855, tmdb: 103, film: "택시 드라이버", en: "Taxi Driver", lang: "en", year: 1976, place: "미드타운 · 타임스퀘어 야경", slot: "저녁 20:00", note: "트래비스 비클의 노란 택시 앞유리에 번지던 비 오는 뉴욕의 네온 불빛." },
-  { id: "ny5", city: "뉴욕", country: "US", lat: 40.7573, lon: -73.9593, tmdb: 0, film: "맨해튼", en: "Manhattan", lang: "en", year: 1979, place: "퀸즈보로 브리지 벤치 (서튼 플레이스)", slot: "저녁 19:00", note: "거슈윈의 랩소디 인 블루가 흐르는 흑백 뉴욕의 상징적 벤치." },
-  { id: "la1", city: "LA", country: "US", lat: 34.1184, lon: -118.3004, tmdb: 313369, film: "라라랜드", en: "La La Land", lang: "en", year: 2016, place: "그리피스 천문대 (Griffith Observatory)", slot: "오후 17:30", note: "세바스찬과 미아가 별빛 아래 춤추던 보랏빛 LA 황혼 명소." },
-  { id: "la2", city: "LA", country: "US", lat: 33.8617, lon: -118.4015, tmdb: 313369, film: "라라랜드", en: "La La Land", lang: "en", year: 2016, place: "허모사 비치 피어", slot: "오후 15:00", note: "세바스찬이 City of Stars를 흥얼거리며 걷던 해질녘 부두." },
-  { id: "la3", city: "LA", country: "US", lat: 34.0505, lon: -118.2487, tmdb: 78, film: "블레이드 러너", en: "Blade Runner", lang: "en", year: 1982, place: "브래드버리 빌딩 (Bradbury Building)", slot: "오전 11:00", note: "철제 엘리베이터와 채광 천장이 그대로 보존된 SF 누아르의 성지." },
-  { id: "la4", city: "LA", country: "US", lat: 34.1292, lon: -118.3614, tmdb: 1018, film: "멀홀랜드 드라이브", en: "Mulholland Drive", lang: "en", year: 2001, place: "멀홀랜드 드라이브 야경 전망대", slot: "저녁 20:30", note: "데이비드 린치의 꿈과 현실이 뒤섞이던 할리우드 언덕의 밤길." },
-  { id: "sf1", city: "샌프란시스코", country: "US", lat: 37.8107, lon: -122.4770, tmdb: 426, film: "현기증", en: "Vertigo", lang: "en", year: 1958, place: "포트 포인트 · 금문교 아래", slot: "오후 15:30", note: "매들린이 바다에 뛰어들고 스코티가 구해내던 히치콕의 전설적 앵글." },
-  { id: "sf2", city: "샌프란시스코", country: "US", lat: 37.7642, lon: -122.4267, tmdb: 426, film: "현기증", en: "Vertigo", lang: "en", year: 1958, place: "미션 돌로레스 성당", slot: "오전 11:00", note: "스코티가 카를로타의 묘비를 찾아 뒤쫓던 고요한 정원." },
-  { id: "ch1", city: "시카고", country: "US", lat: 41.8781, lon: -87.6298, tmdb: 155, film: "다크 나이트", en: "The Dark Knight", lang: "en", year: 2008, place: "라살 스트리트 (고담시 대로)", slot: "오후 15:00", note: "배트포드가 벽을 타고 회전하고 조커 트럭이 전복되던 실제 고담 대로." },
-  { id: "ch2", city: "시카고", country: "US", lat: 41.8796, lon: -87.6237, tmdb: 9377, film: "페리스의 해방", en: "Ferris Bueller's Day Off", lang: "en", year: 1986, place: "시카고 미술관 (Art Institute)", slot: "오전 11:00", note: "카메론이 쇠라의 점묘화를 끝없이 들여다보던 고요한 미술관." },
-  { id: "us7", city: "라스베이거스", country: "US", lat: 36.1699, lon: -115.1398, tmdb: 451, film: "라스베가스를 떠나며", en: "Leaving Las Vegas", lang: "en", year: 1995, place: "프리몬트 스트리트 네온 거리", slot: "저녁 21:00", note: "화려한 네온 뒤의 고독이 교차하는 사막의 불야성." },
-  { id: "us8", city: "보스턴", country: "US", lat: 42.3554, lon: -71.0640, tmdb: 489, film: "굿 윌 헌팅", en: "Good Will Hunting", lang: "en", year: 1997, place: "보스턴 퍼블릭 가든 호수 벤치", slot: "오후 15:00", note: "숀 교수가 윌에게 진정한 삶의 경험을 들려주던 호숫가 벤치." },
-  { id: "us9", city: "필라델피아", country: "US", lat: 39.9656, lon: -75.1810, tmdb: 1366, film: "록키", en: "Rocky", lang: "en", year: 1976, place: "필라델피아 미술관 계단", slot: "오전 08:00", note: "록키 발보아가 두 팔을 번쩍 들어 올리던 전설의 72계단." },
-  { id: "us10", city: "뉴올리언스", country: "US", lat: 29.9277, lon: -90.0846, tmdb: 0, film: "벤자민 버튼의 시간은 거꾸로 간다", en: "The Curious Case of Benjamin Button", lang: "en", year: 2008, place: "가든 디스트릭트 · 콜리세움 스트리트", slot: "저녁 19:30", note: "벤자민의 양로원이 실제 촬영된 뉴올리언스의 고풍스러운 저택 거리." },
-  { id: "ca2", city: "토론토", country: "CA", lat: 43.6541, lon: -79.3789, tmdb: 0, film: "셰이프 오브 워터: 사랑의 모양", en: "The Shape of Water", lang: "en", year: 2017, place: "매시 홀 · 엘진 극장", slot: "오후 15:00", note: "기예르모 델 토로가 1960년대 볼티모어 극장을 실제 촬영한 토론토 명소." },
-  { id: "vc1", city: "밴쿠버", country: "CA", lat: 49.2827, lon: -123.1207, tmdb: 293660, film: "데드풀", en: "Deadpool", lang: "en", year: 2016, place: "조지아 고가도로 · 개스타운", slot: "오후 15:00", note: "오프닝 고속도로 액션 시퀀스가 실제 촬영된 밴쿠버 도심 고가도로." },
-  { id: "mx1", city: "멕시코시티", country: "MX", lat: 19.4194, lon: -99.1627, tmdb: 426426, film: "로마", en: "Roma", lang: "es", year: 2018, place: "콜로니아 로마 지구 (테페히 거리)", slot: "오후 14:00", note: "알폰소 쿠아론 감독이 자신의 유년 시절 집을 65mm 흑백으로 복원한 거리." },
-  { id: "ba1", city: "부에노스아이레스", country: "AR", lat: -34.6213, lon: -58.3712, tmdb: 0, film: "해피 투게더", en: "Happy Together", lang: "cn", year: 1997, place: "산 텔모 바 수르 (Bar Sur) · 라 보카", slot: "저녁 20:00", note: "아휘와 보영이 탱고를 추고 이과수 폭포를 꿈꾸던 남미의 밤." },
-  { id: "br1", city: "리우데자네이루", country: "BR", lat: -22.9519, lon: -43.2105, tmdb: 598, film: "시티 오브 갓", en: "City of God", lang: "pt", year: 2002, place: "리우 서부 파벨라 · 코파카바나 해변", slot: "오후 16:30", note: "뜨거운 태양과 삼바 리듬이 요동치는 브라질 시네마의 심장." },
-  { id: "sy1", city: "시드니", country: "AU", lat: -33.8688, lon: 151.2093, tmdb: 603, film: "매트릭스", en: "The Matrix", lang: "en", year: 1999, place: "마틴 플레이스 분수 (빨간 드레스 여인)", slot: "오후 13:30", note: "네오와 모피어스가 가상현실 훈련을 하던 시드니 도심 광장." },
-  { id: "au2", city: "멜버른", country: "AU", lat: -37.8136, lon: 144.9631, tmdb: 9659, film: "매드 맥스", en: "Mad Max", lang: "en", year: 1979, place: "멜버른 근교 아웃백 도로", slot: "오후 14:00", note: "황야의 폭주 액션이 시작된 호주 빅토리아 주의 도로." },
-  { id: "nz1", city: "뉴질랜드", country: "NZ", lat: -37.8721, lon: 175.6829, tmdb: 120, film: "반지의 제왕: 반지 원정대", en: "The Lord of the Rings: The Fellowship of the Ring", lang: "en", year: 2001, place: "마타마타 호비튼 마을", slot: "오전 10:30", note: "샤이어의 푸른 언덕과 둥근 호빗 문이 그대로 보존된 판타지 성지." },
-  { id: "nz2", city: "뉴질랜드", country: "NZ", lat: -44.6716, lon: 167.9256, tmdb: 120, film: "반지의 제왕: 반지 원정대", en: "The Lord of the Rings: The Fellowship of the Ring", lang: "en", year: 2001, place: "밀포드 사운드 피오르드", slot: "오후 14:00", note: "안개와 폭포가 쏟아지는 뉴질랜드 남섬 원시 자연 로케이션." },
-  { id: "is1", city: "아이슬란드", country: "IS", lat: 64.0160, lon: -16.9750, tmdb: 157336, film: "인터스텔라", en: "Interstellar", lang: "en", year: 2014, place: "스비나펠스요쿨 빙하 (만 박사의 행성)", slot: "오후 14:00", note: "끝없이 펼쳐진 얼음 평원이 외계 행성으로 변신한 실제 로케이션." },
-  { id: "is2", city: "아이슬란드", country: "IS", lat: 65.2600, lon: -14.0101, tmdb: 116745, film: "월터의 상상은 현실이 된다", en: "The Secret Life of Walter Mitty", lang: "en", year: 2013, place: "세이디스피외르뒤르 93번 도로", slot: "오후 15:00", note: "월터 미티가 롱보드를 타고 피오르드 내리막길을 질주하던 실제 도로." },
-  { id: "ma1", city: "모로코", country: "MA", lat: 31.0470, lon: -7.1319, tmdb: 98, film: "글래디에이터", en: "Gladiator", lang: "en", year: 2000, place: "아이트 벤 하두 (와르자자트)", slot: "오후 16:00", note: "붉은 흙벽 성채가 고대 로마 검투사 훈련장으로 실제 촬영된 성지." },
-  { id: "jo1", city: "요르단", country: "JO", lat: 29.5765, lon: 35.4194, tmdb: 438631, film: "듄", en: "Dune", lang: "en", year: 2021, place: "와디 럼 붉은 사막 (아라키스)", slot: "오후 17:00", note: "드니 빌뇌브가 아라키스 행성의 광활한 모래 언덕을 실제 촬영한 사막." },
-];
-
-// 유저 서재/별점 연동
-function findUserFilm(sp) {
-  try {
-    if (!APP || !sp) return null;
-    if (sp.tmdb > 0 && APP.findByTmdb) {
-      const f = APP.findByTmdb(sp.tmdb);
-      if (f && (!f.year || !sp.year || Math.abs(Number(f.year) - Number(sp.year)) <= 2)) return f;
+function optimizeRouteOrder(list) {
+  if (!list || list.length <= 2) return (list || []).slice();
+  const rem = list.slice();
+  // 가장 서쪽/중심에 가까운 지점부터 시작해 자연스러운 한 방향 동선 구성
+  rem.sort((a, b) => a.lon - b.lon);
+  const path = [rem.shift()];
+  while (rem.length) {
+    const last = path[path.length - 1];
+    let bestI = 0, bestD = Infinity;
+    for (let i = 0; i < rem.length; i++) {
+      const d = haversineKm(last.lat, last.lon, rem[i].lat, rem[i].lon);
+      if (d < bestD) { bestD = d; bestI = i; }
     }
-    const lib = Array.isArray(APP.library) ? APP.library : [];
-    const koL = String(sp.film || "").trim().toLowerCase();
-    const enL = String(sp.en || "").trim().toLowerCase();
-    for (let i = 0; i < lib.length; i++) {
-      const f = lib[i];
-      if (!f) continue;
-      if (sp.year && f.year && Math.abs(Number(f.year) - Number(sp.year)) > 1) continue;
-      const fk = String(f.ko || "").trim().toLowerCase();
-      const fe = String(f.en || "").trim().toLowerCase();
-      if ((koL && fk === koL) || (enL && fe === enL)) return f;
+    path.push(rem.splice(bestI, 1)[0]);
+  }
+  // 2-opt 교차 경로 제거
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let i = 1; i < path.length - 2; i++) {
+      for (let j = i + 1; j < path.length - 1; j++) {
+        const d0 = haversineKm(path[i - 1].lat, path[i - 1].lon, path[i].lat, path[i].lon)
+                 + haversineKm(path[j].lat, path[j].lon, path[j + 1].lat, path[j + 1].lon);
+        const d1 = haversineKm(path[i - 1].lat, path[i - 1].lon, path[j].lat, path[j].lon)
+                 + haversineKm(path[i].lat, path[i].lon, path[j + 1].lat, path[j + 1].lon);
+        if (d1 + 0.05 < d0) {
+          const rev = path.slice(i, j + 1).reverse();
+          path.splice(i, j - i + 1, ...rev);
+          improved = true;
+        }
+      }
     }
-  } catch (e) {}
-  return null;
-}
-function getUserScore(sp) {
-  if (!APP || !APP.score) return 0;
-  try {
-    const f = findUserFilm(sp);
-    if (f) return Number(APP.score(f.id)) || 0;
-  } catch (e) {}
-  return 0;
-}
-function isUserWatched(sp) {
-  if (!APP) return false;
-  try {
-    const f = findUserFilm(sp);
-    return !!f;
-  } catch (e) { return false; }
-}
-const ATLAS_PKEY = "fa_atlas_posters_v2";
-const atlasPosterMem = (() => { try { return JSON.parse(localStorage.getItem(ATLAS_PKEY) || "{}"); } catch (_) { return {}; } })();
-function saveAtlasPosterMem() { try { localStorage.setItem(ATLAS_PKEY, JSON.stringify(atlasPosterMem)); } catch (_) {} }
-function prefetchAtlasPosters(spotList) {
-  const todo = (spotList || []).filter((s) => s && !atlasPosterMem[s.id]).slice(0, 36);
-  if (!todo.length) return;
-  fetch("/api/atlas/posters-batch", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sz: "w342", items: todo.map((s) => ({ id: s.id, q: s.film, en: s.en || "", y: s.year, lang: s.lang || "", tmdb: s.tmdb || 0 })) })
-  }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-    if (!d || !d.ok || !d.urls) return;
-    let changed = false;
-    Object.keys(d.urls).forEach((sid) => { if (d.urls[sid]) { atlasPosterMem[sid] = d.urls[sid]; changed = true; } });
-    if (changed) { saveAtlasPosterMem(); renderDetail(); renderCourse(); }
-  }).catch(() => {});
-}
-function getSpotPosterUrl(sp, sz) {
-  const size = sz || "w342";
-  if (sp && atlasPosterMem[sp.id]) return atlasPosterMem[sp.id].replace(/\/t\/p\/w\d+\//, "/t/p/" + size + "/");
-  try {
-    const lf = findUserFilm(sp);
-    if (lf) {
-      const p = (APP.media && APP.media[lf.id] && APP.media[lf.id].poster) || lf.poster || "";
-      if (p && p.includes("image.tmdb.org/t/p/")) return p.replace(/\/t\/p\/w\d+\//, "/t/p/" + size + "/");
-    }
-    const raw = localStorage.getItem("fa_home_cur_v4");
-    if (raw) {
-      const st = JSON.parse(raw);
-      const direct = st[sp.film + "|" + sp.year] || (sp.en ? st[sp.en + "|" + sp.year] : null);
-      if (direct && direct.poster_path) return "https://image.tmdb.org/t/p/" + size + direct.poster_path;
-    }
-  } catch (e) {}
-  return `/api/atlas/poster?q=${encodeURIComponent(sp.film)}&en=${encodeURIComponent(sp.en || "")}&y=${sp.year}&lang=${encodeURIComponent(sp.lang || "")}&tmdb=${sp.tmdb || 0}&sz=${size}`;
+  }
+  return path;
 }
 
-let activeFilter = "all";
-let selectedId = SPOTS[0].id;
-let activeCity = "부산";
-let filteredSpots = SPOTS.slice();
-
-// ── 3D 지구본 (Three.js) ──
+/* ═══════════════════════════════════════════════════════════════════════════
+   초정밀 3D 지구본 + 곡면 실시간 슬리피맵 타일 투영 패치 (Three.js)
+   선택한 지역으로 가까이 줌인하면 3D 구체 표면 위에 실제 도로·항구·다리 지도가 선명하게 펼쳐집니다!
+═══════════════════════════════════════════════════════════════════════════ */
+const EARTH_R = 10.0;
 const canvas = $("globeCanvas");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 760 ? 1.5 : 1.8));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1.4, 0.1, 100);
-camera.position.set(0, 0.4, 4.15);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 200);
 
-scene.add(new THREE.AmbientLight(0xd8e8ff, 0.95));
-const sun = new THREE.DirectionalLight(0xffffff, 1.35);
-sun.position.set(4, 3, 5);
+// 조명
+scene.add(new THREE.AmbientLight(0xdbe8ff, 1.35));
+const sun = new THREE.DirectionalLight(0xffffff, 1.05);
+sun.position.set(16, 12, 18);
 scene.add(sun);
 
-// 절차적 고대비 세계 지도 텍스처 (대륙 실루엣 + 경위도 그리드)
-function makeEarthTexture() {
-  const cv = document.createElement("canvas");
-  cv.width = 1024; cv.height = 512;
-  const ctx = cv.getContext("2d");
-  const bg = ctx.createLinearGradient(0, 0, 0, 512);
-  bg.addColorStop(0, "#0b1a30"); bg.addColorStop(0.5, "#0d2240"); bg.addColorStop(1, "#081426");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 512);
-
-  // 경위도선
-  ctx.strokeStyle = "rgba(120,200,255,0.14)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= 1024; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
-  for (let y = 0; y <= 512; y += 42.6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1024, y); ctx.stroke(); }
-
-  // 대륙 근사 폴리곤 (경도 -180..180 -> 0..1024, 위도 90..-90 -> 0..512)
-  const pt = (lon, lat) => [((lon + 180) / 360) * 1024, ((90 - lat) / 180) * 512];
-  const drawLand = (coords) => {
-    ctx.beginPath();
-    coords.forEach(([lo, la], i) => {
-      const [x, y] = pt(lo, la);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  };
-  ctx.fillStyle = "#1c3b5e";
-  ctx.strokeStyle = "rgba(125,211,252,0.42)";
-  ctx.lineWidth = 1.4;
-  // 북미
-  drawLand([[-165,65],[-130,68],[-95,60],[-70,46],[-80,25],[-100,18],[-118,32],[-135,55]]);
-  // 남미
-  drawLand([[-78,10],[-50,0],[-36,-10],[-45,-25],[-68,-54],[-75,-18]]);
-  // 유럽
-  drawLand([[-10,36],[5,43],[18,40],[32,46],[40,64],[12,68],[-5,52]]);
-  // 아프리카
-  drawLand([[-16,16],[10,35],[34,30],[50,10],[35,-30],[16,-34],[8,4]]);
-  // 아시아
-  drawLand([[36,42],[75,70],[145,68],[142,46],[130,34],[122,22],[105,10],[96,20],[76,8],[60,24],[44,32]]);
-  // 일본·한국·대만 강조
-  drawLand([[126,38],[130,38],[129,34.8],[126.5,35]]);
-  drawLand([[130,31],[141,42],[144,44],[136,34]]);
-  // 호주
-  drawLand([[114,-22],[135,-12],[152,-26],[144,-38],[116,-34]]);
-
-  const tx = new THREE.CanvasTexture(cv);
-  tx.colorSpace = THREE.SRGBColorSpace;
-  return tx;
-}
-
-const globeGroup = new THREE.Group();
-scene.add(globeGroup);
-
-const R = 1.42;
-// 구글 어스 스타일 NASA Blue Marble 실사 위성 지구 텍스처 + 고도 범프 + 스페큘러 + 구름 레이어
-const texLoader = new THREE.TextureLoader();
-texLoader.setCrossOrigin("anonymous");
-const earthMat = new THREE.MeshPhongMaterial({
-  map: makeEarthTexture(),
-  specular: new THREE.Color(0x2d4a66),
-  shininess: 22,
-  bumpScale: 0.032,
-});
-texLoader.load("https://unpkg.com/three-globe@2.31.1/example/img/earth-blue-marble.jpg", (t) => {
+// 1) 베이스 3D 지구본 (경량 고대비 벡터 위경도 + 대륙 실루엣 캔버스)
+function makeBaseEarthTex() {
+  const W = 1024, H = 512;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, "#0b1a2e"); grd.addColorStop(0.5, "#071120"); grd.addColorStop(1, "#0b1a2e");
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  // 위경도 그리드
+  g.strokeStyle = "rgba(56,189,248,0.12)"; g.lineWidth = 1;
+  for (let x = 0; x <= W; x += W / 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let y = 0; y <= H; y += H / 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  earthMat.map = t;
-  earthMat.needsUpdate = true;
-});
-texLoader.load("https://unpkg.com/three-globe@2.31.1/example/img/earth-topology.png", (t) => {
-  earthMat.bumpMap = t;
-  earthMat.needsUpdate = true;
-});
-texLoader.load("https://unpkg.com/three-globe@2.31.1/example/img/earth-water.png", (t) => {
-  earthMat.specularMap = t;
-  earthMat.needsUpdate = true;
-});
-const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 48), earthMat);
-globeGroup.add(earth);
-
-// 미세 구름 대기 레이어
-const cloudMat = new THREE.MeshPhongMaterial({
-  color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false,
-});
-const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 48, 32), cloudMat);
-globeGroup.add(clouds);
-
-// 대기권 글로우 링
-const atmo = new THREE.Mesh(
-  new THREE.SphereGeometry(R * 1.045, 40, 28),
-  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.12, side: THREE.BackSide })
-);
-globeGroup.add(atmo);
-
-// 별빛 배경
-const starPos = new Float32Array(900);
-for (let i = 0; i < 900; i += 3) {
-  const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), rad = 14 + Math.random() * 8;
-  starPos[i] = rad * Math.sin(ph) * Math.cos(th);
-  starPos[i + 1] = rad * Math.cos(ph);
-  starPos[i + 2] = rad * Math.sin(ph) * Math.sin(th);
+  return t;
 }
-const starGeo = new THREE.BufferGeometry();
-starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xcbe8ff, size: 0.06, transparent: true, opacity: 0.7 })));
 
-function latLonToVec3(lat, lon, radius) {
+const earthMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_R, 64, 48),
+  new THREE.MeshStandardMaterial({ map: makeBaseEarthTex(), roughness: 0.85, metalness: 0.08 })
+);
+scene.add(earthMesh);
+
+// 대기권 프레넬 림 글로우
+const atmoMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_R * 1.032, 48, 36),
+  new THREE.ShaderMaterial({
+    transparent: true, side: THREE.BackSide, depthWrite: false,
+    vertexShader: "varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader: "varying vec3 vN; void main(){ float i=pow(max(0.0,0.68-dot(vN,vec3(0.,0.,1.))),3.0); gl_FragColor=vec4(0.22,0.74,0.98,i*0.55); }"
+  })
+);
+scene.add(atmoMesh);
+
+// 2) 선택 지역 초정밀 곡면 슬리피맵 타일 오버레이 그룹 (줌인 시 도로·항구·해변·다리까지 선명!)
+const tileGroup = new THREE.Group();
+scene.add(tileGroup);
+const tileTexCache = new Map();
+
+function latLonToVec3(lat, lon, radius = EARTH_R) {
   const phi = (90 - lat) * (Math.PI / 180);
   const theta = (lon + 180) * (Math.PI / 180);
   return new THREE.Vector3(
@@ -546,274 +424,603 @@ function latLonToVec3(lat, lon, radius) {
   );
 }
 
+function lon2tile(lon, z) { return Math.floor(((lon + 180) / 360) * Math.pow(2, z)); }
+function lat2tile(lat, z) {
+  const r = lat * Math.PI / 180;
+  return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
+}
+function tile2lon(x, z) { return (x / Math.pow(2, z)) * 360 - 180; }
+function tile2lat(y, z) {
+  const n = Math.PI - (2 * Math.PI * y) / Math.pow(2, z);
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+}
+
+function buildSphericalTileGeo(lonW, lonE, latN, latS, r = EARTH_R * 1.0018, seg = 8) {
+  const verts = [], uvs = [], idx = [];
+  for (let iy = 0; iy <= seg; iy++) {
+    const v = iy / seg;
+    const lat = latN + (latS - latN) * v;
+    for (let ix = 0; ix <= seg; ix++) {
+      const u = ix / seg;
+      const lon = lonW + (lonE - lonW) * u;
+      const p = latLonToVec3(lat, lon, r);
+      verts.push(p.x, p.y, p.z);
+      uvs.push(u, 1 - v);
+    }
+  }
+  const st = seg + 1;
+  for (let iy = 0; iy < seg; iy++) {
+    for (let ix = 0; ix < seg; ix++) {
+      const a = iy * st + ix, b = a + 1, c = (iy + 1) * st + ix, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const texLoader = new THREE.TextureLoader();
+texLoader.setCrossOrigin("anonymous");
+
+function getTileUrl(z, x, y) {
+  const maxN = Math.pow(2, z);
+  const wx = ((x % maxN) + maxN) % maxN;
+  if (mapLayer === "sat") {
+    return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${wx}`;
+  }
+  const sub = ["a", "b", "c", "d"][(wx + y) & 3];
+  return `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/${z}/${wx}/${y}@2x.png`;
+}
+
+let lastTileSig = "";
+function syncRegionTiles(force = false) {
+  // 카메라 거리(camDist)에 따라 자동으로 줌 레벨(z = 4 .. 13) 결정 -> 가까이 당길수록 도로·다리까지 초선명!
+  const alt = Math.max(0.18, camDist - EARTH_R);
+  let z = 5;
+  if (alt < 0.35) z = 13;
+  else if (alt < 0.72) z = 12;
+  else if (alt < 1.35) z = 11;
+  else if (alt < 2.6) z = 10;
+  else if (alt < 5.0) z = 8;
+  else if (alt < 9.5) z = 6;
+  else z = 4;
+
+  const cx = lon2tile(camLon, z);
+  const cy = lat2tile(camLat, z);
+  const sig = `${mapLayer}|${z}|${cx}|${cy}`;
+  if (!force && sig === lastTileSig) return;
+  lastTileSig = sig;
+
+  while (tileGroup.children.length) {
+    const ch = tileGroup.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+  }
+
+  const maxN = Math.pow(2, z);
+  const half = z >= 11 ? 3 : 2; // 7x7 또는 5x5 정밀 타일 격자
+  for (let dy = -half; dy <= half; dy++) {
+    const ty = cy + dy;
+    if (ty < 0 || ty >= maxN) continue;
+    const latN = tile2lat(ty, z), latS = tile2lat(ty + 1, z);
+    for (let dx = -half; dx <= half; dx++) {
+      const tx = cx + dx;
+      const lonW = tile2lon(tx, z), lonE = tile2lon(tx + 1, z);
+      const url = getTileUrl(z, tx, ty);
+      let mat = tileTexCache.get(url);
+      if (!mat) {
+        const tex = texLoader.load(url);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        mat = new THREE.MeshBasicMaterial({ map: tex, transparent: false, polygonOffset: true, polygonOffsetFactor: -1 });
+        if (tileTexCache.size > 320) tileTexCache.clear();
+        tileTexCache.set(url, mat);
+      }
+      const mesh = new THREE.Mesh(buildSphericalTileGeo(lonW, lonE, latN, latS, EARTH_R * 1.0018, 6), mat);
+      tileGroup.add(mesh);
+    }
+  }
+}
+
+// 3) 핀 & 1일 코스 3D 아크 라인 레이어
 const pinGroup = new THREE.Group();
-globeGroup.add(pinGroup);
+const routeGroup = new THREE.Group();
+scene.add(pinGroup, routeGroup);
+
 let pinMeshes = [];
+const pinGeo = new THREE.SphereGeometry(1, 14, 10);
+const stemGeo = new THREE.CylinderGeometry(0.18, 0.04, 1, 8);
+const ringGeo = new THREE.RingGeometry(1.1, 1.55, 20);
 
 function rebuildPins() {
   while (pinGroup.children.length) pinGroup.remove(pinGroup.children[0]);
   pinMeshes = [];
-  const headGeo = new THREE.SphereGeometry(0.036, 14, 12);
-  const selGeo  = new THREE.SphereGeometry(0.056, 16, 12);
-  filteredSpots.forEach((sp) => {
-    const watched = isUserWatched(sp);
-    const isSel = sp.id === selectedId;
-    const col = isSel ? 0xf43f5e : (watched ? 0xfbbf24 : 0x38bdf8);
-    const mat = new THREE.MeshBasicMaterial({ color: col });
-    const pos = latLonToVec3(sp.lat, sp.lon, R + (isSel ? 0.045 : 0.025));
-    const m = new THREE.Mesh(isSel ? selGeo : headGeo, mat);
-    m.position.copy(pos);
-    m.userData.spotId = sp.id;
-    pinGroup.add(m);
-    pinMeshes.push(m);
+  const inCourseIds = new Map();
+  courseStops.forEach((s, idx) => inCourseIds.set(s.id, idx + 1));
+
+  const scaleBase = Math.max(0.012, Math.min(0.14, (camDist - EARTH_R) * 0.022));
+  allSpots.forEach((sp) => {
+    const num = inCourseIds.get(sp.id) || 0;
+    const isSel = !!(selectedSpot && selectedSpot.id === sp.id);
+    const col = isSel ? 0xfbbf24 : (num > 0 ? 0x34d399 : 0x38bdf8);
+
+    const g = new THREE.Group();
+    const pos = latLonToVec3(sp.lat, sp.lon, EARTH_R * 1.0025);
+    const nrm = pos.clone().normalize();
+    g.position.copy(pos);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm);
+
+    const stemH = scaleBase * (isSel ? 3.2 : (num > 0 ? 2.8 : 2.1));
+    const stem = new THREE.Mesh(stemGeo, new THREE.MeshBasicMaterial({ color: col }));
+    stem.scale.set(scaleBase * 0.7, stemH, scaleBase * 0.7);
+    stem.position.y = stemH * 0.5;
+
+    const headR = scaleBase * (isSel ? 1.35 : (num > 0 ? 1.15 : 0.85));
+    const head = new THREE.Mesh(pinGeo, new THREE.MeshBasicMaterial({ color: col }));
+    head.scale.setScalar(headR);
+    head.position.y = stemH + headR * 0.4;
+    head.userData = { spot: sp };
+
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: isSel ? 0.95 : 0.48 }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.scale.setScalar(scaleBase * (isSel ? 1.45 : 1.0));
+    ring.position.y = 0.002;
+
+    g.add(stem, head, ring);
+    g.userData = { spot: sp, baseScale: scaleBase, head, stem, ring, isSel, num };
+    pinGroup.add(g);
+    pinMeshes.push(head);
   });
 }
 
-// 지구본 회전 상태
-let rotY = -2.15, rotX = 0.42, targetRotY = -2.15, targetRotX = 0.42;
-let dragging = false, px = 0, py = 0, downX = 0, downY = 0, autoSpin = true;
-
-function focusSpot(sp) {
-  if (!sp) return;
-  selectedId = sp.id;
-  // 해당 위경도가 카메라 정면(+Z)을 향하도록 목표 회전각 계산
-  targetRotY = -((sp.lon + 90) * Math.PI / 180);
-  targetRotX = Math.max(-1.05, Math.min(1.05, sp.lat * Math.PI / 180));
-  autoSpin = false;
-  rebuildPins();
-  renderDetail();
-  renderList();
+function updatePinScales() {
+  const sc = Math.max(0.007, Math.min(0.14, (camDist - EARTH_R) * 0.020));
+  for (const g of pinGroup.children) {
+    const u = g.userData;
+    if (!u || !u.head) continue;
+    const stemH = sc * (u.isSel ? 3.2 : (u.num > 0 ? 2.8 : 2.1));
+    u.stem.scale.set(sc * 0.7, stemH, sc * 0.7);
+    u.stem.position.y = stemH * 0.5;
+    const headR = sc * (u.isSel ? 1.35 : (u.num > 0 ? 1.15 : 0.85));
+    u.head.scale.setScalar(headR);
+    u.head.position.y = stemH + headR * 0.4;
+    u.ring.scale.setScalar(sc * (u.isSel ? 1.5 : 1.0));
+  }
 }
 
-const ray = new THREE.Raycaster();
+function rebuildCourseArcs() {
+  while (routeGroup.children.length) {
+    const ch = routeGroup.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+  }
+  if (courseStops.length < 2) return;
+  for (let i = 0; i < courseStops.length - 1; i++) {
+    const a = courseStops[i], b = courseStops[i + 1];
+    const v0 = latLonToVec3(a.lat, a.lon, EARTH_R * 1.003);
+    const v1 = latLonToVec3(b.lat, b.lon, EARTH_R * 1.003);
+    const chord = v0.distanceTo(v1);
+    const lift = Math.min(0.45, Math.max(0.012, chord * 0.24));
+    const mid = v0.clone().add(v1).multiplyScalar(0.5).normalize().multiplyScalar(EARTH_R * 1.003 + lift);
+    const curve = new THREE.QuadraticBezierCurve3(v0, mid, v1);
+    const pts = curve.getPoints(32);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x34d399, linewidth: 2 }));
+    routeGroup.add(line);
+  }
+}
+
+/* ── 오비탈 카메라 컨트롤 (도시 밀착 확대 ~ 전체 지구본 부드러운 비행) ── */
+let camLat = 35.125, camLon = 129.065, camDist = 10.65;
+let tgtLat = 35.125, tgtLon = 129.065, tgtDist = 10.65;
+
+function flyTo(lat, lon, dist) {
+  tgtLat = Math.max(-82, Math.min(82, lat));
+  tgtLon = lon;
+  if (dist != null) tgtDist = Math.max(EARTH_R + 0.14, Math.min(EARTH_R + 18.0, dist));
+}
+
+function focusRegionView() {
+  const span = Math.max(0.14, Math.min(1.0, Number(curRegion.zoom_deg) || 0.22));
+  const dist = EARTH_R + Math.max(0.32, Math.min(2.4, span * 2.45));
+  flyTo(curRegion.lat, curRegion.lon, dist);
+}
+
+let dragging = false, movedPx = 0, px0 = 0, py0 = 0;
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
 canvas.addEventListener("pointerdown", (e) => {
-  dragging = true; autoSpin = false;
-  px = downX = e.clientX; py = downY = e.clientY;
+  dragging = true; movedPx = 0; px0 = e.clientX; py0 = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
 });
-window.addEventListener("pointermove", (e) => {
-  if (!dragging) return;
-  targetRotY += (e.clientX - px) * 0.007;
-  targetRotX = Math.max(-1.1, Math.min(1.1, targetRotX + (e.clientY - py) * 0.007));
-  px = e.clientX; py = e.clientY;
-}, { passive: true });
-canvas.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  camera.position.z = Math.max(2.15, Math.min(5.6, camera.position.z + Math.sign(e.deltaY) * 0.24));
-}, { passive: false });
-window.addEventListener("pointerup", (e) => {
+canvas.addEventListener("pointermove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  if (dragging) {
+    const dx = e.clientX - px0, dy = e.clientY - py0;
+    px0 = e.clientX; py0 = e.clientY;
+    movedPx += Math.hypot(dx, dy);
+    const altScale = Math.max(0.012, (camDist - EARTH_R) * 0.14);
+    tgtLon -= dx * altScale * 0.22;
+    tgtLat = Math.max(-82, Math.min(82, tgtLat + dy * altScale * 0.22));
+    $("globeTip").hidden = true;
+    return;
+  }
+  // 호버 핀 툴팁
+  ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(pinMeshes, false);
+  const tip = $("globeTip");
+  if (hits.length && hits[0].object.userData.spot) {
+    const sp = hits[0].object.userData.spot;
+    tip.textContent = `${sp.ko} · ${sp.spot}`;
+    tip.style.left = (e.clientX - rect.left) + "px";
+    tip.style.top  = (e.clientY - rect.top) + "px";
+    tip.hidden = false;
+    canvas.style.cursor = "pointer";
+  } else {
+    tip.hidden = true;
+    canvas.style.cursor = "grab";
+  }
+});
+canvas.addEventListener("pointerup", (e) => {
   if (!dragging) return;
   dragging = false;
-  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
-    const r = canvas.getBoundingClientRect();
-    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-    const ny = -((e.clientY - r.top) / r.height) * 2 + 1;
-    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = ray.intersectObjects(pinMeshes, false);
-    if (hits.length && hits[0].object.userData.spotId) {
-      const sp = filteredSpots.find((x) => x.id === hits[0].object.userData.spotId);
-      if (sp) focusSpot(sp);
+  if (movedPx < 6) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(pinMeshes, false);
+    if (hits.length && hits[0].object.userData.spot) {
+      selectSpot(hits[0].object.userData.spot, true);
     }
   }
 });
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const alt = Math.max(0.14, tgtDist - EARTH_R);
+  const factor = e.deltaY > 0 ? 1.24 : 0.80;
+  tgtDist = Math.max(EARTH_R + 0.14, Math.min(EARTH_R + 18.0, EARTH_R + alt * factor));
+}, { passive: false });
 
-function resize() {
-  const isMob = window.innerWidth <= 760;
-  const w = Math.max(280, canvas.clientWidth || (isMob ? 360 : 640));
-  const h = Math.max(isMob ? 280 : 420, canvas.clientHeight || (isMob ? 300 : 470));
+function resizeGlobe() {
+  const w = canvas.clientWidth || 640, h = canvas.clientHeight || 520;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-window.addEventListener("resize", resize, { passive: true });
-resize();
+window.addEventListener("resize", resizeGlobe);
+resizeGlobe();
 
-(function tick() {
-  requestAnimationFrame(tick);
+function animate() {
+  requestAnimationFrame(animate);
   if (document.hidden) return;
-  if (autoSpin) targetRotY += 0.0016;
-  rotY += (targetRotY - rotY) * 0.08;
-  rotX += (targetRotX - rotX) * 0.08;
-  globeGroup.rotation.y = rotY;
-  globeGroup.rotation.x = rotX;
-  if (clouds) clouds.rotation.y += 0.00035;
+  camLat += (tgtLat - camLat) * 0.12;
+  camLon += (tgtLon - camLon) * 0.12;
+  camDist += (tgtDist - camDist) * 0.14;
+
+  const pCam = latLonToVec3(camLat, camLon, camDist);
+  camera.position.copy(pCam);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(0, 0, 0);
+
+  syncRegionTiles(false);
+  updatePinScales();
   renderer.render(scene, camera);
-})();
+}
+animate();
 
-// ── UI 렌더링 ──
-function applyFilter() {
-  let watchedCnt = 0;
-  SPOTS.forEach((s) => { if (isUserWatched(s)) watchedCnt++; });
-  $("stTotal").textContent = String(SPOTS.length);
-  $("stWatched").textContent = String(watchedCnt);
+/* ═══════════════════════════════════════════════════════════════════════════
+   UI: 지역 로딩 · 영화 리스트 · 스팟 팝업 · 하루 성지순례 코스 생성기
+═══════════════════════════════════════════════════════════════════════════ */
+function isInCourse(id) { return courseStops.some((x) => x.id === id); }
 
-  const q = ($("atlasSearch") ? $("atlasSearch").value : "").trim().toLowerCase();
-  const ASIA_CC = new Set(["JP", "HK", "TW", "CN", "TH", "SG", "IN", "VN", "MO", "IR"]);
-  const EU_CC = new Set(["FR", "GB", "IT", "DE", "AT", "CZ", "ES", "PT", "GR", "IE", "NL", "HU", "SE", "CH", "PL", "RU", "TR", "IS", "EE"]);
-  filteredSpots = SPOTS.filter((s) => {
-    if (q && !(s.city + " " + s.film + " " + s.place + " " + s.note).toLowerCase().includes(q)) return false;
-    if (activeFilter === "kr") return s.country === "KR";
-    if (activeFilter === "asia") return ASIA_CC.has(s.country);
-    if (activeFilter === "eu") return EU_CC.has(s.country);
-    if (activeFilter === "world") return s.country !== "KR" && !ASIA_CC.has(s.country) && !EU_CC.has(s.country);
-    if (activeFilter === "watched") return isUserWatched(s);
-    return true;
-  });
-  if (!filteredSpots.length) filteredSpots = SPOTS.slice();
-  if (!filteredSpots.some((s) => s.id === selectedId)) selectedId = filteredSpots[0].id;
+function toggleCourseSpot(sp) {
+  if (!sp) return;
+  if (isInCourse(sp.id)) {
+    courseStops = courseStops.filter((x) => x.id !== sp.id);
+  } else {
+    if (courseStops.length >= 8) return;
+    courseStops.push(sp);
+  }
   rebuildPins();
-  renderDetail();
-  renderList();
+  rebuildCourseArcs();
+  renderFilmList();
+  renderCourse();
+  if (selectedSpot && selectedSpot.id === sp.id) updateSpotPopButton();
 }
 
-function renderDetail() {
-  const sp = filteredSpots.find((s) => s.id === selectedId) || filteredSpots[0];
-  if (!sp) return;
-  const sc = getUserScore(sp);
-  const placeQ = encodeURIComponent(`${sp.city} ${sp.place}`);
-  const mapUrl = sp.country === "KR"
-    ? `https://map.naver.com/p/search/${placeQ}`
-    : `https://www.google.com/maps/search/?api=1&query=${placeQ}`;
-  const svUrl  = sp.country === "KR"
-    ? `https://map.kakao.com/link/roadview/${sp.lat},${sp.lon}`
-    : `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lon}`;
-  const svLabel = sp.country === "KR" ? "카카오 로드뷰" : "구글 지도 좌표";
-  const geUrl  = `https://earth.google.com/web/@${sp.lat},${sp.lon},400a,1200d,35y,0h,45t,0r`;
-  const postUrl = getSpotPosterUrl(sp, "w342");
-  const fbPoster = sp.tmdb ? `/api/watch/poster/${sp.tmdb}?lang=ko&sz=w342` : "";
-  const fallbackSvg = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="240" viewBox="0 0 160 240"><rect width="160" height="240" fill="#181b24"/><rect x="8" y="8" width="144" height="224" fill="none" stroke="#2d3345" stroke-width="1.5" rx="6"/><text x="80" y="112" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">${sp.film.slice(0,11)}</text><text x="80" y="134" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="middle">${sp.year}</text></svg>`
-  );
-  $("spotDetail").innerHTML =
-    `<img class="spot-post" id="spotPostImg" src="${esc(postUrl)}" alt="${esc(sp.film)}" loading="lazy">` +
-    `<div class="spot-info">` +
-      `<span class="spot-city">${esc(sp.city)} · ${sp.lat.toFixed(3)}, ${sp.lon.toFixed(3)}</span>` +
-      `<div class="spot-title">${esc(sp.film)} (${sp.year}) ${sc > 0 ? `<span style="color:var(--gold);font-size:12.5px">★${sc.toFixed(1)}</span>` : ""}</div>` +
-      `<div class="spot-place">${esc(sp.place)}</div>` +
-      `<p class="spot-note">${esc(sp.note)}</p>` +
-      `<div class="spot-acts">` +
-        `<a class="sbtn pri" href="${mapUrl}" target="_blank" rel="noopener">${sp.country === "KR" ? "네이버 지도" : "구글 지도"}</a>` +
-        `<a class="sbtn" href="${svUrl}" target="_blank" rel="noopener">${svLabel}</a>` +
-        `<a class="sbtn" href="${geUrl}" target="_blank" rel="noopener">구글 어스 3D</a>` +
-      `</div>` +
-    `</div>`;
-  const postImg = $("spotPostImg");
-  if (postImg) {
-    postImg.onerror = function () {
-      if (!this.dataset.triedFb && fbPoster && this.src.indexOf(fbPoster) < 0) {
-        this.dataset.triedFb = "1";
-        this.src = fbPoster;
-      } else {
-        this.onerror = null;
-        this.src = fallbackSvg;
-      }
+function updateSpotPopButton() {
+  if (!selectedSpot) return;
+  const on = isInCourse(selectedSpot.id);
+  $("popAddCourse").textContent = on ? "✓ 코스에 담김" : "+ 코스 담기";
+  $("popAddCourse").classList.toggle("mint", !on);
+  $("popAddCourse").classList.toggle("pri", on);
+}
+
+function selectSpot(sp, zoomClose = false) {
+  selectedSpot = sp;
+  rebuildPins();
+  renderFilmList();
+  if (zoomClose) {
+    flyTo(sp.lat, sp.lon, Math.min(camDist, EARTH_R + 0.34));
+  } else {
+    flyTo(sp.lat, sp.lon, Math.min(camDist, EARTH_R + 0.58));
+  }
+  $("popImg").src = sp.poster || "";
+  $("popImg").style.display = sp.poster ? "block" : "none";
+  $("popTitle").textContent = sp.ko + (sp.year ? ` (${sp.year})` : "");
+  $("popSpot").textContent = `${sp.spot}${sp.area ? " · " + sp.area : ""}`;
+  $("popNote").textContent = sp.note || sp.overview || "";
+  $("popStreetView").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}`;
+  $("popMaps").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sp.spot + " " + curRegion.name)}&center=${sp.lat},${sp.lon}`;
+  $("popDetail").hidden = !(sp.tmdb > 0);
+  updateSpotPopButton();
+  $("spotPop").hidden = false;
+}
+
+function renderFilmList() {
+  const q = ($("filterIn").value || "").trim().toLowerCase();
+  const list = allSpots.filter((s) => !q || (s.ko + " " + s.en + " " + s.spot + " " + (s.area || "")).toLowerCase().includes(q));
+  $("filmCntBadge").textContent = allSpots.length ? `(${allSpots.length})` : "";
+  if (!list.length) {
+    $("filmList").innerHTML = '<div class="empty">조건에 맞는 촬영 영화가 없습니다. 반경을 넓히거나 다른 지역을 검색해 보세요.</div>';
+    return;
+  }
+  $("filmList").innerHTML = list.map((sp) => {
+    const inC = isInCourse(sp.id);
+    const sel = selectedSpot && selectedSpot.id === sp.id;
+    return `<div class="film-row${sel ? " sel" : ""}${inC ? " in-course" : ""}" data-sid="${esc(sp.id)}">
+      ${sp.poster ? `<img src="${esc(sp.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="fr-ph">${esc(sp.year || "FILM")}</div>`}
+      <div class="fr-body">
+        <div class="fr-t">${esc(sp.ko)}${sp.year ? ` <span style="opacity:.55;font-weight:600;font-size:11.5px">${esc(sp.year)}</span>` : ""}</div>
+        <div class="fr-sp">📍 ${esc(sp.spot)}</div>
+        <div class="fr-nt">${esc(sp.note || sp.overview || "")}</div>
+      </div>
+      <div class="fr-act">
+        <button type="button" class="pick-btn${inC ? " on" : ""}" data-pick="${esc(sp.id)}">${inC ? "담김 ✓" : "+ 코스"}</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  $("filmList").querySelectorAll(".film-row").forEach((row) => {
+    row.onclick = (e) => {
+      if (e.target.closest("[data-pick]")) return;
+      const sp = allSpots.find((x) => x.id === row.dataset.sid);
+      if (sp) selectSpot(sp, true);
     };
+  });
+  $("filmList").querySelectorAll("[data-pick]").forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const sp = allSpots.find((x) => x.id === btn.dataset.pick);
+      if (sp) toggleCourseSpot(sp);
+    };
+  });
+}
+
+function generateAutoCourse(nStops) {
+  if (!allSpots.length) return;
+  const k = Math.min(allSpots.length, Math.max(2, Number(nStops) || desiredStops));
+  // 서로 다른 좌표·포스터 우선으로 고르게 선발한 뒤 지리적 최단 동선(TSP) 정렬!
+  const pool = allSpots.slice();
+  const picked = [];
+  for (const sp of pool) {
+    if (picked.length >= k) break;
+    // 이미 뽑은 지점과 150m 이상 떨어진 장소 우선
+    const tooClose = picked.some((p) => haversineKm(p.lat, p.lon, sp.lat, sp.lon) < 0.15);
+    if (!tooClose || pool.length <= k) picked.push(sp);
+  }
+  while (picked.length < k && pool.length > picked.length) {
+    const next = pool.find((x) => !picked.includes(x));
+    if (!next) break;
+    picked.push(next);
+  }
+  courseStops = optimizeRouteOrder(picked);
+  rebuildPins();
+  rebuildCourseArcs();
+  renderFilmList();
+  renderCourse();
+  switchTab("course");
+  // 코스 전체가 한눈에 들어오도록 지구본 자동 포커스!
+  if (courseStops.length) {
+    let sLat = 0, sLon = 0, maxD = 0;
+    courseStops.forEach((s) => { sLat += s.lat; sLon += s.lon; });
+    const mLat = sLat / courseStops.length, mLon = sLon / courseStops.length;
+    courseStops.forEach((s) => { maxD = Math.max(maxD, Math.hypot(s.lat - mLat, s.lon - mLon)); });
+    flyTo(mLat, mLon, EARTH_R + Math.max(0.28, Math.min(2.2, maxD * 4.5 + 0.18)));
   }
 }
 
-function renderList() {
-  $("spotList").innerHTML = filteredSpots.map((sp) => {
-    const sc = getUserScore(sp);
-    const w = isUserWatched(sp);
-    return `<button type="button" class="spot-row${sp.id === selectedId ? " on" : ""}" data-sid="${sp.id}">` +
-      `<div class="sr-l"><b>${esc(sp.city)} · ${esc(sp.place)}</b><span>${esc(sp.film)} (${sp.year})</span></div>` +
-      `<span class="sr-badge${w ? " watched" : ""}">${sc > 0 ? "★ " + sc.toFixed(1) : (w ? "관람함" : sp.city)}</span>` +
-    `</button>`;
-  }).join("");
-  $("spotList").querySelectorAll("[data-sid]").forEach((b) => {
-    b.onclick = () => {
-      const sp = filteredSpots.find((x) => x.id === b.dataset.sid);
-      if (sp) focusSpot(sp);
-    };
-  });
-}
-
-// ── 하루짜리 성지순례 코스 ──
-const CITIES = [...new Set(SPOTS.map((s) => s.city))];
 function renderCourse() {
-  $("cityChips").innerHTML = CITIES.map((c) =>
-    `<button type="button" class="pill" data-city="${esc(c)}" aria-pressed="${c === activeCity}">${esc(c)}</button>`
-  ).join("");
-  $("cityChips").querySelectorAll("[data-city]").forEach((b) => {
-    b.onclick = () => {
-      activeCity = b.dataset.city;
-      const first = SPOTS.find((s) => s.city === activeCity);
-      if (first) focusSpot(first);
-      renderCourse();
+  $("courseCntBadge").textContent = courseStops.length ? `(${courseStops.length})` : "";
+  const box = $("courseList"), foot = $("courseFoot");
+  if (!courseStops.length) {
+    box.innerHTML = `<div class="empty"><b>${esc(curRegion.name)}</b> 하루짜리 시네마 성지순례 코스가 비어 있습니다.<br>위의 <b>⚡ 최적 동선 1일 코스 생성</b>을 누르거나 영화 목록에서 직접 담아 보세요.</div>`;
+    foot.hidden = true;
+    return;
+  }
+  const slotTimes = ["10:00 오전", "12:15 점심·이동", "14:15 오후", "16:40 골든아워", "19:00 야경", "21:00 심야"];
+  let totalKm = 0;
+  let html = "";
+  courseStops.forEach((sp, idx) => {
+    const timeLbl = slotTimes[idx] || `${10 + idx * 2}:00`;
+    html += `<div class="stop-card" data-cstop="${idx}">
+      <div class="stop-num">${idx + 1}</div>
+      <div class="stop-body">
+        <div class="stop-time"><span>${timeLbl}</span><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${sp.lat},${sp.lon}" target="_blank" rel="noopener" style="color:var(--sky);text-decoration:none" onclick="event.stopPropagation()">거리뷰 ↗</a></div>
+        <div class="stop-title">${esc(sp.ko)}${sp.year ? ` (${esc(sp.year)})` : ""}</div>
+        <div class="stop-place">📍 ${esc(sp.spot)}</div>
+        <div class="stop-note">${esc(sp.note || sp.overview || "")}</div>
+      </div>
+    </div>`;
+    if (idx < courseStops.length - 1) {
+      const nxt = courseStops[idx + 1];
+      const km = haversineKm(sp.lat, sp.lon, nxt.lat, nxt.lon);
+      totalKm += km;
+      const mins = km < 1.2 ? Math.max(4, Math.round(km * 14)) + "분 도보" : Math.max(8, Math.round(km * 3.8 + 6)) + "분 대중교통/차량";
+      html += `<div class="leg-bar">↓ ${km.toFixed(1)} km · 약 ${mins}</div>`;
+    }
+  });
+  html = `<div style="font-size:11.5px;color:var(--mint);font-weight:700;padding:2px 4px">${esc(curRegion.name)} 1일 순례 · ${courseStops.length}곳 · 총 이동 ${totalKm.toFixed(1)} km</div>` + html;
+  box.innerHTML = html;
+
+  box.querySelectorAll("[data-cstop]").forEach((el) => {
+    el.onclick = () => {
+      const sp = courseStops[parseInt(el.dataset.cstop, 10)];
+      if (sp) selectSpot(sp, true);
     };
   });
-  const list = SPOTS.filter((s) => s.city === activeCity);
-  $("courseGrid").innerHTML = list.map((s, idx) => {
-    const sc = getUserScore(s);
-    const placeQ = encodeURIComponent(`${s.city} ${s.place}`);
-    const mapUrl = s.country === "KR"
-      ? `https://map.naver.com/p/search/${placeQ}`
-      : `https://www.google.com/maps/search/?api=1&query=${placeQ}`;
-    const thumbUrl = getSpotPosterUrl(s, "w185");
-    return `<div class="c-step" data-csid="${esc(s.id)}" style="cursor:pointer">` +
-      `<div style="display:flex;gap:10px;align-items:flex-start">` +
-        `<img src="${esc(thumbUrl)}" alt="${esc(s.film)}" loading="lazy" style="width:44px;height:66px;border-radius:6px;object-fit:cover;flex:none;background:#1b1d25" onerror="this.style.display='none'">` +
-        `<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">` +
-          `<span class="c-time">STEP ${idx + 1} · ${esc(s.slot)}</span>` +
-          `<div class="c-place">${esc(s.place)}</div>` +
-          `<div class="c-film">${esc(s.film)} (${s.year})${sc > 0 ? ` · 내 별점 ★${sc.toFixed(1)}` : ""}</div>` +
-        `</div>` +
-      `</div>` +
-      `<p class="c-tip">${esc(s.note)}</p>` +
-      `<a class="sbtn" style="align-self:flex-start;margin-top:4px" href="${mapUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${s.country === "KR" ? "네이버 지도 ↗" : "구글 지도 ↗"}</a>` +
-    `</div>`;
-  }).join("");
-  $("courseGrid").querySelectorAll("[data-csid]").forEach((card) => {
-    card.onclick = () => {
-      const target = SPOTS.find((x) => x.id === card.dataset.csid);
-      if (target) focusSpot(target);
-    };
-  });
+
+  // Google Maps 다중 경유지 길찾기 링크
+  const pts = courseStops.map((s) => `${s.lat},${s.lon}`).join("/");
+  $("btnGmapsRoute").href = `https://www.google.com/maps/dir/${pts}`;
+  foot.hidden = false;
 }
 
-$("btnCopyCourse").onclick = () => {
-  const list = SPOTS.filter((s) => s.city === activeCity);
-  const txt = `[FILM ARCHIVE · ${activeCity} 시네마 성지순례 하루 코스]\n` +
-    list.map((s, i) => `${i + 1}. (${s.slot}) ${s.place} — <${s.film}> (${s.year})\n   ${s.note}`).join("\n");
-  navigator.clipboard && navigator.clipboard.writeText(txt).then(() => {
-    $("btnCopyCourse").textContent = "복사 완료!";
-    setTimeout(() => { $("btnCopyCourse").textContent = "코스 일정 복사"; }, 1800);
-  }).catch(() => {});
-};
+function switchTab(tab) {
+  activeTab = tab;
+  $("tabFilms").classList.toggle("on", tab === "films");
+  $("tabCourse").classList.toggle("on", tab === "course");
+  $("paneFilms").hidden = (tab !== "films");
+  $("paneCourse").hidden = (tab !== "course");
+}
 
-if ($("atlasSearch")) $("atlasSearch").addEventListener("input", () => applyFilter());
-$("atlasFilters").querySelectorAll("[data-f]").forEach((b) => {
+async function loadRegion(regionName, radiusKm = 0) {
+  const mySeq = ++loadSeq;
+  const q = String(regionName || "부산").trim();
+  $("spotPop").hidden = true;
+  selectedSpot = null;
+  $("globeStat").textContent = `${q} 촬영지 탐색 중 (Wikidata 실시간 연동)…`;
+  $("filmList").innerHTML = `<div class="empty">${esc(q)}에서 촬영한 영화를 불러오는 중…</div>`;
+
+  // 허브 버튼 활성화 동기화
+  document.querySelectorAll("#hubStrip .hub-pill").forEach((b) => {
+    b.classList.toggle("on", b.dataset.reg.toLowerCase() === q.toLowerCase());
+  });
+
+  try {
+    const r = await fetch(apiOrigin() + "/api/atlas/region-films", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ region: q, radius_km: radiusKm }),
+    });
+    const d = await r.json();
+    if (mySeq !== loadSeq) return;
+    if (!r.ok || !d || !d.ok) {
+      $("globeStat").textContent = (d && d.error) || "지역을 찾지 못했습니다";
+      $("filmList").innerHTML = `<div class="empty">${esc((d && d.error) || "해당 지역 데이터를 불러오지 못했습니다.")}</div>`;
+      return;
+    }
+    curRegion = d.region;
+    allSpots = Array.isArray(d.spots) ? d.spots : [];
+    courseStops = [];
+    $("globeStat").textContent = `${curRegion.name}${curRegion.country ? " (" + curRegion.country + ")" : ""} · ${allSpots.length}편 (반경 ${curRegion.radius_km}km)`;
+    focusRegionView();
+    rebuildPins();
+    rebuildCourseArcs();
+    renderFilmList();
+    renderCourse();
+  } catch (e) {
+    if (mySeq !== loadSeq) return;
+    $("globeStat").textContent = "연결 오류";
+    $("filmList").innerHTML = '<div class="empty">네트워크 오류가 발생했습니다. 다시 시도해 주세요.</div>';
+  }
+}
+
+/* ── 이벤트 바인딩 ── */
+$("regionForm").onsubmit = (e) => {
+  e.preventDefault();
+  const v = ($("regionIn").value || "").trim();
+  if (v) loadRegion(v, 0);
+};
+document.querySelectorAll("#hubStrip .hub-pill").forEach((b) => {
+  b.onclick = () => { $("regionIn").value = ""; loadRegion(b.dataset.reg, 0); };
+});
+$("tabFilms").onclick = () => switchTab("films");
+$("tabCourse").onclick = () => switchTab("course");
+$("filterIn").oninput = renderFilmList;
+
+$("btnExpandRad").onclick = () => {
+  const nextRad = Math.min(75, (Number(curRegion.radius_km) || 22) + 20);
+  loadRegion(curRegion.name, nextRad);
+};
+$("btnQuickCourse").onclick = () => generateAutoCourse(desiredStops);
+$("btnGenAuto").onclick = () => generateAutoCourse(desiredStops);
+$("btnOptCur").onclick = () => {
+  if (courseStops.length < 2) return;
+  courseStops = optimizeRouteOrder(courseStops);
+  rebuildPins(); rebuildCourseArcs(); renderCourse();
+};
+$("btnClearCourse").onclick = () => {
+  courseStops = [];
+  rebuildPins(); rebuildCourseArcs(); renderFilmList(); renderCourse();
+};
+document.querySelectorAll("[data-csize]").forEach((b) => {
   b.onclick = () => {
-    activeFilter = b.dataset.f;
-    $("atlasFilters").querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.f === activeFilter)));
-    applyFilter();
+    desiredStops = parseInt(b.dataset.csize, 10) || 5;
+    document.querySelectorAll("[data-csize]").forEach((x) => x.classList.toggle("on", x === b));
+    if (courseStops.length) generateAutoCourse(desiredStops);
   };
 });
 
-applyFilter();
-renderCourse();
-focusSpot(SPOTS[0]);
-prefetchAtlasPosters(SPOTS.slice(0, 36));
-setTimeout(() => prefetchAtlasPosters(SPOTS.slice(36, 80)), 1400);
-setTimeout(() => prefetchAtlasPosters(SPOTS.slice(80)), 3200);
+$("btnMapStyle").onclick = () => {
+  mapLayer = (mapLayer === "voyager") ? "sat" : "voyager";
+  $("btnMapStyle").textContent = (mapLayer === "voyager") ? "정밀 지도" : "위성 사진";
+  syncRegionTiles(true);
+};
+$("btnZoomIn").onclick = () => { tgtDist = Math.max(EARTH_R + 0.14, EARTH_R + (tgtDist - EARTH_R) * 0.62); };
+$("btnZoomOut").onclick = () => { tgtDist = Math.min(EARTH_R + 18.0, EARTH_R + (tgtDist - EARTH_R) * 1.55); };
+$("btnRefocus").onclick = focusRegionView;
 
-// 호스트 테마 & iframe 높이 동기화
+$("btnClosePop").onclick = () => { $("spotPop").hidden = true; selectedSpot = null; rebuildPins(); renderFilmList(); };
+$("popAddCourse").onclick = () => { if (selectedSpot) toggleCourseSpot(selectedSpot); };
+$("popDetail").onclick = () => {
+  if (!selectedSpot || !selectedSpot.tmdb) return;
+  const item = { kind: "tmdb", id: null, tmdbId: Number(selectedSpot.tmdb), title: selectedSpot.ko, en: selectedSpot.en, year: selectedSpot.year, poster: selectedSpot.poster || "" };
+  try { window.parent.postMessage({ tag: "proto-detail", item }, "*"); } catch {}
+  if (APP && typeof APP.openDetail === "function") APP.openDetail(item);
+};
+
+$("btnCopyCourse").onclick = () => {
+  if (!courseStops.length) return;
+  const txt = `[${curRegion.name} 하루 시네마 성지순례 코스]\n` +
+    courseStops.map((s, i) => `${i + 1}. ${s.ko}${s.year ? ` (${s.year})` : ""} — ${s.spot}`).join("\n");
+  try { navigator.clipboard.writeText(txt); $("btnCopyCourse").textContent = "복사 완료 ✓"; setTimeout(() => { $("btnCopyCourse").textContent = "일정 복사"; }, 1600); } catch {}
+};
+
 window.addEventListener("message", (e) => {
   const d = e.data;
   if (d && d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
 });
-(function () {
+
+(function autoHeight() {
   let last = 0;
   function report() {
+    if (document.hidden) return;
     try {
-      const h = Math.ceil(document.querySelector(".wrap").scrollHeight + 28);
+      const el = document.querySelector(".wrap");
+      if (!el) return;
+      const h = Math.ceil(el.offsetTop + el.offsetHeight + 28);
       if (Math.abs(h - last) < 8) return;
       last = h;
       parent.postMessage({ tag: "proto-height", k: "atlas", h }, "*");
-    } catch (e) {}
+    } catch {}
   }
   window.addEventListener("load", report);
-  setInterval(report, 400);
+  if (typeof ResizeObserver !== "undefined" && document.querySelector(".wrap")) {
+    try { new ResizeObserver(report).observe(document.querySelector(".wrap")); } catch {}
+  }
+  setInterval(report, 900);
 })();
+
+// 기본 시작 지역: 부산
+loadRegion("부산", 0);
 </script>
 </body>
 </html>
