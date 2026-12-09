@@ -504,7 +504,9 @@
     if (poolLoading && !showPool.length) {
       poolBox.innerHTML = hdHtml + '<div class="empty-box">희망 종료 시각에 딱 맞는 영화를 찾는 중…</div>';
     } else if (!showPool.length) {
-      poolBox.innerHTML = hdHtml + '<div class="empty-box">조건에 맞는 작품이 없습니다. 목표 시각을 조금 늘리거나 장르/OTT 필터를 풀어보세요.</div>';
+      poolBox.innerHTML = hdHtml + '<div class="empty-box">조건에 맞는 작품을 불러오지 못했거나 해당 시간대 후보가 없습니다.<br><br><button type="button" class="pill on" id="btnBedRetry">다시 불러오기</button></div>';
+      var rb = $("btnBedRetry");
+      if (rb) rb.onclick = function () { scheduleFetchPool(true); };
     } else {
       poolBox.innerHTML = hdHtml + '<div class="grid">' + showPool.map(function (m, i) { return renderCard(m, i, "pool"); }).join("") + '</div>';
     }

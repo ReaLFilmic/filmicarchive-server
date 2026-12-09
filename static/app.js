@@ -2985,12 +2985,15 @@
   };
   APP.fetchBedtimeRecommend = function (payload) {
     if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve([]);
+    var ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var tm = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 8000) : 0;
     return fetch("/api/bedtime/recommend", {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-      body: JSON.stringify(payload || {})
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      body: JSON.stringify(payload || {}),
+      signal: ac ? ac.signal : undefined
+    }).then(function (r) { if (tm) clearTimeout(tm); return r.ok ? r.json() : null; }).then(function (d) {
       return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
-    }).catch(function () { return []; });
+    }).catch(function () { if (tm) clearTimeout(tm); return []; });
   };
   APP.enrichBedtimeLibrary = function (ids) {
     if (!(location.protocol === "http:" || location.protocol === "https:") || !ids || !ids.length) return Promise.resolve({});
@@ -5222,7 +5225,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "341";
+  var TAB_VER = "343";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10903,7 +10906,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=341").then(function (mod) {
+          import("/xray.js?v=343").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10916,7 +10919,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=341").then(function (mod) {
+          import("/diorama25d.js?v=343").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

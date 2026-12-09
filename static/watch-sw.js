@@ -1,8 +1,8 @@
 // watch-sw.js — 통합 초고속 캐시(Cache-First + SWR) & 파일 영상 P2P 스트리밍 서비스 워커 (v338)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v341";
-const CACHE_IMG    = "fa-img-v341";
-const CACHE_API    = "fa-api-v341";
+const CACHE_STATIC = "fa-static-v343";
+const CACHE_IMG    = "fa-img-v343";
+const CACHE_API    = "fa-api-v343";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 260;
 

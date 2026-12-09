@@ -2233,7 +2233,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=341>; rel=preload; as=style, </app.js?v=341>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=343>; rel=preload; as=style, </app.js?v=343>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4496,29 +4496,34 @@ def api_bedtime_recommend():
                 if tid > 0 and tid not in ids_seen and row.get("poster_path"):
                     ids_seen.add(tid)
                     cand_ids.append(tid)
-        with _BEDTIME_LOCK:
-            if len(_BEDTIME_DISC_CACHE) >= 300:
-                _BEDTIME_DISC_CACHE.clear()
-            _BEDTIME_DISC_CACHE[ck] = (now + 1200.0, list(cand_ids))
+        if cand_ids:
+            with _BEDTIME_LOCK:
+                if len(_BEDTIME_DISC_CACHE) >= 300:
+                    _BEDTIME_DISC_CACHE.clear()
+                _BEDTIME_DISC_CACHE[ck] = (now + 1200.0, list(cand_ids))
 
-    filtered = [tid for tid in cand_ids if tid not in ex_set][:18]
+    filtered = [tid for tid in cand_ids if tid not in ex_set][:12]
     if not filtered:
-        filtered = cand_ids[:16]
+        filtered = cand_ids[:12]
 
-    futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_bedtime_movie_detail, tid, key) for tid in filtered}
+    # 단일 전체 마감(3.2초)으로 병렬 수집 -> TMDB 지연 시 60초 블로킹/무한 로딩 원천 차단!
+    fut_map = {_CUR_RESOLVE_POOL.submit(_fetch_bedtime_movie_detail, tid, key): tid for tid in filtered}
     items = []
-    for tid in filtered:
-        try:
-            it = futs[tid].result(timeout=3.6)
-            if not it:
-                continue
-            if it["runtime"] > max_rt or it["runtime"] < min_rt:
-                continue
-            if ott_only and not it["hasFlatrate"]:
-                continue
-            items.append(it)
-        except Exception:
-            pass
+    try:
+        for fut in _cur_cf.as_completed(fut_map, timeout=3.2):
+            try:
+                it = fut.result()
+                if not it:
+                    continue
+                if it["runtime"] > max_rt or it["runtime"] < min_rt:
+                    continue
+                if ott_only and not it["hasFlatrate"]:
+                    continue
+                items.append(it)
+            except Exception:
+                pass
+    except _cur_cf.TimeoutError:
+        pass
 
     # 취침 목표 시각에 가장 딱 맞게 끝나는 작품 우선(여유 0~15분), 동률 시 평점순
     items.sort(key=lambda x: (abs(max_rt - x["runtime"]), -x["vote"]))
