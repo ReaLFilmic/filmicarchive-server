@@ -51,7 +51,7 @@ async function getAiFaceDetector() {
             delegate: "GPU",
           },
           runningMode: "IMAGE",
-          minDetectionConfidence: 0.46,
+          minDetectionConfidence: 0.54,
         });
       } catch (_) {
         det = await vision.FaceDetector.createFromOptions(fileset, {
@@ -60,7 +60,7 @@ async function getAiFaceDetector() {
             delegate: "CPU",
           },
           runningMode: "IMAGE",
-          minDetectionConfidence: 0.46,
+          minDetectionConfidence: 0.54,
         });
       }
       return det;
@@ -117,23 +117,7 @@ function regionSharpness(lum, w, h, bx, by, bw, bh) {
 }
 
 async function detectRealFaces(img, baseInfo) {
-  try {
-    if (typeof window !== "undefined" && "FaceDetector" in window) {
-      const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 6 });
-      const res = await fd.detect(img);
-      if (Array.isArray(res) && res.length > 0) {
-        const W = Math.max(1, img.naturalWidth), H = Math.max(1, img.naturalHeight);
-        return res.map((f) => ({
-          x: (f.boundingBox.x + f.boundingBox.width * 0.5) / W,
-          y: (f.boundingBox.y + f.boundingBox.height * 0.5) / H,
-          bx: f.boundingBox.x / W, by: f.boundingBox.y / H,
-          bw: f.boundingBox.width / W, bh: f.boundingBox.height / H,
-          score: 0.9, ai: true,
-        })).sort((a, b) => a.x - b.x);
-      }
-    }
-  } catch (_) {}
-
+  // MediaPipe BlazeFace + 6점 랜드마크 해부학 검증을 최우선 사용 (브라우저 내장 FaceDetector의 잦은 인물 오인식 방지)
   try {
     const det = await Promise.race([
       getAiFaceDetector(),
@@ -170,19 +154,19 @@ async function detectRealFaces(img, baseInfo) {
       }
     };
 
-    // Pass 1 (고속 기본): 전체 프레임
-    runCrop(0, 0, iw, ih, 0.50, false);
+    // Pass 1 (고속 기본): 전체 프레임 (인물 오인식 차단을 위해 0.56 이상 + 6점 해부학 검증 통과분만 채택)
+    runCrop(0, 0, iw, ih, 0.56, false);
 
-    // Pass 2 (적응형 분할): 와이드 투숏/군상에서 작은 얼굴을 놓친 경우에만 좌/우 분할 추가 스캔 (높은 신뢰도 0.58 요구 -> 오인식 차단!)
-    const hasHugeCloseUp = rawFaces.some((f) => f.bh > 0.38 && f.score > 0.72);
-    if (!hasHugeCloseUp && rawFaces.length < 3 && (iw / ih) >= 1.35) {
-      runCrop(0, 0, iw * 0.56, ih, 0.58, false);
-      runCrop(iw * 0.44, 0, iw * 0.56, ih, 0.58, false);
+    // Pass 2 (적응형 분할): 클로즈업이 아닌 와이드 투숏/군상일 때만 높은 기준(0.65)으로 좌/우 추가 탐색
+    const hasCloseUp = rawFaces.some((f) => f.bh > 0.30 && f.score > 0.68);
+    if (!hasCloseUp && rawFaces.length < 3 && (iw / ih) >= 1.35) {
+      runCrop(0, 0, iw * 0.56, ih, 0.65, false);
+      runCrop(iw * 0.44, 0, iw * 0.56, ih, 0.65, false);
     }
 
     // Pass 3 (흑백/저조도 전용 보강): 얼굴 0명 + 흑백이거나 어두운 씬일 때만 대비 보정 1회 실행
     if (rawFaces.length === 0 && (baseInfo.isBW || baseInfo.avgL < 34)) {
-      runCrop(0, 0, iw, ih, 0.54, true);
+      runCrop(0, 0, iw, ih, 0.60, true);
     }
 
     if (!rawFaces.length) return [];

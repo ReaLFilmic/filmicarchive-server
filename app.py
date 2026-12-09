@@ -2194,7 +2194,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=330>; rel=preload; as=style, </app.js?v=330>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=331>; rel=preload; as=style, </app.js?v=331>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4151,6 +4151,10 @@ def api_tmdb_posters(tmdb_id):
     resp = jsonify({"ok": True, "posters": posters})
     resp.headers["Cache-Control"] = "public, max-age=3600"
     return resp
+
+
+_ATLAS_POSTER_CACHE = {}  # cache_key -> (expires_at, final_url)
+_ATLAS_POSTER_LOCK = _threading.Lock()
 
 
 @app.route("/api/atlas/poster", methods=["GET"])
