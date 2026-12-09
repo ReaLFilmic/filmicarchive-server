@@ -2184,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=328>; rel=preload; as=style, </app.js?v=328>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=329>; rel=preload; as=style, </app.js?v=329>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4032,26 +4032,29 @@ def api_tmdb_posters(tmdb_id):
 
 @app.route("/api/atlas/poster", methods=["GET"])
 def api_atlas_poster():
-    """성지순례 3D 촬영지용 정확한 영화 포스터 자동 매칭 (한국어 검색 -> 괄호 영문 검색 -> tmdb ID 직접 조회 3단계 폴백)."""
+    """성지순례 3D 촬영지용 정밀 영화 포스터 매칭 (v2):
+       1) 검증된 tmdb ID는 개봉연도 ±2년 일치 확인 후 즉시 사용
+       2) 한국어 제목(q) + 영문 원제(en) + 원어(lang) + 정확한 개봉연도(y) 교차 채점으로 동명이작 오매칭 차단."""
     raw_q = (request.args.get("q") or "").strip()
+    en_arg = (request.args.get("en") or "").strip()
     yr_s = (request.args.get("y") or "").strip()[:4]
+    want_lang = (request.args.get("lang") or "").strip().lower()
     tmdb_s = (request.args.get("tmdb") or "").strip()
     tmdb_id = int(tmdb_s) if tmdb_s.isdigit() else 0
     sz = (request.args.get("sz") or "w342").strip()
     if sz not in ("w185", "w342", "w500", "w780"):
         sz = "w342"
-    if not raw_q and not tmdb_id:
+    if not raw_q and not en_arg and not tmdb_id:
         return "", 404
 
-    # 괄호 안 영문 제목 추출 (예: "듄 (Dune) · 마션" -> en_q="Dune", q="듄")
     en_m = re.search(r"\(([A-Za-z0-9 :'!&,.-]{2,})\)", raw_q)
-    en_q = en_m.group(1).strip() if en_m else ""
+    en_q = en_arg or (en_m.group(1).strip() if en_m else "")
     q = raw_q.split("·")[0].strip()
     if "영화제" in q and "·" in raw_q:
         q = raw_q.split("·", 1)[1].strip()
     q = re.sub(r"\s*\([^)]*\)\s*", " ", q).strip() or raw_q
 
-    ck = (q.lower(), yr_s, tmdb_id, sz)
+    ck = ("v2", q.lower(), en_q.lower(), yr_s, want_lang, tmdb_id, sz)
     now = _time.monotonic()
     with _ATLAS_POSTER_LOCK:
         hit = _ATLAS_POSTER_CACHE.get(ck)
@@ -4063,63 +4066,117 @@ def api_atlas_poster():
             return "", 404
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
-    best_pp = ""
     target_y = int(yr_s) if yr_s.isdigit() else 0
+    best_pp = ""
+    best_id = 0
+    best_score = -999
 
-    def _search_best_pp(query_str, lang_code):
-        if not query_str:
-            return ""
+    def _lang_match(orig_lang):
+        if not want_lang:
+            return 0
+        ol = str(orig_lang or "").lower()
+        if want_lang in ("cn", "zh"):
+            return 55 if ol in ("cn", "zh", "yue") else -40
+        if ol == want_lang:
+            return 55
+        if want_lang != "en":
+            return -45
+        return -15
+
+    # 1) 검증된 tmdb ID가 전달된 경우: 연도 정합성(±2년) 검증 후 즉시 사용
+    if key and tmdb_id > 0:
         try:
-            params = {"language": lang_code, "include_adult": "false", "query": query_str}
+            d_id = _cur_tmdb_get(f"movie/{tmdb_id}", {"language": "ko-KR"}, key, 3.2)
+            if isinstance(d_id, dict) and d_id.get("poster_path"):
+                ry_s = str(d_id.get("release_date") or "")[:4]
+                ry = int(ry_s) if ry_s.isdigit() else 0
+                if (not target_y) or (ry and abs(ry - target_y) <= 2):
+                    best_pp = str(d_id["poster_path"])
+                    best_id = tmdb_id
+                    best_score = 300
+        except Exception:
+            pass
+
+    def _eval_search(query_str, api_lang):
+        nonlocal best_pp, best_id, best_score
+        if not query_str or not key:
+            return
+        try:
+            params = {"language": api_lang, "include_adult": "false", "query": query_str}
             if target_y:
-                params["year"] = str(target_y)
-            d = _cur_tmdb_get("search/movie", params, key, 3.5)
+                params["primary_release_year"] = str(target_y)
+            d = _cur_tmdb_get("search/movie", params, key, 3.2)
             rows = (d.get("results") if isinstance(d, dict) else []) or []
             if not rows and target_y:
-                params.pop("year", None)
-                d = _cur_tmdb_get("search/movie", params, key, 3.5)
+                params.pop("primary_release_year", None)
+                d = _cur_tmdb_get("search/movie", params, key, 3.2)
                 rows = (d.get("results") if isinstance(d, dict) else []) or []
-            b_sc, b_pp = -999, ""
-            ql = query_str.lower()
-            for r in rows[:10]:
+            ql = q.lower()
+            enl = en_q.lower()
+            for r in rows[:12]:
                 pp = r.get("poster_path") or ""
                 if not pp:
                     continue
                 ry_s = str(r.get("release_date") or "")[:4]
                 ry = int(ry_s) if ry_s.isdigit() else 0
                 sc = 0
-                if target_y and ry:
-                    diff = abs(ry - target_y)
-                    if diff == 0: sc += 100
-                    elif diff == 1: sc += 65
-                    elif diff <= 2: sc += 25
-                    else: sc -= min(80, diff * 4)
-                t_ko = (r.get("title") or "").strip().lower()
-                t_en = (r.get("original_title") or "").strip().lower()
-                if t_ko == ql or t_en == ql: sc += 55
-                elif ql in t_ko or ql in t_en: sc += 22
-                sc += min(15, float(r.get("popularity") or 0) * 0.2)
-                if sc > b_sc:
-                    b_sc, b_pp = sc, pp
-            return b_pp
+                if target_y:
+                    if not ry:
+                        sc -= 50
+                    else:
+                        diff = abs(ry - target_y)
+                        if diff == 0:
+                            sc += 120
+                        elif diff == 1:
+                            sc += 75
+                        elif diff == 2:
+                            sc += 25
+                        else:
+                            sc -= 140
+                sc += _lang_match(r.get("original_language"))
+                t_loc = (r.get("title") or "").strip().lower()
+                t_org = (r.get("original_title") or "").strip().lower()
+                if (ql and (t_loc == ql or t_org == ql)) or (enl and (t_loc == enl or t_org == enl)):
+                    sc += 80
+                elif (ql and (ql in t_loc or ql in t_org)) or (enl and (enl in t_loc or enl in t_org)):
+                    sc += 22
+                sc += min(18, float(r.get("popularity") or 0) * 0.25)
+                if sc > best_score:
+                    best_score = sc
+                    best_pp = pp
+                    best_id = int(r.get("id") or 0)
         except Exception:
-            return ""
+            pass
 
-    if key:
-        best_pp = _search_best_pp(q, "ko-KR")
-        if not best_pp and en_q:
-            best_pp = _search_best_pp(en_q, "ko-KR") or _search_best_pp(en_q, "en-US")
-        if not best_pp and tmdb_id > 0:
+    if key and not best_pp:
+        if want_lang == "ko":
+            _eval_search(q, "ko-KR")
+            if best_score < 160 and en_q:
+                _eval_search(en_q, "ko-KR")
+                if best_score < 140:
+                    _eval_search(en_q, "en-US")
+        else:
+            if en_q:
+                _eval_search(en_q, "ko-KR")
+                if best_score < 160:
+                    _eval_search(en_q, "en-US")
+            if best_score < 140 and q:
+                _eval_search(q, "ko-KR")
+
+        # 영문 검색으로 찾은 경우 가능하면 한국어 포스터 우선 적용
+        if best_id > 0 and best_score >= 60:
             try:
-                d_id = _cur_tmdb_get(f"movie/{tmdb_id}", {"language": "ko-KR"}, key, 3.5)
-                if isinstance(d_id, dict) and d_id.get("poster_path"):
-                    best_pp = str(d_id["poster_path"])
+                d_ko = _cur_tmdb_get(f"movie/{best_id}", {"language": "ko-KR"}, key, 2.5)
+                if isinstance(d_ko, dict) and d_ko.get("poster_path"):
+                    best_pp = str(d_ko["poster_path"])
             except Exception:
                 pass
+        elif best_score < 60:
+            best_pp = ""
 
     final_url = f"https://image.tmdb.org/t/p/{sz}{best_pp}" if best_pp else ""
     with _ATLAS_POSTER_LOCK:
-        if len(_ATLAS_POSTER_CACHE) >= 600:
+        if len(_ATLAS_POSTER_CACHE) >= 800:
             _ATLAS_POSTER_CACHE.clear()
         _ATLAS_POSTER_CACHE[ck] = (now + (86400.0 if final_url else 60.0), final_url)
     if final_url:
