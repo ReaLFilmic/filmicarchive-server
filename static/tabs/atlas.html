@@ -332,6 +332,8 @@
   var curStyle = "osm";
   var is3dPitch = true;
   var loadSeq = 0;
+  var regionMemCache = {};
+  var filterTimer = 0;
 
   var map = null;
   var mapReady = false;
@@ -712,24 +714,40 @@
     $("paneCourse").hidden = (tab !== "course");
   }
 
+  function applyRegionData(d) {
+    curRegion = d.region;
+    allSpots = Array.isArray(d.spots) ? d.spots : [];
+    courseStops = [];
+    $("globeStat").textContent = curRegion.name + (curRegion.country ? (" (" + curRegion.country + ")") : "") + " · " + allSpots.length + "편 (반경 " + curRegion.radius_km + "km)";
+    rebuildMarkers();
+    renderFilmList();
+    renderCourse();
+    fitSpotsOnMap(allSpots);
+  }
+
   function loadRegion(regionName, radiusKm) {
     var mySeq = ++loadSeq;
     var q = String(regionName || "부산").trim();
+    var rad = Number(radiusKm) || 0;
+    var rKey = q.toLowerCase() + "|" + rad;
     $("spotPop").hidden = true;
     selectedSpot = null;
-    $("globeStat").textContent = q + " 촬영지 탐색 중…";
-    $("filmList").innerHTML = '<div class="empty">' + esc(q) + '에서 촬영한 영화를 불러오는 중…</div>';
 
     Array.prototype.forEach.call(document.querySelectorAll("#hubStrip .hub-pill"), function (b) {
       b.classList.toggle("on", (b.getAttribute("data-reg") || "").toLowerCase() === q.toLowerCase());
     });
 
-    fetch(apiOrigin() + "/api/atlas/region-films", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ region: q, radius_km: radiusKm || 0 })
-    }).then(function (r) {
+    // 메모리 캐시 히트 -> 도시 전환 0ms!
+    if (regionMemCache[rKey]) {
+      applyRegionData(regionMemCache[rKey]);
+      return;
+    }
+
+    $("globeStat").textContent = q + " 촬영지 탐색 중…";
+    $("filmList").innerHTML = '<div class="empty">' + esc(q) + '에서 촬영한 영화를 불러오는 중…</div>';
+
+    var qs = "region=" + encodeURIComponent(q) + (rad > 0 ? ("&radius_km=" + rad) : "");
+    fetch(apiOrigin() + "/api/atlas/region-films?" + qs, { credentials: "same-origin" }).then(function (r) {
       return r.json().then(function (d) { return { ok: r.ok, d: d }; });
     }).then(function (res) {
       if (mySeq !== loadSeq) return;
@@ -738,14 +756,8 @@
         $("filmList").innerHTML = '<div class="empty">' + esc((res.d && res.d.error) || "해당 지역 데이터를 불러오지 못했습니다.") + '</div>';
         return;
       }
-      curRegion = res.d.region;
-      allSpots = Array.isArray(res.d.spots) ? res.d.spots : [];
-      courseStops = [];
-      $("globeStat").textContent = curRegion.name + (curRegion.country ? (" (" + curRegion.country + ")") : "") + " · " + allSpots.length + "편 (반경 " + curRegion.radius_km + "km)";
-      rebuildMarkers();
-      renderFilmList();
-      renderCourse();
-      fitSpotsOnMap(allSpots);
+      if (Array.isArray(res.d.spots) && res.d.spots.length) regionMemCache[rKey] = res.d;
+      applyRegionData(res.d);
     }).catch(function () {
       if (mySeq !== loadSeq) return;
       $("globeStat").textContent = "연결 오류";
@@ -764,7 +776,7 @@
   });
   $("tabFilms").onclick = function () { switchTab("films"); };
   $("tabCourse").onclick = function () { switchTab("course"); };
-  $("filterIn").oninput = renderFilmList;
+  $("filterIn").oninput = function () { clearTimeout(filterTimer); filterTimer = setTimeout(renderFilmList, 80); };
 
   $("btnExpandRad").onclick = function () {
     loadRegion(curRegion.name, Math.min(75, (Number(curRegion.radius_km) || 22) + 20));

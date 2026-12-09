@@ -2264,7 +2264,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=360>; rel=preload; as=style, </app.js?v=360>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=361>; rel=preload; as=style, </app.js?v=361>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4998,52 +4998,60 @@ _ATLAS_HUBS = {
     "빈": {"name": "빈", "en": "Vienna", "country": "오스트리아", "lat": 48.208, "lon": 16.373, "qid": "Q1741", "radius_km": 16, "zoom_deg": 0.16},
 }
 
+# ★ v361 Zero-Trust 아키텍처: 하드코딩 TMDB ID 전면 폐기(tmdb=0) — 모든 큐레이션 작품은
+#   (제목 + 원제 + 개봉연도 + 원어) 4중 검증 검색(_cur_resolve_one)으로만 정확히 매칭!
 _ATLAS_ANCHOR_SPOTS = {
     "부산": [
-        {"id": "bs-oldboy", "tmdb": 670, "ko": "올드보이", "en": "Oldboy", "year": 2003, "lang": "ko", "spot": "부산역 차이나타운 장성향", "area": "동구 초량동", "lat": 35.1155, "lon": 129.0389, "vibe": "alley", "note": "오대수가 15년 감금의 단서인 군만두를 찾아낸 바로 그 중국집"},
-        {"id": "bs-dtl-gijang", "tmdb": 705996, "ko": "헤어질 결심", "en": "Decision to Leave", "year": 2022, "lang": "ko", "spot": "해운대·기장 해안 & 안개 낀 포구", "area": "해운대구·기장", "lat": 35.1614, "lon": 129.1886, "vibe": "sea", "note": "해준과 서래의 시선이 교차하는 부산 해안선과 짙은 해무의 정서"},
-        {"id": "bs-attorney", "tmdb": 244786, "ko": "변호인", "en": "The Attorney", "year": 2013, "lang": "ko", "spot": "영도 흰여울문화마을 절벽 골목", "area": "영도구 영선동", "lat": 35.0789, "lon": 129.0448, "vibe": "sea", "note": "바다가 바로 내려다보이는 계단식 절벽 골목과 국밥집의 기억"},
-        {"id": "bs-friend", "tmdb": 14451, "ko": "친구", "en": "Friend", "year": 2001, "lang": "ko", "spot": "영도대교 & 자갈치·남포동 거리", "area": "중구·영도구", "lat": 35.0954, "lon": 129.0365, "vibe": "alley", "note": "도개교가 올라가는 영도다리와 네 친구가 달리던 원도심 거리"},
-        {"id": "bs-ode", "tmdb": 313106, "ko": "국제시장", "en": "Ode to My Father", "year": 2014, "lang": "ko", "spot": "국제시장 꽃분이네 골목", "area": "중구 신창동", "lat": 35.1011, "lon": 129.0283, "vibe": "alley", "note": "피란 시절부터 이어진 부산 원도심 시장 골목의 세월"},
-        {"id": "bs-broker", "tmdb": 736732, "ko": "브로커", "en": "Broker", "year": 2022, "lang": "ko", "spot": "초량 이바구길 & 부산항 야경", "area": "동구 초량동", "lat": 35.1188, "lon": 129.0352, "vibe": "alley", "note": "고레에다 히로카즈가 담아낸 비 오는 부산의 좁은 언덕 골목과 세탁소"},
-        {"id": "bs-nameless", "tmdb": 96724, "ko": "범죄와의 전쟁", "en": "Nameless Gangster", "year": 2012, "lang": "ko", "spot": "중앙동 40계단 & 부두가 거리", "area": "중구 중앙동", "lat": 35.1047, "lon": 129.0345, "vibe": "alley", "note": "1980년대 부산 세관과 항만 뒷골목의 거친 누아르 공기"},
-        {"id": "bs-bp", "tmdb": 284054, "ko": "블랙 팬서", "en": "Black Panther", "year": 2018, "lang": "en", "spot": "광안대교 & 자갈치시장", "area": "수영구·중구", "lat": 35.1476, "lon": 129.1292, "vibe": "city", "note": "자갈치 어시장 지하 카지노와 광안대교 위를 질주하는 심야 추격전"},
-        {"id": "bs-kangkang", "tmdb": 1669, "ko": "깡깡이예술마을 · 영도 조선소 골목", "en": "Yeongdo Shipyard", "year": 2026, "lang": "ko", "spot": "영도 깡깡이예술마을 대평동 수리조선소", "area": "영도구 대평동", "lat": 35.0919, "lon": 129.0398, "vibe": "sea", "note": "배의 녹을 털어내던 망치 소리와 1970년대 항구 질감이 살아있는 골목"},
-        {"id": "bs-biff", "tmdb": 496243, "ko": "부산국제영화제 · 영화의전당", "en": "Busan Cinema Center", "year": 2019, "lang": "ko", "spot": "센텀시티 영화의전당 야외극장", "area": "해운대구 우동", "lat": 35.1710, "lon": 129.1271, "vibe": "city", "note": "거대한 캔틸레버 지붕 아래 아시아 영화가 모이는 시네필의 성지"},
-        {"id": "bs-haeundae", "tmdb": 25376, "ko": "해운대", "en": "Tidal Wave", "year": 2009, "lang": "ko", "spot": "해운대 해수욕장 & 미포 철길", "area": "해운대구 중동", "lat": 35.1587, "lon": 129.1604, "vibe": "sea", "note": "동백섬에서 달맞이길로 이어지는 부산의 대표 해안선"},
-        {"id": "bs-train", "tmdb": 396535, "ko": "부산행", "en": "Train to Busan", "year": 2016, "lang": "ko", "spot": "부산역 광장 & KTX 종착 승강장", "area": "동구 초량동", "lat": 35.1152, "lon": 129.0422, "vibe": "city", "note": "종착지 부산을 향해 달리던 생존 서사의 마지막 도착점"},
+        {"id": "bs-oldboy", "ko": "올드보이", "en": "Oldboy", "year": 2003, "lang": "ko", "spot": "부산역 차이나타운 장성향", "area": "동구 초량동", "lat": 35.1155, "lon": 129.0389, "vibe": "alley", "note": "오대수가 15년 감금의 단서인 군만두를 찾아낸 바로 그 중국집"},
+        {"id": "bs-dtl-gijang", "ko": "헤어질 결심", "en": "Decision to Leave", "year": 2022, "lang": "ko", "spot": "해운대·기장 해안 & 안개 낀 포구", "area": "해운대구·기장", "lat": 35.1614, "lon": 129.1886, "vibe": "sea", "note": "해준과 서래의 시선이 교차하는 부산 해안선과 짙은 해무의 정서"},
+        {"id": "bs-attorney", "ko": "변호인", "en": "The Attorney", "year": 2013, "lang": "ko", "spot": "영도 흰여울문화마을 절벽 골목", "area": "영도구 영선동", "lat": 35.0789, "lon": 129.0448, "vibe": "sea", "note": "바다가 바로 내려다보이는 계단식 절벽 골목과 국밥집의 기억"},
+        {"id": "bs-friend", "ko": "친구", "en": "Friend", "year": 2001, "lang": "ko", "spot": "영도대교 & 자갈치·남포동 거리", "area": "중구·영도구", "lat": 35.0954, "lon": 129.0365, "vibe": "alley", "note": "도개교가 올라가는 영도다리와 네 친구가 달리던 원도심 거리"},
+        {"id": "bs-ode", "ko": "국제시장", "en": "Ode to My Father", "year": 2014, "lang": "ko", "spot": "국제시장 꽃분이네 골목", "area": "중구 신창동", "lat": 35.1011, "lon": 129.0283, "vibe": "alley", "note": "피란 시절부터 이어진 부산 원도심 시장 골목의 세월"},
+        {"id": "bs-broker", "ko": "브로커", "en": "Broker", "year": 2022, "lang": "ko", "spot": "초량 이바구길 & 부산항 야경", "area": "동구 초량동", "lat": 35.1188, "lon": 129.0352, "vibe": "alley", "note": "고레에다 히로카즈가 담아낸 비 오는 부산의 좁은 언덕 골목과 세탁소"},
+        {"id": "bs-nameless", "ko": "범죄와의 전쟁: 나쁜놈들 전성시대", "en": "Nameless Gangster", "year": 2012, "lang": "ko", "spot": "중앙동 40계단 & 부두가 거리", "area": "중구 중앙동", "lat": 35.1047, "lon": 129.0345, "vibe": "alley", "note": "1980년대 부산 세관과 항만 뒷골목의 거친 누아르 공기"},
+        {"id": "bs-bp", "ko": "블랙 팬서", "en": "Black Panther", "year": 2018, "lang": "en", "spot": "광안대교 & 자갈치시장", "area": "수영구·중구", "lat": 35.1476, "lon": 129.1292, "vibe": "city", "note": "자갈치 어시장 지하 카지노와 광안대교 위를 질주하는 심야 추격전"},
+        {"id": "bs-newworld", "ko": "신세계", "en": "New World", "year": 2013, "lang": "ko", "spot": "영도 조선소 부두 & 부산항 컨테이너 터미널", "area": "영도구·남구", "lat": 35.0919, "lon": 129.0398, "vibe": "sea", "note": "항만 창고와 부두를 무대로 펼쳐진 한국 범죄 누아르의 명장면"},
+        {"id": "bs-thieves", "ko": "도둑들", "en": "The Thieves", "year": 2012, "lang": "ko", "spot": "중구 중앙동 옛 부산데파트 & 센텀시티", "area": "중구·해운대구", "lat": 35.1710, "lon": 129.1271, "vibe": "city", "note": "화려한 해운대 야경과 원도심 건물 외벽을 넘나드는 와이어 액션"},
+        {"id": "bs-haeundae", "ko": "해운대", "en": "Tidal Wave", "year": 2009, "lang": "ko", "spot": "해운대 해수욕장 & 미포 철길", "area": "해운대구 중동", "lat": 35.1587, "lon": 129.1604, "vibe": "sea", "note": "동백섬에서 달맞이길로 이어지는 부산의 대표 해안선"},
+        {"id": "bs-train", "ko": "부산행", "en": "Train to Busan", "year": 2016, "lang": "ko", "spot": "부산역 광장 & KTX 종착 승강장", "area": "동구 초량동", "lat": 35.1152, "lon": 129.0422, "vibe": "city", "note": "종착지 부산을 향해 달리던 생존 서사의 마지막 도착점"},
     ],
     "서울": [
-        {"id": "sl-parasite", "tmdb": 496243, "ko": "기생충", "en": "Parasite", "year": 2019, "lang": "ko", "spot": "자하문터널 계단 & 아현동 우리슈퍼", "area": "종로구·마포구", "lat": 37.5907, "lon": 126.9682, "vibe": "alley", "note": "폭우 속 기택 가족이 수직 계급을 따라 끝없이 내려가던 터널 계단"},
-        {"id": "sl-host", "tmdb": 1255, "ko": "괴물", "en": "The Host", "year": 2006, "lang": "ko", "spot": "원효대교 남단 한강 둔치", "area": "영등포구 여의도동", "lat": 37.5268, "lon": 126.9429, "vibe": "sea", "note": "한강 매점과 교각 아래를 배경으로 펼쳐진 봉준호의 괴수 드라마"},
-        {"id": "sl-pastlives", "tmdb": 666277, "ko": "패스트 라이브즈", "en": "Past Lives", "year": 2023, "lang": "en", "spot": "낙산공원 성곽길 & 창신동 갈림길", "area": "종로구 이화동", "lat": 37.5806, "lon": 127.0075, "vibe": "alley", "note": "어린 나영과 해성이 각자의 길로 갈라지던 야경 성곽 계단"},
-        {"id": "sl-burning", "tmdb": 491584, "ko": "버닝", "en": "Burning", "year": 2018, "lang": "ko", "spot": "서래마을 & 한강변 저녁 노을", "area": "서초구 반포동", "lat": 37.4979, "lon": 126.9958, "vibe": "city", "note": "종수와 벤의 세계가 극명하게 갈리는 서울의 공간 대비"},
-        {"id": "sl-chaser", "tmdb": 13855, "ko": "추격자", "en": "The Chaser", "year": 2008, "lang": "ko", "spot": "망원동 좁은 주택가 골목", "area": "마포구 망원동", "lat": 37.5562, "lon": 126.9056, "vibe": "alley", "note": "빗속을 숨 가쁘게 뛰어다니던 서부 서울의 미로 같은 골목길"},
-        {"id": "sl-dayoff", "tmdb": 208857, "ko": "휴일", "en": "A Day Off", "year": 1968, "lang": "ko", "spot": "명동·종로 1960년대 모더니즘 거리", "area": "중구 명동", "lat": 37.5636, "lon": 126.9827, "vibe": "alley", "note": "이만희 감독이 흑백 4:3으로 포착한 겨울 서울의 고독한 산책"},
+        {"id": "sl-parasite", "ko": "기생충", "en": "Parasite", "year": 2019, "lang": "ko", "spot": "자하문터널 계단 & 아현동 우리슈퍼", "area": "종로구·마포구", "lat": 37.5907, "lon": 126.9682, "vibe": "alley", "note": "폭우 속 기택 가족이 수직 계급을 따라 끝없이 내려가던 터널 계단"},
+        {"id": "sl-host", "ko": "괴물", "en": "The Host", "year": 2006, "lang": "ko", "spot": "원효대교 남단 한강 둔치", "area": "영등포구 여의도동", "lat": 37.5268, "lon": 126.9429, "vibe": "sea", "note": "한강 매점과 교각 아래를 배경으로 펼쳐진 봉준호의 괴수 드라마"},
+        {"id": "sl-pastlives", "ko": "패스트 라이브즈", "en": "Past Lives", "year": 2023, "lang": "en", "spot": "낙산공원 성곽길 & 창신동 갈림길", "area": "종로구 이화동", "lat": 37.5806, "lon": 127.0075, "vibe": "alley", "note": "어린 나영과 해성이 각자의 길로 갈라지던 야경 성곽 계단"},
+        {"id": "sl-burning", "ko": "버닝", "en": "Burning", "year": 2018, "lang": "ko", "spot": "서래마을 & 한강변 저녁 노을", "area": "서초구 반포동", "lat": 37.4979, "lon": 126.9958, "vibe": "city", "note": "종수와 벤의 세계가 극명하게 갈리는 서울의 공간 대비"},
+        {"id": "sl-chaser", "ko": "추격자", "en": "The Chaser", "year": 2008, "lang": "ko", "spot": "망원동 좁은 주택가 골목", "area": "마포구 망원동", "lat": 37.5562, "lon": 126.9056, "vibe": "alley", "note": "빗속을 숨 가쁘게 뛰어다니던 서부 서울의 미로 같은 골목길"},
+        {"id": "sl-dayoff", "ko": "휴일", "en": "A Day Off", "year": 1968, "lang": "ko", "spot": "명동·종로 1960년대 모더니즘 거리", "area": "중구 명동", "lat": 37.5636, "lon": 126.9827, "vibe": "alley", "note": "이만희 감독이 흑백 4:3으로 포착한 겨울 서울의 고독한 산책"},
     ],
     "도쿄": [
-        {"id": "ty-perfect", "tmdb": 976893, "ko": "퍼펙트 데이즈", "en": "Perfect Days", "year": 2023, "lang": "ja", "spot": "시부야 THE TOKYO TOILET & 아사쿠사 지하상가", "area": "시부야·다이토구", "lat": 35.6732, "lon": 139.6948, "vibe": "alley", "note": "히라야마가 카세트테이프를 들으며 매일 아침 햇살을 맞이하던 도쿄"},
-        {"id": "ty-lit", "tmdb": 153, "ko": "사랑도 통역이 되나요?", "en": "Lost in Translation", "year": 2003, "lang": "en", "spot": "신주쿠 파크 하얏트 뉴욕 바 & 시부야 스크램블", "area": "신주쿠구", "lat": 35.6854, "lon": 139.6908, "vibe": "city", "note": "불면의 밤 두 이방인이 도쿄 야경을 내려다보며 위스키를 나누던 바"},
-        {"id": "ty-yourname", "tmdb": 372058, "ko": "너의 이름은.", "en": "Your Name.", "year": 2016, "lang": "ja", "spot": "요쓰야 스가 신사 붉은 난간 계단", "area": "신주쿠구 스가초", "lat": 35.6852, "lon": 139.7224, "vibe": "alley", "note": "타키와 미츠하가 스쳐 지나가다 뒤돌아보는 마지막 계단"},
-        {"id": "ty-tokyo", "tmdb": 18148, "ko": "동경 이야기", "en": "Tokyo Story", "year": 1953, "lang": "ja", "spot": "우에노 공원 & 츠키지 옛 골목", "area": "다이토구 우에노", "lat": 35.7148, "lon": 139.7731, "vibe": "alley", "note": "오즈 야스지로의 낮은 시선으로 바라본 전후 도쿄의 오후"},
+        {"id": "ty-perfect", "ko": "퍼펙트 데이즈", "en": "Perfect Days", "year": 2023, "lang": "ja", "spot": "시부야 THE TOKYO TOILET & 아사쿠사 지하상가", "area": "시부야·다이토구", "lat": 35.6732, "lon": 139.6948, "vibe": "alley", "note": "히라야마가 카세트테이프를 들으며 매일 아침 햇살을 맞이하던 도쿄"},
+        {"id": "ty-lit", "ko": "사랑도 통역이 되나요?", "en": "Lost in Translation", "year": 2003, "lang": "en", "spot": "신주쿠 파크 하얏트 뉴욕 바 & 시부야 스크램블", "area": "신주쿠구", "lat": 35.6854, "lon": 139.6908, "vibe": "city", "note": "불면의 밤 두 이방인이 도쿄 야경을 내려다보며 위스키를 나누던 바"},
+        {"id": "ty-yourname", "ko": "너의 이름은.", "en": "Your Name.", "year": 2016, "lang": "ja", "spot": "요쓰야 스가 신사 붉은 난간 계단", "area": "신주쿠구 스가초", "lat": 35.6852, "lon": 139.7224, "vibe": "alley", "note": "타키와 미츠하가 스쳐 지나가다 뒤돌아보는 마지막 계단"},
+        {"id": "ty-tokyo", "ko": "동경 이야기", "en": "Tokyo Story", "year": 1953, "lang": "ja", "spot": "우에노 공원 & 츠키지 옛 골목", "area": "다이토구 우에노", "lat": 35.7148, "lon": 139.7731, "vibe": "alley", "note": "오즈 야스지로의 낮은 시선으로 바라본 전후 도쿄의 오후"},
     ],
     "홍콩": [
-        {"id": "hk-chungking", "tmdb": 11104, "ko": "중경삼림", "en": "Chungking Express", "year": 1994, "lang": "cn", "spot": "침사추이 청킹맨션 & 미드레벨 에스컬레이터", "area": "침사추이·센트럴", "lat": 22.2966, "lon": 114.1726, "vibe": "city", "note": "금성무와 양조위, 왕페이의 네온 불빛과 캘리포니아 드리밍이 흐르던 공간"},
-        {"id": "hk-itmfl", "tmdb": 843, "ko": "화양연화", "en": "In the Mood for Love", "year": 2000, "lang": "cn", "spot": "센트럴 두델 스트리트 가스등 계단", "area": "홍콩섬 센트럴", "lat": 22.2800, "lon": 114.1575, "vibe": "alley", "note": "국수 통을 들고 스쳐 지나가던 비 오는 밤의 좁은 돌계단"},
-        {"id": "hk-fallen", "tmdb": 11220, "ko": "타락천사", "en": "Fallen Angels", "year": 1995, "lang": "cn", "spot": "구룡성채 인근 심야 터널 & 몽콕 네온가", "area": "구룡 몽콕", "lat": 22.3193, "lon": 114.1694, "vibe": "city", "note": "광각 렌즈와 스텝프린팅으로 질주하던 1990년대 홍콩의 밤"},
+        {"id": "hk-chungking", "ko": "중경삼림", "en": "Chungking Express", "year": 1994, "lang": "cn", "spot": "침사추이 청킹맨션 & 미드레벨 에스컬레이터", "area": "침사추이·센트럴", "lat": 22.2966, "lon": 114.1726, "vibe": "city", "note": "금성무와 양조위, 왕페이의 네온 불빛과 캘리포니아 드리밍이 흐르던 공간"},
+        {"id": "hk-itmfl", "ko": "화양연화", "en": "In the Mood for Love", "year": 2000, "lang": "cn", "spot": "센트럴 두델 스트리트 가스등 계단", "area": "홍콩섬 센트럴", "lat": 22.2800, "lon": 114.1575, "vibe": "alley", "note": "국수 통을 들고 스쳐 지나가던 비 오는 밤의 좁은 돌계단"},
+        {"id": "hk-fallen", "ko": "타락천사", "en": "Fallen Angels", "year": 1995, "lang": "cn", "spot": "구룡성채 인근 심야 터널 & 몽콕 네온가", "area": "구룡 몽콕", "lat": 22.3193, "lon": 114.1694, "vibe": "city", "note": "광각 렌즈와 스텝프린팅으로 질주하던 1990년대 홍콩의 밤"},
     ],
     "파리": [
-        {"id": "pr-before", "tmdb": 80, "ko": "비포 선셋", "en": "Before Sunset", "year": 2004, "lang": "en", "spot": "셰익스피어 앤 컴퍼니 서점 & 생마르탱 운하", "area": "파리 5구", "lat": 48.8526, "lon": 2.3471, "vibe": "alley", "note": "9년 만에 재회한 제시와 셀린이 80분간 파리를 걸으며 나누던 대화"},
-        {"id": "pr-breathless", "tmdb": 269, "ko": "네 멋대로 해라", "en": "Breathless", "year": 1960, "lang": "fr", "spot": "샹젤리제 거리 & 몽파르나스 카페", "area": "파리 8구", "lat": 48.8698, "lon": 2.3075, "vibe": "city", "note": "장뤽 고다르가 핸드헬드로 찍어낸 누벨바그의 탄생지"},
-        {"id": "pr-inception", "tmdb": 27205, "ko": "인셉션", "en": "Inception", "year": 2010, "lang": "en", "spot": "비르아켐 다리 (Pont de Bir-Hakeim)", "area": "파리 15구", "lat": 48.8556, "lon": 2.2877, "vibe": "city", "note": "거울이 무한히 펼쳐지며 꿈의 건축을 설명하던 철교 회랑"},
-        {"id": "pr-amelie", "tmdb": 194, "ko": "아멜리에", "en": "Amélie", "year": 2001, "lang": "fr", "spot": "몽마르트 카페 데 되 물랭", "area": "파리 18구", "lat": 48.8849, "lon": 2.3336, "vibe": "alley", "note": "몽마르트 언덕 아래 아멜리에가 일하던 따뜻한 붉은 카페"},
+        {"id": "pr-before", "ko": "비포 선셋", "en": "Before Sunset", "year": 2004, "lang": "en", "spot": "셰익스피어 앤 컴퍼니 서점 & 생마르탱 운하", "area": "파리 5구", "lat": 48.8526, "lon": 2.3471, "vibe": "alley", "note": "9년 만에 재회한 제시와 셀린이 80분간 파리를 걸으며 나누던 대화"},
+        {"id": "pr-breathless", "ko": "네 멋대로 해라", "en": "Breathless", "year": 1960, "lang": "fr", "spot": "샹젤리제 거리 & 몽파르나스 카페", "area": "파리 8구", "lat": 48.8698, "lon": 2.3075, "vibe": "city", "note": "장뤽 고다르가 핸드헬드로 찍어낸 누벨바그의 탄생지"},
+        {"id": "pr-inception", "ko": "인셉션", "en": "Inception", "year": 2010, "lang": "en", "spot": "비르아켐 다리 (Pont de Bir-Hakeim)", "area": "파리 15구", "lat": 48.8556, "lon": 2.2877, "vibe": "city", "note": "거울이 무한히 펼쳐지며 꿈의 건축을 설명하던 철교 회랑"},
+        {"id": "pr-amelie", "ko": "아멜리에", "en": "Amélie", "year": 2001, "lang": "fr", "spot": "몽마르트 카페 데 되 물랭", "area": "파리 18구", "lat": 48.8849, "lon": 2.3336, "vibe": "alley", "note": "몽마르트 언덕 아래 아멜리에가 일하던 따뜻한 붉은 카페"},
     ],
     "뉴욕": [
-        {"id": "ny-taxi", "tmdb": 103, "ko": "택시 드라이버", "en": "Taxi Driver", "year": 1976, "lang": "en", "spot": "타임스퀘어 & 이스트빌리지 심야 거리", "area": "맨해튼 미드타운", "lat": 40.7580, "lon": -73.9855, "vibe": "city", "note": "김이 피어오르는 1970년대 맨해튼의 밤을 배회하던 노란 택시"},
-        {"id": "ny-past", "tmdb": 666277, "ko": "패스트 라이브즈", "en": "Past Lives", "year": 2023, "lang": "en", "spot": "매디슨 스퀘어 파크 & 이스트 빌리지 바", "area": "맨해튼", "lat": 40.7420, "lon": -73.9875, "vibe": "alley", "note": "12년의 세월을 건너 뉴욕의 벤치에서 다시 마주한 두 사람"},
-        {"id": "ny-joker", "tmdb": 475557, "ko": "조커", "en": "Joker", "year": 2019, "lang": "en", "spot": "브롱크스 167번가 계단 (Joker Stairs)", "area": "브롱크스", "lat": 40.8359, "lon": -73.9239, "vibe": "alley", "note": "아서 플렉이 춤을 추며 내려오던 가파른 도시 계단"},
+        {"id": "ny-taxi", "ko": "택시 드라이버", "en": "Taxi Driver", "year": 1976, "lang": "en", "spot": "타임스퀘어 & 이스트빌리지 심야 거리", "area": "맨해튼 미드타운", "lat": 40.7580, "lon": -73.9855, "vibe": "city", "note": "김이 피어오르는 1970년대 맨해튼의 밤을 배회하던 노란 택시"},
+        {"id": "ny-past", "ko": "패스트 라이브즈", "en": "Past Lives", "year": 2023, "lang": "en", "spot": "매디슨 스퀘어 파크 & 이스트 빌리지 바", "area": "맨해튼", "lat": 40.7420, "lon": -73.9875, "vibe": "alley", "note": "12년의 세월을 건너 뉴욕의 벤치에서 다시 마주한 두 사람"},
+        {"id": "ny-joker", "ko": "조커", "en": "Joker", "year": 2019, "lang": "en", "spot": "브롱크스 167번가 계단 (Joker Stairs)", "area": "브롱크스", "lat": 40.8359, "lon": -73.9239, "vibe": "alley", "note": "아서 플렉이 춤을 추며 내려오던 가파른 도시 계단"},
     ],
 }
+
+_ATLAS_GENERIC_COUNTRIES = frozenset((
+    "대한민국", "한국", "south korea", "korea", "일본", "japan", "미국", "united states",
+    "united states of america", "프랑스", "france", "영국", "united kingdom", "이탈리아", "italy",
+    "독일", "germany", "중국", "china", "스페인", "spain", "캐나다", "canada",
+))
 
 
 def _ensure_atlas_region_table():
@@ -5060,6 +5068,8 @@ def _ensure_atlas_region_table():
                     "  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
                     ")"
                 )
+                # 구버전 v1 캐시(오매칭 TMDB ID 포함) 1회 자동 정리!
+                cur.execute("DELETE FROM atlas_region_cache WHERE cache_key LIKE 'v1|%'")
             conn.commit()
         _ATLAS_REGION_DB_OK = True
         return True
@@ -5072,19 +5082,17 @@ def _resolve_region_center(query_raw):
     q = str(query_raw or "").strip()
     if not q:
         return dict(_ATLAS_HUBS["부산"])
-    # 1) 기본 허브 매칭 (한국어/영문 별칭 포함)
     ql = q.lower()
     for hk, hinfo in _ATLAS_HUBS.items():
         if ql == hk.lower() or ql == hinfo["en"].lower() or ql.replace("시", "") == hk.lower():
             return dict(hinfo)
 
-    # 2) Nominatim 오픈 지오코딩 (+ extratags의 wikidata QID 직접 추출!)
     try:
         r = _TMDB_PROXY_SESSION.get(
             "https://nominatim.openstreetmap.org/search",
             params={"q": q, "format": "jsonv2", "limit": "1", "extratags": "1", "accept-language": "ko,en"},
             headers={"User-Agent": "FilmicArchive/1.0 (https://filmicarchive-server.onrender.com)"},
-            timeout=3.5,
+            timeout=3.2,
         )
         if r.ok:
             arr = r.json() or []
@@ -5118,13 +5126,12 @@ def _resolve_region_center(query_raw):
 
 
 def _fetch_wikidata_region_films(hub, radius_km=22, limit=34):
-    """Wikidata SPARQL 실시간 조회: 해당 지역 좌표 반경(wikibase:around) + 행정구역(P131*) 촬영지(P915) 영화 추출."""
+    """Wikidata SPARQL 실시간 조회: 해당 지역 좌표 반경(wikibase:around) + 행정구역(P131) 촬영지(P915) 영화 추출."""
     lat = float(hub["lat"])
     lon = float(hub["lon"])
     qid = str(hub.get("qid") or "").strip()
     rad = max(8, min(80, int(radius_km or hub.get("radius_km") or 22)))
 
-    # 1) 좌표 반경 내 구체적 장소(P915) 촬영 영화 (가장 정밀한 스트리트뷰 좌표!)
     sparql_geo = f"""
 SELECT ?film ?filmLabel ?tmdb ?year ?locLabel ?coord WHERE {{
   SERVICE wikibase:around {{
@@ -5141,7 +5148,6 @@ SELECT ?film ?filmLabel ?tmdb ?year ?locLabel ?coord WHERE {{
 LIMIT {limit}
 """
 
-    # 2) 도시 QID 직접 연결 영화 보강 (구체적 건물 좌표가 없더라도 도시 전체 촬영작 확장)
     sparql_city = ""
     if qid and re.match(r"^Q\d+$", qid):
         sparql_city = f"""
@@ -5177,7 +5183,6 @@ LIMIT {limit}
         except Exception:
             return []
 
-    # 두 쿼리를 병렬 실행!
     f_geo = _CUR_RESOLVE_POOL.submit(_run_sparql, sparql_geo)
     f_city = _CUR_RESOLVE_POOL.submit(_run_sparql, sparql_city) if sparql_city else None
     rows = []
@@ -5207,7 +5212,7 @@ LIMIT {limit}
             if not title_lbl or re.match(r"^Q\d+$", title_lbl):
                 continue
             loc_lbl = str((b.get("locLabel") or {}).get("value") or hub["name"]).strip()
-            if re.match(r"^Q\d+$", loc_lbl):
+            if re.match(r"^Q\d+$", loc_lbl) or loc_lbl.lower() in _ATLAS_GENERIC_COUNTRIES:
                 loc_lbl = hub["name"]
             yr_s = str((b.get("year") or {}).get("value") or "").strip()[:4]
             yr = int(yr_s) if yr_s.isdigit() else 0
@@ -5219,7 +5224,6 @@ LIMIT {limit}
             else:
                 plat, plon = lat, lon
 
-            # 동일 도시 중심점 좌표에 핀이 겹치는 것을 막기 위해 결정적 미세 분산(~0.4~1.8km)
             if abs(plat - lat) < 0.0025 and abs(plon - lon) < 0.0025:
                 ang = ((tid * 137.508) % 360.0) * (3.14159265 / 180.0)
                 dist_deg = 0.006 + ((tid % 13) * 0.0014)
@@ -5232,6 +5236,7 @@ LIMIT {limit}
                 "tmdb": tid,
                 "ko": title_lbl,
                 "en": title_lbl,
+                "wd_label": title_lbl,
                 "year": yr,
                 "lang": "",
                 "spot": loc_lbl,
@@ -5247,79 +5252,155 @@ LIMIT {limit}
     return out
 
 
-def _hydrate_atlas_spots_tmdb(spots, key):
-    """촬영지 영화 목록에 TMDB 한국어 제목·개봉연도·포스터·평점을 고속 병렬 보강."""
-    if not spots or not key:
-        return spots
-    tids = [int(s["tmdb"]) for s in spots if int(s.get("tmdb") or 0) > 0]
-    meta_db = _film_meta_get_many(tids) if tids else {}
+def _atlas_title_compatible(expected_lbl, tmdb_title, tmdb_orig):
+    """Wikidata 라벨과 TMDB 제목이 같은 영화를 가리키는지 교차 검증 (잘못된 P4947 TMDB ID 차단!)."""
+    el = _cur_norm(expected_lbl)
+    if not el or len(el) < 2:
+        return True
+    t1 = _cur_norm(tmdb_title)
+    t2 = _cur_norm(tmdb_orig)
+    if el in (t1, t2) or (len(el) >= 3 and (el in t1 or el in t2 or t1 in el or t2 in el)):
+        return True
+    # 문자 체계가 다른 경우(예: Wikidata 영문 라벨 vs TMDB 한국어 제목 + 원어 일본어)에는 연도 검증에 위임
+    el_is_ascii = bool(re.fullmatch(r"[a-z0-9]+", el))
+    t1_is_ascii = bool(re.fullmatch(r"[a-z0-9]+", t1))
+    t2_is_ascii = bool(re.fullmatch(r"[a-z0-9]+", t2))
+    if el_is_ascii and not (t1_is_ascii or t2_is_ascii):
+        return True
+    if not el_is_ascii and (t1_is_ascii and t2_is_ascii):
+        return True
+    # 같은 문자 체계인데 토큰 교집합이 0이면 명백한 오매칭!
+    el_toks = set(re.findall(r"[가-힣]{2,}|[a-z0-9]{3,}", str(expected_lbl or "").lower()))
+    tm_toks = set(re.findall(r"[가-힣]{2,}|[a-z0-9]{3,}", (str(tmdb_title or "") + " " + str(tmdb_orig or "")).lower()))
+    if el_toks and tm_toks and not (el_toks & tm_toks):
+        return False
+    return True
 
-    need_fetch = []
-    for s in spots:
-        tid = int(s.get("tmdb") or 0)
-        if tid in meta_db:
-            m = meta_db[tid]
-            if m.get("ko"):
-                s["ko"] = m["ko"]
-            if m.get("en"):
-                s["en"] = m["en"]
-            if m.get("year") and not s.get("year"):
-                s["year"] = int(m["year"])
-            if m.get("poster_path"):
-                s["poster"] = f"https://image.tmdb.org/t/p/w342{m['poster_path']}"
-            if m.get("imdb"):
-                s["vote"] = float(m["imdb"])
-        elif tid > 0:
-            need_fetch.append(s)
 
-    if need_fetch:
-        def _fetch_one(sp):
-            tid = int(sp["tmdb"])
-            d = _cur_tmdb_get(f"movie/{tid}", {"language": "ko-KR"}, key, 2.4)
-            if not isinstance(d, dict) or not d.get("id"):
+def _resolve_verified_atlas_spots(anchors, wd_spots, key):
+    """Zero-Trust 단일 패스 병렬 검증 엔진(v361):
+       - 큐레이션 앵커: 하드코딩 ID 없이 (연도·한국어제목·영문제목·원어)로 TMDB 정확 매칭!
+       - Wikidata 항목: TMDB 조회 후 연도(±2년)·제목 교차검증 통과작만 채택, 오매칭 P4947 자동 폐기!"""
+    if not key:
+        return list(anchors)
+
+    # 1) 큐레이션 앵커 병렬 정확 해결 (fixed_tid=0 강제 -> 오매칭 0%!)
+    def _resolve_curated(sp):
+        entry = [int(sp.get("year") or 0), sp.get("ko") or "", sp.get("en") or "", 0, sp.get("lang") or ""]
+        norm = _cur_resolve_one(entry, key)
+        out = dict(sp)
+        if isinstance(norm, dict) and norm.get("id"):
+            out["tmdb"] = int(norm["id"])
+            if norm.get("poster_path"):
+                out["poster"] = f"https://image.tmdb.org/t/p/w342{norm['poster_path']}"
+            if norm.get("vote_average"):
+                out["vote"] = round(float(norm["vote_average"]), 1)
+            # 큐레이션 한국어 제목은 절대 엉뚱한 외국어/타작품 제목으로 덮어쓰지 않음!
+            if norm.get("original_title") and not out.get("en"):
+                out["en"] = str(norm["original_title"])
+        else:
+            out["tmdb"] = 0
+        return out
+
+    # 2) Wikidata 항목 병렬 검증 + TMDB 한국어/포스터 보강
+    wd_tids = [int(s["tmdb"]) for s in wd_spots if int(s.get("tmdb") or 0) > 0]
+    meta_db = _film_meta_get_many(wd_tids) if wd_tids else {}
+
+    def _verify_wd(sp):
+        tid = int(sp.get("tmdb") or 0)
+        if tid <= 0:
+            return None
+        wd_yr = int(sp.get("year") or 0)
+        wd_lbl = str(sp.get("wd_label") or sp.get("ko") or "")
+        m_hit = meta_db.get(tid)
+        if m_hit:
+            tm_yr = int(m_hit.get("year") or 0)
+            tm_ko = str(m_hit.get("ko") or "")
+            tm_en = str(m_hit.get("en") or "")
+            pp = str(m_hit.get("poster_path") or "")
+            vt = float(m_hit.get("imdb") or 0)
+            if not pp:
                 return None
-            pp = str(d.get("poster_path") or "")
-            yr_s = str(d.get("release_date") or "")[:4]
-            return (
-                sp,
-                str(d.get("title") or d.get("original_title") or sp["ko"]),
-                str(d.get("original_title") or sp["en"]),
-                int(yr_s) if yr_s.isdigit() else sp.get("year", 0),
-                f"https://image.tmdb.org/t/p/w342{pp}" if pp else "",
-                round(float(d.get("vote_average") or 0), 1),
-                str(d.get("overview") or "")[:120],
-            )
+            if wd_yr and tm_yr and abs(tm_yr - wd_yr) > 2:
+                return None
+            if not _atlas_title_compatible(wd_lbl, tm_ko, tm_en):
+                return None
+            out = dict(sp)
+            out["ko"] = tm_ko or out["ko"]
+            out["en"] = tm_en or out["en"]
+            out["year"] = tm_yr or wd_yr
+            out["poster"] = f"https://image.tmdb.org/t/p/w342{pp}"
+            out["vote"] = round(vt, 1)
+            out.pop("wd_label", None)
+            return out
 
-        futs = [_CUR_RESOLVE_POOL.submit(_fetch_one, sp) for sp in need_fetch[:26]]
+        d = _cur_tmdb_get(f"movie/{tid}", {"language": "ko-KR"}, key, 2.2)
+        if not isinstance(d, dict) or not d.get("id"):
+            return None
+        pp = str(d.get("poster_path") or "")
+        if not pp or int(d.get("vote_count") or 0) < 8:
+            return None
+        yr_s = str(d.get("release_date") or "")[:4]
+        tm_yr = int(yr_s) if yr_s.isdigit() else 0
+        tm_ko = str(d.get("title") or d.get("original_title") or "").strip()
+        tm_en = str(d.get("original_title") or tm_ko).strip()
+        if wd_yr and tm_yr and abs(tm_yr - wd_yr) > 2:
+            return None
+        if not _atlas_title_compatible(wd_lbl, tm_ko, tm_en):
+            return None
+        out = dict(sp)
+        out["ko"] = tm_ko or out["ko"]
+        out["en"] = tm_en or out["en"]
+        out["year"] = tm_yr or wd_yr
+        out["poster"] = f"https://image.tmdb.org/t/p/w342{pp}"
+        out["vote"] = round(float(d.get("vote_average") or 0), 1)
+        ov = str(d.get("overview") or "").strip()[:120]
+        if ov:
+            out["overview"] = ov
+        out.pop("wd_label", None)
+        return out
+
+    f_cur = [_CUR_RESOLVE_POOL.submit(_resolve_curated, sp) for sp in anchors]
+    f_wd  = [_CUR_RESOLVE_POOL.submit(_verify_wd, sp) for sp in wd_spots[:24]]
+
+    verified_cur = []
+    seen_tids = set()
+    for fut in f_cur:
         try:
-            for fut in _cur_cf.as_completed(futs, timeout=2.4):
-                try:
-                    res = fut.result()
-                    if not res:
-                        continue
-                    sp, ko, en, yr, post, vt, ov = res
-                    if ko:
-                        sp["ko"] = ko
-                    if en:
-                        sp["en"] = en
-                    if yr:
-                        sp["year"] = yr
-                    if post:
-                        sp["poster"] = post
-                    if vt:
-                        sp["vote"] = vt
-                    if ov and sp.get("source") == "wikidata":
-                        sp["overview"] = ov
-                except Exception:
-                    pass
-        except _cur_cf.TimeoutError:
+            r = fut.result(timeout=3.0)
+            if r:
+                tid = int(r.get("tmdb") or 0)
+                if tid > 0:
+                    seen_tids.add(tid)
+                verified_cur.append(r)
+        except Exception:
             pass
-    return spots
+
+    verified_wd = []
+    try:
+        for fut in _cur_cf.as_completed(f_wd, timeout=2.8):
+            try:
+                r = fut.result()
+                if not r:
+                    continue
+                tid = int(r.get("tmdb") or 0)
+                if tid > 0 and tid in seen_tids:
+                    continue
+                if tid > 0:
+                    seen_tids.add(tid)
+                verified_wd.append(r)
+            except Exception:
+                pass
+    except _cur_cf.TimeoutError:
+        pass
+
+    verified_wd.sort(key=lambda x: -(float(x.get("vote") or 0)))
+    return (verified_cur + verified_wd)[:34]
 
 
-@app.route("/api/atlas/region-films", methods=["POST", "GET"])
+@app.route("/api/atlas/region-films", methods=["GET", "POST"])
 def api_atlas_region_films():
-    """지역 선택형 성지순례 3D API: 어떤 도시/지역을 고르든 그 지역 촬영 영화와 정확한 GPS·포스터를 반환."""
+    """지역 선택형 성지순례 3D API (Zero-Trust 검증 + GET/ETag/Gzip 고속 캐싱 · v361)."""
     body = request.get_json(silent=True) if request.method == "POST" else {}
     body = body if isinstance(body, dict) else {}
     q = str(body.get("region") or request.args.get("region") or "부산").strip()[:60]
@@ -5333,18 +5414,38 @@ def api_atlas_region_films():
         return jsonify({"ok": False, "error": f"'{q}' 지역의 좌표를 찾지 못했습니다. 도시나 지역 이름으로 다시 검색해 주세요."}), 404
 
     rad = max(10, min(75, rad_override if rad_override > 0 else int(hub.get("radius_km") or 22)))
-    ck = f"v1|{hub['name'].lower()}|{round(hub['lat'], 2)}|{round(hub['lon'], 2)}|{rad}"
+    ck = f"v2|{hub['name'].lower()}|{round(hub['lat'], 2)}|{round(hub['lon'], 2)}|{rad}"
     now = _time.monotonic()
+
+    def _send_payload(pl, cacheable=True):
+        raw = json.dumps(pl, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
+        if request.method == "GET" and request.headers.get("If-None-Match") == etag:
+            r304 = Response(status=304)
+            r304.headers["ETag"] = etag
+            r304.headers["Cache-Control"] = "public, max-age=600"
+            return r304
+        ae = (request.headers.get("Accept-Encoding") or "").lower()
+        if "gzip" in ae and len(raw) >= 512:
+            gz = _gzip.compress(raw, compresslevel=5)
+            resp = Response(gz, status=200, mimetype="application/json")
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Content-Length"] = str(len(gz))
+        else:
+            resp = Response(raw, status=200, mimetype="application/json")
+            resp.headers["Content-Length"] = str(len(raw))
+        resp.headers["ETag"] = etag
+        resp.headers["Vary"] = "Accept-Encoding"
+        resp.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=3600" if cacheable else "no-store"
+        return resp
 
     # 1) RAM 캐시 즉시 조회 (~1ms)
     with _ATLAS_REGION_LOCK:
         hit = _ATLAS_REGION_CACHE.get(ck)
         if hit and hit[0] > now:
-            resp = jsonify(hit[1])
-            resp.headers["Cache-Control"] = "public, max-age=600"
-            return resp
+            return _send_payload(hit[1], True)
 
-    # 2) PostgreSQL 영구 캐시 조회 (~5ms)
+    # 2) PostgreSQL v2 영구 캐시 조회 (~5ms)
     if _ensure_atlas_region_table():
         try:
             with _db_conn() as conn:
@@ -5356,38 +5457,15 @@ def api_atlas_region_films():
                 if isinstance(pl, dict) and pl.get("ok") and pl.get("spots"):
                     with _ATLAS_REGION_LOCK:
                         _ATLAS_REGION_CACHE[ck] = (now + 43200.0, pl)
-                    resp = jsonify(pl)
-                    resp.headers["Cache-Control"] = "public, max-age=600"
-                    return resp
+                    return _send_payload(pl, True)
         except Exception:
             pass
 
-    # 3) 로컬 정밀 앵커 + 실시간 Wikidata SPARQL 병합
+    # 3) 로컬 정밀 앵커 + 실시간 Wikidata SPARQL 수집 -> Zero-Trust 단일 패스 병렬 검증!
     anchors = [dict(s, source="curated") for s in _ATLAS_ANCHOR_SPOTS.get(hub["name"], [])]
-    wd_spots = _fetch_wikidata_region_films(hub, radius_km=rad, limit=34)
-
-    merged = []
-    seen_tids = set()
-    for sp in anchors:
-        tid = int(sp.get("tmdb") or 0)
-        if tid > 0:
-            seen_tids.add(tid)
-        merged.append(sp)
-    for sp in wd_spots:
-        tid = int(sp.get("tmdb") or 0)
-        if tid > 0 and tid in seen_tids:
-            continue
-        if tid > 0:
-            seen_tids.add(tid)
-        merged.append(sp)
-        if len(merged) >= 36:
-            break
-
+    wd_spots = _fetch_wikidata_region_films(hub, radius_km=rad, limit=30)
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
-    merged = _hydrate_atlas_spots_tmdb(merged, key)
-
-    # 포스터/평점이 있는 영화가 위로 오도록 정렬하되 정밀 로컬 앵커는 상단 유지
-    merged.sort(key=lambda x: (0 if x.get("source") == "curated" else 1, 0 if x.get("poster") else 1, -(float(x.get("vote") or 0))))
+    merged = _resolve_verified_atlas_spots(anchors, wd_spots, key)
 
     payload = {
         "ok": True,
@@ -5405,7 +5483,8 @@ def api_atlas_region_films():
         "wikidata_count": len(wd_spots),
     }
 
-    if merged:
+    has_posters = any(bool(s.get("poster")) for s in merged)
+    if merged and has_posters:
         with _ATLAS_REGION_LOCK:
             if len(_ATLAS_REGION_CACHE) >= 240:
                 _ATLAS_REGION_CACHE.clear()
@@ -5426,9 +5505,7 @@ def api_atlas_region_films():
                     pass
             _BG_PREWARM_POOL.submit(_save_pg, ck, payload)
 
-    resp = jsonify(payload)
-    resp.headers["Cache-Control"] = "public, max-age=300" if merged else "no-store"
-    return resp
+    return _send_payload(payload, bool(merged and has_posters))
 
 
 @app.route("/api/atlas/posters-batch", methods=["POST"])

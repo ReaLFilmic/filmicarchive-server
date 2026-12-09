@@ -5295,7 +5295,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "360";
+  var TAB_VER = "361";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5700,6 +5700,10 @@
       else if (secKey === "bedtime" && typeof APP.prewarmBedtime === "function") APP.prewarmBedtime();
       else if (secKey === "collection" && typeof loadColPostersOnce === "function") loadColPostersOnce(450).catch(function () {});
       else if (secKey === "cinema" && typeof APP.nowPlaying === "function") APP.nowPlaying().catch(function () {});
+      else if (secKey === "atlas" && !window.__atlasPreWarmed && (location.protocol === "http:" || location.protocol === "https:")) {
+        window.__atlasPreWarmed = true;
+        fetch("/api/atlas/region-films?region=%EB%B6%80%EC%82%B0", { credentials: "same-origin" }).catch(function () {});
+      }
     }
     window.__prewarmSectionData = prewarmSectionData;
     Array.prototype.forEach.call(el.querySelectorAll("[data-menu]"), function (b) {
@@ -11149,7 +11153,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=360").then(function (mod) {
+          import("/xray.js?v=361").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11162,7 +11166,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=360").then(function (mod) {
+          import("/diorama25d.js?v=361").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {

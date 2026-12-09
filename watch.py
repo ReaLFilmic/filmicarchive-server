@@ -3678,7 +3678,7 @@ _TASTING_ARTHOUSE_CATALOG = [
     (656663, "도망친 여자", "The Woman Who Ran", 2020),
     (13855, "추격자", "The Chaser", 2008),
     (293670, "곡성", "The Wailing", 2016),
-    (1669, "봄 여름 가을 겨울 그리고 봄", "Spring, Summer, Fall, Winter... and Spring", 2003),
+    (113, "봄 여름 가을 겨울 그리고 봄", "Spring, Summer, Fall, Winter... and Spring", 2003),
     (615469, "벌새", "House of Hummingbird", 2018),
     (666277, "패스트 라이브즈", "Past Lives", 2023),
     (524047, "윤희에게", "Moonlit Winter", 2019),
@@ -4050,13 +4050,30 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
     except Exception:
         return None
 
+    yr_s = str(d_mv.get("release_date") or "")[:4]
+    got_yr = int(yr_s) if yr_s.isdigit() else 0
+    # 카탈로그 오타 ID 자가 치유: 기대 연도와 3년 이상 차이 나면 영문제목+연도로 정확한 TMDB ID 자동 복구!
+    if year and got_yr and abs(got_yr - int(year)) > 2 and en:
+        try:
+            sp_p = {"language": "en-US", "query": en, "primary_release_year": str(year), "include_adult": "false"}
+            if "Authorization" not in headers:
+                sp_p["api_key"] = key
+            rs = _YT_SESSION.get("https://api.themoviedb.org/3/search/movie", params=sp_p, headers=headers, timeout=1.6)
+            cands_s = (rs.json() or {}).get("results") or [] if rs.ok else []
+            if cands_s and int(cands_s[0].get("id") or 0) > 0:
+                tid = int(cands_s[0]["id"])
+                r2 = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}", params=params, headers=headers, timeout=1.6)
+                if r2.ok:
+                    d_mv = r2.json() or {}
+                    yr_s = str(d_mv.get("release_date") or "")[:4]
+                    got_yr = int(yr_s) if yr_s.isdigit() else year
+        except Exception:
+            return None
     imdb_id = str(d_mv.get("imdb_id") or "").strip()
     if not en:
         en = str(d_mv.get("title") or d_mv.get("original_title") or "").strip()
-    if not year:
-        yr_s = str(d_mv.get("release_date") or "")[:4]
-        if yr_s.isdigit():
-            year = int(yr_s)
+    if not year and got_yr:
+        year = got_yr
     primary_bp = str(d_mv.get("backdrop_path") or exclude_backdrop or "").strip()
     bds = ((d_mv.get("images") or {}).get("backdrops")) or []
 
