@@ -5228,7 +5228,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "345";
+  var TAB_VER = "346";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -8598,54 +8598,14 @@
       '</div>';
 
 
-    var MOOD_PRESET_POOL = [
-      ["비 오는 새벽 혼자", "비 오는 새벽 혼자 쓸쓸하게 보고 싶은 여운 남는 영화"],
-      ["대사 적은 롱테이크", "대사가 적고 정적인 롱테이크와 여백이 깊은 슬로우 시네마"],
-      ["고대비 흑백 누아르", "강렬한 명암 대비와 그림자가 살아있는 4:3 흑백 누아르"],
-      ["스트레스 해소 · 통쾌", "스트레스 확 풀리는 통쾌하고 빠른 액션 영화"],
-      ["지친 하루의 위로", "지친 하루 끝에 잔잔하게 위로받는 따뜻한 영화"],
-      ["95분 이내 산뜻하게", "안 무섭고 너무 무겁지 않은 95분 이내 산뜻한 영화"],
-      ["치밀한 반전 스릴러", "머릿속이 복잡해지는 치밀한 반전 추리 스릴러"],
-      ["네온 불빛 심야 산책", "네온사인과 젖은 아스팔트 감성이 진한 홍콩·도쿄 심야 영화"],
-      ["바다와 안개의 여운", "바다와 해무가 어우러진 쓸쓸하고 시적인 바닷가 영화"],
-      ["겨울밤 먹먹한 로맨스", "눈 오는 겨울밤 가슴 먹먹한 어른들의 로맨스 영화"],
-      ["잠 안 오는 새벽 사색", "잠 안 오는 새벽 철학적이고 깊은 여운이 오래 남는 영화"],
-      ["밖으로 나가고 싶을 때", "한번쯤은 떠나고 싶어지는 자유로운 로드무비와 여행 영화"],
-      ["기묘한 꿈속 미스터리", "꿈과 현실의 경계가 흐려지는 초현실적이고 몽환적인 영화"],
-      ["폐쇄 공간 밀실 긴장", "엘리베이터나 고립된 공간에서 벌어지는 숨 막히는 심리 서스펜스"],
-      ["음악이 미친 영화", "사운드트랙과 현악 스코어가 장면을 압도하는 음악 좋은 영화"],
-      ["옛날 시골·항구 향수", "1970~90년대 옛 골목과 아날로그 필름 질감이 그리워지는 영화"],
-      ["두 사람의 끝없는 대화", "액션 없이 두 인물의 촘촘한 대화만으로 몰입되는 영화"],
-      ["예술적 색감·미장센", "모든 프레임이 한 폭의 회화 같은 압도적 색감과 구도의 영화"],
-      ["씁쓸한 블랙코미디", "웃으면서도 현실이 서늘하게 찔리는 날카로운 블랙코미디"],
-      ["가족의 침묵과 화해", "과장된 신파 없이 담담하게 가족의 관계를 비추는 드라마"],
-      ["근미래 고독한 SF", "화려한 전쟁보다 인간의 기억과 고독을 다루는 감성 SF"],
-      ["여름 장마와 첫사랑", "매미 소리와 소나기가 기억나는 청량하고 아련한 여름 영화"],
-      ["법정·진실 추격전", "거짓말과 엇갈린 증언 사이에서 진실을 파헤치는 법정 심리극"],
-      ["아무 생각 없이 몰입", "복잡한 생각 접고 첫 5분부터 끝까지 흡입력 강한 명작"]
-    ];
-    if (typeof window.__moodChipPage !== "number") window.__moodChipPage = 0;
-    function renderMoodChipsHtml(attrName) {
-      var per = 8;
-      var start = (window.__moodChipPage * per) % MOOD_PRESET_POOL.length;
-      var out = [];
-      for (var mi = 0; mi < per; mi++) {
-        var pair = MOOD_PRESET_POOL[(start + mi) % MOOD_PRESET_POOL.length];
-        out.push('<button type="button" class="mood-chip" ' + attrName + '="' + mEsc(pair[1]) + '">' + mEsc(pair[0]) + '</button>');
-      }
-      out.push('<button type="button" class="mood-chip mood-shuf" data-mood-shuf="1" title="다른 기분 프리셋 보기" style="border-style:dashed;opacity:.88">다른 기분 ↻</button>');
-      return out.join("");
-    }
-    window.__renderMoodChipsHtml = renderMoodChipsHtml;
     var moodBarHtml =
       '<div class="mood-box" id="homeMoodBox">' +
         '<form class="mood-row" id="homeMoodForm">' +
           '<input type="text" class="mood-in" id="homeMoodIn" maxlength="160" autocomplete="off" ' +
             'value="' + mEsc(window.__moodLastText || "") + '" ' +
-            'placeholder="지금 기분이나 상황을 한 문장으로 적어 보세요 (예: 비 오는 새벽 혼자 쓸쓸할 때)">' +
+            'placeholder="어떤 단어나 문장이든 자유롭게 (예: 고양이와 재즈, 1970년대 부산 바다, 엘리베이터…)">' +
           '<button type="submit" class="mood-go">추천받기</button>' +
         '</form>' +
-        '<div class="mood-chips" id="homeMoodChips">' + renderMoodChipsHtml("data-mood-ex") + '</div>' +
       '</div>';
 
     var promoHtml =
@@ -10942,7 +10902,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=345").then(function (mod) {
+          import("/xray.js?v=346").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10955,7 +10915,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=345").then(function (mod) {
+          import("/diorama25d.js?v=346").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
@@ -11210,7 +11170,7 @@
             '<input type="text" class="mood-in" id="moodModalIn" maxlength="160" autocomplete="off" value="' + mEsc(moodState.text) + '" placeholder="지금 기분이나 상황을 한 문장으로 적어 보세요">' +
             '<button type="submit" class="mood-go">찾기</button>' +
           '</form>' +
-          '<div class="mood-chips" id="modalMoodChips">' + (typeof window.__renderMoodChipsHtml === "function" ? window.__renderMoodChipsHtml("data-mex") : '') + '</div>' +
+          '' +
           bodyInner +
         '</div>';
 
@@ -11222,7 +11182,7 @@
         ev.preventDefault();
         var inp = document.getElementById("moodModalIn");
         var v = inp ? inp.value.trim() : "";
-        if (v.length >= 2) runMoodRecommend(v, 0);
+        if (v.length >= 1) runMoodRecommend(v, 0);
       };
 
       function bindModalMoodChips() {
@@ -11265,7 +11225,7 @@
 
     function runMoodRecommend(text, salt) {
       var clean = String(text || "").trim();
-      if (clean.length < 2) return;
+      if (clean.length < 1) return;
       window.__moodLastText = clean;
       var hi = document.getElementById("homeMoodIn");
       if (hi) hi.value = clean;
@@ -11310,8 +11270,9 @@
         var a = key.length >= 20 ? auth(key) : null;
         var discPage = 1 + ((moodState.salt || 0) % 3);
 
-        var colProm = loadColPostersOnce(450);
-        var discProm = (a && data.discover && typeof APP.popular === "function")
+        var directList = Array.isArray(data.direct_items) ? data.direct_items : [];
+        var colProm = directList.length ? Promise.resolve({}) : loadColPostersOnce(450);
+        var discProm = (!directList.length && a && data.discover && typeof APP.popular === "function")
           ? APP.popular(discPage, data.discover).catch(function () { return []; })
           : Promise.resolve([]);
 
@@ -11365,6 +11326,7 @@
               });
             }
 
+            (directList || []).forEach(function (m) { pushCand(m, true); });
             (resolvedCur || []).forEach(function (m) { pushCand(m, true); });
             (discList || []).slice(0, 14).forEach(function (m) { pushCand(m, false); });
 
@@ -11390,7 +11352,7 @@
       bringModalToFront(mm);
       mm.scrollTop = 0;
       if (!wasOpen) triggerOverlayAnim(mm);
-      if (initialText && String(initialText).trim().length >= 2) {
+      if (initialText && String(initialText).trim().length >= 1) {
         runMoodRecommend(initialText, 0);
       } else {
         renderMoodModal();
@@ -13342,123 +13304,91 @@
     "})();<\/script>";
 
 
-  /* ── DNA 연금술 6카테고리 × 32종 시네필 추천 조합 팩 (v344) ── */
+  /* ── DNA 연금술 무한 자유 단어 · 전 세계 영화 2편 랜덤 연성 바 (프리셋 제거 · v346) ── */
   var ALCHEMY_PRESETS_INJECT =
-    "<style id='faAlcPreCss'>" +
-    ".fa-ap-box{margin:0 0 16px;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:9px}" +
-    "html[data-mode='light'] .fa-ap-box{border-color:rgba(0,0,0,.10);background:#f6f6fa}" +
-    ".fa-ap-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}" +
-    ".fa-ap-hd b{font-size:13px;font-weight:800;letter-spacing:-.01em}" +
-    ".fa-ap-hd small{font-size:11px;opacity:.68}" +
-    ".fa-ap-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}" +
-    ".fa-ap-cats::-webkit-scrollbar{display:none}" +
-    ".fa-ap-cat{flex:none;height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}" +
-    ".fa-ap-cat.on{background:#f4f4f7;color:#111114;border-color:#f4f4f7}" +
-    "html[data-mode='light'] .fa-ap-cat{border-color:rgba(0,0,0,.14);background:#fff}" +
-    "html[data-mode='light'] .fa-ap-cat.on{background:#141416;color:#fff;border-color:#141416}" +
-    ".fa-ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:7px}" +
-    ".fa-ap-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.11);background:rgba(0,0,0,.22);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .14s,transform .12s}" +
-    ".fa-ap-btn:hover{border-color:#38bdf8;transform:translateY(-1px)}" +
-    "html[data-mode='light'] .fa-ap-btn{background:#fff;border-color:rgba(0,0,0,.10)}" +
-    ".fa-ap-btn strong{font-size:12.5px;font-weight:800;line-height:1.3}" +
-    ".fa-ap-btn span{font-size:11px;opacity:.7;line-height:1.35}" +
-    ".fa-ap-res{margin-top:4px;padding:14px 16px;border-radius:12px;border:1px solid rgba(56,189,248,.32);background:rgba(14,16,24,.78);display:flex;flex-direction:column;gap:8px}" +
-    "html[data-mode='light'] .fa-ap-res{background:#fff;border-color:rgba(2,132,199,.32)}" +
-    ".fa-ap-res h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em}" +
-    ".fa-ap-res .en{font-size:11px;letter-spacing:.08em;opacity:.6;text-transform:uppercase}" +
-    ".fa-ap-res p{margin:0;font-size:13px;line-height:1.65}" +
-    ".fa-ap-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}" +
-    ".fa-ap-chip{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)}" +
+    "<style id='faAlcInfCss'>" +
+    ".fa-ai-box{margin:0 0 16px;padding:14px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:9px}" +
+    "html[data-mode='light'] .fa-ai-box{border-color:rgba(0,0,0,.10);background:#f6f6fa}" +
+    ".fa-ai-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}" +
+    ".fa-ai-hd b{font-size:13.5px;font-weight:800;letter-spacing:-.01em}" +
+    ".fa-ai-hd small{font-size:11.5px;opacity:.68}" +
+    ".fa-ai-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}" +
+    ".fa-ai-in{flex:1;min-width:210px;height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);color:inherit;font:inherit;font-size:13px;outline:none}" +
+    "html[data-mode='light'] .fa-ai-in{border-color:rgba(0,0,0,.16);background:#fff;color:#141416}" +
+    ".fa-ai-sel{height:38px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);color:inherit;font:inherit;font-size:12px;font-weight:700}" +
+    "html[data-mode='light'] .fa-ai-sel{border-color:rgba(0,0,0,.16);background:#fff;color:#141416}" +
+    ".fa-ai-btn{height:38px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}" +
+    ".fa-ai-btn.pri{background:#f4f4f7;color:#111114;border-color:#f4f4f7}" +
+    "html[data-mode='light'] .fa-ai-btn{background:#fff;border-color:rgba(0,0,0,.14);color:#141416}" +
+    "html[data-mode='light'] .fa-ai-btn.pri{background:#141416;color:#fff;border-color:#141416}" +
+    ".fa-ai-res{margin-top:4px;padding:15px 17px;border-radius:12px;border:1px solid rgba(56,189,248,.32);background:rgba(12,14,22,.82);display:flex;flex-direction:column;gap:8px}" +
+    "html[data-mode='light'] .fa-ai-res{background:#fff;border-color:rgba(2,132,199,.32)}" +
+    ".fa-ai-res h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}" +
+    ".fa-ai-res .en{font-size:11px;letter-spacing:.08em;opacity:.62;text-transform:uppercase}" +
+    ".fa-ai-res p{margin:0;font-size:13px;line-height:1.68}" +
+    ".fa-ai-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}" +
+    ".fa-ai-chip{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)}" +
     "</style>" +
     "<script>(function(){" +
-    "var CATS=[" +
-    "{id:'slow',lbl:'슬로우 · 모더니즘',items:[" +
-    "{a:1398,ka:'스토커',b:593,kb:'솔라리스',t:'arthouse',tw:'안개 낀 폐쇄 구역의 기억',d:'타르코프스키 형이상학 × 고립 우주'}," +
-    "{a:490132,ka:'콜드 워',b:76,kb:'비포 선라이즈',t:'melo',tw:'4:3 흑백 분단 도시의 하룻밤',d:'고대비 모노크롬 × 밤새 걷는 대화'}," +
-    "{a:976893,ka:'퍼펙트 데이즈',b:773,kb:'파리, 텍사스',t:'arthouse',tw:'카세트테이프와 빈 고속도로 모텔',d:'빔 벤더스 정적 일상 × 사막 로드무비'}," +
-    "{a:44106,ka:'토리노의 말',b:43967,kb:'엉클 분미',t:'arthouse',tw:'폭풍 치는 해안가와 전생의 유령',d:'벨라 타르 흑백 롱테이크 × 아피찻퐁 정글 환상'}," +
-    "{a:797,ka:'페르소나',b:4232,kb:'베로니카의 이중생활',t:'arthouse',tw:'외딴 해변 별장의 거울 속 타인',d:'베르그만 심리 해체 × 키에슬로프스키 이중 정체성'}," +
-    "{a:25538,ka:'하나 그리고 둘',b:18148,kb:'동경 이야기',t:'arthouse',tw:'유리창 너머 세 세대의 오후',d:'에드워드 양 도시 서사 × 오즈의 다다미 숏'}" +
-    "]}," +
-    "{id:'kr',lbl:'한국 작가주의',items:[" +
-    "{a:705996,ka:'헤어질 결심',b:426,kb:'현기증',t:'noir',tw:'해무 낀 영도 절벽과 사라진 증인',d:'박찬욱 멜로 스릴러 × 히치콕 집착 서사'}," +
-    "{a:491584,ka:'버닝',b:1018,kb:'멀홀랜드 드라이브',t:'thriller',tw:'파주 안개 속 비닐하우스와 사라진 밤',d:'이창동 계급 미스터리 × 린치 꿈의 미로'}," +
-    "{a:496243,ka:'기생충',b:12493,kb:'천국과 지옥',t:'thriller',tw:'폭우가 쏟아지는 반지하와 언덕 저택',d:'봉준호 계급 풍자 × 구로사와 수직 서스펜스'}," +
-    "{a:11423,ka:'살인의 추억',b:1949,kb:'조디악',t:'noir',tw:'1980년대 비 오는 지방 국도와 미제 사건',d:'한국형 수사극 × 핀처 강박적 아카이브'}," +
-    "{a:670,ka:'올드보이',b:14537,kb:'할복',t:'noir',tw:'15년간 봉인된 복수의 연대기',d:'복도 롱테이크 × 비극적 명예 복수극'}," +
-    "{a:360814,ka:'지금은맞고그때는틀리다',b:758009,kb:'드라이브 마이 카',t:'melo',tw:'겨울 지방 도시의 두 번 반복되는 오후',d:'홍상수 우연 구조 × 하마구치 낭독 서사'}" +
-    "]}," +
-    "{id:'neon',lbl:'네온 · 멜로 · 누아르',items:[" +
-    "{a:843,ka:'화양연화',b:335984,kb:'블레이드 러너 2049',t:'sf',tw:'비 내리는 2049년 구룡반도 좁은 복도',d:'왕가위 스텝프린팅 × 네온 디스토피아'}," +
-    "{a:11104,ka:'중경삼림',b:153,kb:'사랑도 통역이 되나요?',t:'melo',tw:'새벽 3시 도쿄·홍콩 환승 호텔 바',d:'핸드헬드 낭만 × 이방인의 불면증'}," +
-    "{a:531428,ka:'타오르는 여인의 초상',b:108,kb:'세 가지 색: 블루',t:'melo',tw:'파도 소리만 들리는 외딴 섬 아틀리에',d:'시선의 문법 × 색채와 음악의 애도'}," +
-    "{a:666277,ka:'패스트 라이브즈',b:18429,kb:'해피 투게더',t:'melo',tw:'지구 반대편 부두 끝에서 재회한 인연',d:'이민자의 시간차 × 쓸쓸한 폭포의 기억'}," +
-    "{a:11220,ka:'타락천사',b:64690,kb:'드라이브',t:'noir',tw:'광각 네온 터널을 질주하는 심야 해결사',d:'홍콩 심야 펑크 × 신스웨이브 누아르'}" +
-    "]}," +
-    "{id:'psy',lbl:'심리 · 서스펜스 · 호러',items:[" +
-    "{a:539,ka:'싸이코',b:694,kb:'샤이닝',t:'horror',tw:'폭설에 고립된 해안가 낡은 모텔 엘리베이터',d:'히치콕 스타카토 × 큐브릭 대칭 공포'}," +
-    "{a:293670,ka:'곡성',b:530385,kb:'미드소마',t:'horror',tw:'장마철 산골 마을의 끝나지 않는 굿판',d:'토속 오컬트 × 백주 대낮의 집단 광기'}," +
-    "{a:13855,ka:'추격자',b:807,kb:'세븐',t:'thriller',tw:'비가 그치지 않는 구도심 골목의 12시간',d:'숨 막히는 추격 × 일곱 죄악의 묵시록'}," +
-    "{a:467244,ka:'존 오브 인터레스트',b:32631,kb:'하얀 리본',t:'thriller',tw:'담장 너머 소리만 들려오는 평온한 정원',d:'사운드 디자인 공포 × 차가운 집단 침묵'}," +
-    "{a:915935,ka:'추락의 해부',b:499,kb:'피아니스트',t:'thriller',tw:'알프스 산장의 녹음 파일과 균열된 진실',d:'법정 심리 해부 × 억압된 예술가의 내면'}" +
-    "]}," +
-    "{id:'sf',lbl:'SF · 시간 · 기억',items:[" +
-    "{a:329865,ka:'컨택트',b:157336,kb:'인터스텔라',t:'sf',tw:'30년 전 과거에서 되돌아온 원형 전파',d:'언어학적 시간 × 우주와 가족의 중력'}," +
-    "{a:38,ka:'이터널 선샤인',b:152601,kb:'그녀',t:'melo',tw:'삭제 직전 기억 속에서 마주친 AI 음성',d:'아날로그 기억 소거 × 근미래 고독 로맨스'}," +
-    "{a:27205,ka:'인셉션',b:4977,kb:'파프리카',t:'sf',tw:'타인의 꿈과 현실 퍼레이드가 붕괴하는 밤',d:'설계된 다층 꿈 × 콘 사토시 초현실 몽타주'}," +
-    "{a:62,ka:'2001 스페이스 오디세이',b:264660,kb:'엑스 마키나',t:'sf',tw:'고립된 유리 연구소 속 침묵하는 인공지능',d:'무중력 정적 × 밀실 튜링 테스트'}," +
-    "{a:517839,ka:'지구 최후의 밤',b:185,kb:'시계태엽 오렌지',t:'sf',tw:'59분 원테이크 3D 몽환의 뒷골목',d:'비간 시적 롱테이크 × 기괴한 디스토피아'}" +
-    "]}," +
-    "{id:'satire',lbl:'블랙코미디 · 우화',items:[" +
-    "{a:120467,ka:'그랜드 부다페스트 호텔',b:496243,kb:'기생충',t:'comedy',tw:'파스텔 대칭 호텔 지하의 비밀 승강기',d:'웨스 앤더슨 미니어처 × 계급 블랙코미디'}," +
-    "{a:335777,ka:'더 랍스터',b:37165,kb:'트루먼 쇼',t:'comedy',tw:'45일 안에 짝을 못 찾으면 방영이 끝나는 호텔',d:'란티모스 부조리 × 24시간 생중계 세트'}," +
-    "{a:275,ka:'파고',b:10997,kb:'사랑의 예감',t:'comedy',tw:'눈 덮인 항구 도시의 어설픈 범죄 소동',d:'코엔 형제 냉소 유머 × 카우리스마키 무표정'}," +
-    "{a:505192,ka:'어느 가족',b:660120,kb:'사랑할 땐 누구나 최악이 된다',t:'melo',tw:'작은 다세대 집에서 잠시 멈춘 시간',d:'고레에다 가족 우화 × 현대인의 방황'}," +
-    "{a:1050035,ka:'괴물',b:548,kb:'라쇼몽',t:'thriller',tw:'같은 날 같은 비극을 둘러싼 세 개의 시선',d:'시점 전환 미스터리 × 진실의 다면성'}" +
-    "]}" +
-    "];" +
-    "function mountAlcPresets(){" +
-    "  if(document.getElementById('faAlcPreBox')) return;" +
+    "function mountAlcInf(){" +
+    "  if(document.getElementById('faAlcInfBox')) return;" +
     "  var host=document.querySelector('.wrap')||document.body;" +
-    "  var box=document.createElement('section'); box.id='faAlcPreBox'; box.className='fa-ap-box';" +
-    "  var curCat=CATS[0].id, seed=1;" +
-    "  function render(){" +
-    "    var cat=CATS.filter(function(c){return c.id===curCat;})[0]||CATS[0];" +
-    "    box.innerHTML=" +
-    "      '<div class=\"fa-ap-hd\"><b>시네필 DNA 조합 프리셋 32선</b><small>클릭 즉시 두 작품의 서사·미장센을 연성합니다</small></div>'+" +
-    "      '<div class=\"fa-ap-cats\">'+CATS.map(function(c){return '<button type=\"button\" class=\"fa-ap-cat'+(c.id===curCat?' on':'')+'\" data-ac=\"'+c.id+'\">'+c.lbl+'</button>';}).join('')+'</div>'+" +
-    "      '<div class=\"fa-ap-grid\">'+cat.items.map(function(it,idx){return '<button type=\"button\" class=\"fa-ap-btn\" data-ai=\"'+idx+'\"><strong>'+it.ka+' × '+it.kb+'</strong><span>'+it.d+'</span></button>';}).join('')+'</div>'+" +
-    "      '<div id=\"faAlcRes\"></div>';" +
-    "    [].forEach.call(box.querySelectorAll('[data-ac]'),function(b){b.onclick=function(){curCat=b.getAttribute('data-ac');render();};});" +
-    "    [].forEach.call(box.querySelectorAll('[data-ai]'),function(b){b.onclick=function(){runPreset(cat.items[parseInt(b.getAttribute('data-ai'),10)]);};});" +
-    "  }" +
-    "  function runPreset(it){" +
-    "    if(!it) return;" +
-    "    var out=document.getElementById('faAlcRes');" +
-    "    if(out) out.innerHTML='<div class=\"fa-ap-res\"><p style=\"opacity:.75\">'+it.ka+' × '+it.kb+' DNA 조합을 연성하는 중…</p></div>';" +
-    "    var apiBase=''; try{if(window.parent&&window.parent.location&&window.parent.location.origin!=='null') apiBase=window.parent.location.origin;}catch(e){}" +
-    "    fetch(apiBase+'/api/alchemy/fuse',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({tmdb_a:it.a,tmdb_b:it.b,ko_a:it.ka,ko_b:it.kb,tone:it.t,twist:it.tw,seed:seed++})})" +
-    "    .then(function(r){return r.ok?r.json():null;}).then(function(d){" +
-    "      if(!d||!d.ok||!d.story){if(out) out.innerHTML='<div class=\"fa-ap-res\"><p>연성에 실패했습니다. 다시 눌러보세요.</p></div>';return;}" +
-    "      var s=d.story;" +
-    "      var acts=(Array.isArray(s.acts)?s.acts:(s.synopsis?[s.synopsis]:[])).map(function(x){return '<p>'+String(x||'')+'</p>';}).join('');" +
-    "      var tags=(Array.isArray(s.tags)?s.tags:[]).slice(0,5).map(function(t){return '<span class=\"fa-ap-chip\">#'+String(t)+'</span>';}).join('');" +
-    "      if(out) out.innerHTML='<div class=\"fa-ap-res\">'+" +
-    "        '<div class=\"en\">'+String(s.title_en||s.en||'DNA FUSION')+' · '+it.ka+' × '+it.kb+'</div>'+" +
-    "        '<h3>'+String(s.title_ko||s.title||it.ka+' × '+it.kb)+'</h3>'+" +
-    "        (s.logline?'<p style=\"font-weight:700\">'+String(s.logline)+'</p>':'')+" +
-    "        acts+" +
-    "        (s.visual_note?'<p style=\"opacity:.78;font-size:12px\">🎥 '+String(s.visual_note)+'</p>':'')+" +
-    "        (tags?'<div class=\"fa-ap-acts\">'+tags+'</div>':'')+" +
-    "        '<div class=\"fa-ap-acts\"><button type=\"button\" class=\"fa-ap-cat on\" id=\"faAlcRe\">같은 조합 다른 변주 ↻</button></div>'+" +
-    "      '</div>';" +
-    "      var reBtn=document.getElementById('faAlcRe'); if(reBtn) reBtn.onclick=function(){runPreset(it);};" +
-    "    }).catch(function(){if(out) out.innerHTML='<div class=\"fa-ap-res\"><p>네트워크 오류가 발생했습니다.</p></div>';});" +
-    "  }" +
+    "  var box=document.createElement('section'); box.id='faAlcInfBox'; box.className='fa-ai-box';" +
+    "  var seed=1, lastSetting='', lastPayload=null;" +
+    "  box.innerHTML=" +
+    "    '<div class=\"fa-ai-hd\"><b>무한 자유 DNA 연성</b><small>프리셋 없이 어떤 단어나 문장을 넣든, 혹은 전 세계 영화 2편을 무작위로 섞어 매번 새 작품을 연성합니다</small></div>'+" +
+    "    '<div class=\"fa-ai-row\">'+" +
+    "      '<input type=\"text\" class=\"fa-ai-in\" id=\"faAiIn\" maxlength=\"160\" placeholder=\"어떤 단어든 자유롭게 (예: 고장 난 엘리베이터 + 귤 + 4:3 흑백, 사이버펑크 영도 해녀…)\">'+" +
+    "      '<select class=\"fa-ai-sel\" id=\"faAiTone\" aria-label=\"장르 톤\">'+" +
+    "        '<option value=\"thriller\">스릴러</option><option value=\"arthouse\">슬로우·예술</option><option value=\"noir\">흑백 누아르</option><option value=\"melo\">멜로</option><option value=\"sf\">SF</option><option value=\"horror\">심리 호러</option><option value=\"comedy\">블랙코미디</option>'+" +
+    "      '</select>'+" +
+    "      '<button type=\"button\" class=\"fa-ai-btn pri\" id=\"faAiGo\">자유 단어 연성</button>'+" +
+    "      '<button type=\"button\" class=\"fa-ai-btn\" id=\"faAiRand\">전 세계 2편 랜덤 연성 🎲</button>'+" +
+    "    '</div>'+" +
+    "    '<div id=\"faAiOut\"></div>';" +
     "  var h1=host.querySelector('h1,header'); if(h1&&h1.nextSibling) host.insertBefore(box,h1.nextSibling); else host.insertBefore(box,host.firstChild);" +
-    "  render();" +
+    "  var inp=document.getElementById('faAiIn'), toneSel=document.getElementById('faAiTone'), out=document.getElementById('faAiOut');" +
+    "  function apiBase(){ try{if(window.parent&&window.parent.location&&window.parent.location.origin!=='null') return window.parent.location.origin;}catch(e){} return ''; }" +
+    "  function runFuse(payload, label){" +
+    "    lastPayload=payload;" +
+    "    out.innerHTML='<div class=\"fa-ai-res\"><p style=\"opacity:.75\">'+(label||'자유 DNA')+' 연성 중…</p></div>';" +
+    "    payload.seed=seed++; payload.prev_setting=lastSetting;" +
+    "    fetch(apiBase()+'/api/alchemy/fuse',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)})" +
+    "    .then(function(r){return r.ok?r.json():null;}).then(function(d){" +
+    "      if(!d||!d.ok||!d.story){out.innerHTML='<div class=\"fa-ai-res\"><p>연성에 실패했습니다. 다시 시도해 주세요.</p></div>';return;}" +
+    "      var s=d.story; lastSetting=s.setting||'';" +
+    "      var acts=(Array.isArray(s.acts)&&s.acts.length)?s.acts:[s.act1,s.act2,s.act3].filter(Boolean);" +
+    "      var tags=(Array.isArray(s.tags)?s.tags:[]).slice(0,5).map(function(t){return '<span class=\"fa-ai-chip\">#'+String(t)+'</span>';}).join('');" +
+    "      out.innerHTML='<div class=\"fa-ai-res\">'+" +
+    "        '<div class=\"en\">'+String(s.en_title||'ORIGINAL DNA')+(label?' · '+label:'')+'</div>'+" +
+    "        '<h3>'+String(s.title||'무제')+'</h3>'+" +
+    "        (s.logline?'<p style=\"font-weight:700\">'+String(s.logline)+'</p>':'')+" +
+    "        acts.map(function(x,i){return '<p><b style=\"opacity:.7\">ACT '+(i+1)+'</b> '+String(x||'')+'</p>';}).join('')+" +
+    "        (s.opening_scene?'<p style=\"opacity:.85;font-size:12.5px\">🎬 '+String(s.opening_scene)+'</p>':'')+" +
+    "        (s.visual_note?'<p style=\"opacity:.78;font-size:12px\">🎥 '+String(s.visual_note)+'</p>':'')+" +
+    "        (s.sound_note?'<p style=\"opacity:.78;font-size:12px\">🔊 '+String(s.sound_note)+'</p>':'')+" +
+    "        (tags?'<div class=\"fa-ai-acts\">'+tags+'</div>':'')+" +
+    "        '<div class=\"fa-ai-acts\"><button type=\"button\" class=\"fa-ai-btn pri\" id=\"faAiRe\" style=\"height:32px;font-size:12px\">완전히 다른 변주 다시 연성 ↻</button></div>'+" +
+    "      '</div>';" +
+    "      var rb=document.getElementById('faAiRe'); if(rb) rb.onclick=function(){ if(lastPayload) runFuse(Object.assign({},lastPayload), label); };" +
+    "    }).catch(function(){out.innerHTML='<div class=\"fa-ai-res\"><p>네트워크 오류가 발생했습니다.</p></div>';});" +
+    "  }" +
+    "  document.getElementById('faAiGo').onclick=function(){" +
+    "    var w=(inp.value||'').trim(); if(!w){inp.focus();return;}" +
+    "    runFuse({tmdb_a:0,tmdb_b:0,tone:toneSel.value||'thriller',twist:w}, w);" +
+    "  };" +
+    "  inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();document.getElementById('faAiGo').click();}});" +
+    "  document.getElementById('faAiRand').onclick=function(){" +
+    "    var w=(inp.value||'').trim();" +
+    "    out.innerHTML='<div class=\"fa-ai-res\"><p style=\"opacity:.75\">전 세계 영화에서 무작위 2편을 고르는 중…</p></div>';" +
+    "    fetch(apiBase()+'/api/alchemy/random-pair',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;}).then(function(d){" +
+    "      if(!d||!d.ok||!d.pair||d.pair.length<2){out.innerHTML='<div class=\"fa-ai-res\"><p>무작위 조합을 가져오지 못했습니다.</p></div>';return;}" +
+    "      var a=d.pair[0], b=d.pair[1];" +
+    "      runFuse({tmdb_a:a.id,tmdb_b:b.id,ko_a:a.ko,en_a:a.en,year_a:a.year,ko_b:b.ko,en_b:b.en,year_b:b.year,tone:toneSel.value||'thriller',twist:w}, a.ko+' × '+b.ko);" +
+    "    }).catch(function(){out.innerHTML='<div class=\"fa-ai-res\"><p>네트워크 오류가 발생했습니다.</p></div>';});" +
+    "  };" +
     "}" +
-    "if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mountAlcPresets); else mountAlcPresets();" +
+    "if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mountAlcInf); else mountAlcInf();" +
     "})();<\/script>";
 
   var AUTH_ONLY_TABS = {
