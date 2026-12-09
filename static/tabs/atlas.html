@@ -241,7 +241,7 @@
       <div class="g-hud-top">
         <div class="g-badge"><i class="g-dot"></i><span id="globeStat">부산 촬영지 불러오는 중…</span></div>
         <div class="g-ctrls">
-          <button type="button" class="g-btn on" data-mstyle="voyager">정밀 지도</button>
+          <button type="button" class="g-btn on" data-mstyle="street">정밀 지도</button>
           <button type="button" class="g-btn" data-mstyle="dark">다크</button>
           <button type="button" class="g-btn" data-mstyle="sat">위성</button>
           <button type="button" class="g-btn on" id="btnPitch">3D 각도</button>
@@ -331,7 +331,7 @@
   var selectedSpot = null;
   var courseStops = [];
   var desiredStops = 5;
-  var curStyle = "voyager";
+  var curStyle = "street";
   var is3dPitch = true;
   var loadSeq = 0;
   var regionMemCache = {};
@@ -384,46 +384,75 @@
 
   /* ── MapLibre GL JS v5: 3D 지구본(Globe Projection) + 도시 밀착 정밀 3D 지도 ── */
   function buildMapStyle(styleKey) {
-    var sources = {
-      voyager: {
-        type: "raster",
-        tiles: [
-          "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-          "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-          "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-          "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png"
-        ],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: "© CARTO · OpenStreetMap"
-      },
-      dark: {
-        type: "raster",
-        tiles: [
-          "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          "https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
-        ],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: "© CARTO · OpenStreetMap"
-      },
-      sat: {
-        type: "raster",
-        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-        tileSize: 256,
-        maxzoom: 18,
-        attribution: "© Esri"
-      }
-    };
+    // 100% API 키 불필요 · Referer 무관 · 글로벌 CDN: Esri ArcGIS Online 공식 베이스맵 3종
+    if (styleKey === "dark") {
+      return {
+        version: 8,
+        projection: { type: "globe" },
+        sources: {
+          base: {
+            type: "raster",
+            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+            tileSize: 256,
+            maxzoom: 16,
+            attribution: "© Esri"
+          },
+          labels: {
+            type: "raster",
+            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],
+            tileSize: 256,
+            maxzoom: 16
+          }
+        },
+        layers: [
+          { id: "bg", type: "background", paint: { "background-color": "#0a0e17" } },
+          { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } },
+          { id: "label-tiles", type: "raster", source: "labels", paint: { "raster-fade-duration": 160 } }
+        ]
+      };
+    }
+    if (styleKey === "sat") {
+      return {
+        version: 8,
+        projection: { type: "globe" },
+        sources: {
+          base: {
+            type: "raster",
+            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+            tileSize: 256,
+            maxzoom: 18,
+            attribution: "© Esri"
+          },
+          labels: {
+            type: "raster",
+            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+            tileSize: 256,
+            maxzoom: 18
+          }
+        },
+        layers: [
+          { id: "bg", type: "background", paint: { "background-color": "#070e1b" } },
+          { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } },
+          { id: "label-tiles", type: "raster", source: "labels", paint: { "raster-fade-duration": 160, "raster-opacity": 0.92 } }
+        ]
+      };
+    }
+    // 기본: 정밀 도로·지명 지도 (Esri World Street Map)
     return {
       version: 8,
       projection: { type: "globe" },
-      sources: { base: sources[styleKey] || sources.voyager },
+      sources: {
+        base: {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: "© Esri"
+        }
+      },
       layers: [
-        { id: "bg", type: "background", paint: { "background-color": "#070e1b" } },
-        { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 180 } }
+        { id: "bg", type: "background", paint: { "background-color": "#0b1526" } },
+        { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } }
       ]
     };
   }
@@ -810,7 +839,7 @@
 
   Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (b) {
     b.onclick = function () {
-      curStyle = b.getAttribute("data-mstyle") || "voyager";
+      curStyle = b.getAttribute("data-mstyle") || "street";
       Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (x) { x.classList.toggle("on", x === b); });
       if (map) {
         mapReady = false;

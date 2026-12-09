@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v362";
-const CACHE_IMG    = "fa-img-v362";
-const CACHE_API    = "fa-api-v362";
+const CACHE_STATIC = "fa-static-v363";
+const CACHE_IMG    = "fa-img-v363";
+const CACHE_API    = "fa-api-v363";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -45,7 +45,7 @@ function isCacheFirstStatic(url) {
 
 function isCacheableImage(url) {
   if (url.hostname === "image.tmdb.org" && url.pathname.startsWith("/t/p/")) return true;
-  if (url.hostname.endsWith(".basemaps.cartocdn.com") || url.hostname === "server.arcgisonline.com") return true;
+  if (url.hostname === "server.arcgisonline.com") return true;
   if (url.origin === self.location.origin) {
     const p = url.pathname;
     if (p.startsWith("/api/watch/tmdb-img/") || p.startsWith("/api/watch/quiz-img") ||

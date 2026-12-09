@@ -2264,7 +2264,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=362>; rel=preload; as=style, </app.js?v=362>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=363>; rel=preload; as=style, </app.js?v=363>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5461,11 +5461,19 @@ def api_atlas_region_films():
         except Exception:
             pass
 
-    # 3) 로컬 정밀 앵커 + 실시간 Wikidata SPARQL 수집 -> Zero-Trust 단일 패스 병렬 검증!
+    # 3) 로컬 정밀 앵커 TMDB 해결 + 실시간 Wikidata SPARQL 조회를 동시 병렬 실행 (콜드 로딩 2배 단축!)
     anchors = [dict(s, source="curated") for s in _ATLAS_ANCHOR_SPOTS.get(hub["name"], [])]
-    wd_spots = _fetch_wikidata_region_films(hub, radius_km=rad, limit=30)
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
-    merged = _resolve_verified_atlas_spots(anchors, wd_spots, key)
+    f_wd_q = _CUR_SUB_POOL.submit(_fetch_wikidata_region_films, hub, rad, 28)
+    verified_cur = _resolve_verified_atlas_spots(anchors, [], key) if anchors else []
+    try:
+        wd_spots = f_wd_q.result(timeout=3.4) or []
+    except Exception:
+        wd_spots = []
+    verified_wd = _resolve_verified_atlas_spots([], wd_spots, key) if wd_spots else []
+    seen_cur_tids = {int(x.get("tmdb") or 0) for x in verified_cur if int(x.get("tmdb") or 0) > 0}
+    merged = verified_cur + [w for w in verified_wd if int(w.get("tmdb") or 0) not in seen_cur_tids]
+    merged = merged[:34]
 
     payload = {
         "ok": True,
