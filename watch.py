@@ -3358,13 +3358,13 @@ def _fetch_tmdb_strict_scene_stills(tmdb_id, key, exclude_backdrop="", hd=False,
     zero_votes = [x for x in tail if x[0] == 0]
     pool = zero_votes if len(zero_votes) >= min_need else sorted(tail, key=lambda x: x[0])
     pool = list(reversed(pool))
-    if len(pool) > 6:
-        step = len(pool) / 6.0
-        pool = [pool[int(i * step)] for i in range(6)]
+    if len(pool) > 10:
+        step = len(pool) / 10.0
+        pool = [pool[int(i * step)] for i in range(10)]
 
-    sz = "w1280" if hd else "w780"
+    sz = "w1280"
     if fast_direct:
-        return [f"https://image.tmdb.org/t/p/{sz}{x[1]}" for x in pool[:6]]
+        return [f"https://image.tmdb.org/t/p/{sz}{x[1]}" for x in pool[:10]]
 
     subs = [f"{sz}{x[1]}" for x in pool]
     ok_subs = []
@@ -3787,8 +3787,8 @@ def _resolve_tasting_arthouse_stills(tmdb_id):
             if len(alt) >= 3:
                 skip = min(len(alt) - 3, max(1, int(len(alt) * 0.35))) if len(alt) >= 6 else 0
                 tail = list(reversed(alt[skip:]))
-                step = len(tail) / 6.0 if len(tail) > 6 else 1.0
-                st_urls = [tail[int(i * step)] for i in range(min(6, len(tail)))]
+                step = len(tail) / 10.0 if len(tail) > 10 else 1.0
+                st_urls = [tail[int(i * step)] for i in range(min(10, len(tail)))]
         except Exception:
             pass
 
@@ -3803,7 +3803,7 @@ def _resolve_tasting_arthouse_stills(tmdb_id):
         "year": meta[3] if meta else 0,
         "source": "tmdb_arthouse",
         "verified": True,
-        "stills": st_urls[:6],
+        "stills": st_urls[:10],
     }
     with _MEDIA_CACHE_LOCK:
         _TASTING_ARTHOUSE_CACHE[tid] = (now, rec)
@@ -4050,19 +4050,20 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
     if len(clean) < 3:
         return None
 
-    # 상단 인기 키아트/포스터 구간 회피 + vote_count==0 순수 본편 캡처 우선
-    need_cap = max(6, min_stills)
-    skip = min(len(clean) - min(len(clean), need_cap), max(2, int(len(clean) * 0.35))) if len(clean) >= 9 else (1 if len(clean) >= 6 else 0)
+    # 상단 인기 키아트/포스터 구간 회피 + vote_count==0 순수 본편 캡처 우선 + 최대 10장 균등 분산 추출
+    need_cap = max(10, min_stills)
+    skip = min(len(clean) - min(len(clean), need_cap), max(2, int(len(clean) * 0.32))) if len(clean) >= 12 else (1 if len(clean) >= 7 else 0)
     tail = clean[skip:]
     zero_votes = [x for x in tail if x[0] == 0]
     pool = zero_votes if len(zero_votes) >= min(len(tail), need_cap) else sorted(tail, key=lambda x: x[0])
     pool = list(reversed(pool))
-    if len(pool) > 6:
-        step = len(pool) / 6.0
-        pool = [pool[int(i * step)] for i in range(6)]
+    if len(pool) > 10:
+        step = len(pool) / 10.0
+        pool = [pool[int(i * step)] for i in range(10)]
 
-    st_hd = [f"https://image.tmdb.org/t/p/w1280{x[1]}" for x in pool[:6]]
-    st_qz = [f"https://image.tmdb.org/t/p/w780{x[1]}" for x in pool[:6]]
+    # 블라인드 테이스팅 & 영화 퀴즈 모두 동일한 고해상도(w1280) 통일!
+    st_hd = [f"https://image.tmdb.org/t/p/w1280{x[1]}" for x in pool[:10]]
+    st_qz = list(st_hd)
 
     rec_tasting = {
         "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
@@ -4195,11 +4196,13 @@ def watch_quiz_ready():
             row = _QUIZ_CATALOG[(base_idx + offset) % bank_size]
             res = _resolve_quiz_stills_for_movie(row[0])
             if res and len(res.get("stills") or []) >= 5:
-                return jsonify({"ok": True, "bankSize": bank_size, "picked": res})
+                r_hd = dict(res); r_hd["stills"] = _fast_still_urls(res.get("stills"), hd=True)
+                return jsonify({"ok": True, "bankSize": bank_size, "picked": r_hd})
         db_any = _quiz_db_get_any_ready()
         if db_any:
             _prewarm_proxied_urls_bg(db_any.get("stills"))
-            return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
+            d_hd = dict(db_any); d_hd["stills"] = _fast_still_urls(db_any.get("stills"), hd=True)
+            return jsonify({"ok": True, "bankSize": bank_size, "picked": d_hd})
         return jsonify({"ok": False, "bankSize": bank_size, "picked": None}), 503
 
     # mode == "random" (기본): pool="all"이면 전 세계 모든 영화 무한 무작위 출제, pool="bank"이면 641편 핵심 문제은행!
@@ -4215,7 +4218,7 @@ def watch_quiz_ready():
         want_cnt = 1
     def _fast_pick(rec):
         out = dict(rec)
-        out["stills"] = _fast_still_urls(rec.get("stills"))
+        out["stills"] = _fast_still_urls(rec.get("stills"), hd=True)
         return out
 
     # 0) 전 세계 모든 영화 모드 (기본): _GLOBAL_QUIZ_CACHE(~1ms) 우선 추출 + 백그라운드 무한 보충!
@@ -4277,7 +4280,7 @@ def watch_quiz_ready():
         _prewarm_proxied_urls_bg(db_any.get("stills"))
         ex_set.add(db_any["tmdb_id"])
         threading.Thread(target=_quiz_db_hydrate_ram_sample, args=(120,), daemon=True).start()
-        return jsonify({"ok": True, "bankSize": bank_size, "picked": db_any})
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": _fast_pick(db_any)})
 
     # 3) 첫 기동 등 미캐시 상태일 때 641편 카탈로그에서 무작위 3편 병렬 First-Win 즉시 조회 (~1.5초)
     unplayed = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]
@@ -4294,7 +4297,7 @@ def watch_quiz_ready():
                 if res and len(res.get("stills") or []) >= 5:
                     ex_set.add(res["tmdb_id"])
                     _prewarm_more_quiz_bg(ex_set, count=3)
-                    return jsonify({"ok": True, "bankSize": bank_size, "picked": res})
+                    return jsonify({"ok": True, "bankSize": bank_size, "picked": _fast_pick(res)})
         except concurrent.futures.TimeoutError:
             pass
     finally:
@@ -4304,7 +4307,7 @@ def watch_quiz_ready():
     db_fb = _quiz_db_get_any_ready()
     if db_fb:
         _prewarm_proxied_urls_bg(db_fb.get("stills"))
-        return jsonify({"ok": True, "bankSize": bank_size, "picked": db_fb})
+        return jsonify({"ok": True, "bankSize": bank_size, "picked": _fast_pick(db_fb)})
     return jsonify({"ok": False, "bankSize": bank_size, "picked": None}), 503
 
 
@@ -4426,7 +4429,7 @@ def watch_tasting_batch():
             "year": rec.get("year") or "",
             "source": str(rec.get("source") or "imdb"),
             "stills": fast_st[:3],
-            "backup": fast_st[3:6],
+            "backup": fast_st[3:10],
         }
 
     # 0-A) 전 세계 모든 영화 풀(기본): _GLOBAL_TASTING_CACHE(~1ms) 우선 추출 + 부족 시 10-병렬 TMDB Discover 무한 확장!
@@ -4645,33 +4648,58 @@ def watch_quiz_img():
     return Response(res[0], mimetype=res[1], headers={"Cache-Control": "public, max-age=2592000, immutable"})
 
 
+_TMDB_IMG_INFLIGHT = {}
+_TMDB_IMG_INFLIGHT_LOCK = threading.Lock()
+
+
 @bp.route("/api/watch/tmdb-img/<path:subpath>", methods=["GET"])
 def watch_tmdb_img(subpath):
-    """3D 진열장 WebGL 텍스처용 TMDB 이미지 동일 출처 프록시 (CORS 오류 방지 + 24시간 메모리 캐시)."""
+    """3D 진열장 & 스틸 중복 검사(w300)용 동일 출처 TMDB 이미지 프록시 (인플라이트 병합 + 1,800장 RAM 캐시)."""
     sub = str(subpath or "").lstrip("/")
     if not _TMDB_IMG_RE.match(sub):
         return "invalid path", 400
     now = _now()
-    hit = _TMDB_IMG_CACHE.get(sub)
+    with _MEDIA_CACHE_LOCK:
+        hit = _TMDB_IMG_CACHE.get(sub)
     if hit and now - hit[0] < _POSTER_TTL:
         return Response(hit[1], mimetype=hit[2], headers={"Cache-Control": "public, max-age=2592000, immutable"})
+    wait_ev = None
+    with _TMDB_IMG_INFLIGHT_LOCK:
+        existing = _TMDB_IMG_INFLIGHT.get(sub)
+        if existing is not None:
+            wait_ev = existing
+        else:
+            my_ev = threading.Event()
+            _TMDB_IMG_INFLIGHT[sub] = my_ev
+    if wait_ev is not None:
+        wait_ev.wait(timeout=3.5)
+        with _MEDIA_CACHE_LOCK:
+            hit2 = _TMDB_IMG_CACHE.get(sub)
+        if hit2:
+            return Response(hit2[1], mimetype=hit2[2], headers={"Cache-Control": "public, max-age=2592000, immutable"})
     try:
         r = _YT_SESSION.get(
             f"https://image.tmdb.org/t/p/{sub}",
             headers={"User-Agent": _YT_UA},
-            timeout=6.0,
+            timeout=5.0,
         )
         ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if not (r.ok and r.content and ct.startswith("image/")):
             return "not found", 404
         with _MEDIA_CACHE_LOCK:
-            if len(_TMDB_IMG_CACHE) >= 1200:
+            if len(_TMDB_IMG_CACHE) >= 1800:
                 oldest = min(_TMDB_IMG_CACHE.items(), key=lambda kv: kv[1][0])[0]
                 _TMDB_IMG_CACHE.pop(oldest, None)
             _TMDB_IMG_CACHE[sub] = (now, r.content, ct)
         return Response(r.content, mimetype=ct, headers={"Cache-Control": "public, max-age=2592000, immutable"})
     except Exception:
         return "upstream error", 502
+    finally:
+        if wait_ev is None:
+            with _TMDB_IMG_INFLIGHT_LOCK:
+                ev = _TMDB_IMG_INFLIGHT.pop(sub, None)
+                if ev:
+                    ev.set()
 
 
 @bp.route("/api/watch/ice", methods=["GET"])

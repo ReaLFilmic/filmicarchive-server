@@ -2942,7 +2942,7 @@
         var arr = (d && Array.isArray(d.batch) && d.batch.length) ? d.batch : (d && d.picked ? [d.picked] : []);
         var bsz = (d && d.bankSize) || 641;
         return arr.filter(function (pk) { return pk && pk.tmdb_id && Array.isArray(pk.stills) && pk.stills.length >= 5; }).map(function (pk) {
-          return { tmdbId: pk.tmdb_id, ko: pk.ko || "", en: pk.en || "", year: pk.year || "", source: pk.source || "", bankSize: bsz, stills: pk.stills.slice(0, 5), backups: pk.stills.slice(5) };
+          return { tmdbId: pk.tmdb_id, ko: pk.ko || "", en: pk.en || "", year: pk.year || "", source: pk.source || "", bankSize: bsz, stills: pk.stills.slice(0, 5), backups: pk.stills.slice(5, 12) };
         });
       }).catch(function () { return []; });
   };
@@ -5228,7 +5228,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "346";
+  var TAB_VER = "347";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -7867,7 +7867,8 @@
       : '<div class="mpost-ph"><b>' + mEsc(item.title) + '</b>' +
         (item.year ? '<span>' + mEsc(item.year) + '</span>' : '') + '</div>';
     var rateCls = item.dimRate ? "mrate dim" : "mrate";
-    return '<button type="button" class="mcard" data-mrow="' + rowId + '" data-midx="' + idx + '">' +
+    var _mtid = item.tmdbId || (item.rawTmdb && item.rawTmdb.id) || (item.id && typeof APP.tmdbIdOf === "function" ? APP.tmdbIdOf(item.id) : "") || "";
+    return '<button type="button" class="mcard" data-mrow="' + rowId + '" data-midx="' + idx + '"' + (_mtid ? (' data-mtid="' + _mtid + '"') : '') + '>' +
       '<div class="mpost">' + img + '</div>' +
       '<span class="mtitle">' + mEsc(item.title) + '</span>' +
       '<span class="' + rateCls + '">' + mEsc(item.rateText) + '</span>' +
@@ -8684,7 +8685,7 @@
         ev.preventDefault();
         var inp = document.getElementById("homeMoodIn");
         var val = inp ? inp.value.trim() : "";
-        if (val.length < 2) { if (inp) inp.focus(); return; }
+        if (val.length < 1) { if (inp) inp.focus(); return; }
         if (typeof window.__openMoodModal === "function") window.__openMoodModal(val);
       };
     } else {
@@ -10902,7 +10903,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=346").then(function (mod) {
+          import("/xray.js?v=347").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10915,7 +10916,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=346").then(function (mod) {
+          import("/diorama25d.js?v=347").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {

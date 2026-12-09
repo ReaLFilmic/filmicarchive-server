@@ -401,19 +401,20 @@
       var im = new Image();
       im.crossOrigin = "anonymous";
       var done = false;
-      var tmr = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 2200);
+      var tmr = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 2400);
       im.onload = function () {
         if (done) return;
         done = true; clearTimeout(tmr);
         try {
+          // 1) 전체 프레임 9x9 그레이스케일 -> 가로(64b) + 세로(64b) = 128비트 dHash + 좌우 반전 dHash
           var cv = document.createElement("canvas");
-          cv.width = 9; cv.height = 8;
+          cv.width = 9; cv.height = 9;
           var g = cv.getContext("2d");
-          g.drawImage(im, 0, 0, 9, 8);
-          var d = g.getImageData(0, 0, 9, 8).data;
-          var lum = new Float32Array(72);
+          g.drawImage(im, 0, 0, 9, 9);
+          var d = g.getImageData(0, 0, 9, 9).data;
+          var lum = new Float32Array(81);
           var mr = 0, mg = 0, mb = 0;
-          for (var i = 0; i < 72; i++) {
+          for (var i = 0; i < 81; i++) {
             var r = d[i * 4], gr = d[i * 4 + 1], b = d[i * 4 + 2];
             mr += r; mg += gr; mb += b;
             lum[i] = 0.299 * r + 0.587 * gr + 0.114 * b;
@@ -422,11 +423,32 @@
           for (var y = 0; y < 8; y++) {
             for (var x = 0; x < 8; x++) {
               bits.push(lum[y * 9 + x] > lum[y * 9 + x + 1] ? 1 : 0);
+              bits.push(lum[y * 9 + x] > lum[(y + 1) * 9 + x] ? 1 : 0);
               var fx = 8 - x;
               bitsFlip.push(lum[y * 9 + fx] > lum[y * 9 + fx - 1] ? 1 : 0);
+              bitsFlip.push(lum[y * 9 + fx] > lum[(y + 1) * 9 + fx] ? 1 : 0);
             }
           }
-          var res = { bits: bits, flip: bitsFlip, rgb: [mr / (72 * 255), mg / (72 * 255), mb / (72 * 255)] };
+          // 2) 중앙 80% 크롭 8x8 정규화 휘도 벡터 (레터박스·가장자리 미세 크롭·밝기 보정 중복까지 완벽 포착!)
+          var cw = im.naturalWidth || im.width || 300;
+          var ch = im.naturalHeight || im.height || 168;
+          var cv2 = document.createElement("canvas");
+          cv2.width = 8; cv2.height = 8;
+          var g2 = cv2.getContext("2d");
+          g2.drawImage(im, cw * 0.10, ch * 0.10, cw * 0.80, ch * 0.80, 0, 0, 8, 8);
+          var d2 = g2.getImageData(0, 0, 8, 8).data;
+          var vec = new Float32Array(64), mean = 0;
+          for (var k = 0; k < 64; k++) {
+            var v = (0.299 * d2[k * 4] + 0.587 * d2[k * 4 + 1] + 0.114 * d2[k * 4 + 2]) / 255.0;
+            vec[k] = v; mean += v;
+          }
+          mean /= 64.0;
+          var norm = 0;
+          for (var k2 = 0; k2 < 64; k2++) { vec[k2] -= mean; norm += vec[k2] * vec[k2]; }
+          norm = Math.sqrt(norm) || 1e-6;
+          for (var k3 = 0; k3 < 64; k3++) vec[k3] /= norm;
+
+          var res = { bits: bits, flip: bitsFlip, vec: vec, rgb: [mr / (81 * 255), mg / (81 * 255), mb / (81 * 255)] };
           if (ck) _hashMemo[ck] = res;
           resolve(res);
         } catch (e) { resolve(null); }
@@ -442,6 +464,25 @@
     return c;
   }
 
+  function cosineSim(a, b) {
+    if (!a || !b) return 0;
+    var dot = 0;
+    for (var i = 0; i < a.length; i++) dot += a[i] * b[i];
+    return dot;
+  }
+
+  function isVisualDuplicate(h1, h2) {
+    if (!h1 || !h2) return false;
+    var hd0 = hammingArr(h1.bits, h2.bits); // 128비트 기준
+    var hdF = hammingArr(h1.bits, h2.flip);
+    var cos = cosineSim(h1.vec, h2.vec);
+    var cDiff = Math.abs(h1.rgb[0] - h2.rgb[0]) + Math.abs(h1.rgb[1] - h2.rgb[1]) + Math.abs(h1.rgb[2] - h2.rgb[2]);
+    if (hd0 < 28 || hdF < 24) return true;
+    if (cos > 0.89 && cDiff < 0.24) return true;
+    if (hd0 < 38 && cos > 0.80 && cDiff < 0.14) return true;
+    return false;
+  }
+
   function dedupeVisualStills(urls, cap) {
     var uniq = [], seenCk = {};
     (urls || []).forEach(function (u) {
@@ -453,21 +494,16 @@
       }
     });
     if (uniq.length <= 1) return Promise.resolve(uniq);
-    var probeList = uniq.slice(0, 10);
+    var probeList = uniq.slice(0, 12);
     return Promise.all(probeList.map(function (u) {
       return computeStillHash(u).then(function (h) { return { u: u, h: h }; });
     })).then(function (rows) {
       var chosen = [];
-      for (var i = 0; i < rows.length && chosen.length < (cap || 6); i++) {
+      for (var i = 0; i < rows.length && chosen.length < (cap || 8); i++) {
         var cur = rows[i], dup = false;
         if (cur.h) {
           for (var j = 0; j < chosen.length; j++) {
-            var prev = chosen[j];
-            if (!prev.h) continue;
-            var hd0 = hammingArr(cur.h.bits, prev.h.bits);
-            var hdF = hammingArr(cur.h.bits, prev.h.flip);
-            var cDiff = Math.abs(cur.h.rgb[0] - prev.h.rgb[0]) + Math.abs(cur.h.rgb[1] - prev.h.rgb[1]) + Math.abs(cur.h.rgb[2] - prev.h.rgb[2]);
-            if (hd0 < 13 || hdF < 11 || (hd0 < 18 && cDiff < 0.085)) { dup = true; break; }
+            if (isVisualDuplicate(cur.h, chosen[j].h)) { dup = true; break; }
           }
         }
         if (!dup) chosen.push(cur);
@@ -480,14 +516,20 @@
     if (!item || item._deduped) return Promise.resolve(item);
     item._deduped = true;
     var allCand = [].concat(item.stills || [], item.backup || []);
-    return dedupeVisualStills(allCand, 6).then(function (clean) {
+    return dedupeVisualStills(allCand, 8).then(function (clean) {
       if (clean && clean.length) {
+        var prevKey = (item.stills || []).join("|");
         item.stills = clean.slice(0, 3);
-        item.backup = clean.slice(3, 6);
+        item.backup = clean.slice(3, 8);
         if (isCurrent && current && current.tmdb_id === item.tmdb_id) {
+          var changed = item.stills.join("|") !== prevKey;
           if (stillIdx >= item.stills.length) stillIdx = 0;
-          var bd = $("frameBadge");
-          if (bd && !revealed) bd.textContent = "BLIND FRAME " + (stillIdx + 1) + " / " + item.stills.length;
+          if (changed && !revealed) {
+            renderStage();
+          } else {
+            var bd = $("frameBadge");
+            if (bd && !revealed) bd.textContent = "BLIND FRAME " + (stillIdx + 1) + " / " + item.stills.length;
+          }
         }
       }
       return item;
@@ -866,7 +908,7 @@
     $("stage").innerHTML =
       '<div class="stage-card">' +
         '<div class="frame" id="stillFrame" title="클릭 또는 좌우 스와이프로 다른 스틸컷 보기">' +
-          '<img id="stillImg" src="' + esc(imgUrl) + '" alt="블라인드 스틸컷 ' + (stillIdx + 1) + '" referrerpolicy="no-referrer" decoding="async">' +
+          '<img id="stillImg" src="' + esc(imgUrl) + '" alt="블라인드 스틸컷 ' + (stillIdx + 1) + '" referrerpolicy="no-referrer" decoding="async" fetchpriority="high">' +
           '<div class="frame-shade"></div>' +
           '<span class="frame-top-badge" id="frameBadge">' + (revealed ? "STILL " : "BLIND FRAME ") + (stillIdx + 1) + " / " + list.length + '</span>' +
           (list.length > 1

@@ -51,6 +51,10 @@ app.register_blueprint(social_bp)         # 유저 팔로우 · 취향 궁합 �
 app.register_blueprint(lists_bp)          # 공개 프로필 · 3D 진열장 공유 · 유저 커스텀 리스트 — lists.py
 
 import gzip as _gzip
+try:
+    import brotli as _brotli
+except Exception:
+    _brotli = None
 import hashlib as _hashlib
 import threading as _threading
 
@@ -1865,7 +1869,7 @@ def _get_hot_static_entry(url_path):
         return None
     mt = os.path.getmtime(fp)
     if hit and hit[0] == mt:
-        refreshed = (hit[0], hit[1], hit[2], hit[3], hit[4], now + 30.0)
+        refreshed = (hit[0], hit[1], hit[2], hit[3], hit[4], now + 30.0, hit[6])
         with _HOT_STATIC_LOCK:
             _HOT_STATIC_MEM[url_path] = refreshed
         return refreshed
@@ -1887,9 +1891,15 @@ def _get_hot_static_entry(url_path):
             pass
     else:
         mime = "text/html; charset=utf-8"
-    # 부팅/최초 1회만 최고압축(level 9) 수행 -> 요청 시 CPU 0ms + 핵심 JS/CSS 전송량 절감!
+    # 부팅/최초 1회만 최고압축(Gzip-9 + 선택적 Brotli) 수행 -> 요청 시 CPU 0ms + 전송량 20~28% 추가 절감!
     gz = _gzip.compress(raw, compresslevel=9)
-    entry = (mt, etag, mime, raw, gz, now + 30.0)
+    br = None
+    if _brotli is not None and len(raw) >= 1024:
+        try:
+            br = _brotli.compress(raw, quality=6)
+        except Exception:
+            br = None
+    entry = (mt, etag, mime, raw, gz, now + 30.0, br)
     with _HOT_STATIC_LOCK:
         _HOT_STATIC_MEM[url_path] = entry
     return entry
@@ -1907,6 +1917,7 @@ def _serve_hot_static_from_ram():
         if not entry:
             return None
         _, etag, mime, raw, gz = entry[:5]
+        br = entry[6] if len(entry) > 6 else None
         has_ver = bool(request.args.get("v"))
         cc = "public, max-age=31536000, immutable" if (has_ver or path.startswith("/watchroom/vendor/")) else "public, max-age=3600"
         if request.headers.get("If-None-Match") == etag:
@@ -1916,7 +1927,11 @@ def _serve_hot_static_from_ram():
             resp.headers["Vary"] = "Accept-Encoding"
             return resp
         ae = (request.headers.get("Accept-Encoding") or "").lower()
-        if "gzip" in ae:
+        if br is not None and "br" in ae:
+            resp = Response(br, status=200, mimetype=mime)
+            resp.headers["Content-Encoding"] = "br"
+            resp.headers["Content-Length"] = str(len(br))
+        elif "gzip" in ae:
             resp = Response(gz, status=200, mimetype=mime)
             resp.headers["Content-Encoding"] = "gzip"
             resp.headers["Content-Length"] = str(len(gz))
@@ -2195,27 +2210,33 @@ def _get_index_bundle():
     now = _time.monotonic()
     with _INDEX_LOCK:
         if _INDEX_CACHE["raw"] is not None and _INDEX_CACHE.get("exp", 0.0) > now:
-            return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"]
+            return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"], _INDEX_CACHE.get("br")
     p = os.path.join(app.static_folder or "static", "index.html")
     mt = os.path.getmtime(p)
     with _INDEX_LOCK:
         if _INDEX_CACHE["raw"] is not None and _INDEX_CACHE["mtime"] == mt:
             _INDEX_CACHE["exp"] = now + 30.0
-            return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"]
+            return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"], _INDEX_CACHE.get("br")
     with open(p, "rb") as fh:
         raw = fh.read()
     etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
     gz = _gzip.compress(raw, compresslevel=9)
+    br = None
+    if _brotli is not None:
+        try:
+            br = _brotli.compress(raw, quality=6)
+        except Exception:
+            br = None
     with _INDEX_LOCK:
-        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz, "exp": now + 30.0})
-    return etag, raw, gz
+        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz, "br": br, "exp": now + 30.0})
+    return etag, raw, gz, br
 
 
 @app.route("/")
 def home():
     # 강한 ETag + 304 Not Modified: 재방문·새로고침 시 816KB index.html 재전송 0바이트 (새 배포 시 즉시 갱신!)
     try:
-        etag, raw, gz = _get_index_bundle()
+        etag, raw, gz, br = _get_index_bundle()
         if request.headers.get("If-None-Match") == etag:
             resp = Response(status=304)
             resp.headers["ETag"] = etag
@@ -2223,7 +2244,11 @@ def home():
             resp.headers["Vary"] = "Accept-Encoding"
             return resp
         ae = (request.headers.get("Accept-Encoding") or "").lower()
-        if "gzip" in ae:
+        if br is not None and "br" in ae:
+            resp = Response(br, status=200, mimetype="text/html; charset=utf-8")
+            resp.headers["Content-Encoding"] = "br"
+            resp.headers["Content-Length"] = str(len(br))
+        elif "gzip" in ae:
             resp = Response(gz, status=200, mimetype="text/html; charset=utf-8")
             resp.headers["Content-Encoding"] = "gzip"
             resp.headers["Content-Length"] = str(len(gz))
@@ -2233,7 +2258,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=346>; rel=preload; as=style, </app.js?v=346>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=347>; rel=preload; as=style, </app.js?v=347>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

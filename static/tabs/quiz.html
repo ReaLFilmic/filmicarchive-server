@@ -532,6 +532,162 @@ window.addEventListener("message", function (e) {
   var solvedFilms = [];
   var searchCache = {};
   var film = null, stills = [], backupStills = [], nextQuizPrefetch = null, quizQueue = [], step = 0, viewIdx = 0, tries = [], over = false;
+
+  /* ── 영화 퀴즈 HD(w1280/UX1400) 승격 + 3중 시각 지문 중복 스틸 차단기 (v347) ── */
+  function getQuizApiOrigin() {
+    try {
+      if (window.parent && window.parent.location && window.parent.location.origin && window.parent.location.origin !== "null") {
+        return window.parent.location.origin;
+      }
+    } catch (e) {}
+    return (location.origin && location.origin !== "null") ? location.origin : "";
+  }
+  function qCanonKey(u) {
+    var s = String(u || "").trim();
+    if (!s) return "";
+    if (s.indexOf("/api/watch/quiz-img?") === 0) {
+      var mq = s.match(/[?&]u=([^&]+)/);
+      if (mq) { try { s = decodeURIComponent(mq[1]); } catch (e) {} }
+    } else if (s.indexOf("/api/watch/tmdb-img/") === 0) {
+      s = "https://image.tmdb.org/t/p/" + s.slice("/api/watch/tmdb-img/".length);
+    }
+    var mt = s.match(/image\.tmdb\.org\/t\/p\/[^/]+(\/[^?#]+)/i);
+    if (mt) return "tmdb:" + mt[1].toLowerCase();
+    if (s.indexOf("media-amazon.com/images/") >= 0) {
+      return "imdb:" + s.split("?")[0].replace(/\._V1_.*$/i, "").split("/").pop().toLowerCase();
+    }
+    return "url:" + s.split("?")[0].toLowerCase();
+  }
+  function qToHdUrl(u) {
+    var s = String(u || "").trim();
+    if (!s) return "";
+    if (s.indexOf("image.tmdb.org/t/p/") >= 0) return s.replace(/\/t\/p\/w(?:300|500|780)\//, "/t/p/w1280/");
+    if (s.indexOf("/api/watch/tmdb-img/") === 0) return "https://image.tmdb.org/t/p/" + s.slice("/api/watch/tmdb-img/".length).replace(/^w(?:300|500|780)\//, "w1280/");
+    return s;
+  }
+  function qToProbeUrl(u) {
+    var s = String(u || "").trim();
+    var mt = s.match(/image\.tmdb\.org\/t\/p\/[^/]+(\/[^?#]+)/i);
+    if (mt) return getQuizApiOrigin() + "/api/watch/tmdb-img/w300" + mt[1];
+    if (s.indexOf("/api/watch/quiz-img?") === 0) return getQuizApiOrigin() + s;
+    return s;
+  }
+  var _qHashMemo = {};
+  function qComputeHash(url) {
+    var ck = qCanonKey(url);
+    if (ck && _qHashMemo[ck]) return Promise.resolve(_qHashMemo[ck]);
+    return new Promise(function (resolve) {
+      var im = new Image();
+      im.crossOrigin = "anonymous";
+      var done = false;
+      var tmr = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 2400);
+      im.onload = function () {
+        if (done) return;
+        done = true; clearTimeout(tmr);
+        try {
+          var cv = document.createElement("canvas");
+          cv.width = 9; cv.height = 9;
+          var g = cv.getContext("2d");
+          g.drawImage(im, 0, 0, 9, 9);
+          var d = g.getImageData(0, 0, 9, 9).data;
+          var lum = new Float32Array(81), mr = 0, mg = 0, mb = 0;
+          for (var i = 0; i < 81; i++) {
+            var r = d[i * 4], gr = d[i * 4 + 1], b = d[i * 4 + 2];
+            mr += r; mg += gr; mb += b;
+            lum[i] = 0.299 * r + 0.587 * gr + 0.114 * b;
+          }
+          var bits = [], bitsFlip = [];
+          for (var y = 0; y < 8; y++) {
+            for (var x = 0; x < 8; x++) {
+              bits.push(lum[y * 9 + x] > lum[y * 9 + x + 1] ? 1 : 0);
+              bits.push(lum[y * 9 + x] > lum[(y + 1) * 9 + x] ? 1 : 0);
+              var fx = 8 - x;
+              bitsFlip.push(lum[y * 9 + fx] > lum[y * 9 + fx - 1] ? 1 : 0);
+              bitsFlip.push(lum[y * 9 + fx] > lum[(y + 1) * 9 + fx] ? 1 : 0);
+            }
+          }
+          var cw = im.naturalWidth || im.width || 300;
+          var ch = im.naturalHeight || im.height || 168;
+          var cv2 = document.createElement("canvas");
+          cv2.width = 8; cv2.height = 8;
+          var g2 = cv2.getContext("2d");
+          g2.drawImage(im, cw * 0.10, ch * 0.10, cw * 0.80, ch * 0.80, 0, 0, 8, 8);
+          var d2 = g2.getImageData(0, 0, 8, 8).data;
+          var vec = new Float32Array(64), mean = 0;
+          for (var k = 0; k < 64; k++) {
+            var v = (0.299 * d2[k * 4] + 0.587 * d2[k * 4 + 1] + 0.114 * d2[k * 4 + 2]) / 255.0;
+            vec[k] = v; mean += v;
+          }
+          mean /= 64.0;
+          var norm = 0;
+          for (var k2 = 0; k2 < 64; k2++) { vec[k2] -= mean; norm += vec[k2] * vec[k2]; }
+          norm = Math.sqrt(norm) || 1e-6;
+          for (var k3 = 0; k3 < 64; k3++) vec[k3] /= norm;
+          var res = { bits: bits, flip: bitsFlip, vec: vec, rgb: [mr / (81 * 255), mg / (81 * 255), mb / (81 * 255)] };
+          if (ck) _qHashMemo[ck] = res;
+          resolve(res);
+        } catch (e) { resolve(null); }
+      };
+      im.onerror = function () { if (!done) { done = true; clearTimeout(tmr); resolve(null); } };
+      im.src = qToProbeUrl(url);
+    });
+  }
+  function qIsDup(h1, h2) {
+    if (!h1 || !h2) return false;
+    var hd0 = 0, hdF = 0, dot = 0;
+    for (var i = 0; i < h1.bits.length; i++) {
+      if (h1.bits[i] !== h2.bits[i]) hd0++;
+      if (h1.bits[i] !== h2.flip[i]) hdF++;
+    }
+    for (var k = 0; k < h1.vec.length; k++) dot += h1.vec[k] * h2.vec[k];
+    var cDiff = Math.abs(h1.rgb[0] - h2.rgb[0]) + Math.abs(h1.rgb[1] - h2.rgb[1]) + Math.abs(h1.rgb[2] - h2.rgb[2]);
+    return (hd0 < 28 || hdF < 24 || (dot > 0.89 && cDiff < 0.24) || (hd0 < 38 && dot > 0.80 && cDiff < 0.14));
+  }
+  function qDedupeStills(urls, cap) {
+    var uniq = [], seen = {};
+    (urls || []).forEach(function (u) {
+      var hd = qToHdUrl(u), ck = qCanonKey(hd);
+      if (hd && (!ck || !seen[ck])) { if (ck) seen[ck] = 1; uniq.push(hd); }
+    });
+    if (uniq.length <= 1) return Promise.resolve(uniq);
+    return Promise.all(uniq.slice(0, 12).map(function (u) {
+      return qComputeHash(u).then(function (h) { return { u: u, h: h }; });
+    })).then(function (rows) {
+      var chosen = [];
+      for (var i = 0; i < rows.length && chosen.length < (cap || 10); i++) {
+        var cur = rows[i], dup = false;
+        if (cur.h) {
+          for (var j = 0; j < chosen.length; j++) {
+            if (qIsDup(cur.h, chosen[j].h)) { dup = true; break; }
+          }
+        }
+        if (!dup) chosen.push(cur);
+      }
+      return chosen.map(function (x) { return x.u; });
+    });
+  }
+  function cleanQuizItemStills(item, isCurrent) {
+    if (!item || item._deduped) return Promise.resolve(item);
+    item._deduped = true;
+    var allU = [].concat(item.stills || [], item.backups || []);
+    return qDedupeStills(allU, 10).then(function (clean) {
+      if (clean && clean.length) {
+        var nextSt = clean.slice(0, MAX);
+        var nextBk = clean.slice(MAX);
+        item.stills = nextSt;
+        item.backups = nextBk;
+        if (isCurrent && film && item.film && film.tmdbId === item.film.tmdbId) {
+          var prevSig = stills.join("|");
+          stills = nextSt;
+          backupStills = nextBk.slice();
+          if (viewIdx >= stills.length) viewIdx = Math.max(0, stills.length - 1);
+          if (stills.join("|") !== prevSig) render();
+        }
+      }
+      return item;
+    });
+  }
+
   var bankSize = 0;
   var quizPool = "all"; // "all" = 전 세계 모든 영화, "bank" = 핵심 641편
   var playedOrder = [];
@@ -715,7 +871,7 @@ window.addEventListener("message", function (e) {
             poster: "",
             trailer: ""
           };
-          return { film: stub, stills: hit.stills.slice(0, MAX), backups: hit.backups || [], needHydrate: true };
+          return { film: stub, stills: hit.stills.map(qToHdUrl).slice(0, MAX), backups: (hit.backups || []).map(qToHdUrl), needHydrate: true };
         }
         return pickQuizFallback(roundSeed, 0);
       });
@@ -746,7 +902,7 @@ window.addEventListener("message", function (e) {
               year: String(candMeta.release_date || "").slice(0, 4),
               runtime: 0, genres: "", crew: [], cast: [], overview: "", poster: "", trailer: ""
             };
-            return { film: stub, stills: hit.stills.slice(0, MAX), backups: hit.backups || [], needHydrate: true };
+            return { film: stub, stills: hit.stills.map(qToHdUrl).slice(0, MAX), backups: (hit.backups || []).map(qToHdUrl), needHydrate: true };
           }
           if (triesLeft < 1) return pickQuizFallback(roundSeed, triesLeft + 1);
           throw new Error("실제 영화 스틸컷 5장을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.");
@@ -796,7 +952,7 @@ window.addEventListener("message", function (e) {
         '</div>' +
       '</div>' +
       '<div class="frame">' +
-        (img ? '<img id="quizFrameImg" referrerpolicy="no-referrer" decoding="async" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
+        (img ? '<img id="quizFrameImg" referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="' + img + '" alt="스틸컷 ' + (viewIdx + 1) + '번">'
              : '<div class="no">스틸컷을 불러오는 중입니다.</div>') +
         '<span class="num">장면 ' + (viewIdx + 1) + " / " + MAX + "</span>" +
       "</div>" +
@@ -925,7 +1081,7 @@ window.addEventListener("message", function (e) {
 
     $("stage").innerHTML =
       '<div class="frame">' +
-        (showImg ? '<img id="quizFrameImg" referrerpolicy="no-referrer" decoding="async" src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
+        (showImg ? '<img id="quizFrameImg" referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="' + showImg + '" alt="스틸컷 ' + (viewIdx + 1) + '번">' : "") +
         '<span class="num">장면 ' + (viewIdx + 1) + ' / ' + (stills.length || 1) + '</span>' +
       "</div>" +
       '<div class="dots" role="tablist" aria-label="전체 스틸컷 보기">' +
@@ -1032,9 +1188,14 @@ window.addEventListener("message", function (e) {
           hit.stills.slice(0, 2).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
           var item = {
             film: { tmdbId: hit.tmdbId, ko: hit.ko || "", en: hit.en || "", year: hit.year || "", runtime: 0, genres: "", crew: [], cast: [], overview: "", poster: "", trailer: "" },
-            stills: hit.stills.slice(0, MAX), backups: (hit.backups || []).slice(), needHydrate: true
+            stills: hit.stills.map(qToHdUrl).slice(0, MAX), backups: (hit.backups || []).map(qToHdUrl), needHydrate: true
           };
-          if (!quizQueue.some(function (x) { return x.film.tmdbId === hit.tmdbId; })) quizQueue.push(item);
+          if (!quizQueue.some(function (x) { return x.film.tmdbId === hit.tmdbId; })) {
+            quizQueue.push(item);
+            cleanQuizItemStills(item, false).then(function (cl) {
+              if (cl && cl.stills && cl.stills[0]) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = cl.stills[0]; }
+            });
+          }
         });
         if (quizQueue[0]) { try { sessionStorage.setItem(QUIZ_SS_KEY, JSON.stringify(quizQueue[0])); } catch (e) {} }
       }).catch(function () {});
@@ -1073,16 +1234,16 @@ window.addEventListener("message", function (e) {
       : pickQuizWithCleanStills(rndSeed, 0, film && film.tmdbId);
     p.then(function (res) {
       film = res.film;
-      stills = res.stills;
-      backupStills = (res.backups || []).slice();
+      stills = (res.stills || []).map(qToHdUrl);
+      backupStills = (res.backups || []).map(qToHdUrl);
       if (stills[0]) { var im0 = new Image(); im0.referrerPolicy = "no-referrer"; im0.src = stills[0]; }
-      setTimeout(function () {
-        stills.slice(1).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
-      }, 120);
       if (film && film.tmdbId) rememberPlayed(film.tmdbId);
       render();
+      cleanQuizItemStills(res, true).then(function () {
+        stills.slice(1, 3).forEach(function (u) { var im = new Image(); im.referrerPolicy = "no-referrer"; im.src = u; });
+      });
       if (res.needHydrate) hydrateFilmPreviewBg(film);
-      setTimeout(warmNextRandomQuiz, 220);
+      setTimeout(warmNextRandomQuiz, 180);
     }).catch(function (e) {
       $("stage").innerHTML = '<p class="load">' + escQ((e && e.message) || "불러오지 못했습니다") +
         '<br><br><button type="button" class="chipbtn" id="quizRetryBtn">다시 시도</button></p>';

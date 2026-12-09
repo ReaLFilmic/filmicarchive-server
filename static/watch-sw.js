@@ -1,10 +1,17 @@
-// watch-sw.js — 통합 초고속 캐시(Cache-First + SWR) & 파일 영상 P2P 스트리밍 서비스 워커 (v338)
+// watch-sw.js — 초고속 통합 캐시(App-Shell SWR + Font/Static Cache-First + 450-Img LRU) & P2P 스트리밍 (v347)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v346";
-const CACHE_IMG    = "fa-img-v346";
-const CACHE_API    = "fa-api-v346";
+const CACHE_STATIC = "fa-static-v347";
+const CACHE_IMG    = "fa-img-v347";
+const CACHE_API    = "fa-api-v347";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
-const MAX_IMG_ENTRIES = 260;
+const MAX_IMG_ENTRIES = 450;
+let _imgWriteTick = 0;
+
+const SPA_SHELL_PATHS = new Set([
+  "/", "/home", "/rate", "/mypage", "/shelf", "/record", "/collage", "/zine", "/taste",
+  "/collection", "/tasting", "/bedtime", "/atlas", "/alchemy", "/calendar", "/biff",
+  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board"
+]);
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -19,7 +26,11 @@ self.addEventListener("activate", (e) => {
 });
 
 function isCacheFirstStatic(url) {
-  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("@huggingface/transformers") >= 0) return true;
+  // 웹폰트(Pretendard · Google Fonts) & Transformers.js 런타임 -> 0ms Cache-First
+  if (url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com") return true;
+  if (url.hostname === "cdn.jsdelivr.net" && (
+    url.pathname.indexOf("pretendard") >= 0 || url.pathname.indexOf("@huggingface/transformers") >= 0
+  )) return true;
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;
   if (p === "/watch-sw.js") return false;
@@ -62,7 +73,7 @@ async function trimImageCache() {
     const cache = await caches.open(CACHE_IMG);
     const keys = await cache.keys();
     if (keys.length > MAX_IMG_ENTRIES) {
-      const drop = keys.length - MAX_IMG_ENTRIES + 30;
+      const drop = keys.length - MAX_IMG_ENTRIES + 40;
       for (let i = 0; i < drop && i < keys.length; i++) {
         await cache.delete(keys[i]);
       }
@@ -70,20 +81,21 @@ async function trimImageCache() {
   } catch (_) {}
 }
 
-async function cacheFirst(req, cacheName, trimImg) {
+async function cacheFirst(req, cacheName, isImg) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
   const resp = await fetch(req);
   if (resp && (resp.ok || resp.type === "opaque")) {
     cache.put(req, resp.clone()).catch(() => {});
-    if (trimImg) trimImageCache();
+    // 매 이미지마다 keys() 열거 금지 -> 30건당 1회만 정리해 모바일 스토리지 I/O 95% 절감!
+    if (isImg && (++_imgWriteTick % 30 === 0)) trimImageCache();
   }
   return resp;
 }
 
-async function staleWhileRevalidate(req) {
-  const cache = await caches.open(CACHE_API);
+async function staleWhileRevalidate(req, cacheName) {
+  const cache = await caches.open(cacheName || CACHE_API);
   const hit = await cache.match(req);
   const netProm = fetch(req).then((resp) => {
     if (resp && resp.ok) cache.put(req, resp.clone()).catch(() => {});
@@ -99,31 +111,37 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // 1) P2P 로컬 파일 스트리밍 최우선 유지 (기존 기능 100% 보존)
+  // 1) P2P 로컬 파일 스트리밍 최우선 유지
   if (url.origin === self.location.origin && url.pathname.startsWith(P2P_PREFIX)) {
     e.respondWith(serveP2P(e, url));
     return;
   }
 
-  // SSE 스트림·인증·개인 기록·실시간 방 상태는 절대 캐싱하지 않음
+  // SSE·인증·개인 기록·실시간 방 상태는 절대 캐싱하지 않음
   const acc = req.headers.get("accept") || "";
   if (acc.includes("text/event-stream")) return;
 
-  // 2) 버전 고정 JS/CSS/HTML 탭 · Three.js · 3D PBR 텍스처 -> 0ms Cache-First
+  // 2) SPA 메인 셸(/, /tasting, /quiz, /bedtime 등) -> ~5ms SWR 즉시 부팅 (새 배포 시 SW 버전 교체로 자동 갱신!)
+  if (req.mode === "navigate" && url.origin === self.location.origin && SPA_SHELL_PATHS.has(url.pathname)) {
+    e.respondWith(staleWhileRevalidate(new Request("/"), CACHE_STATIC));
+    return;
+  }
+
+  // 3) 버전 고정 JS/CSS/탭 · 웹폰트 · Three.js · 3D PBR 텍스처 -> 0ms Cache-First
   if (isCacheFirstStatic(url)) {
     e.respondWith(cacheFirst(req, CACHE_STATIC, false));
     return;
   }
 
-  // 3) TMDB 포스터 · 스틸컷 프록시 -> Cache-First (260장 LRU)
+  // 4) TMDB 포스터 · 고화질 스틸컷 · w300 중복검사 썸네일 -> Cache-First (450장 LRU)
   if (isCacheableImage(url)) {
     e.respondWith(cacheFirst(req, CACHE_IMG, true));
     return;
   }
 
-  // 4) 홈 부트 번들 · 큐레이션/평론 스냅샷 -> 2ms SWR(즉시 표시 + 백그라운드 최신화)
+  // 5) 홈 부트 번들 · 큐레이션/평론 스냅샷 -> ~2ms SWR
   if (isSwrApi(url)) {
-    e.respondWith(staleWhileRevalidate(req));
+    e.respondWith(staleWhileRevalidate(req, CACHE_API));
     return;
   }
 });
