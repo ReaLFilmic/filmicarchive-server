@@ -256,7 +256,7 @@
   }
 
   var SEEN_LS_KEY  = "tasting_seen_v1";
-  var QUEUE_SS_KEY = "tasting_queue_ss_v2";
+  var QUEUE_SS_KEY = "tasting_queue_ss_v3";
   var seenOrder = [];
   var seenSet = {};
 
@@ -318,6 +318,11 @@
     var merged = {};
     Object.keys(rated).forEach(function (k) { merged[k] = 1; });
     Object.keys(seenSet).forEach(function (k) { merged[k] = 1; });
+    // 영화 퀴즈에서 이미 본 작품도 교차 제외해 두 탭 중복 방지!
+    try {
+      var qPlayed = JSON.parse(localStorage.getItem("quiz_played_v3") || "[]");
+      if (Array.isArray(qPlayed)) qPlayed.slice(-220).forEach(function (id) { if (Number(id) > 0) merged[Number(id)] = 1; });
+    } catch (e) {}
     queue.forEach(function (it) { if (it && it.tmdb_id) merged[it.tmdb_id] = 1; });
     if (current && current.tmdb_id) merged[current.tmdb_id] = 1;
     return Object.keys(merged).map(Number).filter(Boolean);

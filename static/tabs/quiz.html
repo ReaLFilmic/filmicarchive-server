@@ -842,9 +842,22 @@ window.addEventListener("message", function (e) {
     }).catch(function () {});
   }
 
+  function buildQuizExcl(extraExcludeId) {
+    var out = playedOrder.slice(-140);
+    // 블라인드 테이스팅에서 이미 지나간 작품도 교차 제외!
+    try {
+      var tSeen = JSON.parse(window.localStorage.getItem("tasting_seen_v1") || "[]");
+      if (Array.isArray(tSeen)) tSeen.slice(-120).forEach(function (id) {
+        var n = Number(id) || 0;
+        if (n > 0 && out.indexOf(n) < 0) out.push(n);
+      });
+    } catch (e) {}
+    if (extraExcludeId && out.indexOf(extraExcludeId) < 0) out.push(extraExcludeId);
+    return out;
+  }
+
   function pickQuizWithCleanStills(roundSeed, attempt, extraExcludeId) {
-    var excl = playedOrder.slice(-120);
-    if (extraExcludeId && excl.indexOf(extraExcludeId) < 0) excl.push(extraExcludeId);
+    var excl = buildQuizExcl(extraExcludeId);
     if ((attempt || 0) === 0 && typeof APP.fetchQuizReady === "function") {
       return APP.fetchQuizReady("random", "", excl, false, quizPool).then(function (hit) {
         if (hit && hit.tmdbId && hit.stills && hit.stills.length >= MAX) {
@@ -1153,7 +1166,7 @@ window.addEventListener("message", function (e) {
     };
   }
 
-  var QUIZ_SS_KEY = "fa_quiz_next_v1";
+  var QUIZ_SS_KEY = "quiz_next_prefetch_v3";
   function takeCachedNextQuiz() {
     try {
       var raw = sessionStorage.getItem(QUIZ_SS_KEY);
@@ -1169,8 +1182,7 @@ window.addEventListener("message", function (e) {
   function warmNextRandomQuiz() {
     if (quizQueue.length >= 2) return;
     if (typeof APP.fetchQuizBatch === "function") {
-      var excl = playedOrder.slice(-140);
-      if (film && film.tmdbId && excl.indexOf(film.tmdbId) < 0) excl.push(film.tmdbId);
+      var excl = buildQuizExcl(film && film.tmdbId);
       quizQueue.forEach(function (q) { if (q && q.film && q.film.tmdbId) excl.push(q.film.tmdbId); });
       APP.fetchQuizBatch(3, excl, quizPool).then(function (list) {
         (list || []).forEach(function (hit) {

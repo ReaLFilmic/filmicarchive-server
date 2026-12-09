@@ -3895,6 +3895,19 @@ _GLOBAL_UNIVERSE_SLICES = [
     {"sort_by": "vote_count.desc", "with_genres": "878", "max_p": 120, "vc_t": 45, "vc_q": 180},
     {"sort_by": "vote_count.desc", "with_genres": "10749", "max_p": 130, "vc_t": 40, "vc_q": 160},
     {"sort_by": "vote_count.desc", "with_genres": "16", "max_p": 100, "vc_t": 40, "vc_q": 180},
+    # 5) 테이스팅 심층 발굴 슬라이스 (블록버스터 상단 회피: vote_count.lte + 다국가 시네필·고전·숨은 걸작)
+    {"sort_by": "vote_average.desc", "vote_count.lte": "3500", "max_p": 260, "vc_t": 45, "vc_q": 180, "only": "tasting"},
+    {"sort_by": "vote_average.desc", "vote_count.lte": "1800", "with_genres": "18", "max_p": 240, "vc_t": 35, "vc_q": 150, "only": "tasting"},
+    {"sort_by": "vote_average.desc", "vote_count.lte": "2200", "with_genres": "53", "max_p": 180, "vc_t": 35, "vc_q": 150, "only": "tasting"},
+    {"sort_by": "vote_average.desc", "vote_count.lte": "2200", "with_genres": "9648", "max_p": 150, "vc_t": 30, "vc_q": 140, "only": "tasting"},
+    {"sort_by": "vote_average.desc", "vote_count.lte": "2000", "with_genres": "10749", "max_p": 160, "vc_t": 30, "vc_q": 140, "only": "tasting"},
+    {"sort_by": "vote_count.desc", "with_original_language": "pl", "max_p": 30, "vc_t": 20, "vc_q": 80, "only": "tasting"},
+    {"sort_by": "vote_count.desc", "with_original_language": "da", "max_p": 30, "vc_t": 20, "vc_q": 80, "only": "tasting"},
+    {"sort_by": "vote_count.desc", "with_original_language": "fa", "max_p": 22, "vc_t": 20, "vc_q": 70, "only": "tasting"},
+    {"sort_by": "vote_count.desc", "with_original_language": "pt", "max_p": 35, "vc_t": 25, "vc_q": 90, "only": "tasting"},
+    {"sort_by": "vote_count.desc", "with_original_language": "th", "max_p": 25, "vc_t": 20, "vc_q": 70, "only": "tasting"},
+    {"sort_by": "vote_average.desc", "primary_release_date.gte": "1950-01-01", "primary_release_date.lte": "1989-12-31", "vote_count.lte": "2500", "max_p": 160, "vc_t": 30, "vc_q": 120, "only": "tasting"},
+    {"sort_by": "vote_average.desc", "primary_release_date.gte": "1990-01-01", "primary_release_date.lte": "2015-12-31", "vote_count.lte": "2500", "max_p": 220, "vc_t": 35, "vc_q": 140, "only": "tasting"},
 ]
 
 
@@ -3910,30 +3923,40 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
     if is_bearer:
         headers["Authorization"] = "Bearer " + key
 
-    slice_idxs = rng.sample(range(len(_GLOBAL_UNIVERSE_SLICES)), min(2, len(_GLOBAL_UNIVERSE_SLICES)))
+    eligible = [
+        idx for idx, sp in enumerate(_GLOBAL_UNIVERSE_SLICES)
+        if (not sp.get("only")) or (sp.get("only") == kind)
+    ]
+    # 테이스팅은 최상단 인기순 2개 슬라이스 비중을 낮추고, 다국가·시대·심층 숨은 걸작 슬라이스를 폭넓게 순회!
+    if kind == "tasting" and len(eligible) > 10:
+        deep_idxs = [i for i in eligible if i >= 5]
+        slice_idxs = rng.sample(deep_idxs, 2) if rng.random() < 0.82 else rng.sample(eligible, 2)
+    else:
+        slice_idxs = rng.sample(eligible, min(2, len(eligible)))
 
     def _query_slice(s_idx):
         spec = _GLOBAL_UNIVERSE_SLICES[s_idx]
         max_p = min(500, _GLOBAL_TOTAL_PAGES.get((s_idx, kind), spec.get("max_p", 120)))
-        # 앞쪽(유명작)과 뒤쪽(숨은 작품·비상업작)을 균형 있게 섞어 비선형 랜덤 페이지 선택
         if max_p <= 1:
             page = 1
-        elif rng.random() < 0.45:
-            page = rng.randint(1, min(max_p, 28))
+        elif kind == "quiz":
+            # 영화 퀴즈: 맞힐 수 있는 인지도 구간(1~65p)과 심층 구간을 균형 있게
+            page = rng.randint(1, min(max_p, 35)) if rng.random() < 0.55 else rng.randint(1, min(max_p, 110))
         else:
-            page = rng.randint(1, max_p)
+            # 블라인드 테이스팅: 상단 1~28페이지 고착 방지 -> 전체 페이지 스펙트럼 심층 탐색!
+            page = rng.randint(1, min(max_p, 30)) if rng.random() < 0.18 else rng.randint(min(max_p, 8), max_p)
         params = {
             "language": "ko-KR",
             "include_adult": "false",
             "include_video": "false",
             "sort_by": spec.get("sort_by", "vote_count.desc"),
             "vote_count.gte": str(spec["vc_q"] if kind == "quiz" else spec["vc_t"]),
-            "vote_average.gte": "5.8" if kind == "tasting" else "6.0",
+            "vote_average.gte": "6.1" if kind == "tasting" else "6.0",
             "page": str(page),
         }
         if not is_bearer:
             params["api_key"] = key
-        for k_opt in ("primary_release_date.gte", "primary_release_date.lte", "with_original_language", "with_genres"):
+        for k_opt in ("primary_release_date.gte", "primary_release_date.lte", "with_original_language", "with_genres", "vote_count.lte"):
             if k_opt in spec:
                 params[k_opt] = spec[k_opt]
         # 미개봉·신작 홍보 포스터 전용 영화 차단: 최소 개봉 60일 경과 작품만 탐색!
@@ -3991,7 +4014,7 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
     return found[:want]
 
 
-def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop="", min_stills=3, hd=True, fast_live=False):
+def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop="", min_stills=3, hd=True, fast_live=False, target_cache=None):
     """포스터·프로모션 키아트 원천 차단(v348):
        1) IMDb still_frame(순수 본편 프레임, HD UX1400) & Film-Grab 최우선 추출
        2) 폴백 시 TMDB 상단 55% + 유투표 키아트 전면 배제, vote_count==0 & vote_average==0 본편 캡처만 허용!"""
@@ -4091,10 +4114,10 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
             seen_fp.add(fp)
             all_clean.append((int(b.get("vote_count") or 0), float(b.get("vote_average") or 0.0), fp, w))
 
-        # 백드롭이 14장 미만인 영화는 스트리밍 플랫폼별 홍보 키아트 변형(봉투·좌우시프트)만 있을 확률이 높아 탈락!
-        if len(all_clean) < 14:
+        min_total_bds = 14 if min_stills >= 5 else 10
+        if len(all_clean) < min_total_bds:
             return None
-        skip = max(7, int(len(all_clean) * 0.60))
+        skip = max(5 if min_stills < 5 else 7, int(len(all_clean) * (0.55 if min_stills < 5 else 0.60)))
         tail = all_clean[skip:]
         # 오직 vote_count == 0 AND vote_average == 0 인 순수 무투표 본편 캡처만 통과!
         pure_frames = [x for x in tail if x[0] == 0 and x[1] <= 0.0]
@@ -4110,38 +4133,41 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
     if len(st_hd) < 3:
         return None
 
-    st_qz = list(st_hd)
-    rec_tasting = {
+    rec = {
         "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
-        "source": source_tag, "verified": True, "stills": st_hd,
+        "source": source_tag, "verified": True, "stills": list(st_hd),
     }
-    rec_quiz = {
-        "ok": True, "tmdb_id": tid, "ko": ko, "en": en, "year": year,
-        "source": source_tag, "verified": True, "stills": st_qz,
-    }
+    dest = target_cache or ("quiz" if min_stills >= 5 else "tasting")
     with _MEDIA_CACHE_LOCK:
-        if len(_GLOBAL_TASTING_CACHE) >= 250:
-            # 가장 오래된 120건 정리
-            old_keys = sorted(_GLOBAL_TASTING_CACHE.keys(), key=lambda k: _GLOBAL_TASTING_CACHE[k][0])[:120]
-            for ok_k in old_keys:
-                _GLOBAL_TASTING_CACHE.pop(ok_k, None)
-        _GLOBAL_TASTING_CACHE[tid] = (now, rec_tasting)
-        if len(st_qz) >= 5:
-            if len(_GLOBAL_QUIZ_CACHE) >= 250:
-                old_q = sorted(_GLOBAL_QUIZ_CACHE.keys(), key=lambda k: _GLOBAL_QUIZ_CACHE[k][0])[:120]
-                for ok_q in old_q:
-                    _GLOBAL_QUIZ_CACHE.pop(ok_q, None)
-            _GLOBAL_QUIZ_CACHE[tid] = (now, rec_quiz)
+        if dest == "quiz":
+            if len(st_hd) >= 5:
+                if len(_GLOBAL_QUIZ_CACHE) >= 260:
+                    old_q = sorted(_GLOBAL_QUIZ_CACHE.keys(), key=lambda k: _GLOBAL_QUIZ_CACHE[k][0])[:100]
+                    for ok_q in old_q:
+                        _GLOBAL_QUIZ_CACHE.pop(ok_q, None)
+                _GLOBAL_QUIZ_CACHE[tid] = (now, rec)
+        else:
+            if len(_GLOBAL_TASTING_CACHE) >= 260:
+                old_keys = sorted(_GLOBAL_TASTING_CACHE.keys(), key=lambda k: _GLOBAL_TASTING_CACHE[k][0])[:100]
+                for ok_k in old_keys:
+                    _GLOBAL_TASTING_CACHE.pop(ok_k, None)
+            _GLOBAL_TASTING_CACHE[tid] = (now, rec)
 
     if min_stills >= 5:
-        return rec_quiz if len(st_qz) >= 5 else None
-    return rec_tasting
+        return rec if len(st_hd) >= 5 else None
+    return rec
 
 
 def _fetch_global_live_batch(kind="tasting", exclude_set=None, want=8, timeout_s=2.0, fast_live=True):
     """RAM 풀 부족 시 전 세계 TMDB Discover → 병렬 스틸 검증으로 초고속 신선 배치 생성."""
     ex = set(exclude_set or ())
-    cands = _discover_global_movie_candidates(kind=kind, exclude_set=ex, want=max(12, want * 3))
+    # 영화 퀴즈 풀과 블라인드 테이스팅 풀이 서로 겹치지 않도록 반대쪽 활성 캐시 ID를 자동 제외!
+    with _MEDIA_CACHE_LOCK:
+        if kind == "tasting":
+            ex |= set(_GLOBAL_QUIZ_CACHE.keys()) | set(_QUIZ_STILLS_CACHE.keys())
+        else:
+            ex |= set(_GLOBAL_TASTING_CACHE.keys())
+    cands = _discover_global_movie_candidates(kind=kind, exclude_set=ex, want=max(14, want * 3))
     if not cands:
         return []
     min_s = 5 if kind == "quiz" else 3
@@ -4152,7 +4178,7 @@ def _fetch_global_live_batch(kind="tasting", exclude_set=None, want=8, timeout_s
     ex_p = concurrent.futures.ThreadPoolExecutor(max_workers=min(8 if fast_live else 6, len(cands)))
     try:
         futs = [
-            ex_p.submit(_resolve_global_movie_stills, c[0], c[1], c[2], c[3], c[4], min_s, hd_flag, fast_live)
+            ex_p.submit(_resolve_global_movie_stills, c[0], c[1], c[2], c[3], c[4], min_s, hd_flag, fast_live, kind)
             for c in cands[:lim]
         ]
         for fut in concurrent.futures.as_completed(futs, timeout=timeout_s):
@@ -4201,9 +4227,9 @@ def _boot_prewarm_quiz():
         _quiz_db_hydrate_ram_sample(60)
     except Exception:
         pass
-    time.sleep(2.5)
+    time.sleep(2.0)
     try:
-        _replenish_global_reservoir_bg("tasting", set(), target_add=6)
+        _replenish_global_reservoir_bg("tasting", set(), target_add=10)
     except Exception:
         pass
 
@@ -4474,13 +4500,12 @@ def watch_tasting_batch():
                 v[1] for tid, v in _GLOBAL_TASTING_CACHE.items()
                 if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
             ]
-            # 콜드 스타트 시 이미 검증된 RAM(DB 퀴즈·예술영화 캐시)도 0ms 즉시 합류시켜 첫 화면 대기 제거!
-            aux_ram = [
-                v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
-                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
-            ] + [
+            # 영화 퀴즈 캐시(_QUIZ_STILLS_CACHE)는 섞지 않고 테이스팅 전용 풀만 사용!
+            quiz_active_ids = set(_GLOBAL_QUIZ_CACHE.keys()) | set(_QUIZ_STILLS_CACHE.keys())
+            glob_ram = [r for r in glob_ram if r.get("tmdb_id") not in quiz_active_ids] or glob_ram
+            art_aux = [
                 v[1] for tid, v in _TASTING_ARTHOUSE_CACHE.items()
-                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+                if tid not in ex_set and tid not in quiz_active_ids and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
             ]
         if glob_ram:
             rng.shuffle(glob_ram)
@@ -4491,19 +4516,9 @@ def watch_tasting_batch():
                     picked_list.append(item)
                     if len(picked_list) >= count:
                         break
-        # 글로벌 RAM이 부족하면 이미 RAM에 있는 검증 영화로 0ms 먼저 채우고 백그라운드에서 글로벌 풀 대량 보충!
-        if len(picked_list) < count and aux_ram:
-            rng.shuffle(aux_ram)
-            for rec in aux_ram:
-                item = _pack_item(rec)
-                if item and item["tmdb_id"] not in picked_ids:
-                    picked_ids.add(item["tmdb_id"])
-                    picked_list.append(item)
-                    if len(picked_list) >= count:
-                        break
-        # 정말 RAM 전체에 2편도 없을 때만 동기 live fetch 수행 (최대 1.8초 조기 반환)
-        if len(picked_list) < 2:
-            live_t = _fetch_global_live_batch("tasting", exclude_set=ex_set | picked_ids, want=3, timeout_s=1.8, fast_live=True)
+        # 글로벌 테이스팅 RAM에 3편 미만일 때만 비퀴즈 심층 글로벌 live fetch (1.8초 조기 반환)
+        if len(picked_list) < 3:
+            live_t = _fetch_global_live_batch("tasting", exclude_set=ex_set | picked_ids, want=max(4, count - len(picked_list)), timeout_s=1.9, fast_live=True)
             for rec_g in live_t:
                 item_g = _pack_item(rec_g)
                 if item_g and item_g["tmdb_id"] not in picked_ids:
@@ -4511,8 +4526,17 @@ def watch_tasting_batch():
                     picked_list.append(item_g)
                     if len(picked_list) >= count:
                         break
-        if len(glob_ram) < 24:
-            _replenish_global_reservoir_bg("tasting", ex_set | picked_ids, target_add=14)
+        if len(picked_list) < 2 and art_aux:
+            rng.shuffle(art_aux)
+            for rec in art_aux:
+                item = _pack_item(rec)
+                if item and item["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item["tmdb_id"])
+                    picked_list.append(item)
+                    if len(picked_list) >= count:
+                        break
+        if len(glob_ram) < 28:
+            _replenish_global_reservoir_bg("tasting", ex_set | picked_ids, target_add=16)
 
     # 0-B) 예술·작가주의 큐레이션 풀 선택 시 (RAM 2편 이상이면 즉시 1ms 반환!)
     if pool_mode == "arthouse":

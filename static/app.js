@@ -2993,7 +2993,9 @@
     var playedMap = {};
     try {
       var raw = JSON.parse(localStorage.getItem("quiz_played_v3") || "[]");
-      if (Array.isArray(raw)) raw.slice(-120).forEach(function (id) { if (id) playedMap[id] = 1; });
+      if (Array.isArray(raw)) raw.slice(-140).forEach(function (id) { if (id) playedMap[id] = 1; });
+      var tRaw = JSON.parse(localStorage.getItem("tasting_seen_v1") || "[]");
+      if (Array.isArray(tRaw)) tRaw.slice(-120).forEach(function (id) { if (id) playedMap[id] = 1; });
     } catch (e) {}
     _quizRandPre = APP.fetchQuizBatch(3, playedMap, "all").then(function (list) {
       if (list && list.length) {
@@ -3080,6 +3082,8 @@
       });
       var seen = JSON.parse(localStorage.getItem("tasting_seen_v1") || "[]");
       if (Array.isArray(seen)) seen.slice(-200).forEach(function (id) { if (Number(id) > 0) ex.push(Number(id)); });
+      var qSeen = JSON.parse(localStorage.getItem("quiz_played_v3") || "[]");
+      if (Array.isArray(qSeen)) qSeen.slice(-180).forEach(function (id) { if (Number(id) > 0) ex.push(Number(id)); });
     } catch (e) {}
     _tastingPre = fetch("/api/watch/tasting-batch", {
       method: "POST",
@@ -5291,7 +5295,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "357";
+  var TAB_VER = "358";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -11145,7 +11149,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=357").then(function (mod) {
+          import("/xray.js?v=358").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11158,7 +11162,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=357").then(function (mod) {
+          import("/diorama25d.js?v=358").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
