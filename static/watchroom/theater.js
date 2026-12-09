@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=333";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=334";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -7869,21 +7869,21 @@ export class Theater {
     floodGlareMap.wrapS = floodGlareMap.wrapT = THREE.ClampToEdgeWrapping;
 
     // 2048px 초고해상도 ETFE 다이아몬드 (16×3.0 반복 = 실측 ~2,784개 쿠션 밀도!)
-    const etfeMap        = loadTex("etfe_albedo.webp", 14, 2.4, true);
-    const etfeNrm        = loadTex("etfe_normal.webp", 14, 2.4, false);
-    const etfeRough      = loadTex("etfe_rough.webp", 14, 2.4, false);
+    const etfeMap        = loadTex("etfe_albedo.webp?v=334", 14, 2.4, true);
+    const etfeNrm        = loadTex("etfe_normal.webp?v=334", 14, 2.4, false);
+    const etfeRough      = loadTex("etfe_rough.webp?v=334", 14, 2.4, false);
 
-    const logoMap        = loadTex("allianz_logo.webp", 1, 1, true);
+    const logoMap        = loadTex("allianz_logo.webp?v=334", 1, 1, true);
     logoMap.wrapS = logoMap.wrapT = THREE.ClampToEdgeWrapping;
-    const logoHouseMap   = loadTex("allianz_logo_housing.webp", 1, 1, true);
+    const logoHouseMap   = loadTex("allianz_logo_housing.webp?v=334", 1, 1, true);
     logoHouseMap.wrapS = logoHouseMap.wrapT = THREE.ClampToEdgeWrapping;
-    const logoGlowMap    = loadTex("allianz_logo_glow.webp", 1, 1, true);
+    const logoGlowMap    = loadTex("allianz_logo_glow.webp?v=334", 1, 1, true);
     logoGlowMap.wrapS = logoGlowMap.wrapT = THREE.ClampToEdgeWrapping;
 
-    const etfeSilverMap  = loadTex("etfe_silver_albedo.webp", 14, 2.4, true);
-    const logoBlueGlow   = loadTex("allianz_logo_blue_glow.webp", 1, 1, true);
+    const etfeSilverMap  = loadTex("etfe_silver_albedo.webp?v=334", 14, 2.4, true);
+    const logoBlueGlow   = loadTex("allianz_logo_blue_glow.webp?v=334", 1, 1, true);
     logoBlueGlow.wrapS = logoBlueGlow.wrapT = THREE.ClampToEdgeWrapping;
-    const logoDayMap     = loadTex("allianz_logo_day.webp", 1, 1, true);
+    const logoDayMap     = loadTex("allianz_logo_day.webp?v=334", 1, 1, true);
     logoDayMap.wrapS = logoDayMap.wrapT = THREE.ClampToEdgeWrapping;
     const roofDayMap     = loadTex("roof_day_membrane.webp", 12, 1, true);
     const daySunSkyMap   = loadTex("day_sun_sky_360.webp", 1, 1, true);
@@ -8676,27 +8676,26 @@ export class Theater {
       return geo;
     };
 
+    // 실제 뮌헨 알리안츠 아레나 0.2mm 프로스트 반투명 ETFE 필름 쿠션 PBR (매끄러운 공기 쿠션 + 은은한 새틴 글래스 광택)
     const etfeMat = new THREE.MeshPhysicalMaterial({
       map: etfeMap,
       emissiveMap: etfeMap,
-      emissive: new THREE.Color(0xe01812),
-      emissiveIntensity: 0.68,
+      emissive: new THREE.Color(0xf2241c),
+      emissiveIntensity: 0.86,
       normalMap: etfeNrm,
-      normalScale: new THREE.Vector2(1.08, 1.08),
+      normalScale: new THREE.Vector2(0.68, 0.68),
       roughnessMap: etfeRough,
-      color: 0xdce4ee,
-      roughness: 0.28,
-      metalness: 0.08,
-      ior: 1.50,
-      reflectivity: 0.94,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      iridescence: 0.24,
-      iridescenceIOR: 1.38,
-      sheen: 0.22,
-      sheenRoughness: 0.32,
-      sheenColor: new THREE.Color(0xeaf2ff),
-      envMapIntensity: 1.48,
+      color: 0xffffff,
+      roughness: 0.44,
+      metalness: 0.04,
+      ior: 1.46,
+      reflectivity: 0.72,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.24,
+      sheen: 0.34,
+      sheenRoughness: 0.38,
+      sheenColor: new THREE.Color(0xf0f6ff),
+      envMapIntensity: 0.92,
     });
     const etfeShell = new THREE.Mesh(buildAllianzEtfeShell(), etfeMat);
     etfeShell.position.set(0, 0, EZ);
@@ -8730,23 +8729,23 @@ export class Theater {
       return geo;
     };
 
-    // 1) ETFE 외벽에 볼트로 고정되는 3D 수평 다크 스틸 마운팅 레일 2줄 + 브래킷
-    const railSignMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.45, metalness: 0.82 });
-    for (const ryOff of [-1.45, 1.45]) {
+    // 1) ETFE 외벽 노드에 밀착되는 슬림 알루미늄 후면 마운팅 레일 2줄 (글자 뒤쪽에 숨겨져 전면 관통 없음)
+    const railSignMat = new THREE.MeshStandardMaterial({ color: 0x7c8694, roughness: 0.38, metalness: 0.78 });
+    for (const ryOff of [-0.95, 0.95]) {
       const rSurfM = etfeRadiusAtY(23.6 + ryOff);
-      const sRail = new THREE.Mesh(new THREE.BoxGeometry(41.5, 0.22, 0.42), railSignMat);
-      sRail.position.set(4.0, 23.6 + ryOff, EZ - 62.5 - rSurfM - 0.16);
+      const sRail = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.08, 0.10), railSignMat);
+      sRail.position.set(4.0, 23.6 + ryOff, EZ - 62.5 - rSurfM - 0.14);
       gExt.add(sRail);
     }
 
-    // 2) 10단 초밀착 3D 알루미늄 채널 레터 하우징 -> 단일 InstancedMesh 통합 (Draw Call 14회 -> 1회!)
+    // 2) 1:1 픽셀 일치 10단 3D 입체 알루미늄 채널 레터 하우징 (실물 스펙 깊이 25cm · 단일 InstancedMesh)
     const houseMat = new THREE.MeshStandardMaterial({
-      map: logoHouseMap, transparent: true, alphaTest: 0.45, color: 0x161920, roughness: 0.46, metalness: 0.78,
+      map: logoHouseMap, transparent: true, alphaTest: 0.45, color: 0x363d48, roughness: 0.36, metalness: 0.82,
     });
-    const houseGeo = makeFlushSignGeo(44.0, 7.0, 0.0);
+    const houseGeo = makeFlushSignGeo(44.0, 6.88, 0.0);
     const houseInst = new THREE.InstancedMesh(houseGeo, houseMat, 10);
     for (let layer = 0; layer < 10; layer++) {
-      const zStep = 0.06 + layer * 0.028;
+      const zStep = 0.06 + layer * 0.025;
       dum.position.set(4.0, 23.6, EZ - 62.5 - zStep);
       dum.rotation.set(0, Math.PI, 0);
       dum.scale.set(1, 1, 1);
@@ -8756,98 +8755,21 @@ export class Theater {
     houseInst.instanceMatrix.needsUpdate = true;
     gExt.add(houseInst);
 
-    // 3) 초고해상도 2048px 실사 알루미늄 채널 레터 & 아크릴 디퓨저 페이스 ("Allianz (|||) Arena")
-    const buildAllianzSignTex = (mode) => {
-      const cv = document.createElement("canvas");
-      cv.width = 2048; cv.height = 384;
-      const g = cv.getContext("2d");
-      g.clearRect(0, 0, cv.width, cv.height);
-      const isDayMode = mode === "day";
-      const isGlowMode = mode === "glow" || mode === "blueglow";
-      g.save();
-      g.textBaseline = "middle";
-      g.textAlign = "left";
-      g.font = "700 182px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
-
-      const drawEmblem = (cx, cy, r) => {
-        g.save();
-        g.lineWidth = 17;
-        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-        const bars = [[-36, 86], [0, 108], [36, 86]];
-        for (const [bx, bh] of bars) {
-          g.fillRect(cx + bx - 11, cy - bh * 0.52, 22, bh);
-        }
-        g.restore();
-      };
-
-      const drawWordmark = () => {
-        g.fillText("Allianz", 128, 198);
-        drawEmblem(960, 194, 78);
-        g.font = "500 176px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
-        g.fillText("Arena", 1110, 198);
-      };
-
-      if (isGlowMode) {
-        g.shadowColor = mode === "blueglow" ? "rgba(76, 154, 255, 0.95)" : "rgba(255, 244, 232, 0.92)";
-        g.shadowBlur = 46;
-        g.fillStyle = mode === "blueglow" ? "rgba(130, 195, 255, 0.65)" : "rgba(255, 250, 245, 0.55)";
-        g.strokeStyle = g.fillStyle;
-        drawWordmark();
-      } else {
-        g.lineJoin = "round";
-        g.lineWidth = 14;
-        g.strokeStyle = isDayMode ? "#263448" : "#1d212a";
-        g.strokeText("Allianz", 128, 198);
-        g.font = "500 176px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
-        g.strokeText("Arena", 1110, 198);
-        g.font = "700 182px 'Helvetica Neue', 'Arial', 'Inter', sans-serif";
-
-        const grad = g.createLinearGradient(0, 90, 0, 290);
-        if (isDayMode) {
-          grad.addColorStop(0, "#1d5ba8");
-          grad.addColorStop(0.45, "#0d3e82");
-          grad.addColorStop(1, "#082858");
-        } else {
-          grad.addColorStop(0, "#ffffff");
-          grad.addColorStop(0.55, "#f4f6fa");
-          grad.addColorStop(1, "#dbe2ee");
-        }
-        g.fillStyle = grad;
-        g.strokeStyle = grad;
-        drawWordmark();
-        g.globalCompositeOperation = "source-atop";
-        const hi = g.createLinearGradient(0, 100, 0, 180);
-        hi.addColorStop(0, "rgba(255,255,255,0.28)");
-        hi.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = hi;
-        g.fillRect(0, 90, 2048, 110);
-      }
-      g.restore();
-      const tx = new THREE.CanvasTexture(cv);
-      tx.colorSpace = THREE.SRGBColorSpace;
-      tx.anisotropy = Math.min(8, this._gpuMaxAniso || 4);
-      tx.needsUpdate = true;
-      return tx;
-    };
-    const hiLogoNightMap = buildAllianzSignTex("night");
-    const hiLogoDayMap   = buildAllianzSignTex("day");
-    const hiLogoGlowMap  = buildAllianzSignTex("glow");
-    const hiLogoBlueMap  = buildAllianzSignTex("blueglow");
-
+    // 3) 전면 1:1 일치 아크릴 LED 디퓨저 / 주간 로얄블루 메탈릭 페이스 ("Allianz (|||) Arena")
     const logoTextMat = new THREE.MeshPhysicalMaterial({
-      map: hiLogoNightMap,
-      emissiveMap: hiLogoNightMap,
+      map: logoMap,
+      emissiveMap: logoMap,
       emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.92,
-      roughness: 0.16,
-      metalness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+      emissiveIntensity: 0.96,
+      roughness: 0.18,
+      metalness: 0.12,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.10,
       transparent: true,
-      alphaTest: 0.12,
+      alphaTest: 0.14,
       depthWrite: false,
     });
-    const logoTextMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 7.0, 0.36), logoTextMat);
+    const logoTextMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 6.88, 0.32), logoTextMat);
     logoTextMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoTextMesh.rotation.y = Math.PI;
     gExt.add(logoTextMesh);
@@ -8856,7 +8778,7 @@ export class Theater {
     const logoGlowMat = new THREE.MeshBasicMaterial({
       map: logoGlowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.68,
     });
-    const logoGlowMesh = new THREE.Mesh(makeFlushSignGeo(46.2, 7.8, 0.40), logoGlowMat);
+    const logoGlowMesh = new THREE.Mesh(makeFlushSignGeo(44.0, 6.88, 0.35), logoGlowMat);
     logoGlowMesh.position.set(4.0, 23.6, EZ - 62.5);
     logoGlowMesh.rotation.y = Math.PI;
     gExt.add(logoGlowMesh);
@@ -8881,13 +8803,13 @@ export class Theater {
       etfeRedMap: etfeMap, etfeSilverMap,
       intNightSkyMap: intSkyMap, extNightSkyMap: extSkyMap, daySunSkyMap,
       roofNightMap: roofMap, roofDayMap,
-      logoNightMap: hiLogoNightMap, logoDayMap: hiLogoDayMap,
-      logoWarmGlowMap: hiLogoGlowMap, logoBlueGlowMap: hiLogoBlueMap,
+      logoNightMap: logoMap, logoDayMap,
+      logoWarmGlowMap: logoGlowMap, logoBlueGlowMap: logoBlueGlow,
       // Materials & meshes
       etfeMat, intSkyMat, extSkyMat, roofMat, oculusRimMat,
       pitchMat, apronMat, concMat, plazaMat,
       floodLensMat, glareSprites, jbMat, jbGlowMeshes,
-      logoTextMat, logoGlowMat, logoGlowMesh, gateGlowMat,
+      houseMat, logoTextMat, logoGlowMat, logoGlowMesh, gateGlowMat,
       // Lights
       floodN, floodS, redRimLight,
       signLedWash, redBounceL, gateWarmL, twilightKey, blueRim,
@@ -8975,17 +8897,18 @@ export class Theater {
     if (isDay) {
       al.etfeMat.map = al.etfeSilverMap;
       al.etfeMat.emissiveMap = al.etfeSilverMap;
-      al.etfeMat.color.setHex(0xf2f7fc);
-      al.etfeMat.emissive.setHex(0xd8e8fa);
-      al.etfeMat.emissiveIntensity = 0.10;
-      al.etfeMat.roughness = 0.22;
-      al.etfeMat.clearcoat = 1.0;
-      al.etfeMat.clearcoatRoughness = 0.06;
-      al.etfeMat.envMapIntensity = 1.65;
+      al.etfeMat.color.setHex(0xf4f7fb);
+      al.etfeMat.emissive.setHex(0xdce8f6);
+      al.etfeMat.emissiveIntensity = 0.14;
+      al.etfeMat.roughness = 0.42;
+      al.etfeMat.clearcoat = 0.52;
+      al.etfeMat.clearcoatRoughness = 0.22;
+      al.etfeMat.envMapIntensity = 1.08;
+      if (al.houseMat) al.houseMat.color.setHex(0x98a2b0);
       al.logoTextMat.map = al.logoDayMap;
       al.logoTextMat.emissiveMap = null;
       al.logoTextMat.emissiveIntensity = 0.0;
-      al.logoTextMat.metalness = 0.55;
+      al.logoTextMat.metalness = 0.42;
       al.logoGlowMesh.visible = false;
       al.gateGlowMat.color.setHex(0x888c94);
       al.signLedWash.intensity = 0;
@@ -8998,17 +8921,18 @@ export class Theater {
     } else if (isSilver) {
       al.etfeMat.map = al.etfeSilverMap;
       al.etfeMat.emissiveMap = al.etfeSilverMap;
-      al.etfeMat.color.setHex(0xdbe6f4);
-      al.etfeMat.emissive.setHex(0x6e85a6);
-      al.etfeMat.emissiveIntensity = 0.26;
-      al.etfeMat.roughness = 0.24;
-      al.etfeMat.clearcoat = 1.0;
-      al.etfeMat.clearcoatRoughness = 0.07;
-      al.etfeMat.envMapIntensity = 1.55;
+      al.etfeMat.color.setHex(0xe4edf8);
+      al.etfeMat.emissive.setHex(0x88a4cc);
+      al.etfeMat.emissiveIntensity = 0.38;
+      al.etfeMat.roughness = 0.44;
+      al.etfeMat.clearcoat = 0.48;
+      al.etfeMat.clearcoatRoughness = 0.24;
+      al.etfeMat.envMapIntensity = 1.02;
+      if (al.houseMat) al.houseMat.color.setHex(0x465060);
       al.logoTextMat.map = al.logoNightMap;
       al.logoTextMat.emissiveMap = al.logoNightMap;
-      al.logoTextMat.emissiveIntensity = 0.95;
-      al.logoTextMat.metalness = 0.14;
+      al.logoTextMat.emissiveIntensity = 0.96;
+      al.logoTextMat.metalness = 0.12;
       al.logoGlowMat.map = al.logoBlueGlowMap;
       al.logoGlowMat.opacity = 0.90;
       al.logoGlowMesh.visible = true;
@@ -9025,17 +8949,18 @@ export class Theater {
     } else {
       al.etfeMat.map = al.etfeRedMap;
       al.etfeMat.emissiveMap = al.etfeRedMap;
-      al.etfeMat.color.setHex(0xdce4ee);
-      al.etfeMat.emissive.setHex(0xe01812);
-      al.etfeMat.emissiveIntensity = 0.68;
-      al.etfeMat.roughness = 0.28;
-      al.etfeMat.clearcoat = 1.0;
-      al.etfeMat.clearcoatRoughness = 0.08;
-      al.etfeMat.envMapIntensity = 1.48;
+      al.etfeMat.color.setHex(0xffffff);
+      al.etfeMat.emissive.setHex(0xf2241c);
+      al.etfeMat.emissiveIntensity = 0.86;
+      al.etfeMat.roughness = 0.46;
+      al.etfeMat.clearcoat = 0.44;
+      al.etfeMat.clearcoatRoughness = 0.26;
+      al.etfeMat.envMapIntensity = 0.88;
+      if (al.houseMat) al.houseMat.color.setHex(0x282e38);
       al.logoTextMat.map = al.logoNightMap;
       al.logoTextMat.emissiveMap = al.logoNightMap;
-      al.logoTextMat.emissiveIntensity = 0.95;
-      al.logoTextMat.metalness = 0.14;
+      al.logoTextMat.emissiveIntensity = 0.96;
+      al.logoTextMat.metalness = 0.12;
       al.logoGlowMat.map = al.logoWarmGlowMap;
       al.logoGlowMat.opacity = 0.68;
       al.logoGlowMesh.visible = true;
