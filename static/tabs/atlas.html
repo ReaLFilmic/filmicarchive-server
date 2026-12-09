@@ -89,7 +89,8 @@
     display:inline-flex;align-items:center;gap:5px;cursor:pointer;
     transform-origin:bottom center;transition:transform .16s ease;
   }
-  .fa-pin:hover{z-index:20;transform:scale(1.12)}
+  .fa-pin:hover{z-index:50 !important;transform:scale(1.12)}
+  .fa-pin.sel{z-index:40}
   .fa-pin-dot{
     width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
     background:#0ea5e9;border:2.5px solid #ffffff;color:#ffffff;
@@ -383,78 +384,122 @@
   }
 
   /* ── MapLibre GL JS v5: 3D 지구본(Globe Projection) + 도시 밀착 정밀 3D 지도 ── */
-  function buildMapStyle(styleKey) {
-    // 100% API 키 불필요 · Referer 무관 · 글로벌 CDN: Esri ArcGIS Online 공식 베이스맵 3종
-    if (styleKey === "dark") {
-      return {
-        version: 8,
-        projection: { type: "globe" },
-        sources: {
-          base: {
-            type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            maxzoom: 16,
-            attribution: "© Esri"
-          },
-          labels: {
-            type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            maxzoom: 16
-          }
-        },
-        layers: [
-          { id: "bg", type: "background", paint: { "background-color": "#0a0e17" } },
-          { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } },
-          { id: "label-tiles", type: "raster", source: "labels", paint: { "raster-fade-duration": 160 } }
-        ]
-      };
-    }
-    if (styleKey === "sat") {
-      return {
-        version: 8,
-        projection: { type: "globe" },
-        sources: {
-          base: {
-            type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            maxzoom: 18,
-            attribution: "© Esri"
-          },
-          labels: {
-            type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            maxzoom: 18
-          }
-        },
-        layers: [
-          { id: "bg", type: "background", paint: { "background-color": "#070e1b" } },
-          { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } },
-          { id: "label-tiles", type: "raster", source: "labels", paint: { "raster-fade-duration": 160, "raster-opacity": 0.92 } }
-        ]
-      };
-    }
-    // 기본: 정밀 도로·지명 지도 (Esri World Street Map)
+  var _ofmStyleCache = {};
+
+  function buildSatStyle() {
+    // 위성 모드: maxzoom을 16(영상)/11(라벨)로 제한해 고배율 확대 시에도 오버줌으로 깔끔하게 유지 ("Map data not yet available" 차단!)
     return {
       version: 8,
       projection: { type: "globe" },
       sources: {
         base: {
           type: "raster",
-          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"],
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
           tileSize: 256,
-          maxzoom: 19,
+          maxzoom: 16,
+          attribution: "© Esri"
+        },
+        labels: {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          maxzoom: 11
+        }
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#070e1b" } },
+        { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } },
+        { id: "label-tiles", type: "raster", source: "labels", paint: { "raster-fade-duration": 160, "raster-opacity": 0.9 } }
+      ]
+    };
+  }
+
+  function buildSafeFallbackRaster(isDark) {
+    // OpenFreeMap 접속 불가 시 비상 폴백: maxzoom: 12로 고정해 한국 영역에서도 "Map data not yet available" 미노출!
+    return {
+      version: 8,
+      projection: { type: "globe" },
+      sources: {
+        base: {
+          type: "raster",
+          tiles: [
+            isDark
+              ? "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+              : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+          ],
+          tileSize: 256,
+          maxzoom: 12,
           attribution: "© Esri"
         }
       },
       layers: [
-        { id: "bg", type: "background", paint: { "background-color": "#0b1526" } },
+        { id: "bg", type: "background", paint: { "background-color": isDark ? "#0a0e17" : "#0b1526" } },
         { id: "base-tiles", type: "raster", source: "base", paint: { "raster-fade-duration": 160 } }
       ]
     };
+  }
+
+  function patchVectorStyle(rawStyle, isDark) {
+    var st = JSON.parse(JSON.stringify(rawStyle));
+    st.projection = { type: "globe" };
+    if (!Array.isArray(st.layers)) return st;
+
+    st.layers.forEach(function (ly) {
+      if (!ly) return;
+      // 1) 모든 지명/도로 라벨에 한국어 우선 표시 적용 (부산·영도구·해운대구·도쿄·파리 등)
+      if (ly.type === "symbol" && ly.layout && ly.layout["text-field"]) {
+        var tf = JSON.stringify(ly.layout["text-field"]);
+        if (tf.indexOf("name") >= 0 && tf.indexOf("ref") < 0) {
+          ly.layout["text-field"] = ["coalesce", ["get", "name:ko"], ["get", "name:latin"], ["get", "name"]];
+        }
+      }
+      if (!isDark) return;
+      // 2) 다크 시네마 벡터 리테마 (API 키 없이 선명한 다크 3D 벡터 지도!)
+      var id = String(ly.id || "").toLowerCase();
+      var p = ly.paint || (ly.paint = {});
+      if (ly.type === "background") {
+        p["background-color"] = "#111520";
+      } else if (ly.type === "fill") {
+        if (id.indexOf("water") >= 0) p["fill-color"] = "#091426";
+        else if (id.indexOf("park") >= 0 || id.indexOf("wood") >= 0 || id.indexOf("grass") >= 0 || id.indexOf("green") >= 0) p["fill-color"] = "#132224";
+        else if (id.indexOf("building") >= 0) p["fill-color"] = "#1b2131";
+        else if (id.indexOf("land") >= 0 || id.indexOf("residential") >= 0 || id.indexOf("industrial") >= 0) p["fill-color"] = "#141926";
+      } else if (ly.type === "fill-extrusion") {
+        p["fill-extrusion-color"] = "#1e2538";
+      } else if (ly.type === "line") {
+        if (id.indexOf("water") >= 0) p["line-color"] = "#0c1d36";
+        else if (id.indexOf("boundary") >= 0 || id.indexOf("admin") >= 0) p["line-color"] = "#334155";
+        else if (id.indexOf("motorway") >= 0 || id.indexOf("trunk") >= 0 || id.indexOf("highway") >= 0) p["line-color"] = "#3b4c6b";
+        else if (id.indexOf("road") >= 0 || id.indexOf("street") >= 0 || id.indexOf("path") >= 0 || id.indexOf("bridge") >= 0 || id.indexOf("tunnel") >= 0) p["line-color"] = "#263044";
+        else if (id.indexOf("rail") >= 0) p["line-color"] = "#2d3748";
+      } else if (ly.type === "symbol") {
+        p["text-color"] = (id.indexOf("water") >= 0) ? "#7dd3fc" : "#e2e8f0";
+        p["text-halo-color"] = "#0a0e18";
+        p["text-halo-width"] = 1.4;
+      }
+    });
+    return st;
+  }
+
+  function resolveMapStyle(styleKey) {
+    if (styleKey === "sat") return Promise.resolve(buildSatStyle());
+    var isDark = (styleKey === "dark");
+    var cacheKey = isDark ? "dark" : "street";
+    if (_ofmStyleCache[cacheKey]) return Promise.resolve(_ofmStyleCache[cacheKey]);
+    // OpenFreeMap (무료 OpenStreetMap 벡터 타일 · 한국 골목길/3D 건물 z20까지 완벽 지원 · API 키 불필요!)
+    var srcUrl = isDark
+      ? "https://tiles.openfreemap.org/styles/positron"
+      : "https://tiles.openfreemap.org/styles/liberty";
+    return fetch(srcUrl).then(function (r) {
+      if (!r.ok) throw new Error("style fetch failed");
+      return r.json();
+    }).then(function (json) {
+      var patched = patchVectorStyle(json, isDark);
+      _ofmStyleCache[cacheKey] = patched;
+      return patched;
+    }).catch(function () {
+      return buildSafeFallbackRaster(isDark);
+    });
   }
 
   function ensureRouteLayers() {
@@ -510,26 +555,29 @@
       $("globeStat").textContent = "지도 엔진을 불러오는 중입니다…";
       return;
     }
-    map = new maplibregl.Map({
-      container: "mapView",
-      style: buildMapStyle(curStyle),
-      center: [curRegion.lon, curRegion.lat],
-      zoom: 11.4,
-      pitch: 46,
-      bearing: -8,
-      antialias: true,
-      maxPitch: 70
-    });
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
-    map.on("style.load", function () {
-      mapReady = true;
-      try { map.setProjection({ type: "globe" }); } catch (e) {}
-      ensureRouteLayers();
-    });
-    map.on("load", function () {
-      mapReady = true;
-      ensureRouteLayers();
-      rebuildMarkers();
+    resolveMapStyle(curStyle).then(function (styleObj) {
+      map = new maplibregl.Map({
+        container: "mapView",
+        style: styleObj,
+        center: [curRegion.lon, curRegion.lat],
+        zoom: 11.6,
+        pitch: 46,
+        bearing: -8,
+        antialias: true,
+        maxPitch: 70
+      });
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+      map.on("style.load", function () {
+        mapReady = true;
+        try { map.setProjection({ type: "globe" }); } catch (e) {}
+        ensureRouteLayers();
+      });
+      map.on("load", function () {
+        mapReady = true;
+        ensureRouteLayers();
+        rebuildMarkers();
+        if (allSpots.length) fitSpotsOnMap(allSpots);
+      });
     });
   }
 
@@ -843,7 +891,10 @@
       Array.prototype.forEach.call(document.querySelectorAll("[data-mstyle]"), function (x) { x.classList.toggle("on", x === b); });
       if (map) {
         mapReady = false;
-        map.setStyle(buildMapStyle(curStyle));
+        var wantStyle = curStyle;
+        resolveMapStyle(wantStyle).then(function (stObj) {
+          if (map && curStyle === wantStyle) map.setStyle(stObj);
+        });
       }
     };
   });
