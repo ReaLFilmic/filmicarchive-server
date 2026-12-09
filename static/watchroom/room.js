@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=353";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=354";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=353";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=354";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=353";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=354";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=353";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=354";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3212,7 +3212,6 @@ function applyCrowdPct(pct, save) {
   document.querySelectorAll("#setCrowdPills [data-cpct], #setCrowdPills2 [data-cpct]").forEach((b) => {
     b.classList.toggle("on", Number(b.dataset.cpct) === crowdPctPref);
   });
-  if (typeof syncAiChatBarUi === "function") syncAiChatBarUi();
 }
 ["setCrowd", "setCrowd2"].forEach((id) => {
   if ($(id)) $(id).oninput = (e) => applyCrowdPct(e.target.value, true);
@@ -3338,122 +3337,9 @@ $("chatForm").onsubmit = (e) => {
   e.preventDefault();
   const t = $("chatIn").value.trim();
   $("chatIn").value = "";
-  if (t) {
-    net.act("chat", { text: t });
-    triggerAiAudienceReply(t);
-  }
+  if (t) net.act("chat", { text: t });
   $("chatIn").blur();
 };
-
-/* ── AI 관객 무한대 오픈 도메인 실시간 채팅 연동 (v353) ── */
-let aiChatEnabled = store.get("wr_ai_chat", "1") !== "0";
-let aiChatHistory = []; // [{name, text, is_ai}]
-let aiChatKeyHinted = false;
-let aiChatInflight = false;
-
-function syncAiChatBarUi() {
-  const bar = $("chatAiBar");
-  const btn = $("btnAiChatToggle");
-  const hasCrowd = !!(theater && theater.getCrowdStatus && theater.getCrowdStatus().active > 0);
-  if (bar) bar.hidden = !hasCrowd;
-  if (btn) {
-    btn.classList.toggle("on", aiChatEnabled);
-    btn.textContent = aiChatEnabled ? "AI 관객 대화 ON" : "AI 관객 대화 OFF";
-  }
-}
-if ($("btnAiChatToggle")) {
-  $("btnAiChatToggle").onclick = () => {
-    aiChatEnabled = !aiChatEnabled;
-    store.set("wr_ai_chat", aiChatEnabled ? "1" : "0");
-    syncAiChatBarUi();
-    toast(aiChatEnabled ? "AI 관객 대화가 켜졌습니다 (어떤 주제든 채팅해 보세요!)" : "AI 관객 대화가 꺼졌습니다", 2000);
-  };
-}
-
-function appendAiChatLine(reply) {
-  const log = $("chatLog");
-  if (!log || !reply || !reply.text) return;
-  const d = document.createElement("div");
-  d.className = "ai-msg";
-  if (reply.seat_label) {
-    const sl = document.createElement("span");
-    sl.className = "ai-seat";
-    sl.textContent = `[${reply.seat_label}]`;
-    d.appendChild(sl);
-  }
-  const b = document.createElement("b");
-  b.textContent = reply.name + " ";
-  b.title = "클릭해서 @" + reply.name + " 에게 직접 말 걸기";
-  b.onclick = () => {
-    const inp = $("chatIn");
-    if (!inp) return;
-    $("chat").classList.add("open");
-    inp.value = "@" + reply.name + " " + inp.value.replace(/^@\S+\s*/, "");
-    inp.focus();
-  };
-  d.append(b, document.createTextNode(reply.text));
-  log.appendChild(d);
-  while (log.children.length > 45) log.firstChild.remove();
-  log.scrollTop = log.scrollHeight;
-  if (!$("chat").classList.contains("open")) {
-    setTimeout(() => { d.style.transition = "opacity 1s"; d.style.opacity = "0"; setTimeout(() => d.remove(), 1100); }, 16000);
-  }
-  if (theater && typeof theater.crowdSay === "function") {
-    theater.crowdSay(reply.sid, reply.text);
-  }
-}
-
-function triggerAiAudienceReply(userText) {
-  if (!aiChatEnabled || aiChatInflight || !theater || typeof theater.getCrowdRoster !== "function") return;
-  const mAt = String(userText || "").match(/^@([가-힣A-Za-z0-9_]{1,16})/);
-  const targetName = mAt ? mAt[1] : "";
-  const roster = theater.getCrowdRoster(8, targetName);
-  if (!roster.length) return;
-
-  aiChatInflight = true;
-  const senderName = (S.me && S.me.name) || "나";
-  const mediaTitle = (S.media && S.media.title) || "";
-  const histSnap = aiChatHistory.slice(-10);
-  aiChatHistory.push({ name: senderName, text: userText, is_ai: false });
-  if (aiChatHistory.length > 20) aiChatHistory = aiChatHistory.slice(-20);
-
-  const hintEl = $("chatAiHint");
-  if (hintEl) hintEl.textContent = "객석 관객이 답장을 입력하는 중…";
-
-  fetch(`/api/watch/${encodeURIComponent(code)}/ai-chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({
-      message: userText,
-      sender: senderName,
-      room_title: S.title || "",
-      media_title: mediaTitle,
-      theme: (theater && theater.themeKey) || "classic",
-      target_name: targetName,
-      history: histSnap,
-      candidates: roster,
-    }),
-  }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-    aiChatInflight = false;
-    if (hintEl) hintEl.textContent = "아무 말이나 걸거나 @이름으로 지목해 보세요";
-    if (!d || !d.ok || !Array.isArray(d.replies) || !d.replies.length) return;
-    if (d.need_key && !aiChatKeyHinted) {
-      aiChatKeyHinted = true;
-      chatLine("", "※ 무한대 자유 주제 AI 대화를 쓰려면 서버 환경변수에 GEMINI_API_KEY(또는 OPENAI_API_KEY)를 설정해 주세요.", true);
-    }
-    d.replies.forEach((rep, idx) => {
-      setTimeout(() => {
-        appendAiChatLine(rep);
-        aiChatHistory.push({ name: rep.name, text: rep.text, is_ai: true });
-        if (aiChatHistory.length > 20) aiChatHistory = aiChatHistory.slice(-20);
-      }, idx === 0 ? 450 : 1550);
-    });
-  }).catch(() => {
-    aiChatInflight = false;
-    if (hintEl) hintEl.textContent = "아무 말이나 걸거나 @이름으로 지목해 보세요";
-  });
-}
 
 function syncMobileHudMetrics() {
   try {
