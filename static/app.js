@@ -2232,16 +2232,20 @@
   };
 
   /* 담지 않고 정보만 미리 봅니다. 제목을 눌렀을 때 씁니다. */
+  var _previewCache = {};
+  var _previewKeys = [];
+  var _previewInFlight = {};
   APP.preview = function (tmdbId) {
+    var tid = Number(tmdbId) || 0;
+    if (tid && _previewCache[tid]) return Promise.resolve(_previewCache[tid]);
+    if (tid && _previewInFlight[tid]) return _previewInFlight[tid];
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
     if (key.length < 20) return Promise.reject(new Error("TMDB 키가 없습니다"));
     var a = auth(key);
-    return Promise.all([
-      detail(tmdbId, a),
-      retry(function () { return tmdb("/movie/" + tmdbId + "/credits", a, ""); }, 2).catch(function () { return { crew: [], cast: [] }; })
-    ]).then(function (pair) {
-      var d = pair[0], c = pair[1] || { crew: [], cast: [] };
-      return (function () {
+    // detail()이 이미 append_to_response=credits 를 포함하므로 중복 /credits HTTP 왕복 50% 절감 + RAM 캐시!
+    var pJob = detail(tmdbId, a).then(function (d) {
+      var c = (d && d.credits) ? d.credits : { crew: [], cast: [] };
+      var res = (function () {
           var crew = (c.crew || []);
           /* [직무, 이름, 사람 번호] — 여러 직무 중 먼저 있는 것을 씁니다. */
           function row(label, jobs) {
@@ -2288,7 +2292,17 @@
             cast: (c.cast || []).slice(0, 6).map(function (x) { return [x.name, x.character || "", x.id]; })
           };
       })();
-    });
+      if (tid && res) {
+        if (!_previewCache[tid]) {
+          _previewKeys.push(tid);
+          if (_previewKeys.length > 80) delete _previewCache[_previewKeys.shift()];
+        }
+        _previewCache[tid] = res;
+      }
+      return res;
+    }).then(function (r) { delete _previewInFlight[tid]; return r; }, function (err) { delete _previewInFlight[tid]; throw err; });
+    if (tid) _previewInFlight[tid] = pJob;
+    return pJob;
   };
 
   /* 표지 한 장만 필요할 때 씁니다. preview 는 출연진·예고편·스틸컷까지 붙여
@@ -4989,7 +5003,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "337";
+  var TAB_VER = "338";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5455,9 +5469,43 @@
 
   var preScheduled = false;
   function schedulePrefetch() {
-    // 홈 초기 로딩 대역폭 보호: 컬렉션 탭은 실제 진입 시 온디맨드로 로드합니다.
+    if (preScheduled) return;
     preScheduled = true;
+    if (!navigator.onLine) return;
+    // 홈 렌더링이 안정된 유휴 시간에 핵심 탭 HTML 텍스트만 가볍게 선적재 (iframe 미생성 · 0ms 탭 전환!)
+    var warmTabs = ["shelf", "together", "atlas", "record", "quiz", "alchemy"];
+    var runWarm = function () {
+      var idx = 0;
+      function next() {
+        if (idx >= warmTabs.length || document.hidden) return;
+        var k = warmTabs[idx++];
+        if (!_tabDocCache[k]) loadTabDoc(k).catch(function () {});
+        setTimeout(next, 240);
+      }
+      next();
+    };
+    setTimeout(function () {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 3500 });
+      else runWarm();
+    }, 1500);
   }
+  // 홈/모달 카드 포인터 호버·터치 시 작품 상세(APP.preview) 선행 프리패치 (클릭 즉시 모달 표시!)
+  (function bindCardDetailPrefetch() {
+    var _pfTimer = 0, _lastPfTid = 0;
+    function preCard(ev) {
+      var card = ev.target && ev.target.closest && ev.target.closest(".mcard[data-mtid], .md-rec-card[data-rtid]");
+      if (!card || typeof APP.preview !== "function") return;
+      var tid = parseInt(card.getAttribute("data-mtid") || card.getAttribute("data-rtid") || "0", 10);
+      if (!tid || tid === _lastPfTid) return;
+      clearTimeout(_pfTimer);
+      _pfTimer = setTimeout(function () {
+        _lastPfTid = tid;
+        APP.preview(tid).catch(function () {});
+      }, ev.type === "touchstart" ? 0 : 95);
+    }
+    document.addEventListener("pointerover", preCard, { passive: true });
+    document.addEventListener("touchstart", preCard, { passive: true });
+  })();
 
   /* ══ SPA + History API 라우팅 ══
      http/https 환경에서는 /rate, /collage, /board 같은 깔끔한 경로(Path)를 사용하고,
@@ -10632,7 +10680,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=337").then(function (mod) {
+          import("/xray.js?v=338").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10645,7 +10693,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=337").then(function (mod) {
+          import("/diorama25d.js?v=338").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

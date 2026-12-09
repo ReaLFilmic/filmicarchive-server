@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=336";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=338";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -3828,6 +3828,7 @@ export class Theater {
           m.clearcoat = 0;
           m.sheen = 0;
           m.transmission = 0;
+          m.iridescence = 0;
           m.ior = 1.4;
           m.needsUpdate = true;
         }
@@ -15678,7 +15679,7 @@ export class Theater {
     const dynOn = !(this.gfx && this.gfx.dynBounce === false);
     const canSample = !!(dynOn && v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && !v.paused && this._sampCtx);
 
-    const sampInterval = (v && v.videoWidth >= 2560) ? 240 : 70;
+    const sampInterval = this.isMobile ? 280 : ((v && v.videoWidth >= 2560) ? 260 : 140);
     if (this.dim < 0.985 && now - this._sampLast > sampInterval) {
       this._sampLast = now;
       let sampled = false;

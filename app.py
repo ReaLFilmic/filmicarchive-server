@@ -1876,9 +1876,18 @@ def _get_hot_static_entry(url_path):
         mime = "application/javascript; charset=utf-8"
     elif rel.endswith(".css"):
         mime = "text/css; charset=utf-8"
+        try:
+            # RAM 적재 시 1회 안전 CSS 주석·공백 압축 (url() 문자열 보존, 요청 시 CPU 0ms)
+            _cs = raw.decode("utf-8")
+            _cs = re.sub(r"/\*[\s\S]*?\*/", "", _cs)
+            _cs = re.sub(r"[ \t]*\r?\n[ \t]*", "\n", _cs)
+            _cs = re.sub(r"\n{2,}", "\n", _cs).strip()
+            raw = _cs.encode("utf-8")
+        except Exception:
+            pass
     else:
         mime = "text/html; charset=utf-8"
-    # 부팅/최초 1회만 최고압축(level 9) 수행 -> 요청 시 CPU 0ms + 핵심 JS/CSS 전송량 ~120KB 절감!
+    # 부팅/최초 1회만 최고압축(level 9) 수행 -> 요청 시 CPU 0ms + 핵심 JS/CSS 전송량 절감!
     gz = _gzip.compress(raw, compresslevel=9)
     entry = (mt, etag, mime, raw, gz, now + 30.0)
     with _HOT_STATIC_LOCK:
@@ -2099,7 +2108,10 @@ def _optimize_response(resp):
     if path.startswith("/api/") or (resp.mimetype or "").lower() == "text/html":
         resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
     # 불변/정적 에셋(Three.js, PBR 텍스처, 버전 쿼리 JS/CSS, 블루레이 쉘)에 장기 브라우저 캐시 부여
-    if not resp.headers.get("Cache-Control"):
+    if path == "/watch-sw.js":
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Service-Worker-Allowed"] = "/"
+    elif not resp.headers.get("Cache-Control"):
         has_ver = bool(request.args.get("v"))
         if has_ver and (
                 path.startswith("/watchroom/")
@@ -2178,17 +2190,22 @@ _INDEX_LOCK = _threading.Lock()
 
 
 def _get_index_bundle():
+    now = _time.monotonic()
+    with _INDEX_LOCK:
+        if _INDEX_CACHE["raw"] is not None and _INDEX_CACHE.get("exp", 0.0) > now:
+            return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"]
     p = os.path.join(app.static_folder or "static", "index.html")
     mt = os.path.getmtime(p)
     with _INDEX_LOCK:
         if _INDEX_CACHE["raw"] is not None and _INDEX_CACHE["mtime"] == mt:
+            _INDEX_CACHE["exp"] = now + 30.0
             return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"]
     with open(p, "rb") as fh:
         raw = fh.read()
     etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
-    gz = _gzip.compress(raw, compresslevel=3)
+    gz = _gzip.compress(raw, compresslevel=9)
     with _INDEX_LOCK:
-        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz})
+        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz, "exp": now + 30.0})
     return etag, raw, gz
 
 
@@ -2214,7 +2231,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=337>; rel=preload; as=style, </app.js?v=337>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=338>; rel=preload; as=style, </app.js?v=338>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

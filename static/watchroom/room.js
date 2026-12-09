@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=336";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=338";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=336";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=338";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=336";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=338";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=336";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=338";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3903,7 +3903,10 @@ async function boot() {
     }
   };
   try {
-    let res = await fetchRoomInfo().catch(() => null);
+    const early = (window.__WR_EARLY__ && window.__WR_EARLY__.code === code) ? window.__WR_EARLY__.info : null;
+    if (window.__WR_EARLY__) window.__WR_EARLY__.info = null;
+    let res = early ? await early.catch(() => null) : null;
+    if (!res) res = await fetchRoomInfo().catch(() => null);
     if (!res) res = await fetchRoomInfo();
     info = res.data;
     if (!res.ok) {
@@ -3970,7 +3973,9 @@ async function boot() {
   let nm = store.get("wr_name", "");
   $("nameIn").value = nm.slice(0, 16);
   if (!nm) {
-    fetch("/me", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((me) => {
+    const earlyMe = (window.__WR_EARLY__ && window.__WR_EARLY__.me) ? window.__WR_EARLY__.me : null;
+    if (window.__WR_EARLY__) window.__WR_EARLY__.me = null;
+    (earlyMe || fetch("/me", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null))).then((me) => {
       if (me && me.logged_in && (me.nickname || me.name) && $("nameIn") && !$("nameIn").value.trim()) {
         $("nameIn").value = String(me.nickname || me.name).slice(0, 16);
       }
