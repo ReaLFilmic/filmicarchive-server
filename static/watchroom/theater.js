@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=351";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=352";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -14934,17 +14934,78 @@ export class Theater {
 
 
 
-  /* ── 무안경 3D 스플릿-뎁스 프레임 돌파 & 영상 색채 연동 4DX 공간 돌출 (유튜브·로컬 모두 지원 · v350) ── */
+  /* ── 무안경 3D 스플릿-뎁스 프레임 돌파 & 4DX 공간 돌출 (YouTube 알파 합성 수정 · 깊이 가림 교차 · v352) ── */
+  _makePopParticleTex(mode) {
+    const cv = document.createElement("canvas");
+    cv.width = 96; cv.height = 96;
+    const g = cv.getContext("2d");
+    g.clearRect(0, 0, 96, 96);
+    if (mode === "rain") {
+      // 밝은 유튜브 영상 위에서도 선명히 보이는 3D 빗방울 줄기(어두운 외곽 + 밝은 코어)
+      const grd = g.createLinearGradient(48, 8, 48, 88);
+      grd.addColorStop(0.0, "rgba(180,225,255,0)");
+      grd.addColorStop(0.25, "rgba(200,235,255,0.72)");
+      grd.addColorStop(0.75, "rgba(255,255,255,0.96)");
+      grd.addColorStop(1.0, "rgba(210,240,255,0)");
+      g.strokeStyle = "rgba(10,24,42,0.42)";
+      g.lineWidth = 14;
+      g.lineCap = "round";
+      g.beginPath(); g.moveTo(48, 12); g.lineTo(48, 84); g.stroke();
+      g.strokeStyle = grd;
+      g.lineWidth = 8;
+      g.beginPath(); g.moveTo(48, 12); g.lineTo(48, 84); g.stroke();
+    } else if (mode === "ember") {
+      const grd = g.createRadialGradient(48, 48, 2, 48, 48, 42);
+      grd.addColorStop(0.0, "rgba(255,252,225,1)");
+      grd.addColorStop(0.26, "rgba(255,155,48,0.95)");
+      grd.addColorStop(0.58, "rgba(220,52,18,0.52)");
+      grd.addColorStop(1.0, "rgba(120,20,0,0)");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 96, 96);
+    } else if (mode === "snow") {
+      // 밝은 배경에서도 입체로 보이도록 얇은 그림자 림 + 선명한 눈송이 코어
+      const rim = g.createRadialGradient(48, 48, 8, 48, 48, 40);
+      rim.addColorStop(0.0, "rgba(255,255,255,1)");
+      rim.addColorStop(0.52, "rgba(235,244,255,0.92)");
+      rim.addColorStop(0.72, "rgba(140,165,195,0.34)");
+      rim.addColorStop(1.0, "rgba(120,140,165,0)");
+      g.fillStyle = rim;
+      g.fillRect(0, 0, 96, 96);
+    } else {
+      // 자동 광채(보케 오브): 밝은 영상 위에서도 알파가 살아있는 선명한 시네마 광채 + 부드러운 림
+      const grd = g.createRadialGradient(48, 48, 2, 48, 48, 44);
+      grd.addColorStop(0.0, "rgba(255,255,255,0.98)");
+      grd.addColorStop(0.32, "rgba(225,242,255,0.88)");
+      grd.addColorStop(0.66, "rgba(110,160,220,0.34)");
+      grd.addColorStop(1.0, "rgba(20,30,50,0)");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 96, 96);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   _ensurePopOut3D() {
     if (this._pop3dGroup) return this._pop3dGroup;
     const grp = new THREE.Group();
     grp.visible = false;
     grp.renderOrder = 16;
 
+    // 1) 스플릿-뎁스 3D 수직 기준선 2줄 (실제 깊이 버퍼를 기록하여 뒤쪽 입자는 가리고, 앞쪽 입자·자막은 바 위로 돌파!)
     const barMat = new THREE.MeshBasicMaterial({
-      color: 0xf4f5f8,
+      color: 0xffffff,
+      transparent: false,
+      depthTest: true,
+      depthWrite: true,
+      toneMapped: false,
+      fog: false,
+    });
+    const shdMat = new THREE.MeshBasicMaterial({
+      color: 0x05060a,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.42,
+      depthTest: true,
       depthWrite: false,
       toneMapped: false,
       fog: false,
@@ -14952,50 +15013,52 @@ export class Theater {
     const barGeo = new THREE.BoxGeometry(1, 1, 1);
     const barL = new THREE.Mesh(barGeo, barMat);
     const barR = new THREE.Mesh(barGeo, barMat);
+    const shdL = new THREE.Mesh(barGeo, shdMat);
+    const shdR = new THREE.Mesh(barGeo, shdMat);
     barL.renderOrder = 15;
     barR.renderOrder = 15;
-    grp.add(barL, barR);
+    shdL.renderOrder = 14;
+    shdR.renderOrder = 14;
+    grp.add(shdL, shdR, barL, barR);
 
-    const cv = document.createElement("canvas");
-    cv.width = 64; cv.height = 64;
-    const g = cv.getContext("2d");
-    const grd = g.createRadialGradient(32, 32, 1, 32, 32, 30);
-    grd.addColorStop(0.0, "rgba(255,255,255,1)");
-    grd.addColorStop(0.28, "rgba(255,255,255,0.82)");
-    grd.addColorStop(0.65, "rgba(255,255,255,0.22)");
-    grd.addColorStop(1.0, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 64, 64);
-    const pTex = new THREE.CanvasTexture(cv);
+    this._pop3dTexMap = {
+      ambient: this._makePopParticleTex("ambient"),
+      ember:   this._makePopParticleTex("ember"),
+      rain:    this._makePopParticleTex("rain"),
+      snow:    this._makePopParticleTex("snow"),
+    };
 
-    const N = this.isMobile ? 96 : 168;
+    const N = this.isMobile ? 110 : 210;
     const pos = new Float32Array(N * 3);
     const meta = new Float32Array(N * 4);
     for (let i = 0; i < N; i++) {
-      pos[i * 3 + 0] = (Math.random() - 0.5) * 1.0;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 1.0;
-      pos[i * 3 + 2] = Math.random() * 14.0;
+      pos[i * 3 + 0] = (Math.random() - 0.5) * 26.0;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 14.0;
+      pos[i * 3 + 2] = 0.15 + Math.random() * 18.0;
       meta[i * 4 + 0] = Math.random() * Math.PI * 2;
-      meta[i * 4 + 1] = 0.55 + Math.random() * 0.95;
-      meta[i * 4 + 2] = (Math.random() - 0.5) * 2.0;
-      meta[i * 4 + 3] = (Math.random() - 0.5) * 2.0;
+      meta[i * 4 + 1] = 0.55 + Math.random() * 1.05;
+      meta[i * 4 + 2] = (Math.random() - 0.5) * 2.2;
+      meta[i * 4 + 3] = (Math.random() - 0.5) * 1.8;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    // 중요: 유튜브(this.hole alpha=0) 위에서도 100% 선명하게 합성되도록 NormalBlending + 실제 알파 기록!
     const pMat = new THREE.PointsMaterial({
-      map: pTex,
-      color: 0xb8dcff,
-      size: 0.42,
+      map: this._pop3dTexMap.ambient,
+      color: 0xffffff,
+      size: 0.92,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.92,
+      blending: THREE.NormalBlending,
+      alphaTest: 0.02,
+      depthTest: true,
       depthWrite: false,
       toneMapped: false,
       fog: false,
     });
     const pts = new THREE.Points(pGeo, pMat);
-    pts.renderOrder = 22;
+    pts.renderOrder = 22; // 스플릿 기준선(15)과 깊이 테스트: z < barZ 이면 기준선 뒤로 가려지고, z > barZ 이면 기준선 앞으로 튀어나옴!
     pts.frustumCulled = false;
     grp.add(pts);
 
@@ -15003,6 +15066,8 @@ export class Theater {
     this._pop3dGroup = grp;
     this._pop3dBarL = barL;
     this._pop3dBarR = barR;
+    this._pop3dShdL = shdL;
+    this._pop3dShdR = shdR;
     this._pop3dBarMat = barMat;
     this._pop3dPts = pts;
     this._pop3dPos = pos;
@@ -15022,21 +15087,28 @@ export class Theater {
 
     const st = this._pop3dState || { mode: "off", bars: true, strength: 0.65 };
     const isSphere = !!(this.pal && this.pal.sphere);
-    const showBars = !isSphere && st.mode !== "off" && st.bars !== false;
-    const barW = Math.max(0.14, w * 0.0085);
-    const barH = h * 1.02;
-    const barZ = 0.68;
+    const active = st.mode !== "off";
+    const showBars = !isSphere && active && st.bars !== false;
+    const barW = Math.max(0.24, w * 0.0115);
+    const barH = h * 1.015;
+    const barZ = 1.35; // 스크린 앞 1.35m 기준면: 뒤쪽 입자는 가리고, 앞으로 통과하는 입자·자막은 바 위로 돌파!
     this._pop3dBarL.visible = showBars;
     this._pop3dBarR.visible = showBars;
-    this._pop3dBarL.scale.set(barW, barH, 0.04);
-    this._pop3dBarR.scale.set(barW, barH, 0.04);
-    this._pop3dBarL.position.set(-w * 0.27, 0, barZ);
-    this._pop3dBarR.position.set(w * 0.27, 0, barZ);
+    this._pop3dShdL.visible = showBars;
+    this._pop3dShdR.visible = showBars;
+    this._pop3dBarL.scale.set(barW, barH, 0.05);
+    this._pop3dBarR.scale.set(barW, barH, 0.05);
+    this._pop3dBarL.position.set(-w * 0.26, 0, barZ);
+    this._pop3dBarR.position.set(w * 0.26, 0, barZ);
+    this._pop3dShdL.scale.set(barW * 1.85, barH, 0.02);
+    this._pop3dShdR.scale.set(barW * 1.85, barH, 0.02);
+    this._pop3dShdL.position.set(-w * 0.26, 0, barZ - 0.05);
+    this._pop3dShdR.position.set(w * 0.26, 0, barZ - 0.05);
 
     if (this.subPlane && !isSphere) {
       const stripH = h * 0.42;
       const localY = -h * 0.5 + stripH * 0.5;
-      const localZ = (st.mode !== "off") ? (0.95 + (st.strength || 0.65) * 0.75) : 0.068;
+      const localZ = active ? (1.85 + (st.strength || 0.65) * 0.95) : 0.068;
       this.subPlane.position.set(
         x,
         y + localY * Math.cos(tilt) - localZ * Math.sin(tilt),
@@ -15049,7 +15121,7 @@ export class Theater {
     const prev = this._pop3dState || { mode: "off", bars: true, strength: 0.65 };
     const mode = ["off", "ambient", "ember", "rain", "snow"].includes(opts.mode) ? opts.mode : prev.mode;
     const bars = (typeof opts.bars === "boolean") ? opts.bars : prev.bars;
-    const strength = (opts.strength != null) ? Math.max(0.1, Math.min(1.0, Number(opts.strength))) : prev.strength;
+    const strength = (opts.strength != null) ? Math.max(0.15, Math.min(1.0, Number(opts.strength))) : prev.strength;
     this._pop3dState = { mode, bars, strength };
 
     if (mode === "off") {
@@ -15062,20 +15134,24 @@ export class Theater {
     grp.visible = true;
     this._syncPopOut3DLayout();
 
-    if (mode === "ember") {
-      this._pop3dMat.size = 0.34 + strength * 0.24;
-      this._pop3dMat.color.setHex(0xff9248);
-    } else if (mode === "rain") {
-      this._pop3dMat.size = 0.22 + strength * 0.16;
-      this._pop3dMat.color.setHex(0x8ecaff);
-    } else if (mode === "snow") {
-      this._pop3dMat.size = 0.38 + strength * 0.28;
-      this._pop3dMat.color.setHex(0xf2f7ff);
-    } else {
-      this._pop3dMat.size = 0.36 + strength * 0.28;
-      this._pop3dMat.color.setHex(0xd6e8ff);
+    if (this._pop3dTexMap && this._pop3dTexMap[mode]) {
+      this._pop3dMat.map = this._pop3dTexMap[mode];
+      this._pop3dMat.needsUpdate = true;
     }
-    this._pop3dMat.opacity = 0.45 + strength * 0.48;
+    if (mode === "ember") {
+      this._pop3dMat.size = 0.72 + strength * 0.58;
+      this._pop3dMat.color.setHex(0xffffff);
+    } else if (mode === "rain") {
+      this._pop3dMat.size = 0.85 + strength * 0.65;
+      this._pop3dMat.color.setHex(0xffffff);
+    } else if (mode === "snow") {
+      this._pop3dMat.size = 0.78 + strength * 0.62;
+      this._pop3dMat.color.setHex(0xffffff);
+    } else {
+      this._pop3dMat.size = 0.88 + strength * 0.72;
+      this._pop3dMat.color.setHex(0xe8f4ff);
+    }
+    this._pop3dMat.opacity = 0.68 + strength * 0.30;
     return this._pop3dState;
   }
 
@@ -15086,53 +15162,54 @@ export class Theater {
     const pos = this._pop3dPos;
     const meta = this._pop3dMeta;
     const N = this._pop3dCount;
-    const maxZ = 9.0 + st.strength * 9.5;
-    const spdScale = 0.75 + st.strength * 1.15;
+    const maxZ = 14.0 + st.strength * 14.0; // 스크린(0) → 기준선(+1.35m 돌파) → 관객석(+28m)까지 깊게 비행!
+    const spdScale = 0.85 + st.strength * 1.35;
     const sec = now * 0.001;
     const dts = Math.min(0.05, dt || 0.016);
 
     if (st.mode === "ambient" && this.glow && this.glow.color) {
-      this._pop3dMat.color.lerp(this.glow.color, 0.08);
-      this._pop3dMat.color.offsetHSL(0, 0, 0.02);
+      // 어두워지지 않도록 스크린 색상을 밝은 파스텔 톤으로 블렌딩
+      const targetC = this.glow.color.clone().lerp(new THREE.Color(0xffffff), 0.45);
+      this._pop3dMat.color.lerp(targetC, 0.08);
     }
 
-    const halfW = w * 0.56;
-    const halfH = h * 0.52;
+    const halfW = w * 0.62;
+    const halfH = h * 0.56;
     for (let i = 0; i < N; i++) {
       const i3 = i * 3, i4 = i * 4;
       let px = pos[i3], py = pos[i3 + 1], pz = pos[i3 + 2];
       const ph = meta[i4], sp = meta[i4 + 1], dx = meta[i4 + 2], dy = meta[i4 + 3];
 
       if (st.mode === "rain") {
-        pz += dts * sp * 5.2 * spdScale;
-        py -= dts * (7.5 + sp * 4.5);
-        px += dts * (dx * 0.35);
+        pz += dts * sp * 6.8 * spdScale;
+        py -= dts * (8.5 + sp * 4.8);
+        px += dts * (dx * 0.4);
       } else if (st.mode === "ember") {
-        pz += dts * sp * 3.8 * spdScale;
-        py += dts * (1.8 + sp * 1.9);
-        px += Math.sin(sec * 2.1 + ph) * dts * 1.6;
+        pz += dts * sp * 5.4 * spdScale;
+        py += dts * (2.0 + sp * 2.2);
+        px += Math.sin(sec * 2.3 + ph) * dts * 1.9;
       } else if (st.mode === "snow") {
-        pz += dts * sp * 1.8 * spdScale;
-        py -= dts * (1.2 + sp * 1.1);
-        px += Math.sin(sec * 1.1 + ph) * dts * 1.4;
-      } else {
         pz += dts * sp * 2.8 * spdScale;
-        px += (dx * 0.45 + Math.sin(sec * 0.8 + ph) * 0.55) * dts;
-        py += (dy * 0.32 + Math.cos(sec * 0.65 + ph) * 0.35) * dts;
+        py -= dts * (1.4 + sp * 1.2);
+        px += Math.sin(sec * 1.2 + ph) * dts * 1.6;
+      } else {
+        pz += dts * sp * 4.2 * spdScale;
+        px += (dx * 0.55 + Math.sin(sec * 0.9 + ph) * 0.72) * dts;
+        py += (dy * 0.38 + Math.cos(sec * 0.7 + ph) * 0.45) * dts;
       }
 
-      if (pz > maxZ || pz < 0.05 || py < -halfH - 2.0 || py > halfH + 2.5 || Math.abs(px) > halfW + 4.0) {
-        pos[i3] = (Math.random() - 0.5) * w * 0.92;
+      if (pz > maxZ || pz < 0.08 || py < -halfH - 2.5 || py > halfH + 2.8 || Math.abs(px) > halfW + 5.0) {
+        pos[i3] = (Math.random() - 0.5) * w * 0.90;
         pos[i3 + 1] = st.mode === "rain" ? halfH * (0.4 + Math.random() * 0.6)
           : (st.mode === "ember" ? -halfH * (0.3 + Math.random() * 0.6) : (Math.random() - 0.5) * h * 0.88);
-        pos[i3 + 2] = 0.08 + Math.random() * 0.45;
+        // 반드시 기준선(z=1.35m) 뒤쪽(0.12~0.95m)에서 태어나 기준선을 뚫고 관객 앞으로 넘어오게!
+        pos[i3 + 2] = 0.12 + Math.random() * 0.85;
       } else {
         pos[i3] = px; pos[i3 + 1] = py; pos[i3 + 2] = pz;
       }
     }
     this._pop3dPts.geometry.attributes.position.needsUpdate = true;
   }
-
   /* ── 화질 ── */
   setVideoScreen(el) {
     if (this.vel === el) return;

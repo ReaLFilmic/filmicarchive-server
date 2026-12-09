@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=351";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=352";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=351";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=352";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=351";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=352";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=351";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=352";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4477,10 +4477,22 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
     if (theater && typeof theater.setPopOut3D === "function") theater.setPopOut3D(pop3dState);
   };
   dlg.querySelectorAll("#projPop3dModes [data-p3d]").forEach((b) => {
-    b.onclick = () => { pop3dState.mode = b.dataset.p3d; applyPop3dUi(); };
+    b.onclick = () => {
+      pop3dState.mode = b.dataset.p3d;
+      applyPop3dUi();
+      if (pop3dState.mode !== "off") toast("무안경 3D 팝아웃 켜짐 — 입자·자막이 기준선을 뚫고 돌출됩니다", 2200);
+    };
   });
-  if ($("btnPop3dBars")) $("btnPop3dBars").onclick = () => { pop3dState.bars = !pop3dState.bars; applyPop3dUi(); };
-  if ($("pjPop3dAmt")) $("pjPop3dAmt").oninput = () => { pop3dState.strength = Number($("pjPop3dAmt").value) / 100; applyPop3dUi(); };
+  if ($("btnPop3dBars")) $("btnPop3dBars").onclick = () => {
+    if (pop3dState.mode === "off") { pop3dState.mode = "ambient"; pop3dState.bars = true; }
+    else { pop3dState.bars = !pop3dState.bars; }
+    applyPop3dUi();
+  };
+  if ($("pjPop3dAmt")) $("pjPop3dAmt").oninput = () => {
+    if (pop3dState.mode === "off") pop3dState.mode = "ambient";
+    pop3dState.strength = Number($("pjPop3dAmt").value) / 100;
+    applyPop3dUi();
+  };
   if ($("btnProjReset")) $("btnProjReset").onclick = () => {
     projState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
     sendProjState(true);
