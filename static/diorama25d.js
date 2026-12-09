@@ -140,7 +140,7 @@ async function estimateDepthCanvas(proxyUrl, img, onStatus) {
     });
     if (onStatus) onStatus(`브라우저 AI(${_pipeDevice.toUpperCase()}) 깊이 맵 추론 중…`);
 
-    const maxDim = 518;
+    const maxDim = 384;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const iw = Math.max(64, Math.round(img.naturalWidth * scale));
     const ih = Math.max(64, Math.round(img.naturalHeight * scale));
@@ -212,7 +212,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
   const ch = Math.max(220, Math.round(rect.height || window.innerHeight * 0.68));
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.5 : 1.75));
   renderer.setSize(cw, ch, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = "d25-canvas";
@@ -379,6 +379,7 @@ export async function mountStillDiorama(container, rawUrl, opts = {}) {
 
   function tick() {
     if (disposed) return;
+    if (document.hidden) { rafId = requestAnimationFrame(tick); return; }
     rafId = requestAnimationFrame(tick);
     const sec = (performance.now() - tStart) * 0.001;
     let tx = targetX, ty = targetY;

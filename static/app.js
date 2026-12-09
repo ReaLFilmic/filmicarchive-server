@@ -4989,7 +4989,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "329";
+  var TAB_VER = "330";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5367,6 +5367,12 @@
         isCur + '">' + m.label + "</button>";
     }).join("");
     Array.prototype.forEach.call(el.querySelectorAll("[data-menu]"), function (b) {
+      var pre = function () {
+        var m = MENUS.filter(function (x) { return x.id === b.dataset.menu; })[0];
+        if (m && m.secs && m.secs[0] && m.secs[0] !== "home") loadTabDoc(m.secs[0]).catch(function () {});
+      };
+      b.addEventListener("pointerenter", pre, { passive: true });
+      b.addEventListener("touchstart", pre, { passive: true });
       b.addEventListener("click", function () {
         var m = MENUS.filter(function (x) { return x.id === b.dataset.menu; })[0];
         if (!m || (m.id === curMenu && current === m.secs[0])) return;
@@ -5385,6 +5391,9 @@
         SEC[n].name + "</button>";
     }).join("");
     Array.prototype.forEach.call(el.querySelectorAll("[data-k]"), function (b) {
+      var preS = function () { if (b.dataset.k && b.dataset.k !== "home") loadTabDoc(b.dataset.k).catch(function () {}); };
+      b.addEventListener("pointerenter", preS, { passive: true });
+      b.addEventListener("touchstart", preS, { passive: true });
       b.addEventListener("click", function () { show(b.dataset.k); });
     });
   }
@@ -10614,7 +10623,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=329").then(function (mod) {
+          import("/xray.js?v=330").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10627,7 +10636,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=329").then(function (mod) {
+          import("/diorama25d.js?v=330").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },

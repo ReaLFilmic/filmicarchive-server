@@ -266,7 +266,7 @@ def tmdb_proxy(subpath):
     with _TMDB_PROXY_LOCK:
         hit = _TMDB_PROXY_CACHE.get(ckey)
         if hit and hit[0] > now:
-            return Response(hit[2], status=hit[1], mimetype="application/json", headers={"Cache-Control": "private, max-age=300"})
+            return Response(hit[2], status=hit[1], mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800"})
 
     headers = {"User-Agent": "FILM-ARCHIVE/1.0", "Accept": "application/json"}
     upstream_params = dict(params)
@@ -284,17 +284,17 @@ def tmdb_proxy(subpath):
         )
         body = r.content
         if r.status_code == 200 and len(body) < 400_000:
-            ttl = 1800.0 if clean.startswith(("configuration", "genre/")) else 600.0
+            ttl = 3600.0 if clean.startswith(("configuration", "genre/")) else (1800.0 if clean.startswith("movie/") else 900.0)
             with _TMDB_PROXY_LOCK:
-                if len(_TMDB_PROXY_CACHE) >= 700:
+                if len(_TMDB_PROXY_CACHE) >= 2400:
                     expired = [k for k, v in _TMDB_PROXY_CACHE.items() if v[0] <= now]
                     for k in expired:
                         _TMDB_PROXY_CACHE.pop(k, None)
-                    if len(_TMDB_PROXY_CACHE) >= 700:
-                        for k in list(_TMDB_PROXY_CACHE.keys())[:150]:
+                    if len(_TMDB_PROXY_CACHE) >= 2400:
+                        for k in list(_TMDB_PROXY_CACHE.keys())[:400]:
                             _TMDB_PROXY_CACHE.pop(k, None)
                 _TMDB_PROXY_CACHE[ckey] = (now + ttl, 200, body)
-        return Response(body, status=r.status_code, mimetype="application/json", headers={"Cache-Control": "private, max-age=300"})
+        return Response(body, status=r.status_code, mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800"})
     except Exception:
         return jsonify({"error": "TMDB 서버 연결에 실패했습니다"}), 502
 
@@ -1833,10 +1833,20 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js", "/xray.js",
+    "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
+    "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
+    "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
+    "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
+    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html",
+    "/tabs/mypage.html", "/tabs/seatview.html", "/tabs/shop.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
-    "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js", "/watchroom/vendor/three/build/three.module.js",
+    "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js",
+    "/watchroom/net.js", "/watchroom/audio.js", "/watchroom/players.js",
+    "/watchroom/subs.js", "/watchroom/voice.js", "/watchroom/live.js",
+    "/watchroom/stream.js", "/watchroom/slides.js", "/watchroom/mkvsubs.js",
+    "/watchroom/vendor/three/build/three.module.js",
+    "/watchroom/vendor/three/examples/jsm/renderers/CSS3DRenderer.js",
 ))
 _HOT_STATIC_MEM = {}   # path -> (mtime, etag, mime, raw, gz)
 _HOT_STATIC_LOCK = _threading.Lock()
@@ -2184,7 +2194,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=329>; rel=preload; as=style, </app.js?v=329>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=330>; rel=preload; as=style, </app.js?v=330>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3731,9 +3741,21 @@ keepalive.start()
 
 
 # ──────────────────────────── 시네마 DNA 연금술사 스토리 생성 API (v313) ────────────────────────────
+_ALCHEMY_BRIEF_CACHE = {}  # tid -> (expires_at, brief_dict)
+_ALCHEMY_BRIEF_LOCK = _threading.Lock()
+
+
 def _fetch_tmdb_film_brief(tmdb_id, key):
+    tid = int(tmdb_id or 0)
+    if tid <= 0:
+        return None
+    now = _time.monotonic()
+    with _ALCHEMY_BRIEF_LOCK:
+        hit = _ALCHEMY_BRIEF_CACHE.get(tid)
+        if hit and hit[0] > now:
+            return dict(hit[1])
     try:
-        d = _cur_tmdb_get(f"movie/{int(tmdb_id)}", {"language": "ko-KR", "append_to_response": "credits,keywords,images", "include_image_language": "null,en,ko"}, key, 4.2)
+        d = _cur_tmdb_get(f"movie/{tid}", {"language": "ko-KR", "append_to_response": "credits,keywords,images", "include_image_language": "null,en,ko"}, key, 3.6)
         if not isinstance(d, dict) or not d.get("id"):
             return None
         crew = (d.get("credits") or {}).get("crew") or []
@@ -3742,8 +3764,9 @@ def _fetch_tmdb_film_brief(tmdb_id, key):
         dop = next((c.get("name") for c in crew if c.get("job") == "Director of Photography"), "")
         composer = next((c.get("name") for c in crew if c.get("job") in ("Original Music Composer", "Music")), "")
         genres = [g.get("name") for g in (d.get("genres") or []) if g.get("name")][:3]
-        kws = [k.get("name") for k in ((d.get("keywords") or {}).get("keywords") or []) if k.get("name")][:6]
-        return {
+        kws = [k.get("name") for k in ((d.get("keywords") or {}).get("keywords") or []) if k.get("name")][:8]
+        countries = [c.get("iso_3166_1") for c in (d.get("production_countries") or []) if c.get("iso_3166_1")][:3]
+        out = {
             "id": int(d["id"]),
             "ko": d.get("title") or d.get("original_title") or "",
             "en": d.get("original_title") or "",
@@ -3752,6 +3775,7 @@ def _fetch_tmdb_film_brief(tmdb_id, key):
             "overview": str(d.get("overview") or "").strip(),
             "tagline": str(d.get("tagline") or "").strip(),
             "genres": genres or ["드라마"],
+            "countries": countries,
             "director": director,
             "dop": dop,
             "composer": composer,
@@ -3759,36 +3783,42 @@ def _fetch_tmdb_film_brief(tmdb_id, key):
             "keywords": kws,
             "backdrop_path": str(d.get("backdrop_path") or ""),
             "poster_path": str(d.get("poster_path") or ""),
-            "stills": [b.get("file_path") for b in ((d.get("images") or {}).get("backdrops") or []) if b.get("file_path") and not b.get("iso_639_1")][:3],
+            "stills": [b.get("file_path") for b in ((d.get("images") or {}).get("backdrops") or []) if b.get("file_path")][:8],
         }
+        with _ALCHEMY_BRIEF_LOCK:
+            if len(_ALCHEMY_BRIEF_CACHE) > 600:
+                _ALCHEMY_BRIEF_CACHE.clear()
+            _ALCHEMY_BRIEF_CACHE[tid] = (now + 86400.0, out)
+        return dict(out)
     except Exception:
         return None
 
 
-def _try_gemini_alchemy(fa, fb, tone, twist):
+def _try_gemini_alchemy(fa, fb, tone, twist, seed=0, prev_setting=""):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
+    avoid_line = f"\n직전에 쓴 배경('{prev_setting}')과 겹치는 장소는 절대 쓰지 말고 완전히 새로운 공간·직업·사건을 창작해라." if prev_setting else ""
     prompt = (
         "너는 베를린/칸 영화제 수석 프로그래머이자 오리지널 시나리오 작가다. "
         "아래 두 영화의 '장르적 문법·서사 구조·정서·미장센 DNA'만 추출해 융합한 완전히 새로운 오리지널 영화 기획안을 JSON으로 작성해라.\n"
         "중요 규칙:\n"
         "1. 두 영화의 기존 주인공이나 배우가 서로 만나는 크로스오버 팬픽을 절대 쓰지 마라.\n"
         "2. 기존 영화의 줄거리를 그대로 붙여넣지 말고, 영화 A의 서사 구조/장르적 긴장감과 영화 B의 정서/공간/연출 문법을 계승한 '완전히 새로운 인물과 사건'을 창작해라.\n"
-        "3. 오글거리는 AI 클리셰('불가역적 밤', '진실과 환상의 경계', '습한 밤')를 쓰지 말고, 실제 영화 기획서처럼 구체적인 직업·장소·갈등을 써라.\n\n"
+        "3. 매번 뻔한 '오래된 항구' 같은 클리셰 대신 구체적이고 생생한 장소·직업·소품·갈등을 써라." + avoid_line + "\n\n"
         f"[DNA 원천 A — 서사·장르 축] {fa['ko']} ({fa['year']}) / 감독: {fa['director']} / 장르: {', '.join(fa['genres'])} / 키워드: {', '.join(fa.get('keywords') or [])}\n"
         f"[DNA 원천 B — 정서·미장센 축] {fb['ko']} ({fb['year']}) / 감독: {fb['director']} / 장르: {', '.join(fb['genres'])} / 키워드: {', '.join(fb.get('keywords') or [])}\n"
-        f"요청 장르 톤: {tone}\n배경/추가 설정: {twist or '자유 설정'}\n\n"
+        f"요청 장르 톤: {tone} / 변주 시드: {seed}\n배경/추가 설정: {twist or '자유 설정'}\n\n"
         '반드시 다음 키를 가진 순수 JSON 객체만 출력:\n'
-        '{"title":"한국어 오리지널 제목","en_title":"ENGLISH TITLE","logline":"한 문장 오리지널 로그라인",'
+        '{"title":"한국어 오리지널 제목","en_title":"ENGLISH TITLE","setting":"구체적 주요 배경 1구절","logline":"한 문장 오리지널 로그라인",'
         '"act1":"1막 발단 (구체적인 새 인물·직업·사건 2~3문장)","act2":"2막 전개 (갈등 심화와 구조적 전환 2~3문장)","act3":"3막 결말 (클라이맥스와 여운 2~3문장)",'
         '"opening_scene":"오프닝 씬 묘사 (INT./EXT. 형식 2~3문장)","visual_note":"A/B의 촬영·화면비·조명 문법 융합 1문장","sound_note":"음악·사운드 디자인 컨셉 1문장"}'
     )
     try:
         r = _requests.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}",
-            json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.85, "responseMimeType": "application/json"}},
-            timeout=12.0,
+            json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.92, "responseMimeType": "application/json"}},
+            timeout=9.5,
         )
         if not r.ok:
             return None
@@ -3804,80 +3834,173 @@ def _try_gemini_alchemy(fa, fb, tone, twist):
     return None
 
 
-def _build_local_alchemy(fa, fb, tone, twist):
-    """두 영화의 장르·서사 문법(A)과 정서·미장센(B)을 추출하고, 사용자 입력 설정(twist)을
-    1·2·3막 전개·갈등·결말·오프닝·연출·사운드 전 구간에 깊이 반영해 오리지널 영화 기획안을 생성합니다."""
+_ALCHEMY_WORLDS = {
+    "thriller": [
+        ("폭설로 고립된 강원도 폐탄광 측량 사무소", "야간 지반 측량기사", "지하 갱도에서 녹음된 정체불명의 타격음"),
+        ("재개발 직전 텅 빈 14층 주상복합 상가", "폐업 직전 보안 설비 기사", "이미 철거된 층에서 매일 밤 호출되는 화물 엘리베이터"),
+        ("겨울 안개가 걷히지 않는 서해안 염전과 수문 관제소", "보험 손해사정사", "만조 때마다 수문 철창에 걸려 올라오는 미발송 등기 우편물"),
+        ("24시간 무인 세탁소와 위층 낡은 인쇄소 골목", "야간 교정 편집자", "누군가 건조기 안에 숨겨 둔 암호화된 필름 현상 영수증"),
+        ("국경선을 가로지르는 야간 침대열차 6호차", "동시통역사", "승객 명단에 없는 인물이 남기고 간 35mm 녹음 테이프"),
+        ("폐원한 산간 요양원의 지하 보일러실과 온실", "건축 기록 사진가", "도면에는 존재하지 않는 밀폐된 복도와 이중 창문"),
+        ("비수기 동해안 등대 기상 관측소", "교대 근무 기상 관측원", "전임자가 일지 여백에 빼곡히 적어 둔 날짜 미상의 좌표"),
+        ("심야 경매가 열리는 지방 수산물 냉동 창고", "항만 검역관", "봉인된 컨테이너 안쪽 벽면에 긁혀 있는 오래된 일련번호"),
+        ("리모델링이 중단된 지방 오페라 극장 지하 무대", "무대 음향 엔지니어", "객석이 비어 있는데도 마이크에 계속 잡히는 미세한 발소리"),
+        ("장마철 수위가 오르는 낙동강 변 수력발전소 사택", "수문 점검원", "10년 전 실종된 동료의 사물함에서 발견된 열쇠 꾸러미"),
+    ],
+    "melo": [
+        ("폐관을 앞둔 종로의 단관 재개봉 극장 영사실", "35mm 필름 영사기사", "매주 수요일 같은 좌석에 앉아 엔딩 크레딧 끝까지 남는 관객"),
+        ("장마가 길게 이어지는 교토 외곽의 활판 인쇄 공방", "고서 복원 제본가", "오래된 악보집 사이에서 나온 주인 없는 엽서 묶음"),
+        ("겨울 바다로 향하는 완행열차의 마지막 매점 칸", "철도 승무원", "종착역마다 같은 시간표 노트를 꺼내 적는 낯선 여행자"),
+        ("해 질 녘 유리 천장으로 빛이 쏟아지는 식물원 온실", "조경 음향 채집가", "비가 오는 날에만 찾아와 같은 벤치에서 스케치하는 건축가"),
+        ("새벽 4시에 문을 여는 을지로의 오래된 라디오 수리점", "진공관 오디오 수리공", "수리를 맡긴 카세트 플레이어 안에 남아 있던 7분짜리 육성"),
+        ("성수기가 끝난 제주 남쪽 마을의 작은 사진 현상소", "암실 인화 기사", "1년째 찾아가지 않은 흑백 롤필름 속 낯익은 뒷모습"),
+        ("안개 낀 리스본 트램 종점의 2층 중고 음반 가게", "LP 큐레이터", "반품된 재즈 음반 재킷 안쪽에 연필로 적힌 짧은 편지"),
+        ("밤마다 네온이 번지는 구룡반도 낡은 다세대 복도", "심야 번역가", "얇은 벽 너머로 매일 같은 시각에 들려오는 첼로 연습 소리"),
+        ("첫눈이 내리는 알프스 기슭의 오래된 온천 호텔 로비", "야간 프런트 지배인", "예약자 이름만 남기고 매년 겨울 다른 방을 쓰는 투숙객"),
+        ("파도 소리가 창문까지 닿는 영도 흰여울 절벽 위 서점", "독립 출판 편집자", "책갈피 대신 오래된 영화 티켓을 꽂아 두고 가는 단골 손님"),
+    ],
+    "sf": [
+        ("외부 통신이 끊긴 사막 한가운데의 전파 망원경 기지", "심우주 신호 분석가", "지구 공전 궤도가 아닌 30년 전 과거에서 되돌아온 동일 파형"),
+        ("해수면 상승으로 하층부가 잠긴 수직 유리 도시 42층", "기억 아카이브 복원사", "삭제 승인이 끝난 타인의 유년기 영상 속에 등장한 자신의 얼굴"),
+        ("지하 600m에 건설된 국가 필름·데이터 냉동 보존고", "저온 보관실 관리원", "매일 새벽 3시 14분마다 0.4초씩 스스로 덮어쓰기 되는 감시 영상"),
+        ("무인 화물선이 정박하는 북극해 연안 자동화 부두", "원격 드론 조종사", "승무원 없는 선박 내부에서 생체 열화상 신호가 포착되는 사건"),
+        ("폐쇄된 공항 활주로 위에 세워진 인공 기상 돔", "기후 시뮬레이션 설계자", "실험 구역 안에서만 시간이 바깥보다 느리게 흐르는 오차"),
+        ("궤도 엘리베이터 승강장이 내려다보이는 야간 관제탑", "궤도 물류 통제관", "승객 명부보다 항상 한 명 더 많은 하차 무게 기록"),
+        ("네온 안개에 잠긴 2049년 부산 신항 해저 터널 정비소", "해저 케이블 잠수 기술자", "단선된 광케이블 끝에서 수신되는 미등록 도시의 방송 음성"),
+        ("인공 수면 클리닉이 밀집한 회색빛 신도시 외곽 타워", "꿈 파형 편집 기사", "서로 모르는 두 환자의 수면 기록이 똑같은 골목길로 수렴하는 현상"),
+        ("태양광 반사 거울이 둘러싼 고산 지대 해수 담수화 플랜트", "수질 자동화 엔지니어", "시스템 로그에 기록되지 않은 인물과 매일 교대 근무를 하고 있다는 깨달음"),
+        ("구식 아날로그 컴퓨터로만 운영되는 섬의 기상 관제소", "자기 테이프 아키비스트", "내일 벌어질 폭풍의 기압도가 1988년 테이프와 소수점까지 일치하는 발견"),
+    ],
+    "comedy": [
+        ("별점 한 개짜리 리뷰 하나에 발칵 뒤집힌 유서 깊은 온천 호텔", "승진을 앞둔 초보 지배인", "VIP 심사위원으로 착각해 극진히 모신 손님이 알고 보니 도망친 전직 주방장"),
+        ("독립영화제 개막 3시간 전 상영본이 바뀐 지방 문화예술회관", "임시 영사 아르바이트생", "감독 본인이 객석에 앉아 있는데 전혀 다른 영화의 1릴이 돌아가기 시작하는 대참사"),
+        ("재건축 조합 총회가 열리는 낡은 구민회관 대강당", "소심한 아파트 관리소장", "비밀 장부를 숨겨 둔 화분이 경품 추첨에서 주민 회장에게 당첨되는 소동"),
+        ("폐업 세일 중인 대형 백화점의 4층 가구 전시관", "야간 진열 담당 직원", "문을 잠그고 퇴근하려는데 서로 몰래 숨어든 세 팀의 이해관계자가 마주치는 밤"),
+        ("외국 거장 감독의 촬영팀이 들이닥친 한적한 시골 국수집", "눈치 빠른 막내 조연출", "엑스트라로 섭외한 동네 어르신이 감독보다 더 완벽하게 현장을 장악하는 상황"),
+        ("미술관 리뉴얼 전날 전시품 목록과 실물이 1점 안 맞는 수장고", "계약직 큐레이터", "경비원·운송기사·복원가가 각자 자기 실수를 덮으려다 가짜 걸작을 만들어 버리는 소동"),
+        ("결혼식장 두 곳이 벽 하나를 두고 겹쳐 예약된 구도심 예식장", "베테랑 웨딩 음향 기사", "양쪽 식장의 축가와 영상 파일이 뒤바뀌며 숨겨진 가족 비밀이 생중계되는 오후"),
+        ("방송국 심야 생방송 직전 게스트가 잠적한 라디오 부스", "신입 라디오 PD", "복도에서 마주친 엉뚱한 택배 기사를 전문가로 앉혔는데 청취율이 폭발하는 밤"),
+        ("국제 영화제 심사위원단이 묵는 해변가 부티크 호텔", "의전 통역 담당자", "심사위원장 두 명의 번역 내용을 조금씩 순화하다 전혀 새로운 작품이 대상 후보가 되는 해프닝"),
+        ("동네 소극장 합동 오디션과 건물주 강제집행이 같은 날 잡힌 지하 연습실", "만년 조연 연극배우", "집행관을 오디션 심사위원으로 착각해 펼친 즉흥 연기가 뜻밖의 협상을 끌어내는 하루"),
+    ],
+}
+
+_ALCHEMY_TITLES = {
+    "thriller": [
+        ("침묵의 좌표", "COORDINATES OF SILENCE"),
+        ("마지막 교대 근무", "THE FINAL SHIFT"),
+        ("유리 너머의 증인", "WITNESS BEHIND GLASS"),
+        ("사라진 14분", "FOURTEEN MISSING MINUTES"),
+        ("젖은 테이프", "DAMP MAGNETIC TAPE"),
+        ("닫힌 층의 호출", "CALL FROM THE CLOSED FLOOR"),
+        ("안개 속의 대조군", "THE FOG PROTOCOL"),
+        ("미발송 기록", "UNSENT RECORD"),
+    ],
+    "melo": [
+        ("같은 시각의 다른 계절", "DIFFERENT SEASONS, SAME HOUR"),
+        ("마지막 영사실의 불빛", "LIGHT IN THE LAST BOOTH"),
+        ("젖은 엽서의 온도", "TEMPERATURE OF A WET POSTCARD"),
+        ("우리가 남긴 프레임", "THE FRAMES WE LEFT"),
+        ("창가의 느린 오후", "SLOW AFTERNOON BY THE WINDOW"),
+        ("되감기 없는 카세트", "CASSETTE WITHOUT REWIND"),
+        ("두 번의 환승역", "TWO TRANSFER STATIONS"),
+        ("침묵이 머문 복도", "CORRIDOR OF QUIET"),
+    ],
+    "sf": [
+        ("0.4초의 오차", "OFFSET 0.4 SECONDS"),
+        ("지워진 시간의 보관소", "ARCHIVE OF ERASED TIME"),
+        ("평행 궤도의 신호", "SIGNAL FROM PARALLEL ORBIT"),
+        ("인공의 장마", "ARTIFICIAL MONSOON"),
+        ("복원되지 않은 기억", "UNRESTORED MEMORY"),
+        ("수평선 아래의 도시", "CITY BELOW THE HORIZON"),
+        ("어긋난 파형", "PHASE DRIFT"),
+        ("미등록 교대자", "UNLISTED OPERATOR"),
+    ],
+    "comedy": [
+        ("완벽하게 잘못된 리허설", "THE PERFECTLY WRONG REHEARSAL"),
+        ("4층의 비밀 손님들", "UNINVITED ON FLOOR FOUR"),
+        ("오역의 미학", "THE ART OF MISTRANSLATION"),
+        ("개막 3시간 전", "THREE HOURS TO CURTAIN"),
+        ("사라진 전시품 1호", "EXHIBIT ZERO"),
+        ("예기치 않은 명연기", "ACCIDENTAL MASTERPIECE"),
+        ("비밀 장부와 경품 화분", "LEDGER IN THE POT"),
+        ("생방송의 기적", "MIRACLE ON AIR"),
+    ],
+}
+
+
+def _build_local_alchemy(fa, fb, tone, twist, seed=0, prev_setting=""):
+    """두 영화의 장르·서사 문법(A)과 정서·미장센(B)을 조합하되,
+    seed·작품 해시·직전 배경(prev_setting) 제외 로직으로 매번 완전히 다른 공간·인물·사건·오리지널 제목을 생성합니다."""
     g_a_list = (fa.get("genres") or ["드라마"])[:2]
     g_b_list = (fb.get("genres") or ["드라마"])[:2]
     g_a = ", ".join(g_a_list)
     g_b = ", ".join(g_b_list)
     kw_a = [k for k in (fa.get("keywords") or []) if k][:3]
     kw_b = [k for k in (fb.get("keywords") or []) if k][:3]
-    yr_a = str(fa.get("year") or "").strip()[:4]
+    t_key = tone if tone in _ALCHEMY_WORLDS else "thriller"
+    worlds = _ALCHEMY_WORLDS[t_key]
+    titles = _ALCHEMY_TITLES[t_key]
+
+    # 작품 ID + 톤 + seed 기반 결정적이면서도 매번 달라지는 인덱스 (직전 배경은 절대 중복 회피!)
+    base_h = (int(fa.get("id") or 17) * 31 + int(fb.get("id") or 29) * 131 + int(seed or 0) * 7 + len(twist or "") * 13) & 0x7FFFFFFF
+    w_idx = base_h % len(worlds)
+    if prev_setting and worlds[w_idx][0] == prev_setting:
+        w_idx = (w_idx + 1 + (int(seed or 0) % max(1, len(worlds) - 1))) % len(worlds)
+    auto_setting, protag, inciting = worlds[w_idx]
+
+    t_idx = (base_h // 3 + int(seed or 0)) % len(titles)
+    orig_ko, orig_en = titles[t_idx]
 
     user_twist = str(twist or "").strip()
+    setting = user_twist if user_twist else auto_setting
     if user_twist:
-        setting = user_twist
-        twist_core = f"'{user_twist}'"
-    else:
-        g_all = set(g_a_list + g_b_list)
-        if "SF" in g_all or "판타지" in g_all:
-            setting = "외부와 통신이 끊긴 고층 관측 타워"
-        elif "공포" in g_all or "미스터리" in g_all or "범죄" in g_all:
-            setting = "안개가 짙게 깔린 변두리 여관과 야간 철도역"
-        elif "로맨스" in g_all:
-            setting = "장마가 길게 이어지는 오래된 도심의 복도식 아파트"
-        elif "코미디" in g_all:
-            setting = "폐업을 앞둔 유서 깊은 호텔과 연회장"
-        elif "전쟁" in g_all or "역사" in g_all:
-            setting = f"{yr_a or '격동기'}의 경계선 마을"
-        else:
-            setting = f"{yr_a or '1990'}년대 정서가 남아 있는 낯선 교외 도시"
-        twist_core = f"'{setting}'"
+        orig_ko = f"{orig_ko} : {user_twist[:14]}"
 
-    dna_tag = f"<{fa['ko']}>({g_a})의 서사 구조 × <{fb['ko']}>({g_b})의 미장센"
-    twist_act2 = f" 특히 {twist_core}이라는 환경·설정이 인물의 선택지를 좁히며 갈등을 폭발시키는 결정적 장치로 작동한다." if user_twist else ""
-    twist_act3 = f" 결국 {twist_core}의 물리적·시간적 조건 자체가 마지막 반전의 열쇠가 되며," if user_twist else " 마지막 순간에 이르러"
+    dna_tag = f"<{fa['ko']}>({g_a})의 서사 문법 × <{fb['ko']}>({g_b})의 미장센"
+    dop_ref = fa.get("dop") or fb.get("dop") or fa.get("director") or "촬영감독"
+    comp_ref = fb.get("composer") or fa.get("composer") or ""
 
-    if tone == "melo":
-        logline = f"{dna_tag} — {twist_core}을 배경으로, 서로 다른 시간의 상처를 안고 살아가는 두 인물이 관계의 진실에 다가가는 오리지널 멜로."
-        act1 = f"이야기는 {twist_core}에서 시작된다. <{fa['ko']}>의 {g_a}식 절제된 리듬을 따라, 같은 공간을 맴돌면서도 선을 넘지 않던 두 인물이 작은 계기로 서로의 일상에 스며든다."
-        act2 = f"<{fb['ko']}>의 {g_b} 정서가 짙어지며 말보다 시선과 침묵이 감정을 밀어 올린다.{twist_act2} 각자가 감춰 둔 과거가 드러나면서 가까워질수록 어긋나는 아이러니가 깊어진다."
-        act3 = f"{twist_act3} 두 사람은 끝내 모든 말을 다 꺼내지 못한 채 {setting}에 각자의 기억을 남겨 두고 조용한 작별을 맞는다."
-        opening = f"EXT. {setting} — 늦은 오후. 낮은 햇빛이 스미는 공간 한쪽에 첫 번째 인물이 멈춰 서 있다. 카메라가 느리게 횡이동하면 프레임 반대편에서 또 다른 인물이 시선을 피하며 스쳐 지나간다."
-        v_note = f"{setting}의 자연광 변화와 <{fb['ko']}>식 색채 대비 위에 <{fa['ko']}>의 정교한 프레이밍을 결합한다."
-        s_note = f"대사를 최소화하고 현악 첼로·피아노의 단선율과 {setting}의 실제 공간음을 얇게 겹친다."
-    elif tone == "sf":
-        logline = f"{dna_tag} — {twist_core}에서 현실과 기록의 균열을 목격한 주인공이 세계의 구조를 의심하기 시작하는 오리지널 SF 미스터리."
-        act1 = f"무대는 {twist_core}. <{fa['ko']}>의 {g_a} 문법처럼, 일상의 질서를 관리하던 주인공이 설명할 수 없는 미세한 이상 징후와 미분류 기록을 발견하며 균열이 열린다."
-        act2 = f"<{fb['ko']}> 특유의 {g_b} 감성이 차가운 SF 설정에 스며든다.{twist_act2} 기록을 추적할수록 주인공은 자신이 믿어온 기억마저 외부 시스템의 편집 결과일 수 있음을 깨닫는다."
-        act3 = f"{twist_act3} 전체 시스템이 초기화되기 직전, 주인공은 완벽하게 복원된 가짜 안정 대신 불완전한 진실의 시간선을 선택한다."
-        opening = f"INT. {setting} — 새벽. 희미한 단색 조명만 켜진 공간에서 주인공이 정지 화면 속 미세한 프레임 어긋남을 확대하자, 존재해서는 안 될 장면이 드러난다."
-        v_note = f"2.39:1 와이드 렌즈와 유리·금속 반사광을 활용해 {setting}을 낯설고 차가운 초현실 공간으로 조형한다."
-        s_note = f"저역 아날로그 신스 드론과 {setting}의 공명 잔향(Reverb)을 길게 끌어 고립감을 극대화한다."
-    elif tone == "comedy":
-        logline = f"{dna_tag} — {twist_core}에서 사소한 거짓말이 눈덩이처럼 번지며 기묘한 군상극으로 치닫는 오리지널 블랙코미디."
-        act1 = f"배경은 {twist_core}. <{fa['ko']}>의 {g_a}식 정교한 사건 배치를 비틀어, 책임을 피하려던 평범한 인물이 사소한 실수를 감추다 엉뚱한 이해관계자들과 줄줄이 얽힌다."
-        act2 = f"<{fb['ko']}>의 {g_b} 리듬이 더해지며 사태는 통제를 벗어난다.{twist_act2} 모두가 진지하게 행동할수록 상황은 더 우스꽝스럽게 꼬여 간다."
-        act3 = f"{twist_act3} 한자리에 모인 인물들 앞에서 모든 거짓말이 가장 절묘한 타이밍에 폭로되고, 엉망이 된 {setting} 속에서 기묘한 해방감이 찾아온다."
-        opening = f"INT. {setting} — 낮. 완벽한 정면 대칭 구도 한가운데 앉은 주인공이 태연하게 일상을 유지하는 동안, 뒤편 창문 너머에서는 대형 소동이 실시간으로 벌어진다."
-        v_note = f"아이레벨 대칭 구도와 경쾌한 컷 전환으로 {setting} 속 인물들의 허세와 아이러니를 건조하게 포착한다."
-        s_note = "건조한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 블랙코미디 특유의 박자를 살린다."
+    if t_key == "melo":
+        logline = f"{dna_tag} — '{setting}'에서 근무하는 {protag}가 '{inciting}'을(를) 계기로 엇갈린 시간의 감정을 마주하는 오리지널 멜로."
+        act1 = f"무대는 {setting}. {protag}는 반복되는 일상 속에서 '{inciting}'을(를) 마주하며, <{fa['ko']}>의 {g_a}식 절제된 거리감을 유지한 채 상대의 흔적을 조용히 지켜보기 시작한다."
+        act2 = f"<{fb['ko']}>의 {g_b} 정서를 따라 대사보다 시선·침묵·물건이 관계를 이끈다. {setting}의 계절이 바뀌며 두 사람은 서로의 결핍을 알아채지만, 감추어 둔 과거의 선택이 수면 위로 떠오르며 거리가 흔들린다."
+        act3 = f"마지막 날 밤, {setting}에 남은 마지막 흔적 앞에서 두 사람은 끝내 모든 진실을 말로 꺼내지 않은 채 서로의 시간을 존중하는 담담한 작별을 택한다."
+        opening = f"EXT. {setting} — 해 질 녘. 낮은 자연광이 길게 드리운 공간에서 {protag}가 말없이 작업을 멈춘다. 프레임 가장자리로 낯선 그림자가 스쳐 지나가다 잠시 멈춰 선다."
+        v_note = f"{dop_ref}의 리듬을 참조해 {setting}의 자연광 변화와 35mm 필름 입자, 절제된 롱테이크로 감정의 여백을 남긴다."
+        s_note = (f"{comp_ref} 스타일의 " if comp_ref else "") + f"단선율 첼로·피아노 테마와 {setting}의 생활 소음(발소리·빗소리·기계음)을 얇게 겹친다."
+    elif t_key == "sf":
+        logline = f"{dna_tag} — '{setting}'의 {protag}가 '{inciting}'을(를) 발견하며 현실의 시간선과 기억을 의심하게 되는 오리지널 SF 미스터리."
+        act1 = f"배경은 {setting}. 일상의 프로토콜을 관리하던 {protag}는 <{fa['ko']}>의 {g_a} 구조처럼 '{inciting}'이라는 설명 불가한 오차를 발견하면서 금지된 기록에 접근한다."
+        act2 = f"<{fb['ko']}> 특유의 {g_b} 정서가 차가운 SF 공간에 스며든다. {setting}의 데이터를 복원할수록 주인공은 자신이 믿어온 현재의 기억마저 누군가 설계한 편집본일 가능성에 직면한다."
+        act3 = f"전체 시스템이 초기화되기 직전, {protag}는 {setting}의 제어실 한가운데서 완벽한 가짜 안정 대신 불완전한 진실의 시간선을 남기는 비가역적 선택을 내린다."
+        opening = f"INT. {setting} — 새벽. 단색 계기판 불빛만 깜박이는 어둠 속에서 {protag}가 정지 화면의 미세한 노이즈를 확대하자, 존재해서는 안 될 좌표와 장면이 드러난다."
+        v_note = f"2.39:1 아나모픽 와이드 렌즈와 유리·금속 반사광으로 {setting}을 차갑고 낯선 초현실 건축 공간으로 조형한다."
+        s_note = (f"{comp_ref}의 질감처럼 " if comp_ref else "") + f"저주파 아날로그 신스 드론과 {setting}의 공명 잔향(Reverb)을 길게 끌어 고립감을 극대화한다."
+    elif t_key == "comedy":
+        logline = f"{dna_tag} — '{setting}'에서 {protag}가 겪는 '{inciting}'이(가) 연쇄 오해로 번지며 통제 불능 군상극으로 치닫는 오리지널 블랙코미디."
+        act1 = f"무대는 {setting}. <{fa['ko']}>의 {g_a}식 정교한 사건 설계를 비틀어, 책임을 피하려던 {protag} 앞에 '{inciting}'이(가) 터지며 전혀 예상 못 한 인물들이 줄줄이 얽힌다."
+        act2 = f"<{fb['ko']}>의 {g_b} 리듬이 더해지며 상황은 눈덩이처럼 커진다. {setting} 안의 모든 인물이 저마다 진지하게 상황을 수습하려 들수록 아이러니는 더욱 우스꽝스럽게 꼬여 간다."
+        act3 = f"모든 이해관계자가 한자리에 모인 {setting}의 클라이맥스에서 거짓말이 가장 절묘한 타이밍에 폭로되고, 엉망이 된 현장 한가운데서 의외의 해방감이 찾아온다."
+        opening = f"INT. {setting} — 낮. 완벽한 정면 대칭 구도 한가운데 선 {protag}가 태연하게 미소 짓는 동안, 뒤편 유리문 너머에서는 대형 사고가 실시간으로 벌어지는 모습이 그대로 비친다."
+        v_note = f"정면 아이레벨 대칭 구도와 빠른 휩팬(Whip Pan) 컷 전환으로 {setting} 속 인물들의 허세와 아이러니를 건조하게 포착한다."
+        s_note = "경쾌한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 블랙코미디 특유의 박자와 타이밍을 살린다."
     else:
-        logline = f"{dna_tag} — {twist_core}에서 시작된 의문의 사건을 추적하며 진실과 집착의 이면을 파고드는 오리지널 서스펜스 스릴러."
-        act1 = f"{twist_core}의 평온한 표면 아래 균열이 생긴다. <{fa['ko']}>의 {g_a} 서사 구조를 계승해, 사건을 가장 먼저 목격한 인물이 오히려 의혹의 중심으로 몰리기 시작한다."
-        act2 = f"<{fb['ko']}>의 {g_b} 정서가 긴장감 아래 묵직하게 깔린다.{twist_act2} 단서를 맞출수록 주변 인물들의 알리바이가 서로 충돌하며 추적자와 표적의 경계가 뒤집힌다."
-        act3 = f"{twist_act3} 퇴로가 닫힌 {setting}의 폐쇄된 국면에서 감춰져 있던 진짜 동기가 드러나고, 사건이 끝난 뒤에도 서늘한 여운이 남는다."
-        opening = f"EXT. {setting} — 새벽. 고정된 카메라 앞을 한 인물이 천천히 가로질러 프레임 밖으로 사라진다. 텅 빈 공간에 발소리만 남았다가, 문이 닫히는 소리와 함께 컷이 넘어간다."
-        v_note = f"<{fa['ko']}>의 로우키 명암과 고정 카메라 구도 위에 <{fb['ko']}>의 색온도를 얹어 {setting}의 압박감을 조인다."
-        s_note = f"날카로운 현악 스트링과 {setting} 특유의 정적·환경 소음을 전면에 배치해 서스펜스를 유지한다."
+        logline = f"{dna_tag} — '{setting}'에서 일하는 {protag}가 '{inciting}'을(를) 추적하다 사건의 이면에 갇히는 오리지널 서스펜스 스릴러."
+        act1 = f"{setting}의 고요한 루틴에 균열이 생긴다. <{fa['ko']}>의 {g_a} 서사 구조를 계승해, '{inciting}'을(를) 가장 먼저 발견한 {protag}가 오히려 의혹의 중심으로 몰리기 시작한다."
+        act2 = f"<{fb['ko']}>의 {g_b} 정서가 긴장감 아래 묵직하게 깔린다. {setting} 곳곳의 단서를 맞출수록 관련자들의 알리바이가 정면으로 충돌하며, 누가 추적자이고 누가 표적인지 경계가 뒤집힌다."
+        act3 = f"퇴로가 차단된 {setting}의 폐쇄된 국면에서 마지막 진실과 진짜 배후의 동기가 드러나고, 사건이 끝난 뒤에도 지워지지 않는 서늘한 여운이 남는다."
+        opening = f"EXT. {setting} — 새벽. 고정된 카메라 앞을 {protag}가 천천히 가로질러 프레임 밖으로 사라진다. 텅 빈 화면에 발소리만 남았다가, 멀리서 철문이 닫히는 소리와 함께 컷이 넘어간다."
+        v_note = f"<{fa['ko']}>의 로우키 명암과 고정 카메라 구도 위에 <{fb['ko']}>의 색온도를 결합해 {setting}의 폐쇄적 압박감을 조인다."
+        s_note = (f"{comp_ref}의 긴장감처럼 " if comp_ref else "") + f"날카로운 현악 스타카토와 {setting}의 정적·기계 소음을 전면에 배치해 서스펜스를 끌어올린다."
 
     kw_all = [k for k in (kw_a + kw_b) if k]
-    kw_note = f" (키워드 DNA: {' · '.join(kw_all[:4])})" if kw_all else ""
+    kw_note = f" (DNA 키워드: {' · '.join(kw_all[:4])})" if kw_all else ""
 
     return {
-        "title": f"{fa['ko']} × {fb['ko']} DNA 기획안",
-        "en_title": f"ORIGINAL CONCEPT · {(fa['en'] or 'FILM A').upper()} × {(fb['en'] or 'FILM B').upper()}",
+        "title": orig_ko,
+        "en_title": orig_en,
+        "setting": setting,
         "logline": logline + kw_note,
         "act1": act1,
         "act2": act2,
@@ -4193,21 +4316,35 @@ def api_alchemy_fuse():
     tid_b = int(body.get("tmdb_b") or 0)
     tone = str(body.get("tone") or "thriller").strip().lower()
     twist = str(body.get("twist") or "").strip()[:120]
+    seed = int(body.get("seed") or 0)
+    prev_setting = str(body.get("prev_setting") or "").strip()[:120]
     if tid_a <= 0 or tid_b <= 0:
         return jsonify({"ok": False, "error": "두 영화를 모두 선택해 주세요"}), 400
+
+    # 두 영화의 TMDB 브리프를 병렬 + 24시간 RAM 캐시로 동시 조회 (기존 순차 호출 대비 2~10배 고속화!)
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
-    fa = _fetch_tmdb_film_brief(tid_a, key) if key else None
-    fb = _fetch_tmdb_film_brief(tid_b, key) if key else None
+    fa, fb = None, None
+    if key:
+        fut_a = _CUR_RESOLVE_POOL.submit(_fetch_tmdb_film_brief, tid_a, key)
+        fut_b = _CUR_RESOLVE_POOL.submit(_fetch_tmdb_film_brief, tid_b, key)
+        try:
+            fa = fut_a.result(timeout=4.0)
+        except Exception:
+            fa = None
+        try:
+            fb = fut_b.result(timeout=4.0)
+        except Exception:
+            fb = None
     if not fa:
         fa = {"id": tid_a, "ko": str(body.get("ko_a") or "영화 A"), "en": str(body.get("en_a") or "FILM A"), "year": str(body.get("year_a") or ""), "runtime": 110, "overview": "", "genres": ["드라마"], "director": str(body.get("dir_a") or "감독 A"), "cast": []}
     if not fb:
         fb = {"id": tid_b, "ko": str(body.get("ko_b") or "영화 B"), "en": str(body.get("en_b") or "FILM B"), "year": str(body.get("year_b") or ""), "runtime": 115, "overview": "", "genres": ["미스터리"], "director": str(body.get("dir_b") or "감독 B"), "cast": []}
 
-    story = _try_gemini_alchemy(fa, fb, tone, twist)
+    story = _try_gemini_alchemy(fa, fb, tone, twist, seed=seed, prev_setting=prev_setting)
     if story:
         story["source"] = "gemini"
     else:
-        story = _build_local_alchemy(fa, fb, tone, twist)
+        story = _build_local_alchemy(fa, fb, tone, twist, seed=seed, prev_setting=prev_setting)
     return jsonify({"ok": True, "filmA": fa, "filmB": fb, "story": story})
 
 

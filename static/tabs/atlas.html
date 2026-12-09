@@ -430,7 +430,7 @@ let filteredSpots = SPOTS.slice();
 // ── 3D 지구본 (Three.js) ──
 const canvas = $("globeCanvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 760 ? 1.5 : 1.8));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1.4, 0.1, 100);
 camera.position.set(0, 0.4, 4.15);
@@ -639,6 +639,7 @@ resize();
 
 (function tick() {
   requestAnimationFrame(tick);
+  if (document.hidden) return;
   if (autoSpin) targetRotY += 0.0016;
   rotY += (targetRotY - rotY) * 0.08;
   rotX += (targetRotX - rotX) * 0.08;

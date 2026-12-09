@@ -206,6 +206,8 @@
   var filmB = PRESET_FILMS[1];
   var activeTone = "thriller";
   var currentStory = null;
+  var fuseSeed = Math.floor(Math.random() * 900) + 1;
+  var lastSetting = "";
 
   function posterUrl(f) { return "/api/watch/poster/" + f.tmdbId + "?lang=ko&sz=w342"; }
   function cleanStillUrl(f) {
@@ -363,6 +365,7 @@
     btn.textContent = "생성 중…";
     $("pitchBox").innerHTML = '<p style="color:var(--mut);padding:24px 0">실제 영화 스틸컷과 줄거리·크레딧을 불러와 3막 트리트먼트를 구성하는 중입니다…</p>';
 
+    fuseSeed += 1;
     fetch("/api/alchemy/fuse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -370,7 +373,8 @@
         tmdb_a: filmA.tmdbId, tmdb_b: filmB.tmdbId,
         ko_a: filmA.ko, en_a: filmA.en, year_a: filmA.year, dir_a: filmA.director,
         ko_b: filmB.ko, en_b: filmB.en, year_b: filmB.year, dir_b: filmB.director,
-        tone: activeTone, twist: ($("twistIn").value || "").trim()
+        tone: activeTone, twist: ($("twistIn").value || "").trim(),
+        seed: fuseSeed, prev_setting: lastSetting
       })
     }).then(function (r) { return r.json(); }).then(function (d) {
       btn.disabled = false;
@@ -389,11 +393,14 @@
       }
       var st = d.story;
       currentStory = st;
-      var cleanPairTitle = filmA.ko + " × " + filmB.ko;
+      if (st.setting) lastSetting = st.setting;
+      var mainTitle = st.title || (filmA.ko + " × " + filmB.ko);
+      var dnaBadge = filmA.ko + " × " + filmB.ko + (st.setting ? (" · " + st.setting) : "");
       $("pitchBox").innerHTML =
         '<div class="pitch-top">' +
-          '<h2 class="pitch-title" id="edTitle" contenteditable="true">' + esc(cleanPairTitle) + '</h2>' +
-          '<span class="edit-tip">내용을 클릭해 직접 수정 가능</span>' +
+          '<div><h2 class="pitch-title" id="edTitle" contenteditable="true">' + esc(mainTitle) + '</h2>' +
+          '<div style="font-size:11.5px;color:var(--mut);margin-top:3px">' + esc(dnaBadge) + '</div></div>' +
+          '<span class="edit-tip">클릭해 수정 · 다시 누르면 새 세계관 생성</span>' +
         '</div>' +
         '<div class="logline" id="edLog" contenteditable="true">' + esc(st.logline) + '</div>' +
         '<div class="acts-grid">' +
