@@ -3910,7 +3910,7 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
     if is_bearer:
         headers["Authorization"] = "Bearer " + key
 
-    slice_idxs = rng.sample(range(len(_GLOBAL_UNIVERSE_SLICES)), min(3, len(_GLOBAL_UNIVERSE_SLICES)))
+    slice_idxs = rng.sample(range(len(_GLOBAL_UNIVERSE_SLICES)), min(2, len(_GLOBAL_UNIVERSE_SLICES)))
 
     def _query_slice(s_idx):
         spec = _GLOBAL_UNIVERSE_SLICES[s_idx]
@@ -3974,7 +3974,7 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
     ex_pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(slice_idxs))
     try:
         futs = [ex_pool.submit(_query_slice, idx) for idx in slice_idxs]
-        for fut in concurrent.futures.as_completed(futs, timeout=2.6):
+        for fut in concurrent.futures.as_completed(futs, timeout=1.8):
             try:
                 for item in (fut.result() or []):
                     if item[0] not in seen_ids:
@@ -3991,7 +3991,7 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
     return found[:want]
 
 
-def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop="", min_stills=3, hd=True):
+def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop="", min_stills=3, hd=True, fast_live=False):
     """포스터·프로모션 키아트 원천 차단(v348):
        1) IMDb still_frame(순수 본편 프레임, HD UX1400) & Film-Grab 최우선 추출
        2) 폴백 시 TMDB 상단 55% + 유투표 키아트 전면 배제, vote_count==0 & vote_average==0 본편 캡처만 허용!"""
@@ -4020,7 +4020,7 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
         params["api_key"] = key
 
     try:
-        r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}", params=params, headers=headers, timeout=1.9)
+        r = _YT_SESSION.get(f"https://api.themoviedb.org/3/movie/{tid}", params=params, headers=headers, timeout=(1.3 if fast_live else 1.8))
         if not r.ok:
             return None
         d_mv = r.json() or {}
@@ -4050,7 +4050,7 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
                 source_tag = "imdb_still"
         except Exception:
             pass
-    if len(st_hd) < min_stills and imdb_id and not _prov_is_cooled("imdb_htm"):
+    if not fast_live and len(st_hd) < min_stills and imdb_id and not _prov_is_cooled("imdb_htm"):
         try:
             from urllib.parse import quote as _uq
             im_h = _fetch_imdb_stills_html(imdb_id)
@@ -4061,7 +4061,7 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
             pass
 
     # 2순위: Film-Grab 순수 시네마 프레임 캡처
-    if len(st_hd) < min_stills and en and not _prov_is_cooled("filmgrab"):
+    if not fast_live and len(st_hd) < min_stills and en and not _prov_is_cooled("filmgrab"):
         try:
             from urllib.parse import quote as _uq
             fg_raw = _fetch_filmgrab_stills(en, str(year or ""))
@@ -4138,21 +4138,22 @@ def _resolve_global_movie_stills(tmdb_id, ko="", en="", year=0, exclude_backdrop
     return rec_tasting
 
 
-def _fetch_global_live_batch(kind="tasting", exclude_set=None, want=8, timeout_s=2.8):
-    """RAM 풀 부족 시 전 세계 TMDB Discover → 10-병렬 스틸 검증으로 즉시 신선한 영화 배치 생성."""
+def _fetch_global_live_batch(kind="tasting", exclude_set=None, want=8, timeout_s=2.0, fast_live=True):
+    """RAM 풀 부족 시 전 세계 TMDB Discover → 병렬 스틸 검증으로 초고속 신선 배치 생성."""
     ex = set(exclude_set or ())
-    cands = _discover_global_movie_candidates(kind=kind, exclude_set=ex, want=max(16, want * 3))
+    cands = _discover_global_movie_candidates(kind=kind, exclude_set=ex, want=max(12, want * 3))
     if not cands:
         return []
     min_s = 5 if kind == "quiz" else 3
     hd_flag = (kind == "tasting")
     out = []
     seen = set()
-    ex_p = concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(cands)))
+    lim = 12 if fast_live else 16
+    ex_p = concurrent.futures.ThreadPoolExecutor(max_workers=min(8 if fast_live else 6, len(cands)))
     try:
         futs = [
-            ex_p.submit(_resolve_global_movie_stills, c[0], c[1], c[2], c[3], c[4], min_s, hd_flag)
-            for c in cands[:16]
+            ex_p.submit(_resolve_global_movie_stills, c[0], c[1], c[2], c[3], c[4], min_s, hd_flag, fast_live)
+            for c in cands[:lim]
         ]
         for fut in concurrent.futures.as_completed(futs, timeout=timeout_s):
             try:
@@ -4183,7 +4184,7 @@ def _replenish_global_reservoir_bg(kind="tasting", exclude_set=None, target_add=
         try:
             with _MEDIA_CACHE_LOCK:
                 have = set(_GLOBAL_QUIZ_CACHE.keys() if kind == "quiz" else _GLOBAL_TASTING_CACHE.keys())
-            _fetch_global_live_batch(kind=kind, exclude_set=ex_copy | have, want=target_add, timeout_s=7.5)
+            _fetch_global_live_batch(kind=kind, exclude_set=ex_copy | have, want=target_add, timeout_s=6.5, fast_live=False)
         except Exception:
             pass
         finally:
@@ -4194,10 +4195,15 @@ def _replenish_global_reservoir_bg(kind="tasting", exclude_set=None, target_add=
 
 
 def _boot_prewarm_quiz():
-    """경량 부팅 워커(v350): 외부 HTTP 폭주 없이 DB에 저장된 검증 퀴즈 60편만 RAM에 조용히 적재."""
-    time.sleep(3.5)
+    """경량 부팅 워커(v357): DB 검증 퀴즈 60편 RAM 적재 후 유휴 시 글로벌 테이스팅 6편만 가볍게 선예열."""
+    time.sleep(3.0)
     try:
         _quiz_db_hydrate_ram_sample(60)
+    except Exception:
+        pass
+    time.sleep(2.5)
+    try:
+        _replenish_global_reservoir_bg("tasting", set(), target_add=6)
     except Exception:
         pass
 
@@ -4460,12 +4466,20 @@ def watch_tasting_batch():
             "backup": fast_st[3:10],
         }
 
-    # 0-A) 전 세계 모든 영화 풀(기본): _GLOBAL_TASTING_CACHE(~1ms) 우선 추출 + 부족 시 10-병렬 TMDB Discover 무한 확장!
+    # 0-A) 전 세계 모든 영화 풀(기본): RAM(~1ms)에 3편 이상 있으면 외부 대기 0ms 즉시 반환 + 백그라운드 무한 보충!
     ram_cands = []
     if pool_mode == "all":
         with _MEDIA_CACHE_LOCK:
             glob_ram = [
                 v[1] for tid, v in _GLOBAL_TASTING_CACHE.items()
+                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+            ]
+            # 콜드 스타트 시 이미 검증된 RAM(DB 퀴즈·예술영화 캐시)도 0ms 즉시 합류시켜 첫 화면 대기 제거!
+            aux_ram = [
+                v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
+                if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
+            ] + [
+                v[1] for tid, v in _TASTING_ARTHOUSE_CACHE.items()
                 if tid not in ex_set and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
             ]
         if glob_ram:
@@ -4477,8 +4491,19 @@ def watch_tasting_batch():
                     picked_list.append(item)
                     if len(picked_list) >= count:
                         break
-        if len(picked_list) < count:
-            live_t = _fetch_global_live_batch("tasting", exclude_set=ex_set | picked_ids, want=max(4, count - len(picked_list)), timeout_s=2.8)
+        # 글로벌 RAM이 부족하면 이미 RAM에 있는 검증 영화로 0ms 먼저 채우고 백그라운드에서 글로벌 풀 대량 보충!
+        if len(picked_list) < count and aux_ram:
+            rng.shuffle(aux_ram)
+            for rec in aux_ram:
+                item = _pack_item(rec)
+                if item and item["tmdb_id"] not in picked_ids:
+                    picked_ids.add(item["tmdb_id"])
+                    picked_list.append(item)
+                    if len(picked_list) >= count:
+                        break
+        # 정말 RAM 전체에 2편도 없을 때만 동기 live fetch 수행 (최대 1.8초 조기 반환)
+        if len(picked_list) < 2:
+            live_t = _fetch_global_live_batch("tasting", exclude_set=ex_set | picked_ids, want=3, timeout_s=1.8, fast_live=True)
             for rec_g in live_t:
                 item_g = _pack_item(rec_g)
                 if item_g and item_g["tmdb_id"] not in picked_ids:
@@ -4486,10 +4511,10 @@ def watch_tasting_batch():
                     picked_list.append(item_g)
                     if len(picked_list) >= count:
                         break
-        if len(glob_ram) < 28:
-            _replenish_global_reservoir_bg("tasting", ex_set | picked_ids, target_add=20)
+        if len(glob_ram) < 24:
+            _replenish_global_reservoir_bg("tasting", ex_set | picked_ids, target_add=14)
 
-    # 0-B) 예술·작가주의 큐레이션 풀 선택 시
+    # 0-B) 예술·작가주의 큐레이션 풀 선택 시 (RAM 2편 이상이면 즉시 1ms 반환!)
     if pool_mode == "arthouse":
         with _MEDIA_CACHE_LOCK:
             art_ram = [
@@ -4505,14 +4530,14 @@ def watch_tasting_batch():
                     picked_list.append(item)
                     if len(picked_list) >= count:
                         break
-        if len(picked_list) < count:
+        if len(picked_list) < 2:
             art_todo = [r[0] for r in _TASTING_ARTHOUSE_CATALOG if r[0] not in ex_set and r[0] not in picked_ids]
             if art_todo:
-                sample_art = rng.sample(art_todo, min(max(6, (count - len(picked_list)) + 3), len(art_todo)))
-                ex_a = concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(sample_art)))
+                sample_art = rng.sample(art_todo, min(6, len(art_todo)))
+                ex_a = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(sample_art)))
                 try:
                     futs_a = [ex_a.submit(_resolve_tasting_arthouse_stills, tid) for tid in sample_art]
-                    for fut in concurrent.futures.as_completed(futs_a, timeout=2.6):
+                    for fut in concurrent.futures.as_completed(futs_a, timeout=2.0):
                         try:
                             rec_a = fut.result()
                         except Exception:
@@ -4521,27 +4546,22 @@ def watch_tasting_batch():
                         if item_a and item_a["tmdb_id"] not in picked_ids:
                             picked_ids.add(item_a["tmdb_id"])
                             picked_list.append(item_a)
-                            if len(picked_list) >= count:
+                            if len(picked_list) >= 3:
                                 break
                 except concurrent.futures.TimeoutError:
                     pass
                 finally:
                     ex_a.shutdown(wait=False, cancel_futures=True)
-        if len(art_ram) < 28:
-            _prewarm_arthouse_tasting_bg(ex_set | picked_ids, count=16)
+        if len(art_ram) < 20:
+            _prewarm_arthouse_tasting_bg(ex_set | picked_ids, count=12)
 
-    # 1) 전체 혼합 모드 또는 예술 풀 소진 시 RAM 퀴즈 캐시(~1ms) 보충
-    if len(picked_list) < count:
+    # 1) RAM 퀴즈 캐시 보조 보충 (예술 풀 소진 시)
+    if len(picked_list) < 2:
         with _MEDIA_CACHE_LOCK:
             ram_cands = [
                 v[1] for tid, v in _QUIZ_STILLS_CACHE.items()
                 if tid not in ex_set and tid not in picked_ids and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
             ]
-            if pool_mode == "all":
-                ram_cands.extend([
-                    v[1] for tid, v in _TASTING_ARTHOUSE_CACHE.items()
-                    if tid not in ex_set and tid not in picked_ids and now - v[0] < _POSTER_TTL and len(v[1].get("stills") or []) >= 3
-                ])
         if ram_cands:
             rng.shuffle(ram_cands)
             for rec in ram_cands:
@@ -4552,8 +4572,8 @@ def watch_tasting_batch():
                     if len(picked_list) >= count:
                         break
 
-    # 2) 부족분은 PostgreSQL 영구 검증 스틸 은행에서 1회 쿼리로 보충
-    if len(picked_list) < count and _ensure_quiz_db():
+    # 2) RAM이 정말 비었을 때만(< 2편) PostgreSQL 영구 검증 스틸 은행에서 1회 쿼리로 보충
+    if len(picked_list) < 2 and _ensure_quiz_db():
         need = count - len(picked_list)
         all_ex = list(ex_set | picked_ids)
         try:

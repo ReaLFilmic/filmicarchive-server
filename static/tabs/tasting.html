@@ -188,20 +188,6 @@
   .chipbtn:disabled{opacity:.5;cursor:default}
   .chipbtn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 
-  /* 발견한 영화 아카이브 스트립 */
-  .found-box{
-    margin-top:18px;padding:13px 15px;border-radius:12px;
-    border:1px solid var(--edge);background:var(--panel);
-  }
-  .found-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--mut);margin-bottom:9px}
-  .found-list{display:flex;gap:8px;flex-wrap:wrap}
-  .found-chip{
-    display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px 0 4px;border-radius:999px;
-    border:1px solid var(--edge);background:var(--panel2);color:var(--ink);
-    font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:border-color .15s;
-  }
-  .found-chip:hover{border-color:var(--sky)}
-  .found-chip img{width:22px;height:22px;border-radius:50%;object-fit:cover;display:block}
 
   .load-box{
     padding:72px 20px;text-align:center;color:var(--mut);font-size:13.5px;
@@ -250,7 +236,6 @@
     <div class="load-box">아직 평가하지 않은 영화 스틸컷을 고르는 중…</div>
   </main>
 
-  <section id="foundWrap"></section>
 </div>
 
 <script>
@@ -271,10 +256,9 @@
   }
 
   var SEEN_LS_KEY  = "tasting_seen_v1";
-  var FOUND_LS_KEY = "tasting_found_v1";
+  var QUEUE_SS_KEY = "tasting_queue_ss_v2";
   var seenOrder = [];
   var seenSet = {};
-  var foundList = [];
 
   var queue = [];
   var current = null;       // { tmdb_id, ko, en, year, stills, backup }
@@ -298,8 +282,15 @@
       }
     } catch (e) {}
     try {
-      var fd = JSON.parse(localStorage.getItem(FOUND_LS_KEY) || "[]");
-      if (Array.isArray(fd)) foundList = fd.filter(function (x) { return x && x.tmdbId; }).slice(0, 16);
+      var ssQ = JSON.parse(sessionStorage.getItem(QUEUE_SS_KEY) || "[]");
+      if (Array.isArray(ssQ)) {
+        var ratedInit = getRatedTmdbIds();
+        ssQ.forEach(function (it) {
+          if (it && it.tmdb_id && Array.isArray(it.stills) && it.stills.length >= 2 && !ratedInit[it.tmdb_id] && !seenSet[it.tmdb_id]) {
+            queue.push(it);
+          }
+        });
+      }
     } catch (e) {}
   })();
 
@@ -345,12 +336,11 @@
     try { localStorage.setItem(SEEN_LS_KEY, JSON.stringify(seenOrder)); } catch (e) {}
   }
 
-  function saveFound(obj) {
-    if (!obj || !obj.tmdbId) return;
-    var tid = Number(obj.tmdbId);
-    foundList = [obj].concat(foundList.filter(function (x) { return Number(x.tmdbId) !== tid; })).slice(0, 16);
-    try { localStorage.setItem(FOUND_LS_KEY, JSON.stringify(foundList)); } catch (e) {}
-    renderFoundStrip();
+  function persistQueueSs() {
+    try {
+      var slim = queue.filter(function (x) { return x && !x._badStills && x.stills && x.stills.length >= 2; }).slice(0, 8);
+      sessionStorage.setItem(QUEUE_SS_KEY, JSON.stringify(slim));
+    } catch (e) {}
   }
 
 
@@ -684,8 +674,9 @@
         if (queue.some(function (q) { return q.tmdb_id === it.tmdb_id; })) return;
         queue.push(it);
       });
+      persistQueueSs();
       // 대기열 앞쪽 2편 스틸 HD 시각 중복 제거 + 미리 디코딩
-      queue.slice(0, 2).forEach(function (qIt) { cleanItemStillsBg(qIt, false).then(preloadStills); });
+      queue.slice(0, 2).forEach(function (qIt) { cleanItemStillsBg(qIt, false).then(function (cl) { persistQueueSs(); if (cl && !cl._badStills) preloadStills(cl); }); });
       return items;
     }).catch(function () {
       fetchingBatch = false;
@@ -721,7 +712,7 @@
   function updateStatPill() {
     var el = $("statPill");
     if (!el) return;
-    el.textContent = "넘김 " + passedCnt + " · 발견 " + foundList.length;
+    el.textContent = passedCnt > 0 ? ("넘김 " + passedCnt + "편") : "미평가 탐색";
   }
 
   function nextMovie(countAsPass) {
@@ -740,9 +731,10 @@
     while (queue.length > 0 && queue[0] && queue[0]._badStills) queue.shift();
     if (queue.length > 0) {
       current = queue.shift();
+      persistQueueSs();
       cleanItemStillsBg(current, true);
       preloadStills(current);
-      if (queue.length > 0) cleanItemStillsBg(queue[0], false).then(function (q0) { if (q0 && !q0._badStills) preloadStills(q0); });
+      if (queue.length > 0) cleanItemStillsBg(queue[0], false).then(function (q0) { persistQueueSs(); if (q0 && !q0._badStills) preloadStills(q0); });
       renderStage();
       if (queue.length <= 3) fetchMoreBatch(6);
       return;
@@ -776,13 +768,6 @@
     revealLoading = true;
     critLoading = true;
 
-    saveFound({
-      tmdbId: tid,
-      ko: current.ko || current.en || "",
-      en: current.en || "",
-      year: current.year || "",
-      poster: ""
-    });
     renderStage();
 
     // 1) TMDB 전체 상세 정보(포스터·줄거리·감독·출연·OTT·예고편·추가 스틸컷)
@@ -792,13 +777,6 @@
         revealDetail = det || null;
         revealLoading = false;
         if (det) {
-          saveFound({
-            tmdbId: tid,
-            ko: det.ko || current.ko || det.en || "",
-            en: det.en || current.en || "",
-            year: det.year || current.year || "",
-            poster: det.poster || ""
-          });
           // 공개 후 추가 스틸컷도 HD(w1280) 승격 + 시각 지문 중복 완전 제거 (최대 6장)
           if (Array.isArray(det.stills) && det.stills.length) {
             var candMerge = current.stills.concat(det.stills.map(toHdStillUrl));
@@ -1093,33 +1071,9 @@
     bindRevealActions();
   }
 
-  function renderFoundStrip() {
-    var box = $("foundWrap");
-    if (!box) return;
-    if (!foundList.length) { box.innerHTML = ""; return; }
-    box.innerHTML =
-      '<div class="found-box">' +
-        '<div class="found-hd"><span>블라인드로 발견한 영화 (클릭해 상세 보기)</span><span>' + foundList.length + '편</span></div>' +
-        '<div class="found-list">' +
-          foundList.map(function (f, i) {
-            return '<button type="button" class="found-chip" data-fidx="' + i + '">' +
-              (f.poster ? '<img src="' + esc(f.poster.replace("/t/p/w342/", "/t/p/w92/")) + '" alt="" loading="lazy">' : '') +
-              '<span>' + esc(f.ko || f.en) + (f.year ? ' (' + esc(f.year) + ')' : '') + '</span>' +
-            '</button>';
-          }).join("") +
-        '</div>' +
-      '</div>';
-    Array.prototype.forEach.call(box.querySelectorAll("[data-fidx]"), function (btn) {
-      btn.onclick = function () {
-        var f = foundList[parseInt(btn.getAttribute("data-fidx"), 10)];
-        if (f) openDetailModal(f);
-      };
-    });
-  }
-
   function resetHistory() {
     seenOrder = []; seenSet = {}; passedCnt = 0; queue = [];
-    try { localStorage.removeItem(SEEN_LS_KEY); } catch (e) {}
+    try { localStorage.removeItem(SEEN_LS_KEY); sessionStorage.removeItem(QUEUE_SS_KEY); } catch (e) {}
     nextMovie(false);
   }
 
@@ -1128,6 +1082,7 @@
     poolMode = (poolMode === "all") ? "arthouse" : "all";
     this.textContent = (poolMode === "all") ? "전 세계 모든 영화" : "예술 · 작가주의";
     queue = [];
+    try { sessionStorage.removeItem(QUEUE_SS_KEY); } catch (e) {}
     nextMovie(false);
   };
 
@@ -1181,7 +1136,6 @@
     setInterval(report, 900);
   })();
 
-  renderFoundStrip();
   nextMovie(false);
 })();
 </script>

@@ -3010,10 +3010,13 @@
   APP.fetchTastingBatch = function (count, excludeIds, pool) {
     if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve([]);
     var poolMode = (pool === "arthouse") ? "arthouse" : "all";
-    if (_tastingPre && poolMode === "all" && (!excludeIds || excludeIds.length <= 2)) {
+    if (_tastingPre && poolMode === "all") {
       var hitT = _tastingPre; _tastingPre = null;
+      var exMap = {};
+      if (Array.isArray(excludeIds)) excludeIds.forEach(function (id) { if (id) exMap[Number(id)] = 1; });
       return hitT.then(function (items) {
-        if (items && items.length) return items;
+        var usable = (items || []).filter(function (it) { return it && it.tmdb_id && !exMap[Number(it.tmdb_id)]; });
+        if (usable.length >= 2) return usable;
         return APP.fetchTastingBatch(count, excludeIds, poolMode);
       });
     }
@@ -5288,7 +5291,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "356";
+  var TAB_VER = "357";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -11142,7 +11145,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=356").then(function (mod) {
+          import("/xray.js?v=357").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11155,7 +11158,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=356").then(function (mod) {
+          import("/diorama25d.js?v=357").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
