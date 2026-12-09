@@ -342,7 +342,7 @@ def social_user_profile(target_uid):
         sc = float(r[1])
         cmt = str(r[2] or "").strip()
         sp = bool(r[3])
-        wat = r[4].isoformat() if r[4] else ""
+        wat = r[4].isoformat() if (r[4] and getattr(r[4], "year", 9999) >= 1971) else ""
         uat = r[5].isoformat() if r[5] else ""
         their_map[tid] = sc
         their_meta[tid] = {"comment": cmt, "spoiler": sp, "watched_at": wat, "updated_at": uat}

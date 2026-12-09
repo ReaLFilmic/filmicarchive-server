@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=323";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=328";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -5806,16 +5806,16 @@ export class Theater {
     const pb1Tex = loadPbrTex(W + "y2k_pinboard_1.webp", { repeat: [1, 1], color: true, aniso });
     const pb2Tex = loadPbrTex(W + "y2k_pinboard_2.webp", { repeat: [1, 1], color: true, aniso });
     const pb1Mat = new THREE.MeshStandardMaterial({
-      map: pb1Tex, color: 0x362a3a, emissive: 0xffffff, emissiveMap: pb1Tex, emissiveIntensity: 0.44,
-      roughness: 0.42, metalness: 0.02, transparent: true, opacity: 1.0,
+      map: pb1Tex, color: 0x524658, emissive: 0xffffff, emissiveMap: pb1Tex, emissiveIntensity: 0.44,
+      roughness: 0.42, metalness: 0.02, transparent: false,
     });
     const pb2Mat = new THREE.MeshStandardMaterial({
-      map: pb2Tex, color: 0x362a3a, emissive: 0xffffff, emissiveMap: pb2Tex, emissiveIntensity: 0.44,
-      roughness: 0.42, metalness: 0.02, transparent: true, opacity: 1.0,
+      map: pb2Tex, color: 0x524658, emissive: 0xffffff, emissiveMap: pb2Tex, emissiveIntensity: 0.44,
+      roughness: 0.42, metalness: 0.02, transparent: false,
     });
     this.wonderFadeMats.push(
-      { m: pb1Mat, base: 1.0, baseEmissive: 0.44, kind: "y2k" },
-      { m: pb2Mat, base: 1.0, baseEmissive: 0.44, kind: "y2k" },
+      { m: pb1Mat, base: 1.0, baseEmissive: 0.44, keepOpaque: true, kind: "y2k" },
+      { m: pb2Mat, base: 1.0, baseEmissive: 0.44, keepOpaque: true, kind: "y2k" },
     );
 
     const teen2000sIds = [10625, 9603, 8835, 4951, 10330, 9880, 10096, 194];
@@ -5839,10 +5839,10 @@ export class Theater {
 
         const fbTex = (mvIdx % 2 === 0) ? postFallbackA : postFallbackB;
         const pMat = new THREE.MeshStandardMaterial({
-          map: fbTex, color: 0x342838, emissive: 0xffffff, emissiveMap: fbTex, emissiveIntensity: 0.48,
-          roughness: 0.30, metalness: 0.02, transparent: true, opacity: 1.0,
+          map: fbTex, color: 0x504458, emissive: 0xffffff, emissiveMap: fbTex, emissiveIntensity: 0.48,
+          roughness: 0.30, metalness: 0.02, transparent: false,
         });
-        this.wonderFadeMats.push({ m: pMat, base: 1.0, baseEmissive: 0.48, kind: "y2k" });
+        this.wonderFadeMats.push({ m: pMat, base: 1.0, baseEmissive: 0.48, keepOpaque: true, kind: "y2k" });
         this._bindRealPoster(pMat, teen2000sIds[mvIdx % teen2000sIds.length]);
         mvIdx++;
 
@@ -5871,7 +5871,7 @@ export class Theater {
         map: garTex, color: 0x3a2e3e, emissive: 0xffffff, emissiveMap: garTex, emissiveIntensity: 0.45,
         alphaTest: 0.14, transparent: true, opacity: 1.0, roughness: 0.35, side: THREE.DoubleSide,
       });
-      this.wonderFadeMats.push({ m: garMat, base: 1.0, baseEmissive: 0.45, kind: "y2k" });
+      this.wonderFadeMats.push({ m: garMat, base: 1.0, baseEmissive: 0.45, keepOpaque: true, kind: "y2k" });
       for (const gz of [-11.5, -0.9, 9.7, 20.3]) {
         const by = groundY(gz, sx * (ROOM.xMax - 1.2));
         const garMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.8), garMat);
@@ -5908,7 +5908,7 @@ export class Theater {
         map: st, color: 0x988ca0, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.32,
         alphaTest: 0.16, transparent: true, opacity: 1.0, roughness: 0.24, metalness: 0.04,
       });
-      this.wonderFadeMats.push({ m, base: 1.0, baseEmissive: 0.32, kind: "y2k" });
+      this.wonderFadeMats.push({ m, base: 1.0, baseEmissive: 0.32, keepOpaque: true, kind: "y2k" });
       return { m, w: sd.w, h: sd.h };
     });
 
@@ -6565,9 +6565,9 @@ export class Theater {
         normalMap: panoNrm, normalScale: new THREE.Vector2(0.85, 0.85),
         roughnessMap: panoRgh, aoMap: panoAo, aoMapIntensity: 0.60,
         roughness: 0.14, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.28,
-        transparent: true, opacity: 1.0,
+        transparent: false,
       });
-      this.wonderFadeMats.push({ m, base: 1.0, baseEmissive: 0.62, kind: "wallgirl" });
+      this.wonderFadeMats.push({ m, base: 1.0, baseEmissive: 0.62, keepOpaque: true, kind: "wallgirl" });
       return m;
     };
 
@@ -6597,9 +6597,9 @@ export class Theater {
     const trioMat = new THREE.MeshPhysicalMaterial({
       map: trioTex, color: 0x5c524c, emissive: 0xfff8f2, emissiveMap: trioTex, emissiveIntensity: 0.64,
       roughness: 0.14, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25,
-      transparent: true, opacity: 1.0,
+      transparent: false,
     });
-    this.wonderFadeMats.push({ m: trioMat, base: 1.0, baseEmissive: 0.64, kind: "wallgirl" });
+    this.wonderFadeMats.push({ m: trioMat, base: 1.0, baseEmissive: 0.64, keepOpaque: true, kind: "wallgirl" });
     const rearTrio = new THREE.Mesh(new THREE.PlaneGeometry(wallW - 1.2, 10.6), trioMat);
     rearTrio.rotation.y = Math.PI;
     rearTrio.position.set(0, LOUNGE_FLOOR_Y + DOOR_H + 6.4, ROOM.zMax - 0.06);
@@ -15605,11 +15605,19 @@ export class Theater {
     }
     if (this.wonderFadeMats) {
       this.wonderFadeMats.forEach((fm) => {
-        fm.m.opacity = fm.base * darkOn;
-        if (fm.baseEmissive != null && "emissiveIntensity" in fm.m) {
-          fm.m.emissiveIntensity = fm.baseEmissive * darkOn;
+        if (fm.keepOpaque) {
+          fm.m.opacity = fm.base;
+          fm.m.visible = true;
+          if (fm.baseEmissive != null && "emissiveIntensity" in fm.m) {
+            fm.m.emissiveIntensity = fm.baseEmissive * darkOn;
+          }
+        } else {
+          fm.m.opacity = fm.base * darkOn;
+          if (fm.baseEmissive != null && "emissiveIntensity" in fm.m) {
+            fm.m.emissiveIntensity = fm.baseEmissive * darkOn;
+          }
+          fm.m.visible = darkOn > 0.005;
         }
-        fm.m.visible = darkOn > 0.005;
       });
     }
     if (this.loungeLights) {

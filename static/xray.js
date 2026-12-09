@@ -40,7 +40,7 @@ async function getAiFaceDetector() {
           delegate: "CPU",
         },
         runningMode: "IMAGE",
-        minDetectionConfidence: 0.38,
+        minDetectionConfidence: 0.25,
       });
       return det;
     } catch (e) {
@@ -73,38 +73,63 @@ async function detectRealFaces(img) {
     }
   } catch (_) {}
 
-  // 2) MediaPipe BlazeFace AI 감지기
+  // 2) MediaPipe BlazeFace 멀티스케일 + 흑백/저조도 대비 보정 다중 패스 (원거리 인물·흑백영화 인식 강화)
   try {
     const det = await Promise.race([
       getAiFaceDetector(),
-      new Promise((res) => setTimeout(() => res(null), 5500)),
+      new Promise((res) => setTimeout(() => res(null), 6000)),
     ]);
     if (det) {
-      // 안정적인 추론을 위해 임시 캔버스(최대 640px)에 그려 전달
-      const sc = Math.min(1, 640 / Math.max(1, img.naturalWidth));
-      const cw = Math.max(160, Math.round(img.naturalWidth * sc));
-      const ch = Math.max(90, Math.round(img.naturalHeight * sc));
-      const tmp = document.createElement("canvas");
-      tmp.width = cw; tmp.height = ch;
-      tmp.getContext("2d").drawImage(img, 0, 0, cw, ch);
-      const out = det.detect(tmp);
-      const list = (out && out.detections) || [];
-      if (list.length > 0) {
-        return list.map((d) => {
+      const iw = Math.max(1, img.naturalWidth), ih = Math.max(1, img.naturalHeight);
+      const rawFaces = [];
+      const runCrop = (sx, sy, sw, sh, enhanceContrast) => {
+        const sc = Math.min(1, 512 / Math.max(sw, sh));
+        const cw = Math.max(140, Math.round(sw * sc));
+        const ch = Math.max(90, Math.round(sh * sc));
+        const tmp = document.createElement("canvas");
+        tmp.width = cw; tmp.height = ch;
+        const g = tmp.getContext("2d");
+        if (enhanceContrast) g.filter = "contrast(1.32) brightness(1.16)";
+        g.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+        g.filter = "none";
+        const out = det.detect(tmp);
+        const list = (out && out.detections) || [];
+        for (const d of list) {
           const bb = d.boundingBox;
-          const sc0 = (d.categories && d.categories[0] && d.categories[0].score) || 0.7;
-          return {
-            x: (bb.originX + bb.width * 0.5) / cw,
-            y: (bb.originY + bb.height * 0.5) / ch,
-            bx: bb.originX / cw,
-            by: bb.originY / ch,
-            bw: bb.width / cw,
-            bh: bb.height / ch,
-            score: sc0,
-            ai: true,
-          };
-        }).sort((a, b) => a.x - b.x);
+          const sc0 = (d.categories && d.categories[0] && d.categories[0].score) || 0.5;
+          const nx = (sx + (bb.originX / cw) * sw) / iw;
+          const ny = (sy + (bb.originY / ch) * sh) / ih;
+          const nw = ((bb.width / cw) * sw) / iw;
+          const nh = ((bb.height / ch) * sh) / ih;
+          if (nw < 0.025 || nh < 0.035 || nw > 0.72) continue;
+          rawFaces.push({ x: nx + nw * 0.5, y: ny + nh * 0.5, bx: nx, by: ny, bw: nw, bh: nh, score: sc0, ai: true });
+        }
+      };
+
+      runCrop(0, 0, iw, ih, false);
+      runCrop(0, 0, iw * 0.58, ih, false);
+      runCrop(iw * 0.42, 0, iw * 0.58, ih, false);
+      if (rawFaces.length < 2) {
+        runCrop(0, 0, iw, ih, true);
+        runCrop(iw * 0.35, 0, iw * 0.65, ih, true);
       }
+
+      rawFaces.sort((a, b) => b.score - a.score);
+      const kept = [];
+      for (const f of rawFaces) {
+        let dup = false;
+        for (const k of kept) {
+          const ix1 = Math.max(f.bx, k.bx), iy1 = Math.max(f.by, k.by);
+          const ix2 = Math.min(f.bx + f.bw, k.bx + k.bw), iy2 = Math.min(f.by + f.bh, k.by + k.bh);
+          const inter = Math.max(0, ix2 - ix1) * Math.max(0, iy2 - iy1);
+          const areaA = f.bw * f.bh, areaB = k.bw * k.bh;
+          const iou = inter / Math.max(1e-6, areaA + areaB - inter);
+          const dist = Math.hypot(f.x - k.x, f.y - k.y);
+          if (iou > 0.25 || dist < Math.max(f.bw, k.bw) * 0.55) { dup = true; break; }
+        }
+        if (!dup && kept.length < 8) kept.push(f);
+      }
+      if (kept.length > 0) return kept.sort((a, b) => a.x - b.x);
     }
   } catch (_) {}
 
@@ -589,7 +614,7 @@ export async function mountStillXray(container, rawUrl) {
           `<div class="xr-kv"><span>화면비 · 구도 / 인물 분석</span><b>${info.aspect} : 1 · ${info.framing}</b></div>` +
           `<div class="xr-kv"><span>${info.isBW ? "모노크롬 계조 · 콘트라스트" : "광원 색온도 · 톤 추정"}</span><b>${info.colorTemp}</b></div>` +
           `<div class="xr-kv"><span>${info.isBW ? "Luma Waveform Monitor (IRE 0–100)" : "RGB Waveform Monitor (IRE 0–100)"}</span><canvas id="xrWave" width="260" height="62" style="width:100%;height:62px;border-radius:6px;margin-top:4px;display:block"></canvas></div>` +
-          `<div class="xr-pal">${info.palette.map((c) => `<span style="background:${c}" title="${c}"><i>${c}</i></span>`).join("")}</div>` +
+          `<div class="xr-pal">${info.palette.map((c) => { const rv = parseInt(c.slice(1,3),16)||0, gv = parseInt(c.slice(3,5),16)||0, bv = parseInt(c.slice(5,7),16)||0; const isLt = (0.299*rv+0.587*gv+0.114*bv) > 155; return `<span style="background:${c}" title="${c}"><i style="${isLt ? "color:#111;text-shadow:none" : ""}">${c}</i></span>`; }).join("")}</div>` +
         `</aside>` +
       `</div>`;
 

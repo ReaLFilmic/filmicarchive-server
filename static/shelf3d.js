@@ -2729,6 +2729,29 @@ class PhotorealShelf3D {
     }
   }
 
+  setPosterLive(id, newUrl) {
+    if (this.disposed || !id || !newUrl) return;
+    const item = this.items.find((it) => it && it.film && it.film.id === id);
+    if (item) item.poster = newUrl;
+    const rec = this.cases.find((c) => c && c.id === id);
+    const wantSz = this.isMobile ? "w342" : "w500";
+    if (rec) {
+      rec.posterUrl = newUrl;
+      if (this.view === "spine") {
+        this._loadSpinePosterImg(rec, newUrl);
+      } else {
+        this._loadPosterForCase(rec, newUrl, wantSz);
+      }
+    }
+    if (this.showcase && this.showcase.id === id && this.showcase.caseRec) {
+      this.showcase.caseRec.posterUrl = newUrl;
+      this.showcase.hiPosterReady = false;
+      this._loadPosterForCase(this.showcase.caseRec, newUrl, wantSz);
+    }
+    this._layoutSig = "";
+    this._wake();
+  }
+
   dispose() {
     this.disposed = true;
     if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = 0; }

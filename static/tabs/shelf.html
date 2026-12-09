@@ -1994,6 +1994,46 @@ window.addEventListener("message", function (e) {
     border-color: rgba(0,0,0,.10) !important;
     box-shadow: 0 18px 44px rgba(0,0,0,.12) !important;
   }
+
+  /* ══ 3D 진열장 포스터 전환/선택 플로팅 바 & 피커 (v328) ══ */
+  .s3d-pbar{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:12;
+    display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;
+    background:rgba(12,13,18,.86);border:1px solid rgba(255,255,255,.16);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 12px 32px rgba(0,0,0,.45);max-width:calc(100% - 20px);
+  }
+  .s3d-pbar[hidden]{display:none !important}
+  .s3d-pbar b{font-size:12px;color:#f4f4f7;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s3d-pbtn{
+    height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.22);
+    background:#f4f4f7;color:#111114;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;
+  }
+  .s3d-pbtn.sec{background:rgba(255,255,255,.08);color:#e4e6ee;font-weight:700}
+  .s3d-ppick{
+    position:absolute;inset:12px;z-index:16;border-radius:14px;padding:14px;
+    background:rgba(13,14,19,.95);border:1px solid rgba(255,255,255,.16);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    display:flex;flex-direction:column;gap:10px;overflow:hidden;color:#f4f4f7;
+  }
+  .s3d-ppick[hidden]{display:none !important}
+  .s3d-pp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+  .s3d-pp-hd b{font-size:13.5px;font-weight:800}
+  .s3d-pp-grid{
+    flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding-right:2px;
+  }
+  .s3d-pp-item{
+    position:relative;padding:0;border:2px solid transparent;border-radius:7px;overflow:hidden;
+    background:#1b1d25;cursor:pointer;aspect-ratio:2/3;
+  }
+  .s3d-pp-item:hover,.s3d-pp-item.on{border-color:#38bdf8}
+  .s3d-pp-item img{width:100%;height:100%;object-fit:cover;display:block}
+  .s3d-pp-lang{
+    position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;
+    background:rgba(0,0,0,.76);color:#f4f4f7;text-transform:uppercase;
+  }
+
   .shelf3d-host {
     position: relative;
     width: 100%;
@@ -2561,7 +2601,7 @@ window.addEventListener("message", function (e) {
     .sleeve .block { padding: 14px 16px !important; }
   }
 </style>
-<script type="module" src="/shelf3d.js?v=295" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"></script>
+<script type="module" src="/shelf3d.js?v=328" onerror="window.__onShelf3DFail && window.__onShelf3DFail()"></script>
 </head>
 <body>
 <div class="room">
@@ -2614,6 +2654,8 @@ window.addEventListener("message", function (e) {
     <div class="cabinet is-3d">
       <div class="shelf3d-host" id="shelf3d">
         <div class="s3d-boot" id="s3dBoot"><div class="s3d-boot-bar"><i></i></div><span>3D 진열장 준비 중</span></div>
+        <div class="s3d-pbar" id="s3dPbar" hidden><b id="s3dPTitle"></b><button type="button" class="s3d-pbtn" id="s3dOpenPoster">포스터 변경</button><button type="button" class="s3d-pbtn sec" id="s3dCloseCase">닫기</button></div>
+        <div class="s3d-ppick" id="s3dPpick" hidden><div class="s3d-pp-hd"><b id="s3dPpHead">포스터 선택</b><button type="button" class="s3d-pbtn sec" id="s3dPpClose">닫기</button></div><div class="s3d-pp-grid" id="s3dPpGrid"></div></div>
       </div>
       <ul class="shelves" id="shelves" hidden></ul>
       <div class="racks" id="racks" hidden></div>
@@ -3275,6 +3317,67 @@ window.addEventListener("message", function (e) {
       s3dPending = false;
     }
   }
+  function sync3dPosterBar() {
+    var bar = document.getElementById("s3dPbar");
+    var pk = document.getElementById("s3dPpick");
+    if (pk) pk.hidden = true;
+    if (!bar) return;
+    if (!selected || !shelf3d || isDemo()) { bar.hidden = true; return; }
+    var f = byId(selected);
+    if (!f) { bar.hidden = true; return; }
+    var tEl = document.getElementById("s3dPTitle");
+    if (tEl) tEl.textContent = f.ko || f.en || "";
+    bar.hidden = false;
+  }
+  (function bind3dPosterUi() {
+    var openBtn = document.getElementById("s3dOpenPoster");
+    var closeCaseBtn = document.getElementById("s3dCloseCase");
+    var pk = document.getElementById("s3dPpick");
+    var pkClose = document.getElementById("s3dPpClose");
+    var pkGrid = document.getElementById("s3dPpGrid");
+    var pkHead = document.getElementById("s3dPpHead");
+    if (closeCaseBtn) closeCaseBtn.onclick = function (ev) { ev.stopPropagation(); if (selected) pick(selected); };
+    if (pkClose) pkClose.onclick = function (ev) { ev.stopPropagation(); if (pk) pk.hidden = true; };
+    if (openBtn) openBtn.onclick = function (ev) {
+      ev.stopPropagation();
+      if (!selected || !pk || !pkGrid) return;
+      var f = byId(selected);
+      if (!f) return;
+      pk.hidden = false;
+      if (pkHead) pkHead.textContent = (f.ko || f.en || "") + " — 포스터 선택";
+      pkGrid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;font-size:12px;opacity:.7">포스터 후보를 불러오는 중…</div>';
+      var md = MED(f);
+      var curUrl = (md && md.poster) || "";
+      var tid = (f && f.tmdbId) || (md && md.tmdbId) || (APP.tmdbIdOf && APP.tmdbIdOf(f.id)) || 0;
+      APP.posters(f.id, tid).then(function (list) {
+        if (!list || !list.length) {
+          pkGrid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;font-size:12px;opacity:.7">선택 가능한 다른 포스터가 없습니다.</div>';
+          return;
+        }
+        pkGrid.innerHTML = list.map(function (p) {
+          var isCur = curUrl && curUrl.indexOf(p.full.split("/").pop()) >= 0;
+          return '<button type="button" class="s3d-pp-item' + (isCur ? ' on' : '') + '" data-pfull="' + p.full + '">' +
+            '<img src="' + p.thumb + '" alt="포스터" loading="lazy">' +
+            '<span class="s3d-pp-lang">' + (p.lang || "—") + '</span>' +
+          '</button>';
+        }).join("");
+        [].forEach.call(pkGrid.querySelectorAll("[data-pfull]"), function (btn) {
+          btn.onclick = function (e2) {
+            e2.stopPropagation();
+            var url = btn.dataset.pfull;
+            APP.setPoster(f.id, url);
+            if (shelf3d && typeof shelf3d.setPosterLive === "function") shelf3d.setPosterLive(f.id, url);
+            pk.hidden = true;
+            renderShelf(); renderSleeve();
+            say((f.ko || "작품") + " 포스터를 변경했습니다.");
+          };
+        });
+      }).catch(function () {
+        pkGrid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;font-size:12px;color:#f87171">포스터 목록을 불러오지 못했습니다.</div>';
+      });
+    };
+  })();
+
   window.__onShelf3DReady = function () {
     initShelf3D();
     if (!shelf3d) s3dPending = false;
@@ -3516,9 +3619,11 @@ window.addEventListener("message", function (e) {
       var f = byId(id);
       if (f) hydrateSleeveMedia(f);
       renderSleeve();
+      sync3dPosterBar();
       if (f) say(f.ko + "을 꺼냈습니다. 예고편과 스틸컷이 열렸습니다.");
     } else {
       renderSleeve();
+      sync3dPosterBar();
     }
   }
 
@@ -3717,6 +3822,7 @@ window.addEventListener("message", function (e) {
     var fullImg = e.target.closest && e.target.closest("#pbox [data-full]");
     if (fullImg) {
       APP.setPoster(f.id, fullImg.dataset.full);
+      if (shelf3d && typeof shelf3d.setPosterLive === "function") shelf3d.setPosterLive(f.id, fullImg.dataset.full);
       renderShelf(); renderSleeve();
       say(f.ko + " 표지를 바꿨습니다.");
       return;

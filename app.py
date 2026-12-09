@@ -2184,7 +2184,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=327>; rel=preload; as=style, </app.js?v=327>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=328>; rel=preload; as=style, </app.js?v=328>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3805,55 +3805,79 @@ def _try_gemini_alchemy(fa, fb, tone, twist):
 
 
 def _build_local_alchemy(fa, fb, tone, twist):
-    """두 영화의 주인공을 만나게 하는 크로스오버가 아니라,
-    A의 장르·서사 구조 DNA와 B의 정서·미장센 DNA를 추출해 완전히 새로운 오리지널 영화 컨셉을 구성합니다."""
-    g_a = ", ".join((fa.get("genres") or ["드라마"])[:2])
-    g_b = ", ".join((fb.get("genres") or ["드라마"])[:2])
-    kw_a = ", ".join((fa.get("keywords") or [])[:3])
-    kw_b = ", ".join((fb.get("keywords") or [])[:3])
-    setting = twist if twist else "오래된 항구 도시의 외곽"
-    dna_tag = f"<{fa['ko']}>의 {g_a} 서사 문법 × <{fb['ko']}>의 {g_b} 정서·미장센"
+    """두 영화의 장르·서사 문법(A)과 정서·미장센(B)을 추출하고, 사용자 입력 설정(twist)을
+    1·2·3막 전개·갈등·결말·오프닝·연출·사운드 전 구간에 깊이 반영해 오리지널 영화 기획안을 생성합니다."""
+    g_a_list = (fa.get("genres") or ["드라마"])[:2]
+    g_b_list = (fb.get("genres") or ["드라마"])[:2]
+    g_a = ", ".join(g_a_list)
+    g_b = ", ".join(g_b_list)
+    kw_a = [k for k in (fa.get("keywords") or []) if k][:3]
+    kw_b = [k for k in (fb.get("keywords") or []) if k][:3]
+    yr_a = str(fa.get("year") or "").strip()[:4]
+
+    user_twist = str(twist or "").strip()
+    if user_twist:
+        setting = user_twist
+        twist_core = f"'{user_twist}'"
+    else:
+        g_all = set(g_a_list + g_b_list)
+        if "SF" in g_all or "판타지" in g_all:
+            setting = "외부와 통신이 끊긴 고층 관측 타워"
+        elif "공포" in g_all or "미스터리" in g_all or "범죄" in g_all:
+            setting = "안개가 짙게 깔린 변두리 여관과 야간 철도역"
+        elif "로맨스" in g_all:
+            setting = "장마가 길게 이어지는 오래된 도심의 복도식 아파트"
+        elif "코미디" in g_all:
+            setting = "폐업을 앞둔 유서 깊은 호텔과 연회장"
+        elif "전쟁" in g_all or "역사" in g_all:
+            setting = f"{yr_a or '격동기'}의 경계선 마을"
+        else:
+            setting = f"{yr_a or '1990'}년대 정서가 남아 있는 낯선 교외 도시"
+        twist_core = f"'{setting}'"
+
+    dna_tag = f"<{fa['ko']}>({g_a})의 서사 구조 × <{fb['ko']}>({g_b})의 미장센"
+    twist_act2 = f" 특히 {twist_core}이라는 환경·설정이 인물의 선택지를 좁히며 갈등을 폭발시키는 결정적 장치로 작동한다." if user_twist else ""
+    twist_act3 = f" 결국 {twist_core}의 물리적·시간적 조건 자체가 마지막 반전의 열쇠가 되며," if user_twist else " 마지막 순간에 이르러"
 
     if tone == "melo":
-        logline = f"{dna_tag} — '{setting}'에서 같은 시간대의 기억을 서로 다르게 기록해 온 두 인물이 관계의 진실을 마주하는 오리지널 멜로."
-        act1 = f"무대는 {setting}. <{fa['ko']}>가 다루는 {g_a} 특유의 팽팽한 거리감을 차용해, 같은 건물에 머물지만 끝내 마주치지 않던 두 인물이 우연한 물건을 계기로 서로의 존재를 의식하기 시작한다."
-        act2 = f"<{fb['ko']}>의 {g_b} 정서를 따라 대사보다 시선과 침묵이 이야기를 이끈다. 감정이 깊어질수록 각자가 숨겨온 과거의 선택이 수면 위로 떠오르며 관계의 균형이 흔들린다."
-        act3 = f"계절이 바뀌는 {setting}의 마지막 날, 두 사람은 끝내 모든 진실을 말하지 않은 채 서로의 시간을 존중하는 조용한 이별을 택한다."
-        opening = f"EXT. {setting} — 해 질 녘. 붉은 노을이 스미는 복도 창가에 한 인물이 서 있다. 카메라가 천천히 패닝하면 맞은편 창문 너머로 또 다른 그림자가 스쳐 지나간다."
-        v_note = f"<{fa['ko']}>의 절제된 프레이밍 위에 <{fb['ko']}>의 색채·자연광 톤을 얹어 {setting}의 공기감을 살린다."
-        s_note = "대사 비중을 줄이고 첼로·피아노의 반복 모티프와 공간의 생활 소음을 전면에 배치한다."
+        logline = f"{dna_tag} — {twist_core}을 배경으로, 서로 다른 시간의 상처를 안고 살아가는 두 인물이 관계의 진실에 다가가는 오리지널 멜로."
+        act1 = f"이야기는 {twist_core}에서 시작된다. <{fa['ko']}>의 {g_a}식 절제된 리듬을 따라, 같은 공간을 맴돌면서도 선을 넘지 않던 두 인물이 작은 계기로 서로의 일상에 스며든다."
+        act2 = f"<{fb['ko']}>의 {g_b} 정서가 짙어지며 말보다 시선과 침묵이 감정을 밀어 올린다.{twist_act2} 각자가 감춰 둔 과거가 드러나면서 가까워질수록 어긋나는 아이러니가 깊어진다."
+        act3 = f"{twist_act3} 두 사람은 끝내 모든 말을 다 꺼내지 못한 채 {setting}에 각자의 기억을 남겨 두고 조용한 작별을 맞는다."
+        opening = f"EXT. {setting} — 늦은 오후. 낮은 햇빛이 스미는 공간 한쪽에 첫 번째 인물이 멈춰 서 있다. 카메라가 느리게 횡이동하면 프레임 반대편에서 또 다른 인물이 시선을 피하며 스쳐 지나간다."
+        v_note = f"{setting}의 자연광 변화와 <{fb['ko']}>식 색채 대비 위에 <{fa['ko']}>의 정교한 프레이밍을 결합한다."
+        s_note = f"대사를 최소화하고 현악 첼로·피아노의 단선율과 {setting}의 실제 공간음을 얇게 겹친다."
     elif tone == "sf":
-        logline = f"{dna_tag} — '{setting}'에 도입된 기억 복원 시스템을 둘러싸고 현실의 경계가 무너지는 오리지널 SF 미스터리."
-        act1 = f"{setting}의 낡은 기록 보관소에서 근무하는 주인공은 <{fa['ko']}>의 {g_a} 구조처럼, 결코 열어서는 안 될 미분류 데이터 하나를 발견하며 사건에 휘말린다."
-        act2 = f"<{fb['ko']}> 특유의 {g_b} 감성이 차가운 SF 설정에 스며든다. 주인공은 데이터를 복원할수록 자신의 기억마저 조작되었을 가능성을 의심하게 된다."
-        act3 = f"시스템이 모든 기록을 초기화하기 직전, 주인공은 완벽하게 설계된 가짜 기억 대신 불완전한 현재를 남기는 선택을 내린다."
-        opening = f"INT. {setting}의 기록 보관실 — 새벽. 모니터 불빛만 깜박이는 어둠 속에서, 주인공이 정지된 화면 속 미세한 노이즈를 확대하자 낯익은 풍경이 드러난다."
-        v_note = f"2.39:1 아나모픽 와이드 렌즈와 유리 반사광으로 <{fb['ko']}>의 공간감을 {setting}의 근미래적 분위기로 변주한다."
-        s_note = "저주파 아날로그 신스 드론과 공간 잔향(Reverb)을 길게 끌어 비현실적 고립감을 만든다."
+        logline = f"{dna_tag} — {twist_core}에서 현실과 기록의 균열을 목격한 주인공이 세계의 구조를 의심하기 시작하는 오리지널 SF 미스터리."
+        act1 = f"무대는 {twist_core}. <{fa['ko']}>의 {g_a} 문법처럼, 일상의 질서를 관리하던 주인공이 설명할 수 없는 미세한 이상 징후와 미분류 기록을 발견하며 균열이 열린다."
+        act2 = f"<{fb['ko']}> 특유의 {g_b} 감성이 차가운 SF 설정에 스며든다.{twist_act2} 기록을 추적할수록 주인공은 자신이 믿어온 기억마저 외부 시스템의 편집 결과일 수 있음을 깨닫는다."
+        act3 = f"{twist_act3} 전체 시스템이 초기화되기 직전, 주인공은 완벽하게 복원된 가짜 안정 대신 불완전한 진실의 시간선을 선택한다."
+        opening = f"INT. {setting} — 새벽. 희미한 단색 조명만 켜진 공간에서 주인공이 정지 화면 속 미세한 프레임 어긋남을 확대하자, 존재해서는 안 될 장면이 드러난다."
+        v_note = f"2.39:1 와이드 렌즈와 유리·금속 반사광을 활용해 {setting}을 낯설고 차가운 초현실 공간으로 조형한다."
+        s_note = f"저역 아날로그 신스 드론과 {setting}의 공명 잔향(Reverb)을 길게 끌어 고립감을 극대화한다."
     elif tone == "comedy":
-        logline = f"{dna_tag} — '{setting}'에서 사소한 거짓말 하나로 연쇄 소동이 벌어지는 오리지널 블랙코미디."
-        act1 = f"배경은 {setting}. <{fa['ko']}>의 {g_a}식 치밀한 사건 설계를 비틀어, 평범한 관리인이 작은 실수를 덮으려다 예상치 못한 인물들과 얽히기 시작한다."
-        act2 = f"<{fb['ko']}>의 {g_b} 리듬이 더해지며 상황은 겉잡을 수 없이 커진다. 진지할수록 오히려 우스꽝스러워지는 아이러니가 연쇄적으로 터진다."
-        act3 = f"모두가 한자리에 모인 {setting}의 마지막 회동에서 거짓말이 한꺼번에 들통나고, 엉망이 된 현장 속에서 의외의 해방감이 찾아온다."
-        opening = f"INT. {setting}의 로비 — 낮. 완벽한 대칭 구도 한가운데 앉은 주인공이 태연하게 서류를 정리하는 동안, 뒤편 유리창 너머로 거대한 소동이 벌어지는 모습이 그대로 비친다."
-        v_note = f"정면 아이레벨 대칭 구도와 경쾌한 컷 전환으로 <{fa['ko']}>의 긴장감을 블랙코미디 리듬으로 전환한다."
-        s_note = "건조한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 아이러니한 타이밍을 강조한다."
+        logline = f"{dna_tag} — {twist_core}에서 사소한 거짓말이 눈덩이처럼 번지며 기묘한 군상극으로 치닫는 오리지널 블랙코미디."
+        act1 = f"배경은 {twist_core}. <{fa['ko']}>의 {g_a}식 정교한 사건 배치를 비틀어, 책임을 피하려던 평범한 인물이 사소한 실수를 감추다 엉뚱한 이해관계자들과 줄줄이 얽힌다."
+        act2 = f"<{fb['ko']}>의 {g_b} 리듬이 더해지며 사태는 통제를 벗어난다.{twist_act2} 모두가 진지하게 행동할수록 상황은 더 우스꽝스럽게 꼬여 간다."
+        act3 = f"{twist_act3} 한자리에 모인 인물들 앞에서 모든 거짓말이 가장 절묘한 타이밍에 폭로되고, 엉망이 된 {setting} 속에서 기묘한 해방감이 찾아온다."
+        opening = f"INT. {setting} — 낮. 완벽한 정면 대칭 구도 한가운데 앉은 주인공이 태연하게 일상을 유지하는 동안, 뒤편 창문 너머에서는 대형 소동이 실시간으로 벌어진다."
+        v_note = f"아이레벨 대칭 구도와 경쾌한 컷 전환으로 {setting} 속 인물들의 허세와 아이러니를 건조하게 포착한다."
+        s_note = "건조한 재즈 퍼커션과 뚝 끊기는 무음 컷을 교차해 블랙코미디 특유의 박자를 살린다."
     else:
-        logline = f"{dna_tag} — '{setting}'에서 일어난 실종 사건의 진실을 쫓으며 인간의 집착과 욕망을 해부하는 오리지널 스릴러."
-        act1 = f"{setting}의 조용한 일상 속에 균열이 생긴다. <{fa['ko']}>의 {g_a} 서사 구조를 계승해, 사건의 목격자가 오히려 가장 유력한 의심을 받기 시작한다."
-        act2 = f"<{fb['ko']}>의 {g_b} 정서가 긴장감 아래 깔린다. 단서를 쫓을수록 인물들의 알리바이가 서로 어긋나고, 진실을 알고 싶어 하는 욕망 자체가 새로운 위험을 부른다."
-        act3 = f"퇴로가 닫힌 {setting}의 폐쇄된 공간에서 마지막 진실이 드러나고, 사건이 해결된 뒤에도 지워지지 않는 서늘한 여운이 남는다."
-        opening = f"EXT. {setting} — 새벽 안개. 고정된 카메라 앞을 한 인물이 천천히 가로질러 사라진다. 텅 빈 화면에 발소리만 남았다가, 멀리서 문이 닫히는 소리와 함께 컷이 넘어간다."
-        v_note = f"<{fa['ko']}>의 로우키 조명과 고정 카메라 구도 위에 <{fb['ko']}>의 색온도를 결합해 압박감을 조인다."
-        s_note = "날카로운 현악 스트링과 시계 초침·빗소리 같은 환경음을 전면에 배치해 서스펜스를 끌어올린다."
+        logline = f"{dna_tag} — {twist_core}에서 시작된 의문의 사건을 추적하며 진실과 집착의 이면을 파고드는 오리지널 서스펜스 스릴러."
+        act1 = f"{twist_core}의 평온한 표면 아래 균열이 생긴다. <{fa['ko']}>의 {g_a} 서사 구조를 계승해, 사건을 가장 먼저 목격한 인물이 오히려 의혹의 중심으로 몰리기 시작한다."
+        act2 = f"<{fb['ko']}>의 {g_b} 정서가 긴장감 아래 묵직하게 깔린다.{twist_act2} 단서를 맞출수록 주변 인물들의 알리바이가 서로 충돌하며 추적자와 표적의 경계가 뒤집힌다."
+        act3 = f"{twist_act3} 퇴로가 닫힌 {setting}의 폐쇄된 국면에서 감춰져 있던 진짜 동기가 드러나고, 사건이 끝난 뒤에도 서늘한 여운이 남는다."
+        opening = f"EXT. {setting} — 새벽. 고정된 카메라 앞을 한 인물이 천천히 가로질러 프레임 밖으로 사라진다. 텅 빈 공간에 발소리만 남았다가, 문이 닫히는 소리와 함께 컷이 넘어간다."
+        v_note = f"<{fa['ko']}>의 로우키 명암과 고정 카메라 구도 위에 <{fb['ko']}>의 색온도를 얹어 {setting}의 압박감을 조인다."
+        s_note = f"날카로운 현악 스트링과 {setting} 특유의 정적·환경 소음을 전면에 배치해 서스펜스를 유지한다."
 
-    kw_note = ""
-    if kw_a or kw_b:
-        kw_note = f" (추출 키워드: {' / '.join([k for k in [kw_a, kw_b] if k])})"
+    kw_all = [k for k in (kw_a + kw_b) if k]
+    kw_note = f" (키워드 DNA: {' · '.join(kw_all[:4])})" if kw_all else ""
 
     return {
-        "title": f"{fa['ko']} × {fb['ko']} DNA 컨셉",
-        "en_title": f"ORIGINAL CONCEPT INSPIRED BY {(fa['en'] or 'FILM A').upper()} & {(fb['en'] or 'FILM B').upper()}",
+        "title": f"{fa['ko']} × {fb['ko']} DNA 기획안",
+        "en_title": f"ORIGINAL CONCEPT · {(fa['en'] or 'FILM A').upper()} × {(fb['en'] or 'FILM B').upper()}",
         "logline": logline + kw_note,
         "act1": act1,
         "act2": act2,
@@ -3863,6 +3887,147 @@ def _build_local_alchemy(fa, fb, tone, twist):
         "sound_note": s_note,
         "source": "tmdb_engine",
     }
+
+
+# ──────────────────────────── 초고속 배치 TMDB 메타 & 포스터 후보 API (v328) ────────────────────────────
+_TMDB_BRIEF_CACHE = {}   # tid -> (exp, dict)
+_TMDB_BRIEF_LOCK = _threading.Lock()
+_TMDB_POSTERS_CACHE = {} # tid -> (exp, list)
+_TMDB_POSTERS_LOCK = _threading.Lock()
+
+
+@app.route("/api/tmdb/batch-brief", methods=["POST"])
+def api_tmdb_batch_brief():
+    """프로필·커스텀 리스트의 미조회 영화(영화 #ID) 제목·포스터를 서버 RAM 캐시 + 병렬 TMDB 조회로 1회에 일괄 해결."""
+    body = request.get_json(silent=True) or {}
+    raw_ids = body.get("ids") or []
+    ids = []
+    seen = set()
+    for x in raw_ids[:40]:
+        try:
+            n = int(x)
+            if n > 0 and n not in seen:
+                seen.add(n)
+                ids.append(n)
+        except Exception:
+            pass
+    if not ids:
+        return jsonify({"ok": True, "items": {}})
+
+    now = _time.monotonic()
+    out = {}
+    missing = []
+    with _TMDB_BRIEF_LOCK:
+        for tid in ids:
+            hit = _TMDB_BRIEF_CACHE.get(tid)
+            if hit and hit[0] > now:
+                out[str(tid)] = hit[1]
+            else:
+                missing.append(tid)
+
+    if missing:
+        still = []
+        with _CUR_RESOLVE_LOCK:
+            by_id = {}
+            for _ck, (_exp, pl) in _CUR_RESOLVE_CACHE.items():
+                if isinstance(pl, dict) and pl.get("id") and pl.get("poster_path"):
+                    by_id[int(pl["id"])] = pl
+        for tid in missing:
+            hit = by_id.get(tid)
+            if hit:
+                item = {
+                    "id": tid,
+                    "title": str(hit.get("title") or hit.get("original_title") or ""),
+                    "original_title": str(hit.get("original_title") or ""),
+                    "year": str(hit.get("release_date") or "")[:4],
+                    "poster_path": str(hit.get("poster_path") or ""),
+                    "vote_average": float(hit.get("vote_average") or 0),
+                }
+                out[str(tid)] = item
+                with _TMDB_BRIEF_LOCK:
+                    _TMDB_BRIEF_CACHE[tid] = (now + 86400.0, item)
+            else:
+                still.append(tid)
+        missing = still
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if missing and key:
+        def _fetch_one(tid):
+            d = _cur_tmdb_get(f"movie/{tid}", {"language": "ko-KR"}, key, 2.8)
+            if isinstance(d, dict) and d.get("id"):
+                return {
+                    "id": int(d["id"]),
+                    "title": str(d.get("title") or d.get("original_title") or ""),
+                    "original_title": str(d.get("original_title") or ""),
+                    "year": str(d.get("release_date") or "")[:4],
+                    "poster_path": str(d.get("poster_path") or ""),
+                    "vote_average": float(d.get("vote_average") or 0),
+                }
+            return None
+
+        futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_one, tid) for tid in missing[:24]}
+        for tid, fut in futs.items():
+            try:
+                item = fut.result(timeout=3.4)
+                if item:
+                    out[str(tid)] = item
+                    with _TMDB_BRIEF_LOCK:
+                        if len(_TMDB_BRIEF_CACHE) > 2500:
+                            _TMDB_BRIEF_CACHE.clear()
+                        _TMDB_BRIEF_CACHE[tid] = (now + 86400.0, item)
+            except Exception:
+                pass
+
+    resp = jsonify({"ok": True, "items": out})
+    resp.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+    return resp
+
+
+@app.route("/api/tmdb/posters/<int:tmdb_id>", methods=["GET"])
+def api_tmdb_posters(tmdb_id):
+    """3D 진열장 포스터 전환/선택용 다국어 포스터 후보 목록 (24시간 RAM 캐시)."""
+    if tmdb_id <= 0:
+        return jsonify({"ok": False, "posters": []}), 400
+    now = _time.monotonic()
+    with _TMDB_POSTERS_LOCK:
+        hit = _TMDB_POSTERS_CACHE.get(tmdb_id)
+        if hit and hit[0] > now:
+            resp = jsonify({"ok": True, "posters": hit[1]})
+            resp.headers["Cache-Control"] = "public, max-age=3600"
+            return resp
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    posters = []
+    if key:
+        try:
+            d = _cur_tmdb_get(f"movie/{tmdb_id}/images", {"include_image_language": "ko,en,null,ja,fr"}, key, 3.2)
+            raw = (d.get("posters") if isinstance(d, dict) else []) or []
+            lang_rank = {"ko": 0, None: 1, "": 1, "en": 2}
+            raw.sort(key=lambda p: (lang_rank.get(p.get("iso_639_1"), 3), -(float(p.get("vote_average") or 0) * 10 + float(p.get("vote_count") or 0))))
+            seen_fp = set()
+            for p in raw:
+                fp = str(p.get("file_path") or "")
+                if not fp or fp in seen_fp:
+                    continue
+                seen_fp.add(fp)
+                posters.append({
+                    "thumb": f"https://image.tmdb.org/t/p/w185{fp}",
+                    "full": f"https://image.tmdb.org/t/p/w500{fp}",
+                    "lang": str(p.get("iso_639_1") or "무텍스트"),
+                })
+                if len(posters) >= 30:
+                    break
+        except Exception:
+            posters = []
+
+    with _TMDB_POSTERS_LOCK:
+        if len(_TMDB_POSTERS_CACHE) > 800:
+            _TMDB_POSTERS_CACHE.clear()
+        _TMDB_POSTERS_CACHE[tmdb_id] = (now + (86400.0 if posters else 120.0), posters)
+
+    resp = jsonify({"ok": True, "posters": posters})
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 @app.route("/api/atlas/poster", methods=["GET"])

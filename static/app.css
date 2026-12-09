@@ -3384,3 +3384,37 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .xr-pal{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
   .xr-pal span{height:36px;border-radius:6px;position:relative;border:1px solid rgba(255,255,255,.15);display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px}
   .xr-pal i{font-style:normal;font-size:8.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+
+
+  /* ══ 모바일 스틸컷 뷰어 · 2.5D 디오라마 · 미장센 X-Ray 전용 반응형 UI (v328) ══ */
+  @media (max-width:760px){
+    .sv-top{padding:8px 10px;gap:6px;flex-wrap:nowrap}
+    .sv-top-acts{gap:5px}
+    .sv-d25-btn{height:30px;padding:0 9px;font-size:11px;gap:4px;white-space:nowrap}
+    .sv-d25-btn svg{width:12px;height:12px}
+    .sv-frame.is-d25{
+      width:calc(100vw - 16px);height:min(62dvh,470px);
+      display:flex;flex-direction:column;border-radius:12px;overflow:hidden;
+    }
+    .d25-status{top:8px;font-size:10.5px;padding:4px 10px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis}
+    .d25-bar{
+      bottom:8px;left:8px;right:8px;transform:none;max-width:none;width:auto;
+      padding:7px 10px;border-radius:12px;gap:6px 10px;
+      display:grid;grid-template-columns:1fr 1fr;align-items:center;
+    }
+    .d25-bar label{font-size:10.5px;justify-content:space-between;gap:5px}
+    .d25-bar input[type="range"]{width:58px}
+    .d25-pill{height:28px;font-size:11px;width:100%;justify-content:center}
+    .sv-frame.is-xray{
+      width:calc(100vw - 16px);max-height:calc(100dvh - 140px);border-radius:12px;
+      -webkit-overflow-scrolling:touch;
+    }
+    .xr-wrap{padding:10px;gap:10px}
+    .xr-panel{padding:10px;gap:8px}
+    .xr-modes{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .xr-modes::-webkit-scrollbar{display:none}
+    .xr-m{flex:none;height:28px;padding:0 10px;font-size:11px}
+    .xr-diag{width:92px;height:80px}
+    .xr-pal span{height:30px}
+    .xr-pal i{font-size:8px}
+  }

@@ -2336,15 +2336,29 @@
       (typeof filmId === "number" ? filmId : 0) ||
       (typeof filmId === "string" && /^[tc](\d+)$/.test(filmId) ? parseInt(filmId.slice(1), 10) : 0) ||
       (typeof filmId === "string" && /^\d+$/.test(filmId) ? parseInt(filmId, 10) : 0);
+    if (!tid) return Promise.reject(new Error("TMDB ID가 없습니다"));
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      return fetch("/api/tmdb/posters/" + tid, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.ok && Array.isArray(d.posters) && d.posters.length) return d.posters;
+          var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
+          if (key.length < 20) return [];
+          return retry(function () { return tmdb("/movie/" + tid + "/images", auth(key), "&include_image_language=ko,en,null"); }, 2)
+            .then(function (d2) {
+              return (d2.posters || []).filter(function (p) { return p && p.file_path; }).slice(0, 24).map(function (p) {
+                return { thumb: IMG + "w185" + p.file_path, full: IMG + "w500" + p.file_path, lang: p.iso_639_1 || "무텍스트" };
+              });
+            });
+        });
+    }
     var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
-    if (!tid || key.length < 20) return Promise.reject(new Error("TMDB 연결이 필요합니다"));
+    if (key.length < 20) return Promise.reject(new Error("TMDB 연결이 필요합니다"));
     return retry(function () {
       return tmdb("/movie/" + tid + "/images", auth(key), "&include_image_language=ko,en,null");
     }, 2).then(function (d) {
-      var list = (d.posters || []).filter(function (p) { return p && p.file_path; });
-      return list.slice(0, 24).map(function (p) {
-        return { thumb: IMG + "w185" + p.file_path, full: IMG + "w500" + p.file_path,
-                 lang: p.iso_639_1 || "—" };
+      return (d.posters || []).filter(function (p) { return p && p.file_path; }).slice(0, 24).map(function (p) {
+        return { thumb: IMG + "w185" + p.file_path, full: IMG + "w500" + p.file_path, lang: p.iso_639_1 || "무텍스트" };
       });
     });
   };
@@ -4975,7 +4989,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "327";
+  var TAB_VER = "328";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -10600,7 +10614,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=327").then(function (mod) {
+          import("/xray.js?v=328").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10613,7 +10627,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=327").then(function (mod) {
+          import("/diorama25d.js?v=328").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillDiorama(mountEl, hdUrl || rawUrl, {
               onStatus: function (msg) { if (svState.seq === seqNow && stEl) { stEl.textContent = msg; stEl.hidden = false; } },
@@ -11693,9 +11707,6 @@
     }
 
     function socHydrateMovies(tids, seqSnap) {
-      var key = (($("key") && $("key").value) || MY_TMDB_KEY || "").replace(/\s+/g, "");
-      if (key.length < 20) return;
-      var a = auth(key);
       var todo = [];
       var seen = {};
       (tids || []).forEach(function (t) {
@@ -11705,31 +11716,31 @@
         todo.push(n);
       });
       if (!todo.length) return;
-      var cursor = 0, changed = false;
-      function worker() {
-        if (cursor >= todo.length) return Promise.resolve();
-        var tid = todo[cursor++];
-        return retry(function () { return tmdb("/movie/" + tid, a, ""); }, 1).then(function (d) {
-          if (d && d.id) {
-            socMovieMeta[tid] = {
-              id: d.id,
-              title: d.title || d.original_title || ("영화 #" + tid),
-              original_title: d.original_title || "",
-              year: String(d.release_date || "").slice(0, 4),
-              poster_path: d.poster_path || "",
-              vote_average: d.vote_average || 0
-            };
-            changed = true;
-          }
-        }).catch(function () {}).then(worker);
-      }
-      var pool = [];
-      for (var w = 0; w < Math.min(6, todo.length); w++) pool.push(worker());
-      Promise.all(pool).then(function () {
+      fetch("/api/tmdb/batch-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ ids: todo.slice(0, 36) })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+        if (!res || !res.ok || !res.items) return;
+        var changed = false;
+        Object.keys(res.items).forEach(function (k) {
+          var d = res.items[k];
+          if (!d || !d.id) return;
+          socMovieMeta[Number(d.id)] = {
+            id: Number(d.id),
+            title: d.title || d.original_title || ("영화 #" + d.id),
+            original_title: d.original_title || "",
+            year: String(d.year || ""),
+            poster_path: d.poster_path || "",
+            vote_average: d.vote_average || 0
+          };
+          changed = true;
+        });
         if (changed && seqSnap === socState.seq && socState.view === "profile") {
           renderSocialModal();
         }
-      });
+      }).catch(function () {});
     }
 
     function socToggleFollow(targetUid, wantFollow, btnEl) {
@@ -12013,7 +12024,8 @@
             '<div class="md-card"><div class="md-card-hd"><h3>최근 평가한 영화</h3><span class="md-card-sub">최근 ' + recents.length + '편</span></div>' +
               '<div class="soc-mgrid">' +
                 recents.slice(0, 12).map(function (x) {
-                  return socMovieCardHtml(x.tmdb_id, '<em>★' + Number(x.score).toFixed(1) + '</em>' + (x.watched_at ? ' · ' + mEsc(x.watched_at.slice(2)) : ''));
+                  var validWat = (x.watched_at && Number(String(x.watched_at).slice(0, 4)) >= 1971) ? String(x.watched_at).slice(2, 10) : '';
+                  return socMovieCardHtml(x.tmdb_id, '<em>★' + Number(x.score).toFixed(1) + '</em>' + (validWat ? ' · ' + mEsc(validWat) : ''));
                 }).join("") +
               '</div>' +
             '</div>';

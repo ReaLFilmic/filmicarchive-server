@@ -2190,7 +2190,15 @@ body[data-wr-theme="jackrabbit"] #cinemaLens::after{
   0%{transform:translate(0,0)} 25%{transform:translate(calc(var(--pf-jitter) * 2.5px),calc(var(--pf-jitter) * -2px))}
   50%{transform:translate(calc(var(--pf-jitter) * -2px),calc(var(--pf-jitter) * 2.2px))} 75%{transform:translate(calc(var(--pf-jitter) * 1.6px),calc(var(--pf-jitter) * 1.4px))} 100%{transform:translate(0,0)}
 }
-#screen.pf-jit video,#screen.pf-jit #yt{animation:pfJitter .16s steps(2) infinite}
+@keyframes pfJitterYt{
+  0%{transform:scale(0.3333333333) translate(0,0)}
+  25%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * 6px),calc(var(--pf-jitter) * -5px))}
+  50%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * -5px),calc(var(--pf-jitter) * 6px))}
+  75%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * 4px),calc(var(--pf-jitter) * 4px))}
+  100%{transform:scale(0.3333333333) translate(0,0)}
+}
+#screen.pf-jit video{animation:pfJitter .16s steps(2) infinite}
+#screen.pf-jit #yt{animation:pfJitterYt .16s steps(2) infinite}
 #projFx{position:absolute;inset:0;pointer-events:none;z-index:24;overflow:hidden}
 #projFx .proj-grain{
   position:absolute;inset:-8%;opacity:calc(var(--pf-grain) * .42);mix-blend-mode:overlay;

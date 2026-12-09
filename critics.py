@@ -1582,18 +1582,21 @@ def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, 
     _hydrate_imdb_from_ds(out)
     ds_ready = _imdb_ds_ready()
     imdb_missing_cold = bool(out.get("imdb") is None and out.get("imdbId") and not ds_ready)
-    rt_incomplete = bool(want_rt and out.get("rt") is None and rt_timed_out)
-    meta_incomplete = bool(want_meta and out.get("meta") is None and mc_timed_out)
+    only_imdb = bool(out.get("imdb") is not None and out.get("meta") is None and out.get("rt") is None)
+    rt_incomplete = bool(out.get("rt") is None and (rt_timed_out or (not want_rt) or only_imdb))
+    meta_incomplete = bool(out.get("meta") is None and (mc_timed_out or (not want_meta) or only_imdb))
 
     out["_rtDone"] = not rt_incomplete
     out["_metaDone"] = (not meta_incomplete) and (not imdb_missing_cold)
     has_any = any(out.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience"))
-    is_complete = bool(has_any and out["_rtDone"] and out["_metaDone"])
+    is_complete = bool(has_any and (not only_imdb) and out["_rtDone"] and out["_metaDone"])
     out["_complete"] = is_complete
 
     if is_complete:
         has_all = (out.get("imdb") is not None and out.get("meta") is not None and out.get("rt") is not None)
         _cache_set(ckey, out, ram_ttl=86400 if has_all else 14400, db_ttl=86400 * (30 if has_all else 7))
+    elif only_imdb:
+        _ram_set(ckey, out, 90, bump_snap=False)
     elif has_any:
         _ram_set(ckey, out, 300 if not imdb_missing_cold else 45, bump_snap=True)
     else:
@@ -1655,8 +1658,8 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
     elif has_ascii_en and use_omdb:
         futs["om_t"] = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 1.65)
 
-    # MDBList가 살아있을 때는 초기 스크래핑 스레드를 아끼고, MDBList가 죽었거나 미지원일 때만 즉시 HTML 병렬 발사
-    if has_ascii_en and not use_mdblist:
+    # MDBList 429/지연 시 IMDb만 남고 끝나지 않도록, 영문 제목이 있으면 RT·Metacritic 직접 조회도 초기 병렬 발사!
+    if has_ascii_en:
         futs["rt"] = _POOL.submit(_fetch_rt_direct, en_title, year, "", "")
         started_rt = True
         futs["mc"] = _POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, "", out["imdb"] is None)
@@ -2411,8 +2414,9 @@ def get_critics():
     if cached is not None and not any(cached.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience")):
         cached = None
     if cached is not None:
-        rt_done = bool(cached.get("_rtDone") or cached.get("rt") is not None)
-        meta_done = bool(cached.get("_metaDone") or cached.get("meta") is not None)
+        stale_imdb_only = bool(cached.get("imdb") is not None and cached.get("meta") is None and cached.get("rt") is None)
+        rt_done = (not stale_imdb_only) and bool(cached.get("_rtDone") or cached.get("rt") is not None)
+        meta_done = (not stale_imdb_only) and bool(cached.get("_metaDone") or cached.get("meta") is not None)
         need_rt = (not rt_done) and bool(cached.get("_en") or cached.get("_orig") or cached.get("rtUrl"))
         need_meta = (not meta_done) and bool(cached.get("imdbId") or cached.get("_en") or cached.get("_orig"))
         need_enrich = need_rt or need_meta
