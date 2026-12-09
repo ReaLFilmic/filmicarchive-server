@@ -1880,7 +1880,8 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
+    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/tab_injects.js",
+    "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
@@ -1889,6 +1890,8 @@ _HOT_STATIC_PATHS = frozenset((
     "/tabs/mypage.html", "/tabs/seatview.html", "/tabs/shop.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js",
+    "/watchroom/chunks/arch_worlds.js", "/watchroom/chunks/arch_liminal.js",
+    "/watchroom/chunks/arch_retro.js", "/watchroom/chunks/arch_lounge.js",
     "/watchroom/net.js", "/watchroom/audio.js", "/watchroom/players.js",
     "/watchroom/subs.js", "/watchroom/voice.js", "/watchroom/live.js",
     "/watchroom/stream.js", "/watchroom/slides.js", "/watchroom/mkvsubs.js",
@@ -1937,7 +1940,7 @@ def _get_hot_static_entry(url_path):
     # 초고속 Gzip-6 + 핵심 부트 2개(/app.css, /app.js)만 경량 Brotli-5 사전 압축 (전송량 ~13% 추가 절감!)
     gz = _gzip.compress(raw, compresslevel=6)
     br = None
-    if _brotli is not None and url_path in ("/app.css", "/app.js"):
+    if _brotli is not None and url_path in ("/app.css", "/app.js", "/chunks/home_decks.js"):
         try:
             br = _brotli.compress(raw, quality=5)
         except Exception:
@@ -2269,7 +2272,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=367>; rel=preload; as=style, </app.js?v=367>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=368>; rel=preload; as=style, </chunks/home_decks.js?v=368>; rel=preload; as=script, </app.js?v=368>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
