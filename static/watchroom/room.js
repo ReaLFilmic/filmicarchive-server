@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=354";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=356";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=354";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=356";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=354";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=356";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=354";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=356";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,9 +30,25 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
     }
   }, { passive: true });
 })();
+const _KEEP_SESSION_KEY = (k) => (k === "wr_cid" || k === "wr_name" || String(k || "").startsWith("wr_host_"));
+try {
+  [
+    "wr_q", "wr_q_mob", "wr_gfx_v2", "wr_gfx_mob_v2", "wr_audio_cfg", "wr_vol",
+    "wr_light_level", "wr_lights", "wr_tags", "wr_crowd_pct", "wr_ytcc", "wr_ytcc_track",
+    "wr_ytcc_trans", "wr_ytcc_size", "wr_yt_qual", "wr_live_src_qual", "wr_live_view_qual",
+    "wr_submode", "wr_subsz", "wr_file_mode", "wr_lp_vol", "wr_color",
+    "wr_allianz_time", "wr_allianz_facade", "wr_ai_chat"
+  ].forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+} catch (_) {}
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } },
+  get(k, d) {
+    if (!_KEEP_SESSION_KEY(k)) return d;
+    try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; }
+  },
+  set(k, v) {
+    if (!_KEEP_SESSION_KEY(k)) return;
+    try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ }
+  },
 };
 
 const code = location.pathname.split("/").filter(Boolean).pop();
@@ -1695,10 +1711,7 @@ let audioCfg = (() => {
   return { ...DEFAULT_AUDIO, master: 2.0, muted: false, eq: { ...DEFAULT_AUDIO.eq } };
 })();
 
-function saveAudioCfg() {
-  const { master: _skipMaster, muted: _skipMuted, ...rest } = audioCfg;
-  store.set("wr_audio_cfg", JSON.stringify(rest));
-}
+function saveAudioCfg() { /* v356: 온라인 상영관 세팅 비저장 — 매 입장 기본값 유지 */ }
 function applyVolume() {
   const inLounge = !!(theater && theater.zone === "lounge");
   audioCfg.master = vol / 100;
@@ -2285,15 +2298,7 @@ function syncGfxUi() {
     $("gfxSummary").textContent = `${rLbl} · ${sLbl} · ${fLbl}`;
   }
 }
-function saveGfxStore() {
-  if (!theater) return;
-  const isMob = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
-    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-    window.innerWidth <= 820;
-  const g = theater.getGraphicsOptions();
-  store.set(isMob ? "wr_q_mob" : "wr_q", g.preset || theater.quality);
-  try { localStorage.setItem(isMob ? "wr_gfx_mob_v2" : "wr_gfx_v2", JSON.stringify(g)); } catch (e) {}
-}
+function saveGfxStore() { /* v356: 그래픽 세팅 비저장 — 매 입장 기기 기본값으로 시작 */ }
 function openSettings() {
   syncGfxUi();
   paintStyleGrid();
@@ -3952,19 +3957,12 @@ async function boot() {
   const isMobRoom = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
     window.innerWidth <= 820;
-  const qKey = isMobRoom ? "wr_q_mob" : "wr_q";
-  const gfxKey = isMobRoom ? "wr_gfx_mob_v2" : "wr_gfx_v2";
-  let savedGfx = null;
-  try { savedGfx = JSON.parse(localStorage.getItem(gfxKey) || "null"); } catch (e) {}
-  const qSaved = store.get(qKey, null);
-  const initPreset = (savedGfx && savedGfx.preset && GFX_PRESETS[savedGfx.preset])
-    ? savedGfx.preset
-    : ((qSaved && GFX_PRESETS[qSaved]) ? qSaved : (isMobRoom ? "low" : "high"));
+  const initPreset = isMobRoom ? "low" : "high";
   window.__bootStage = "2/3 3D 상영관 엔진 초기화 중";
   try {
     theater = new Theater({
       canvas: $("gl"), cssHost: $("css3d"), screenEl, theme: info.theme, joystick: $("joy"),
-      initialGfx: (savedGfx && typeof savedGfx === "object") ? savedGfx : null,
+      initialGfx: null,
       initialPreset: initPreset,
     });
   } catch (e) {

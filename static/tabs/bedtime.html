@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>취침 전 영화</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:transparent;--panel:#131318;--panel2:#1b1b23;
@@ -646,19 +645,22 @@
     renderResults();
   };
 
-  // 매 15초마다 실시간 시계 & 각 영화 종료 시각 자동 갱신!
-  setInterval(function () {
-    if (!document.hidden) renderResults();
-  }, 15000);
-
+  function isTabVisible() {
+    if (document.hidden) return false;
+    try { if (window.frameElement && window.frameElement.hidden) return false; } catch (e) {}
+    return true;
+  }
+  setInterval(function () { if (isTabVisible()) renderResults(); }, 20000);
   window.addEventListener("message", function (e) {
     var d = e.data;
-    if (d && d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    if (!d) return;
+    if (d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    else if (d.tag === "proto-shown") { renderResults(); }
   });
-
   (function autoHeight() {
     var last = 0;
     function report() {
+      if (!isTabVisible()) return;
       try {
         var el = document.querySelector(".wrap");
         if (!el) return;
@@ -669,7 +671,10 @@
       } catch (e) {}
     }
     window.addEventListener("load", report);
-    setInterval(report, 350);
+    if (typeof ResizeObserver !== "undefined" && document.querySelector(".wrap")) {
+      try { new ResizeObserver(report).observe(document.querySelector(".wrap")); } catch (e) {}
+    }
+    setInterval(report, 900);
   })();
 
   updateClockAndDial();

@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=354";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=356";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -3156,7 +3156,7 @@ export class Theater {
     this._fpsLastAt = 0;
     this._fpsRenderMsAcc = 0;
     this._lastFrameTs = 0;
-    this.tagsOn = store0("wr_tags") !== "0";
+    this.tagsOn = true;
 
     const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "");
     this.isMobile = !!mobile;
@@ -3289,8 +3289,8 @@ export class Theater {
     this.jackrabbitGroup = null;
     this.jrSputnik = null;
     this.jrNeonFlicker = null;
-    this.allianzTime = (store0("wr_allianz_time") === "day") ? "day" : "night";
-    this.allianzFacade = (store0("wr_allianz_facade") === "silver") ? "silver" : "red";
+    this.allianzTime = "night";
+    this.allianzFacade = "red";
     this.dragoninnGroup = null;
     this.mallsoftGroup = null;
     this.mallsoftJets = [];
@@ -9758,7 +9758,7 @@ export class Theater {
   setAllianzTime(mode) {
     const next = (mode === "day") ? "day" : "night";
     this.allianzTime = next;
-    try { localStorage.setItem("wr_allianz_time", next); } catch (e) {}
+    /* v356: 세팅 비저장 */
     this._syncAllianzMood();
     this._forceDimSync = true;
     return next;
@@ -9767,7 +9767,7 @@ export class Theater {
   setAllianzFacade(style) {
     const next = (style === "silver") ? "silver" : "red";
     this.allianzFacade = next;
-    try { localStorage.setItem("wr_allianz_facade", next); } catch (e) {}
+    /* v356: 세팅 비저장 */
     this._syncAllianzMood();
     this._forceDimSync = true;
     return next;

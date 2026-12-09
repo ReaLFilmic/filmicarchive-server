@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>블라인드 테이스팅</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:transparent;--panel:#131317;--panel2:#1b1b21;
@@ -1164,6 +1163,8 @@
   (function autoHeight() {
     var last = 0;
     function report() {
+      if (document.hidden) return;
+      try { if (window.frameElement && window.frameElement.hidden) return; } catch (e) {}
       try {
         var el = document.querySelector(".wrap");
         if (!el) return;
@@ -1174,7 +1175,10 @@
       } catch (e) {}
     }
     window.addEventListener("load", report);
-    setInterval(report, 350);
+    if (typeof ResizeObserver !== "undefined" && document.querySelector(".wrap")) {
+      try { new ResizeObserver(report).observe(document.querySelector(".wrap")); } catch (e) {}
+    }
+    setInterval(report, 900);
   })();
 
   renderFoundStrip();

@@ -3027,17 +3027,35 @@
       return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
     }).catch(function () { return []; });
   };
+  var _bedtimeCache = {};
+  var _bedtimeInflight = {};
   APP.fetchBedtimeRecommend = function (payload) {
     if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve([]);
+    var p = payload || {};
+    var bMax = Math.ceil((Number(p.max_runtime) || 120) / 5) * 5;
+    var bMin = Math.floor((Number(p.min_runtime) || 80) / 5) * 5;
+    var ck = bMin + "|" + bMax + "|" + String(p.genre || "") + "|" + (p.ott_only ? 1 : 0);
+    var nowMs = Date.now();
+    if (_bedtimeCache[ck] && _bedtimeCache[ck].exp > nowMs) return Promise.resolve(_bedtimeCache[ck].items.slice());
+    if (_bedtimeInflight[ck]) return _bedtimeInflight[ck];
     var ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    var tm = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 8000) : 0;
-    return fetch("/api/bedtime/recommend", {
+    var tm = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 7500) : 0;
+    var pr = fetch("/api/bedtime/recommend", {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-      body: JSON.stringify(payload || {}),
+      body: JSON.stringify(p),
       signal: ac ? ac.signal : undefined
     }).then(function (r) { if (tm) clearTimeout(tm); return r.ok ? r.json() : null; }).then(function (d) {
-      return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
-    }).catch(function () { if (tm) clearTimeout(tm); return []; });
+      delete _bedtimeInflight[ck];
+      var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+      if (items.length) _bedtimeCache[ck] = { exp: Date.now() + 300000, items: items };
+      return items;
+    }).catch(function () { if (tm) clearTimeout(tm); delete _bedtimeInflight[ck]; return []; });
+    _bedtimeInflight[ck] = pr;
+    return pr;
+  };
+  APP.prewarmBedtime = function () {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return;
+    APP.fetchBedtimeRecommend({ max_runtime: 127, min_runtime: 84, genre: "", ott_only: false }).catch(function () {});
   };
   APP.enrichBedtimeLibrary = function (ids) {
     if (!(location.protocol === "http:" || location.protocol === "https:") || !ids || !ids.length) return Promise.resolve({});
@@ -5270,7 +5288,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "355";
+  var TAB_VER = "356";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5309,6 +5327,8 @@
     var baseTag = ((location.protocol === "http:" || location.protocol === "https:") && doc.indexOf("<base ") === -1)
       ? '<base href="' + location.origin + '/">'
       : '';
+    // v356: 모든 20개 섹션 탭의 렌더링 차단 Google Fonts(Noto Sans KR 등) 동기 <link> 제거 (Pretendard 캐시 즉시 사용!)
+    doc = doc.replace(/<link\b[^>]*href=["']https?:\/\/fonts\.googleapis\.com[^"']*["'][^>]*>/gi, "");
     if (baseTag && /<head\b[^>]*>/i.test(doc)) doc = doc.replace(/<head\b[^>]*>/i, function (m) { return m + baseTag; });
     var extraHead = csMeta + IFRAME_IOS_INJECT;
     if (k === "collage" && !(APP.me && APP.me.logged_in)) extraHead += GUEST_COLLAGE_BAR_INJECT;
@@ -5665,10 +5685,22 @@
       return '<button data-menu="' + m.id + '" aria-current="' +
         isCur + '">' + m.label + "</button>";
     }).join("");
+    function prewarmSectionData(secKey) {
+      if (!secKey || secKey === "home" || secKey === "mhome") return;
+      if (!_tabDocCache[secKey]) loadTabDoc(secKey).catch(function () {});
+      if (secKey === "tasting" && typeof APP.prewarmTastingBatch === "function") APP.prewarmTastingBatch();
+      else if (secKey === "quiz" && typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom();
+      else if (secKey === "bedtime" && typeof APP.prewarmBedtime === "function") APP.prewarmBedtime();
+      else if (secKey === "collection" && typeof loadColPostersOnce === "function") loadColPostersOnce(450).catch(function () {});
+      else if (secKey === "cinema" && typeof APP.nowPlaying === "function") APP.nowPlaying().catch(function () {});
+    }
+    window.__prewarmSectionData = prewarmSectionData;
     Array.prototype.forEach.call(el.querySelectorAll("[data-menu]"), function (b) {
       var pre = function () {
         var m = MENUS.filter(function (x) { return x.id === b.dataset.menu; })[0];
-        if (m && m.secs && m.secs[0] && m.secs[0] !== "home") loadTabDoc(m.secs[0]).catch(function () {});
+        if (m && m.secs) {
+          m.secs.slice(0, 3).forEach(function (sk) { prewarmSectionData(sk); });
+        }
       };
       b.addEventListener("pointerenter", pre, { passive: true });
       b.addEventListener("touchstart", pre, { passive: true });
@@ -5690,7 +5722,9 @@
         SEC[n].name + "</button>";
     }).join("");
     Array.prototype.forEach.call(el.querySelectorAll("[data-k]"), function (b) {
-      var preS = function () { if (b.dataset.k && b.dataset.k !== "home") loadTabDoc(b.dataset.k).catch(function () {}); };
+      var preS = function () {
+        if (typeof window.__prewarmSectionData === "function") window.__prewarmSectionData(b.dataset.k);
+      };
       b.addEventListener("pointerenter", preS, { passive: true });
       b.addEventListener("touchstart", preS, { passive: true });
       b.addEventListener("click", function () { show(b.dataset.k); });
@@ -5750,7 +5784,7 @@
     preScheduled = true;
     if (!navigator.onLine) return;
     // 홈 렌더링이 안정된 유휴 시간에 핵심 탭 HTML 텍스트만 가볍게 선적재 (iframe 미생성 · 0ms 탭 전환!)
-    var warmTabs = ["rate", "collection", "record", "tasting", "bedtime", "quiz", "cinema", "together", "shelf", "atlas", "alchemy"];
+    var warmTabs = ["rate", "collection", "record", "tasting", "bedtime", "quiz", "cinema", "together", "board", "collage", "zine", "taste", "calendar", "seatview", "biff", "shelf", "atlas", "alchemy", "mypage"];
     var runWarm = function () {
       var idx = 0;
       function next() {
@@ -9148,6 +9182,17 @@
 
   (function bindMobileChrome() {
     var topTabs = document.getElementById("mtopTabs");
+    if (topTabs) {
+      var preMTop = function (e) {
+        var b = e.target.closest && e.target.closest("[data-mtop]");
+        if (!b || typeof window.__prewarmSectionData !== "function") return;
+        var id = b.getAttribute("data-mtop");
+        var m = MENUS.filter(function (x) { return x.id === id; })[0];
+        if (m && m.secs && m.secs[0]) window.__prewarmSectionData(m.secs[0]);
+      };
+      topTabs.addEventListener("pointerenter", preMTop, { passive: true, capture: true });
+      topTabs.addEventListener("touchstart", preMTop, { passive: true });
+    }
     if (topTabs) topTabs.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-mtop]");
       if (!b) return;
@@ -9158,6 +9203,14 @@
     });
 
     var subBar = document.getElementById("msub");
+    if (subBar) {
+      var preMSub = function (e) {
+        var b = e.target.closest && e.target.closest("[data-mk]");
+        if (b && typeof window.__prewarmSectionData === "function") window.__prewarmSectionData(b.getAttribute("data-mk"));
+      };
+      subBar.addEventListener("pointerenter", preMSub, { passive: true, capture: true });
+      subBar.addEventListener("touchstart", preMSub, { passive: true });
+    }
     if (subBar) subBar.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-mk]");
       if (!b) return;
@@ -11089,7 +11142,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=355").then(function (mod) {
+          import("/xray.js?v=356").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -11102,7 +11155,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=355").then(function (mod) {
+          import("/diorama25d.js?v=356").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
@@ -13668,7 +13721,11 @@
         }
       } else {
         f._prefetch = false;
+        var wasHidden = !!f.hidden;
         f.hidden = false;
+        if (wasHidden && f.contentWindow) {
+          try { f.contentWindow.postMessage({ tag: "proto-shown", k: n }, "*"); } catch (err) {}
+        }
       }
     });
     if (!isMHome && !finding && !needLogin && !made[want]) build(want);
@@ -13689,9 +13746,10 @@
     frame.hidden = isMHome || finding || needLogin;
     if (finding && typeof window.__openSearchModal === "function") window.__openSearchModal(true);
     if (isMHome) renderMobileHome(true);
-    if (k === "collection" || k === "tasting" || k === "quiz") {
+    if (k === "collection" || k === "tasting" || k === "quiz" || k === "bedtime") {
       try { if (typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom(); } catch (e) {}
       try { if (typeof APP.prewarmTastingBatch === "function") APP.prewarmTastingBatch(); } catch (e) {}
+      try { if (typeof APP.prewarmBedtime === "function") APP.prewarmBedtime(); } catch (e) {}
     }
     if (finding) syncSearch();
     renderSubBar(k);

@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>온라인 시네마</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --room:transparent;--panel:#151518;--panel2:#1b1b1f;--edge:rgba(255,255,255,.08);--edge-hi:rgba(255,255,255,.18);
@@ -678,15 +677,48 @@ function roomRow(r){
     sub+' · '+esc(NAMES[r.theme]||'')+(r.public?'':' · 비공개')+(r.control==='host'?' · 방장 조작':'')+'</span></div><div class="cnt">'+r.count+' / '+r.max+'</div>'+
     (mine?'<button class="del" type="button" data-del="'+esc(r.code)+'" title="방 삭제">삭제</button>':'')+'</div>';
 }
-function load(){
-  var mineReq=myCodes().map(function(c){
-    return fetch("/api/watch/"+c).then(function(r){ if(r.status===404){forget(c);return null} return r.ok?r.json():null }).catch(function(){return null});
+function isTabVisible(){
+  if(document.hidden) return false;
+  try{ if(window.frameElement && window.frameElement.hidden) return false; }catch(e){}
+  return true;
+}
+function paintRoomsList(rs){
+  rs.sort(function(a,b){return (hostKey(b.code)?1:0)-(hostKey(a.code)?1:0)});
+  $("cnt").textContent=rs.length+"개";
+  if(!rs.length){$("list").innerHTML='<div class="empty">열린 상영관이 없습니다. 위에서 새 상영관을 열어보세요.</div>';return}
+  $("list").innerHTML=rs.map(card).join("");
+  Array.prototype.forEach.call($("list").querySelectorAll("[data-del]"),function(b){
+    b.onclick=function(e){
+      e.preventDefault();e.stopPropagation();
+      var c=b.dataset.del;
+      if(!confirm("이 상영관을 닫을까요? 안에 있는 사람들도 나가게 됩니다."))return;
+      fetch("/api/watch/"+c+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host_key:hostKey(c)})})
+        .then(function(){forget(c);load(true)});
+    };
   });
-  Promise.all([fetch("/api/watch/rooms").then(function(r){return r.json()})].concat(mineReq)).then(function(all){
-    var rs=(all[0].rooms||[]).slice(), seen={};
-    rs.forEach(function(r){seen[r.code]=1});
-    all.slice(1).forEach(function(r){ if(r&&r.ok&&!seen[r.code]){seen[r.code]=1;rs.unshift(r)} });
-    rs.sort(function(a,b){return (hostKey(b.code)?1:0)-(hostKey(a.code)?1:0)});
+}
+function load(force){
+  if(!force && !isTabVisible()) return;
+  var curList = [];
+  fetch("/api/watch/rooms").then(function(r){return r.json()}).then(function(pub){
+    curList = (pub && pub.rooms || []).slice();
+    paintRoomsList(curList);
+    var seen = {};
+    curList.forEach(function(r){seen[r.code]=1});
+    var extraCodes = myCodes().filter(function(c){return !seen[c]}).slice(0, 6);
+    if(!extraCodes.length) return;
+    Promise.all(extraCodes.map(function(c){
+      return fetch("/api/watch/"+c).then(function(r){ if(r.status===404){forget(c);return null} return r.ok?r.json():null }).catch(function(){return null});
+    })).then(function(extras){
+      var added = false;
+      extras.forEach(function(r){ if(r&&r.ok&&!seen[r.code]){seen[r.code]=1;curList.unshift(r);added=true;} });
+      if(added) paintRoomsList(curList);
+    });
+  }).catch(function(){});
+}
+function _unused_old_load_tail(){
+  Promise.resolve([{}]).then(function(all){
+    var rs=[];
     $("cnt").textContent=rs.length+"개";
     if(!rs.length){
       $("list").innerHTML='<div class="empty"><div class="empty-t">현재 열려 있는 공개 상영이 없습니다</div><div class="empty-s">위에서 상영관을 고른 뒤 오른쪽에서 바로 개설하거나 초대 코드로 입장하세요.</div></div>';
@@ -725,7 +757,7 @@ $("join").onclick=function(){
 };
 $("code").addEventListener("keydown",function(e){if(e.key==="Enter")$("join").click()});
 $("refresh").onclick=load;
-load(); setInterval(load,8000);
+load(true); setInterval(function(){ load(false); }, 10000);
 
 /* ── 시네마 아키텍트: 유저 제작 3D 상영관 갤러리 & 빌더 (v301) ── */
 (function initArchitect(){
@@ -847,6 +879,7 @@ window.addEventListener("message",function(e){
   var d=e.data;
   if(!d) return;
   if(d.tag==="proto-mode") document.documentElement.setAttribute("data-mode",d.mode||"dark");
+  if(d.tag==="proto-shown"){ load(true); return; }
   if(d.tag==="proto-close-modal"){
     if($("hpModal")) $("hpModal").classList.remove("open");
     if($("archModal")) $("archModal").classList.remove("open");
