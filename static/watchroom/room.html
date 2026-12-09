@@ -14,18 +14,75 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="preload" as="style" href="/watchroom/room.css?v=335">
-<link rel="stylesheet" href="/watchroom/room.css?v=335">
+<link rel="preload" as="style" href="/watchroom/room.css?v=336">
+<link rel="stylesheet" href="/watchroom/room.css?v=336">
 <script type="importmap">
 { "imports": { "three": "/watchroom/vendor/three/build/three.module.js", "three/addons/": "/watchroom/vendor/three/examples/jsm/" } }
 </script>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
-<link rel="modulepreload" href="/watchroom/theater.js?v=335">
-<link rel="modulepreload" href="/watchroom/room.js?v=335">
+<link rel="modulepreload" href="/watchroom/theater.js?v=336">
+<link rel="modulepreload" href="/watchroom/room.js?v=336">
 <link rel="modulepreload" href="/watchroom/net.js">
 <script>(function(){var h=location.hostname;if(h&&h!=="localhost"&&h!=="127.0.0.1"){try{var n=function(){};["log","debug","info","dir","table"].forEach(function(m){if(console&&console[m])console[m]=n;});}catch(e){}}function isEd(t){if(!t||!t.tagName)return false;var g=t.tagName.toUpperCase();return g==="INPUT"||g==="TEXTAREA"||!!t.isContentEditable;}document.addEventListener("contextmenu",function(e){if(!isEd(e.target))e.preventDefault();},true);document.addEventListener("dragstart",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&!(t.closest&&t.closest("[draggable=true]"))){e.preventDefault();}},true);document.addEventListener("keydown",function(e){var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==="f12"){e.preventDefault();e.stopPropagation();return false;}if(c&&s&&(k==="i"||k==="j"||k==="c"||k==="k")){e.preventDefault();e.stopPropagation();return false;}if(c&&a&&(k==="i"||k==="j"||k==="u"||k==="c")){e.preventDefault();e.stopPropagation();return false;}if(c&&!s&&(k==="u"||k==="s")){e.preventDefault();e.stopPropagation();return false;}},true);})();</script>
 </head>
 <body>
+<!-- 35mm · 16mm · 흑백 은염(Double-X 5222) · VHS 실사 필름 컬러 그레이딩 SVG LUT (v336) -->
+<svg id="projSvgDefs" aria-hidden="true" style="position:fixed;width:0;height:0;overflow:hidden;pointer-events:none">
+  <defs>
+    <!-- 35mm Kodak 2383 Print Film: 필름 S-커브 + 웜 하이라이트/쿨 섀도우 스플릿 -->
+    <filter id="lut-35mm" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        1.07 -0.02 -0.02 0  0.010
+        0.01  1.02 -0.02 0  0.002
+       -0.03  0.01  0.96 0  0.016
+        0     0     0    1  0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.032 0.115 0.275 0.515 0.775 0.945 1.000"/>
+        <feFuncG type="table" tableValues="0.034 0.112 0.270 0.505 0.758 0.930 0.988"/>
+        <feFuncB type="table" tableValues="0.048 0.126 0.268 0.485 0.720 0.892 0.962"/>
+      </feComponentTransfer>
+    </filter>
+    <!-- 16mm Vintage Ektachrome / 7219: 깊은 대비 + 따뜻한 아카이브 앰버-올리브 톤 -->
+    <filter id="lut-16mm" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        1.10  0.04 -0.04 0  0.014
+        0.04  1.00 -0.02 0  0.004
+       -0.05  0.02  0.86 0  0.012
+        0     0     0    1  0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.040 0.110 0.285 0.545 0.805 0.955 1.000"/>
+        <feFuncG type="table" tableValues="0.038 0.105 0.270 0.515 0.768 0.928 0.980"/>
+        <feFuncB type="table" tableValues="0.044 0.102 0.235 0.455 0.690 0.855 0.935"/>
+      </feComponentTransfer>
+    </filter>
+    <!-- 흑백 누아르 (Kodak Double-X 5222 / Ilford HP5): 레드 필터 팬크로매틱 채널 믹스 + 깊은 은염 S-커브 + 미세 실버/셀레늄 톤 -->
+    <filter id="lut-noir" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        0.42 0.44 0.14 0 0
+        0.42 0.44 0.14 0 0
+        0.42 0.44 0.14 0 0
+        0    0    0    1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.010 0.055 0.200 0.480 0.790 0.958 1.000"/>
+        <feFuncG type="table" tableValues="0.011 0.058 0.204 0.482 0.786 0.954 0.996"/>
+        <feFuncB type="table" tableValues="0.018 0.068 0.214 0.484 0.778 0.942 0.988"/>
+      </feComponentTransfer>
+    </filter>
+    <!-- 아날로그 VHS: 들뜬 밀키 블랙 + 따뜻한 빈티지 채도/색상 편차 -->
+    <filter id="lut-vhs" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        1.14 -0.05  0.02 0  0.032
+       -0.02  1.05  0.02 0  0.024
+        0.04 -0.04  1.08 0  0.040
+        0     0     0    1  0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.058 0.150 0.310 0.540 0.770 0.920 0.975"/>
+        <feFuncG type="table" tableValues="0.054 0.142 0.298 0.525 0.755 0.908 0.968"/>
+        <feFuncB type="table" tableValues="0.072 0.160 0.312 0.530 0.752 0.904 0.962"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+</svg>
 
 <!-- 3D 극장: 뒤쪽 층(CSS3D, 스크린 영상)과 앞쪽 층(WebGL, 극장·사람) -->
 <div id="css3d"></div>
@@ -46,7 +103,7 @@
     <div class="idle-rule" aria-hidden="true"></div>
     <div class="sm" id="idleSub">영상을 선택하면 상영이 시작됩니다</div>
   </div>
-  <div id="projFx" aria-hidden="true"><div class="proj-grain"></div><div class="proj-vig"></div><div class="proj-mask-t"></div><div class="proj-mask-b"></div><div class="proj-mask-l"></div><div class="proj-mask-r"></div><div id="projCue" class="proj-cue"></div></div>
+  <div id="projFx" aria-hidden="true"><div class="proj-halation"></div><div class="proj-grain"></div><div class="proj-flicker"></div><div class="proj-vig"></div><div class="proj-mask-t"></div><div class="proj-mask-b"></div><div class="proj-mask-l"></div><div class="proj-mask-r"></div><div class="proj-cue" id="projCue"></div></div>
 </div>
 
 <!-- 라운지 LP 바 전용 숨김 유튜브 오디오 플레이어 (상영관에서는 완전 음소거·정지) -->
@@ -770,9 +827,9 @@
       <span class="proj-lbl">필름 프리셋</span>
       <div class="proj-pills" id="projModes">
         <button type="button" class="chip on" data-pmode="digital">디지털</button>
-        <button type="button" class="chip" data-pmode="35mm">35mm</button>
-        <button type="button" class="chip" data-pmode="16mm">16mm</button>
-        <button type="button" class="chip" data-pmode="vhs">VHS</button>
+        <button type="button" class="chip" data-pmode="35mm">35mm 코닥</button>
+        <button type="button" class="chip" data-pmode="16mm">16mm 빈티지</button>
+        <button type="button" class="chip" data-pmode="vhs">VHS 테이프</button>
         <button type="button" class="chip" data-pmode="noir">흑백 누아르</button>
       </div>
     </div>
@@ -911,6 +968,6 @@
     }
   }, 14000);
 })();</script>
-<script type="module" src="/watchroom/room.js?v=335" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
+<script type="module" src="/watchroom/room.js?v=336" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
 </body>
 </html>

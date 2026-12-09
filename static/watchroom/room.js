@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=335";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=336";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=335";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=336";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=335";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=336";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=335";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=336";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3956,6 +3956,7 @@ async function boot() {
   theater.setLightLevel(S.lightLevel);
   theater.start();
   window.__theater = theater;
+  if (typeof theater.setProjectionFx === "function") theater.setProjectionFx(projState);
 
   $("entry").classList.remove("is-loading");
   $("entryTitle").textContent = info.title;
@@ -4250,10 +4251,10 @@ boot();
    ══════════════════════════════════════════════════════════════════════════ */
 const PROJ_PRESETS = {
   digital: { grain: 0.0,  jitter: 0.0,  vignette: 0.0,  focus: 0.0 },
-  "35mm":  { grain: 0.36, jitter: 0.16, vignette: 0.32, focus: 0.04 },
-  "16mm":  { grain: 0.68, jitter: 0.42, vignette: 0.56, focus: 0.14 },
-  vhs:     { grain: 0.78, jitter: 0.52, vignette: 0.42, focus: 0.24 },
-  noir:    { grain: 0.50, jitter: 0.22, vignette: 0.64, focus: 0.08 },
+  "35mm":  { grain: 0.52, jitter: 0.18, vignette: 0.38, focus: 0.03 },
+  "16mm":  { grain: 0.78, jitter: 0.40, vignette: 0.58, focus: 0.12 },
+  vhs:     { grain: 0.68, jitter: 0.46, vignette: 0.44, focus: 0.18 },
+  noir:    { grain: 0.62, jitter: 0.20, vignette: 0.68, focus: 0.05 },
 };
 let projState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
 
@@ -4272,6 +4273,10 @@ function applyProjectionState(p) {
     scr.style.setProperty("--pf-vig", String(projState.vignette || 0));
     scr.style.setProperty("--pf-jitter", String(projState.jitter || 0));
     scr.style.setProperty("--pf-focus", String(projState.focus || 0));
+  }
+  // WebGL 스크린(로컬 파일 · MP4 · HLS · 라이브)에도 동일한 35mm/흑백 은염 GLSL 셰이더 즉시 동기화
+  if (theater && typeof theater.setProjectionFx === "function") {
+    theater.setProjectionFx(projState);
   }
   const syncSl = (id, vid, val) => {
     const el = $(id), v = $(vid);

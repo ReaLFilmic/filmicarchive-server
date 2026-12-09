@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=335";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=336";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -2678,9 +2678,10 @@ export class Theater {
     this.vscreenMatte.visible = false;
     scene.add(this.vscreenMatte);
 
+    this._projFxState = { mode: "digital", grain: 0, jitter: 0, vignette: 0, focus: 0, mask: "none" };
     this.vscreen = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }),
+      this._createFilmScreenMaterial(THREE.FrontSide),
     );
     this.vscreen.visible = false;
     scene.add(this.vscreen);
@@ -3932,9 +3933,10 @@ export class Theater {
       if (!this.sphereGroup) {
         this._buildSphereArchitecture();
         if (this.sphereScreen && this.vtex) {
-          this.sphereScreen.material.map = this.vtex;
-          this.sphereScreen.material.needsUpdate = true;
+          this.sphereScreen.material.uniforms.uMap.value = this.vtex;
+          this.sphereScreen.material.uniforms.uHasMap.value = 1.0;
         }
+        if (this.sphereScreen && this._projFxState) this.setProjectionFx(this._projFxState);
       }
     } else if (pal.frutiger) {
       if (!this.frutigerGroup) this._buildFrutigerArchitecture();
@@ -13595,7 +13597,7 @@ export class Theater {
     this.sphereIdleDome = null;
     this.sphereScreen = new THREE.Mesh(
       domeScreenGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, toneMapped: false, fog: false }),
+      this._createFilmScreenMaterial(THREE.BackSide),
     );
     this.sphereScreen.position.set(DOME_CX, DOME_CY, DOME_CZ);
     this.sphereScreen.renderOrder = -5;
@@ -14436,6 +14438,188 @@ export class Theater {
     return true;
   }
 
+
+  _createFilmScreenMaterial(side = THREE.FrontSide) {
+    const uniforms = {
+      uMap:      { value: null },
+      uHasMap:   { value: 0.0 },
+      uUvScale:  { value: new THREE.Vector2(1, 1) },
+      uUvOffset: { value: new THREE.Vector2(0, 0) },
+      uMode:     { value: 0 }, // 0=digital, 1=35mm Kodak 2383, 2=16mm, 3=VHS, 4=Double-X B&W Noir
+      uGrain:    { value: 0.0 },
+      uJitter:   { value: 0.0 },
+      uVig:      { value: 0.0 },
+      uFocus:    { value: 0.0 },
+      uMask:     { value: 0 }, // 0=none, 1=2.39:1, 2=1.85:1, 3=4:3
+      uTime:     { value: 0.0 },
+    };
+    return new THREE.ShaderMaterial({
+      uniforms,
+      side,
+      toneMapped: false,
+      fog: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        uniform sampler2D uMap;
+        uniform float uHasMap;
+        uniform vec2 uUvScale;
+        uniform vec2 uUvOffset;
+        uniform int uMode;
+        uniform float uGrain;
+        uniform float uJitter;
+        uniform float uVig;
+        uniform float uFocus;
+        uniform int uMask;
+        uniform float uTime;
+        varying vec2 vUv;
+
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        float filmGrain(vec2 uv, float frameId, float coarse) {
+          vec2 resFine = vec2(1280.0, 720.0) / mix(1.0, 1.55, coarse);
+          vec2 p1 = floor(uv * resFine);
+          vec2 p2 = floor(uv * (resFine * 0.52));
+          vec2 seed = vec2(fract(frameId * 0.0618) * 97.3, fract(frameId * 0.1317) * 141.7);
+          float g1 = (hash12(p1 + seed) + hash12(p1 + seed.yx + 19.1) - 1.0);
+          float g2 = (hash12(p2 + seed * 1.3 + 7.7) + hash12(p2 + seed.yx * 1.7 + 3.3) - 1.0);
+          return g1 * 0.62 + g2 * 0.38;
+        }
+
+        vec3 filmSCurve(vec3 x, float contrast, float toeLift) {
+          vec3 c = clamp(x, 0.0, 1.0);
+          vec3 s = c * c * (3.0 - 2.0 * c);
+          vec3 outC = mix(c, s, contrast);
+          return mix(vec3(toeLift), vec3(1.0), outC);
+        }
+
+        vec3 sampleVideo(vec2 uv) {
+          vec2 tuv = clamp(uv * uUvScale + uUvOffset, vec2(0.001), vec2(0.999));
+          return texture2D(uMap, tuv).rgb;
+        }
+
+        void main() {
+          if (uHasMap < 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+
+          if (uMask == 1 && (vUv.y < 0.132 || vUv.y > 0.868)) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          if (uMask == 2 && (vUv.y < 0.042 || vUv.y > 0.958)) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          if (uMask == 3 && (vUv.x < 0.125 || vUv.x > 0.875)) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+
+          float f24 = floor(uTime * 24.0);
+          vec2 uv = vUv;
+          if (uJitter > 0.01) {
+            float jx = (hash12(vec2(f24, 1.7)) - 0.5) * 0.0024 * uJitter;
+            float jy = (hash12(vec2(f24, 9.3)) - 0.5) * 0.0040 * uJitter;
+            uv += vec2(jx, jy);
+          }
+
+          vec3 col;
+          float blurRad = uFocus * 0.0036 + (uMode == 3 ? 0.0012 : 0.0);
+          if (uMode == 3) {
+            float wave = sin(uv.y * 28.0 + uTime * 9.0) * 0.0012 * (0.4 + uJitter);
+            vec2 uvr = uv + vec2(0.0032 + wave, 0.0);
+            vec2 uvg = uv + vec2(wave, 0.0);
+            vec2 uvb = uv + vec2(-0.0028 + wave, 0.0);
+            col = vec3(sampleVideo(uvr).r, sampleVideo(uvg).g, sampleVideo(uvb).b);
+          } else if (blurRad > 0.0002) {
+            col = sampleVideo(uv) * 0.44
+                + sampleVideo(uv + vec2( blurRad,  0.0)) * 0.14
+                + sampleVideo(uv + vec2(-blurRad,  0.0)) * 0.14
+                + sampleVideo(uv + vec2( 0.0,  blurRad * 1.5)) * 0.14
+                + sampleVideo(uv + vec2( 0.0, -blurRad * 1.5)) * 0.14;
+          } else {
+            col = sampleVideo(uv);
+          }
+
+          if (uMode == 1) {
+            vec3 hTap = (sampleVideo(uv + vec2(0.005, 0.0)) + sampleVideo(uv - vec2(0.005, 0.0))
+                       + sampleVideo(uv + vec2(0.0, 0.008)) + sampleVideo(uv - vec2(0.0, 0.008))) * 0.25;
+            float hi = smoothstep(0.68, 1.0, dot(hTap, vec3(0.299, 0.587, 0.114)));
+            col += vec3(0.14, 0.048, 0.014) * hi;
+            col = filmSCurve(col, 0.34, 0.022);
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            col += mix(vec3(-0.018, 0.004, 0.024), vec3(0.028, 0.012, -0.016), smoothstep(0.18, 0.82, lum));
+            col *= 1.0 + (hash12(vec2(f24, 4.1)) - 0.5) * 0.024;
+          } else if (uMode == 2) {
+            vec3 hTap = (sampleVideo(uv + vec2(0.007, 0.0)) + sampleVideo(uv - vec2(0.007, 0.0))
+                       + sampleVideo(uv + vec2(0.0, 0.011)) + sampleVideo(uv - vec2(0.0, 0.011))) * 0.25;
+            float hi = smoothstep(0.62, 1.0, dot(hTap, vec3(0.299, 0.587, 0.114)));
+            col += vec3(0.18, 0.068, 0.020) * hi;
+            col = filmSCurve(col, 0.48, 0.032);
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(lum), col, 0.86);
+            col += mix(vec3(0.010, 0.008, -0.014), vec3(0.044, 0.020, -0.028), smoothstep(0.15, 0.85, lum));
+            col *= 1.0 + (hash12(vec2(f24, 5.9)) - 0.5) * 0.042;
+          } else if (uMode == 3) {
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(lum), col, 1.18);
+            col = mix(vec3(0.048, 0.044, 0.060), vec3(0.96, 0.95, 0.94), col);
+            float scan = 0.94 + 0.06 * sin(uv.y * 480.0);
+            col *= scan;
+          } else if (uMode == 4) {
+            float bw = dot(col, vec3(0.42, 0.44, 0.14));
+            bw = clamp((bw - 0.04) * 1.14, 0.0, 1.0);
+            float sBw = bw * bw * (3.0 - 2.0 * bw);
+            bw = mix(bw, sBw, 0.62);
+            bw = mix(0.012, 0.995, bw);
+            vec3 darkTint = vec3(0.95, 0.97, 1.03);
+            vec3 hiTint   = vec3(1.02, 1.00, 0.97);
+            col = vec3(bw) * mix(darkTint, hiTint, smoothstep(0.22, 0.84, bw));
+            col *= 1.0 + (hash12(vec2(f24, 7.3)) - 0.5) * 0.032;
+          }
+
+          if (uGrain > 0.005) {
+            float coarse = (uMode == 2 || uMode == 3) ? 1.0 : 0.0;
+            float g = filmGrain(vUv, f24, coarse);
+            float luma = dot(clamp(col, 0.0, 1.0), vec3(0.299, 0.587, 0.114));
+            float weight = 0.35 + 1.15 * (1.0 - pow(luma * 2.0 - 1.0, 2.0));
+            float amp = uGrain * (uMode == 2 ? 0.19 : (uMode == 4 ? 0.165 : 0.135)) * weight;
+            col += vec3(g * amp);
+          }
+
+          if (uVig > 0.005) {
+            vec2 dv = (vUv - 0.5) * vec2(1.18, 1.0);
+            float r2 = dot(dv, dv);
+            float vig = 1.0 - smoothstep(0.18, 0.78, r2) * uVig * 0.86;
+            col *= clamp(vig, 0.08, 1.0);
+          }
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `,
+    });
+  }
+
+  setProjectionFx(state) {
+    const p = state || {};
+    this._projFxState = { ...p };
+    const modeMap = { digital: 0, "35mm": 1, "16mm": 2, vhs: 3, noir: 4 };
+    const maskMap = { none: 0, "2.39": 1, "1.85": 2, "1.33": 3 };
+    const mCode = modeMap[p.mode || "digital"] || 0;
+    const mkCode = maskMap[p.mask || "none"] || 0;
+    const applyTo = (mat) => {
+      if (!mat || !mat.uniforms || !mat.uniforms.uMode) return;
+      mat.uniforms.uMode.value = mCode;
+      mat.uniforms.uGrain.value = Math.max(0, Math.min(1, Number(p.grain) || 0));
+      mat.uniforms.uJitter.value = Math.max(0, Math.min(1, Number(p.jitter) || 0));
+      mat.uniforms.uVig.value = Math.max(0, Math.min(1, Number(p.vignette) || 0));
+      mat.uniforms.uFocus.value = Math.max(0, Math.min(1, Number(p.focus) || 0));
+      mat.uniforms.uMask.value = mkCode;
+    };
+    if (this.vscreen) applyTo(this.vscreen.material);
+    if (this.sphereScreen) applyTo(this.sphereScreen.material);
+  }
+
   /* ── 화질 ── */
   setVideoScreen(el) {
     if (this.vel === el) return;
@@ -14443,12 +14627,12 @@ export class Theater {
     if (this.vtex) { this.vtex.dispose(); this.vtex = null; }
     this.vel = el || null;
     this.vscreen.visible = false;
-    this.vscreen.material.map = null;
-    this.vscreen.material.needsUpdate = true;
+    this.vscreen.material.uniforms.uMap.value = null;
+    this.vscreen.material.uniforms.uHasMap.value = 0.0;
     if (this.sphereScreen) {
       this.sphereScreen.visible = false;
-      this.sphereScreen.material.map = null;
-      this.sphereScreen.material.needsUpdate = true;
+      this.sphereScreen.material.uniforms.uMap.value = null;
+      this.sphereScreen.material.uniforms.uHasMap.value = 0.0;
     }
     if (!el) {
       this._fitVideoScreen();
@@ -14460,12 +14644,13 @@ export class Theater {
     tex.generateMipmaps = false;
     tex.anisotropy = this.maxAniso || 4;
     this.vtex = tex;
-    this.vscreen.material.map = tex;
-    this.vscreen.material.needsUpdate = true;
+    this.vscreen.material.uniforms.uMap.value = tex;
+    this.vscreen.material.uniforms.uHasMap.value = 1.0;
     if (this.sphereScreen) {
-      this.sphereScreen.material.map = tex;
-      this.sphereScreen.material.needsUpdate = true;
+      this.sphereScreen.material.uniforms.uMap.value = tex;
+      this.sphereScreen.material.uniforms.uHasMap.value = 1.0;
     }
+    if (this._projFxState) this.setProjectionFx(this._projFxState);
     this._fitVideoScreen();
   }
 
@@ -14667,17 +14852,17 @@ export class Theater {
       if (this.subCanvas && this.subCanvas.height !== wantH) this._rebuildSubTexture(wantH);
       if (this.subPlane) this.subPlane.visible = hasSub && !ok;
       if (this.sphereSubMesh) this.sphereSubMesh.visible = hasSub && ok;
-      if (ok && this.vtex) {
+      if (ok && this.sphereScreen && this.sphereScreen.material.uniforms) {
         const ar = v.videoWidth / v.videoHeight;
         const domeAr = 1.52;
+        const uSc = this.sphereScreen.material.uniforms.uUvScale.value;
+        const uOf = this.sphereScreen.material.uniforms.uUvOffset.value;
         if (ar > domeAr) {
           const rx = domeAr / ar;
-          this.vtex.repeat.set(rx, 1);
-          this.vtex.offset.set((1 - rx) / 2, 0);
+          uSc.set(rx, 1); uOf.set((1 - rx) / 2, 0);
         } else {
           const ry = ar / domeAr;
-          this.vtex.repeat.set(1, ry);
-          this.vtex.offset.set(0, (1 - ry) / 2);
+          uSc.set(1, ry); uOf.set(0, (1 - ry) / 2);
         }
       }
       return;
@@ -14697,9 +14882,9 @@ export class Theater {
     this.cssObj.visible = showCss;
     if (this.o && this.o.screenEl) this.o.screenEl.style.display = showCss ? "" : "none";
     if (this.o && this.o.cssHost) this.o.cssHost.style.display = showCss ? "" : "none";
-    if (this.vtex) {
-      this.vtex.repeat.set(1, 1);
-      this.vtex.offset.set(0, 0);
+    if (this.vscreen && this.vscreen.material.uniforms) {
+      this.vscreen.material.uniforms.uUvScale.value.set(1, 1);
+      this.vscreen.material.uniforms.uUvOffset.value.set(0, 0);
     }
     m.visible = ok;
     if (!ok) return;
@@ -16233,6 +16418,9 @@ export class Theater {
           }
         }
       }
+      const pfSec = now * 0.001;
+      if (this.vscreen && this.vscreen.visible && this.vscreen.material.uniforms) this.vscreen.material.uniforms.uTime.value = pfSec;
+      if (this.sphereScreen && this.sphereScreen.visible && this.sphereScreen.material.uniforms) this.sphereScreen.material.uniforms.uTime.value = pfSec;
       this.renderer.render(this.scene, this.camera);
       if (this.cssObj && this.cssObj.visible) {
         const cp = this.camera.position, cq = this.camera.quaternion, sp = this.cssObj.position;

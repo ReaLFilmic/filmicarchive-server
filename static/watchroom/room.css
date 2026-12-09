@@ -2199,36 +2199,93 @@ body[data-wr-theme="jackrabbit"] #cinemaLens::after{
 }
 
 
-/* ══ 35mm 영사기사 광학 오버레이 & 라이브 즉흥 연주 패널 (v301) ══ */
+/* ══ 35mm 영사기사 실사 필름 프로젝션 & 광학 그레이딩 오버레이 (v336) ══ */
 #screen{--pf-grain:0;--pf-vig:0;--pf-jitter:0;--pf-focus:0}
-#screen.pf-noir video,#screen.pf-noir #yt{filter:grayscale(1) contrast(1.22) brightness(1.04) blur(calc(var(--pf-focus) * 4px))}
-#screen.pf-35mm video,#screen.pf-35mm #yt{filter:contrast(1.08) saturate(1.06) sepia(.08) blur(calc(var(--pf-focus) * 4px))}
-#screen.pf-16mm video,#screen.pf-16mm #yt{filter:contrast(1.16) saturate(.92) sepia(.18) blur(calc(var(--pf-focus) * 4px))}
-#screen.pf-vhs  video,#screen.pf-vhs  #yt{filter:contrast(1.12) saturate(1.24) hue-rotate(-6deg) blur(calc(var(--pf-focus) * 4px + .5px))}
-#screen.pf-digital video,#screen.pf-digital #yt{filter:blur(calc(var(--pf-focus) * 4px))}
+#screen.pf-noir video,#screen.pf-noir #yt{filter:url(#lut-noir) blur(calc(var(--pf-focus) * 3.5px))}
+#screen.pf-35mm video,#screen.pf-35mm #yt{filter:url(#lut-35mm) blur(calc(var(--pf-focus) * 3.5px))}
+#screen.pf-16mm video,#screen.pf-16mm #yt{filter:url(#lut-16mm) blur(calc(var(--pf-focus) * 3.5px))}
+#screen.pf-vhs  video,#screen.pf-vhs  #yt{filter:url(#lut-vhs)  blur(calc(var(--pf-focus) * 3.5px + .45px))}
+#screen.pf-digital video,#screen.pf-digital #yt{filter:blur(calc(var(--pf-focus) * 3.5px))}
+
 @keyframes pfJitter{
-  0%{transform:translate(0,0)} 25%{transform:translate(calc(var(--pf-jitter) * 2.5px),calc(var(--pf-jitter) * -2px))}
-  50%{transform:translate(calc(var(--pf-jitter) * -2px),calc(var(--pf-jitter) * 2.2px))} 75%{transform:translate(calc(var(--pf-jitter) * 1.6px),calc(var(--pf-jitter) * 1.4px))} 100%{transform:translate(0,0)}
+  0%{transform:translate(0,0)}
+  20%{transform:translate(calc(var(--pf-jitter) * 1.4px),calc(var(--pf-jitter) * -1.8px))}
+  45%{transform:translate(calc(var(--pf-jitter) * -1.1px),calc(var(--pf-jitter) * 1.5px))}
+  70%{transform:translate(calc(var(--pf-jitter) * 0.9px),calc(var(--pf-jitter) * 1.1px))}
+  100%{transform:translate(0,0)}
 }
 @keyframes pfJitterYt{
   0%{transform:scale(0.3333333333) translate(0,0)}
-  25%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * 6px),calc(var(--pf-jitter) * -5px))}
-  50%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * -5px),calc(var(--pf-jitter) * 6px))}
-  75%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * 4px),calc(var(--pf-jitter) * 4px))}
+  20%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * 3.8px),calc(var(--pf-jitter) * -4.8px))}
+  45%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * -3.0px),calc(var(--pf-jitter) * 4.2px))}
+  70%{transform:scale(0.3333333333) translate(calc(var(--pf-jitter) * 2.4px),calc(var(--pf-jitter) * 3.0px))}
   100%{transform:scale(0.3333333333) translate(0,0)}
 }
-#screen.pf-jit video{animation:pfJitter .16s steps(2) infinite}
-#screen.pf-jit #yt{animation:pfJitterYt .16s steps(2) infinite}
+#screen.pf-jit video{animation:pfJitter .25s steps(4) infinite}
+#screen.pf-jit #yt{animation:pfJitterYt .25s steps(4) infinite}
+
+/* 진짜 24fps 은염 필름 그레인 프레임 점프 (10프레임 비반복 오프셋 · 동심원/줄무늬 제거) */
+@keyframes pfGrain24{
+  0%  {transform:translate3d(0px,0px,0)}
+  10% {transform:translate3d(-73px,-41px,0)}
+  20% {transform:translate3d(47px,-97px,0)}
+  30% {transform:translate3d(-113px,29px,0)}
+  40% {transform:translate3d(89px,61px,0)}
+  50% {transform:translate3d(-31px,107px,0)}
+  60% {transform:translate3d(103px,-53px,0)}
+  70% {transform:translate3d(-83px,-89px,0)}
+  80% {transform:translate3d(29px,43px,0)}
+  90% {transform:translate3d(-59px,79px,0)}
+  100%{transform:translate3d(0px,0px,0)}
+}
+@keyframes pfFlicker24{
+  0%,100%{opacity:0}
+  18%{opacity:.028}
+  37%{opacity:.008}
+  56%{opacity:.036}
+  74%{opacity:.012}
+  89%{opacity:.024}
+}
+
 #projFx{position:absolute;inset:0;pointer-events:none;z-index:24;overflow:hidden}
 #projFx .proj-grain{
-  position:absolute;inset:-8%;opacity:calc(var(--pf-grain) * .42);mix-blend-mode:overlay;
-  background-image:repeating-radial-gradient(circle at 20% 30%,rgba(255,255,255,.35) 0 1px,transparent 1px 4px),
-                   repeating-radial-gradient(circle at 75% 65%,rgba(0,0,0,.45) 0 1px,transparent 1px 5px);
-  animation:pfJitter .12s steps(3) infinite;
+  position:absolute;inset:-140px;
+  opacity:calc(var(--pf-grain) * .68);
+  mix-blend-mode:soft-light;
+  background-image:url("/watchroom/textures/cinema/film_grain_35mm.webp?v=336");
+  background-repeat:repeat;
+  background-size:320px 320px;
+  will-change:transform;
+  animation:pfGrain24 .416s steps(1) infinite;
 }
+#screen.pf-16mm #projFx .proj-grain{background-size:440px 440px;opacity:calc(var(--pf-grain) * .82)}
+#screen.pf-noir #projFx .proj-grain{filter:grayscale(1) contrast(1.22);background-size:340px 340px;opacity:calc(var(--pf-grain) * .78)}
+#screen.pf-vhs  #projFx .proj-grain{
+  background-image:
+    repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 4px),
+    url("/watchroom/textures/cinema/film_grain_35mm.webp?v=336");
+  background-size:100% 4px, 380px 380px;
+  opacity:calc(var(--pf-grain) * .72);
+}
+#screen.pf-digital #projFx .proj-grain{animation:none}
+#projFx .proj-flicker{
+  position:absolute;inset:0;background:#fff8ec;mix-blend-mode:soft-light;opacity:0;
+}
+#screen.pf-35mm #projFx .proj-flicker,
+#screen.pf-16mm #projFx .proj-flicker,
+#screen.pf-noir #projFx .proj-flicker{
+  animation:pfFlicker24 .58s steps(3) infinite;
+}
+#projFx .proj-halation{
+  position:absolute;inset:0;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(ellipse at 50% 46%,rgba(255,168,108,.07) 0%,rgba(255,112,64,.03) 55%,transparent 100%);
+}
+#screen.pf-35mm #projFx .proj-halation{opacity:.65}
+#screen.pf-16mm #projFx .proj-halation{opacity:.88}
+
 #projFx .proj-vig{
   position:absolute;inset:0;opacity:var(--pf-vig);
-  background:radial-gradient(ellipse at center,transparent 46%,rgba(0,0,0,.84) 100%);
+  background:radial-gradient(ellipse at center,transparent 48%,rgba(0,0,0,.38) 76%,rgba(0,0,0,.86) 100%);
 }
 #projFx .proj-mask-t,#projFx .proj-mask-b,#projFx .proj-mask-l,#projFx .proj-mask-r{
   position:absolute;background:#000;transition:all .35s cubic-bezier(.22,1,.36,1);
