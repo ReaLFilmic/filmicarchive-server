@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=413";
+      s.src = "/chunks/dynamic_theme.js?v=414";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "413";
+  var TAB_VER = "414";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=413"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=414"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5916,7 +5916,7 @@
         {
           k: "board", badge: "커뮤니티", acc: "#94a3b8",
           title: "자유게시판",
-          desc: "감상 기록, 작품 추천, 상영회 모집 게시판.",
+          desc: "감상 기록, 작품 추천, 이슈 영화 실시간 톡.",
           foot: "시네필 커뮤니티",
           svg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
         }
@@ -8097,46 +8097,6 @@
         '</form>' +
       '</div>';
 
-    var promoHtml =
-      '<div class="mpromo-list">' +
-        '<button type="button" class="mpromo" data-mact="openTalkHub">' +
-          '<div><b>이슈 영화 실시간 톡</b><span>최근 화제작과 개봉작을 두고 다른 관객들과 실시간으로 감상을 나눠 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mact="openListHub">' +
-          '<div><b>유저 커스텀 영화 리스트 · 3D 진열장 공유</b><span>나만의 영화 리스트를 만들고 공개 프로필 링크(/u/닉네임)로 3D 진열장을 공유해 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mact="openSocialHub">' +
-          '<div><b>시네필 팔로우 · 취향 궁합 분석</b><span>다른 회원과 나란히 별점을 비교하고, 나와 취향이 잘 맞는 시네필을 팔로우해 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mgo="cinema">' +
-          '<div><b>내 주변 극장 시간표 · 좌석 시야</b><span>위치 허용으로 가까운 극장 시간표와 IMAX 명당을 바로 확인해 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mgo="together">' +
-          '<div><b>온라인 시네마 · 재즈 라운지</b><span>프리미엄 3D 상영관과 보이스 라운지에서 친구들과 함께 감상해 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mgo="atlas">' +
-          '<div><b>로케이션</b><span>명작 영화의 실제 촬영지를 지도 위에 꽂고 하루 여행 코스를 만들어 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mgo="alchemy">' +
-          '<div><b>크로스오버</b><span>서로 다른 두 영화를 조합해 가상 신작 시놉시스와 포스터를 만들어 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mgo="lens">' +
-          '<div><b>광학 뷰파인더</b><span>영화 스틸컷에서 색조를 추출해 카메라나 내 사진에 실시간으로 입힙니다.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-        '<button type="button" class="mpromo" data-mgo="quiz">' +
-          '<div><b>영화 스틸컷 퀴즈</b><span>장면 한 컷만 보고 영화 제목을 맞혀 보세요.</span></div>' +
-          '<i>›</i>' +
-        '</button>' +
-      '</div>';
-
     /* 1) 상단 버튼 바 + 기분 검색창 + 하단 프로모 껍데기는 최초 1회만 생성 (리렌더 시 깜빡임/흔들림 0%) */
     var wantWelcome = false;
     try {
@@ -8164,8 +8124,7 @@
     if (!secsBox) {
       host.innerHTML =
         '<div id="mhomeHead"><div id="mhomeWelcomeSlot">' + welcomeHtml + '</div>' + buildHomeSigStripHtml() + barHtml + moodBarHtml + '</div>' +
-        '<div id="mhomeSecs"></div>' +
-        '<div id="mhomePromo">' + promoHtml + '</div>';
+        '<div id="mhomeSecs"></div>';
       var sigEl = document.getElementById("homeSigStrip");
       if (sigEl) {
         var preSig = function (ev) {
@@ -9761,7 +9720,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=413";
+        s.src = "/chunks/modals_extra.js?v=414";
         s.async = true;
         s.onload = function () {
           try {
@@ -10012,6 +9971,10 @@
     });
     var mActBoard = document.getElementById("mActBoard");
     if (mActBoard) mActBoard.addEventListener("click", function () { show("board"); window.scrollTo(0, 0); });
+    var boardTalkOpenBtn = document.getElementById("boardTalkOpenBtn");
+    if (boardTalkOpenBtn) boardTalkOpenBtn.addEventListener("click", function () {
+      if (typeof window.__openTalkHub === "function") window.__openTalkHub();
+    });
 
 
   })();
@@ -10199,6 +10162,8 @@
       agEl.hidden = !needLogin;
       if (needLogin) renderAuthGate(k);
     }
+    var btBar = document.getElementById("boardTalkBar");
+    if (btBar) btBar.hidden = (isMHome || isHub || finding || needLogin || want !== "board");
     frame.hidden = isMHome || isHub || finding || needLogin;
     if (finding && typeof window.__openSearchModal === "function") window.__openSearchModal(true);
     if (isMHome) renderMobileHome(true);

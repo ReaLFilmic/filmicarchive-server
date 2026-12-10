@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v413";
-const CACHE_IMG    = "fa-img-v413";
-const CACHE_API    = "fa-api-v413";
+const CACHE_STATIC = "fa-static-v414";
+const CACHE_IMG    = "fa-img-v414";
+const CACHE_API    = "fa-api-v414";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -15,10 +15,10 @@ const SPA_SHELL_PATHS = new Set([
 
 const CORE_PRECACHE = [
   "/",
-  "/app.css?v=413",
-  "/chunks/films_catalog.js?v=413",
-  "/chunks/home_decks.js?v=413",
-  "/app.js?v=413"
+  "/app.css?v=414",
+  "/chunks/films_catalog.js?v=414",
+  "/chunks/home_decks.js?v=414",
+  "/app.js?v=414"
 ];
 
 self.addEventListener("install", (e) => {
