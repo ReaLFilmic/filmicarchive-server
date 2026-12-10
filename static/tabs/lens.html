@@ -164,7 +164,7 @@
         <div class="vf-film">
           <i class="vf-dot" id="vfDot"></i>
           <span class="vf-name" id="vfFilmName">화양연화</span>
-          <span class="vf-meta" id="vfFilmMeta">2000 · 1.66:1</span>
+          <span class="vf-meta" id="vfFilmMeta">2000 · 원본</span>
         </div>
         <div class="vf-swatches" id="vfSwatches" aria-label="추출 팔레트"></div>
       </div>
@@ -172,7 +172,7 @@
       <div class="vf-screen" id="vfScreen">
         <canvas id="glCanvas" width="1280" height="800"></canvas>
         <div class="vf-reticle" aria-hidden="true"></div>
-        <div class="vf-hud-tag" id="vfHudTag">1.66:1 · 35MM LUT</div>
+        <div class="vf-hud-tag" id="vfHudTag">원본 · OKLAB LUT</div>
         <div class="vf-compare-badge" id="vfCompBadge">원본 비교</div>
         <div class="vf-flash" id="vfFlash"></div>
 
@@ -237,9 +237,9 @@
         </div>
 
         <div class="pills" id="aspectPills" role="group" aria-label="화면비">
-          <button type="button" class="pill" data-ar="0" aria-pressed="false">원본</button>
+          <button type="button" class="pill" data-ar="0" aria-pressed="true">원본</button>
           <button type="button" class="pill" data-ar="1.3333" aria-pressed="false">4:3</button>
-          <button type="button" class="pill" data-ar="1.6667" aria-pressed="true">1.66:1</button>
+          <button type="button" class="pill" data-ar="1.6667" aria-pressed="false">1.66:1</button>
           <button type="button" class="pill" data-ar="1.85" aria-pressed="false">1.85:1</button>
           <button type="button" class="pill" data-ar="2.39" aria-pressed="false">2.39:1</button>
         </div>
@@ -379,7 +379,7 @@
     photoImg: null,
     hasSource: false,
     comparing: false,
-    aspect: 1.6667,
+    aspect: 0,
     strength: 0.85,
     grain: 0.28,
     contrast: 1.05,
@@ -852,40 +852,47 @@
     });
   }
 
-  function extractFromStillUrl(proxyUrl, stillBtn) {
-    $("extractStatus").textContent = "스틸컷 색감 분석 중…";
+  var stillReqSeq = 0;
+
+  function extractFromStillUrl(proxyUrl, stillBtn, reqToken) {
+    var tok = (reqToken != null) ? reqToken : (++stillReqSeq);
+    $("extractStatus").textContent = "첫 스틸컷 색감 분석 중…";
+    if (stillBtn) {
+      Array.prototype.forEach.call($("stillsStrip").querySelectorAll(".still-th"), function (b) {
+        b.setAttribute("aria-pressed", String(b === stillBtn));
+      });
+    }
     var img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = function () {
+      if (tok !== stillReqSeq) return;
       var analyzed = analyzeStillToGrade(img);
       if (analyzed && analyzed.grade) {
         state.grade = analyzed.grade;
         if (analyzed.swatches) state.swatches = analyzed.swatches;
         state.forceBw = !!state.grade.bw;
         $("chkBw").checked = state.forceBw;
-        $("extractStatus").textContent = state.grade.bw ? "선택 장면 · 은염 흑백 추출" : "선택 장면 · 실제 색감 적용됨";
+        $("extractStatus").textContent = state.grade.bw ? "스틸컷 · 은염 흑백 추출 완료" : "스틸컷 · 실제 색감 적용됨";
         syncHeaderAndHud();
         redrawOnce();
       }
     };
     img.onerror = function () {
+      if (tok !== stillReqSeq) return;
       $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
     };
     img.src = proxyUrl;
-    if (stillBtn) {
-      Array.prototype.forEach.call($("stillsStrip").querySelectorAll(".still-th"), function (b) {
-        b.setAttribute("aria-pressed", String(b === stillBtn));
-      });
-    }
   }
 
   function loadMovieStills(tmdbId, autoApplyFirst) {
     var strip = $("stillsStrip");
+    var mySeq = ++stillReqSeq;
     if (!tmdbId) { strip.hidden = true; return; }
     function paintStills(paths) {
+      if (mySeq !== stillReqSeq) return;
       if (!paths || !paths.length) {
         strip.hidden = true;
-        if (!autoApplyFirst) $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
+        $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
         return;
       }
       strip.hidden = false;
@@ -898,7 +905,7 @@
       });
       if (autoApplyFirst) {
         var first = strip.querySelector(".still-th");
-        if (first) extractFromStillUrl(first.getAttribute("data-still"), first);
+        if (first) extractFromStillUrl(first.getAttribute("data-still"), first, mySeq);
       } else {
         $("extractStatus").textContent = "대표작 프로파일 · 장면 선택 가능";
       }
@@ -911,6 +918,7 @@
     fetch("/api/tmdb/movie/" + encodeURIComponent(tmdbId) + "/images?include_image_language=null,en,ko", { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
+        if (mySeq !== stillReqSeq) return;
         var bds = (d && Array.isArray(d.backdrops)) ? d.backdrops : [];
         var clean = bds.filter(function (x) { return x && x.file_path && !x.iso_639_1; });
         if (clean.length < 3) clean = bds.filter(function (x) { return x && x.file_path; });
@@ -919,6 +927,7 @@
         paintStills(paths);
       })
       .catch(function () {
+        if (mySeq !== stillReqSeq) return;
         strip.hidden = true;
         $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
       });
@@ -928,17 +937,16 @@
     state.film = preset;
     state.grade = cloneGrade(preset.grade);
     state.swatches = preset.swatches.slice();
-    state.aspect = preset.ar || 1.6667;
     state.forceBw = !!preset.grade.bw;
     $("chkBw").checked = state.forceBw;
-    $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
-    $("stillNote").textContent = preset.title + " (" + preset.year + ") — 아래 장면 스틸컷을 누르면 그 장면의 실제 색감으로 즉시 바뀝니다.";
+    $("extractStatus").textContent = "첫 스틸컷 불러오는 중…";
+    $("stillNote").textContent = preset.title + " (" + preset.year + ") — 첫 번째 스틸컷 색감을 자동 적용합니다. 다른 장면도 눌러 보세요.";
     Array.prototype.forEach.call($("presetGrid").querySelectorAll(".preset-btn"), function (b) {
       b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-pid")) === preset.id));
     });
     syncHeaderAndHud();
     redrawOnce();
-    loadMovieStills(preset.id, false);
+    loadMovieStills(preset.id, true);
   }
 
   function renderPresets() {
