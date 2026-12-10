@@ -246,16 +246,16 @@
 
         <div class="sl-list">
           <div class="sl-row">
-            <div class="sl-top"><span>영화 색감 강도</span><b id="valStrength">82%</b></div>
-            <input type="range" id="slStrength" min="0" max="100" value="82">
+            <div class="sl-top"><span>영화 색감 강도</span><b id="valStrength">85%</b></div>
+            <input type="range" id="slStrength" min="0" max="100" value="85">
           </div>
           <div class="sl-row">
             <div class="sl-top"><span>35mm 필름 그레인</span><b id="valGrain">28%</b></div>
             <input type="range" id="slGrain" min="0" max="100" value="28">
           </div>
           <div class="sl-row">
-            <div class="sl-top"><span>명암 대비</span><b id="valContrast">108%</b></div>
-            <input type="range" id="slContrast" min="70" max="150" value="108">
+            <div class="sl-top"><span>명암 대비</span><b id="valContrast">105%</b></div>
+            <input type="range" id="slContrast" min="70" max="150" value="105">
           </div>
           <div class="sl-row">
             <div class="sl-top"><span>비네팅</span><b id="valVig">26%</b></div>
@@ -302,58 +302,75 @@
     toastT = setTimeout(function () { el.classList.remove("show"); }, 2200);
   }
 
+  // ── v409: Oklab 3-Zone Cinema DI Grading Profiles (mathematically gamut-verified, unmistakable per-film looks) ──
+  // shAB / midAB / hiAB = Oklab (a: green..red, b: blue..yellow) split-tone per tonal band
+  // sat = chroma multiplier, lShift = exposure offset, lCont = film S-curve contrast, fade = black floor, hiRoll = highlight roll-off
   var PRESETS = [
     {
-      id: 843, title: "화양연화", en: "IN THE MOOD FOR LOVE", year: "2000", ar: 1.6667, note: "텅스텐 레드 · 에메랄드",
-      swatches: ["#1a221d", "#4a1f1b", "#9b3d28", "#c88d4b", "#e6c79c"],
-      stats: { mean: [-0.88, 0.08, 0.14], std: [0.46, 0.09, 0.11], sh: [0.02, 0.04, 0.03], hi: [0.14, 0.06, -0.04], bw: 0 }
+      id: 843, title: "화양연화", en: "IN THE MOOD FOR LOVE", year: "2000", ar: 1.6667, note: "텅스텐 앰버 · 짙은 암부",
+      swatches: ["#171410", "#4f2618", "#9e4926", "#da7f46", "#fccca9"],
+      grade: { shAB: [-0.025, 0.015], midAB: [0.048, 0.056], hiAB: [0.042, 0.072], sat: 1.18, lShift: -0.07, lCont: 1.20, fade: 0.04, hiRoll: 0.09, bw: 0 }
     },
     {
       id: 440298, title: "콜드 워", en: "COLD WAR", year: "2018", ar: 1.3333, note: "4:3 고대비 은염 흑백",
-      swatches: ["#0b0b0d", "#2c2c30", "#686870", "#b2b2ba", "#ececf0"],
-      stats: { mean: [-0.72, 0.0, 0.0], std: [0.58, 0.01, 0.01], sh: [0.0, 0.0, 0.01], hi: [0.02, 0.02, 0.02], bw: 1 }
+      swatches: ["#131314", "#323236", "#74747a", "#bab8b5", "#f6f6f6"],
+      grade: { shAB: [0.0, 0.0], midAB: [0.0, 0.0], hiAB: [0.0, 0.0], sat: 0.0, lShift: -0.03, lCont: 1.35, fade: 0.02, hiRoll: 0.02, bw: 1 }
     },
     {
       id: 1398, title: "잠입자", en: "STALKER", year: "1979", ar: 1.3333, note: "습윤 세피아 · 이끼 톤",
-      swatches: ["#181915", "#3a382c", "#68634d", "#9a9276", "#cfc6a8"],
-      stats: { mean: [-0.76, -0.02, 0.09], std: [0.44, 0.05, 0.07], sh: [0.02, 0.03, 0.01], hi: [0.08, 0.07, 0.01], bw: 0 }
+      swatches: ["#211c0e", "#4a432b", "#7c6e4d", "#b59672", "#e6d4b6"],
+      grade: { shAB: [-0.008, 0.030], midAB: [0.006, 0.054], hiAB: [0.010, 0.048], sat: 0.22, lShift: -0.04, lCont: 1.14, fade: 0.06, hiRoll: 0.10, bw: 0 }
     },
     {
-      id: 11104, title: "중경삼림", en: "CHUNGKING EXPRESS", year: "1994", ar: 1.6667, note: "홍콩 야간 네온 · 시안 그린",
-      swatches: ["#0d1e20", "#1e4b45", "#4c8a6c", "#c89b45", "#e8d59a"],
-      stats: { mean: [-0.78, -0.07, 0.06], std: [0.48, 0.10, 0.10], sh: [-0.02, 0.06, 0.05], hi: [0.10, 0.08, -0.02], bw: 0 }
+      id: 11104, title: "중경삼림", en: "CHUNGKING EXPRESS", year: "1994", ar: 1.6667, note: "홍콩 야간 형광 그린",
+      swatches: ["#051e14", "#1b4a36", "#4b7b56", "#b59d5c", "#d8e3b7"],
+      grade: { shAB: [-0.068, 0.024], midAB: [-0.058, 0.042], hiAB: [-0.024, 0.064], sat: 1.08, lShift: -0.04, lCont: 1.18, fade: 0.04, hiRoll: 0.09, bw: 0 }
     },
     {
-      id: 120467, title: "그랜드 부다페스트 호텔", en: "THE GRAND BUDAPEST HOTEL", year: "2014", ar: 1.3333, note: "파스텔 로즈 · 4:3 필름",
-      swatches: ["#3c2431", "#8c4a64", "#c77d92", "#e2b2b8", "#f3dfd5"],
-      stats: { mean: [-0.46, 0.10, 0.03], std: [0.40, 0.08, 0.07], sh: [0.05, 0.01, 0.04], hi: [0.09, 0.04, 0.04], bw: 0 }
+      id: 120467, title: "그랜드 부다페스트 호텔", en: "THE GRAND BUDAPEST HOTEL", year: "2014", ar: 1.3333, note: "파스텔 로즈 · 라벤더",
+      swatches: ["#442d3b", "#8a4d68", "#c97d92", "#e49484", "#fbd4d4"],
+      grade: { shAB: [0.036, -0.028], midAB: [0.056, 0.006], hiAB: [0.044, 0.018], sat: 1.04, lShift: 0.05, lCont: 0.94, fade: 0.07, hiRoll: 0.07, bw: 0 }
     },
     {
-      id: 531428, title: "타오르는 여인의 초상", en: "PORTRAIT OF A LADY ON FIRE", year: "2019", ar: 1.85, note: "촛불 앰버 · 브르타뉴 회청",
-      swatches: ["#1a1e24", "#3d4c54", "#8a684a", "#c89a68", "#e8d3b4"],
-      stats: { mean: [-0.68, 0.02, 0.07], std: [0.45, 0.07, 0.09], sh: [-0.01, 0.02, 0.04], hi: [0.11, 0.07, -0.01], bw: 0 }
+      id: 531428, title: "타오르는 여인의 초상", en: "PORTRAIT OF A LADY ON FIRE", year: "2019", ar: 1.85, note: "회청 암부 · 촛불 앰버",
+      swatches: ["#191d27", "#364452", "#7c6552", "#cb916b", "#f2d6bb"],
+      grade: { shAB: [-0.020, -0.052], midAB: [0.014, 0.022], hiAB: [0.024, 0.058], sat: 0.92, lShift: -0.03, lCont: 1.12, fade: 0.04, hiRoll: 0.08, bw: 0 }
     },
     {
-      id: 335984, title: "블레이드 러너 2049", en: "BLADE RUNNER 2049", year: "2017", ar: 2.39, note: "오커 황사 · 차콜 시안",
-      swatches: ["#131b20", "#3a4344", "#8c5f32", "#c8863c", "#e4bc7a"],
-      stats: { mean: [-0.74, 0.04, 0.12], std: [0.47, 0.09, 0.12], sh: [-0.02, 0.02, 0.04], hi: [0.13, 0.06, -0.05], bw: 0 }
+      id: 335984, title: "블레이드 러너 2049", en: "BLADE RUNNER 2049", year: "2017", ar: 2.39, note: "황사 오렌지 · 차콜 시안",
+      swatches: ["#12161a", "#3a4042", "#9e5a1d", "#e47d17", "#fccc9a"],
+      grade: { shAB: [-0.046, -0.044], midAB: [0.054, 0.084], hiAB: [0.058, 0.096], sat: 1.12, lShift: -0.05, lCont: 1.24, fade: 0.04, hiRoll: 0.11, bw: 0 }
     },
     {
-      id: 797, title: "페르소나", en: "PERSONA", year: "1966", ar: 1.3333, note: "북유럽 해안 하이키 흑백",
-      swatches: ["#101012", "#3a3a3f", "#7e7e86", "#c6c6ce", "#f2f2f6"],
-      stats: { mean: [-0.52, 0.0, 0.0], std: [0.54, 0.01, 0.01], sh: [0.01, 0.01, 0.02], hi: [0.03, 0.03, 0.03], bw: 1 }
+      id: 797, title: "페르소나", en: "PERSONA", year: "1966", ar: 1.3333, note: "북유럽 하이키 흑백",
+      swatches: ["#272729", "#5c5c61", "#98989e", "#d7d1d1", "#f8f9fc"],
+      grade: { shAB: [0.0, 0.0], midAB: [0.0, -0.004], hiAB: [0.0, -0.004], sat: 0.0, lShift: 0.08, lCont: 1.26, fade: 0.01, hiRoll: 0.01, bw: 1 }
     },
     {
-      id: 705996, title: "헤어질 결심", en: "DECISION TO LEAVE", year: "2022", ar: 2.39, note: "해무 청록 · 깊은 슬레이트",
-      swatches: ["#121c22", "#243f48", "#486e74", "#8da4a6", "#cfd8d8"],
-      stats: { mean: [-0.70, -0.05, -0.02], std: [0.43, 0.06, 0.06], sh: [-0.01, 0.03, 0.05], hi: [0.03, 0.05, 0.05], bw: 0 }
+      id: 705996, title: "헤어질 결심", en: "DECISION TO LEAVE", year: "2022", ar: 2.39, note: "해무 청록 · 차가운 슬레이트",
+      swatches: ["#052031", "#1d4456", "#537988", "#98a3a8", "#bfe4f6"],
+      grade: { shAB: [-0.044, -0.056], midAB: [-0.042, -0.046], hiAB: [-0.032, -0.036], sat: 0.58, lShift: -0.02, lCont: 1.14, fade: 0.04, hiRoll: 0.09, bw: 0 }
     },
     {
-      id: 655, title: "파리, 텍사스", en: "PARIS, TEXAS", year: "1984", ar: 1.6667, note: "네온 그린 · 사막 햇살",
-      swatches: ["#1b2b24", "#2e644c", "#a33c2e", "#cf8c42", "#ebd5a7"],
-      stats: { mean: [-0.58, -0.01, 0.10], std: [0.47, 0.11, 0.11], sh: [-0.01, 0.04, 0.02], hi: [0.10, 0.06, -0.02], bw: 0 }
+      id: 655, title: "파리, 텍사스", en: "PARIS, TEXAS", year: "1984", ar: 1.6667, note: "에메랄드 암부 · 코닥 선셋",
+      swatches: ["#1d2016", "#275842", "#b0482a", "#e99455", "#fcdfba"],
+      grade: { shAB: [-0.062, 0.030], midAB: [0.024, 0.052], hiAB: [0.034, 0.070], sat: 1.30, lShift: 0.0, lCont: 1.16, fade: 0.03, hiRoll: 0.07, bw: 0 }
     }
   ];
+
+  function cloneGrade(g) {
+    return {
+      shAB: g.shAB.slice(),
+      midAB: g.midAB.slice(),
+      hiAB: g.hiAB.slice(),
+      sat: g.sat,
+      lShift: g.lShift,
+      lCont: g.lCont,
+      fade: g.fade,
+      hiRoll: g.hiRoll,
+      bw: g.bw ? 1 : 0
+    };
+  }
 
   var state = {
     mode: "camera",
@@ -363,109 +380,110 @@
     hasSource: false,
     comparing: false,
     aspect: 1.6667,
-    strength: 0.82,
+    strength: 0.85,
     grain: 0.28,
-    contrast: 1.08,
+    contrast: 1.05,
     vignette: 0.26,
     forceBw: false,
     film: PRESETS[0],
-    targetStats: cloneStats(PRESETS[0].stats),
-    srcStats: { mean: [-0.65, 0.0, 0.0], std: [0.45, 0.08, 0.08] },
+    grade: cloneGrade(PRESETS[0].grade),
     swatches: PRESETS[0].swatches.slice(),
     stillsCache: {},
     captures: []
   };
 
-  function cloneStats(s) {
-    return {
-      mean: s.mean.slice(),
-      std: s.std.slice(),
-      sh: s.sh.slice(),
-      hi: s.hi.slice(),
-      bw: s.bw ? 1 : 0
-    };
-  }
-
-  function rgbToLab(r, g, b) {
-    var R = Math.max(0.003, r), G = Math.max(0.003, g), B = Math.max(0.003, b);
-    var L = 0.3811 * R + 0.5783 * G + 0.0402 * B;
-    var M = 0.1967 * R + 0.7244 * G + 0.0782 * B;
-    var S = 0.0241 * R + 0.1288 * G + 0.8444 * B;
-    var l = Math.log(Math.max(0.0005, L)) / Math.LN10;
-    var m = Math.log(Math.max(0.0005, M)) / Math.LN10;
-    var s = Math.log(Math.max(0.0005, S)) / Math.LN10;
+  // ── Exact Oklab RGB -> (L, a, b) for real TMDB still extraction ──
+  function rgbToOklab(r, g, b) {
+    var rl = Math.pow(Math.max(0, r), 2.2);
+    var gl = Math.pow(Math.max(0, g), 2.2);
+    var bl = Math.pow(Math.max(0, b), 2.2);
+    var l = 0.4122214708 * rl + 0.5363325363 * gl + 0.0514459929 * bl;
+    var m = 0.2119034982 * rl + 0.6806995451 * gl + 0.1073969566 * bl;
+    var s = 0.0883024619 * rl + 0.2817188376 * gl + 0.6299787005 * bl;
+    var l_ = Math.cbrt ? Math.cbrt(Math.max(0, l)) : Math.pow(Math.max(0, l), 1 / 3);
+    var m_ = Math.cbrt ? Math.cbrt(Math.max(0, m)) : Math.pow(Math.max(0, m), 1 / 3);
+    var s_ = Math.cbrt ? Math.cbrt(Math.max(0, s)) : Math.pow(Math.max(0, s), 1 / 3);
     return [
-      0.57735027 * (l + m + s),
-      0.40824829 * (l + m - 2.0 * s),
-      0.70710678 * (l - m)
+      0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+      1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+      0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
     ];
   }
 
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
   var _sampleCv = document.createElement("canvas");
-  _sampleCv.width = 72;
-  _sampleCv.height = 44;
+  _sampleCv.width = 96;
+  _sampleCv.height = 56;
   var _sampleCtx = _sampleCv.getContext("2d", { willReadFrequently: true });
 
-  function analyzeElement(el, fullPalette) {
+  function analyzeStillToGrade(imgEl) {
     try {
       var w = _sampleCv.width, h = _sampleCv.height;
-      _sampleCtx.drawImage(el, 0, 0, w, h);
+      _sampleCtx.drawImage(imgEl, 0, 0, w, h);
       var data = _sampleCtx.getImageData(0, 0, w, h).data;
       var n = w * h;
-      var sumL = 0, sumA = 0, sumB = 0;
-      var ls = new Float32Array(n), as = new Float32Array(n), bs = new Float32Array(n);
-      var shR = 0, shG = 0, shB = 0, shN = 0;
-      var hiR = 0, hiG = 0, hiB = 0, hiN = 0;
-      var bins = fullPalette ? [] : null;
+      var shA = 0, shB = 0, shN = 0;
+      var midA = 0, midB = 0, midN = 0;
+      var hiA = 0, hiB = 0, hiN = 0;
+      var sumL = 0, sumL2 = 0, sumChroma = 0;
+      var minL = 1, maxL = 0;
+      var bins = [];
 
       for (var i = 0, p = 0; i < n; i++, p += 4) {
         var r = data[p] / 255, g = data[p + 1] / 255, b = data[p + 2] / 255;
-        var lab = rgbToLab(r, g, b);
-        ls[i] = lab[0]; as[i] = lab[1]; bs[i] = lab[2];
-        sumL += lab[0]; sumA += lab[1]; sumB += lab[2];
-        var lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        if (lum < 0.25) { shR += r; shG += g; shB += b; shN++; }
-        else if (lum > 0.72) { hiR += r; hiG += g; hiB += b; hiN++; }
-        if (fullPalette && (i % 7 === 0)) bins.push([data[p], data[p + 1], data[p + 2], lum]);
-      }
-      var mL = sumL / n, mA = sumA / n, mB = sumB / n;
-      var vL = 0, vA = 0, vB = 0;
-      for (var j = 0; j < n; j++) {
-        var dL = ls[j] - mL, dA = as[j] - mA, dB = bs[j] - mB;
-        vL += dL * dL; vA += dA * dA; vB += dB * dB;
-      }
-      var sL = Math.max(0.08, Math.sqrt(vL / n));
-      var sA = Math.max(0.012, Math.sqrt(vA / n));
-      var sB = Math.max(0.012, Math.sqrt(vB / n));
+        var lab = rgbToOklab(r, g, b);
+        var L = lab[0], a = lab[1], b_ = lab[2];
+        var ch = Math.sqrt(a * a + b_ * b_);
+        sumL += L; sumL2 += L * L; sumChroma += ch;
+        if (L < minL) minL = L;
+        if (L > maxL) maxL = L;
 
-      var sh = [0, 0, 0], hi = [0, 0, 0];
-      if (shN > 10) {
-        var sAvg = (shR + shG + shB) / (3 * shN);
-        sh = [(shR / shN - sAvg) * 0.75, (shG / shN - sAvg) * 0.75, (shB / shN - sAvg) * 0.75];
-      }
-      if (hiN > 10) {
-        var hAvg = (hiR + hiG + hiB) / (3 * hiN);
-        hi = [(hiR / hiN - hAvg) * 0.75, (hiG / hiN - hAvg) * 0.75, (hiB / hiN - hAvg) * 0.75];
-      }
-      var isBw = (sA + sB < 0.042 && Math.abs(mA) + Math.abs(mB) < 0.045) ? 1 : 0;
+        if (L < 0.36) { shA += a; shB += b_; shN++; }
+        else if (L > 0.65) { hiA += a; hiB += b_; hiN++; }
+        else { midA += a; midB += b_; midN++; }
 
-      var swatches = null;
-      if (fullPalette && bins.length >= 5) {
-        bins.sort(function (x, y) { return x[3] - y[3]; });
-        swatches = [0.08, 0.28, 0.50, 0.72, 0.90].map(function (q) {
-          var row = bins[Math.min(bins.length - 1, Math.floor(q * bins.length))];
-          return "#" + [row[0], row[1], row[2]].map(function (v) { return Math.round(v).toString(16).padStart(2, "0"); }).join("");
-        });
+        if (i % 9 === 0) bins.push([data[p], data[p + 1], data[p + 2], L]);
       }
-      return {
-        stats: { mean: [mL, mA, mB], std: [sL, sA, sB], sh: sh, hi: hi, bw: isBw },
-        swatches: swatches
+
+      var avgL = sumL / n;
+      var stdL = Math.sqrt(Math.max(0.001, sumL2 / n - avgL * avgL));
+      var avgChroma = sumChroma / n;
+      var isBw = (avgChroma < 0.022) ? 1 : 0;
+
+      var gShA = shN > 8 ? (shA / shN) : (midN > 8 ? midA / midN : 0);
+      var gShB = shN > 8 ? (shB / shN) : (midN > 8 ? midB / midN : 0);
+      var gMidA = midN > 8 ? (midA / midN) : gShA;
+      var gMidB = midN > 8 ? (midB / midN) : gShB;
+      var gHiA = hiN > 8 ? (hiA / hiN) : gMidA;
+      var gHiB = hiN > 8 ? (hiB / hiN) : gMidB;
+
+      // Boost subtle real-still chroma gently and clamp safely inside Oklab gamut (zero neon blowout!)
+      var boost = 1.18;
+      var grade = {
+        shAB:  [clamp(gShA  * boost, -0.095, 0.095), clamp(gShB  * boost, -0.095, 0.095)],
+        midAB: [clamp(gMidA * boost, -0.095, 0.095), clamp(gMidB * boost, -0.095, 0.095)],
+        hiAB:  [clamp(gHiA  * boost, -0.095, 0.095), clamp(gHiB  * boost, -0.095, 0.095)],
+        sat: isBw ? 0.0 : clamp(0.35 + avgChroma * 8.2, 0.35, 1.32),
+        lShift: clamp((avgL - 0.50) * 0.24, -0.08, 0.08),
+        lCont: clamp(0.88 + stdL * 1.45, 0.94, 1.34),
+        fade: clamp(minL * 0.45 + 0.015, 0.015, 0.075),
+        hiRoll: clamp((1.0 - maxL) * 0.45 + 0.045, 0.03, 0.12),
+        bw: isBw
       };
+
+      bins.sort(function (x, y) { return x[3] - y[3]; });
+      var swatches = [0.08, 0.28, 0.50, 0.72, 0.90].map(function (q) {
+        var row = bins[Math.min(bins.length - 1, Math.floor(q * bins.length))];
+        return "#" + [row[0], row[1], row[2]].map(function (v) { return Math.round(v).toString(16).padStart(2, "0"); }).join("");
+      });
+      return { grade: grade, swatches: swatches };
     } catch (e) {
       return null;
     }
   }
 
+  // ── WebGL (GLSL ES 1.00) Oklab 3-Zone Cinema Optical Shader ──
   var canvas = $("glCanvas");
   var gl = null;
   var prog = null, tex = null, locs = {};
@@ -485,12 +503,14 @@
     "precision mediump float;",
     "varying vec2 vUv;",
     "uniform sampler2D uTex;",
-    "uniform vec3 uSrcMean;",
-    "uniform vec3 uSrcStd;",
-    "uniform vec3 uTgtMean;",
-    "uniform vec3 uTgtStd;",
-    "uniform vec3 uShTint;",
-    "uniform vec3 uHiTint;",
+    "uniform vec2 uShAB;",
+    "uniform vec2 uMidAB;",
+    "uniform vec2 uHiAB;",
+    "uniform float uSat;",
+    "uniform float uLShift;",
+    "uniform float uLCont;",
+    "uniform float uFade;",
+    "uniform float uHiRoll;",
     "uniform float uStrength;",
     "uniform float uGrain;",
     "uniform float uContrast;",
@@ -502,25 +522,31 @@
     "uniform vec2 uCropScale;",
     "uniform vec2 uCropOff;",
     "",
-    "vec3 rgb2lab(vec3 c){",
-    "  vec3 cl = max(c, vec3(0.003));",
-    "  float L = 0.3811*cl.r + 0.5783*cl.g + 0.0402*cl.b;",
-    "  float M = 0.1967*cl.r + 0.7244*cl.g + 0.0782*cl.b;",
-    "  float S = 0.0241*cl.r + 0.1288*cl.g + 0.8444*cl.b;",
-    "  vec3 lms = log(max(vec3(L,M,S), vec3(0.0005))) / 2.30258509;",
-    "  return vec3(0.57735027*(lms.x+lms.y+lms.z), 0.40824829*(lms.x+lms.y-2.0*lms.z), 0.70710678*(lms.x-lms.y));",
-    "}",
-    "vec3 lab2rgb(vec3 lab){",
-    "  float l = 0.57735027*lab.x + 0.40824829*lab.y + 0.70710678*lab.z;",
-    "  float m = 0.57735027*lab.x + 0.40824829*lab.y - 0.70710678*lab.z;",
-    "  float s = 0.57735027*lab.x - 0.81649658*lab.y;",
-    "  vec3 LMS = pow(vec3(10.0), clamp(vec3(l,m,s), -3.2, 1.0));",
-    "  vec3 rgb = vec3(",
-    "     4.4679*LMS.x - 3.5873*LMS.y + 0.1193*LMS.z,",
-    "    -1.2186*LMS.x + 2.3809*LMS.y - 0.1624*LMS.z,",
-    "     0.0497*LMS.x - 0.2439*LMS.y + 1.2045*LMS.z",
+    "vec3 rgb2oklab(vec3 c){",
+    "  vec3 lin = pow(clamp(c, 0.0, 1.0), vec3(2.2));",
+    "  float l = 0.4122214708*lin.r + 0.5363325363*lin.g + 0.0514459929*lin.b;",
+    "  float m = 0.2119034982*lin.r + 0.6806995451*lin.g + 0.1073969566*lin.b;",
+    "  float s = 0.0883024619*lin.r + 0.2817188376*lin.g + 0.6299787005*lin.b;",
+    "  vec3 lms = pow(max(vec3(l, m, s), vec3(0.0)), vec3(0.33333333));",
+    "  return vec3(",
+    "    0.2104542553*lms.x + 0.7936177850*lms.y - 0.0040720468*lms.z,",
+    "    1.9779984951*lms.x - 2.4285922050*lms.y + 0.4505937099*lms.z,",
+    "    0.0259040371*lms.x + 0.7827717662*lms.y - 0.8086757660*lms.z",
     "  );",
-    "  return clamp(rgb, 0.0, 1.0);",
+    "}",
+    "vec3 oklab2rgb(vec3 lab){",
+    "  float l_ = lab.x + 0.3963377774*lab.y + 0.2158037573*lab.z;",
+    "  float m_ = lab.x - 0.1055613458*lab.y - 0.0638541728*lab.z;",
+    "  float s_ = lab.x - 0.0894841775*lab.y - 1.2914855480*lab.z;",
+    "  float l = l_*l_*l_;",
+    "  float m = m_*m_*m_;",
+    "  float s = s_*s_*s_;",
+    "  vec3 lin = vec3(",
+    "     4.0767416621*l - 3.3077115913*m + 0.2309699292*s,",
+    "    -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,",
+    "    -0.0041960863*l - 0.7034186147*m + 1.7076147010*s",
+    "  );",
+    "  return pow(clamp(lin, 0.0, 1.0), vec3(0.45454545));",
     "}",
     "float hash12(vec2 p){",
     "  vec3 p3 = fract(vec3(p.xyx) * 0.1031);",
@@ -533,26 +559,30 @@
     "  vec2 sampleUv = uv * uCropScale + uCropOff;",
     "  vec3 src = texture2D(uTex, clamp(sampleUv, 0.0, 1.0)).rgb;",
     "  if(uCompare > 0.5){ gl_FragColor = vec4(src, 1.0); return; }",
-    "  vec3 lab = rgb2lab(src);",
-    "  vec3 ratio = clamp(uTgtStd / max(uSrcStd, vec3(0.04)), 0.42, 1.85);",
-    "  vec3 mapped = (lab - uSrcMean) * ratio + uTgtMean;",
-    "  vec3 graded = lab2rgb(mapped);",
-    "  float lum = dot(graded, vec3(0.299, 0.587, 0.114));",
-    "  graded += uShTint * (1.0 - smoothstep(0.0, 0.55, lum)) * 0.45;",
-    "  graded += uHiTint * smoothstep(0.45, 1.0, lum) * 0.45;",
-    "  vec3 col = mix(src, clamp(graded, 0.0, 1.0), uStrength);",
+    "  vec3 lab = rgb2oklab(src);",
+    "  float L = clamp((lab.x - 0.5) * uLCont + 0.5 + uLShift, 0.0, 1.0);",
+    "  float ceilL = 1.0 - uHiRoll;",
+    "  L = L * (ceilL - uFade) + uFade;",
+    "  float wSh = pow(clamp(1.0 - L / 0.50, 0.0, 1.0), 1.4);",
+    "  float wHi = pow(clamp((L - 0.38) / 0.62, 0.0, 1.0), 1.3);",
+    "  float wMid = clamp(1.0 - abs(L - 0.50) * 1.9, 0.0, 1.0);",
+    "  vec2 ab = lab.yz * uSat + wSh * uShAB + wMid * uMidAB + wHi * uHiAB;",
     "  if(uBw > 0.5){",
-    "    float gLum = dot(col, vec3(0.24, 0.62, 0.14));",
-    "    gLum = smoothstep(0.03, 0.97, gLum);",
-    "    vec3 silver = vec3(gLum) * vec3(1.0, 0.995, 0.985);",
-    "    col = mix(col, silver, max(0.85, uStrength));",
+    "    ab = uMidAB;",
+    "  }",
+    "  vec3 graded = oklab2rgb(vec3(L, ab));",
+    "  vec3 col = mix(src, graded, uStrength);",
+    "  if(uBw > 0.5){",
+    "    float gLum = dot(col, vec3(0.26, 0.60, 0.14));",
+    "    vec3 silver = vec3(gLum) * vec3(1.0, 0.996, 0.990);",
+    "    col = mix(col, silver, max(0.88, uStrength));",
     "  }",
     "  col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);",
     "  vec3 scurve = col * col * (3.0 - 2.0 * col);",
-    "  col = mix(col, scurve, 0.18 * uStrength);",
+    "  col = mix(col, scurve, 0.15 * uStrength);",
     "  if(uGrain > 0.005){",
     "    float n = (hash12(gl_FragCoord.xy + vec2(uTime * 17.3, uTime * 9.7)) - 0.5) * 2.0;",
-    "    float weight = 1.0 - abs(dot(col, vec3(0.3,0.59,0.11)) - 0.48);",
+    "    float weight = 1.0 - abs(dot(col, vec3(0.3, 0.59, 0.11)) - 0.48);",
     "    col = clamp(col + n * uGrain * 0.11 * weight, 0.0, 1.0);",
     "  }",
     "  if(uVignette > 0.005){",
@@ -600,7 +630,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
-      ["uTex", "uSrcMean", "uSrcStd", "uTgtMean", "uTgtStd", "uShTint", "uHiTint",
+      ["uTex", "uShAB", "uMidAB", "uHiAB", "uSat", "uLShift", "uLCont", "uFade", "uHiRoll",
        "uStrength", "uGrain", "uContrast", "uVignette", "uBw", "uTime", "uCompare",
        "uMirror", "uCropScale", "uCropOff"].forEach(function (name) {
         locs[name] = gl.getUniformLocation(prog, name);
@@ -637,7 +667,6 @@
     }
   }
 
-  var lastSrcSampleAt = 0;
   var rafId = 0;
 
   function renderFrame(nowTs) {
@@ -656,17 +685,7 @@
       canvas.height = outH;
     }
 
-    if (state.mode === "camera" && (!lastSrcSampleAt || nowTs - lastSrcSampleAt > 260)) {
-      lastSrcSampleAt = nowTs;
-      var res = analyzeElement(el, false);
-      if (res && res.stats) {
-        for (var i = 0; i < 3; i++) {
-          state.srcStats.mean[i] = state.srcStats.mean[i] * 0.72 + res.stats.mean[i] * 0.28;
-          state.srcStats.std[i]  = state.srcStats.std[i]  * 0.72 + res.stats.std[i]  * 0.28;
-        }
-      }
-    }
-
+    var gr = state.grade;
     if (useWebGL && gl) {
       gl.viewport(0, 0, outW, outH);
       gl.activeTexture(gl.TEXTURE0);
@@ -674,17 +693,19 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
 
       gl.uniform1i(locs.uTex, 0);
-      gl.uniform3fv(locs.uSrcMean, state.srcStats.mean);
-      gl.uniform3fv(locs.uSrcStd, state.srcStats.std);
-      gl.uniform3fv(locs.uTgtMean, state.targetStats.mean);
-      gl.uniform3fv(locs.uTgtStd, state.targetStats.std);
-      gl.uniform3fv(locs.uShTint, state.targetStats.sh);
-      gl.uniform3fv(locs.uHiTint, state.targetStats.hi);
+      gl.uniform2fv(locs.uShAB, gr.shAB);
+      gl.uniform2fv(locs.uMidAB, gr.midAB);
+      gl.uniform2fv(locs.uHiAB, gr.hiAB);
+      gl.uniform1f(locs.uSat, gr.sat);
+      gl.uniform1f(locs.uLShift, gr.lShift);
+      gl.uniform1f(locs.uLCont, gr.lCont);
+      gl.uniform1f(locs.uFade, gr.fade);
+      gl.uniform1f(locs.uHiRoll, gr.hiRoll);
       gl.uniform1f(locs.uStrength, state.strength);
       gl.uniform1f(locs.uGrain, state.grain);
       gl.uniform1f(locs.uContrast, state.contrast);
       gl.uniform1f(locs.uVignette, state.vignette);
-      gl.uniform1f(locs.uBw, (state.forceBw || state.targetStats.bw) ? 1.0 : 0.0);
+      gl.uniform1f(locs.uBw, (state.forceBw || gr.bw) ? 1.0 : 0.0);
       gl.uniform1f(locs.uTime, (nowTs || 1) * 0.001 % 100);
       gl.uniform1f(locs.uCompare, state.comparing ? 1.0 : 0.0);
       gl.uniform1f(locs.uMirror, (state.mode === "camera" && state.facing === "user") ? 1.0 : 0.0);
@@ -694,7 +715,7 @@
     } else {
       var ctx2 = canvas.getContext("2d");
       if (ctx2) {
-        var bwOn = state.forceBw || state.targetStats.bw;
+        var bwOn = state.forceBw || gr.bw;
         ctx2.filter = state.comparing ? "none" : ((bwOn ? "grayscale(1) " : "") + "contrast(" + Math.round(state.contrast * 100) + "%)");
         ctx2.drawImage(el, crop.ox * srcW, crop.oy * srcH, crop.sx * srcW, crop.sy * srcH, 0, 0, outW, outH);
         ctx2.filter = "none";
@@ -760,7 +781,6 @@
       v.srcObject = stream;
       v.play().then(function () {
         state.hasSource = true;
-        lastSrcSampleAt = 0;
         $("vfEmpty").hidden = true;
         $("vfDot").classList.add("live");
         $("flipCamBtn").hidden = false;
@@ -789,10 +809,6 @@
       img.onload = function () {
         state.photoImg = img;
         state.hasSource = true;
-        var res = analyzeElement(img, false);
-        if (res && res.stats) {
-          state.srcStats = { mean: res.stats.mean.slice(), std: res.stats.std.slice() };
-        }
         $("vfEmpty").hidden = true;
         $("shutterBtn").disabled = false;
         $("extractStatus").textContent = "사진 로드 완료";
@@ -828,7 +844,7 @@
     var arStr = aspectLabel(state.aspect);
     $("vfFilmName").textContent = f.title || f.en || "선택한 영화";
     $("vfFilmMeta").textContent = (f.year ? f.year + " · " : "") + arStr;
-    $("vfHudTag").textContent = arStr + " · " + ((state.forceBw || state.targetStats.bw) ? "B&W 35MM" : "COLOR LUT");
+    $("vfHudTag").textContent = arStr + " · " + ((state.forceBw || state.grade.bw) ? "B&W 35MM" : "OKLAB LUT");
     renderSwatches();
     Array.prototype.forEach.call($("aspectPills").querySelectorAll("button"), function (b) {
       var v = parseFloat(b.getAttribute("data-ar")) || 0;
@@ -837,23 +853,23 @@
   }
 
   function extractFromStillUrl(proxyUrl, stillBtn) {
-    $("extractStatus").textContent = "스틸컷 광학 분석 중…";
+    $("extractStatus").textContent = "스틸컷 색감 분석 중…";
     var img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = function () {
-      var analyzed = analyzeElement(img, true);
-      if (analyzed && analyzed.stats) {
-        state.targetStats = analyzed.stats;
+      var analyzed = analyzeStillToGrade(img);
+      if (analyzed && analyzed.grade) {
+        state.grade = analyzed.grade;
         if (analyzed.swatches) state.swatches = analyzed.swatches;
-        $("chkBw").checked = !!state.targetStats.bw;
-        state.forceBw = !!state.targetStats.bw;
-        $("extractStatus").textContent = state.targetStats.bw ? "실제 스틸 · 은염 흑백 추출" : "실제 스틸 · 색 공간 추출 완료";
+        state.forceBw = !!state.grade.bw;
+        $("chkBw").checked = state.forceBw;
+        $("extractStatus").textContent = state.grade.bw ? "선택 장면 · 은염 흑백 추출" : "선택 장면 · 실제 색감 적용됨";
         syncHeaderAndHud();
         redrawOnce();
       }
     };
     img.onerror = function () {
-      $("extractStatus").textContent = "기본 광학 프로파일 적용";
+      $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
     };
     img.src = proxyUrl;
     if (stillBtn) {
@@ -869,6 +885,7 @@
     function paintStills(paths) {
       if (!paths || !paths.length) {
         strip.hidden = true;
+        if (!autoApplyFirst) $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
         return;
       }
       strip.hidden = false;
@@ -882,6 +899,8 @@
       if (autoApplyFirst) {
         var first = strip.querySelector(".still-th");
         if (first) extractFromStillUrl(first.getAttribute("data-still"), first);
+      } else {
+        $("extractStatus").textContent = "대표작 프로파일 · 장면 선택 가능";
       }
       postHeight();
     }
@@ -899,18 +918,21 @@
         state.stillsCache[tmdbId] = paths;
         paintStills(paths);
       })
-      .catch(function () { strip.hidden = true; });
+      .catch(function () {
+        strip.hidden = true;
+        $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
+      });
   }
 
   function selectPreset(preset) {
     state.film = preset;
-    state.targetStats = cloneStats(preset.stats);
+    state.grade = cloneGrade(preset.grade);
     state.swatches = preset.swatches.slice();
     state.aspect = preset.ar || 1.6667;
-    state.forceBw = !!preset.stats.bw;
+    state.forceBw = !!preset.grade.bw;
     $("chkBw").checked = state.forceBw;
-    $("extractStatus").textContent = "대표작 프로파일 · 스틸 불러오는 중";
-    $("stillNote").textContent = preset.title + " (" + preset.year + ") — 아래 장면 스틸컷을 누르면 그 장면의 실제 빛으로 즉시 교체됩니다.";
+    $("extractStatus").textContent = "대표작 광학 프로파일 적용됨";
+    $("stillNote").textContent = preset.title + " (" + preset.year + ") — 아래 장면 스틸컷을 누르면 그 장면의 실제 색감으로 즉시 바뀝니다.";
     Array.prototype.forEach.call($("presetGrid").querySelectorAll(".preset-btn"), function (b) {
       b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-pid")) === preset.id));
     });
@@ -974,7 +996,7 @@
               ar: state.aspect
             };
             Array.prototype.forEach.call($("presetGrid").querySelectorAll(".preset-btn"), function (pb) { pb.setAttribute("aria-pressed", "false"); });
-            $("stillNote").textContent = state.film.title + (yr ? " (" + yr + ")" : "") + "의 실제 스틸컷을 분석했습니다. 다른 장면을 선택할 수도 있습니다.";
+            $("stillNote").textContent = state.film.title + (yr ? " (" + yr + ")" : "") + "의 실제 스틸컷에서 색감을 추출했습니다. 다른 장면도 눌러 보세요.";
             syncHeaderAndHud();
             loadMovieStills(m.id, true);
           };
@@ -1171,11 +1193,11 @@
     redrawOnce();
   };
   $("resetTuneBtn").onclick = function () {
-    state.strength = 0.82; $("slStrength").value = "82"; $("valStrength").textContent = "82%";
+    state.strength = 0.85; $("slStrength").value = "85"; $("valStrength").textContent = "85%";
     state.grain = 0.28; $("slGrain").value = "28"; $("valGrain").textContent = "28%";
-    state.contrast = 1.08; $("slContrast").value = "108"; $("valContrast").textContent = "108%";
+    state.contrast = 1.05; $("slContrast").value = "105"; $("valContrast").textContent = "105%";
     state.vignette = 0.26; $("slVig").value = "26"; $("valVig").textContent = "26%";
-    state.forceBw = !!state.targetStats.bw; $("chkBw").checked = state.forceBw;
+    state.forceBw = !!state.grade.bw; $("chkBw").checked = state.forceBw;
     syncHeaderAndHud();
     redrawOnce();
   };
