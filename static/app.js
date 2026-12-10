@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=411";
+      s.src = "/chunks/dynamic_theme.js?v=412";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5350,7 +5350,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker", "collection", "tasting", "lens", "bedtime", "atlas", "yearindex", "marquee", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "taste", "coverage", "ranker", "collection", "tasting", "lens", "bedtime", "atlas", "yearindex", "marquee", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "411";
+  var TAB_VER = "412";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=411"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=412"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5996,7 +5996,7 @@
     { id: "home", label: "홈",
       secs: ["mhome"] },
     { id: "log",  label: "내 서재",
-      secs: ["rate", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker"] },
+      secs: ["rate", "shelf", "record", "collage", "taste", "coverage", "ranker"] },
     { id: "show", label: "상영", hub: "show",
       secs: ["together", "cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션 · 랩", hub: "lab",
@@ -6013,7 +6013,6 @@
     shelf:      { name: "3D 진열장" },
     record:     { name: "감상 기록" },
     collage:    { name: "포토 콜라주" },
-    zine:       { name: "매거진 진(Zine)" },
     taste:      { name: "취향 분석" },
     coverage:   { name: "감상 지도" },
     ranker:     { name: "인생 영화" },
@@ -8128,8 +8127,8 @@
           '<div><b>크로스오버</b><span>서로 다른 두 영화를 조합해 가상 신작 시놉시스와 포스터를 만들어 보세요.</span></div>' +
           '<i>›</i>' +
         '</button>' +
-        '<button type="button" class="mpromo" data-mgo="zine">' +
-          '<div><b>A5 독립영화 매거진 · 진(Zine) PDF</b><span>내 별점과 한줄평을 실물 출력용 A5 매거진 PDF로 자동 조판해 소장해 보세요.</span></div>' +
+        '<button type="button" class="mpromo" data-mgo="lens">' +
+          '<div><b>광학 뷰파인더</b><span>영화 스틸컷에서 색조를 추출해 카메라나 내 사진에 실시간으로 입힙니다.</span></div>' +
           '<i>›</i>' +
         '</button>' +
         '<button type="button" class="mpromo" data-mgo="quiz">' +
@@ -9762,7 +9761,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=411";
+        s.src = "/chunks/modals_extra.js?v=412";
         s.async = true;
         s.onload = function () {
           try {

@@ -1957,7 +1957,7 @@ _HOT_STATIC_PATHS = frozenset((
     "/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js", "/chunks/modals_extra.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js", "/chunks/taste_sync.js",
     "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
-    "/tabs/lens.html", "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
+    "/tabs/lens.html", "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
     "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/ranker.html", "/tabs/yearindex.html", "/tabs/marquee.html",
@@ -2383,7 +2383,7 @@ google = oauth.register(
 
 # SPA History API 경로 목록 (정적 파일/API/상영관 경로와 충돌하지 않도록 명시 등록)
 _SPA_ROUTES = (
-    "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
+    "home", "rate", "mypage", "shelf", "record", "collage", "taste",
     "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
     "quiz", "shop", "board", "search", "show", "lab", "coverage", "ranker", "yearindex", "marquee", "lens",
 )
@@ -2446,7 +2446,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=411>; rel=preload; as=style, </chunks/films_catalog.js?v=411>; rel=preload; as=script, </chunks/home_decks.js?v=411>; rel=preload; as=script, </app.js?v=411>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=412>; rel=preload; as=style, </chunks/films_catalog.js?v=412>; rel=preload; as=script, </chunks/home_decks.js?v=412>; rel=preload; as=script, </app.js?v=412>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2456,6 +2456,11 @@ def home():
 
 for _spa_r in _SPA_ROUTES:
     app.add_url_rule("/" + _spa_r, endpoint="spa_" + _spa_r, view_func=home, strict_slashes=False)
+
+
+@app.route("/zine", strict_slashes=False)
+def legacy_zine_redirect():
+    return redirect("/", code=302)
 
 
 @app.route("/healthz")

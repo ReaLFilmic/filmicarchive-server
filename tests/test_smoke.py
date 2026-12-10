@@ -124,7 +124,7 @@ class TestFollowFeedAndModularIntegrity(unittest.TestCase):
         self.assertIn("export const SEAT_MATERIAL_PROFILES", tt_src)
         self.assertTrue(os.path.isfile(os.path.join(static_dir, "watchroom", "theater_themes.js")))
         self.assertTrue(os.path.isfile(os.path.join(static_dir, "diorama25d.js")))
-        for _tab in ("atlas.html", "alchemy.html", "zine.html"):
+        for _tab in ("atlas.html", "alchemy.html", "lens.html"):
             self.assertTrue(os.path.isfile(os.path.join(static_dir, "tabs", _tab)))
 
     def test_version_queries_consistent(self):
