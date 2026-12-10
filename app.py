@@ -1880,7 +1880,7 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js",
+    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js",
     "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
@@ -1940,7 +1940,15 @@ def _get_hot_static_entry(url_path):
     # 초고속 Gzip-6 + 핵심 부트 2개(/app.css, /app.js)만 경량 Brotli-5 사전 압축 (전송량 ~13% 추가 절감!)
     gz = _gzip.compress(raw, compresslevel=6)
     br = None
-    if _brotli is not None and url_path in ("/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/dynamic_theme.js"):
+    if _brotli is not None and url_path in (
+        "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
+        "/chunks/dynamic_theme.js", "/chunks/tab_injects.js",
+        "/shelf3d.js", "/diorama25d.js", "/xray.js",
+        "/watchroom/room.css", "/watchroom/room.js", "/watchroom/theater.js", "/watchroom/theater_themes.js",
+        "/watchroom/chunks/arch_worlds.js", "/watchroom/chunks/arch_liminal.js",
+        "/watchroom/chunks/arch_retro.js", "/watchroom/chunks/arch_lounge.js",
+        "/watchroom/vendor/three/build/three.module.js",
+    ):
         try:
             br = _brotli.compress(raw, quality=5)
         except Exception:
@@ -2272,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=383>; rel=preload; as=style, </chunks/home_decks.js?v=383>; rel=preload; as=script, </chunks/dynamic_theme.js?v=383>; rel=preload; as=script, </app.js?v=383>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=384>; rel=preload; as=style, </chunks/home_decks.js?v=384>; rel=preload; as=script, </app.js?v=384>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3944,6 +3952,23 @@ def logout():
 # (RENDER_EXTERNAL_URL 이 없는 내 컴퓨터에서는 아무 일도 하지 않습니다)
 import keepalive
 keepalive.start()
+
+def _boot_prewarm_hot_static():
+    # v384: 서버 기동 직후 핵심 JS/CSS/index를 백그라운드에서 RAM+Brotli 사전 압축 (첫 접속 대기 제거)
+    try:
+        _get_index_bundle()
+    except Exception:
+        pass
+    for _p in (
+        "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
+        "/chunks/dynamic_theme.js", "/watchroom/room.css", "/watchroom/room.js", "/watchroom/theater.js",
+    ):
+        try:
+            _get_hot_static_entry(_p)
+            _time.sleep(0.05)
+        except Exception:
+            pass
+_threading.Thread(target=_boot_prewarm_hot_static, daemon=True, name="ram-static-prewarm").start()
 
 
 
