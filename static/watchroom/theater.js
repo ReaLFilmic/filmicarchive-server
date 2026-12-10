@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=375";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=377";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -3112,7 +3112,7 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '374';
+const _TH_CHUNK_VER = '377';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -8559,7 +8559,8 @@ export class Theater {
                 if (cd < cRad) { const u = cd > 1e-4 ? cRad / cd : 1; nx = cx + cdx * u; nz = cz + (cd > 1e-4 ? cdz * u : cRad); }
               }
             }
-            for (const cx of [-8.6, 8.6]) {
+            {
+              const cx = 8.6;
               const cdx = nx - cx, cdz = nz + 11.8, cd = Math.hypot(cdx, cdz), cRad = 2.05;
               if (cd < cRad) { const u = cd > 1e-4 ? cRad / cd : 1; nx = cx + cdx * u; nz = -11.8 + (cd > 1e-4 ? cdz * u : cRad); }
             }

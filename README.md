@@ -1,196 +1,214 @@
-# 🎬 Filmic Archive
+<div align="center">
 
-```text
-시네필을 위한 개인 영화 아카이브 · 3D 블루레이 진열장 · 온라인 3D 시네마 플랫폼
-```
+# FILM ARCHIVE
 
-배포 서버 ❗ https://filmicarchive-server.onrender.com/ ❗
+**영화를 기록하고, 탐색하고, 3D 온라인 상영관에서 함께 보는 시네필 웹 플랫폼**
 
----
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-filmicarchive--server.onrender.com-111114?style=for-the-badge)](https://filmicarchive-server.onrender.com)
+[![Python](https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
+[![Three.js](https://img.shields.io/badge/3D-Three.js%20%7C%20WebGL-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![MapLibre](https://img.shields.io/badge/3D%20Map-MapLibre%20GL-396CB2?style=for-the-badge)](https://maplibre.org/)
+[![WebRTC](https://img.shields.io/badge/Streaming-WebRTC%20%2B%20SSE-333333?style=for-the-badge&logo=webrtc&logoColor=white)](https://webrtc.org/)
 
-## 💡 기획배경
+[주요 기능](#-주요-기능) · [시스템 아키텍처](#-시스템-아키텍처) · [3D 온라인 상영관](#-3d-온라인-상영관-watchroom) · [성능 최적화](#-성능-및-안정성-최적화) · [설치 및 실행](#-설치-및-실행)
 
-기존 영화 기록 서비스는 단순 별점과 텍스트 리스트 위주라 영화를 수집하고 감상하는 물리적·시각적 즐거움이 아쉬웠습니다. 또한 혼자 영화를 기록·분석하는 경험과, 다른 시네필과 함께 상영관에 모여 감상하고 이야기하는 경험이 서로 단절되어 있었습니다.
-
-이에 **3D 블루레이 진열장, 35mm 광학 영사 엔진이 탑재된 24개 테마 3D 온라인 상영관, 미장센 X-Ray 역설계 및 브라우저 AI 2.5D 디오라마, 촬영지 성지순례 3D 맵, 예술영화 블라인드 테이스팅**까지 영화의 기록·탐색·상영·분석을 하나의 공간에 통합한 **Filmic Archive**를 기획·개발하게 되었습니다.
-
----
-
-## 🛠️ Tools
-
-* **Backend :** ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white) ![Flask](https://img.shields.io/badge/Flask-000000?style=flat-square&logo=flask&logoColor=white) ![Gunicorn](https://img.shields.io/badge/Gunicorn-499848?style=flat-square&logo=gunicorn&logoColor=white)
-* **Frontend :** ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white) ![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black) ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
-* **AI & Graphics :** ![WebGL](https://img.shields.io/badge/WebGL%20%2F%20GLSL-990000?style=flat-square&logo=webgl&logoColor=white) ![WebGPU](https://img.shields.io/badge/Transformers.js%20WebGPU-FFD21E?style=flat-square&logo=huggingface&logoColor=black)
-* **Database :** ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-* **External APIs :** ![TMDB](https://img.shields.io/badge/TMDB%20API-01B4E4?style=flat-square&logo=themoviedatabase&logoColor=white) ![Google OAuth](https://img.shields.io/badge/Google%20OAuth%202.0-4285F4?style=flat-square&logo=google&logoColor=white)
-* **Deployment :** ![Render](https://img.shields.io/badge/Render-46E3B7?style=flat-square&logo=render&logoColor=black) ![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white)
+</div>
 
 ---
 
-## 🗂️ ERD
+## 프로젝트 소개
+
+**FILM ARCHIVE**는 개인 영화 기록·별점 아카이브를 넘어, **24종 테마의 3D 온라인 시네마 상영관**, **3D 블루레이 진열장**, **스틸컷만으로 작품을 고르는 블라인드 테이스팅**, **위성 3D 성지순례 지도**, **미장센 X-Ray 분석**, **실시간 다이나믹 커스텀 테마 스튜디오**를 단일 웹 앱에 통합한 풀스택 시네마 플랫폼입니다.
+
+별도의 번들러나 무거운 프레임워크 없이 **Flask + Vanilla JS + 네이티브 ES 모듈 코드 스플리팅 + Three.js**로 구성되어 있으며, PC와 모바일 브라우저 모두에서 바로 실행됩니다.
+
+---
+
+## 주요 기능
+
+### 1. 홈 & 기록 · 큐레이션
+| 메뉴 | 섹션 | 핵심 기능 |
+| :--- | :--- | :--- |
+| **홈** | 홈 피드 (`mhome`) | 4대 로테이션 큐레이션 덱, 국내 10개 권역 실시간 날씨 맞춤 추천, 기분 문장 추천 모달 |
+| **기록** | 평가 · 기록 (`rate`, `record`) | 별점·코멘트·스포일러 가림·감상일 관리, 왓챠피디아 기록 가져오기, 취향 기반 예상 별점 |
+| **기록** | 3D 블루레이 진열장 (`shelf`) | Three.js 기반 3D 블루레이 케이스 선반, 공개 프로필 공유 링크 및 유저 커스텀 리스트 |
+| **기록** | 콜라주 · 매거진 진 (`collage`, `zine`) | 포토월 콜라주 생성, 모더니스트 아트북·웜 페이퍼 스타일 매거진 진 제작 |
+| **기록** | 취향 분석 (`taste`) | 감독·장르·연대별 감상 통계, 시네필 팔로우 및 유저 간 취향 궁합 분석 |
+
+### 2. 상영 & 커뮤니티
+| 메뉴 | 섹션 | 핵심 기능 |
+| :--- | :--- | :--- |
+| **상영** | 온라인 시네마 (`together` / `/watch/<code>`) | 24종 3D 상영관, 유튜브·로컬 영상(WebRTC P2P/LiveShare)·발표 슬라이드 동시 감상, SSE 실시간 동기화 |
+| **상영** | 극장 시간표 · 좌석 시야 (`cinema`, `seatview`) | 국내 주요 극장 상영 시간표 통합 조회 및 관별 좌석 시야 확인 |
+| **상영** | 개봉 달력 · BIFF (`calendar`, `biff`) | 월별 개봉 예정작 캘린더, 부산국제영화제(BIFF) 역대 작품 탐색 |
+| **게시판** | 자유게시판 (`board`) | 글·이미지·댓글·좋아요, 온라인 상영회 연동, 비로그인 열람 지원 및 RAM 캐시 가속 |
+
+### 3. 컬렉션 & 인터랙티브 탐색
+| 메뉴 | 섹션 | 핵심 기능 |
+| :--- | :--- | :--- |
+| **컬렉션** | 블라인드 테이스팅 (`tasting`) | 제목·포스터를 가린 무문자 스틸컷만으로 작품을 고르는 직감 탐색기(키보드·스와이프 지원) |
+| **컬렉션** | 성지순례 3D (`atlas`) | MapLibre GL 위성 3D 지구본 기반 영화 촬영지 탐색 및 지역별 1일 동선 자동 생성 |
+| **컬렉션** | 취침 전 영화 (`bedtime`) | 희망 취침 시각과 남은 러닝타임에 맞춘 영화 추천 |
+| **컬렉션** | DNA 연금술 (`alchemy`) | 임의의 두 영화 또는 자유 키워드를 조합해 새 영화 콘셉트 연성 |
+| **컬렉션** | 영화 퀴즈 · 게임 (`quiz`, `shop`) | 스틸컷 맞히기 퀴즈, 3D 시네마 아키텍트 커스텀 상영관 빌더(`/shop3d`) |
+
+### 4. 작품 상세 · 테마 스튜디오
+* **통합 평론 연동:** TMDB 기본 정보 + IMDb · 로튼토마토 · 메타크리틱 2단계 고속 조회 및 서버 스냅샷 캐싱
+* **시네마 스틸컷 뷰어 & 미장센 X-Ray:** dHash 기반 시각 중복 스틸컷 자동 필터링, 2.5D 깊이 디오라마 및 구도·조명 분석
+* **다이나믹 커스텀 테마 스튜디오:** 다크/라이트 베이스, 매트·오로라·리퀴드 글래스 표면, 포인트·배경 색상, 블러 강도, 35mm 미세 필름 그레인, 사진 색상 추출, 작품 상세 포스터 자동 연동, 공유 코드(`FA-...`) 지원
+
+---
+
+## 3D 온라인 상영관 (Watchroom)
+
+`static/watchroom/`에 구축된 Three.js 기반 실시간 멀티플레이어 3D 극장입니다.
+
+* **24종 테마 상영관 (4개 카테고리)**
+  * **시네마 · 아레나:** 클래식, IMAX GT, 스피어 돔, 샤넬 VIP, 알리안츠 아레나(주간/야간·파사드 전환), 아이보리
+  * **영화 오마주:** 홍콩 94, 스타워즈, 호그와트, 스타크 랩, 잭 래빗, 용문객잔, 트윈픽스
+  * **미학 · 시대:** 프루티거 에어로, Y2K, Y2K 퓨처, AGAIN 2016, 월걸, 몰소프트, 1989 한국 백화점, 1990s 한국 마트
+  * **리미널:** 노스탤지어, 드림코어, 풀코어
+  * **유저 커스텀 상영관:** 시네마 아키텍트 빌더로 바닥·벽·조명·소품을 직접 설계 및 공유
+* **영상 · 영사 · 오디오 파이프라인**
+  * **다중 소스:** YouTube(CSS3D + 음향 DSP), 직접 영상 URL, 로컬 파일(`MP4/MKV/WebM/MOV` — WebRTC `LiveShare` 실시간 송출 및 `FileStream` 원본 P2P 선택), 발표 슬라이드(PDF/이미지)
+  * **영사 효과:** 35mm 코닥 / 16mm / VHS / 흑백 누아르 GLSL 셰이더, 화면비 마스킹, 3D 스크린 자막(SRT/SMI/ASS/MKV 내장 자막)
+  * **상호작용:** 1인칭 이동(WASD/터치 조이스틱), 좌석 착석, 파리지앵 와인·LP 라운지 이동, WebRTC 보이스 채팅, 이모지 리액션, AI 관객 밀도 조절
+
+---
+
+## 시스템 아키텍처
 
 ```mermaid
-erDiagram
-    users ||--o{ records : "작성"
-    users ||--o{ posts : "작성"
-    users ||--o{ post_comments : "작성"
-    users ||--o{ post_likes : "좋아요"
-    users ||--o{ post_images : "업로드"
-    users ||--o{ custom_theaters : "설계"
-    users ||--o{ custom_theater_likes : "좋아요"
-    users ||--o{ screenings : "개설"
-    posts ||--o{ post_comments : "댓글"
-    posts ||--o{ post_likes : "좋아요"
-    posts ||--o{ post_images : "첨부"
-    custom_theaters ||--o{ custom_theater_likes : "좋아요"
-    records }o--|| tmdb_film_meta : "메타데이터 참조"
+flowchart LR
+    subgraph Client["Browser (PC / Mobile PWA)"]
+        Shell["SPA Shell\nindex.html + app.js"]
+        Chunks["Parallel & Lazy Chunks\nhome_decks / dynamic_theme / tab_injects"]
+        Tabs["Isolated Tab Views\nstatic/tabs/*.html"]
+        WR["3D Watchroom\nroom.js + theater.js + 4 ES Arch Chunks"]
+        SW["Service Worker (watch-sw.js)\nCache-First Static + API SWR + P2P Bridge"]
+    end
 
-    users {
-        serial id PK
-        text email
-        text name
-        text nickname
-        timestamptz created_at
-    }
-    records {
-        int user_id PK,FK
-        int tmdb_id PK
-        numeric score
-        text comment
-        date watched_at
-        text status
-        boolean spoiler
-        timestamptz updated_at
-    }
-    tmdb_film_meta {
-        int tmdb_id PK
-        jsonb payload
-        timestamptz updated_at
-    }
-    posts {
-        serial id PK
-        int user_id FK
-        text title
-        text body
-        timestamptz created_at
-        timestamptz deleted_at
-    }
-    post_comments {
-        serial id PK
-        int post_id FK
-        int user_id FK
-        text body
-        timestamptz created_at
-    }
-    post_likes {
-        int post_id PK,FK
-        int user_id PK,FK
-        timestamptz created_at
-    }
-    post_images {
-        serial id PK
-        int post_id FK
-        int user_id FK
-        text mime
-        bytea data
-    }
-    screenings {
-        text room_code PK
-        int post_id
-        int host_user_id FK
-        text host_key
-        text title
-        text theme
-        text control
-        int max_people
-        timestamptz start_at
-    }
-    custom_theaters {
-        serial id PK
-        int user_id FK
-        text author_name
-        text name
-        text description
-        jsonb config
-        boolean is_public
-        int use_count
-    }
-    custom_theater_likes {
-        int theater_id PK,FK
-        int user_id PK,FK
-        timestamptz created_at
-    }
-    quiz_stills_cache {
-        int tmdb_id PK
-        text source
-        jsonb stills
-        timestamptz updated_at
-    }
-    curated_resolve_cache {
-        text cache_key PK
-        jsonb payload
-        timestamptz updated_at
-    }
+    subgraph Server["Flask Server (Render / Gunicorn)"]
+        App["app.py\nOAuth Single-Flight · RAM Brotli/Gzip · Board"]
+        BPs["Blueprints\nwatch · critics · cinema · mood · talk · social · lists · biff"]
+        PG[("PostgreSQL\nUsers · Records · Posts · Cache")]
+    end
+
+    subgraph External["External Services & P2P"]
+        OAuth["Google OAuth 2.0"]
+        Media["TMDB · Critics · Esri Satellite"]
+        RTC["WebRTC P2P / LiveShare\nSTUN / TURN"]
+    end
+
+    Shell --> Chunks
+    Shell --> Tabs
+    Shell <--> SW
+    WR <--> SW
+    SW <--> App
+    App --> BPs
+    App <--> PG
+    BPs <--> PG
+    App <--> OAuth
+    BPs <--> Media
+    WR <--> RTC
 ```
 
 ---
 
-## 🔥 사이트 소개
+## 성능 및 안정성 최적화
 
-### 1. 메인 홈 · 기분 맞춤 추천 · 시네마 큐레이션
-▶ **주 기능:** 24종 기분/상황 프리셋 및 한 줄 입력 맞춤 추천, 260여 개 테마 큐레이션, 날씨 연동 추천, PC/모바일 반응형 탐색
-> *(스크린샷 삽입 위치: `![메인 페이지](docs/images/01_home.png)`)*
-
-### 2. 작품 상세 · 미장센 X-Ray · AI 2.5D 디오라마
-▶ **주 기능:** TMDB·IMDb·로튼토마토·메타크리틱 통합 평점, 국내 OTT 바로가기, 스틸컷 구도·소실점·조명·색온도 역설계(X-Ray), 브라우저 내 `Depth Anything V2` 2.5D 입체 디오라마
-> *(스크린샷 삽입 위치: `![미장센 X-Ray](docs/images/02_xray_d25.png)`)*
-
-### 3. 3D 블루레이 진열장 · 콜라주 · 매거진 진(Zine)
-▶ **주 기능:** 내 서재 기반 3D 인터랙티브 블루레이 진열장 및 공개 프로필(`/u/닉네임`), 비로그인 지원 포스터 콜라주 PNG 생성, 모더니스트 아트북/웜 페이퍼 매거진 진 제작
-> *(스크린샷 삽입 위치: `![3D 진열장](docs/images/03_shelf3d.png)`)*
-
-### 4. 온라인 3D 시네마 · 35mm 광학 영사 · 시네마 아키텍트
-▶ **주 기능:** 알리안츠 아레나·스피어 돔·프루티거 에어로 등 24종 3D 상영관, 유튜브/로컬 P2P 동시 관람, GLSL 35mm 코닥·흑백 누아르 필름 그레인 셰이더, PC 전용 실시간 2.5D 영상 디오라마, 유저 3D 상영관 빌더(시네마 아키텍트)
-> *(스크린샷 삽입 위치: `![온라인 3D 시네마](docs/images/04_watchroom.png)`)*
-
-### 5. 컬렉션 탐색 도구 (블라인드 테이스팅 · 취침 전 영화 · 성지순례 3D · DNA 연금술 · 영화 퀴즈)
-▶ **주 기능:**
-* **블라인드 테이스팅:** 112편 예술·작가주의 중심 미평가 영화의 고화질 무문자 스틸컷만 보고 직감으로 선택하면 전체 정보 공개
-* **취침 전 딱 끝나는 영화:** 현재 시각과 희망 종료 시각을 다이얼로 맞춰 엔딩 크레딧 제외 기준 딱 맞는 작품 & OTT 추천
-* **성지순례 3D:** 전 세계 영화 촬영지 3D 지구본 및 스트리트뷰 탐색
-* **DNA 연금술:** 6개 카테고리 32종 시네필 추천 조합과 두 영화의 서사 문법·미장센 융합 시놉시스 생성
-* **영화 퀴즈:** 검증된 무문자 스틸컷 은행 기반 데일리·무작위 스틸 퀴즈
-> *(스크린샷 삽입 위치: `![컬렉션 도구](docs/images/05_collection.png)`)*
+* **네이티브 ES 모듈 코드 스플리팅**
+  * `theater.js`의 20여 개 테마 건축물과 라운지를 4개 지연 로드 청크(`arch_worlds`, `arch_liminal`, `arch_retro`, `arch_lounge`)로 분리해 기본 관 초기 JS 용량을 절반 이하(`~947KB → ~411KB`)로 감축했습니다.
+  * `app.js`의 홈 로테이션 덱(`home_decks.js`), 다이나믹 테마(`dynamic_theme.js`), 조건부 탭 인젝터(`tab_injects.js`)를 병렬·지연 분리했습니다.
+* **3D 런타임 GPU 최적화**
+  * 정적 오브젝트 자동 배칭(`batchStaticGroup`), 정적 섀도우 1회 베이크, 테마 그룹 LRU VRAM 해제, 모바일 재질 경량화(`_optimizeMobileMaterials`)를 적용했습니다.
+  * 실시간 적응형 해상도 거버너(Adaptive DPR)와 정지 대기 시 20fps 절전 / 입력 즉시 60~120fps 복귀 루프로 발열과 프레임 드롭을 완화했습니다.
+* **네트워크 · 캐싱 · 인증 안정화**
+  * 서버 RAM 사전 압축(Gzip-6 + 핵심 부트 스크립트 Brotli-5), 강한 ETag(`304`), 정적 텍스처·청크 `immutable` 장기 캐시, 서비스 워커 `Cache-First` + `Stale-While-Revalidate`를 조합했습니다.
+  * 홈 화면 밖 섹션에 CSS `content-visibility: auto`와 카드 `contain: layout style paint`를 적용해 스크롤 레이아웃 비용을 줄였습니다.
+  * Google OAuth `/callback` 단일 실행(Single-Flight) 중복 코드 보호와 `no-store` 헤더, 서비스 워커 `navigationPreload` 비활성화로 `invalid_grant` 오류를 차단했습니다.
 
 ---
 
-## ⚡ 성능 최적화 아키텍처
+## 디렉터리 구조
 
-* **Service Worker (`watch-sw.js`):** 버전 고정 JS/CSS/탭 HTML·3D PBR 텍스처·AI 런타임 Cache-First, TMDB 포스터 LRU 캐싱, 홈 부트 번들 Stale-While-Revalidate + 로컬 파일 P2P Range 스트리밍 통합
-* **PostgreSQL 영구 메타데이터 캐시 (`tmdb_film_meta`):** 재로그인 시 수백 편의 서재 메타데이터를 `/me?with_records=1` 단일 응답으로 즉시 복원
-* **서버 RAM 사전 압축 & 부팅 선예열:** 핵심 정적 자산 RAM Gzip(level 9) 적재, 예술영화 테이스팅·퀴즈·취침 전 영화 부팅 병렬 예열
-* **3D 렌더링 최적화:** 모바일 `MeshPhysicalMaterial` 분기 경량화, 스크린 반사광 샘플링 스로틀링, AABB 고속 좌석 레이캐스팅
+```text
+filmicarchive-server-main/
+├── app.py                        # 메인 Flask 앱, OAuth, 게시판, RAM 정적 캐시, SPA 라우팅
+├── watch.py                      # 3D 온라인 상영관 API, SSE 동기화, WebRTC 시그널링, 테이스팅/퀴즈
+├── critics.py                    # IMDb · 로튼토마토 · 메타크리틱 2단계 조회 및 스냅샷 캐시
+├── mood.py                       # 기분 문장 기반 영화 추천 엔진
+├── cinema.py / nationwide.py     # 극장 상영 시간표 및 좌석 시야 API
+├── biff.py / talk.py             # BIFF 아카이브 및 이슈 영화 실시간 톡
+├── social.py / lists.py          # 팔로우 · 취향 궁합 · 공개 프로필 · 커스텀 리스트
+├── db.py / keepalive.py          # PostgreSQL 커넥션 풀 및 서버 유지 헬퍼
+└── static/
+    ├── index.html                # 메인 SPA 쉘 (초기 부트 프리패치 · 테마 무깜빡임 적용)
+    ├── app.js / app.css          # SPA 컨트롤러, 모달, 검색, 홈 피드
+    ├── watch-sw.js               # PWA 서비스 워커 (정적 캐시 · API SWR · P2P 스트림)
+    ├── shelf3d.js / diorama25d.js / xray.js
+    ├── chunks/                   # 병렬·지연 로드 청크 (home_decks, dynamic_theme, tab_injects)
+    ├── tabs/                     # 독립 섹션 뷰 (atlas, tasting, bedtime, quiz, together 등)
+    └── watchroom/                # 3D 온라인 상영관
+        ├── room.html / room.js / room.css
+        ├── theater.js / theater_themes.js / architect.js
+        ├── live.js / stream.js / mkvsubs.js
+        ├── chunks/               # 3D 테마 지연 청크 (arch_worlds, arch_liminal, arch_retro, arch_lounge)
+        └── textures/             # PBR WebP 텍스처 및 실사 아카이브 에셋
+```
 
 ---
 
-## 🚀 로컬 실행 방법
+## 설치 및 실행
+
+### 1. 요구 사항
+* Python 3.10+
+* PostgreSQL 데이터베이스
+* Google OAuth 2.0 클라이언트 (리디렉션 URI: `http://localhost:5000/callback` 및 배포 도메인 `/callback`)
+* TMDB API 키
+
+### 2. 환경 변수 설정 (`.env`)
+
+| 변수명 | 필수 여부 | 설명 |
+| :--- | :---: | :--- |
+| `FLASK_SECRET` | 필수 | Flask 세션 쿠키 서명 키 (임의의 긴 랜덤 문자열) |
+| `DATABASE_URL` | 필수 | PostgreSQL 접속 URI (`postgresql://...`) |
+| `GOOGLE_CLIENT_ID` | 필수 | Google Cloud OAuth 2.0 클라이언트 ID |
+| `GOOGLE_CLIENT_SECRET` | 필수 | Google Cloud OAuth 2.0 클라이언트 보안 비밀번호 |
+| `TMDB_API_KEY` | 필수 | TMDB v3 API 키 |
+| `GEMINI_API_KEY` | 선택 | AI 기반 기분 추천·연금술 기능 확장 시 사용 |
+| `WATCH_TURN_URLS` | 선택 | 방화벽 환경 WebRTC 중계용 TURN 서버 주소(쉼표 구분) |
+| `WATCH_TURN_USER` / `WATCH_TURN_PASS` | 선택 | TURN 서버 인증 계정 |
+| `RENDER_EXTERNAL_URL` | 배포 시 | Render 배포 URL (HTTPS 쿠키 및 keepalive 활성화) |
+
+### 3. 로컬 실행
 
 ```bash
-git clone https://github.com/<your-username>/filmicarchive-server.git
-cd filmicarchive-server
+# 1. 저장소 클론 및 이동
+git clone <repository-url>
+cd filmicarchive-server-main
+
+# 2. 가상환경 생성 및 패키지 설치
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+# 3. 환경 변수(.env) 작성 후 서버 실행
+python app.py
 ```
 
-`.env` 파일에 아래 환경변수를 설정한 뒤 실행합니다.
-
-```env
-DATABASE_URL=postgresql://user:password@host:5432/dbname
-SECRET_KEY=your-secret-key
-TMDB_API_KEY=your-tmdb-api-key
-GOOGLE_CLIENT_ID=your-google-client-id
-GOOGLE_CLIENT_SECRET=your-google-client-secret
-```
+### 4. Render 배포 (프로덕션)
 
 ```bash
-gunicorn app:app --bind 0.0.0.0:5000 --workers 1 --threads 8
+gunicorn app:app --worker-class gthread --workers 1 --threads 16 --timeout 120 --bind 0.0.0.0:$PORT
 ```
+
+> **참고:** 3D 상영관 SSE 룸 상태와 OAuth 단일 실행 캐시가 프로세스 메모리를 공유하므로 단일 워커 멀티스레드(`--workers 1 --threads 16`) 구성을 권장합니다.
+
+---
+
+## 라이선스 및 데이터 출처
+
+* 영화 메타데이터 및 이미지는 [TMDB API](https://www.themoviedb.org/)를 사용하며, 본 프로젝트는 TMDB의 공식 인증을 받지 않았습니다.
+* 성지순례 3D 위성 타일은 Esri ArcGIS World Imagery를 사용합니다.

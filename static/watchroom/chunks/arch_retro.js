@@ -1650,60 +1650,7 @@ export function install(Theater, ctx) {
       });
     }
 
-    // 6. 백화점 1층 유리 진열 쇼케이스 4기 (벨벳 패드 + 금빛 시계/향수 디스플레이 소품 배치!)
-    const makeDeptShowcase = (sxPos, szPos, rotY) => {
-      const sg = new THREE.Group();
-      const cw = 3.20, cd = 0.96;
-      const base = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.58, cd), walnutMat);
-      base.position.y = 0.29;
-      const kickB = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.10, cd + 0.02), darkBronzeMat);
-      kickB.position.y = 0.05;
-      const counterTex = loadPbrTex(W + "kd89_real_counter.webp", { repeat: [1, 1], color: true, aniso });
-      counterTex.wrapS = counterTex.wrapT = THREE.ClampToEdgeWrapping;
-      const counterTopMat = new THREE.MeshStandardMaterial({
-        map: counterTex, emissive: 0xffe6be, emissiveMap: counterTex, emissiveIntensity: 0.34,
-        roughness: 0.36, metalness: 0.12, envMapIntensity: 1.0,
-      });
-      this.wonderFadeMats.push({ m: counterTopMat, base: 1.0, baseEmissive: 0.34, kind: "kdept89" });
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.12, 0.04, cd - 0.12), [
-        velvetPadMat, velvetPadMat, counterTopMat, velvetPadMat, velvetPadMat, velvetPadMat,
-      ]);
-      pad.position.y = 0.60;
-      const midShelf = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.14, 0.02, cd - 0.20), glassCaseMat);
-      midShelf.position.y = 0.82;
-      const gBox = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.04, 0.46, cd - 0.04), glassCaseMat);
-      gBox.position.y = 0.81;
-      const topBarF = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, 0.036), agedBrassMat);
-      topBarF.position.set(0, 1.04, cd / 2 - 0.01);
-      const topBarB = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, 0.036), agedBrassMat);
-      topBarB.position.set(0, 1.04, -cd / 2 + 0.01);
-      const lampBar = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.24, 0.028, 0.038), fluorBarMat);
-      lampBar.position.set(0, 1.00, cd / 2 - 0.08);
-      sg.add(base, kickB, pad, midShelf, gBox, topBarF, topBarB, lampBar);
-      // 쇼케이스 안 황동 보석함·향수 보틀·시계 스탠드 진열!
-      for (let di = -3; di <= 3; di++) {
-        const dx = di * 0.40;
-        const riser = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08 + (Math.abs(di) % 2) * 0.06, 0.22), agedBrassMat);
-        riser.position.set(dx, 0.66, (di % 2 === 0) ? 0.10 : -0.10);
-        const item = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.13, 10), (di % 2 === 0) ? brushedSteelMat : downlightMat);
-        item.position.set(dx, 0.78, riser.position.z);
-        sg.add(riser, item);
-      }
-      for (const ox of [-cw / 2 + 0.01, cw / 2 - 0.01]) {
-        for (const oz of [-cd / 2 + 0.01, cd / 2 - 0.01]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.48, 0.036), agedBrassMat);
-          post.position.set(ox, 0.81, oz);
-          sg.add(post);
-        }
-      }
-      sg.position.set(sxPos, yF, szPos);
-      sg.rotation.y = rotY;
-      return sg;
-    };
-    g.add(makeDeptShowcase(-15.6, -8.5,  Math.PI / 2));
-    g.add(makeDeptShowcase(-15.6, 10.5,  Math.PI / 2));
-    g.add(makeDeptShowcase( 15.6, -8.5, -Math.PI / 2));
-    g.add(makeDeptShowcase( 15.6, 10.5, -Math.PI / 2));
+    // 6. (v377) 중앙 유리 진열대·저폴리 소품 제거 -> 실사 쇼윈도 벽면 시야 개방
 
     // 7. ★ 전방 좌·우 1989 백화점 시그니처 (좌: 층별 안내판 키오스크 / 우: 화강암 실내 관엽수 플랜터 + 황동 아날로그 시계 기둥!)
     // 좌측 (x = -8.8, z = -11.5)
@@ -2216,49 +2163,7 @@ export function install(Theater, ctx) {
     });
 
     // 6. ★ 전방 좌·우 1990s 한국 마트 시그니처!
-    // 좌측 (x = -8.6, z = -11.8): 초특가 행사 평대 + 빨강/흰색 천막 어닝 + 대형 노란 POP 가격표 ('오늘의 초특가 990원')!
-    const awningTex = loadPbrTex(W + "km90_awning.webp", { repeat: [2, 1], color: true, aniso });
-    const awningMat = new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.72, side: THREE.DoubleSide });
-    const lBooth = new THREE.Group();
-    const lBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.86, 1.80), rackGreenMat);
-    lBase.position.y = 0.43;
-    const lRim = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.08, 1.86), palletYellowMat);
-    lRim.position.y = 0.88;
-    const awnCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.04, 3.36, 16, 1, true, 0, Math.PI), awningMat);
-    awnCyl.rotation.z = Math.PI / 2;
-    awnCyl.position.set(0, 2.48, 0);
-    // 평대 위 1990s 한국 마트 초특가 진열 실사 텍스처(km90_real_promo_table.webp) + 실사 990원 POP(km90_real_pop990.webp)!
-    const promoTableTex = loadPbrTex(W + "km90_real_promo_table.webp", { repeat: [1, 1], color: true, aniso });
-    promoTableTex.wrapS = promoTableTex.wrapT = THREE.ClampToEdgeWrapping;
-    const promoTopMat = new THREE.MeshStandardMaterial({
-      map: promoTableTex, emissive: 0xffffff, emissiveMap: promoTableTex, emissiveIntensity: 0.26,
-      roughness: 0.44, metalness: 0.04,
-    });
-    this.wonderFadeMats.push({ m: promoTopMat, base: 1.0, baseEmissive: 0.26, kind: "kmart90" });
-    const promoMound = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.30, 1.64), [
-      kraftBoxMat, kraftBoxMat, promoTopMat, kraftBoxMat, kraftBoxMat, kraftBoxMat,
-    ]);
-    promoMound.position.set(0, 1.05, 0);
-    lBooth.add(promoMound);
-    const popPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.10, 8), silverDuctMat);
-    popPole.position.set(0, 1.45, 0.2);
-    const popTex = loadPbrTex(W + "km90_real_pop990.webp", { repeat: [1, 1], color: true, aniso });
-    popTex.wrapS = popTex.wrapT = THREE.ClampToEdgeWrapping;
-    const popMat = new THREE.MeshStandardMaterial({
-      map: popTex, emissive: 0xfff08a, emissiveMap: popTex, emissiveIntensity: 0.40, roughness: 0.38, side: THREE.DoubleSide,
-    });
-    this.wonderFadeMats.push({ m: popMat, base: 1.0, baseEmissive: 0.40, kind: "kmart90" });
-    const popBoard = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.92, 0.04), popMat);
-    popBoard.position.set(0, 1.98, 0.2);
-    lBooth.add(lBase, lRim, awnCyl, popPole, popBoard);
-    for (const [px, pz] of [[-1.56, -0.88], [1.56, -0.88], [-1.56, 0.88], [1.56, 0.88]]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.50, 8), silverDuctMat);
-      pole.position.set(px, 1.25, pz);
-      lBooth.add(pole);
-    }
-    lBooth.position.set(-8.6, yF, -11.8);
-    lBooth.rotation.y = 0.24;
-    g.add(lBooth);
+    // 좌측 행사 평대·천막 어닝 제거 (v377) -> 전방 통로 개방
 
     // 우측 (x = +8.6, z = -11.8): 1990s 한국 마트 계산대 (검은 컨베이어 벨트 + 베이지 구형 CRT POS + 높이 솟은 노란 발광 '계산대 1' 번호등!)
     const ckBooth = new THREE.Group();
