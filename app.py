@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=392>; rel=preload; as=style, </chunks/home_decks.js?v=392>; rel=preload; as=script, </app.js?v=392>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=393>; rel=preload; as=style, </chunks/home_decks.js?v=393>; rel=preload; as=script, </app.js?v=393>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -6526,9 +6526,17 @@ def api_coverage_gap_picks():
     return resp
 
 
+_DIR_JUNK_TITLE_RE = re.compile(
+    r"(?:\bmaking\s+of\b|\bbehind\s+the\s+scenes\b|\bfeaturette\b|\bdeleted\s+scenes?\b|"
+    r"\baudio\s+commentary\b|\btrailer\b|\bteaser\b|"
+    r"메이킹\s*필름|비하인드\s*스토리|예고편|티저\s*영상|코멘터리)",
+    re.IGNORECASE,
+)
+
+
 @app.route("/api/coverage/director-filmo", methods=["POST"])
 def api_coverage_director_filmo():
-    """2편 이상 감상한 감독들의 주요 장편 연출 필모그래피를 병렬 조회(24시간 RAM 캐시)."""
+    """2편 이상 감상한 감독들의 전체 연출 필모그래피를 병렬 조회(24시간 RAM 캐시 · v393)."""
     body = request.get_json(silent=True) or {}
     raw_dirs = body.get("directors") or []
     if not isinstance(raw_dirs, list) or not raw_dirs:
@@ -6543,6 +6551,7 @@ def api_coverage_director_filmo():
         dkey = str(item.get("key") or "").strip()
         did = int(item.get("id") or 0)
         dname = str(item.get("name") or "").strip()
+        sample_tid = int(item.get("sampleTid") or 0)
         if not dkey:
             dkey = f"id:{did}" if did > 0 else f"nm:{dname}"
         with _DIR_FILMO_LOCK:
@@ -6550,15 +6559,26 @@ def api_coverage_director_filmo():
             if hit and hit[0] > now:
                 out[dkey] = hit[1]
                 continue
-        missing.append((dkey, did, dname))
+        missing.append((dkey, did, dname, sample_tid))
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     if missing and key:
         cur_year = 2026
 
-        def _fetch_dir(dkey, did, dname):
+        def _fetch_dir(dkey, did, dname, sample_tid):
             pid = did
             profile = ""
+            # 1) dirId가 없으면 사용자가 실제로 본 작품의 크레딧에서 정확한 감독 TMDB person_id를 먼저 추출
+            if pid <= 0 and sample_tid > 0:
+                mc = _cur_tmdb_get(f"movie/{sample_tid}/credits", {"language": "ko-KR"}, key, 2.8)
+                crew0 = (mc.get("crew") if isinstance(mc, dict) else None) or []
+                dirs0 = [c for c in crew0 if isinstance(c, dict) and c.get("job") == "Director" and c.get("id")]
+                if dirs0:
+                    dn_low = dname.lower()
+                    matched = next((c for c in dirs0 if dn_low and dn_low in str(c.get("name") or "").lower()), dirs0[0])
+                    pid = int(matched["id"])
+                    profile = str(matched.get("profile_path") or "")
+            # 2) 여전히 없으면 이름으로 검색
             if pid <= 0 and dname:
                 sr = _cur_tmdb_get("search/person", {"query": dname, "language": "ko-KR"}, key, 3.0)
                 res = (sr.get("results") if isinstance(sr, dict) else None) or []
@@ -6572,12 +6592,14 @@ def api_coverage_director_filmo():
                 pdet = _cur_tmdb_get(f"person/{pid}", {"language": "ko-KR"}, key, 2.5)
                 if isinstance(pdet, dict):
                     profile = str(pdet.get("profile_path") or "")
-            cr = _cur_tmdb_get(f"person/{pid}/movie_credits", {"language": "ko-KR"}, key, 3.2)
+            cr = _cur_tmdb_get(f"person/{pid}/movie_credits", {"language": "ko-KR"}, key, 3.8)
             crew = (cr.get("crew") if isinstance(cr, dict) else None) or []
             seen_mid = set()
             films = []
             for c in crew:
                 if not isinstance(c, dict) or c.get("job") != "Director":
+                    continue
+                if c.get("adult") is True or c.get("video") is True:
                     continue
                 mid = int(c.get("id") or 0)
                 if mid <= 0 or mid in seen_mid:
@@ -6587,31 +6609,28 @@ def api_coverage_director_filmo():
                 yr = int(rd[:4]) if len(rd) >= 4 and rd[:4].isdigit() else 0
                 if yr <= 0 or yr > cur_year:
                     continue
+                ko_t = str(c.get("title") or c.get("original_title") or "").strip()
+                en_t = str(c.get("original_title") or "").strip()
+                if _DIR_JUNK_TITLE_RE.search(en_t) or _DIR_JUNK_TITLE_RE.search(ko_t):
+                    continue
                 vc = int(c.get("vote_count") or 0)
-                gids = c.get("genre_ids") or []
-                # Filter out obscure shorts/making-of featurettes while keeping real features & major docs
-                if not c.get("poster_path") and vc < 25:
-                    continue
-                if 99 in gids and vc < 45:
-                    continue
-                if vc < 12:
-                    continue
                 films.append({
                     "id": mid,
-                    "title": str(c.get("title") or c.get("original_title") or ""),
-                    "original_title": str(c.get("original_title") or ""),
+                    "title": ko_t or en_t,
+                    "original_title": en_t or ko_t,
                     "year": yr,
                     "poster_path": str(c.get("poster_path") or ""),
                     "vote_average": round(float(c.get("vote_average") or 0), 1),
                     "vote_count": vc,
                 })
-            films.sort(key=lambda x: (-x["vote_count"], -x["vote_average"]))
-            return {"id": pid, "name": dname, "profile": profile, "films": films[:32]}
+            # 투표수·포스터 유무·연도순으로 대표작이 먼저 노출되되, 전체 연출작(임권택 101편·와이즈먼 45+편 등)을 누락 없이 모두 보존!
+            films.sort(key=lambda x: (0 if x["poster_path"] else 1, -x["vote_count"], -x["year"]))
+            return {"id": pid, "name": dname, "profile": profile, "films": films[:260]}
 
-        futs = {dkey: _CUR_RESOLVE_POOL.submit(_fetch_dir, dkey, did, dname) for dkey, did, dname in missing}
+        futs = {dkey: _YEAR_IDX_POOL.submit(_fetch_dir, dkey, did, dname, sample_tid) for dkey, did, dname, sample_tid in missing}
         for dkey, fut in futs.items():
             try:
-                pl = fut.result(timeout=5.0)
+                pl = fut.result(timeout=6.0)
                 if pl:
                     out[dkey] = pl
                     with _DIR_FILMO_LOCK:

@@ -230,7 +230,7 @@
     }
   }
   var META_LS_KEY = "fa_cov_meta_v1";
-  var DIR_LS_KEY  = "fa_cov_dir_v1";
+  var DIR_LS_KEY  = "fa_cov_dir_v2";
 
   var DECADES = [
     { id: 1950, label: "~1950s", min: 1890, max: 1959 },
@@ -392,7 +392,7 @@
         classifiedCount++;
       }
 
-      // Director aggregation
+      // Director aggregation (동일 감독이 id 유무로 두 카드로 갈라지지 않도록 이름/ID 통합 병합)
       var dName = String((meta && meta.dir) || f.dir || "").split(",")[0].trim();
       var dId = (meta && meta.dirId) || f.dirId || null;
       if (!dId && Array.isArray(f.crew)) {
@@ -401,11 +401,34 @@
         }
       }
       if (dName && dName !== "미상") {
-        var dk = dId ? ("id:" + dId) : ("nm:" + dName);
-        if (!dirMap[dk]) dirMap[dk] = { key: dk, id: dId, name: dName, seen: [], seenTids: {}, scoreSum: 0, scoreN: 0 };
-        if (dId && !dirMap[dk].id) dirMap[dk].id = dId;
+        var normName = dName.toLowerCase().replace(/\s+/g, " ");
+        var existingKey = (dId && dirMap["id:" + dId]) ? ("id:" + dId) : null;
+        if (!existingKey) {
+          var ks = Object.keys(dirMap);
+          for (var ki = 0; ki < ks.length; ki++) {
+            if (dirMap[ks[ki]].normName === normName) { existingKey = ks[ki]; break; }
+          }
+        }
+        var dk = existingKey || (dId ? ("id:" + dId) : ("nm:" + dName));
+        if (!dirMap[dk]) {
+          dirMap[dk] = { key: dk, id: dId, name: dName, normName: normName, sampleTid: tid || 0, seen: [], seenTids: {}, seenTitles: {}, scoreSum: 0, scoreN: 0 };
+        }
+        if (dId && !dirMap[dk].id) {
+          dirMap[dk].id = dId;
+          if (dk !== "id:" + dId && !dirMap["id:" + dId]) {
+            dirMap["id:" + dId] = dirMap[dk];
+            dirMap["id:" + dId].key = "id:" + dId;
+            delete dirMap[dk];
+            dk = "id:" + dId;
+          }
+        }
+        if (tid && !dirMap[dk].sampleTid) dirMap[dk].sampleTid = tid;
         dirMap[dk].seen.push({ film: f, score: w.score, tid: tid, year: yr });
         if (tid) dirMap[dk].seenTids[tid] = 1;
+        var tKo = String(f.ko || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+        var tEn = String(f.en || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+        if (tKo) dirMap[dk].seenTitles[tKo + "|" + yr] = 1;
+        if (tEn) dirMap[dk].seenTitles[tEn + "|" + yr] = 1;
         if (w.score > 0) { dirMap[dk].scoreSum += w.score; dirMap[dk].scoreN++; }
       }
     });
@@ -429,15 +452,19 @@
         var seenCount = 0;
         var missing = [];
         cached.films.forEach(function (cf) {
-          if (d.seenTids[cf.id]) {
+          var cfKo = String(cf.title || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+          var cfEn = String(cf.original_title || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+          var matchedByTitle = (cfKo && d.seenTitles[cfKo + "|" + cf.year]) || (cfEn && d.seenTitles[cfEn + "|" + cf.year]);
+          if (d.seenTids[cf.id] || matchedByTitle) {
             seenCount++;
           } else {
             missing.push(cf);
           }
         });
-        // Account for any seen films not in cached list (e.g. niche titles)
-        var total = Math.max(cached.films.length, d.seen.length);
-        var doneCnt = Math.min(total, Math.max(seenCount, d.seen.length));
+        // 감상작 중 TMDB 크레딧에 누락된 작품이 있더라도 doneCnt + missing.length === total 일관 유지
+        var extraSeen = Math.max(0, d.seen.length - seenCount);
+        var total = cached.films.length + extraSeen;
+        var doneCnt = seenCount + extraSeen;
         d.totalFeatures = total;
         d.doneFeatures = doneCnt;
         d.pct = total ? Math.round((doneCnt / total) * 100) : 0;
@@ -517,12 +544,12 @@
     if (!need.length) return;
     _dirFetching = true;
     setSyncPill(true, "감독 필모그래피 계산 중…");
-    fetch("/api/coverage/director-filmo", {
+    fetch("/api/coverage/director-filmo?v=393", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({
-        directors: need.map(function (d) { return { key: d.key, id: d.id || 0, name: d.name }; })
+        directors: need.map(function (d) { return { key: d.key, id: d.id || 0, name: d.name, sampleTid: d.sampleTid || 0 }; })
       })
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
       _dirFetching = false;
@@ -729,8 +756,11 @@
         if (d.loaded) {
           if (d.missing.length) {
             missHtml =
-              '<div class="miss-lbl"><span>아직 안 본 연출작 ' + d.missing.length + '편</span><span>탭해서 상세 보기</span></div>' +
-              '<div class="miss-rail">' + d.missing.slice(0, 12).map(function (m) {
+              '<div class="miss-lbl"><span>아직 안 본 연출작 ' + d.missing.length + '편</span>' +
+              (d.missing.length > 24
+                ? '<button type="button" style="background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:800;cursor:pointer" data-dir-name="' + esc(d.name) + '" data-dir-id="' + (d.id || "") + '">전체 필모 보기 ›</button>'
+                : '<span>탭해서 상세 보기</span>') + '</div>' +
+              '<div class="miss-rail">' + d.missing.slice(0, 24).map(function (m) {
                 var pu = m.poster_path ? (IMG + "w185" + m.poster_path) : "";
                 return '<button type="button" class="mchip" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
                   '<div class="mchip-p">' + (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') + '</div>' +
@@ -738,7 +768,7 @@
                 '</button>';
               }).join("") + '</div>';
           } else {
-            missHtml = '<div class="miss-lbl" style="color:var(--mint)"><span>주요 장편 필모그래피를 모두 완주했습니다</span></div>';
+            missHtml = '<div class="miss-lbl" style="color:var(--mint)"><span>등록된 전체 연출 필모그래피를 완주했습니다</span></div>';
           }
         }
         return '<div class="dcard">' +
@@ -764,7 +794,7 @@
       dirHtml =
         '<div class="card">' +
           '<div class="dir-bar">' +
-            '<div><h2 style="margin:0;font-size:16.5px;font-weight:800">감독 필모그래피 완주율</h2><span style="font-size:12px;color:var(--mut)">2편 이상 본 감독 ' + data.directors.length + '명의 장편 연출작 기준</span></div>' +
+            '<div><h2 style="margin:0;font-size:16.5px;font-weight:800">감독 필모그래피 완주율</h2><span style="font-size:12px;color:var(--mut)">2편 이상 본 감독 ' + data.directors.length + '명의 TMDB 전체 연출작 기준 (다큐 포함)</span></div>' +
             '<div class="seg" role="group" aria-label="정렬">' +
               '<button type="button" data-dsort="count" aria-pressed="' + (state.dirSort === "count") + '">감상 편수순</button>' +
               '<button type="button" data-dsort="pct" aria-pressed="' + (state.dirSort === "pct") + '">완주율순</button>' +
@@ -779,7 +809,7 @@
     host.innerHTML = kpiHtml + matrixHtml + dirHtml;
     bindDynamicEvents(data);
     var missPool = [];
-    data.directors.slice(0, state.dirShown).forEach(function (d) { if (d.loaded && d.missing) missPool = missPool.concat(d.missing.slice(0, 12)); });
+    data.directors.slice(0, state.dirShown).forEach(function (d) { if (d.loaded && d.missing) missPool = missPool.concat(d.missing.slice(0, 24)); });
     if (missPool.length) hydrateImdbList(missPool);
     postHeight();
     setTimeout(postHeight, 120);
