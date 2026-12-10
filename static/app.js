@@ -5345,7 +5345,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "381";
+  var TAB_VER = "382";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -8261,18 +8261,19 @@
       }
     }
 
-    // v379: 중복 5탭 상단 바 제거 -> 깔끔한 브랜드/현재 섹션 타이틀 + 뒤로가기 버튼
+    // v382: 모바일 홈에서는 PC와 동일한 FILM ARCHIVE 마크(.mark > .arch + .wm) 표시, 하위 페이지에서는 섹션 타이틀 표시
+    var topMark  = document.getElementById("mTopMark");
     var topTitle = document.getElementById("mTopTitle");
     var topBack  = document.getElementById("mTopBack");
     var mObjNow  = MENUS.filter(function (x) { return x.id === curMenu; })[0];
+    if (topMark) topMark.hidden = (k !== "mhome");
     if (topTitle) {
       if (k === "mhome") {
-        topTitle.textContent = "FILM ARCHIVE";
-        topTitle.classList.add("is-wm");
+        topTitle.hidden = true;
       } else {
         var ttl = (k === "mypage") ? "마이페이지" : (k === "search" ? "검색" : ((SEC[k] && SEC[k].name) || (mObjNow && mObjNow.label) || "FILM ARCHIVE"));
         topTitle.textContent = ttl;
-        topTitle.classList.remove("is-wm");
+        topTitle.hidden = false;
       }
     }
     if (topBack) {
@@ -8390,6 +8391,18 @@
     if (mTopBack) mTopBack.addEventListener("click", function () {
       var dest = mTopBack.getAttribute("data-backdest") || "mhome";
       show(dest); window.scrollTo(0, 0);
+    });
+    var mTopMark = document.getElementById("mTopMark");
+    if (mTopMark) mTopMark.addEventListener("click", function () {
+      if (current === "mhome") {
+        if ((window.scrollY || 0) > 40) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+        try { history.replaceState(null, "", USE_HISTORY_PATH ? "/" : "#home"); } catch (e) {}
+        location.reload();
+        return;
+      }
+      pickHomeRotation();
+      show("mhome");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
     var mTopTitle = document.getElementById("mTopTitle");
     if (mTopTitle) mTopTitle.addEventListener("click", function () {
@@ -10301,7 +10314,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=381").then(function (mod) {
+          import("/xray.js?v=382").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10314,7 +10327,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=381").then(function (mod) {
+          import("/diorama25d.js?v=382").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
