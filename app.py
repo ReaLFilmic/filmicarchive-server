@@ -2122,6 +2122,10 @@ def _boot_prewarm_home_worker():
                         pass
         except Exception:
             pass
+        try:
+            _prewarm_featured_years_bg()
+        except Exception:
+            pass
         _time.sleep(600.0)
 
 
@@ -2274,7 +2278,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=395>; rel=preload; as=style, </chunks/home_decks.js?v=395>; rel=preload; as=script, </app.js?v=395>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=396>; rel=preload; as=style, </chunks/home_decks.js?v=396>; rel=preload; as=script, </app.js?v=396>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5992,6 +5996,105 @@ _AWARD_RES_CACHE = {}    # (kind, year) -> (exp, dict)
 _AWARD_RES_LOCK = _threading.Lock()
 _YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=6, thread_name_prefix="yr-idx")
 
+# ── v396: PostgreSQL 영구 통합 캐시 (archive_kv_cache) ──
+# 서버 재배포·재시작 후에도 연도별 영화사·감독 필모·국가 메타·공백 추천·수상작 캐시가 유지되어 외부 API 재호출을 최소화합니다.
+_AKV_TABLE_READY = False
+_AKV_TABLE_LOCK = _threading.Lock()
+
+
+def _ensure_akv_table():
+    global _AKV_TABLE_READY
+    if _AKV_TABLE_READY:
+        return True
+    with _AKV_TABLE_LOCK:
+        if _AKV_TABLE_READY:
+            return True
+        try:
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "CREATE TABLE IF NOT EXISTS archive_kv_cache ("
+                        "  cache_key TEXT PRIMARY KEY,"
+                        "  payload JSONB NOT NULL,"
+                        "  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+                        ")"
+                    )
+                conn.commit()
+            _AKV_TABLE_READY = True
+            return True
+        except Exception:
+            return False
+
+
+def _akv_get_many(keys, max_age_sec):
+    """PostgreSQL archive_kv_cache에서 다건 캐시를 단 1회 쿼리(~3ms)로 일괄 조회."""
+    clean = [str(k) for k in (keys or ()) if k]
+    if not clean or not _ensure_akv_table():
+        return {}
+    out = {}
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT cache_key, payload FROM archive_kv_cache "
+                    "WHERE cache_key = ANY(%s) AND updated_at > NOW() - (%s * INTERVAL '1 second')",
+                    (clean, int(max_age_sec)),
+                )
+                rows = cur.fetchall()
+        for ck, pl in rows:
+            if isinstance(pl, str):
+                try:
+                    pl = json.loads(pl)
+                except Exception:
+                    continue
+            if pl is not None:
+                out[str(ck)] = pl
+    except Exception:
+        pass
+    return out
+
+
+def _akv_get_one(cache_key, max_age_sec):
+    res = _akv_get_many([cache_key], max_age_sec)
+    return res.get(str(cache_key))
+
+
+def _akv_save_many_sync(items_dict):
+    """archive_kv_cache에 다건 업서트 (백그라운드 워커에서 호출되어 응답 지연 0ms)."""
+    if not items_dict or not _ensure_akv_table():
+        return
+    rows = []
+    for k, v in items_dict.items():
+        if not k or v is None:
+            continue
+        try:
+            rows.append((str(k), json.dumps(v, ensure_ascii=False, separators=(",", ":"))))
+        except Exception:
+            continue
+    if not rows:
+        return
+    try:
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "INSERT INTO archive_kv_cache (cache_key, payload, updated_at) "
+                    "VALUES (%s, %s::jsonb, NOW()) "
+                    "ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()",
+                    rows,
+                )
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _akv_save_async(items_dict):
+    if not items_dict:
+        return
+    try:
+        _BG_PREWARM_POOL.submit(_akv_save_many_sync, dict(items_dict))
+    except Exception:
+        pass
+
 _COV_REGION_QUERY = {
     "kr":        {"with_origin_country": "KR", "with_original_language": "ko"},
     "us":        {"with_origin_country": "US|CA", "with_original_language": "en"},
@@ -6386,7 +6489,7 @@ def api_taste_festival_db():
 
 @app.route("/api/coverage/meta", methods=["POST"])
 def api_coverage_meta():
-    """서재 영화들의 제작 국가·원어·개봉연도·감독 ID를 RAM 캐시 + 16-병렬 TMDB 조회로 고속 반환."""
+    """서재 영화들의 제작 국가·원어·개봉연도·감독 ID를 RAM → PostgreSQL 영구 캐시 → 병렬 TMDB 조회로 고속 반환(v396)."""
     body = request.get_json(silent=True) or {}
     raw_ids = body.get("ids") or []
     ids = []
@@ -6413,6 +6516,23 @@ def api_coverage_meta():
             else:
                 missing.append(tid)
 
+    # 2단계: PostgreSQL 영구 캐시(90일) 일괄 조회 — 배포·재시작 후에도 외부 API 재호출 방지
+    if missing:
+        db_keys = [f"cm:v1:{tid}" for tid in missing]
+        db_hits = _akv_get_many(db_keys, 90 * 86400)
+        still = []
+        for tid in missing:
+            pl = db_hits.get(f"cm:v1:{tid}")
+            if isinstance(pl, dict):
+                out[str(tid)] = pl
+                with _COV_META_LOCK:
+                    if len(_COV_META_CACHE) > 4500:
+                        _COV_META_CACHE.clear()
+                    _COV_META_CACHE[tid] = (now + 86400.0, pl)
+            else:
+                still.append(tid)
+        missing = still
+
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     if missing and key:
         def _fetch_one(tid):
@@ -6433,18 +6553,22 @@ def api_coverage_meta():
                 "dirId": (dir_c.get("id") if dir_c else None),
             }
 
+        newly_db = {}
         futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_one, tid) for tid in missing[:80]}
         for tid, fut in futs.items():
             try:
                 pl = fut.result(timeout=4.2)
                 if pl:
                     out[str(tid)] = pl
+                    newly_db[f"cm:v1:{tid}"] = pl
                     with _COV_META_LOCK:
                         if len(_COV_META_CACHE) > 4500:
                             _COV_META_CACHE.clear()
                         _COV_META_CACHE[tid] = (now + 86400.0, pl)
             except Exception:
                 pass
+        if newly_db:
+            _akv_save_async(newly_db)
 
     resp = jsonify({"ok": True, "items": out})
     resp.headers["Cache-Control"] = "private, max-age=300"
@@ -6453,7 +6577,7 @@ def api_coverage_meta():
 
 @app.route("/api/coverage/gap-picks", methods=["GET"])
 def api_coverage_gap_picks():
-    """선택한 시대 × 국가 공백 셀을 채울 대표 명작 12편을 TMDB에서 조회(24시간 RAM 캐시)."""
+    """선택한 시대 × 국가 공백 셀을 채울 대표 명작을 RAM → PostgreSQL 영구 캐시(30일) → TMDB 순으로 조회(v396)."""
     try:
         dec = int(request.args.get("decade") or 1970)
     except Exception:
@@ -6463,13 +6587,26 @@ def api_coverage_gap_picks():
         return jsonify({"ok": False, "items": []}), 400
 
     ck = (dec, reg)
+    db_key = f"gp:v1:{dec}:{reg}"
     now = _time.monotonic()
     with _COV_GAP_LOCK:
         hit = _COV_GAP_CACHE.get(ck)
         if hit and hit[0] > now:
             resp = jsonify({"ok": True, "items": hit[1]})
             resp.headers["Cache-Control"] = "public, max-age=3600"
+            resp.headers["X-Cache"] = "RAM"
             return resp
+
+    db_hit = _akv_get_one(db_key, 30 * 86400)
+    if isinstance(db_hit, list) and db_hit:
+        with _COV_GAP_LOCK:
+            if len(_COV_GAP_CACHE) > 200:
+                _COV_GAP_CACHE.clear()
+            _COV_GAP_CACHE[ck] = (now + 86400.0, db_hit)
+        resp = jsonify({"ok": True, "items": db_hit})
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        resp.headers["X-Cache"] = "DB"
+        return resp
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     if not key:
@@ -6491,7 +6628,6 @@ def api_coverage_gap_picks():
     d = _cur_tmdb_get("discover/movie", params, key, 4.0)
     raw = (d.get("results") if isinstance(d, dict) else None) or []
     if len(raw) < 6:
-        # Relax vote_count floor for rarer eras/regions
         params["vote_count.gte"] = "5"
         params["vote_average.gte"] = "6.0"
         d2 = _cur_tmdb_get("discover/movie", params, key, 4.0)
@@ -6510,13 +6646,16 @@ def api_coverage_gap_picks():
             "vote_average": round(float(m.get("vote_average") or 0), 1),
         })
 
-    with _COV_GAP_LOCK:
-        if len(_COV_GAP_CACHE) > 200:
-            _COV_GAP_CACHE.clear()
-        _COV_GAP_CACHE[ck] = (now + 86400.0, items)
+    if items:
+        with _COV_GAP_LOCK:
+            if len(_COV_GAP_CACHE) > 200:
+                _COV_GAP_CACHE.clear()
+            _COV_GAP_CACHE[ck] = (now + 86400.0, items)
+        _akv_save_async({db_key: items})
 
     resp = jsonify({"ok": True, "items": items})
     resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp.headers["X-Cache"] = "MISS"
     return resp
 
 
@@ -6530,7 +6669,7 @@ _DIR_JUNK_TITLE_RE = re.compile(
 
 @app.route("/api/coverage/director-filmo", methods=["POST"])
 def api_coverage_director_filmo():
-    """2편 이상 감상한 감독들의 전체 연출 필모그래피를 병렬 조회(24시간 RAM 캐시 · v393)."""
+    """2편 이상 감상한 감독들의 전체 연출 필모그래피를 RAM → PostgreSQL 영구 캐시(14일) → 병렬 TMDB 순으로 조회(v396)."""
     body = request.get_json(silent=True) or {}
     raw_dirs = body.get("directors") or []
     if not isinstance(raw_dirs, list) or not raw_dirs:
@@ -6555,6 +6694,24 @@ def api_coverage_director_filmo():
                 continue
         missing.append((dkey, did, dname, sample_tid))
 
+    # 2단계: PostgreSQL 영구 캐시(14일) 일괄 조회
+    if missing:
+        db_keys = [f"df:v2:{dkey}" for dkey, _, _, _ in missing]
+        db_hits = _akv_get_many(db_keys, 14 * 86400)
+        still = []
+        for entry in missing:
+            dkey = entry[0]
+            pl = db_hits.get(f"df:v2:{dkey}")
+            if isinstance(pl, dict) and isinstance(pl.get("films"), list):
+                out[dkey] = pl
+                with _DIR_FILMO_LOCK:
+                    if len(_DIR_FILMO_CACHE) > 600:
+                        _DIR_FILMO_CACHE.clear()
+                    _DIR_FILMO_CACHE[dkey] = (now + 86400.0, pl)
+            else:
+                still.append(entry)
+        missing = still
+
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     if missing and key:
         cur_year = 2026
@@ -6562,7 +6719,6 @@ def api_coverage_director_filmo():
         def _fetch_dir(dkey, did, dname, sample_tid):
             pid = did
             profile = ""
-            # 1) dirId가 없으면 사용자가 실제로 본 작품의 크레딧에서 정확한 감독 TMDB person_id를 먼저 추출
             if pid <= 0 and sample_tid > 0:
                 mc = _cur_tmdb_get(f"movie/{sample_tid}/credits", {"language": "ko-KR"}, key, 2.8)
                 crew0 = (mc.get("crew") if isinstance(mc, dict) else None) or []
@@ -6572,7 +6728,6 @@ def api_coverage_director_filmo():
                     matched = next((c for c in dirs0 if dn_low and dn_low in str(c.get("name") or "").lower()), dirs0[0])
                     pid = int(matched["id"])
                     profile = str(matched.get("profile_path") or "")
-            # 2) 여전히 없으면 이름으로 검색
             if pid <= 0 and dname:
                 sr = _cur_tmdb_get("search/person", {"query": dname, "language": "ko-KR"}, key, 3.0)
                 res = (sr.get("results") if isinstance(sr, dict) else None) or []
@@ -6617,45 +6772,49 @@ def api_coverage_director_filmo():
                     "vote_average": round(float(c.get("vote_average") or 0), 1),
                     "vote_count": vc,
                 })
-            # 투표수·포스터 유무·연도순으로 대표작이 먼저 노출되되, 전체 연출작(임권택 101편·와이즈먼 45+편 등)을 누락 없이 모두 보존!
             films.sort(key=lambda x: (0 if x["poster_path"] else 1, -x["vote_count"], -x["year"]))
             return {"id": pid, "name": dname, "profile": profile, "films": films[:260]}
 
+        newly_db = {}
         futs = {dkey: _YEAR_IDX_POOL.submit(_fetch_dir, dkey, did, dname, sample_tid) for dkey, did, dname, sample_tid in missing}
         for dkey, fut in futs.items():
             try:
                 pl = fut.result(timeout=6.0)
                 if pl:
                     out[dkey] = pl
+                    newly_db[f"df:v2:{dkey}"] = pl
                     with _DIR_FILMO_LOCK:
                         if len(_DIR_FILMO_CACHE) > 600:
                             _DIR_FILMO_CACHE.clear()
                         _DIR_FILMO_CACHE[dkey] = (now + 86400.0, pl)
             except Exception:
                 pass
+        if newly_db:
+            _akv_save_async(newly_db)
 
     resp = jsonify({"ok": True, "items": out})
     resp.headers["Cache-Control"] = "private, max-age=300"
     return resp
 
 
-@app.route("/api/year-index/<int:year>", methods=["GET"])
-def api_year_index(year):
-    """연도별 영화사 단면(Year Index): 4대 영화제·아카데미 수상작 + 동시대 한국 영화 + 세계 대표작(12시간 RAM 캐시)."""
-    if year < 1920 or year > 2026:
-        return jsonify({"ok": False, "error": "지원 연도 범위는 1920~2026년입니다"}), 400
-
+def _build_year_index_payload(year, key):
+    """연도별 영화사 단면(Year Index) 생성기: RAM → PostgreSQL 영구 캐시 → TMDB 병렬 조회(v396)."""
     now = _time.monotonic()
     with _YEAR_IDX_LOCK:
         hit = _YEAR_IDX_CACHE.get(year)
         if hit and hit[0] > now:
-            resp = jsonify(hit[1])
-            resp.headers["Cache-Control"] = "public, max-age=300"
-            return resp
+            return hit[1], "RAM"
 
-    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
-    if not key:
-        return jsonify({"ok": False, "error": "TMDB 키가 설정되지 않았습니다"}), 503
+    # 2단계: PostgreSQL 영구 캐시 조회 (과거 연도 30일, 최근 2025~2026년 3일)
+    db_ttl = (3 * 86400) if year >= 2025 else (30 * 86400)
+    db_key = f"yi:v2:{year}"
+    db_hit = _akv_get_one(db_key, db_ttl)
+    if isinstance(db_hit, dict) and db_hit.get("ok") and db_hit.get("complete"):
+        with _YEAR_IDX_LOCK:
+            if len(_YEAR_IDX_CACHE) > 120:
+                _YEAR_IDX_CACHE.clear()
+            _YEAR_IDX_CACHE[year] = (now + 43200.0, db_hit)
+        return db_hit, "DB"
 
     award_order = ("cannes", "berlin", "venice", "oscar")
     award_labels = {
@@ -6671,6 +6830,9 @@ def api_year_index(year):
             raw_awards.append((kind, award_labels[kind], hit_row[1], hit_row[2], hit_row[3], None))
         else:
             raw_awards.append((kind, award_labels[kind], "", "", "", _festival_missing_reason(kind, year)))
+
+    # 개별 수상작 DB 캐시도 1회 배치 조회해 중복 TMDB 검색 생략
+    aw_db_hits = _akv_get_many([f"aw:v2:{item[0]}:{year}" for item in raw_awards if not item[5]], 90 * 86400)
 
     def _award_fallback(item):
         kind, lbl, ko, en, director, reason = item
@@ -6709,6 +6871,8 @@ def api_year_index(year):
             return (tier, t_rank, has_poster, diff, -int(m.get("vote_count") or 0))
         return sorted(res, key=_rank)[0]
 
+    newly_db = {}
+
     def _resolve_award(item):
         kind, lbl, ko, en, director, reason = item
         if reason:
@@ -6718,7 +6882,13 @@ def api_year_index(year):
             ac_hit = _AWARD_RES_CACHE.get(ac_key)
             if ac_hit and ac_hit[0] > now:
                 return ac_hit[1]
-        # 영문 검색 + 정확 일치 미달/짧은 제목 오매칭(예: Underground -> Notes from Underground) 시 한글/연도 보강 병합
+        db_aw = aw_db_hits.get(f"aw:v2:{kind}:{year}")
+        if isinstance(db_aw, dict) and int(db_aw.get("id") or 0) > 0:
+            with _AWARD_RES_LOCK:
+                if len(_AWARD_RES_CACHE) > 800:
+                    _AWARD_RES_CACHE.clear()
+                _AWARD_RES_CACHE[ac_key] = (now + 86400.0, db_aw)
+            return db_aw
         sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR"}, key, 2.8)
         pool = list((sr.get("results") if isinstance(sr, dict) else None) or [])
         top = _pick_best_award_hit(pool, en, ko)
@@ -6755,6 +6925,7 @@ def api_year_index(year):
             "vote_average": round(float((top.get("vote_average") if top else 0) or 0), 1),
         }
         if out_item["id"] > 0:
+            newly_db[f"aw:v2:{kind}:{year}"] = out_item
             with _AWARD_RES_LOCK:
                 if len(_AWARD_RES_CACHE) > 800:
                     _AWARD_RES_CACHE.clear()
@@ -6804,7 +6975,6 @@ def api_year_index(year):
         "sort_by": "vote_average.desc", "vote_count.gte": min_vc, "include_adult": "false", "page": "1",
     }, key, 3.6)
 
-    # 4개 수상작 슬롯은 타임아웃 시에도 절대 누락하지 않고 fallback 카드로 유지!
     awards_out = []
     for raw_item, f in zip(raw_awards, fut_awards):
         try:
@@ -6824,7 +6994,6 @@ def api_year_index(year):
         pop_list = _pack_disc(fut_pop.result(timeout=5.5), 18)
     except Exception:
         pop_list = []
-    # 흥행 순(revenue.desc) 우선 정렬 + 고전 연도 흥행 데이터 부족 시 대표작(vote_count.desc)으로 자연 보충
     world_out = list(rev_list)
     seen_w = {m["id"] for m in world_out}
     for m in pop_list:
@@ -6851,17 +7020,53 @@ def api_year_index(year):
         "worldRated": rated_out,
         "complete": bool(all_awards_ok and len(world_out) >= 6),
     }
-    # 4개 수상작 + 세계 영화가 모두 정상 조회됐을 때만 12시간 캐시 (불완전 결과 캐시 오염 원천 차단!)
     if payload["complete"]:
+        newly_db[db_key] = payload
         with _YEAR_IDX_LOCK:
             if len(_YEAR_IDX_CACHE) > 120:
                 _YEAR_IDX_CACHE.clear()
             _YEAR_IDX_CACHE[year] = (now + 43200.0, payload)
+    if newly_db:
+        _akv_save_async(newly_db)
+    return payload, "MISS"
 
+
+def _prewarm_featured_years_bg():
+    """유휴 백그라운드에서 대표 영화사의 해(12개) 중 PostgreSQL 미적재 연도만 천천히 선적재(최대 4개/회)."""
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return
+    featured = (1994, 1999, 2003, 2019, 2007, 2023, 2024, 1960, 1972, 1979, 2014, 1986)
+    existing = _akv_get_many([f"yi:v2:{y}" for y in featured], 25 * 86400)
+    todo = [y for y in featured if f"yi:v2:{y}" not in existing]
+    for y in todo[:4]:
+        # 사용자 요청 유입 시 즉시 양보
+        for _ in range(10):
+            with _USER_CUR_LOCK:
+                busy = (_USER_CUR_ACTIVE > 0) or ((_time.monotonic() - _LAST_USER_CUR_AT) < 4.0)
+            if not busy:
+                break
+            _time.sleep(1.0)
+        try:
+            _build_year_index_payload(y, key)
+        except Exception:
+            pass
+        _time.sleep(1.6)
+
+
+@app.route("/api/year-index/<int:year>", methods=["GET"])
+def api_year_index(year):
+    """연도별 영화사 단면(Year Index): RAM → PostgreSQL 영구 캐시 → TMDB 병렬 조회(v396)."""
+    if year < 1920 or year > 2026:
+        return jsonify({"ok": False, "error": "지원 연도 범위는 1920~2026년입니다"}), 400
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "error": "TMDB 키가 설정되지 않았습니다"}), 503
+    payload, cache_src = _build_year_index_payload(year, key)
     resp = jsonify(payload)
-    resp.headers["Cache-Control"] = "public, max-age=300" if payload["complete"] else "no-store"
+    resp.headers["Cache-Control"] = "public, max-age=300" if payload.get("complete") else "no-store"
+    resp.headers["X-Cache"] = cache_src
     return resp
-
 
 
 # ──────────────────────────── v394: Elo 인생 영화 정밀 서열 엔진 (Canon Ranker · 계정 동기화 API) ────────────────────────────

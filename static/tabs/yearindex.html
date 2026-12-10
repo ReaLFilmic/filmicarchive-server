@@ -415,7 +415,7 @@
     _yrAbort = (typeof AbortController === "function") ? new AbortController() : null;
     var fOpts = { credentials: "same-origin" };
     if (_yrAbort) fOpts.signal = _yrAbort.signal;
-    fetch("/api/year-index/" + yr + "?v=392", fOpts)
+    fetch("/api/year-index/" + yr + "?v=396", fOpts)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (state.year !== yr) return;
@@ -681,8 +681,22 @@
   yrInp.addEventListener("change", function () { if (_yrDirty) setYear(yrInp.value, 0); });
   yrInp.addEventListener("keydown", function (e) { if (e.key === "Enter") { _yrDirty = false; setYear(yrInp.value, 0); yrInp.blur(); } });
 
+  var _yrPreInFlight = 0;
+  function prefetchYearQuiet(yr) {
+    if (!yr || cache[yr] || _yrPreInFlight === yr) return;
+    _yrPreInFlight = yr;
+    fetch("/api/year-index/" + yr + "?v=396", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (_yrPreInFlight === yr) _yrPreInFlight = 0;
+        if (d && d.ok && d.complete !== false) cache[yr] = d;
+      })
+      .catch(function () { if (_yrPreInFlight === yr) _yrPreInFlight = 0; });
+  }
   Array.prototype.forEach.call(document.querySelectorAll("[data-yr]"), function (b) {
-    b.onclick = function () { setYear(parseInt(b.getAttribute("data-yr"), 10)); };
+    var yv = parseInt(b.getAttribute("data-yr"), 10);
+    b.addEventListener("pointerenter", function () { prefetchYearQuiet(yv); }, { passive: true });
+    b.onclick = function () { setYear(yv); };
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-filt]"), function (b) {
     b.onclick = function () {
