@@ -1886,7 +1886,7 @@ _HOT_STATIC_PATHS = frozenset((
     "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
-    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/yearindex.html",
+    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/ranker.html", "/tabs/yearindex.html",
     "/tabs/mypage.html", "/tabs/seatview.html", "/tabs/shop.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js",
@@ -2219,7 +2219,7 @@ google = oauth.register(
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
     "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
-    "quiz", "shop", "board", "search", "show", "lab", "coverage", "yearindex",
+    "quiz", "shop", "board", "search", "show", "lab", "coverage", "ranker", "yearindex",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
 
@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=393>; rel=preload; as=style, </chunks/home_decks.js?v=393>; rel=preload; as=script, </app.js?v=393>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=394>; rel=preload; as=style, </chunks/home_decks.js?v=394>; rel=preload; as=script, </app.js?v=394>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -6867,6 +6867,79 @@ def api_year_index(year):
     resp = jsonify(payload)
     resp.headers["Cache-Control"] = "public, max-age=300" if payload["complete"] else "no-store"
     return resp
+
+
+
+# ──────────────────────────── v394: Elo 인생 영화 정밀 서열 엔진 (Canon Ranker · 계정 동기화 API) ────────────────────────────
+_RANKER_TABLE_READY = False
+_RANKER_TABLE_LOCK = _threading.Lock()
+
+
+def _ensure_ranker_table(conn):
+    global _RANKER_TABLE_READY
+    if _RANKER_TABLE_READY:
+        return
+    with _RANKER_TABLE_LOCK:
+        if _RANKER_TABLE_READY:
+            return
+        with conn.cursor() as cur:
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS user_canon_ranker ("
+                "user_id INTEGER PRIMARY KEY, "
+                "payload JSONB NOT NULL, "
+                "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+            )
+        conn.commit()
+        _RANKER_TABLE_READY = True
+
+
+@app.route("/api/ranker/state", methods=["GET", "POST"])
+def api_ranker_state():
+    """로그인 유저의 Elo 서열 상태(풀별 레이팅·대결 기록)를 PostgreSQL에 안전하게 동기화."""
+    uid = session.get("user_id")
+    if not uid:
+        return jsonify({"ok": False, "error": "로그인이 필요합니다"}), 401
+
+    import json as _rjson
+
+    if request.method == "GET":
+        try:
+            with _db_conn() as conn:
+                _ensure_ranker_table(conn)
+                with conn.cursor() as cur:
+                    cur.execute("SELECT payload FROM user_canon_ranker WHERE user_id = %s", (int(uid),))
+                    row = cur.fetchone()
+            pl = row[0] if row else None
+            if isinstance(pl, str):
+                pl = _rjson.loads(pl)
+            resp = jsonify({"ok": True, "state": pl})
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+        except Exception:
+            return jsonify({"ok": True, "state": None})
+
+    body = request.get_json(silent=True) or {}
+    st = body.get("state")
+    if not isinstance(st, dict) or not isinstance(st.get("pools"), dict):
+        return jsonify({"ok": False, "error": "유효하지 않은 서열 데이터입니다"}), 400
+    raw_txt = _rjson.dumps(st, ensure_ascii=False)
+    if len(raw_txt.encode("utf-8")) > 350_000:
+        return jsonify({"ok": False, "error": "서열 데이터 크기가 너무 큽니다"}), 413
+
+    try:
+        with _db_conn() as conn:
+            _ensure_ranker_table(conn)
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO user_canon_ranker (user_id, payload, updated_at) "
+                    "VALUES (%s, %s::jsonb, now()) "
+                    "ON CONFLICT (user_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+                    (int(uid), raw_txt),
+                )
+            conn.commit()
+        return jsonify({"ok": True})
+    except Exception:
+        return jsonify({"ok": False, "error": "저장에 실패했습니다"}), 500
 
 
 if __name__ == "__main__":

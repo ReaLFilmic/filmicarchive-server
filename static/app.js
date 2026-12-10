@@ -5128,7 +5128,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=393";
+      s.src = "/chunks/dynamic_theme.js?v=394";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5319,7 +5319,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "collection", "tasting", "bedtime", "atlas", "yearindex", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker", "collection", "tasting", "bedtime", "atlas", "yearindex", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -5394,7 +5394,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "393";
+  var TAB_VER = "394";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5457,7 +5457,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=393"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=394"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5950,7 +5950,7 @@
     { id: "home", label: "홈",
       secs: ["mhome"] },
     { id: "log",  label: "내 서재",
-      secs: ["rate", "shelf", "record", "collage", "zine", "taste", "coverage"] },
+      secs: ["rate", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker"] },
     { id: "show", label: "상영", hub: "show",
       secs: ["together", "cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션 · 랩", hub: "lab",
@@ -5970,6 +5970,7 @@
     zine:       { name: "매거진 진(Zine)" },
     taste:      { name: "취향 분석" },
     coverage:   { name: "감상 지도" },
+    ranker:     { name: "서열 랭킹" },
     together:   { name: "온라인 3D 상영관" },
     cinema:     { name: "극장 시간표" },
     seatview:   { name: "좌석 시야" },
@@ -9648,7 +9649,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=393";
+        s.src = "/chunks/modals_extra.js?v=394";
         s.async = true;
         s.onload = function () {
           try {

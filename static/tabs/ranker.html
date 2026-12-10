@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>서열 랭킹 · FILM ARCHIVE</title>
+<style>
+  :root{
+    --bg:transparent;--panel:#131317;--panel2:#1b1b21;--panel3:#23232c;
+    --ink:#F3F3F6;--paper:#F3F3F6;--mut:#9A9AA6;--dim:#70707C;
+    --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.24);
+    --accent:#38BDF8;--accent-ink:#07131D;--gold:#FACC15;--mint:#34D399;--rose:#FB7185;
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Archivo","Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --panel:#FFFFFF;--panel2:#F4F4F7;--panel3:#EAEAEF;
+    --ink:#141416;--paper:#141416;--mut:#555562;--dim:#787886;
+    --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.22);
+    --accent:#0284C7;--accent-ink:#FFFFFF;--gold:#CA8A04;--mint:#059669;--rose:#E11D48;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:transparent;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;font-family:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:8px 6px 52px}
+
+  .hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 16px}
+  .kicker{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+  .hd h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.2;word-break:keep-all}
+  .hd p{margin:5px 0 0;font-size:13px;color:var(--mut);line-height:1.5;word-break:keep-all}
+  .hd-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  .ctrl-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--edge)}
+  .pool-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .pool-lbl{font-size:11px;font-weight:800;color:var(--dim);margin-right:4px}
+  .chip{border:1px solid var(--edge);background:var(--panel2);color:var(--mut);font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;cursor:pointer;transition:background .14s,color .14s,border-color .14s;white-space:nowrap}
+  .chip:hover{color:var(--ink);border-color:var(--edge-hi)}
+  .chip[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+
+  .seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--panel2);border:1px solid var(--edge);gap:2px}
+  .seg button{border:0;background:transparent;color:var(--mut);font-size:12px;font-weight:700;padding:6px 12px;border-radius:7px;cursor:pointer;white-space:nowrap}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+
+  .prog-card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px 15px;margin:0 0 14px;display:flex;flex-direction:column;gap:8px}
+  .prog-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px}
+  .prog-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--mut)}
+  .prog-meta strong{color:var(--ink);font-weight:800}
+  .prog-pct{font-weight:800;color:var(--accent);letter-spacing:-.01em}
+  .prog-pct.hi{color:var(--mint)}
+  .pbar{height:6px;border-radius:999px;background:var(--panel2);overflow:hidden}
+  .pbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--mint));transition:width .3s ease}
+  .sync-tag{font-size:11px;font-weight:700;color:var(--dim)}
+
+  /* Duel Stage */
+  .stage{background:var(--panel);border:1px solid var(--edge);border-radius:18px;padding:18px;margin:0 0 18px}
+  .stage-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px}
+  .stage-hd h2{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.02em}
+  .kbd-hint{font-size:11.5px;color:var(--dim)}
+  .kbd-hint kbd{display:inline-block;padding:1px 5px;border-radius:5px;border:1px solid var(--edge-hi);background:var(--panel2);color:var(--mut);font-family:inherit;font-size:10.5px;font-weight:700}
+
+  .duel-grid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:stretch}
+  .vs-col{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 2px}
+  .vs-pill{width:38px;height:38px;border-radius:50%;border:1px solid var(--edge-hi);background:var(--panel2);color:var(--mut);font-size:11.5px;font-weight:900;letter-spacing:.06em;display:flex;align-items:center;justify-content:center}
+
+  .dcard{position:relative;display:flex;gap:15px;align-items:center;padding:14px;border-radius:15px;border:1px solid var(--edge);background:var(--panel2);color:var(--ink);text-align:left;cursor:pointer;transition:transform .16s cubic-bezier(.22,1,.36,1),border-color .16s,box-shadow .16s,background .16s;overflow:hidden}
+  .dcard:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 14px 30px -16px rgba(0,0,0,.55)}
+  .dcard:active{transform:scale(.985)}
+  .dcard.picked{border-color:var(--mint);box-shadow:0 0 0 2px color-mix(in srgb,var(--mint) 65%,transparent)}
+  .dpost{width:128px;aspect-ratio:2/3;border-radius:10px;background:var(--panel3);overflow:hidden;flex:none;position:relative;border:1px solid var(--edge)}
+  .dpost img{width:100%;height:100%;object-fit:cover;display:block}
+  .dpost-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;font-size:12px;font-weight:700;color:var(--mut)}
+  .dinfo{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+  .dside{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .dinfo h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.025em;line-height:1.25;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .den{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dmeta{font-size:12.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dbadges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .dbadge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--edge);color:var(--mut)}
+  .dbadge.star{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 32%,var(--edge))}
+  .dbadge.elo{color:var(--ink)}
+
+  .duel-acts{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .abtn{border:1px solid var(--edge);background:var(--panel2);color:var(--ink);font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:10px;cursor:pointer;transition:border-color .14s,background .14s}
+  .abtn:hover:not(:disabled){border-color:var(--edge-hi);background:var(--panel3)}
+  .abtn:disabled{opacity:.42;cursor:not-allowed}
+  .abtn.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  .abtn.danger{color:var(--rose)}
+
+  /* Ranking Table */
+  .rank-card{background:var(--panel);border:1px solid var(--edge);border-radius:18px;padding:18px}
+  .rank-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
+  .rank-hd h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
+  .rank-hd span{font-size:12px;color:var(--mut)}
+  .rank-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+  .rlist{display:flex;flex-direction:column;gap:7px}
+  .rrow{display:grid;grid-template-columns:44px 44px minmax(0,1fr) auto;gap:11px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel2);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .14s,transform .14s;width:100%}
+  .rrow:hover{border-color:var(--edge-hi);transform:translateY(-1px)}
+  .rrow.top3{border-color:color-mix(in srgb,var(--gold) 38%,var(--edge))}
+  .rnum{font-size:16px;font-weight:900;letter-spacing:-.03em;text-align:center;color:var(--mut)}
+  .rrow.top3 .rnum{color:var(--gold);font-size:18px}
+  .rpost{width:42px;height:62px;border-radius:7px;background:var(--panel3);overflow:hidden;border:1px solid var(--edge)}
+  .rpost img{width:100%;height:100%;object-fit:cover;display:block}
+  .rinfo{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .rtitle-line{display:flex;align-items:center;gap:6px;min-width:0}
+  .rtitle-line b{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .upset-tag{flex:none;font-size:9.8px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:color-mix(in srgb,var(--mint) 18%,transparent);color:var(--mint);border:1px solid color-mix(in srgb,var(--mint) 36%,transparent)}
+  .rsub{font-size:11.8px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rright{display:flex;align-items:center;gap:12px;flex:none}
+  .rstat{text-align:right}
+  .rstat strong{display:block;font-size:15px;font-weight:900;letter-spacing:-.02em;color:var(--ink)}
+  .rstat small{display:block;font-size:10.8px;color:var(--dim)}
+  .rstar{font-size:12px;font-weight:800;color:var(--gold);min-width:44px;text-align:right}
+
+  .empty{text-align:center;padding:44px 18px;border-radius:16px;background:var(--panel);border:1px dashed var(--edge-hi)}
+  .empty h3{margin:0 0 8px;font-size:17px;font-weight:800}
+  .empty p{margin:0 0 15px;font-size:13px;color:var(--mut);line-height:1.55;word-break:keep-all}
+  .empty button{border:0;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:800;padding:10px 18px;border-radius:10px;cursor:pointer}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:9px 16px;border-radius:999px;background:var(--ink);color:var(--panel);font-size:12.5px;font-weight:800;box-shadow:0 12px 28px rgba(0,0,0,.35);z-index:90;pointer-events:none}
+  .toast[hidden]{display:none}
+
+  @media (max-width:860px){
+    .duel-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+    .vs-col{display:none}
+    .dcard{flex-direction:column;align-items:stretch;padding:11px;gap:9px}
+    .dpost{width:100%;max-width:none;aspect-ratio:2/3}
+    .dinfo h3{font-size:14.5px}
+    .den{display:none}
+    .kbd-hint{display:none}
+  }
+  @media (max-width:680px){
+    .wrap{padding:6px 10px 84px}
+    .hd{gap:8px;margin-bottom:12px}
+    .hd h1{font-size:19.5px}
+    .hd p{font-size:12px}
+    .ctrl-bar{padding:9px 10px;gap:8px}
+    .pool-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%}
+    .pool-row::-webkit-scrollbar{display:none}
+    .chip{font-size:11.5px;padding:5px 10px}
+    .stage{padding:12px 11px;border-radius:15px}
+    .duel-grid{gap:8px}
+    .dcard{padding:8px;border-radius:12px;gap:7px}
+    .dinfo h3{font-size:13.2px;line-height:1.22}
+    .dmeta{font-size:11px}
+    .dbadges{margin-top:3px;gap:4px}
+    .dbadge{font-size:10px;padding:2px 6px}
+    .duel-acts{gap:6px;margin-top:11px}
+    .abtn{font-size:11.8px;padding:7px 11px}
+    .rank-card{padding:13px 11px;border-radius:15px}
+    .rrow{grid-template-columns:30px 38px minmax(0,1fr) auto;gap:8px;padding:8px 9px}
+    .rnum{font-size:14px}
+    .rrow.top3 .rnum{font-size:15.5px}
+    .rpost{width:36px;height:54px}
+    .rtitle-line b{font-size:13px}
+    .rsub{font-size:10.8px}
+    .rstar{display:none}
+    .rstat strong{font-size:13.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="appRoot">
+  <div class="hd">
+    <div>
+      <span class="kicker">CANON RANKER · ELO PAIRWISE ENGINE</span>
+      <h1>인생 영화 정밀 서열 엔진</h1>
+      <p>같은 별점 안에 묶여 있던 작품들을 1:1 대결로 정밀 비교해 나만의 진짜 #1~#N 서열을 도출합니다.</p>
+    </div>
+    <div class="hd-acts">
+      <div class="seg" role="tablist" aria-label="화면 보기">
+        <button type="button" data-view="both" aria-pressed="true">대결 · 서열</button>
+        <button type="button" data-view="duel" aria-pressed="false">대결 집중</button>
+        <button type="button" data-view="board" aria-pressed="false">서열표</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctrl-bar" id="ctrlBar">
+    <div class="pool-row" role="group" aria-label="대상 풀 선택">
+      <span class="pool-lbl">대상 풀</span>
+      <button type="button" class="chip" data-pool="s50" aria-pressed="false">★5.0만</button>
+      <button type="button" class="chip" data-pool="s45" aria-pressed="true">★4.5 이상</button>
+      <button type="button" class="chip" data-pool="s40" aria-pressed="false">★4.0 이상</button>
+      <button type="button" class="chip" data-pool="top40" aria-pressed="false">상위 40편</button>
+    </div>
+    <span class="sync-tag" id="syncTag">로컬 저장</span>
+  </div>
+
+  <div id="mainContent"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  function getAPP() {
+    try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; } catch (e) {}
+    return window.APP || null;
+  }
+
+  var LS_KEY = "fa_canon_ranker_v1";
+  var POOLS = [
+    { id: "s50",   label: "★5.0 만점작",  minScore: 5.0, cap: 80 },
+    { id: "s45",   label: "★4.5 이상",    minScore: 4.5, cap: 80 },
+    { id: "s40",   label: "★4.0 이상",    minScore: 4.0, cap: 80 },
+    { id: "top40", label: "내 상위 40편", minScore: 0.5, cap: 40 }
+  ];
+
+  var store = loadLocal();
+  var state = {
+    view: "both",       // "both" | "duel" | "board"
+    poolId: store.lastPool || "s45",
+    curPair: null,      // [idA, idB]
+    lastPicked: "",     // "A" | "B" | ""
+    undoStack: [],      // snapshots for current pool
+    showLimit: 25,
+    exporting: false,
+    serverSynced: false
+  };
+  var _saveServerT = null;
+  var _toastT = null;
+
+  function loadLocal() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+      if (o && typeof o === "object" && o.pools) return o;
+    } catch (e) {}
+    return { v: 1, lastPool: "s45", updatedAt: 0, pools: {} };
+  }
+  function saveLocal() {
+    store.lastPool = state.poolId;
+    store.updatedAt = Date.now();
+    try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(_toastT);
+    _toastT = setTimeout(function () { t.hidden = true; }, 2200);
+  }
+  function setSyncLabel(txt) {
+    var el = document.getElementById("syncTag");
+    if (el) el.textContent = txt;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function postHeight() {
+    try {
+      var el = document.getElementById("appRoot");
+      var h = Math.max(460, Math.ceil((el ? el.scrollHeight : document.documentElement.scrollHeight) + 28));
+      window.parent.postMessage({ tag: "proto-height", k: "ranker", h: h }, "*");
+    } catch (e) {}
+  }
+  function openDetail(film) {
+    if (!film) return;
+    var APP = getAPP();
+    var item = {
+      kind: "lib", id: film.id, tmdbId: film.tmdbId || null,
+      title: film.ko || film.en, en: film.en || "", year: film.year || "",
+      poster: posterOf(film)
+    };
+    if (APP && typeof APP.openDetail === "function") { APP.openDetail(item); return; }
+    try { window.parent.postMessage({ tag: "proto-detail", item: item }, "*"); } catch (e) {}
+  }
+  function posterOf(f) {
+    var APP = getAPP();
+    if (f.poster) return f.poster;
+    if (APP && typeof APP.posterUrlOf === "function") return APP.posterUrlOf(f) || "";
+    return "";
+  }
+  function tmdbIdOf(f) {
+    if (f.tmdbId) return Number(f.tmdbId) || 0;
+    var m = String(f.id || "").match(/^t(\d+)$/);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  function getPoolSpec(pid) {
+    return POOLS.filter(function (p) { return p.id === pid; })[0] || POOLS[1];
+  }
+
+  function getPoolFilms(pid) {
+    var APP = getAPP();
+    if (!APP || !Array.isArray(APP.library)) return [];
+    var spec = getPoolSpec(pid);
+    var rated = [];
+    APP.library.forEach(function (f) {
+      if (!f || !f.id) return;
+      var sc = typeof APP.score === "function" ? (Number(APP.score(f.id)) || 0) : 0;
+      if (sc >= spec.minScore) {
+        rated.push({ film: f, id: String(f.id), score: sc });
+      }
+    });
+    rated.sort(function (a, b) {
+      return (b.score - a.score) || ((b.film.pub || 0) - (a.film.pub || 0)) || ((b.film.year || 0) - (a.film.year || 0));
+    });
+    return rated.slice(0, spec.cap);
+  }
+
+  function ensurePoolBucket(pid, films) {
+    if (!store.pools[pid]) {
+      store.pools[pid] = { duels: 0, ratings: {}, pairs: {}, updatedAt: 0 };
+    }
+    var b = store.pools[pid];
+    if (!b.ratings) b.ratings = {};
+    if (!b.pairs) b.pairs = {};
+    films.forEach(function (item) {
+      if (!b.ratings[item.id]) {
+        // 별점 사전 프라이어(Prior): 5.0 -> 1540, 4.5 -> 1500, 4.0 -> 1460 (대결 결과로 얼마든지 역전 가능)
+        var prior = Math.round(1500 + (item.score - 4.5) * 80);
+        b.ratings[item.id] = { r: prior, n: 0, w: 0, l: 0, d: 0 };
+      }
+    });
+    return b;
+  }
+
+  function pairKey(a, b) {
+    return a < b ? (a + "|" + b) : (b + "|" + a);
+  }
+
+  // 정보 이득 최대화 페어링 (Swiss + 인접 라이벌 정밀 수렴)
+  function pickNextPair(pid, films, avoidPair) {
+    if (films.length < 2) return null;
+    var b = ensurePoolBucket(pid, films);
+    var ids = films.map(function (x) { return x.id; });
+    var avoidK = avoidPair ? pairKey(avoidPair[0], avoidPair[1]) : "";
+
+    // 1) 가장 대결 횟수가 적은 작품들 우선(캘리브레이션 단계) -> 전체 고르게 비교된 후에는 근접 라이벌 정밀 비교
+    var minN = Infinity;
+    ids.forEach(function (id) {
+      var n = (b.ratings[id] && b.ratings[id].n) || 0;
+      if (n < minN) minN = n;
+    });
+
+    var candidates = [];
+    if (minN < 3) {
+      // Phase 1: 미비교/저비교 작품 중심으로 비슷한 레이팅 상대 매칭
+      var under = ids.filter(function (id) { return ((b.ratings[id] && b.ratings[id].n) || 0) <= minN + 1; });
+      var anchor = under[Math.floor(Math.random() * under.length)];
+      var rA = b.ratings[anchor].r;
+      ids.forEach(function (other) {
+        if (other === anchor) return;
+        var pk = pairKey(anchor, other);
+        var seenCnt = b.pairs[pk] || 0;
+        var diff = Math.abs(rA - b.ratings[other].r);
+        var nOther = b.ratings[other].n || 0;
+        var cost = seenCnt * 900 + diff * 1.15 + nOther * 22 + (pk === avoidK ? 1500 : 0) + Math.random() * 45;
+        candidates.push({ a: anchor, b: other, cost: cost });
+      });
+    } else {
+      // Phase 2: 현재 순위표에서 인접(1~3칸 차이)한 라이벌 + 상위권 집중 정밀 탐색
+      var sorted = ids.slice().sort(function (x, y) { return b.ratings[y].r - b.ratings[x].r; });
+      for (var i = 0; i < sorted.length; i++) {
+        for (var step = 1; step <= 3 && (i + step) < sorted.length; step++) {
+          var id1 = sorted[i], id2 = sorted[i + step];
+          var pk = pairKey(id1, id2);
+          var seenCnt = b.pairs[pk] || 0;
+          var diff = Math.abs(b.ratings[id1].r - b.ratings[id2].r);
+          var avgN = ((b.ratings[id1].n || 0) + (b.ratings[id2].n || 0)) / 2;
+          // 상위 15권에 가중치 부여
+          var topBonus = (i < 15) ? -35 : 0;
+          var cost = seenCnt * 420 + diff * 1.5 + avgN * 18 + topBonus + (pk === avoidK ? 1500 : 0) + Math.random() * 55;
+          candidates.push({ a: id1, b: id2, cost: cost });
+        }
+      }
+    }
+    candidates.sort(function (x, y) { return x.cost - y.cost; });
+    var pick = candidates[0];
+    if (!pick) return [ids[0], ids[1]];
+    // 좌우 편향 방지 랜덤 스왑
+    return Math.random() < 0.5 ? [pick.a, pick.b] : [pick.b, pick.a];
+  }
+
+  function applyDuelResult(outcome) {
+    // outcome: "A" (left wins), "B" (right wins), "D" (draw)
+    var films = getPoolFilms(state.poolId);
+    if (!state.curPair || films.length < 2) return;
+    var b = ensurePoolBucket(state.poolId, films);
+    var idA = state.curPair[0], idB = state.curPair[1];
+    var stA = b.ratings[idA], stB = b.ratings[idB];
+    if (!stA || !stB) return;
+
+    // Undo 스냅샷 저장 (최대 30회)
+    state.undoStack.push({
+      poolId: state.poolId,
+      pair: [idA, idB],
+      duels: b.duels,
+      a: { id: idA, snap: Object.assign({}, stA) },
+      b: { id: idB, snap: Object.assign({}, stB) },
+      pk: pairKey(idA, idB),
+      prevPairCnt: b.pairs[pairKey(idA, idB)] || 0
+    });
+    if (state.undoStack.length > 30) state.undoStack.shift();
+
+    var expA = 1 / (1 + Math.pow(10, (stB.r - stA.r) / 400));
+    var expB = 1 - expA;
+    var sA = outcome === "A" ? 1 : (outcome === "B" ? 0 : 0.5);
+    var sB = 1 - sA;
+
+    var kA = stA.n < 4 ? 48 : (stA.n < 10 ? 34 : 24);
+    var kB = stB.n < 4 ? 48 : (stB.n < 10 ? 34 : 24);
+
+    stA.r = Math.round(stA.r + kA * (sA - expA));
+    stB.r = Math.round(stB.r + kB * (sB - expB));
+    stA.n++; stB.n++;
+    if (outcome === "A") { stA.w++; stB.l++; }
+    else if (outcome === "B") { stB.w++; stA.l++; }
+    else { stA.d++; stB.d++; }
+
+    var pk = pairKey(idA, idB);
+    b.pairs[pk] = (b.pairs[pk] || 0) + 1;
+    b.duels = (b.duels || 0) + 1;
+    b.updatedAt = Date.now();
+
+    saveLocal();
+    scheduleServerSync();
+
+    state.lastPicked = outcome;
+    var prevPair = state.curPair;
+    state.curPair = pickNextPair(state.poolId, films, prevPair);
+    render();
+  }
+
+  function undoLastDuel() {
+    if (!state.undoStack.length) return;
+    var u = state.undoStack.pop();
+    var b = store.pools[u.poolId];
+    if (!b) return;
+    b.duels = u.duels;
+    b.ratings[u.a.id] = u.a.snap;
+    b.ratings[u.b.id] = u.b.snap;
+    if (u.prevPairCnt > 0) b.pairs[u.pk] = u.prevPairCnt;
+    else delete b.pairs[u.pk];
+    b.updatedAt = Date.now();
+    state.poolId = u.poolId;
+    state.curPair = u.pair;
+    saveLocal();
+    scheduleServerSync();
+    showToast("직전 대결을 되돌렸습니다");
+    render();
+  }
+
+  function resetCurrentPool() {
+    var spec = getPoolSpec(state.poolId);
+    if (!confirm("'" + spec.label + "' 서열 기록을 초기화할까요?")) return;
+    delete store.pools[state.poolId];
+    state.undoStack = state.undoStack.filter(function (u) { return u.poolId !== state.poolId; });
+    state.curPair = null;
+    saveLocal();
+    scheduleServerSync();
+    showToast("서열을 초기화했습니다");
+    render();
+  }
+
+  function computeConfidence(b, films) {
+    if (films.length < 2) return 0;
+    var sumN = 0, tested = 0;
+    films.forEach(function (x) {
+      var n = (b.ratings[x.id] && b.ratings[x.id].n) || 0;
+      sumN += Math.min(n, 8);
+      if (n > 0) tested++;
+    });
+    var avgN = sumN / films.length;
+    var targetPerFilm = Math.max(3.0, Math.min(6.0, Math.log(films.length) / Math.LN2 * 0.95));
+    var raw = (avgN / targetPerFilm) * 0.72 + (tested / films.length) * 0.28;
+    return Math.min(99, Math.round(raw * 100));
+  }
+
+  function getRankedList(pid, films) {
+    var b = ensurePoolBucket(pid, films);
+    var rows = films.map(function (item) {
+      var st = b.ratings[item.id] || { r: 1500, n: 0, w: 0, l: 0, d: 0 };
+      return {
+        id: item.id,
+        film: item.film,
+        score: item.score,
+        r: st.r,
+        n: st.n,
+        w: st.w,
+        l: st.l,
+        d: st.d
+      };
+    });
+    rows.sort(function (a, b) {
+      return (b.r - a.r) || (b.w - a.w) || (b.score - a.score);
+    });
+    return rows;
+  }
+
+  function totalDuelsIn(obj) {
+    if (!obj || !obj.pools) return 0;
+    var sum = 0;
+    Object.keys(obj.pools).forEach(function (k) { sum += Number((obj.pools[k] && obj.pools[k].duels) || 0); });
+    return sum;
+  }
+
+  function syncFromServer() {
+    var APP = getAPP();
+    if (!(APP && APP.me && APP.me.logged_in)) {
+      setSyncLabel("이 브라우저에 자동 저장");
+      return;
+    }
+    setSyncLabel("클라우드 동기화 중…");
+    fetch("/api/ranker/state", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ok) { setSyncLabel("로컬 저장"); return; }
+        state.serverSynced = true;
+        var remote = d.state;
+        if (remote && typeof remote === "object" && remote.pools) {
+          // 각 풀별로 대결 수가 더 많은 쪽(동일하면 최신 updatedAt)을 채택해 유실 방지
+          Object.keys(remote.pools).forEach(function (pid) {
+            var rp = remote.pools[pid];
+            var lp = store.pools[pid];
+            if (!lp || (rp.duels || 0) > (lp.duels || 0) || ((rp.duels || 0) === (lp.duels || 0) && (rp.updatedAt || 0) > (lp.updatedAt || 0))) {
+              store.pools[pid] = rp;
+            }
+          });
+          saveLocal();
+          if (totalDuelsIn(store) > totalDuelsIn(remote)) scheduleServerSync();
+        } else if (totalDuelsIn(store) > 0) {
+          scheduleServerSync();
+        }
+        setSyncLabel("계정 동기화됨");
+        render();
+      })
+      .catch(function () { setSyncLabel("로컬 저장"); });
+  }
+
+  function scheduleServerSync() {
+    var APP = getAPP();
+    if (!(APP && APP.me && APP.me.logged_in)) return;
+    setSyncLabel("저장 중…");
+    clearTimeout(_saveServerT);
+    _saveServerT = setTimeout(function () {
+      fetch("/api/ranker/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ state: store })
+      }).then(function (r) {
+        setSyncLabel(r.ok ? "계정 동기화됨" : "로컬 저장");
+      }).catch(function () {
+        setSyncLabel("로컬 저장");
+      });
+    }, 900);
+  }
+
+  function copyRankingText(rows, spec) {
+    var lines = ["[FILM ARCHIVE · " + spec.label + " Elo 서열 TOP " + Math.min(20, rows.length) + "]"];
+    rows.slice(0, 20).forEach(function (x, i) {
+      lines.push((i + 1) + ". " + (x.film.ko || x.film.en) + (x.film.year ? " (" + x.film.year + ")" : "") + " — Elo " + x.r + " · ★" + x.score.toFixed(1));
+    });
+    var txt = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { showToast("TOP " + Math.min(20, rows.length) + " 서열 텍스트를 복사했습니다"); }).catch(function () {});
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+        showToast("서열 텍스트를 복사했습니다");
+      } catch (e) {}
+    }
+  }
+
+  // 고해상도 미니멀 에디토리얼 TOP 10 플레이트 PNG 생성 (1080×1350)
+  function exportCanonPlate(rows, spec, duels, conf) {
+    if (state.exporting || !rows.length) return;
+    state.exporting = true;
+    showToast("TOP 10 서열 플레이트 생성 중…");
+    var top10 = rows.slice(0, 10);
+    var APP = getAPP();
+    var nick = (APP && APP.me && (APP.me.nickname || APP.me.name)) || "CINEPHILE";
+
+    function loadImg(url) {
+      return new Promise(function (resolve) {
+        if (!url) { resolve(null); return; }
+        var im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = function () { resolve(im); };
+        im.onerror = function () { resolve(null); };
+        im.src = url;
+      });
+    }
+
+    var imgProms = top10.map(function (x) {
+      var tid = tmdbIdOf(x.film);
+      var url = tid ? ("/api/watch/poster/" + tid + "?lang=ko&sz=w342") : "";
+      return loadImg(url);
+    });
+
+    Promise.all(imgProms).then(function (imgs) {
+      var cv = document.createElement("canvas");
+      cv.width = 1080; cv.height = 1350;
+      var g = cv.getContext("2d");
+
+      // Background
+      g.fillStyle = "#0B0B0E";
+      g.fillRect(0, 0, 1080, 1350);
+
+      // Subtle hairline frame
+      g.strokeStyle = "rgba(255,255,255,0.12)";
+      g.lineWidth = 2;
+      g.strokeRect(36, 36, 1008, 1278);
+
+      // Header typography
+      g.fillStyle = "#38BDF8";
+      g.font = "700 18px Pretendard, -apple-system, sans-serif";
+      g.fillText("FILM ARCHIVE · PERSONAL CANON TOP " + top10.length, 68, 96);
+
+      g.fillStyle = "#F5F5F7";
+      g.font = "800 42px Pretendard, -apple-system, sans-serif";
+      g.fillText(nick + "의 인생 영화 서열", 68, 148);
+
+      g.fillStyle = "#8C8C9A";
+      g.font = "600 20px Pretendard, -apple-system, sans-serif";
+      var dtStr = new Date().toISOString().slice(0, 10);
+      g.fillText(spec.label + " · " + duels + "회 Elo 정밀 비교 · 수렴도 " + conf + "% · " + dtStr, 68, 184);
+
+      g.strokeStyle = "rgba(255,255,255,0.10)";
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(68, 210); g.lineTo(1012, 210); g.stroke();
+
+      // 2 columns × 5 rows editorial grid
+      var colW = 456, rowH = 196, startX = 68, startY = 236, gapX = 32, gapY = 12;
+      top10.forEach(function (x, i) {
+        var col = i < 5 ? 0 : 1;
+        var row = i % 5;
+        var x0 = startX + col * (colW + gapX);
+        var y0 = startY + row * (rowH + gapY);
+
+        // Card bg
+        g.fillStyle = i < 3 ? "#15151B" : "#111116";
+        g.fillRect(x0, y0, colW, rowH);
+        g.strokeStyle = i < 3 ? "rgba(250,204,21,0.34)" : "rgba(255,255,255,0.08)";
+        g.lineWidth = 1.5;
+        g.strokeRect(x0, y0, colW, rowH);
+
+        // Poster
+        var px = x0 + 14, py = y0 + 14, pw = 112, ph = 168;
+        g.fillStyle = "#1E1E26";
+        g.fillRect(px, py, pw, ph);
+        if (imgs[i]) {
+          try { g.drawImage(imgs[i], px, py, pw, ph); } catch (e) {}
+        }
+
+        // Rank number
+        var tx = px + pw + 18;
+        g.fillStyle = i < 3 ? "#FACC15" : "#7A7A88";
+        g.font = "900 28px Archivo, Pretendard, sans-serif";
+        g.fillText("#" + (i + 1), tx, y0 + 48);
+
+        // Title (clipped cleanly)
+        var title = String(x.film.ko || x.film.en || "");
+        g.fillStyle = "#F5F5F7";
+        g.font = "800 23px Pretendard, -apple-system, sans-serif";
+        var maxW = colW - (tx - x0) - 16;
+        while (title.length > 2 && g.measureText(title).width > maxW) title = title.slice(0, -1);
+        if (title !== String(x.film.ko || x.film.en || "")) title = title.slice(0, -1) + "…";
+        g.fillText(title, tx, y0 + 88);
+
+        // Director & year
+        var sub = [x.film.year || "", x.film.dir || ""].filter(Boolean).join(" · ");
+        g.fillStyle = "#9A9AA8";
+        g.font = "600 17px Pretendard, -apple-system, sans-serif";
+        while (sub.length > 2 && g.measureText(sub).width > maxW) sub = sub.slice(0, -1);
+        g.fillText(sub, tx, y0 + 118);
+
+        // Elo & Stars
+        g.fillStyle = "#38BDF8";
+        g.font = "800 18px Pretendard, -apple-system, sans-serif";
+        g.fillText("Elo " + x.r, tx, y0 + 162);
+
+        g.fillStyle = "#FACC15";
+        g.font = "700 17px Pretendard, -apple-system, sans-serif";
+        g.fillText("★ " + x.score.toFixed(1), tx + 96, y0 + 162);
+      });
+
+      // Footer
+      g.fillStyle = "#686876";
+      g.font = "600 16px Pretendard, -apple-system, sans-serif";
+      g.fillText("Generated by FILM ARCHIVE · Elo Pairwise Canon Engine", 68, 1292);
+
+      var a = document.createElement("a");
+      a.download = "film-archive-canon-top10-" + dtStr + ".png";
+      a.href = cv.toDataURL("image/png");
+      a.click();
+      state.exporting = false;
+      showToast("TOP 10 서열 플레이트를 저장했습니다");
+    }).catch(function () {
+      state.exporting = false;
+      showToast("이미지 생성에 실패했습니다");
+    });
+  }
+
+  function autoPickValidPool() {
+    if (getPoolFilms(state.poolId).length >= 2) return;
+    for (var i = 0; i < POOLS.length; i++) {
+      if (getPoolFilms(POOLS[i].id).length >= 2) {
+        state.poolId = POOLS[i].id;
+        return;
+      }
+    }
+  }
+
+  function render() {
+    var host = document.getElementById("mainContent");
+    if (!host) return;
+    var APP = getAPP();
+    var loggedIn = !!(APP && APP.me && APP.me.logged_in);
+
+    // Pool counts on chips
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pool]"), function (b) {
+      var pid = b.getAttribute("data-pool");
+      var cnt = getPoolFilms(pid).length;
+      var baseLbl = pid === "s50" ? "★5.0만" : (pid === "s45" ? "★4.5 이상" : (pid === "s40" ? "★4.0 이상" : "상위 40편"));
+      b.textContent = baseLbl + (cnt ? (" (" + cnt + ")") : "");
+      b.setAttribute("aria-pressed", String(pid === state.poolId));
+    });
+
+    var films = getPoolFilms(state.poolId);
+    if (films.length < 2) {
+      var anyRated = getPoolFilms("top40").length;
+      host.innerHTML =
+        '<div class="empty">' +
+          '<h3>' + (anyRated >= 2 ? "이 별점 구간에 비교할 작품이 2편 미만입니다" : (loggedIn ? "평가한 영화가 2편 이상 필요합니다" : "로그인하면 내 인생 영화 서열을 매길 수 있습니다")) + '</h3>' +
+          '<p>' + (anyRated >= 2
+            ? "위 대상 풀에서 '★4.0 이상' 또는 '상위 40편'을 선택해 1:1 대결을 시작해 보세요."
+            : "별점을 매긴 작품들을 모아 1:1 Elo 대결로 정확한 #1~#N 순위를 만들어 드립니다.") + '</p>' +
+          '<button type="button" id="emptyAct">' + (anyRated >= 2 ? "상위 40편으로 시작" : (loggedIn ? "영화 평가하러 가기" : "Google로 로그인")) + '</button>' +
+        '</div>';
+      var eb = document.getElementById("emptyAct");
+      if (eb) eb.onclick = function () {
+        if (anyRated >= 2) { state.poolId = "top40"; state.curPair = null; render(); return; }
+        if (!loggedIn) { try { window.parent.location.href = "/login"; } catch (e) {} return; }
+        if (APP && typeof APP.goTab === "function") APP.goTab("rate");
+      };
+      postHeight();
+      return;
+    }
+
+    var spec = getPoolSpec(state.poolId);
+    var b = ensurePoolBucket(state.poolId, films);
+    var filmMap = {};
+    films.forEach(function (x) { filmMap[x.id] = x; });
+
+    if (!state.curPair || !filmMap[state.curPair[0]] || !filmMap[state.curPair[1]] || state.curPair[0] === state.curPair[1]) {
+      state.curPair = pickNextPair(state.poolId, films, null);
+    }
+
+    var conf = computeConfidence(b, films);
+    var rows = getRankedList(state.poolId, films);
+    var estNeeded = Math.max(films.length, Math.round(films.length * Math.max(1.5, Math.log(films.length) / Math.LN2 * 0.45)));
+
+    var progHtml =
+      '<div class="prog-card">' +
+        '<div class="prog-top">' +
+          '<div class="prog-meta">' +
+            '<span>후보 <strong>' + films.length + '편</strong></span>' +
+            '<span>완료 대결 <strong>' + (b.duels || 0) + '회</strong></span>' +
+            '<span>권장 수렴 구간 약 ' + estNeeded + '회</span>' +
+          '</div>' +
+          '<span class="prog-pct' + (conf >= 75 ? ' hi' : '') + '">정밀도 ' + conf + '%</span>' +
+        '</div>' +
+        '<div class="pbar"><i style="width:' + Math.max(4, conf) + '%"></i></div>' +
+      '</div>';
+
+    var duelHtml = "";
+    if (state.view === "both" || state.view === "duel") {
+      var itemA = filmMap[state.curPair[0]];
+      var itemB = filmMap[state.curPair[1]];
+      var stA = b.ratings[itemA.id], stB = b.ratings[itemB.id];
+
+      function duelCardHtml(side, it, st) {
+        var pu = posterOf(it.film);
+        var metaLine = [it.film.year || "", it.film.dir || ""].filter(Boolean).join(" · ");
+        return '<button type="button" class="dcard" data-pick="' + side + '">' +
+          '<div class="dpost">' + (pu ? '<img src="' + esc(pu) + '" alt="" loading="eager">' : '<div class="dpost-ph">' + esc(it.film.ko || it.film.en) + '</div>') + '</div>' +
+          '<div class="dinfo">' +
+            '<span class="dside">' + (side === "A" ? "CHOICE A" : "CHOICE B") + '</span>' +
+            '<h3>' + esc(it.film.ko || it.film.en) + '</h3>' +
+            (it.film.en && it.film.en !== it.film.ko ? '<span class="den">' + esc(it.film.en) + '</span>' : '') +
+            '<span class="dmeta">' + esc(metaLine) + '</span>' +
+            '<div class="dbadges">' +
+              '<span class="dbadge star">내 ★' + it.score.toFixed(1) + '</span>' +
+              '<span class="dbadge elo">Elo ' + st.r + '</span>' +
+              (st.n ? '<span class="dbadge">' + st.w + '승 ' + st.l + '패</span>' : '<span class="dbadge">첫 대결</span>') +
+            '</div>' +
+          '</div>' +
+        '</button>';
+      }
+
+      duelHtml =
+        '<section class="stage">' +
+          '<div class="stage-hd">' +
+            '<h2>어느 작품이 더 위인가요?</h2>' +
+            '<span class="kbd-hint"><kbd>←</kbd> 왼쪽 · <kbd>→</kbd> 오른쪽 · <kbd>↓</kbd> 무승부 · <kbd>Z</kbd> 되돌리기</span>' +
+          '</div>' +
+          '<div class="duel-grid">' +
+            duelCardHtml("A", itemA, stA) +
+            '<div class="vs-col"><span class="vs-pill">VS</span></div>' +
+            duelCardHtml("B", itemB, stB) +
+          '</div>' +
+          '<div class="duel-acts">' +
+            '<button type="button" class="abtn" id="btnDraw">우열 불가 (무승부)</button>' +
+            '<button type="button" class="abtn" id="btnSkip">다른 대진 보기</button>' +
+            '<button type="button" class="abtn" id="btnUndo"' + (state.undoStack.length ? '' : ' disabled') + '>되돌리기</button>' +
+            '<button type="button" class="abtn danger" id="btnReset">초기화</button>' +
+          '</div>' +
+        '</section>';
+    }
+
+    var boardHtml = "";
+    if (state.view === "both" || state.view === "board") {
+      // 역전 감지: 현재 내 순위 아래에 나보다 원래 별점이 높은 작품이 있으면 표시
+      var maxScoreBelow = new Array(rows.length).fill(0);
+      var runMax = 0;
+      for (var ri = rows.length - 1; ri >= 0; ri--) {
+        maxScoreBelow[ri] = runMax;
+        if (rows[ri].score > runMax) runMax = rows[ri].score;
+      }
+
+      var visible = rows.slice(0, state.showLimit);
+      var listHtml = visible.map(function (x, i) {
+        var pu = posterOf(x.film);
+        var isUpset = (x.n > 0 && maxScoreBelow[i] > x.score);
+        var metaSub = [x.film.year || "", x.film.dir || "", x.n ? (x.w + "승 " + x.l + "패" + (x.d ? " " + x.d + "무" : "")) : "미비교"].filter(Boolean).join(" · ");
+        return '<button type="button" class="rrow' + (i < 3 ? ' top3' : '') + '" data-open-id="' + esc(x.id) + '">' +
+          '<span class="rnum">' + (i + 1) + '</span>' +
+          '<div class="rpost">' + (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '') + '</div>' +
+          '<div class="rinfo">' +
+            '<div class="rtitle-line"><b>' + esc(x.film.ko || x.film.en) + '</b>' + (isUpset ? '<span class="upset-tag">별점 역전</span>' : '') + '</div>' +
+            '<span class="rsub">' + esc(metaSub) + '</span>' +
+          '</div>' +
+          '<div class="rright">' +
+            '<span class="rstar">★ ' + x.score.toFixed(1) + '</span>' +
+            '<div class="rstat"><strong>' + x.r + '</strong><small>Elo</small></div>' +
+          '</div>' +
+        '</button>';
+      }).join("");
+
+      var moreHtml = rows.length > state.showLimit
+        ? '<div style="text-align:center;margin-top:12px"><button type="button" class="abtn" id="btnMoreRank">전체 순위 더 보기 (' + state.showLimit + ' / ' + rows.length + ')</button></div>'
+        : '';
+
+      boardHtml =
+        '<section class="rank-card">' +
+          '<div class="rank-hd">' +
+            '<div><h2>실시간 서열표 · ' + esc(spec.label) + '</h2><span>카드를 누르면 영화 상세가 열립니다</span></div>' +
+            '<div class="rank-tools">' +
+              '<button type="button" class="abtn" id="btnCopyTxt">목록 복사</button>' +
+              '<button type="button" class="abtn pri" id="btnExportPng">TOP 10 카드 저장</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rlist">' + listHtml + '</div>' +
+          moreHtml +
+        '</section>';
+    }
+
+    host.innerHTML = progHtml + duelHtml + boardHtml;
+    bindEvents(rows, spec, b, conf, films, filmMap);
+    postHeight();
+    setTimeout(postHeight, 120);
+  }
+
+  function bindEvents(rows, spec, b, conf, films, filmMap) {
+    var host = document.getElementById("mainContent");
+    if (!host) return;
+    Array.prototype.forEach.call(host.querySelectorAll("[data-pick]"), function (el) {
+      el.onclick = function () {
+        el.classList.add("picked");
+        applyDuelResult(el.getAttribute("data-pick"));
+      };
+    });
+    var bDraw = document.getElementById("btnDraw");
+    if (bDraw) bDraw.onclick = function () { applyDuelResult("D"); };
+    var bSkip = document.getElementById("btnSkip");
+    if (bSkip) bSkip.onclick = function () {
+      state.curPair = pickNextPair(state.poolId, films, state.curPair);
+      render();
+    };
+    var bUndo = document.getElementById("btnUndo");
+    if (bUndo) bUndo.onclick = undoLastDuel;
+    var bReset = document.getElementById("btnReset");
+    if (bReset) bReset.onclick = resetCurrentPool;
+    var bMore = document.getElementById("btnMoreRank");
+    if (bMore) bMore.onclick = function () { state.showLimit += 30; render(); };
+    var bCopy = document.getElementById("btnCopyTxt");
+    if (bCopy) bCopy.onclick = function () { copyRankingText(rows, spec); };
+    var bPng = document.getElementById("btnExportPng");
+    if (bPng) bPng.onclick = function () { exportCanonPlate(rows, spec, b.duels || 0, conf); };
+
+    Array.prototype.forEach.call(host.querySelectorAll("[data-open-id]"), function (el) {
+      el.onclick = function () {
+        var it = filmMap[el.getAttribute("data-open-id")];
+        if (it) openDetail(it.film);
+      };
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (b) {
+    b.onclick = function () {
+      state.view = b.getAttribute("data-view");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (x) {
+        x.setAttribute("aria-pressed", String(x === b));
+      });
+      render();
+    };
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pool]"), function (b) {
+    b.onclick = function () {
+      state.poolId = b.getAttribute("data-pool");
+      state.curPair = null;
+      state.showLimit = 25;
+      saveLocal();
+      render();
+    };
+  });
+
+  window.addEventListener("keydown", function (e) {
+    if (state.view === "board") return;
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); applyDuelResult("A"); }
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); applyDuelResult("B"); }
+    else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") { e.preventDefault(); applyDuelResult("D"); }
+    else if (e.key === " ") {
+      e.preventDefault();
+      var films = getPoolFilms(state.poolId);
+      state.curPair = pickNextPair(state.poolId, films, state.curPair);
+      render();
+    } else if ((e.key === "z" || e.key === "Z" || e.key === "Backspace") && state.undoStack.length) {
+      e.preventDefault();
+      undoLastDuel();
+    }
+  });
+
+  window.addEventListener("message", function (ev) {
+    var d = ev.data;
+    if (d && d.tag === "proto-shown" && d.k === "ranker") {
+      autoPickValidPool();
+      if (!state.serverSynced) syncFromServer();
+      render();
+    }
+  });
+
+  var APP0 = getAPP();
+  if (APP0 && typeof APP0.on === "function") {
+    var _lastSig = "";
+    APP0.on(function () {
+      var sig = (APP0.library ? APP0.library.length : 0) + ":" + (APP0.me && APP0.me.logged_in ? 1 : 0);
+      if (sig === _lastSig) return;
+      _lastSig = sig;
+      autoPickValidPool();
+      if (!state.serverSynced && APP0.me && APP0.me.logged_in) syncFromServer();
+      render();
+    });
+  }
+  if (typeof ResizeObserver === "function") {
+    try { new ResizeObserver(postHeight).observe(document.getElementById("appRoot")); } catch (e) {}
+  }
+
+  autoPickValidPool();
+  syncFromServer();
+  render();
+  window.addEventListener("resize", postHeight);
+})();
+</script>
+</body>
+</html>
