@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=391>; rel=preload; as=style, </chunks/home_decks.js?v=391>; rel=preload; as=script, </app.js?v=391>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=392>; rel=preload; as=style, </chunks/home_decks.js?v=392>; rel=preload; as=script, </app.js?v=392>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -6637,7 +6637,7 @@ def api_year_index(year):
         hit = _YEAR_IDX_CACHE.get(year)
         if hit and hit[0] > now:
             resp = jsonify(hit[1])
-            resp.headers["Cache-Control"] = "public, max-age=3600"
+            resp.headers["Cache-Control"] = "public, max-age=300"
             return resp
 
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
@@ -6670,17 +6670,30 @@ def api_year_index(year):
             "year": str(year), "poster_path": "", "vote_average": 0.0,
         }
 
-    def _pick_best_award_hit(res):
+    def _norm_title(s):
+        return re.sub(r"[^a-z0-9가-힣]", "", str(s or "").lower())
+
+    def _pick_best_award_hit(res, en, ko):
         if not res:
             return None
+        n_en = _norm_title(en)
+        n_ko = _norm_title(ko)
         def _rank(m):
             rd = str(m.get("release_date") or "")[:4]
             ry = int(rd) if rd.isdigit() else 0
             diff = abs(ry - year) if ry > 0 else 99
-            # 0: ±1년 이내(영화제 수상·극장 개봉 시차 허용), 1: ±2년, 2: ±4년, 3: 그 외
             tier = 0 if diff <= 1 else (1 if diff <= 2 else (2 if diff <= 4 else 3))
             has_poster = 0 if m.get("poster_path") else 1
-            return (tier, has_poster, diff, -int(m.get("vote_count") or 0))
+            mt = _norm_title(m.get("title") or "")
+            mo = _norm_title(m.get("original_title") or "")
+            exact = (n_en and (mt == n_en or mo == n_en)) or (n_ko and (mt == n_ko or mo == n_ko))
+            if exact:
+                t_rank = 0
+            elif (n_en and len(n_en) >= 4 and (mt.startswith(n_en) or mo.startswith(n_en))) or (n_ko and len(n_ko) >= 2 and (n_ko in mt)):
+                t_rank = 1
+            else:
+                t_rank = 2
+            return (tier, t_rank, has_poster, diff, -int(m.get("vote_count") or 0))
         return sorted(res, key=_rank)[0]
 
     def _resolve_award(item):
@@ -6692,19 +6705,28 @@ def api_year_index(year):
             ac_hit = _AWARD_RES_CACHE.get(ac_key)
             if ac_hit and ac_hit[0] > now:
                 return ac_hit[1]
-        # 1회 검색(연도 제한 없음)으로 year-1 / year / year+1 개봉 시차까지 한 번에 매칭 (속도 3~4배↑)
+        # 영문 검색 + 정확 일치 미달/짧은 제목 오매칭(예: Underground -> Notes from Underground) 시 한글/연도 보강 병합
         sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR"}, key, 2.8)
-        res = (sr.get("results") if isinstance(sr, dict) else None) or []
-        top = _pick_best_award_hit(res)
+        pool = list((sr.get("results") if isinstance(sr, dict) else None) or [])
+        top = _pick_best_award_hit(pool, en, ko)
         top_yr = int(str(top.get("release_date") or "0")[:4]) if (top and str(top.get("release_date") or "")[:4].isdigit()) else 0
-        if (not top or abs(top_yr - year) > 3) and ko:
+        n_en, n_ko = _norm_title(en), _norm_title(ko)
+        top_exact = bool(top and (
+            (n_en and (_norm_title(top.get("title")) == n_en or _norm_title(top.get("original_title")) == n_en)) or
+            (n_ko and (_norm_title(top.get("title")) == n_ko or _norm_title(top.get("original_title")) == n_ko))
+        ))
+        need_extra = (not top) or (abs(top_yr - year) > 2) or (not top_exact) or (int(top.get("vote_count") or 0) < 40)
+        if need_extra and ko:
             sr2 = _cur_tmdb_get("search/movie", {"query": ko, "language": "ko-KR"}, key, 2.8)
-            res2 = (sr2.get("results") if isinstance(sr2, dict) else None) or []
-            top2 = _pick_best_award_hit(res2)
-            if top2:
-                t2y = int(str(top2.get("release_date") or "0")[:4]) if str(top2.get("release_date") or "")[:4].isdigit() else 0
-                if not top or abs(t2y - year) < abs(top_yr - year):
-                    top = top2
+            pool.extend((sr2.get("results") if isinstance(sr2, dict) else None) or [])
+        if need_extra and (not top or abs(top_yr - year) > 1 or not top_exact):
+            sr3 = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year)}, key, 2.8)
+            pool.extend((sr3.get("results") if isinstance(sr3, dict) else None) or [])
+        uniq_map = {}
+        for m in pool:
+            if isinstance(m, dict) and m.get("id"):
+                uniq_map[int(m["id"])] = m
+        top = _pick_best_award_hit(list(uniq_map.values()), en, ko)
         out_item = {
             "kind": kind,
             "award": lbl,
@@ -6824,7 +6846,7 @@ def api_year_index(year):
             _YEAR_IDX_CACHE[year] = (now + 43200.0, payload)
 
     resp = jsonify(payload)
-    resp.headers["Cache-Control"] = "public, max-age=3600" if payload["complete"] else "no-store"
+    resp.headers["Cache-Control"] = "public, max-age=300" if payload["complete"] else "no-store"
     return resp
 
 
