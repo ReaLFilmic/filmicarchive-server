@@ -388,6 +388,7 @@
       subs.push({ name: name, fn: fn, owner: owner });
     },
     notify: function (from) {
+      _perfStateVer++;
       subs = subs.filter(function (s) {
         if (!s.owner || s.owner === window) return true;               // 부모 자신의 구독
         try { return !!(s.owner.frameElement && s.owner.frameElement.isConnected); }
@@ -1319,6 +1320,14 @@
   var REMOVED = {};
 
   function libRefresh() {
+    _perfStateVer++;
+    try {
+      if (APP.me && APP.me.id && APP.library && APP.library.length > 0) {
+        localStorage.setItem("fa-lib-uid", String(APP.me.id));
+      } else if (!APP.me) {
+        localStorage.removeItem("fa-lib-uid");
+      }
+    } catch (e) {}
     var sc = $("shellCount");
     if (sc) sc.textContent = "서재 " + APP.library.length + "편";
     /* 설명을 빼고 편수만 남깁니다. */
@@ -2077,14 +2086,31 @@
     }).catch(function () { return null; });
   };
 
-  /* 서재에 이미 있는 영화인지 봅니다.
-     작품에 번호가 없으면 불러온 정보(media)의 번호로도 확인합니다. */
+  /* v395: O(1) 해시맵 인덱스 기반 서재 조회 (285편 선형 스캔 제거) */
+  var _perfStateVer = 1;
+  var _libIdxMap = null, _libIdxVer = -1, _libIdxLen = -1, _libIdxFirst = null, _libIdxLast = null;
+  function _getLibByTmdbMap() {
+    var lib = APP.library || [];
+    var len = lib.length;
+    var fst = len ? lib[0] : null;
+    var lst = len ? lib[len - 1] : null;
+    if (_libIdxMap && _libIdxVer === _perfStateVer && _libIdxLen === len && _libIdxFirst === fst && _libIdxLast === lst) {
+      return _libIdxMap;
+    }
+    var mp = Object.create(null);
+    for (var i = 0; i < len; i++) {
+      var f = lib[i];
+      if (!f) continue;
+      if (f.tmdbId && !mp[f.tmdbId]) mp[f.tmdbId] = f;
+      var m = APP.media && APP.media[f.id];
+      if (m && m.tmdbId && !mp[m.tmdbId]) mp[m.tmdbId] = f;
+    }
+    _libIdxMap = mp; _libIdxVer = _perfStateVer; _libIdxLen = len; _libIdxFirst = fst; _libIdxLast = lst;
+    return mp;
+  }
   APP.findByTmdb = function (tmdbId) {
-    return APP.library.filter(function (f) {
-      if (f.tmdbId === tmdbId) return true;
-      var m = APP.media[f.id];
-      return !!(m && m.tmdbId === tmdbId);
-    })[0] || null;
+    if (!tmdbId) return null;
+    return _getLibByTmdbMap()[tmdbId] || null;
   };
 
   /* 같은 영화가 두 번 담긴 것을 정리합니다. 별점·코멘트는 남아 있는 쪽으로 옮깁니다. */
@@ -3271,11 +3297,14 @@
       .then(function () { _cfFetching = false; });
   };
 
+  var _tasteProfCache = null, _tasteProfKey = "";
   APP.tasteProfile = function () {
     if (!(APP.me && APP.me.logged_in)) {
       return { n: 0, overall: 0, std: 0.75, pubMean: 0, pubN: 0, bias: 0, biasN: 0, gen: {}, dec: {}, dir: {}, lang: {} };
     }
     var lib = APP.library || [];
+    var _tpKey = _perfStateVer + ":" + lib.length + ":" + (APP.me.id || 0);
+    if (_tasteProfCache && _tasteProfKey === _tpKey) return _tasteProfCache;
     var recs = APP.records || {};
     var sum = 0, n = 0;
     var pubSum = 0, pubN = 0, biasSum = 0, biasN = 0;
@@ -3352,7 +3381,8 @@
     }
     var userStd = variance > 0.04 ? Math.sqrt(variance) : 0.72;
 
-    return {
+    _tasteProfKey = _tpKey;
+    _tasteProfCache = {
       n: n,
       overall: overall,
       std: userStd,
@@ -3365,6 +3395,7 @@
       dir: finish(dirRaw),
       lang: finish(langRaw)
     };
+    return _tasteProfCache;
   };
 
   APP.predictScore = function (movie, prof) {
@@ -5128,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=394";
+      s.src = "/chunks/dynamic_theme.js?v=395";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5354,7 +5385,8 @@
     "html[data-theme=\"navy\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.74) !important;--panel3:rgba(240,248,255,.84) !important;--edge:rgba(255,255,255,.84) !important;--edge-hi:rgba(0,122,255,.55) !important;--lamp:#007AFF !important;--lamp-deep:#005ECB !important;--paper:#0E1828 !important;--ink:#0E1828 !important;--accent:#005ECB !important;--accent-ink:#FFFFFF !important;--mut:#3B5474 !important;--dim:#627B9B !important;--gold:#007AFF !important;--rose:#007AFF !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(248,252,255,.94) !important;--dd-border:rgba(255,255,255,.88) !important;--lg-rim:rgba(10,132,255,.24);}" +
     "html[data-theme=\"forest\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.72) !important;--panel3:rgba(240,253,247,.84) !important;--edge:rgba(255,255,255,.82) !important;--edge-hi:rgba(16,185,107,.55) !important;--lamp:#0DA665 !important;--lamp-deep:#0A824F !important;--paper:#0E2018 !important;--ink:#0E2018 !important;--accent:#0A824F !important;--accent-ink:#FFFFFF !important;--mut:#385B4C !important;--dim:#608273 !important;--gold:#0DA665 !important;--rose:#0DA665 !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(248,255,252,.94) !important;--dd-border:rgba(255,255,255,.86) !important;--lg-rim:rgba(24,188,112,.24);}" +
     "html[data-theme=\"espresso\"]{--panel:rgba(255,255,255,.58) !important;--panel2:rgba(255,255,255,.74) !important;--panel3:rgba(255,248,238,.84) !important;--edge:rgba(255,255,255,.84) !important;--edge-hi:rgba(232,130,12,.55) !important;--lamp:#D97706 !important;--lamp-deep:#B45309 !important;--paper:#22170D !important;--ink:#22170D !important;--accent:#B45309 !important;--accent-ink:#FFFFFF !important;--mut:#5E4834 !important;--dim:#866F5A !important;--gold:#D97706 !important;--rose:#D97706 !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(255,252,247,.94) !important;--dd-border:rgba(255,255,255,.88) !important;--lg-rim:rgba(236,144,24,.26);}" +
-    "html[data-theme]:not([data-theme=\"dark\"]):not([data-theme=\"light\"]) :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty):not([aria-pressed=\"true\"]):not([aria-selected=\"true\"]):not([aria-current=\"true\"]):not(.on):not(.active):not(.pri):not(.sel){background:linear-gradient(155deg,rgba(255,255,255,.76) 0%,rgba(255,255,255,.46) 60%,rgba(255,255,255,.64) 100%) !important;-webkit-backdrop-filter:blur(24px) saturate(210%) brightness(1.06) !important;backdrop-filter:blur(24px) saturate(210%) brightness(1.06) !important;border-color:rgba(255,255,255,.82) !important;box-shadow:0 12px 30px -12px rgba(0,0,0,.12),inset 0 1.5px 1px rgba(255,255,255,.96),inset 0 -1px 1.5px var(--lg-rim,rgba(0,0,0,.06)) !important;}" +
+    "html[data-theme]:not([data-theme=\"dark\"]):not([data-theme=\"light\"]) :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty):not([aria-pressed=\"true\"]):not([aria-selected=\"true\"]):not([aria-current=\"true\"]):not(.on):not(.active):not(.pri):not(.sel){background:linear-gradient(155deg,rgba(255,255,255,.82) 0%,rgba(255,255,255,.58) 60%,rgba(255,255,255,.74) 100%) !important;-webkit-backdrop-filter:blur(10px) saturate(145%) !important;backdrop-filter:blur(10px) saturate(145%) !important;border-color:rgba(255,255,255,.84) !important;box-shadow:0 10px 24px -12px rgba(0,0,0,.11),inset 0 1.5px 1px rgba(255,255,255,.96),inset 0 -1px 1.5px var(--lg-rim,rgba(0,0,0,.06)) !important;}" +
+    "@media (max-width:760px){html[data-theme]:not([data-theme=\"dark\"]):not([data-theme=\"light\"]) :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty){-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}}" +
     "html[data-theme]:not([data-theme=\"dark\"]):not([data-theme=\"light\"]) :is(.chipbtn,.icon-btn,.pill,.tab,.chip,.cpill,.hub-pill,.stab,.pool-btn):is([aria-pressed=\"true\"],[aria-selected=\"true\"],[aria-current=\"true\"],.on,.active,.pri,.sel){background:linear-gradient(155deg,var(--lamp,#141418) 0%,var(--lamp-deep,#0c0c10) 100%) !important;color:#ffffff !important;border-color:var(--lamp-deep,rgba(0,0,0,.2)) !important;box-shadow:0 8px 20px -8px var(--lg-rim,rgba(0,0,0,.3)),inset 0 1px 0 rgba(255,255,255,.35) !important;}" +
     "html[data-theme]:not([data-theme=\"dark\"]):not([data-theme=\"light\"]) :is(.hall-card,.room,.card):is([aria-pressed=\"true\"],[aria-selected=\"true\"],.on,.active,.sel){background:linear-gradient(155deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.72) 100%) !important;border-color:var(--lamp,#141418) !important;box-shadow:0 0 0 2px var(--lamp,#141418),0 12px 26px -10px var(--lg-rim,rgba(0,0,0,.16)) !important;}" +
     "</style>" +
@@ -5394,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "394";
+  var TAB_VER = "395";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5457,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=394"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=395"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -8855,7 +8887,9 @@
       openPersonFilmo(opt.id || 0, role, name || "", opt.fromTmdbId || 0, null);
     };
 
+    var _mdetailDirty = false;
     function openMobileDetail(item) {
+      _mdetailDirty = false;
       var dv = document.getElementById("mdetail");
       if (!dv || !item) return;
       var wasOpen = !dv.hidden;
@@ -9245,7 +9279,7 @@
             return;
           }
           dv.hidden = true;
-          if (current === "mhome") renderMobileHome();
+          if (_mdetailDirty && current === "mhome") { _mdetailDirty = false; renderMobileHome(); }
           if (mActiveSect) renderMobileSectionView();
         };
 
@@ -9365,6 +9399,7 @@
             delete box.dataset.hover;
             paintVal(nextScore, false);
             ensureLibFilm().then(function (f) {
+              _mdetailDirty = true;
               APP.setScore(f.id, nextScore);
               paint(info);
             }).catch(function () {
@@ -9429,6 +9464,7 @@
         var clr = document.getElementById("mdClearScore");
         if (clr) clr.onclick = function () {
           if (!libFilm) return;
+          _mdetailDirty = true;
           APP.setScore(libFilm.id, 0);
           paint(info);
         };
@@ -9440,6 +9476,7 @@
             ensureLibFilm().then(function (f) {
               var r = APP.rec(f.id);
               r.status = (r.status === st) ? "" : st;
+              _mdetailDirty = true;
               if (typeof APP.persist === "function") APP.persist(f.id);
               APP.notify();
               paint(info);
@@ -9485,6 +9522,7 @@
             r.at = new Date().toISOString().slice(0, 10);
             cmtDraft = null;
             cmtSpoilerDraft = null;
+            _mdetailDirty = true;
             if (typeof APP.persist === "function") APP.persist(f.id);
             APP.notify();
             var flushP = (typeof APP.flush === "function") ? APP.flush() : Promise.resolve();
@@ -9609,7 +9647,7 @@
         }
         return;
       }
-      if (e.target === mdetEl) { mdetEl.hidden = true; renderMobileHome(); }
+      if (e.target === mdetEl) { mdetEl.hidden = true; if (_mdetailDirty && current === "mhome") { _mdetailDirty = false; renderMobileHome(); } }
     });
     /* ══ v384 지연 로드 모달 청크 (/chunks/modals_extra.js — 초기 JS 140KB 절감 · 클릭·유휴 시 자동 로드!) ══ */
     var _modalsExtraProm = null;
@@ -9649,7 +9687,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=394";
+        s.src = "/chunks/modals_extra.js?v=395";
         s.async = true;
         s.onload = function () {
           try {
@@ -9719,7 +9757,7 @@
         if (!openModals.length) return;
         var topM = openModals[0];
         if (topM.id === "talkModal") { if (typeof window.__closeTalkModal === "function") window.__closeTalkModal(); return; }
-        if (topM.id === "mdetail") { topM.el.hidden = true; topM.el.classList.remove("anim-in"); renderMobileHome(); return; }
+        if (topM.id === "mdetail") { topM.el.hidden = true; topM.el.classList.remove("anim-in"); if (_mdetailDirty && current === "mhome") { _mdetailDirty = false; renderMobileHome(); } return; }
         if (topM.id === "msectview") { topM.el.hidden = true; topM.el.classList.remove("anim-in"); mActiveSect = null; return; }
         topM.el.hidden = true;
         topM.el.classList.remove("anim-in");
@@ -10087,9 +10125,11 @@
     frame.hidden = isMHome || isHub || finding || needLogin;
     if (finding && typeof window.__openSearchModal === "function") window.__openSearchModal(true);
     if (isMHome) renderMobileHome(true);
-    if (k === "collection" || k === "tasting" || k === "quiz" || k === "bedtime") {
+    if (k === "quiz") {
       try { if (typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom(); } catch (e) {}
+    } else if (k === "tasting") {
       try { if (typeof APP.prewarmTastingBatch === "function") APP.prewarmTastingBatch(); } catch (e) {}
+    } else if (k === "bedtime") {
       try { if (typeof APP.prewarmBedtime === "function") APP.prewarmBedtime(); } catch (e) {}
     }
     if (finding) syncSearch();

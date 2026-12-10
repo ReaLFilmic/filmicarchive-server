@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v394";
-const CACHE_IMG    = "fa-img-v394";
-const CACHE_API    = "fa-api-v394";
+const CACHE_STATIC = "fa-static-v395";
+const CACHE_IMG    = "fa-img-v395";
+const CACHE_API    = "fa-api-v395";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -74,7 +74,10 @@ function isSwrApi(url) {
     p.startsWith("/api/tmdb/movie/") ||
     p === "/api/watch/custom-theaters" ||
     p === "/api/collection-posters" ||
-    p === "/api/atlas/region-films"
+    p === "/api/atlas/region-films" ||
+    p.startsWith("/api/year-index/") ||
+    p === "/api/coverage/gap-picks" ||
+    p === "/api/taste/festival-db"
   );
 }
 
@@ -145,25 +148,25 @@ async function staleWhileRevalidateApi(req, urlPath) {
 async function networkFirstNav(e, req) {
   const cache = await caches.open(CACHE_STATIC);
   const shellKey = new Request("/");
-  try {
-    const pre = e && e.preloadResponse ? await e.preloadResponse : null;
-    if (pre && pre.ok) {
-      cache.put(shellKey, pre.clone()).catch(() => {});
-      return pre;
-    }
-  } catch (_) {}
-  try {
-    const ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    const tmr = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, 2500) : 0;
-    const resp = await fetch(req, ac ? { signal: ac.signal } : undefined);
-    if (tmr) clearTimeout(tmr);
+  const cached = await cache.match(shellKey);
+  const netProm = fetch(req).then((resp) => {
     if (resp && resp.ok) {
       cache.put(shellKey, resp.clone()).catch(() => {});
       return resp;
     }
-  } catch (_) {}
-  const cached = await cache.match(shellKey);
-  return cached || fetch(req);
+    return null;
+  }).catch(() => null);
+
+  // v395: 캐시된 쉘이 있으면 네트워크 응답을 최대 450ms만 대기하고 즉시 표시(백그라운드 갱신 유지!)
+  if (cached) {
+    const winner = await Promise.race([
+      netProm,
+      new Promise((res) => setTimeout(() => res(null), 450))
+    ]);
+    return winner || cached;
+  }
+  const fresh = await netProm;
+  return fresh || fetch(req);
 }
 
 self.addEventListener("fetch", (e) => {

@@ -238,11 +238,12 @@
       glassCardCss =
         'html[data-theme="custom"] :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty,.mpromo,.sig-card,.hub-card,.theme-pop,.md-sheet,.msect-sheet,.msearch-sheet):not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="true"]):not(.on):not(.active):not(.pri):not(.sel){' +
           "background:" + gCardBg + " !important;" +
-          "-webkit-backdrop-filter:blur(" + c.blur + "px) saturate(185%) !important;" +
-          "backdrop-filter:blur(" + c.blur + "px) saturate(185%) !important;" +
+          "-webkit-backdrop-filter:blur(" + Math.min(12, c.blur) + "px) saturate(145%) !important;" +
+          "backdrop-filter:blur(" + Math.min(12, c.blur) + "px) saturate(145%) !important;" +
           "border-color:" + edge + " !important;" +
           "box-shadow:" + gCardSh + " !important;" +
         "}" +
+        '@media (max-width:760px){html[data-theme="custom"] :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty,.mpromo,.sig-card,.hub-card){-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}}' +
         'html[data-theme="custom"] :is(.chipbtn,.icon-btn,.pill,.tab,.chip,.cpill,.hub-pill,.stab,.pool-btn):is([aria-pressed="true"],[aria-selected="true"],[aria-current="true"],.on,.active,.pri,.sel){' +
           "background:linear-gradient(155deg," + c.accent + " 0%," + rgbToHex(accDeep[0], accDeep[1], accDeep[2]) + " 100%) !important;" +
           "color:" + accInk + " !important;" +

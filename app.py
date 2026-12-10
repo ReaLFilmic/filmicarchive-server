@@ -336,8 +336,8 @@ import math as _cur_math
 import concurrent.futures as _cur_cf
 
 # 4개 풀 완전 분리 (부모 풀 -> 자식 풀 제출 시 스레드풀 데드락 0% 원천 차단!)
-_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=10, thread_name_prefix="cur-user")
-_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=8,  thread_name_prefix="cur-sub")
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=6, thread_name_prefix="cur-user")
+_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cur-sub")
 _CUR_DB_POOL      = _cur_cf.ThreadPoolExecutor(max_workers=1,  thread_name_prefix="cur-db")
 _BG_PREWARM_POOL  = _cur_cf.ThreadPoolExecutor(max_workers=2,  thread_name_prefix="bg-prewarm")
 _CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
@@ -1937,20 +1937,14 @@ def _get_hot_static_entry(url_path):
             pass
     else:
         mime = "text/html; charset=utf-8"
-    # 초고속 Gzip-6 + 핵심 부트 2개(/app.css, /app.js)만 경량 Brotli-5 사전 압축 (전송량 ~13% 추가 절감!)
-    gz = _gzip.compress(raw, compresslevel=6)
+    # v395: 고속 Gzip-5 + 핵심 부트 4개만 경량 Brotli-4 사전 압축 (Render 공유 CPU 부하 대폭 절감)
+    gz = _gzip.compress(raw, compresslevel=5)
     br = None
     if _brotli is not None and url_path in (
         "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
-        "/chunks/dynamic_theme.js", "/chunks/tab_injects.js", "/chunks/taste_sync.js",
-        "/shelf3d.js", "/diorama25d.js", "/xray.js",
-        "/watchroom/room.css", "/watchroom/room.js", "/watchroom/theater.js", "/watchroom/theater_themes.js",
-        "/watchroom/chunks/arch_worlds.js", "/watchroom/chunks/arch_liminal.js",
-        "/watchroom/chunks/arch_retro.js", "/watchroom/chunks/arch_lounge.js",
-        "/watchroom/vendor/three/build/three.module.js",
     ):
         try:
-            br = _brotli.compress(raw, quality=5)
+            br = _brotli.compress(raw, quality=4)
         except Exception:
             br = None
     entry = (mt, etag, mime, raw, gz, now + 30.0, br)
@@ -2280,7 +2274,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=394>; rel=preload; as=style, </chunks/home_decks.js?v=394>; rel=preload; as=script, </app.js?v=394>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=395>; rel=preload; as=style, </chunks/home_decks.js?v=395>; rel=preload; as=script, </app.js?v=395>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2503,15 +2497,18 @@ def me():
             }
             for r in rec_rows
         ]
-        try:
-            rec_tids = [int(r[0]) for r in rec_rows if r[0]]
-            if rec_tids:
-                mm = _film_meta_get_many(rec_tids)
-                if mm:
-                    out["meta_map"] = {str(k): v for k, v in mm.items()}
-                out["meta_missing"] = max(0, len(rec_tids) - len(mm))
-        except Exception:
-            pass
+        # v395: 클라이언트 localStorage에 이미 동일 계정의 서재 캐시가 있으면 285편 meta_map 재조회·재전송 생략!
+        have_meta_uid = (request.args.get("have_meta") or "").strip()
+        if have_meta_uid != str(row[0]):
+            try:
+                rec_tids = [int(r[0]) for r in rec_rows if r[0]]
+                if rec_tids:
+                    mm = _film_meta_get_many(rec_tids)
+                    if mm:
+                        out["meta_map"] = {str(k): v for k, v in mm.items()}
+                    out["meta_missing"] = max(0, len(rec_tids) - len(mm))
+            except Exception:
+                pass
     resp = jsonify(out)
     resp.headers["Cache-Control"] = "no-store"
     return resp, 200
@@ -3959,10 +3956,7 @@ def _boot_prewarm_hot_static():
         _get_index_bundle()
     except Exception:
         pass
-    for _p in (
-        "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
-        "/chunks/dynamic_theme.js", "/watchroom/room.css", "/watchroom/room.js", "/watchroom/theater.js",
-    ):
+    for _p in ("/app.css", "/app.js", "/chunks/home_decks.js"):
         try:
             _get_hot_static_entry(_p)
             _time.sleep(0.05)
@@ -5996,7 +5990,7 @@ _YEAR_IDX_CACHE = {}     # year -> (exp, dict)
 _YEAR_IDX_LOCK = _threading.Lock()
 _AWARD_RES_CACHE = {}    # (kind, year) -> (exp, dict)
 _AWARD_RES_LOCK = _threading.Lock()
-_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=16, thread_name_prefix="yr-idx")
+_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=6, thread_name_prefix="yr-idx")
 
 _COV_REGION_QUERY = {
     "kr":        {"with_origin_country": "KR", "with_original_language": "ko"},
