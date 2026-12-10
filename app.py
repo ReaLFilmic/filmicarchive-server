@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=389>; rel=preload; as=style, </chunks/home_decks.js?v=389>; rel=preload; as=script, </app.js?v=389>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=390>; rel=preload; as=style, </chunks/home_decks.js?v=390>; rel=preload; as=script, </app.js?v=390>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -6012,6 +6012,9 @@ _COV_REGION_QUERY = {
 # (year, ko, en, director)
 _FESTIVAL_AWARDS_DB = {
     "cannes": [
+        (1946, "밀회", "Brief Encounter", "데이빗 린"),
+        (1947, "덤보", "Dumbo", "벤 샤프스틴"),
+        (1949, "제3의 사나이", "The Third Man", "캐럴 리드"),
         (1951, "밀라노의 기적", "Miracle in Milan", "비토리오 데 시카"),
         (1952, "오델로", "Othello", "오슨 웰스"),
         (1953, "공포의 보수", "The Wages of Fear", "앙리-조르주 클루조"),
@@ -6023,15 +6026,19 @@ _FESTIVAL_AWARDS_DB = {
         (1959, "흑인 올페", "Black Orpheus", "마르셀 카뮈"),
         (1960, "달콤한 인생", "La Dolce Vita", "페데리코 펠리니"),
         (1961, "비리디아나", "Viridiana", "루이스 부뉴엘"),
+        (1962, "약속의 이행", "O Pagador de Promessas", "안셀모 두아르테"),
         (1963, "레오파드", "The Leopard", "루키노 비스콘티"),
         (1964, "쉘부르의 우산", "The Umbrellas of Cherbourg", "자크 드미"),
+        (1965, "낵", "The Knack ...and How to Get It", "리처드 레스터"),
         (1966, "남과 여", "A Man and a Woman", "클로드 를르슈"),
         (1967, "욕망", "Blow-Up", "미켈란젤로 안토니오니"),
         (1969, "만약에...", "If....", "린지 앤더슨"),
         (1970, "매시", "M*A*S*H", "로버트 알트만"),
         (1971, "사랑의 메신저", "The Go-Between", "조셉 로지"),
+        (1972, "천국에 간 노동계급", "The Working Class Goes to Heaven", "엘리오 페트리"),
         (1973, "허수아비", "Scarecrow", "제리 샤츠버그"),
         (1974, "컨버세이션", "The Conversation", "프란시스 포드 코폴라"),
+        (1975, "불의 연대기", "Chronicle of the Years of Fire", "모하메드 라크다르-하미나"),
         (1976, "택시 드라이버", "Taxi Driver", "마틴 스코세이지"),
         (1977, "파드레 파드로네", "Padre Padrone", "타비아니 형제"),
         (1978, "나막신 나무", "The Tree of Wooden Clogs", "에르만노 올미"),
@@ -6080,76 +6087,67 @@ _FESTIVAL_AWARDS_DB = {
         (2022, "슬픔의 삼각형", "Triangle of Sadness", "루벤 외스틀룬드"),
         (2023, "추락의 해부", "Anatomy of a Fall", "쥐스틴 트리에"),
         (2024, "아노라", "Anora", "션 베이커"),
-    ],
-    "venice": [
-        (1951, "라쇼몽", "Rashomon", "구로사와 아키라"),
-        (1952, "금지된 장난", "Forbidden Games", "르네 클레망"),
-        (1955, "오데트", "Ordet", "칼 테오도르 드레이어"),
-        (1957, "아파라지토", "Aparajito", "사티야지트 레이"),
-        (1961, "지난 해 마리앙바드에서", "Last Year at Marienbad", "알랭 레네"),
-        (1962, "이반의 어린 시절", "Ivan's Childhood", "안드레이 타르코프스키"),
-        (1964, "붉은 사막", "Red Desert", "미켈란젤로 안토니오니"),
-        (1966, "알제리 전투", "The Battle of Algiers", "질로 폰테코르보"),
-        (1967, "세브린느", "Belle de Jour", "루이스 부뉴엘"),
-        (1980, "아틀란틱 시티", "Atlantic City", "루이 말"),
-        (1982, "사물의 상태", "The State of Things", "빔 벤더스"),
-        (1983, "카르멘이라는 이름", "First Name: Carmen", "장뤽 고다르"),
-        (1985, "방랑자", "Vagabond", "아녜스 바르다"),
-        (1986, "녹색 광선", "The Green Ray", "에릭 로메르"),
-        (1987, "굿바이 칠드런", "Au revoir les enfants", "루이 말"),
-        (1989, "비정성시", "A City of Sadness", "허우 샤오시엔"),
-        (1991, "우르가", "Close to Eden", "니키타 미할코프"),
-        (1992, "귀주 이야기", "The Story of Qiu Ju", "장이머우"),
-        (1993, "세 가지 색: 블루", "Three Colours: Blue", "크시슈토프 키에슬로프스키"),
-        (1994, "애정만세", "Vive L'Amour", "차이밍량"),
-        (1995, "씨클로", "Cyclo", "트란 안 훙"),
-        (1997, "하나비", "Hana-bi", "기타노 다케시"),
-        (1999, "책상 서랍 속의 동화", "Not One Less", "장이머우"),
-        (2000, "써클", "The Circle", "자파르 파나히"),
-        (2001, "몬순 웨딩", "Monsoon Wedding", "미라 네어"),
-        (2003, "리턴", "The Return", "안드레이 즈뱌긴체프"),
-        (2004, "베라 드레이크", "Vera Drake", "마이크 리"),
-        (2005, "브로크백 마운틴", "Brokeback Mountain", "이안"),
-        (2006, "스틸 라이프", "Still Life", "지아장커"),
-        (2007, "색, 계", "Lust, Caution", "이안"),
-        (2008, "더 레슬러", "The Wrestler", "대런 아로노프스키"),
-        (2010, "썸웨어", "Somewhere", "소피아 코폴라"),
-        (2011, "파우스트", "Faust", "알렉산드르 소쿠로프"),
-        (2012, "피에타", "Pietà", "김기덕"),
-        (2013, "성스러운 도로", "Sacro GRA", "잔프랑코 로시"),
-        (2014, "비둘기, 가지에 앉아 존재를 성찰하다", "A Pigeon Sat on a Branch Reflecting on Existence", "로이 안데르손"),
-        (2015, "먼 곳으로부터", "From Afar", "로렌소 비가스"),
-        (2016, "떠나간 여인", "The Woman Who Left", "라브 디아즈"),
-        (2017, "셰이프 오브 워터: 사랑의 모양", "The Shape of Water", "기예르모 델 토로"),
-        (2018, "로마", "Roma", "알폰소 쿠아론"),
-        (2019, "조커", "Joker", "토드 필립스"),
-        (2020, "노매드랜드", "Nomadland", "클로이 자오"),
-        (2021, "레벤느망", "Happening", "오드리 디완"),
-        (2022, "낸 골딘, 모든 아름다움과 유혈사태", "All the Beauty and the Bloodshed", "로라 포이트러스"),
-        (2023, "가여운 것들", "Poor Things", "요르고스 란티모스"),
-        (2024, "룸 넥스트 도어", "The Room Next Door", "페드로 알모도바르"),
+        (2025, "그저 사고였을 뿐", "It Was Just an Accident", "자파르 파나히"),
     ],
     "berlin": [
+        (1951, "지프차의 4인", "Four in a Jeep", "레오폴드 린트베르그"),
+        (1952, "행복의 한 여름", "One Summer of Happiness", "아르네 마트손"),
+        (1953, "공포의 보수", "The Wages of Fear", "앙리-조르주 클루조"),
+        (1954, "홉슨의 사위 고르기", "Hobson's Choice", "데이빗 린"),
+        (1955, "쥐", "Die Ratten", "로베르트 시오드마크"),
+        (1956, "무도회의 초대", "Invitation to the Dance", "진 켈리"),
         (1957, "12명의 성난 사람들", "12 Angry Men", "시드니 루멧"),
         (1958, "산딸기", "Wild Strawberries", "잉마르 베리만"),
+        (1959, "사촌들", "Les Cousins", "클로드 샤브롤"),
+        (1960, "라사리요 데 토르메스", "El Lazarillo de Tormes", "세사르 페르난데스 아르다빈"),
         (1961, "밤", "La Notte", "미켈란젤로 안토니오니"),
+        (1962, "어 카인드 오브 러빙", "A Kind of Loving", "존 슐레진저"),
+        (1963, "무사도 잔혹이야기", "Bushido: The Cruel Code of the Samurai", "이마이 다다시"),
+        (1964, "메마른 여름", "Susuz Yaz", "메틴 에륵산"),
         (1965, "알파빌", "Alphaville", "장뤽 고다르"),
         (1966, "궁지", "Cul-de-sac", "로만 폴란스키"),
+        (1967, "출발", "Le Départ", "예르지 스콜리모프스키"),
+        (1968, "그가 죽는 것을 누가 보았는가", "Ole dole doff", "얀 트로엘"),
+        (1969, "초기 작품", "Rani radovi", "젤리미르 질니크"),
+        (1971, "핀지 콘티니가의 정원", "The Garden of the Finzi-Continis", "비토리오 데 시카"),
+        (1972, "캔터베리 이야기", "The Canterbury Tales", "피에르 파올로 파졸리니"),
+        (1973, "먼 천둥", "Distant Thunder", "사티야지트 레이"),
+        (1974, "더디 크래비츠의 수습 기간", "The Apprenticeship of Duddy Kravitz", "테드 코체프"),
         (1975, "입양", "Adoption", "마르타 메자로시"),
+        (1976, "버팔로 빌과 인디언", "Buffalo Bill and the Indians", "로버트 알트만"),
+        (1977, "상승", "The Ascent", "라리사 셰피트코"),
+        (1978, "송어", "Las truchas", "호세 루이스 가르시아 산체스"),
+        (1979, "다비드", "David", "페터 릴리엔탈"),
+        (1980, "하트랜드", "Heartland", "리처드 피어스"),
+        (1981, "서둘러, 서둘러", "Deprisa, deprisa", "카를로스 사우라"),
+        (1982, "베로니카 포스의 갈망", "Veronika Voss", "라이너 베르너 파스빈더"),
+        (1983, "어센던시", "Ascendancy", "에드워드 베넷"),
+        (1984, "러브 스트림스", "Love Streams", "존 카사베츠"),
+        (1985, "여자와 이방인", "The Woman and the Stranger", "라이너 지몬"),
+        (1986, "슈탐하임", "Stammheim", "라인하르트 하우프"),
+        (1987, "주제", "The Theme", "글렙 판필로프"),
         (1988, "붉은 수수밭", "Red Sorghum", "장이머우"),
         (1989, "레인 맨", "Rain Man", "배리 레빈슨"),
+        (1990, "뮤직 박스", "Music Box", "코스타 가브라스"),
+        (1991, "미소의 집", "La casa del sorriso", "마르코 페레리"),
+        (1992, "그랜드 캐년", "Grand Canyon", "로렌스 캐스단"),
         (1993, "결혼 피로연", "The Wedding Banquet", "이안"),
         (1994, "아버지의 이름으로", "In the Name of the Father", "짐 셰리단"),
+        (1995, "라빠", "L'Appât", "베르트랑 타베르니에"),
         (1996, "센스 앤 센서빌리티", "Sense and Sensibility", "이안"),
+        (1997, "래리 플린트", "The People vs. Larry Flynt", "밀로스 포만"),
         (1998, "중앙역", "Central Station", "월터 살레스"),
         (1999, "씬 레드 라인", "The Thin Red Line", "테렌스 맬릭"),
         (2000, "매그놀리아", "Magnolia", "폴 토마스 앤더슨"),
+        (2001, "인티머시", "Intimacy", "파트리스 셰로"),
         (2002, "센과 치히로의 행방불명", "Spirited Away", "미야자키 하야오"),
         (2003, "인 디스 월드", "In This World", "마이클 윈터바텀"),
         (2004, "미치고 싶을 때", "Head-On", "파티 아킨"),
+        (2005, "카르멘 인 카옐리차", "U-Carmen eKhayelitsha", "마크 돈포드-메이"),
         (2006, "그르바비차", "Grbavica", "야스밀라 즈바니치"),
         (2007, "투야의 결혼", "Tuya's Marriage", "왕취안안"),
         (2008, "엘리트 스쿼드", "Elite Squad", "호세 파딜라"),
+        (2009, "슬픈 모유", "The Milk of Sorrow", "클라우디아 로사"),
         (2010, "허니", "Honey", "세미 카플라노글루"),
         (2011, "씨민과 나데르의 별거", "A Separation", "아스가르 파르하디"),
         (2012, "시저는 죽어야 한다", "Caesar Must Die", "타비아니 형제"),
@@ -6165,19 +6163,120 @@ _FESTIVAL_AWARDS_DB = {
         (2022, "알카라스의 여름", "Alcarràs", "카를라 시몬"),
         (2023, "아다망에서", "On the Adamant", "니콜라 필리베르"),
         (2024, "다호메이", "Dahomey", "마티 디옵"),
+        (2025, "드림스", "Drømmer", "다그 요한 하우게루드"),
+    ],
+    "venice": [
+        (1947, "시레나", "Siréna", "카렐 스테클리"),
+        (1948, "햄릿", "Hamlet", "로렌스 올리비에"),
+        (1949, "마농", "Manon", "앙리-조르주 클루조"),
+        (1950, "정의는 이루어졌다", "Justice est faite", "앙드레 카야트"),
+        (1951, "라쇼몽", "Rashomon", "구로사와 아키라"),
+        (1952, "금지된 장난", "Forbidden Games", "르네 클레망"),
+        (1954, "로미오와 줄리엣", "Romeo and Juliet", "레나토 카스텔라니"),
+        (1955, "오데트", "Ordet", "칼 테오도르 드레이어"),
+        (1957, "아파라지토", "Aparajito", "사티야지트 레이"),
+        (1958, "무호마츠의 일생", "Rickshaw Man", "이나가키 히로시"),
+        (1959, "델라 로베레 장군", "General Della Rovere", "로베르토 로셀리니"),
+        (1960, "라인강의 여로", "Tomorrow Is My Turn", "앙드레 카야트"),
+        (1961, "지난 해 마리앙바드에서", "Last Year at Marienbad", "알랭 레네"),
+        (1962, "이반의 어린 시절", "Ivan's Childhood", "안드레이 타르코프스키"),
+        (1963, "도시 위의 손", "Hands Over the City", "프란체스코 로시"),
+        (1964, "붉은 사막", "Red Desert", "미켈란젤로 안토니오니"),
+        (1965, "희미한 곰별자리", "Vaghe stelle dell'Orsa", "루키노 비스콘티"),
+        (1966, "알제리 전투", "The Battle of Algiers", "질로 폰테코르보"),
+        (1967, "세브린느", "Belle de Jour", "루이스 부뉴엘"),
+        (1968, "서커스 천막 아래의 곡예사들", "Artists Under the Big Top: Perplexed", "알렉산더 클루게"),
+        (1980, "아틀란틱 시티", "Atlantic City", "루이 말"),
+        (1981, "독일 자매", "Marianne and Juliane", "마르가레테 폰 트로타"),
+        (1982, "사물의 상태", "The State of Things", "빔 벤더스"),
+        (1983, "카르멘이라는 이름", "First Name: Carmen", "장뤽 고다르"),
+        (1984, "조용한 태양의 해", "A Year of the Quiet Sun", "크시슈토프 자누시"),
+        (1985, "방랑자", "Vagabond", "아녜스 바르다"),
+        (1986, "녹색 광선", "The Green Ray", "에릭 로메르"),
+        (1987, "굿바이 칠드런", "Au revoir les enfants", "루이 말"),
+        (1988, "성스러운 술꾼의 전설", "The Legend of the Holy Drinker", "에르만노 올미"),
+        (1989, "비정성시", "A City of Sadness", "허우 샤오시엔"),
+        (1990, "로젠크란츠와 길덴스턴은 죽었다", "Rosencrantz & Guildenstern Are Dead", "톰 스토파드"),
+        (1991, "우르가", "Close to Eden", "니키타 미할코프"),
+        (1992, "귀주 이야기", "The Story of Qiu Ju", "장이머우"),
+        (1993, "세 가지 색: 블루", "Three Colors: Blue", "크시슈토프 키에슬로프스키"),
+        (1994, "애정만세", "Vive L'Amour", "차이밍량"),
+        (1995, "씨클로", "Cyclo", "트란 안 훙"),
+        (1996, "마이클 콜린스", "Michael Collins", "닐 조던"),
+        (1997, "하나비", "Hana-bi", "기타노 다케시"),
+        (1998, "우리가 웃던 방식", "The Way We Laughed", "지아니 아멜리오"),
+        (1999, "책상 서랍 속의 동화", "Not One Less", "장이머우"),
+        (2000, "써클", "The Circle", "자파르 파나히"),
+        (2001, "몬순 웨딩", "Monsoon Wedding", "미라 네어"),
+        (2002, "막달레나 시스터즈", "The Magdalene Sisters", "피터 뮬란"),
+        (2003, "리턴", "The Return", "안드레이 즈뱌긴체프"),
+        (2004, "베라 드레이크", "Vera Drake", "마이크 리"),
+        (2005, "브로크백 마운틴", "Brokeback Mountain", "이안"),
+        (2006, "스틸 라이프", "Still Life", "지아장커"),
+        (2007, "색, 계", "Lust, Caution", "이안"),
+        (2008, "더 레슬러", "The Wrestler", "대런 아로노프스키"),
+        (2009, "레바논", "Lebanon", "사무엘 마오즈"),
+        (2010, "썸웨어", "Somewhere", "소피아 코폴라"),
+        (2011, "파우스트", "Faust", "알렉산드르 소쿠로프"),
+        (2012, "피에타", "Pietà", "김기덕"),
+        (2013, "성스러운 도로", "Sacro GRA", "잔프랑코 로시"),
+        (2014, "비둘기, 가지에 앉아 존재를 성찰하다", "A Pigeon Sat on a Branch Reflecting on Existence", "로이 안데르손"),
+        (2015, "먼 곳으로부터", "From Afar", "로렌소 비가스"),
+        (2016, "떠나간 여인", "The Woman Who Left", "라브 디아즈"),
+        (2017, "셰이프 오브 워터: 사랑의 모양", "The Shape of Water", "기예르모 델 토로"),
+        (2018, "로마", "Roma", "알폰소 쿠아론"),
+        (2019, "조커", "Joker", "토드 필립스"),
+        (2020, "노매드랜드", "Nomadland", "클로이 자오"),
+        (2021, "레벤느망", "Happening", "오드리 디완"),
+        (2022, "낸 골딘, 모든 아름다움과 유혈사태", "All the Beauty and the Bloodshed", "로라 포이트러스"),
+        (2023, "가여운 것들", "Poor Things", "요르고스 란티모스"),
+        (2024, "룸 넥스트 도어", "The Room Next Door", "페드로 알모도바르"),
+        (2025, "파더 마더 시스터 브라더", "Father Mother Sister Brother", "짐 자무쉬"),
     ],
     "oscar": [
+        (1927, "날개", "Wings", "윌리엄 A. 웰먼"),
+        (1929, "브로드웨이 멜로디", "The Broadway Melody", "해리 보몬트"),
+        (1930, "서부 전선 이상 없다", "All Quiet on the Western Front", "루이스 마일스톤"),
+        (1931, "시마론", "Cimarron", "웨슬리 러글스"),
+        (1932, "그랜드 호텔", "Grand Hotel", "에드먼드 굴딩"),
+        (1933, "캐벌케이드", "Cavalcade", "프랭크 로이드"),
+        (1934, "어느 날 밤에 생긴 일", "It Happened One Night", "프랭크 카프라"),
+        (1935, "바운티 호의 반란", "Mutiny on the Bounty", "프랭크 로이드"),
+        (1936, "위대한 지그펠드", "The Great Ziegfeld", "로버트 Z. 레너드"),
+        (1937, "에밀 졸라의 생애", "The Life of Emile Zola", "윌리엄 디털리"),
+        (1938, "우리 집의 낙원", "You Can't Take It with You", "프랭크 카프라"),
+        (1939, "바람과 함께 사라지다", "Gone with the Wind", "빅터 플레밍"),
+        (1940, "레베카", "Rebecca", "알프레드 히치콕"),
+        (1941, "나의 계곡은 푸르렀다", "How Green Was My Valley", "존 포드"),
+        (1942, "미니버 부인", "Mrs. Miniver", "윌리엄 와일러"),
+        (1943, "카사블랑카", "Casablanca", "마이클 커티즈"),
+        (1944, "나의 길을 가련다", "Going My Way", "리오 맥캐리"),
+        (1945, "잃어버린 주말", "The Lost Weekend", "빌리 와일더"),
+        (1946, "우리 생애 최고의 해", "The Best Years of Our Lives", "윌리엄 와일러"),
+        (1947, "신사협정", "Gentleman's Agreement", "엘리아 카잔"),
+        (1948, "햄릿", "Hamlet", "로렌스 올리비에"),
+        (1949, "모두가 왕의 부하들", "All the King's Men", "로버트 로센"),
         (1950, "이브의 모든 것", "All About Eve", "조셉 L. 맨키위즈"),
         (1951, "파리의 아메리카인", "An American in Paris", "빈센트 미넬리"),
+        (1952, "지상 최대의 쇼", "The Greatest Show on Earth", "세실 B. 드밀"),
         (1953, "지상에서 영원으로", "From Here to Eternity", "프레드 진네만"),
         (1954, "워터프론트", "On the Waterfront", "엘리아 카잔"),
+        (1955, "마티", "Marty", "델버트 만"),
+        (1956, "80일간의 세계 일주", "Around the World in 80 Days", "마이클 앤더슨"),
         (1957, "콰이강의 다리", "The Bridge on the River Kwai", "데이빗 린"),
+        (1958, "지지", "Gigi", "빈센트 미넬리"),
         (1959, "벤허", "Ben-Hur", "윌리엄 와일러"),
         (1960, "아파트 열쇠를 빌려드립니다", "The Apartment", "빌리 와일더"),
         (1961, "웨스트 사이드 스토리", "West Side Story", "로버트 와이즈 · 제롬 로빈스"),
         (1962, "아라비아의 로렌스", "Lawrence of Arabia", "데이빗 린"),
+        (1963, "톰 존스의 화려한 모험", "Tom Jones", "토니 리처드슨"),
+        (1964, "마이 페어 레이디", "My Fair Lady", "조지 큐커"),
         (1965, "사운드 오브 뮤직", "The Sound of Music", "로버트 와이즈"),
+        (1966, "사계절의 사나이", "A Man for All Seasons", "프레드 진네만"),
+        (1967, "밤의 열기 속으로", "In the Heat of the Night", "노먼 주이슨"),
+        (1968, "올리버!", "Oliver!", "캐럴 리드"),
         (1969, "미드나잇 카우보이", "Midnight Cowboy", "존 슐레진저"),
+        (1970, "패튼 대전차 군단", "Patton", "프랭클린 J. 샤프너"),
         (1971, "프렌치 커넥션", "The French Connection", "윌리엄 프리드킨"),
         (1972, "대부", "The Godfather", "프란시스 포드 코폴라"),
         (1973, "스팅", "The Sting", "조지 로이 힐"),
@@ -6188,10 +6287,15 @@ _FESTIVAL_AWARDS_DB = {
         (1978, "디어 헌터", "The Deer Hunter", "마이클 치미노"),
         (1979, "크레이머 대 크레이머", "Kramer vs. Kramer", "로버트 벤튼"),
         (1980, "보통 사람들", "Ordinary People", "로버트 레드포드"),
+        (1981, "불의 전차", "Chariots of Fire", "휴 허드슨"),
+        (1982, "간디", "Gandhi", "리처드 애튼버러"),
+        (1983, "애정의 조건", "Terms of Endearment", "제임스 L. 브룩스"),
         (1984, "아마데우스", "Amadeus", "밀로스 포만"),
+        (1985, "아웃 오브 아프리카", "Out of Africa", "시드니 폴락"),
         (1986, "플래툰", "Platoon", "올리버 스톤"),
         (1987, "마지막 황제", "The Last Emperor", "베르나르도 베르톨루치"),
         (1988, "레인 맨", "Rain Man", "배리 레빈슨"),
+        (1989, "드라이빙 미스 데이지", "Driving Miss Daisy", "브루스 베레스포드"),
         (1990, "늑대와 춤을", "Dances with Wolves", "케빈 코스트너"),
         (1991, "양들의 침묵", "The Silence of the Lambs", "조나단 드미"),
         (1992, "용서받지 못한 자", "Unforgiven", "클린트 이스트우드"),
@@ -6229,6 +6333,40 @@ _FESTIVAL_AWARDS_DB = {
         (2024, "아노라", "Anora", "션 베이커"),
     ],
 }
+
+
+def _festival_missing_reason(kind, year):
+    if kind == "cannes":
+        if year < 1946:
+            return "1946년 칸 영화제 출범 이전"
+        if year in (1948, 1950):
+            return f"{year}년 칸 영화제 미개최"
+        if year == 1968:
+            return "68혁명 시위로 중도 취소"
+        if year == 2020:
+            return "코로나19로 개최 취소"
+        return "수상작 발표 예정"
+    if kind == "berlin":
+        if year < 1951:
+            return "1951년 베를린 영화제 창설 이전"
+        if year == 1970:
+            return "심사위원단 사퇴로 미시상"
+        return "수상작 발표 예정"
+    if kind == "venice":
+        if year < 1947:
+            return "초창기 · 제2차 세계대전 중단기"
+        if year in (1953, 1956):
+            return "황금사자상 미시상 연도"
+        if 1969 <= year <= 1979:
+            return "1969~1979 비경쟁 전환기 · 미시상"
+        return "수상작 발표 예정"
+    if kind == "oscar":
+        if year < 1927:
+            return "아카데미 시상식 창설 이전"
+        if year == 1928:
+            return "초기 시상 연도 통합(1927·1929)"
+        return "시상 정보 업데이트 예정"
+    return "미시상 연도"
 
 _ERA_NOTES = {
     1950: "고전 할리우드 황금기와 일본·이탈리아 거장들의 전성기",
@@ -6512,22 +6650,40 @@ def api_year_index(year):
     }
     raw_awards = []
     for kind in award_order:
-        for row in _FESTIVAL_AWARDS_DB.get(kind, ()):
-            if row[0] == year:
-                raw_awards.append((kind, award_labels[kind], row[1], row[2], row[3]))
+        hit_row = next((r for r in _FESTIVAL_AWARDS_DB.get(kind, ()) if r[0] == year), None)
+        if hit_row:
+            raw_awards.append((kind, award_labels[kind], hit_row[1], hit_row[2], hit_row[3], None))
+        else:
+            raw_awards.append((kind, award_labels[kind], "", "", "", _festival_missing_reason(kind, year)))
 
     def _resolve_award(item):
-        kind, lbl, ko, en, director = item
+        kind, lbl, ko, en, director, reason = item
+        if reason:
+            return {
+                "kind": kind,
+                "award": lbl,
+                "empty": True,
+                "reason": reason,
+                "id": 0,
+                "title": "",
+            }
         sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year)}, key, 3.0)
         res = (sr.get("results") if isinstance(sr, dict) else None) or []
         if not res:
+            sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year - 1)}, key, 3.0)
+            res = (sr.get("results") if isinstance(sr, dict) else None) or []
+        if not res:
             sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR"}, key, 3.0)
             res = (sr.get("results") if isinstance(sr, dict) else None) or []
+            if not res and ko:
+                sr = _cur_tmdb_get("search/movie", {"query": ko, "language": "ko-KR"}, key, 3.0)
+                res = (sr.get("results") if isinstance(sr, dict) else None) or []
             res = sorted(res, key=lambda m: (abs((int(str(m.get("release_date") or "0")[:4]) if str(m.get("release_date") or "")[:4].isdigit() else 0) - year), -(m.get("vote_count") or 0)))
         top = res[0] if res else None
         return {
             "kind": kind,
             "award": lbl,
+            "empty": False,
             "ko": ko,
             "en": en,
             "director": director,

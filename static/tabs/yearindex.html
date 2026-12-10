@@ -55,6 +55,9 @@
   .acard{position:relative;border:1px solid var(--edge);background:var(--panel);border-radius:14px;padding:12px;display:flex;gap:11px;align-items:center;text-align:left;cursor:pointer;color:var(--ink);font:inherit;transition:transform .14s,border-color .14s}
   .acard:hover{transform:translateY(-2px);border-color:var(--edge-hi)}
   .acard.is-seen{border-color:color-mix(in srgb,var(--gold) 52%,var(--edge))}
+  .acard.is-empty{border-style:dashed;opacity:.72;cursor:default;background:var(--panel2)}
+  .acard.is-empty:hover{transform:none;border-color:var(--edge)}
+  .acard.is-empty .apost{display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--dim);background:transparent;border:1px dashed var(--edge)}
   .apost{width:62px;height:92px;border-radius:9px;background:var(--panel3);overflow:hidden;flex:none;position:relative}
   .apost img{width:100%;height:100%;object-fit:cover;display:block}
   .ainfo{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
@@ -461,9 +464,10 @@
 
     var html = "";
 
-    // 1. Major Festival & Academy Awards
+    // 1. Major Festival & Academy Awards (항상 4대 영화제 슬롯 유지 · 미시상/취소 연도는 사유 표시)
     if (d.awards && d.awards.length) {
       var aFiltered = d.awards.filter(function (a) {
+        if (a.empty) return state.filt === "all";
         var u = a.id ? lookup.byTid[a.id] : null;
         var isSeen = !!(u && u.seen);
         if (state.filt === "seen") return isSeen;
@@ -473,6 +477,16 @@
       if (aFiltered.length) {
         html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 주요 영화제 · 아카데미</h2><span>칸 황금종려상 · 베를린 황금곰상 · 베니스 황금사자상 · 아카데미 작품상</span></div>' +
           '<div class="award-grid">' + aFiltered.map(function (a) {
+            if (a.empty) {
+              return '<div class="acard is-empty" aria-label="' + esc(a.award + " " + (a.reason || "미시상")) + '">' +
+                '<div class="apost">—</div>' +
+                '<div class="ainfo">' +
+                  '<span class="atag ' + esc(a.kind || "") + '">' + esc(a.award) + '</span>' +
+                  '<b style="font-size:13px;color:var(--mut)">수상작 없음</b>' +
+                  '<small>' + esc(a.reason || "미시상 연도") + '</small>' +
+                '</div>' +
+              '</div>';
+            }
             var u = a.id ? lookup.byTid[a.id] : null;
             var isSeen = !!(u && u.seen);
             var sc = u ? u.score : 0;
