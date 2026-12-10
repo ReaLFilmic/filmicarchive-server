@@ -2445,7 +2445,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=402>; rel=preload; as=style, </chunks/home_decks.js?v=402>; rel=preload; as=script, </app.js?v=402>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=403>; rel=preload; as=style, </chunks/home_decks.js?v=403>; rel=preload; as=script, </app.js?v=403>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

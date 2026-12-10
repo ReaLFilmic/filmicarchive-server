@@ -2138,7 +2138,7 @@
   /* 메타스코어 · 로튼토마토는 TMDB 에 없습니다. OMDb 에 IMDb 번호로 물어봅니다.
      한 번 받은 값은 저장해 두고 다시 요청하지 않습니다. */
   APP.crit = {};
-  var CRIT_VER = 8;
+  var CRIT_VER = 9;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
     if (c && c._v === CRIT_VER) return c;
@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=402";
+      s.src = "/chunks/dynamic_theme.js?v=403";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "402";
+  var TAB_VER = "403";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=402"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=403"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -9063,10 +9063,13 @@
         }
 
         var hasAnyCrit = !!(curCrit && (curCrit.imdb != null || curCrit.meta != null || curCrit.rt != null || curCrit.rtAudience != null));
+        var critPartial = !!(hasAnyCrit && (curCrit.imdb == null || (curCrit.meta == null && curCrit.rt == null)));
         if (!critDone && tid) {
           ratingsParts.push('<span class="md-rload">' + (critRtOnlyPending && hasAnyCrit ? '추가 평론 확인 중…' : '평론 점수 불러오는 중…') + '</span>');
         } else if (critDone && tid && !hasAnyCrit) {
           ratingsParts.push('<button type="button" class="md-rretry" id="mdCritRetry">평론 점수 다시 불러오기</button>');
+        } else if (critDone && tid && critPartial) {
+          ratingsParts.push('<button type="button" class="md-rretry" id="mdCritRetry" title="누락된 평론 점수 다시 조회">↻ 재조회</button>');
         }
         var ratingsHtml = ratingsParts.length ? '<div class="md-ratings">' + ratingsParts.join("") + '</div>' : '';
 
@@ -9748,7 +9751,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=402";
+        s.src = "/chunks/modals_extra.js?v=403";
         s.async = true;
         s.onload = function () {
           try {

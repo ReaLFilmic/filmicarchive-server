@@ -3915,8 +3915,8 @@ export class Theater {
     if (this.starklabGroup) this.starklabGroup.visible = !darkHide && isStarkLab;
     if (this.jackrabbitGroup) this.jackrabbitGroup.visible = !darkHide && isJackRabbit;
     if (this.customGroup) this.customGroup.visible = !darkHide && isCustom;
-    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore;
-    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !darkHide && !isAllianz;
+    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore && !isCustom;
+    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !darkHide && !isAllianz && !isCustom;
     this._syncVipSeatVisibility();
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isSphere && !isWonder;
     if (this.sphereGroup) this.sphereGroup.visible = isSphere;
@@ -7203,6 +7203,7 @@ export class Theater {
       return;
     }
     const flMat = (floorMatMap[floorKind] || floorMatMap.carpet)();
+    flMat.polygonOffset = true; flMat.polygonOffsetFactor = 1; flMat.polygonOffsetUnits = 1;
     const floorPl = new THREE.Mesh(new THREE.BoxGeometry(wallW + 1.2, 0.36, ROOM.zMax - ROOM.zMin + 2.0), flMat);
     floorPl.position.set(0, yF - 0.18, midZ);
     floorPl.receiveShadow = true;
@@ -7923,8 +7924,8 @@ export class Theater {
     if (this.jackrabbitGroup) this.jackrabbitGroup.visible = !hide && isJackRabbit;
     if (this.customGroup) this.customGroup.visible = !hide && isCustom;
     this._syncVipSeatVisibility();
-    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore;
-    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !hide && !isAllianz;
+    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore && !isCustom;
+    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !hide && !isAllianz && !isCustom;
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.toggle("dark-theater", !!hide);
     }

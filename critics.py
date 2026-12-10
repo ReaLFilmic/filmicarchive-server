@@ -1070,24 +1070,59 @@ def _fetch_omdb(imdb_id, en_title, year, omdb_key, timeout=2.2):
         return {}
 
 
-def _parse_rt_movie_html(page_html, target_year=None):
+def _parse_rt_movie_html(page_html, target_year=None, require_year=False):
     if not page_html:
         return None
+    # v403: 본편 구조화 메타(JSON-LD Movie · scorecard · metadataProp · <title>)에서만 개봉 연도를 추출해
+    #       추천작·리뷰 날짜 혼입으로 동명 타 영화(예: Mirror -> 40% 오매칭)가 통과하는 버그 차단!
     page_years = set()
-    for m in re.finditer(r'"(?:datePublished|dateCreated|releaseYear)"\s*:\s*"?(\d{4})', page_html):
+    ld_rt = None
+    for m_ld in re.finditer(
+        r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+        page_html,
+        re.S | re.I,
+    ):
+        try:
+            ld = json.loads(m_ld.group(1).strip())
+            objs = ld if isinstance(ld, list) else [ld]
+            for obj in objs:
+                if not isinstance(obj, dict):
+                    continue
+                if str(obj.get("@type") or "").lower() not in ("movie", "film", "creativework", ""):
+                    continue
+                for k_yr in ("datePublished", "dateCreated", "releaseYear"):
+                    v_yr = obj.get(k_yr)
+                    if v_yr:
+                        my = re.search(r"\b(19\d\d|20\d\d)\b", str(v_yr))
+                        if my:
+                            page_years.add(int(my.group(1)))
+                ar = obj.get("aggregateRating")
+                if ld_rt is None and isinstance(ar, dict) and ar.get("ratingValue") is not None:
+                    val = _safe_int(ar.get("ratingValue"))
+                    if val is not None:
+                        ld_rt = val
+        except Exception:
+            continue
+
+    for m in re.finditer(r'<rt-text[^>]*slot=["\']metadataProp["\'][^>]*>\s*(\d{4})\s*</rt-text>', page_html, re.I):
         page_years.add(int(m.group(1)))
-    for m in re.finditer(r'<rt-text[^>]*slot="metadataProp"[^>]*>\s*(\d{4})\s*</rt-text>', page_html):
-        page_years.add(int(m.group(1)))
+    m_meta_yr = re.search(r'<meta[^>]+(?:name|property)=["\'](?:og:title|twitter:title)["\'][^>]+content=["\']([^"\']+)["\']', page_html, re.I)
+    if m_meta_yr:
+        for ym in re.findall(r"\((19\d\d|20\d\d)\)", m_meta_yr.group(1)):
+            page_years.add(int(ym))
     if not page_years:
         m_t = re.search(r"<title[^>]*>([^<]+)</title>", page_html, re.I)
         if m_t:
             for ym in re.findall(r"\b(19\d\d|20\d\d)\b", m_t.group(1)):
                 page_years.add(int(ym))
 
-    if target_year and page_years:
+    if target_year:
         try:
             ty = int(str(target_year)[:4])
-            if not any(abs(py - ty) <= 2 for py in page_years):
+            if page_years:
+                if not any(abs(py - ty) <= 2 for py in page_years):
+                    return None
+            elif require_year:
                 return None
         except ValueError:
             pass
@@ -1114,34 +1149,14 @@ def _parse_rt_movie_html(page_html, target_year=None):
         except Exception:
             pass
 
-    if rt is None:
-        for m_ld in re.finditer(
-            r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-            page_html,
-            re.S | re.I,
-        ):
-            try:
-                ld = json.loads(m_ld.group(1).strip())
-                objs = ld if isinstance(ld, list) else [ld]
-                for obj in objs:
-                    if not isinstance(obj, dict):
-                        continue
-                    ar = obj.get("aggregateRating")
-                    if isinstance(ar, dict) and ar.get("ratingValue") is not None:
-                        val = _safe_int(ar.get("ratingValue"))
-                        if val is not None:
-                            rt = val
-                            break
-                if rt is not None:
-                    break
-            except Exception:
-                continue
+    if rt is None and ld_rt is not None:
+        rt = ld_rt
 
+    # v403: 사이드바 추천작 점수를 잘못 긁어오던 `tomatometerscore="..."` 광역 속성 폴백 제거!
     if rt is None:
         for pat in (
             r'<rt-text[^>]*slot=["\']criticsScore["\'][^>]*>\s*(\d{1,3})\s*%',
-            r'tomatometerscore=["\'](\d{1,3})["\']',
-            r'"criticsScore"\s*:\s*\{[^}]*"score"\s*:\s*"?(\d{1,3})"?',
+            r'"criticsScore"\s*:\s*\{[^{}]{0,220}?"score(?:Percent)?"\s*:\s*"?(\d{1,3})"?',
         ):
             m = re.search(pat, page_html, re.I | re.S)
             if m:
@@ -1152,8 +1167,7 @@ def _parse_rt_movie_html(page_html, target_year=None):
     if rt_aud is None:
         for pat in (
             r'<rt-text[^>]*slot=["\']audienceScore["\'][^>]*>\s*(\d{1,3})\s*%',
-            r'audiencescore=["\'](\d{1,3})["\']',
-            r'"audienceScore"\s*:\s*\{[^}]*"score"\s*:\s*"?(\d{1,3})"?',
+            r'"audienceScore"\s*:\s*\{[^{}]{0,220}?"score(?:Percent)?"\s*:\s*"?(\d{1,3})"?',
         ):
             m = re.search(pat, page_html, re.I | re.S)
             if m:
@@ -1170,6 +1184,7 @@ def _parse_rt_search_html(search_html, en_title, target_year=None):
     if not search_html:
         return None
     target_norm = _norm_title(en_title)
+    target_no_the = target_norm[3:] if target_norm.startswith("the") and len(target_norm) > 5 else target_norm
     ty = int(str(target_year)) if (target_year and re.match(r"^\d{4}$", str(target_year))) else None
 
     best = None
@@ -1195,25 +1210,29 @@ def _parse_rt_search_html(search_html, en_title, target_year=None):
             m_name = re.search(r"<a[^>]+href=[\"'][^\"']*/m/[^\"']+[\"'][^>]*>(.*?)</a>", body, re.S | re.I)
         row_title = _html.unescape(re.sub(r"<[^>]+>", "", m_name.group(1))).strip() if m_name else ""
         row_norm = _norm_title(row_title)
+        row_no_the = row_norm[3:] if row_norm.startswith("the") and len(row_norm) > 5 else row_norm
 
         rank = 0
         if target_norm and row_norm:
-            if row_norm == target_norm:
+            if row_norm == target_norm or (target_no_the and row_no_the == target_no_the):
                 rank += 120
-            elif target_norm in row_norm or row_norm in target_norm:
-                rank += 50
+            elif (len(target_norm) >= 5 and target_norm in row_norm) or (len(row_norm) >= 5 and row_norm in target_norm):
+                rank += 45
             else:
-                rank -= 40
-        if ty and ry:
-            diff = abs(ty - ry)
-            if diff == 0:
-                rank += 90
-            elif diff == 1:
-                rank += 60
-            elif diff == 2:
-                rank += 15
+                rank -= 60
+        if ty:
+            if ry:
+                diff = abs(ty - ry)
+                if diff == 0:
+                    rank += 100
+                elif diff == 1:
+                    rank += 70
+                elif diff == 2:
+                    rank += 20
+                else:
+                    rank -= 160
             else:
-                rank -= 120
+                rank -= 50
         if sc is not None:
             rank += 15
 
@@ -1221,17 +1240,17 @@ def _parse_rt_search_html(search_html, en_title, target_year=None):
             best_rank = rank
             best = {"rt": sc, "rt_url": href, "year": ry, "title": row_title}
 
-    if best and best_rank >= 30:
+    if best and best_rank >= 65:
         return best
     return None
 
 
-def _probe_rt_url(url, year=""):
+def _probe_rt_url(url, year="", require_year=False):
     try:
         r = _SESSION.get(url, headers=_RT_HEADERS, timeout=2.6)
         if not r.ok:
             return None
-        parsed = _parse_rt_movie_html(r.text, target_year=year)
+        parsed = _parse_rt_movie_html(r.text, target_year=year, require_year=require_year)
         if parsed:
             parsed["rt_url"] = url
             return parsed
@@ -1249,21 +1268,21 @@ def _probe_rt_search(en_title, year=""):
         hit = _parse_rt_search_html(r.text, en_title, target_year=year)
         if not hit:
             return None
-        if hit.get("rt") is not None:
+        if hit.get("rt") is not None and (not year or hit.get("year") is not None):
             return {
                 "rt": hit["rt"],
                 "rt_audience": None,
                 "rt_certified": False,
                 "rt_url": hit["rt_url"],
             }
-        return _probe_rt_url(hit["rt_url"], year=year)
+        return _probe_rt_url(hit["rt_url"], year=year, require_year=bool(year))
     except Exception:
         return None
 
 
 def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
     if known_url and "rottentomatoes.com/m/" in known_url:
-        hit = _probe_rt_url(known_url, year=year)
+        hit = _probe_rt_url(known_url, year=year, require_year=False)
         if hit:
             return hit, False
     titles = []
@@ -1274,27 +1293,39 @@ def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
     if not titles:
         return {}, False
 
-    slugs = []
+    has_yr = bool(year and re.match(r"^\d{4}$", str(year)))
+    yr_slugs = []
+    bare_slugs = []
     for t in titles[:2]:
         bs = _slugify(t)
-        if bs:
-            if year and re.match(r"^\d{4}$", str(year)):
-                u1 = "https://www.rottentomatoes.com/m/%s_%s" % (bs, year)
-                if u1 not in slugs:
-                    slugs.append(u1)
-            u2 = "https://www.rottentomatoes.com/m/%s" % bs
-            if u2 not in slugs:
-                slugs.append(u2)
+        if not bs:
+            continue
+        variants = [bs]
+        if bs.startswith("the_") and len(bs) > 5:
+            variants.append(bs[4:])
+        elif not bs.startswith("the_") and len(bs) <= 18:
+            variants.append("the_" + bs)
+        for v in variants:
+            if has_yr:
+                u1 = "https://www.rottentomatoes.com/m/%s_%s" % (v, year)
+                if u1 not in yr_slugs:
+                    yr_slugs.append(u1)
+            u2 = "https://www.rottentomatoes.com/m/%s" % v
+            if u2 not in bare_slugs:
+                bare_slugs.append(u2)
         if ":" in t:
             hs = _slugify(t.split(":", 1)[0])
-            if hs and year and re.match(r"^\d{4}$", str(year)):
+            if hs and has_yr:
                 u3 = "https://www.rottentomatoes.com/m/%s_%s" % (hs, year)
-                if u3 not in slugs:
-                    slugs.append(u3)
+                if u3 not in yr_slugs:
+                    yr_slugs.append(u3)
 
+    # 1순위: 연도 명시 슬러그(mirror_1975, the_mirror_1975) + 검색 + 연도 엄격 검증 bare 슬러그
     tasks = [_POOL.submit(_probe_rt_search, titles[0], year)]
-    for u in slugs[:2]:
-        tasks.append(_POOL.submit(_probe_rt_url, u, year))
+    for u in yr_slugs[:2]:
+        tasks.append(_POOL.submit(_probe_rt_url, u, year, False))
+    for u in bare_slugs[:1]:
+        tasks.append(_POOL.submit(_probe_rt_url, u, year, has_yr))
 
     deadline = time.time() + 3.0
     pending = set(tasks)
@@ -1583,20 +1614,21 @@ def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, 
     ds_ready = _imdb_ds_ready()
     imdb_missing_cold = bool(out.get("imdb") is None and out.get("imdbId") and not ds_ready)
     only_imdb = bool(out.get("imdb") is not None and out.get("meta") is None and out.get("rt") is None)
+    missing_imdb = bool(out.get("imdb") is None)
     rt_incomplete = bool(out.get("rt") is None and (rt_timed_out or (not want_rt) or only_imdb))
     meta_incomplete = bool(out.get("meta") is None and (mc_timed_out or (not want_meta) or only_imdb))
 
     out["_rtDone"] = not rt_incomplete
-    out["_metaDone"] = (not meta_incomplete) and (not imdb_missing_cold)
+    out["_metaDone"] = (not meta_incomplete) and (not imdb_missing_cold) and (not missing_imdb)
     has_any = any(out.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience"))
-    is_complete = bool(has_any and (not only_imdb) and out["_rtDone"] and out["_metaDone"])
+    is_complete = bool(has_any and (not only_imdb) and (not missing_imdb) and out["_rtDone"] and out["_metaDone"])
     out["_complete"] = is_complete
 
     if is_complete:
         has_all = (out.get("imdb") is not None and out.get("meta") is not None and out.get("rt") is not None)
         _cache_set(ckey, out, ram_ttl=86400 if has_all else 14400, db_ttl=86400 * (30 if has_all else 7))
-    elif only_imdb:
-        _ram_set(ckey, out, 90, bump_snap=False)
+    elif only_imdb or missing_imdb:
+        _ram_set(ckey, out, 60, bump_snap=False)
     elif has_any:
         _ram_set(ckey, out, 300 if not imdb_missing_cold else 45, bump_snap=True)
     else:
@@ -1801,8 +1833,8 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
             break
         rem = deadline - time.time()
         if rem <= 0:
-            if "tm" in futs and "tm" not in consumed and not out.get("imdbId") and (time.time() - deadline) < 0.45:
-                rem = 0.25
+            if "tm" in futs and "tm" not in consumed and (not out.get("imdbId") or not has_ascii_en) and (time.time() - deadline) < 0.95:
+                rem = 0.35
             else:
                 break
         done, _ = concurrent.futures.wait(pending.keys(), timeout=max(0.02, rem), return_when=concurrent.futures.FIRST_COMPLETED)
@@ -2415,7 +2447,12 @@ def get_critics():
                 return jsonify(_public_payload(after_bg, rt_pending=False))
 
     cached = None if force_mode else _cache_get_any(ckey, legacy_key)
+    if cached is not None:
+        cached = _hydrate_imdb_from_ds(dict(cached))
     if cached is not None and not any(cached.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience")):
+        cached = None
+    # v403: IMDb 없이 RT만 단독 저장된 오염 캐시(예: 거울 RT 40%만 저장)는 즉시 폐기하고 정밀 재조회!
+    if cached is not None and cached.get("imdb") is None:
         cached = None
     if cached is not None:
         stale_imdb_only = bool(cached.get("imdb") is not None and cached.get("meta") is None and cached.get("rt") is None)
