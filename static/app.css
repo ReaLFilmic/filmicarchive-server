@@ -1045,7 +1045,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   /* ══ 시네마 스틸컷 라이트박스 뷰어 (#stillViewer) ══ */
   .still-viewer{
     position:fixed;inset:0;z-index:1300;display:flex;flex-direction:column;
-    background:rgba(6,6,9,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    background:rgba(6,6,9,.92);backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
     color:#f4f4f7;font-family:var(--sans);user-select:none;-webkit-user-select:none;
     overscroll-behavior:contain;
   }
@@ -1320,7 +1320,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       border:1px solid rgba(255,255,255,.24);
       background:linear-gradient(160deg,rgba(62,62,68,.56),rgba(24,24,28,.50));
       color:rgba(255,255,255,.92);
-      -webkit-backdrop-filter:blur(20px) saturate(185%);backdrop-filter:blur(20px) saturate(185%);
+      -webkit-backdrop-filter:blur(11px) saturate(150%);backdrop-filter:blur(11px) saturate(150%);
       box-shadow:0 6px 18px rgba(0,0,0,.42),inset 0 1px 1px rgba(255,255,255,.32);
       cursor:pointer;opacity:0;pointer-events:none;
       transition:opacity .2s ease,transform .22s cubic-bezier(.22,1,.36,1),background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease;
@@ -1447,7 +1447,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       border:1px solid rgba(255,255,255,.26);
       background:linear-gradient(160deg,rgba(62,62,68,.52),rgba(24,24,28,.46));
       color:rgba(255,255,255,.94);line-height:1;cursor:pointer;
-      -webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);
+      -webkit-backdrop-filter:blur(11px) saturate(150%);backdrop-filter:blur(11px) saturate(150%);
       box-shadow:
         0 8px 24px rgba(0,0,0,.46),
         inset 0 1px 1px rgba(255,255,255,.34),
@@ -2567,7 +2567,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   .theme-pop{
     position:fixed;z-index:1350;width:288px;padding:10px;border-radius:16px;
     background:rgba(20,20,24,.86);color:#F5F5F7;
-    -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+    -webkit-backdrop-filter:blur(11px) saturate(150%);backdrop-filter:blur(11px) saturate(150%);
     border:1px solid rgba(255,255,255,.13);
     box-shadow:0 20px 54px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
     animation:thPopIn .15s cubic-bezier(.22,1,.36,1);
@@ -2760,8 +2760,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .topbar{
     position:relative;isolation:isolate;
     background:var(--lg-glass);
-    -webkit-backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
-    backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     border:1px solid var(--lg-border);border-radius:26px;padding:12px 20px;margin-bottom:10px;
     box-shadow:
       var(--lg-shadow),
@@ -2797,35 +2797,35 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .gbar{
     background:var(--lg-input) !important;
     border:1px solid var(--lg-border) !important;
-    -webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);
+    -webkit-backdrop-filter:blur(11px) saturate(150%);backdrop-filter:blur(11px) saturate(150%);
     box-shadow:inset 0 1.5px 1px var(--lg-spec), inset 0 -1px 1px var(--lg-rim), 0 4px 14px rgba(0,0,0,.05);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .sugg{
     background:var(--lg-menu);
-    -webkit-backdrop-filter:blur(32px) saturate(220%) brightness(1.08);
-    backdrop-filter:blur(32px) saturate(220%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     border-color:var(--lg-border);
     box-shadow:var(--lg-shadow), inset 0 1.5px 1px var(--lg-spec), inset 0 -1px 1px var(--lg-rim);
   }
   /* 모바일 리퀴드 글래스 상단바 · 하단 플로팅 독 */
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mtop{
     background:var(--lg-hd);
-    -webkit-backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
-    backdrop-filter:blur(28px) saturate(220%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     border-bottom:1px solid var(--lg-border);
     box-shadow:0 6px 24px -6px rgba(0,0,0,.09), inset 0 -1px 0 var(--lg-rim);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .msub,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mmybar{
     background:var(--lg-glass);
-    -webkit-backdrop-filter:blur(24px) saturate(210%) brightness(1.06);
-    backdrop-filter:blur(24px) saturate(210%) brightness(1.06);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.06);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.06);
     border-bottom-color:var(--lg-border);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mnav{
     background:var(--lg-hd);
-    -webkit-backdrop-filter:blur(30px) saturate(225%) brightness(1.08);
-    backdrop-filter:blur(30px) saturate(225%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     border-top:1px solid var(--lg-border);
     box-shadow:0 -8px 28px -8px rgba(0,0,0,.11), inset 0 1.5px 1px var(--lg-spec);
   }
@@ -2840,8 +2840,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     position:relative;isolation:isolate;
     background:var(--lg-glass) !important;
     color:var(--m-ink) !important;
-    -webkit-backdrop-filter:blur(26px) saturate(220%) brightness(1.07);
-    backdrop-filter:blur(26px) saturate(220%) brightness(1.07);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.07);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.07);
     border:1px solid var(--lg-border) !important;
     box-shadow:
       var(--lg-shadow),
@@ -2892,8 +2892,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     background:linear-gradient(155deg, rgba(255,255,255,.80), rgba(255,255,255,.52)) !important;
     border:1px solid rgba(255,255,255,.90) !important;
     color:var(--m-ink) !important;
-    -webkit-backdrop-filter:blur(24px) saturate(220%) brightness(1.08);
-    backdrop-filter:blur(24px) saturate(220%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     box-shadow:0 10px 26px -6px rgba(0,0,0,.18), inset 0 1.5px 1.5px #FFFFFF, inset 0 -1px 1.5px var(--lg-rim) !important;
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mrail-nav:hover,
@@ -2916,8 +2916,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     background:var(--lg-modal) !important;
     color:var(--m-ink) !important;
     border:1px solid var(--lg-border) !important;
-    -webkit-backdrop-filter:blur(36px) saturate(220%) brightness(1.08);
-    backdrop-filter:blur(36px) saturate(220%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     box-shadow:var(--lg-shadow), inset 0 1.5px 1.5px var(--lg-spec), inset 0 -1px 1.5px var(--lg-rim);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .md-card{
@@ -2928,7 +2928,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .mover-hd{
     background:var(--lg-hd) !important;
     border-bottom-color:var(--lg-border) !important;
-    -webkit-backdrop-filter:blur(28px) saturate(220%);backdrop-filter:blur(28px) saturate(220%);
+    -webkit-backdrop-filter:blur(11px) saturate(150%);backdrop-filter:blur(11px) saturate(150%);
   }
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .acctmenu,
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .theme-pop{
@@ -2936,8 +2936,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     background:var(--lg-menu) !important;
     color:var(--m-ink) !important;
     border:1px solid var(--lg-border) !important;
-    -webkit-backdrop-filter:blur(32px) saturate(225%) brightness(1.08);
-    backdrop-filter:blur(32px) saturate(225%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     box-shadow:
       var(--lg-shadow),
       inset 0 1.5px 1.5px var(--lg-spec),
@@ -3017,8 +3017,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) .onb-box{
     position:relative;isolation:isolate;
     background:var(--lg-modal) !important;color:var(--m-ink) !important;border:1px solid var(--lg-border) !important;
-    -webkit-backdrop-filter:blur(34px) saturate(220%) brightness(1.08);
-    backdrop-filter:blur(34px) saturate(220%) brightness(1.08);
+    -webkit-backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
+    backdrop-filter:blur(11px) saturate(150%) brightness(1.08);
     box-shadow:var(--lg-shadow),inset 0 1.5px 1.5px var(--lg-spec),inset 0 -1px 1.5px var(--lg-rim);
   }
   .onb-hd{
@@ -3295,8 +3295,8 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
       background-attachment:scroll !important;
     }
     html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) :is(.mtop,.msub,.mmybar,.mnav,.mhome-welcome,.mood-box,.mpromo,.wx-badge,.wx-city-pill,.theme-pop,.acctmenu){
-      -webkit-backdrop-filter:blur(14px) saturate(185%) !important;
-      backdrop-filter:blur(14px) saturate(185%) !important;
+      -webkit-backdrop-filter:blur(14px) saturate(150%) !important;
+      backdrop-filter:blur(14px) saturate(150%) !important;
     }
   }
 
@@ -3342,7 +3342,7 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
     position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;
     display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;
     padding:8px 14px;border-radius:999px;background:rgba(12,13,18,.84);
-    border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
     max-width:calc(100% - 24px);
   }
   .d25-bar[hidden]{display:none !important}
@@ -3429,3 +3429,15 @@ html[data-mode="light"] .impfind input{border-color:#CBCBCB}
   @media (max-width:760px){
     .msect:nth-child(n+3){contain-intrinsic-size:auto 250px}
   }
+
+/* v402: 모바일 스크롤 GPU 부하 완화 — 고정 내비만 경량 블러 유지, 스크롤 카드/버튼은 반투명 유리 필로 60fps 확보 */
+@media (max-width:760px){
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) :is(.pill,.gbar,.mw-btn,.md-rec-nav,.mmybar,.mood-chip,.mcard,.sig-card,.hub-card,.box,.card,.mpromo){
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  html[data-theme]:not([data-theme="dark"]):not([data-theme="light"]) :is(.mtop,.mnav,.mover-hd,.topbar){
+    -webkit-backdrop-filter:blur(8px) saturate(130%) !important;
+    backdrop-filter:blur(8px) saturate(130%) !important;
+  }
+}

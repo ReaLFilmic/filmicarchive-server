@@ -2433,7 +2433,7 @@ def _prewarm_shop_bundle_async(diff="s1", want_sz="w185"):
 
 
 def _boot_prewarm_shop():
-    time.sleep(12.0)
+    time.sleep(35.0)
     try:
         _hydrate_shop_ids_from_db()
     except Exception:
@@ -3457,7 +3457,7 @@ def _resolve_quiz_stills_for_movie(tmdb_id, exclude_backdrop=""):
     proxied = []
     tmdb_standby = []
 
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(tasks))
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(tasks))))
     try:
         futs = [ex.submit(_run_source, tg) for tg in tasks]
         try:
@@ -3996,7 +3996,7 @@ def _discover_global_movie_candidates(kind="tasting", exclude_set=None, want=18)
 
     found = []
     seen_ids = set()
-    ex_pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(slice_idxs))
+    ex_pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(slice_idxs))))
     try:
         futs = [ex_pool.submit(_query_slice, idx) for idx in slice_idxs]
         for fut in concurrent.futures.as_completed(futs, timeout=1.8):
@@ -4364,7 +4364,7 @@ def watch_quiz_ready():
     # 3) 첫 기동 등 미캐시 상태일 때 641편 카탈로그에서 무작위 3편 병렬 First-Win 즉시 조회 (~1.5초)
     unplayed = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]
     batch = rng.sample(unplayed, min(3, len(unplayed)))
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(batch))
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(batch))))
     try:
         futs = [ex.submit(_resolve_quiz_stills_for_movie, tid) for tid in batch]
         try:
@@ -4671,7 +4671,7 @@ def watch_tasting_batch():
     if not picked_list:
         avail = [r[0] for r in _QUIZ_CATALOG if r[0] not in ex_set] or [r[0] for r in _QUIZ_CATALOG]
         batch = rng.sample(avail, min(3, len(avail)))
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(batch))
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(batch))))
         try:
             futs = [ex.submit(_resolve_quiz_stills_for_movie, tid) for tid in batch]
             try:
@@ -4700,7 +4700,7 @@ def watch_tasting_batch():
             if len(st_urls) >= 3:
                 return {"tmdb_id": int(tid0), "ko": ko0, "en": en0, "year": yr0, "source": "tmdb_strict", "stills": st_urls}
             return None
-        ex2 = concurrent.futures.ThreadPoolExecutor(max_workers=len(sample2))
+        ex2 = concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(sample2))))
         try:
             for fut in concurrent.futures.as_completed([ex2.submit(_quick_tmdb_row, r) for r in sample2], timeout=3.8):
                 try:

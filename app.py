@@ -116,6 +116,7 @@ _STATIC_EXEMPT_PREFIXES = (
     "/og-v2.png",
     "/apple-touch-icon.png",
     "/shelf-",
+    "/shelf-assets/",
     "/tmdb.svg",
     "/tabs/",
 )
@@ -1975,6 +1976,85 @@ _HOT_STATIC_MEM = {}   # path -> (mtime, etag, mime, raw, gz)
 _HOT_STATIC_LOCK = _threading.Lock()
 
 
+def _minify_js_safe_ram(src_text):
+    """v402: 문자열·정규식·템플릿 리터럴·줄바꿈(ASI)을 100% 보존하면서 주석과 불필요한 들여쓰기만 RAM 적재 시 1회 제거."""
+    out = []
+    st, qch, prev, in_cc = "code", "", "", False
+    i, n = 0, len(src_text)
+    while i < n:
+        ch = src_text[i]
+        nxt = src_text[i + 1] if i + 1 < n else ""
+        if st == "code":
+            if ch == "/" and nxt == "/":
+                st = "lc"
+                i += 2
+                continue
+            if ch == "/" and nxt == "*":
+                st = "bc"
+                i += 2
+                continue
+            if ch == "/" and prev in ("", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", ";", "\n", "n", "e"):
+                if prev in ("n", "e"):
+                    wm = re.search(r"[A-Za-z_$]+$", src_text[:i])
+                    if not (wm and wm.group(0) in ("return", "case", "else")):
+                        out.append(ch)
+                        prev = "/"
+                        i += 1
+                        continue
+                st = "re"
+                in_cc = False
+                out.append(ch)
+                i += 1
+                continue
+            if ch in ('"', "'", "`"):
+                st = "str"
+                qch = ch
+                out.append(ch)
+                i += 1
+                continue
+            out.append(ch)
+            if not ch.isspace():
+                prev = ch
+        elif st == "lc":
+            if ch == "\n":
+                st = "code"
+                out.append("\n")
+                prev = "\n"
+        elif st == "bc":
+            if ch == "*" and nxt == "/":
+                st = "code"
+                out.append(" ")
+                i += 2
+                continue
+        elif st == "str":
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(src_text[i + 1])
+                i += 2
+                continue
+            if ch == qch:
+                st = "code"
+                prev = qch
+        elif st == "re":
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(src_text[i + 1])
+                i += 2
+                continue
+            if ch == "[":
+                in_cc = True
+            elif ch == "]":
+                in_cc = False
+            elif ch == "/" and not in_cc:
+                st = "code"
+                prev = "/"
+        i += 1
+    if st not in ("code", "lc"):
+        return src_text
+    lines = [ln.strip() for ln in "".join(out).splitlines()]
+    return "\n".join(ln for ln in lines if ln)
+
+
 def _get_hot_static_entry(url_path):
     """핵심 CSS/JS/HTML 에셋을 RAM 에 상주(ETag + 최고압축 사전 Gzip + 30초 0-Syscall)시켜 ~0.3ms 응답."""
     now = _time.monotonic()
@@ -1988,7 +2068,7 @@ def _get_hot_static_entry(url_path):
         return None
     mt = os.path.getmtime(fp)
     if hit and hit[0] == mt:
-        refreshed = (hit[0], hit[1], hit[2], hit[3], hit[4], now + 30.0, hit[6])
+        refreshed = (hit[0], hit[1], hit[2], hit[3], hit[4], now + 300.0, hit[6])
         with _HOT_STATIC_LOCK:
             _HOT_STATIC_MEM[url_path] = refreshed
         return refreshed
@@ -1997,6 +2077,13 @@ def _get_hot_static_entry(url_path):
     etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
     if rel.endswith(".js"):
         mime = "application/javascript; charset=utf-8"
+        if not url_path.startswith("/watchroom/vendor/"):
+            try:
+                _js_m = _minify_js_safe_ram(raw.decode("utf-8"))
+                if len(_js_m) > 200:
+                    raw = _js_m.encode("utf-8")
+            except Exception:
+                pass
     elif rel.endswith(".css"):
         mime = "text/css; charset=utf-8"
         try:
@@ -2020,7 +2107,7 @@ def _get_hot_static_entry(url_path):
             br = _brotli.compress(raw, quality=4)
         except Exception:
             br = None
-    entry = (mt, etag, mime, raw, gz, now + 30.0, br)
+    entry = (mt, etag, mime, raw, gz, now + 300.0, br)
     with _HOT_STATIC_LOCK:
         _HOT_STATIC_MEM[url_path] = entry
     return entry
@@ -2237,7 +2324,7 @@ def _optimize_response(resp):
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         elif path.startswith("/watchroom/vendor/"):
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        elif path.startswith("/watchroom/textures/") or path.endswith((".webp", ".woff2")):
+        elif path.startswith(("/watchroom/textures/", "/shelf-assets/")) or path.endswith((".webp", ".woff2")):
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         elif path.startswith("/tabs/"):
             resp.headers["Cache-Control"] = "public, max-age=604800"
@@ -2358,7 +2445,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=401>; rel=preload; as=style, </chunks/home_decks.js?v=401>; rel=preload; as=script, </app.js?v=401>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=402>; rel=preload; as=style, </chunks/home_decks.js?v=402>; rel=preload; as=script, </app.js?v=402>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

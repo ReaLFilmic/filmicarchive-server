@@ -14,9 +14,9 @@ import queue as _queue
 import threading as _threading
 import time as _time
 
-_DB_POOL = _queue.LifoQueue(maxsize=8)
-_DB_IDLE_MAX_SEC = 90.0
-_DB_PING_AFTER_SEC = 10.0
+_DB_POOL = _queue.LifoQueue(maxsize=12)
+_DB_IDLE_MAX_SEC = 120.0
+_DB_PING_AFTER_SEC = 25.0
 
 
 def _open_conn(autocommit=False):

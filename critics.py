@@ -284,8 +284,8 @@ def _load_imdb_dataset_sync():
             gz.readline()
             for raw_line in gz:
                 line_no += 1
-                if (line_no & 0x7FFF) == 0:
-                    time.sleep(0.002)
+                if (line_no & 0x3FFF) == 0:
+                    time.sleep(0.008)
                 t1 = raw_line.find(b"\t")
                 if t1 <= 2:
                     continue
@@ -2200,8 +2200,9 @@ def _boot_and_idle_seed_loop():
        2순위: 홈 실시간/트렌드 레일(현재 상영·인기·평가 많은·한국·고평점 ~100편)
        3순위: 홈 큐레이션 덱 전체(762편, 여러 덱에 겹치는 인기작 우선)
        4순위: 퀴즈 · 3D 블루레이 가게 나머지 작품"""
-    time.sleep(12.0)
+    time.sleep(28.0)
     _preload_db_cache_to_ram()
+    _wait_crit_idle()
     _load_imdb_dataset_sync()
 
     col_map, rec_tids = _load_db_seed_helpers()
@@ -2233,9 +2234,10 @@ def _boot_and_idle_seed_loop():
         if tid in seeded_tids:
             continue
         seeded_tids.add(tid)
+        _wait_crit_idle()
         try:
             if _seed_one_film(tid, "", 0):
-                time.sleep(2.2)
+                time.sleep(2.5)
         except Exception:
             time.sleep(3.5)
 
@@ -2244,9 +2246,10 @@ def _boot_and_idle_seed_loop():
         if tid in seeded_tids:
             continue
         seeded_tids.add(tid)
+        _wait_crit_idle()
         try:
             if _seed_one_film(tid, en_t, yr):
-                time.sleep(2.2)
+                time.sleep(2.5)
         except Exception:
             time.sleep(3.5)
 
@@ -2257,8 +2260,9 @@ def _boot_and_idle_seed_loop():
             if not rtid or rtid in seeded_tids:
                 continue
             seeded_tids.add(rtid)
+            _wait_crit_idle()
             if _seed_one_film(rtid, en_t, yr):
-                time.sleep(2.2)
+                time.sleep(2.8)
         except Exception:
             time.sleep(3.5)
 
@@ -2500,8 +2504,20 @@ def _lookup_meta_fast(tmdb_id, en_title, year, omdb_key, tmdb_key):
     return res
 
 
+_LAST_CRIT_USER_REQ = 0.0
+
+
+def _wait_crit_idle():
+    for _ in range(8):
+        if (time.monotonic() - _LAST_CRIT_USER_REQ) >= 4.0:
+            return
+        time.sleep(0.8)
+
+
 @bp.route("/api/critics/batch", methods=["POST"])
 def get_critics_batch():
+    global _LAST_CRIT_USER_REQ
+    _LAST_CRIT_USER_REQ = time.monotonic()
     body = request.get_json(silent=True) or {}
     items = body.get("items")
     if not isinstance(items, list):
