@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=390>; rel=preload; as=style, </chunks/home_decks.js?v=390>; rel=preload; as=script, </app.js?v=390>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=391>; rel=preload; as=style, </chunks/home_decks.js?v=391>; rel=preload; as=script, </app.js?v=391>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5994,6 +5994,9 @@ _DIR_FILMO_CACHE = {}    # key -> (exp, dict)
 _DIR_FILMO_LOCK = _threading.Lock()
 _YEAR_IDX_CACHE = {}     # year -> (exp, dict)
 _YEAR_IDX_LOCK = _threading.Lock()
+_AWARD_RES_CACHE = {}    # (kind, year) -> (exp, dict)
+_AWARD_RES_LOCK = _threading.Lock()
+_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=16, thread_name_prefix="yr-idx")
 
 _COV_REGION_QUERY = {
     "kr":        {"with_origin_country": "KR", "with_original_language": "ko"},
@@ -6656,31 +6659,53 @@ def api_year_index(year):
         else:
             raw_awards.append((kind, award_labels[kind], "", "", "", _festival_missing_reason(kind, year)))
 
+    def _award_fallback(item):
+        kind, lbl, ko, en, director, reason = item
+        if reason:
+            return {"kind": kind, "award": lbl, "empty": True, "reason": reason, "id": 0, "title": ""}
+        return {
+            "kind": kind, "award": lbl, "empty": False,
+            "ko": ko, "en": en, "director": director,
+            "id": 0, "title": ko or en, "original_title": en or ko,
+            "year": str(year), "poster_path": "", "vote_average": 0.0,
+        }
+
+    def _pick_best_award_hit(res):
+        if not res:
+            return None
+        def _rank(m):
+            rd = str(m.get("release_date") or "")[:4]
+            ry = int(rd) if rd.isdigit() else 0
+            diff = abs(ry - year) if ry > 0 else 99
+            # 0: ±1년 이내(영화제 수상·극장 개봉 시차 허용), 1: ±2년, 2: ±4년, 3: 그 외
+            tier = 0 if diff <= 1 else (1 if diff <= 2 else (2 if diff <= 4 else 3))
+            has_poster = 0 if m.get("poster_path") else 1
+            return (tier, has_poster, diff, -int(m.get("vote_count") or 0))
+        return sorted(res, key=_rank)[0]
+
     def _resolve_award(item):
         kind, lbl, ko, en, director, reason = item
         if reason:
-            return {
-                "kind": kind,
-                "award": lbl,
-                "empty": True,
-                "reason": reason,
-                "id": 0,
-                "title": "",
-            }
-        sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year)}, key, 3.0)
+            return _award_fallback(item)
+        ac_key = (kind, year)
+        with _AWARD_RES_LOCK:
+            ac_hit = _AWARD_RES_CACHE.get(ac_key)
+            if ac_hit and ac_hit[0] > now:
+                return ac_hit[1]
+        # 1회 검색(연도 제한 없음)으로 year-1 / year / year+1 개봉 시차까지 한 번에 매칭 (속도 3~4배↑)
+        sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR"}, key, 2.8)
         res = (sr.get("results") if isinstance(sr, dict) else None) or []
-        if not res:
-            sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year - 1)}, key, 3.0)
-            res = (sr.get("results") if isinstance(sr, dict) else None) or []
-        if not res:
-            sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR"}, key, 3.0)
-            res = (sr.get("results") if isinstance(sr, dict) else None) or []
-            if not res and ko:
-                sr = _cur_tmdb_get("search/movie", {"query": ko, "language": "ko-KR"}, key, 3.0)
-                res = (sr.get("results") if isinstance(sr, dict) else None) or []
-            res = sorted(res, key=lambda m: (abs((int(str(m.get("release_date") or "0")[:4]) if str(m.get("release_date") or "")[:4].isdigit() else 0) - year), -(m.get("vote_count") or 0)))
-        top = res[0] if res else None
-        return {
+        top = _pick_best_award_hit(res)
+        top_yr = int(str(top.get("release_date") or "0")[:4]) if (top and str(top.get("release_date") or "")[:4].isdigit()) else 0
+        if (not top or abs(top_yr - year) > 3) and ko:
+            sr2 = _cur_tmdb_get("search/movie", {"query": ko, "language": "ko-KR"}, key, 2.8)
+            res2 = (sr2.get("results") if isinstance(sr2, dict) else None) or []
+            top2 = _pick_best_award_hit(res2)
+            if top2:
+                t2y = int(str(top2.get("release_date") or "0")[:4]) if str(top2.get("release_date") or "")[:4].isdigit() else 0
+                if not top or abs(t2y - year) < abs(top_yr - year):
+                    top = top2
+        out_item = {
             "kind": kind,
             "award": lbl,
             "empty": False,
@@ -6694,6 +6719,12 @@ def api_year_index(year):
             "poster_path": str((top.get("poster_path") if top else "") or ""),
             "vote_average": round(float((top.get("vote_average") if top else 0) or 0), 1),
         }
+        if out_item["id"] > 0:
+            with _AWARD_RES_LOCK:
+                if len(_AWARD_RES_CACHE) > 800:
+                    _AWARD_RES_CACHE.clear()
+                _AWARD_RES_CACHE[ac_key] = (now + 86400.0, out_item)
+        return out_item
 
     def _pack_disc(d, limit):
         res = (d.get("results") if isinstance(d, dict) else None) or []
@@ -6719,41 +6750,43 @@ def api_year_index(year):
         return out_l
 
     min_vc = "400" if year >= 2000 else ("180" if year >= 1980 else ("80" if year >= 1960 else "35"))
-    fut_awards = [_CUR_RESOLVE_POOL.submit(_resolve_award, a) for a in raw_awards]
-    fut_kr = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+    fut_awards = [_YEAR_IDX_POOL.submit(_resolve_award, a) for a in raw_awards]
+    fut_kr = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", {
         "language": "ko-KR", "primary_release_year": str(year),
         "with_original_language": "ko", "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
-    }, key, 3.8)
-    fut_rev = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+    }, key, 3.6)
+    fut_rev = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", {
         "language": "ko-KR", "primary_release_year": str(year),
         "sort_by": "revenue.desc", "vote_count.gte": "25" if year >= 1980 else "10",
         "include_adult": "false", "page": "1",
-    }, key, 3.8)
-    fut_pop = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+    }, key, 3.6)
+    fut_pop = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", {
         "language": "ko-KR", "primary_release_year": str(year),
         "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
-    }, key, 3.8)
-    fut_rat = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+    }, key, 3.6)
+    fut_rat = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", {
         "language": "ko-KR", "primary_release_year": str(year),
         "sort_by": "vote_average.desc", "vote_count.gte": min_vc, "include_adult": "false", "page": "1",
-    }, key, 3.8)
+    }, key, 3.6)
 
+    # 4개 수상작 슬롯은 타임아웃 시에도 절대 누락하지 않고 fallback 카드로 유지!
     awards_out = []
-    for f in fut_awards:
+    for raw_item, f in zip(raw_awards, fut_awards):
         try:
-            awards_out.append(f.result(timeout=4.5))
+            res_a = f.result(timeout=6.0)
+            awards_out.append(res_a if isinstance(res_a, dict) else _award_fallback(raw_item))
         except Exception:
-            pass
+            awards_out.append(_award_fallback(raw_item))
     try:
-        korean_out = _pack_disc(fut_kr.result(timeout=4.5), 12)
+        korean_out = _pack_disc(fut_kr.result(timeout=5.5), 12)
     except Exception:
         korean_out = []
     try:
-        rev_list = _pack_disc(fut_rev.result(timeout=4.5), 18)
+        rev_list = _pack_disc(fut_rev.result(timeout=5.5), 18)
     except Exception:
         rev_list = []
     try:
-        pop_list = _pack_disc(fut_pop.result(timeout=4.5), 18)
+        pop_list = _pack_disc(fut_pop.result(timeout=5.5), 18)
     except Exception:
         pop_list = []
     # 흥행 순(revenue.desc) 우선 정렬 + 고전 연도 흥행 데이터 부족 시 대표작(vote_count.desc)으로 자연 보충
@@ -6766,12 +6799,13 @@ def api_year_index(year):
             seen_w.add(m["id"])
             world_out.append(m)
     try:
-        rated_out = _pack_disc(fut_rat.result(timeout=4.5), 18)
+        rated_out = _pack_disc(fut_rat.result(timeout=5.5), 18)
     except Exception:
         rated_out = []
 
     dec_key = (year // 10) * 10
     era_note = f"{year}년 · " + _ERA_NOTES.get(dec_key, "동시대 세계 영화사의 주요 작품 단면")
+    all_awards_ok = len(awards_out) == 4 and all(a.get("empty") or int(a.get("id") or 0) > 0 for a in awards_out)
     payload = {
         "ok": True,
         "year": year,
@@ -6780,14 +6814,17 @@ def api_year_index(year):
         "korean": korean_out,
         "world": world_out,
         "worldRated": rated_out,
+        "complete": bool(all_awards_ok and len(world_out) >= 6),
     }
-    with _YEAR_IDX_LOCK:
-        if len(_YEAR_IDX_CACHE) > 120:
-            _YEAR_IDX_CACHE.clear()
-        _YEAR_IDX_CACHE[year] = (now + 43200.0, payload)
+    # 4개 수상작 + 세계 영화가 모두 정상 조회됐을 때만 12시간 캐시 (불완전 결과 캐시 오염 원천 차단!)
+    if payload["complete"]:
+        with _YEAR_IDX_LOCK:
+            if len(_YEAR_IDX_CACHE) > 120:
+                _YEAR_IDX_CACHE.clear()
+            _YEAR_IDX_CACHE[year] = (now + 43200.0, payload)
 
     resp = jsonify(payload)
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp.headers["Cache-Control"] = "public, max-age=3600" if payload["complete"] else "no-store"
     return resp
 
 
