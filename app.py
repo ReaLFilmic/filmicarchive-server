@@ -2314,7 +2314,7 @@ def _optimize_response(resp):
         resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
     # 불변/정적 에셋(Three.js, PBR 텍스처, 버전 쿼리 JS/CSS, 블루레이 쉘)에 장기 브라우저 캐시 부여
     if path == "/watch-sw.js":
-        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         resp.headers["Service-Worker-Allowed"] = "/"
     elif not resp.headers.get("Cache-Control"):
         has_ver = bool(request.args.get("v"))
@@ -2446,7 +2446,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=410>; rel=preload; as=style, </chunks/films_catalog.js?v=410>; rel=preload; as=script, </chunks/home_decks.js?v=410>; rel=preload; as=script, </app.js?v=410>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=411>; rel=preload; as=style, </chunks/films_catalog.js?v=411>; rel=preload; as=script, </chunks/home_decks.js?v=411>; rel=preload; as=script, </app.js?v=411>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
