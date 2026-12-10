@@ -49,7 +49,7 @@
     box-shadow:0 22px 54px rgba(0,0,0,.45);
   }
   .frame{
-    position:relative;width:100%;aspect-ratio:16 / 9;max-height:min(74vh, 620px);
+    position:relative;width:100%;aspect-ratio:16 / 9;max-height:560px;
     background:#050507;overflow:hidden;user-select:none;-webkit-user-select:none;
     touch-action:pan-y;cursor:pointer;
   }
@@ -63,16 +63,17 @@
     background:linear-gradient(180deg,rgba(0,0,0,.22) 0%,transparent 22%,transparent 76%,rgba(0,0,0,.46) 100%);
   }
 
-  /* 좌/우 스틸 전환 화살표 */
+  /* 좌/우 스틸 전환 화살표 (translateY 제거 -> 눌림/호버 시 아래로 뚝 떨어지는 현상 원천 차단!) */
   .nav-arr{
-    position:absolute;top:50%;transform:translateY(-50%);z-index:4;
+    position:absolute;top:calc(50% - 21px);z-index:4;
     width:42px;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
     background:rgba(10,10,14,.56);color:#fff;cursor:pointer;
     display:inline-flex;align-items:center;justify-content:center;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
     transition:background .15s,transform .15s,opacity .15s;
   }
-  .nav-arr:hover{background:rgba(10,10,14,.84);transform:translateY(-50%) scale(1.05)}
+  .nav-arr:hover{background:rgba(10,10,14,.84);transform:scale(1.05)}
+  .nav-arr:active{transform:scale(.96)}
   .nav-arr.prev{left:14px}
   .nav-arr.next{right:14px}
   .nav-arr svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
@@ -200,8 +201,8 @@
     .hd-l h1{font-size:20px}
     .hd-l p{font-size:11.5px}
     .stage-card{border-radius:12px}
-    .frame{aspect-ratio:16 / 10;max-height:58dvh}
-    .nav-arr{width:34px;height:34px}
+    .frame{aspect-ratio:16 / 10;max-height:340px}
+    .nav-arr{width:34px;height:34px;top:calc(50% - 17px)}
     .nav-arr.prev{left:8px}
     .nav-arr.next{right:8px}
     .action-bar{flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px}
@@ -989,6 +990,7 @@
 
   function renderStage() {
     updateStatPill();
+    try { parent.postMessage({ tag: "tasting-state", revealed: !!revealed }, "*"); } catch (e) {}
     if (!current) return;
     var list = getActiveStills();
     if (stillIdx >= list.length) stillIdx = 0;
@@ -1058,11 +1060,12 @@
     }
 
     var ps = $("btnPrevStill"), ns = $("btnNextStill");
-    if (ps) ps.onclick = function (e) { e.preventDefault(); e.stopPropagation(); stepStill(-1); };
-    if (ns) ns.onclick = function (e) { e.preventDefault(); e.stopPropagation(); stepStill(1); };
+    if (ps) ps.onclick = function (e) { e.preventDefault(); e.stopPropagation(); try { ps.blur(); } catch (err) {} stepStill(-1); };
+    if (ns) ns.onclick = function (e) { e.preventDefault(); e.stopPropagation(); try { ns.blur(); } catch (err) {} stepStill(1); };
     Array.prototype.forEach.call(document.querySelectorAll("[data-fdot]"), function (b) {
       b.onclick = function (e) {
         e.preventDefault(); e.stopPropagation();
+        try { b.blur(); } catch (err) {}
         var idx = parseInt(b.getAttribute("data-fdot"), 10);
         if (!isNaN(idx)) { stillIdx = idx; stepStill(0); }
       };
@@ -1104,11 +1107,17 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === " " || e.key === "Enter" || e.key === "n" || e.key === "N") {
+    var k = e.key;
+    if (k === "ArrowRight" || k === "ArrowLeft" || k === " " || k === "Enter" || k === "n" || k === "N") {
       e.preventDefault();
-      handleKeyAction(e.key);
+      e.stopPropagation();
+      handleKeyAction(k);
+    } else if ((k === "ArrowDown" || k === "ArrowUp") && !revealed) {
+      // 블라인드 스틸 감상 중 상/하 방향키로 페이지가 아래로 쭉 내려가는 현상 방지!
+      e.preventDefault();
+      e.stopPropagation();
     }
-  });
+  }, true);
 
   window.addEventListener("message", function (e) {
     var d = e.data;

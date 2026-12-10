@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v372";
-const CACHE_IMG    = "fa-img-v372";
-const CACHE_API    = "fa-api-v372";
+const CACHE_STATIC = "fa-static-v373";
+const CACHE_IMG    = "fa-img-v373";
+const CACHE_API    = "fa-api-v373";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -21,8 +21,9 @@ self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => !KEEP_CACHES.has(k)).map((k) => caches.delete(k)));
+    // v373: Navigation Preload는 OAuth /callback 1회용 code를 이중 소비(invalid_grant)하므로 명시적 비활성화!
     if (self.registration && self.registration.navigationPreload) {
-      try { await self.registration.navigationPreload.enable(); } catch (_) {}
+      try { await self.registration.navigationPreload.disable(); } catch (_) {}
     }
     await self.clients.claim();
   })());
@@ -177,6 +178,14 @@ self.addEventListener("fetch", (e) => {
 
   const acc = req.headers.get("accept") || "";
   if (acc.includes("text/event-stream")) return;
+
+  // OAuth 인증 경로는 캐시 금지 + 구버전 SW 전환 과도기 preloadResponse가 있으면 새 요청 대신 그대로 소비
+  if (url.origin === self.location.origin && (url.pathname === "/callback" || url.pathname === "/login" || url.pathname === "/logout")) {
+    if (e.preloadResponse) {
+      e.respondWith(Promise.resolve(e.preloadResponse).then((r) => r || fetch(req)).catch(() => fetch(req)));
+    }
+    return;
+  }
 
   if (req.mode === "navigate" && url.origin === self.location.origin && SPA_SHELL_PATHS.has(url.pathname)) {
     e.respondWith(networkFirstNav(e, req));

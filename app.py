@@ -2199,8 +2199,8 @@ def _optimize_response(resp):
 oauth = OAuth(app)
 google = oauth.register(
     name="google",
-    client_id=os.environ["GOOGLE_CLIENT_ID"],
-    client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
+    client_id=os.environ["GOOGLE_CLIENT_ID"].strip(),
+    client_secret=os.environ["GOOGLE_CLIENT_SECRET"].strip(),
     # 구글이 알려주는 설정 파일. 주소를 하나하나 적지 않아도 됩니다.
     server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
     client_kwargs={"scope": "openid email profile"},
@@ -2272,7 +2272,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=371>; rel=preload; as=style, </chunks/home_decks.js?v=371>; rel=preload; as=script, </chunks/dynamic_theme.js?v=371>; rel=preload; as=script, </app.js?v=371>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=373>; rel=preload; as=style, </chunks/home_decks.js?v=373>; rel=preload; as=script, </chunks/dynamic_theme.js?v=373>; rel=preload; as=script, </app.js?v=373>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2302,6 +2302,17 @@ def _callback_redirect_uri():
     return url_for("callback", _external=True)
 
 
+_OAUTH_CODE_LOCK = _threading.Lock()
+_OAUTH_CODE_INFLIGHT = {}   # code_hash -> threading.Event
+_OAUTH_CODE_DONE = {}       # code_hash -> (expires_at, uid, nxt)
+
+
+def _no_store_resp(resp):
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    resp.headers["Pragma"] = "no-cache"
+    return resp
+
+
 @app.route("/login")
 def login():
     # 로그인 직전 보던 SPA 경로(?next=/collage 등)가 유효하면 기억해 로그인 후 복귀합니다.
@@ -2314,7 +2325,7 @@ def login():
         session.pop("_oauth_retried", None)
     _clear_stale_oauth_state()
     # 구글 로그인 화면으로 보냅니다. 돌아올 주소를 함께 알려줍니다.
-    return google.authorize_redirect(_callback_redirect_uri())
+    return _no_store_resp(google.authorize_redirect(_callback_redirect_uri()))
 
 
 @app.route("/callback")
@@ -2323,52 +2334,109 @@ def callback():
     if request.args.get("error"):
         _clear_stale_oauth_state()
         session.pop("_oauth_retried", None)
-        return redirect("/")
+        return _no_store_resp(redirect("/"))
 
-    # 임시 코드를 사용자 정보로 바꿉니다. state 불일치·네트워크 지연 시 1회 자동 재시도합니다.
+    # v373: Navigation Preload · 중복 클릭 · 프리페치 등으로 동일한 (code, state)가 2회 도착해도
+    #       구글 1회용 code를 재교환(invalid_grant)하지 않도록 단일 실행 + 35초 결과 공유!
+    code_raw = (request.args.get("code") or "").strip()
+    state_raw = (request.args.get("state") or "").strip()
+    code_key = _hashlib.sha256(f"{code_raw}|{state_raw}".encode("utf-8")).hexdigest() if (code_raw and state_raw) else ""
+    is_leader = True
+    my_ev = None
+
+    if code_key:
+        now_m = _time.monotonic()
+        wait_ev = None
+        cached_res = None
+        with _OAUTH_CODE_LOCK:
+            for k_old in [k for k, v in _OAUTH_CODE_DONE.items() if v[0] <= now_m]:
+                _OAUTH_CODE_DONE.pop(k_old, None)
+            hit = _OAUTH_CODE_DONE.get(code_key)
+            if hit and hit[0] > now_m:
+                cached_res = hit
+            elif code_key in _OAUTH_CODE_INFLIGHT:
+                wait_ev = _OAUTH_CODE_INFLIGHT[code_key]
+                is_leader = False
+            else:
+                my_ev = _threading.Event()
+                _OAUTH_CODE_INFLIGHT[code_key] = my_ev
+                is_leader = True
+
+        if cached_res is not None:
+            session.pop("_oauth_retried", None)
+            _clear_stale_oauth_state()
+            session["user_id"] = cached_res[1]
+            return _no_store_resp(redirect(cached_res[2]))
+
+        if not is_leader and wait_ev is not None:
+            wait_ev.wait(timeout=6.0)
+            with _OAUTH_CODE_LOCK:
+                hit2 = _OAUTH_CODE_DONE.get(code_key)
+            if hit2 and hit2[0] > _time.monotonic():
+                session.pop("_oauth_retried", None)
+                _clear_stale_oauth_state()
+                session["user_id"] = hit2[1]
+                return _no_store_resp(redirect(hit2[2]))
+
     try:
-        token = google.authorize_access_token()
-        info = (token.get("userinfo") if isinstance(token, dict) else None) or google.userinfo(token=token)
-        if not info or not info.get("sub"):
-            raise ValueError("Google userinfo missing sub")
-    except Exception as e:
-        print("[oauth callback] token/state error:", repr(e), flush=True)
-        _clear_stale_oauth_state()
-        if not session.get("_oauth_retried"):
-            session["_oauth_retried"] = 1
-            return redirect(url_for("login", retry="1"))
-        session.pop("_oauth_retried", None)
-        return redirect("/")
-
-    uid = None
-    last_db_err = None
-    for _attempt in range(2):
+        # 임시 코드를 사용자 정보로 바꿉니다. state 불일치·네트워크 지연 시 1회 자동 재시도합니다.
         try:
-            with _db_conn() as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "INSERT INTO users (google_sub, email, name) VALUES (%s, %s, %s) "
-                        "ON CONFLICT (google_sub) DO UPDATE "
-                        "SET email = EXCLUDED.email, name = EXCLUDED.name "
-                        "RETURNING id",
-                        (info["sub"], info.get("email"), info.get("name")),
-                    )
-                    uid = cur.fetchone()[0]
-                conn.commit()
-            last_db_err = None
-            break
+            token = google.authorize_access_token()
+            info = (token.get("userinfo") if isinstance(token, dict) else None) or google.userinfo(token=token)
+            if not info or not info.get("sub"):
+                raise ValueError("Google userinfo missing sub")
         except Exception as e:
-            last_db_err = e
-            print(f"[oauth callback] db upsert retry ({_attempt + 1}/2):", repr(e), flush=True)
-    if last_db_err is not None or uid is None:
-        raise last_db_err or RuntimeError("Failed to upsert user")
+            err_desc = getattr(e, "description", "") or ""
+            print(f"[oauth callback] token/state error: {e!r} desc={err_desc!r} preload={request.headers.get('Service-Worker-Navigation-Preload')!r}", flush=True)
+            _clear_stale_oauth_state()
+            if not session.get("_oauth_retried"):
+                session["_oauth_retried"] = 1
+                return _no_store_resp(redirect(url_for("login", retry="1")))
+            session.pop("_oauth_retried", None)
+            return _no_store_resp(redirect("/"))
 
-    session.pop("_oauth_retried", None)
-    session["user_id"] = uid          # 번호표 발급
-    nxt = session.pop("login_next", None)
-    if nxt not in _SPA_PATHS:
-        nxt = "/"
-    return redirect(nxt)
+        uid = None
+        last_db_err = None
+        for _attempt in range(2):
+            try:
+                with _db_conn() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO users (google_sub, email, name) VALUES (%s, %s, %s) "
+                            "ON CONFLICT (google_sub) DO UPDATE "
+                            "SET email = EXCLUDED.email, name = EXCLUDED.name "
+                            "RETURNING id",
+                            (info["sub"], info.get("email"), info.get("name")),
+                        )
+                        uid = cur.fetchone()[0]
+                    conn.commit()
+                last_db_err = None
+                break
+            except Exception as e:
+                last_db_err = e
+                print(f"[oauth callback] db upsert retry ({_attempt + 1}/2):", repr(e), flush=True)
+        if last_db_err is not None or uid is None:
+            raise last_db_err or RuntimeError("Failed to upsert user")
+
+        session.pop("_oauth_retried", None)
+        session["user_id"] = uid          # 번호표 발급
+        nxt = session.pop("login_next", None)
+        if nxt not in _SPA_PATHS:
+            nxt = "/"
+
+        if code_key:
+            with _OAUTH_CODE_LOCK:
+                if len(_OAUTH_CODE_DONE) > 64:
+                    _OAUTH_CODE_DONE.clear()
+                _OAUTH_CODE_DONE[code_key] = (_time.monotonic() + 35.0, uid, nxt)
+
+        return _no_store_resp(redirect(nxt))
+    finally:
+        if is_leader and my_ev is not None and code_key:
+            with _OAUTH_CODE_LOCK:
+                if _OAUTH_CODE_INFLIGHT.get(code_key) is my_ev:
+                    _OAUTH_CODE_INFLIGHT.pop(code_key, None)
+            my_ev.set()
 
 
 @app.route("/me")
@@ -3868,7 +3936,7 @@ def translate_titles():
 @app.route("/logout")
 def logout():
     session.clear()
-    return redirect("/")
+    return _no_store_resp(redirect("/"))
 
 
 # Render 무료 플랜이 15분 뒤 서버를 끄지 않도록 스스로 깨우는 스레드.

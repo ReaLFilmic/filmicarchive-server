@@ -5299,8 +5299,8 @@
     "html,body,button,a,[role=button]{-webkit-tap-highlight-color:transparent !important;}" +
     "button,a,[role=button]{touch-action:manipulation;}" +
     "button:focus:not(:focus-visible){outline:none;}" +
-    "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
-    "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat){transform:scale(.982) !important;opacity:.86;}" +
+    "button:not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):not(.nav-arr){transition:transform .14s cubic-bezier(.22,1,.36,1),opacity .12s ease,background-color .14s ease,border-color .14s ease,color .14s ease !important;}" +
+    "button:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):not(.nav-arr):active,button.is-pressed:not(:disabled):not(.case):not(.spine):not(.st):not(.tape):not(.fr-dd-opt):not(.fr-dd-btn):not(.hit):not(.seat):not(.nav-arr){transform:scale(.982) !important;opacity:.86;}" +
     "html[data-theme=\"burgundy\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.72) !important;--panel3:rgba(255,244,248,.82) !important;--edge:rgba(255,255,255,.82) !important;--edge-hi:rgba(255,45,95,.55) !important;--lamp:#E82252 !important;--lamp-deep:#C41944 !important;--paper:#1E1016 !important;--ink:#1E1016 !important;--accent:#C41944 !important;--accent-ink:#FFFFFF !important;--mut:#5C3E4B !important;--dim:#856372 !important;--gold:#E82252 !important;--rose:#E82252 !important;--dd-bg:rgba(255,255,255,.74) !important;--dd-menu:rgba(255,250,252,.92) !important;--dd-border:rgba(255,255,255,.86) !important;--lg-rim:rgba(255,88,136,.26);}" +
     "html[data-theme=\"navy\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.74) !important;--panel3:rgba(240,248,255,.84) !important;--edge:rgba(255,255,255,.84) !important;--edge-hi:rgba(0,122,255,.55) !important;--lamp:#007AFF !important;--lamp-deep:#005ECB !important;--paper:#0E1828 !important;--ink:#0E1828 !important;--accent:#005ECB !important;--accent-ink:#FFFFFF !important;--mut:#3B5474 !important;--dim:#627B9B !important;--gold:#007AFF !important;--rose:#007AFF !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(248,252,255,.94) !important;--dd-border:rgba(255,255,255,.88) !important;--lg-rim:rgba(10,132,255,.24);}" +
     "html[data-theme=\"forest\"]{--panel:rgba(255,255,255,.56) !important;--panel2:rgba(255,255,255,.72) !important;--panel3:rgba(240,253,247,.84) !important;--edge:rgba(255,255,255,.82) !important;--edge-hi:rgba(16,185,107,.55) !important;--lamp:#0DA665 !important;--lamp-deep:#0A824F !important;--paper:#0E2018 !important;--ink:#0E2018 !important;--accent:#0A824F !important;--accent-ink:#FFFFFF !important;--mut:#385B4C !important;--dim:#608273 !important;--gold:#0DA665 !important;--rose:#0DA665 !important;--dd-bg:rgba(255,255,255,.76) !important;--dd-menu:rgba(248,255,252,.94) !important;--dd-border:rgba(255,255,255,.86) !important;--lg-rim:rgba(24,188,112,.24);}" +
@@ -5345,7 +5345,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "371";
+  var TAB_VER = "373";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -6044,7 +6044,12 @@
   window.addEventListener("popstate", onHistoryNav);
   window.addEventListener("hashchange", onHistoryNav);
 
-  // 블라인드 테이스팅 탭 진입 시 부모 창에 포커스가 남아 있어도 방향키·Space·Enter가 씹히지 않도록 즉시 전달!
+  // 블라인드 테이스팅 탭 진입 시 부모 창에 포커스가 남아 있어도 방향키·Space·Enter가 씹히거나 화면이 아래로 내려가지 않도록 캡처 단계에서 처리!
+  var _tastingRevealed = false;
+  window.addEventListener("message", function (ev) {
+    var d = ev.data;
+    if (d && d.tag === "tasting-state") _tastingRevealed = !!d.revealed;
+  });
   window.addEventListener("keydown", function (e) {
     if (current !== "tasting") return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -6055,10 +6060,13 @@
       var tf = made["tasting"];
       if (tf && tf.contentWindow) {
         e.preventDefault();
+        e.stopPropagation();
         try { tf.contentWindow.postMessage({ tag: "proto-key", key: k }, "*"); } catch (err) {}
       }
+    } else if ((k === "ArrowDown" || k === "ArrowUp") && !_tastingRevealed) {
+      e.preventDefault();
     }
-  });
+  }, true);
 
   function isMobileUI() { return window.innerWidth <= 760; }
 
@@ -10076,7 +10084,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=371").then(function (mod) {
+          import("/xray.js?v=373").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10089,7 +10097,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=371").then(function (mod) {
+          import("/diorama25d.js?v=373").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
