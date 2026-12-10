@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v405";
-const CACHE_IMG    = "fa-img-v405";
-const CACHE_API    = "fa-api-v405";
+const CACHE_STATIC = "fa-static-v406";
+const CACHE_IMG    = "fa-img-v406";
+const CACHE_API    = "fa-api-v406";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;

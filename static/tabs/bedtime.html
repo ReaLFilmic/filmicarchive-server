@@ -42,8 +42,13 @@
     box-shadow:0 16px 40px rgba(0,0,0,.28);margin-bottom:18px;
   }
   .dial-vis{display:flex;flex-direction:column;align-items:center;gap:10px}
-  .dial-svg-wrap{position:relative;width:196px;height:196px;user-select:none;-webkit-user-select:none}
-  .dial-svg{width:100%;height:100%;display:block}
+  .dial-svg-wrap{position:relative;width:196px;height:196px;user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;border-radius:50%;outline:none}
+  .dial-svg-wrap:focus-visible{box-shadow:0 0 0 2px var(--sky)}
+  .dial-svg-wrap.dragging{cursor:grabbing}
+  .dial-svg{width:100%;height:100%;display:block;overflow:visible}
+  #dialKnob{transition:r .12s ease,filter .12s ease}
+  .dial-svg-wrap:hover #dialKnob,.dial-svg-wrap.dragging #dialKnob{filter:drop-shadow(0 0 6px rgba(56,189,248,.75))}
+  .dial-hint{font-size:10.5px;color:var(--dim);letter-spacing:-.01em;margin-top:-4px}
   .dial-center{
     position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     pointer-events:none;text-align:center;
@@ -172,11 +177,12 @@
 
   <section class="dial-card">
     <div class="dial-vis">
-      <div class="dial-svg-wrap">
+      <div class="dial-svg-wrap" id="dialWrap" role="slider" tabindex="0" aria-label="가용 러닝타임 원형 다이얼 (1분 단위)" aria-valuemin="60" aria-valuemax="230" aria-valuenow="120">
         <svg class="dial-svg" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="82" fill="none" stroke="transparent" stroke-width="28"/>
           <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(148,163,184,.16)" stroke-width="12"/>
           <path id="dialArc" d="" fill="none" stroke="url(#bedGrad)" stroke-width="12" stroke-linecap="round"/>
-          <circle id="dialKnob" cx="100" cy="18" r="7" fill="#ffffff" stroke="#38bdf8" stroke-width="3"/>
+          <circle id="dialKnob" cx="100" cy="18" r="8" fill="#ffffff" stroke="#38bdf8" stroke-width="3"/>
           <defs>
             <linearGradient id="bedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#38bdf8"/>
@@ -190,6 +196,7 @@
           <span id="windowLabel">가용 120분</span>
         </div>
       </div>
+      <div class="dial-hint">다이얼 드래그 · 휠로 1분 단위 조절</div>
       <div class="stepper">
         <button type="button" class="step-btn" id="btnMinus15">-15분</button>
         <input type="time" class="time-in" id="timePicker" aria-label="희망 종료 시각 직접 입력">
@@ -201,7 +208,7 @@
       <div class="ctrl-group">
         <div class="ctrl-lbl"><span>빠른 종료 시각 · 가용 시간 설정</span><span id="rangeSummary">지금부터 120분 이내</span></div>
         <div class="slider-row">
-          <input type="range" id="availSlider" min="65" max="220" step="5" value="120" aria-label="가용 러닝타임 슬라이더">
+          <input type="range" id="availSlider" min="60" max="230" step="1" value="120" aria-label="가용 러닝타임 슬라이더 (1분 단위)">
           <span class="slider-val" id="sliderVal">2시간 00분</span>
         </div>
         <div class="pills" id="presetPills">
@@ -318,8 +325,9 @@
       $("rangeSummary").textContent = "지금 재생 시 최대 " + (availMin + creditSkip) + "분 영화까지 " + fmtHM(target) + " 전 종료";
     }
 
-    // SVG 원형 시계 호 그리기 (0..240분 = 30°..330°)
-    var frac = Math.max(0.08, Math.min(0.96, (availMin - 45) / 195));
+    // v406: SVG 원형 다이얼 (60..230분 = 1분 단위 정확한 1:1 매핑, 시계방향 340°)
+    var MIN_AV = 60, MAX_AV = 230;
+    var frac = Math.max(0.02, Math.min(1, (availMin - MIN_AV) / (MAX_AV - MIN_AV)));
     var startAng = -90;
     var endAng = startAng + frac * 340;
     var rad = function (deg) { return (deg * Math.PI) / 180; };
@@ -327,9 +335,10 @@
     var x0 = cx + r * Math.cos(rad(startAng)), y0 = cy + r * Math.sin(rad(startAng));
     var x1 = cx + r * Math.cos(rad(endAng)),   y1 = cy + r * Math.sin(rad(endAng));
     var largeArc = (endAng - startAng) > 180 ? 1 : 0;
-    var arcEl = $("dialArc"), knobEl = $("dialKnob");
+    var arcEl = $("dialArc"), knobEl = $("dialKnob"), wrapEl = $("dialWrap");
     if (arcEl) arcEl.setAttribute("d", "M " + x0.toFixed(1) + " " + y0.toFixed(1) + " A " + r + " " + r + " 0 " + largeArc + " 1 " + x1.toFixed(1) + " " + y1.toFixed(1));
     if (knobEl) { knobEl.setAttribute("cx", x1.toFixed(1)); knobEl.setAttribute("cy", y1.toFixed(1)); }
+    if (wrapEl) wrapEl.setAttribute("aria-valuenow", String(availMin));
   }
 
   function getRatedIds() {
@@ -583,11 +592,92 @@
 
   // 이벤트 바인딩
   $("availSlider").addEventListener("input", function () {
-    availMin = Number(this.value) || 120;
+    availMin = Math.max(60, Math.min(230, Math.round(Number(this.value) || 120)));
     updateClockAndDial();
     renderResults();
     scheduleFetchPool(false);
   });
+
+  // v406: 원형 다이얼 마우스·터치 드래그 + 휠 + 키보드 1분 단위 정밀 조종
+  (function bindCircularDial() {
+    var wrap = $("dialWrap");
+    if (!wrap) return;
+    var MIN_AV = 60, MAX_AV = 230, ARC_DEG = 340;
+    var dragging = false;
+
+    function minsFromPointer(ev, isMove) {
+      var rect = wrap.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var dx = ev.clientX - cx;
+      var dy = ev.clientY - cy;
+      // 12시(-90°)를 0°로 하여 시계방향 0..360° 계산
+      var deg = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+      var next;
+      if (deg > ARC_DEG) {
+        // 상단 20° 데드존에서는 끝점(60분/230분)으로 자연스럽게 고정
+        next = (deg > ARC_DEG + (360 - ARC_DEG) / 2) ? MIN_AV : MAX_AV;
+      } else {
+        next = Math.round(MIN_AV + (deg / ARC_DEG) * (MAX_AV - MIN_AV));
+      }
+      // 드래그 중 230분 ↔ 60분 경계를 넘어 반대쪽으로 갑자기 튀는 현상 방지
+      if (isMove) {
+        if (availMin >= MAX_AV - 12 && next <= MIN_AV + 18) next = MAX_AV;
+        else if (availMin <= MIN_AV + 12 && next >= MAX_AV - 18) next = MIN_AV;
+      }
+      return Math.max(MIN_AV, Math.min(MAX_AV, next));
+    }
+
+    function applyLive(nextMin) {
+      if (nextMin === availMin) return;
+      availMin = nextMin;
+      updateClockAndDial();
+      renderResults();
+      scheduleFetchPool(false);
+    }
+
+    wrap.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      dragging = true;
+      wrap.classList.add("dragging");
+      try { wrap.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.preventDefault();
+      applyLive(minsFromPointer(ev, false));
+    });
+    wrap.addEventListener("pointermove", function (ev) {
+      if (!dragging) return;
+      ev.preventDefault();
+      applyLive(minsFromPointer(ev, true));
+    });
+    function endDrag(ev) {
+      if (!dragging) return;
+      dragging = false;
+      wrap.classList.remove("dragging");
+      try { wrap.releasePointerCapture(ev.pointerId); } catch (e) {}
+      scheduleFetchPool(false);
+    }
+    wrap.addEventListener("pointerup", endDrag);
+    wrap.addEventListener("pointercancel", endDrag);
+
+    // 마우스 휠로 1분 단위 미세 조절
+    wrap.addEventListener("wheel", function (ev) {
+      ev.preventDefault();
+      var delta = ev.deltaY < 0 ? 1 : -1;
+      applyLive(Math.max(MIN_AV, Math.min(MAX_AV, availMin + delta)));
+    }, { passive: false });
+
+    // 키보드 방향키 1분(Shift+방향키 10분) 조절
+    wrap.addEventListener("keydown", function (ev) {
+      var step = ev.shiftKey ? 10 : 1;
+      if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        applyLive(Math.min(MAX_AV, availMin + step));
+      } else if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+        ev.preventDefault();
+        applyLive(Math.max(MIN_AV, availMin - step));
+      }
+    });
+  })();
   $("btnMinus15").onclick = function () { setAvail(availMin - 15, false); };
   $("btnPlus15").onclick  = function () { setAvail(availMin + 15, false); };
   $("timePicker").addEventListener("change", function () {

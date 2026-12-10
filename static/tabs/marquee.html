@@ -323,13 +323,16 @@
       });
   }
 
-  function setDate(dt) {
+  function setDate(dt, fromInput) {
     var clean = /^\d{4}-\d{2}-\d{2}$/.test(String(dt || "")) ? String(dt) : "1994-10-14";
     if (clean < "1950-01-01") clean = "1950-01-01";
     if (clean > "2026-12-31") clean = "2026-12-31";
+    if (fromInput && clean === state.date && state.data && !state.loading) return;
     state.date = clean;
     var inp = document.getElementById("dateIn");
-    if (inp) inp.value = clean;
+    if (inp && (!fromInput || document.activeElement !== inp)) {
+      if (inp.value !== clean) inp.value = clean;
+    }
     Array.prototype.forEach.call(document.querySelectorAll("[data-dt]"), function (b) {
       b.setAttribute("aria-pressed", String(b.getAttribute("data-dt") === clean));
     });
@@ -461,9 +464,38 @@
   });
 
   var dateIn = document.getElementById("dateIn");
-  document.getElementById("btnGo").onclick = function () { setDate(dateIn.value); };
-  dateIn.addEventListener("change", function () { setDate(dateIn.value); });
-  dateIn.addEventListener("keydown", function (e) { if (e.key === "Enter") setDate(dateIn.value); });
+  var _dateChangeT = 0;
+  function commitDateInput(allowPartialSkip) {
+    var v = String(dateIn.value || "").trim();
+    var m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) {
+      if (!allowPartialSkip) setDate(state.date, false);
+      return;
+    }
+    var yr = parseInt(m[1], 10);
+    // v406: 크롬/엣지에서 연도에 '2'를 입력하면 즉시 '0002-MM-DD'로 change 이벤트가 발생함.
+    // 4자리 연도 입력 도중(1950 미만 등)에는 값을 덮어쓰지 않고 무시해 2000~2026 입력을 정상 허용!
+    if (allowPartialSkip && (yr < 1950 || yr > 2026)) return;
+    setDate(v, !!allowPartialSkip);
+  }
+  document.getElementById("btnGo").onclick = function () {
+    clearTimeout(_dateChangeT);
+    commitDateInput(false);
+  };
+  dateIn.addEventListener("change", function () {
+    clearTimeout(_dateChangeT);
+    _dateChangeT = setTimeout(function () { commitDateInput(true); }, 140);
+  });
+  dateIn.addEventListener("blur", function () {
+    clearTimeout(_dateChangeT);
+    commitDateInput(false);
+  });
+  dateIn.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      clearTimeout(_dateChangeT);
+      commitDateInput(false);
+    }
+  });
 
   document.getElementById("btnRand").onclick = function () {
     var y = 1970 + Math.floor(Math.random() * 56);
