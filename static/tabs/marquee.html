@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>극장가 타임머신 · FILM ARCHIVE</title>
+<style>
+  :root{
+    --bg:transparent;--panel:#131317;--panel2:#1b1b21;--panel3:#24242e;
+    --ink:#F3F3F6;--paper:#F3F3F6;--mut:#9A9AA6;--dim:#727280;
+    --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.24);
+    --accent:#F59E0B;--accent2:#38BDF8;--accent-ink:#111114;--gold:#FACC15;--mint:#34D399;
+    --mq-bg:#14120F;--mq-rim:rgba(250,204,21,.34);--mq-glow:rgba(250,204,21,.12);
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Archivo","Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --panel:#FFFFFF;--panel2:#F4F4F7;--panel3:#EAEAEF;
+    --ink:#141416;--paper:#141416;--mut:#555562;--dim:#787886;
+    --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.22);
+    --accent:#B45309;--accent2:#0284C7;--accent-ink:#FFFFFF;--gold:#CA8A04;--mint:#059669;
+    --mq-bg:#FAF6EE;--mq-rim:rgba(180,83,9,.32);--mq-glow:rgba(180,83,9,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:transparent;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  button,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent;font-family:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:8px 6px 52px}
+
+  /* Retro-Modern Editorial Marquee Header */
+  .mq-hero{position:relative;background:var(--mq-bg);border:1px solid var(--mq-rim);border-radius:18px;padding:20px 20px 16px;margin:0 0 16px;overflow:hidden;box-shadow:0 16px 36px -22px rgba(0,0,0,.6),inset 0 1px 0 var(--mq-glow)}
+  .mq-hero::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 14px,transparent 14px 22px);opacity:.78}
+  .mq-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+  .kicker{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:5px}
+  .mq-title{margin:0;font-size:25px;font-weight:900;letter-spacing:-.03em;line-height:1.18;word-break:keep-all}
+  .mq-sub{margin:6px 0 0;font-size:13px;color:var(--mut);line-height:1.5;word-break:keep-all}
+
+  .date-ctrl{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .date-in{height:40px;padding:0 12px;border-radius:11px;border:1px solid var(--edge-hi);background:var(--panel2);color:var(--ink);font-size:15px;font-weight:800;letter-spacing:.01em;outline:none}
+  .date-in:focus{border-color:var(--accent)}
+  .dbtn{height:40px;padding:0 14px;border-radius:11px;border:1px solid var(--edge);background:var(--panel2);color:var(--ink);font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:border-color .14s,background .14s}
+  .dbtn:hover{border-color:var(--edge-hi);background:var(--panel3)}
+  .dbtn.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+
+  .fact-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:15px;padding-top:14px;border-top:1px solid var(--edge)}
+  .fact{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+  .fact span{font-size:10.8px;font-weight:700;color:var(--mut)}
+  .fact strong{font-size:15.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fact small{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .preset-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .plbl{font-size:11px;font-weight:800;color:var(--dim);margin-right:3px;white-space:nowrap}
+  .pchip{border:1px solid var(--edge);background:var(--panel);color:var(--mut);font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:border-color .14s,color .14s,background .14s}
+  .pchip:hover{color:var(--ink);border-color:var(--edge-hi)}
+  .pchip[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+
+  .sect{margin:0 0 22px}
+  .sect-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 11px;padding:0 2px}
+  .sect-hd h2{margin:0;font-size:16.5px;font-weight:800;letter-spacing:-.02em;word-break:keep-all}
+  .sect-hd span{font-size:12px;color:var(--mut)}
+
+  /* Illuminated Marquee Board (Top 6 Headliners) */
+  .board{background:var(--mq-bg);border:1px solid var(--mq-rim);border-radius:16px;padding:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .mslot{position:relative;display:flex;gap:11px;align-items:center;padding:10px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;transition:transform .14s,border-color .14s}
+  .mslot:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .mslot.is-seen{border-color:color-mix(in srgb,var(--gold) 52%,var(--edge))}
+  .mpost{width:56px;height:84px;border-radius:8px;background:var(--panel3);overflow:hidden;flex:none}
+  .mpost img{width:100%;height:100%;object-fit:cover;display:block}
+  .minfo{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+  .mscreen{font-size:10px;font-weight:900;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .minfo b{font-size:14px;font-weight:800;line-height:1.24;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .minfo small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .my-pill{display:inline-flex;align-items:center;padding:1.5px 6.5px;border-radius:999px;font-size:10px;font-weight:800;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 36%,transparent)}
+
+  .film-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
+  .fcard{border:1px solid var(--edge);background:var(--panel);border-radius:12px;overflow:hidden;padding:0;text-align:left;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;transition:transform .14s,border-color .14s}
+  .fcard:hover{transform:translateY(-2px);border-color:var(--edge-hi)}
+  .fcard.is-seen{border-color:color-mix(in srgb,var(--gold) 50%,var(--edge))}
+  .fpost{position:relative;aspect-ratio:2/3;background:var(--panel3);overflow:hidden}
+  .fpost img{width:100%;height:100%;object-fit:cover;display:block}
+  .fpost-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:11px;color:var(--mut);font-weight:700}
+  .fbadge{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(10,12,16,.86);color:#FACC15;border:1px solid rgba(250,204,21,.45)}
+  .fbadge.done{color:#34D399;border-color:rgba(52,211,153,.45)}
+  .fdate{position:absolute;bottom:6px;left:6px;padding:1.5px 6px;border-radius:6px;font-size:9.8px;font-weight:800;background:rgba(10,12,16,.82);color:#E5E5EC}
+  .fmeta{padding:8px 9px 9px;display:flex;flex-direction:column;gap:2px}
+  .fmeta b{font-size:12.5px;font-weight:700;line-height:1.26;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .imdb-slot{display:inline-flex;align-items:center;min-height:17px;margin-top:2px}
+  .imdb-line{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink)}
+  .imdb-line b{font-weight:800}
+  .imdb-b{font-style:normal;font-size:9px;font-weight:900;padding:1px 4px;border-radius:4px;background:#F5C518;color:#111114;line-height:1.2}
+  .imdb-none,.imdb-wait{font-size:10.5px;color:var(--dim)}
+
+  .skel-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
+  .skel{aspect-ratio:2/3;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);animation:sh 1.2s infinite ease-in-out}
+  @keyframes sh{0%,100%{opacity:.5}50%{opacity:1}}
+  .err-box{padding:24px 16px;border-radius:14px;background:var(--panel);border:1px dashed var(--edge-hi);text-align:center}
+  .err-box p{margin:0 0 12px;font-size:13px;color:var(--mut)}
+
+  @media (max-width:980px){
+    .fact-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .board{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .film-grid,.skel-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:680px){
+    .wrap{padding:6px 10px 84px}
+    .mq-hero{padding:14px 13px 13px;border-radius:15px}
+    .mq-title{font-size:19.5px}
+    .mq-sub{font-size:12px}
+    .date-ctrl{width:100%}
+    .date-in{flex:1;min-width:138px;height:36px;font-size:14px}
+    .dbtn{height:36px;padding:0 11px;font-size:11.8px}
+    .fact{padding:9px 10px}
+    .fact strong{font-size:13.8px}
+    .preset-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+    .preset-row::-webkit-scrollbar{display:none}
+    .sect-hd{flex-direction:column;align-items:flex-start;gap:2px}
+    .sect-hd h2{font-size:15.5px}
+    .board{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+    .mslot{padding:8px;gap:8px;align-items:flex-start}
+    .mpost{width:44px;height:66px}
+    .minfo b{font-size:12.4px}
+    .film-grid,.skel-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .fmeta{padding:6px 7px 7px}
+    .fmeta b{font-size:11.5px}
+  }
+  @media (max-width:360px){
+    .board{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="appRoot">
+  <div class="mq-hero">
+    <div class="mq-top">
+      <div>
+        <span class="kicker">TIME-MACHINE MARQUEE · NOW SHOWING ARCHIVE</span>
+        <h1 class="mq-title" id="mqTitle">특정 날짜의 극장가 타임머신</h1>
+        <p class="mq-sub" id="mqSub">태어난 날이나 기억 속 특정 날짜를 고르면 그 주간 극장 간판에 걸려 있던 영화들을 복원합니다.</p>
+      </div>
+      <div class="date-ctrl">
+        <input type="date" class="date-in" id="dateIn" min="1950-01-01" max="2026-12-31" value="1994-10-14" aria-label="날짜 선택">
+        <button type="button" class="dbtn pri" id="btnGo">이동</button>
+        <button type="button" class="dbtn" id="btnRand">랜덤 날짜</button>
+      </div>
+    </div>
+
+    <div class="fact-strip" id="factStrip">
+      <div class="fact"><span>선택한 날짜</span><strong id="fDate">1994.10.14</strong><small id="fDay">불러오는 중…</small></div>
+      <div class="fact"><span>당시 평균 영화표(참고)</span><strong id="fTicket">—</strong><small id="fTicketUs">연도별 평균 관람권 추정치</small></div>
+      <div class="fact"><span>그 주간 간판 대표작</span><strong id="fTop">—</strong><small id="fTopSub">당시 박스오피스·화제작</small></div>
+      <div class="fact"><span>내 서재 감상 현황</span><strong id="fMine">—</strong><small id="fMineSub">그날 극장가 작품 중</small></div>
+    </div>
+
+    <div class="preset-row">
+      <span class="plbl">명장면의 날</span>
+      <button type="button" class="pchip" data-dt="1960-06-16">1960.06.16 싸이코</button>
+      <button type="button" class="pchip" data-dt="1979-08-15">1979.08.15 지옥의 묵시록</button>
+      <button type="button" class="pchip" data-dt="1994-10-14">1994.10.14 펄프 픽션</button>
+      <button type="button" class="pchip" data-dt="1999-03-31">1999.03.31 매트릭스</button>
+      <button type="button" class="pchip" data-dt="2003-11-21">2003.11.21 올드보이</button>
+      <button type="button" class="pchip" data-dt="2019-05-30">2019.05.30 기생충</button>
+      <button type="button" class="pchip" id="btnToday">오늘 극장가</button>
+    </div>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  function getAPP() {
+    try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; } catch (e) {}
+    return window.APP || null;
+  }
+  var IMG = "https://image.tmdb.org/t/p/";
+  var IMDB_LS_KEY = "fa_imdb_scores_v1";
+  var IMDB_TTL = 14 * 86400000;
+  var imdbStore = (function () {
+    try { return JSON.parse(localStorage.getItem(IMDB_LS_KEY) || "{}") || {}; } catch (e) { return {}; }
+  })();
+  var imdbInFlight = {};
+  var cache = {};
+  var _abort = null;
+  var _imdbAbort = null;
+
+  var state = {
+    date: "1994-10-14",
+    loading: false,
+    data: null,
+    err: ""
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function postHeight() {
+    try {
+      var el = document.getElementById("appRoot");
+      var h = Math.max(460, Math.ceil((el ? el.scrollHeight : document.documentElement.scrollHeight) + 28));
+      window.parent.postMessage({ tag: "proto-height", k: "marquee", h: h }, "*");
+    } catch (e) {}
+  }
+  function openDetail(item) {
+    var APP = getAPP();
+    if (APP && typeof APP.openDetail === "function") { APP.openDetail(item); return; }
+    try { window.parent.postMessage({ tag: "proto-detail", item: item }, "*"); } catch (e) {}
+  }
+
+  function lookupImdb(tid) {
+    if (!tid) return { val: 0, done: true };
+    var k = String(tid);
+    var APP = getAPP();
+    var cr = APP && APP.crit && APP.crit["t" + k];
+    if (cr && cr.imdb != null && Number(cr.imdb) > 0) return { val: Number(cr.imdb), done: true };
+    var st = imdbStore[k];
+    if (st && (Date.now() - (st._ts || 0)) < IMDB_TTL) return { val: Number(st.imdb) || 0, done: true };
+    return { val: 0, done: false };
+  }
+  function formatImdbHtml(tid, compact) {
+    var info = lookupImdb(tid);
+    if (info.val > 0) return '<span class="imdb-line"><i class="imdb-b">IMDb</i><b>' + info.val.toFixed(1) + '</b></span>';
+    if (info.done) return compact ? '' : '<span class="imdb-none">IMDb —</span>';
+    return compact ? '' : '<span class="imdb-wait">IMDb ···</span>';
+  }
+  function hydrateImdb(d, dt) {
+    if (!d) return;
+    var pool = [].concat(d.globalNow || [], d.koreanNow || []);
+    var todo = [], seen = {};
+    pool.forEach(function (m) {
+      if (!m || !m.id || seen[m.id]) return;
+      seen[m.id] = 1;
+      if (lookupImdb(m.id).done || imdbInFlight[m.id]) return;
+      imdbInFlight[m.id] = 1;
+      todo.push({ id: m.id, en: m.original_title || m.title || "", year: String(m.year || dt.slice(0, 4)) });
+    });
+    if (!todo.length) return;
+    if (_imdbAbort) { try { _imdbAbort.abort(); } catch (e) {} }
+    _imdbAbort = (typeof AbortController === "function") ? new AbortController() : null;
+    var sig = _imdbAbort ? _imdbAbort.signal : undefined;
+    for (var i = 0; i < todo.length; i += 18) {
+      (function (chunk) {
+        var opts = { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: chunk }) };
+        if (sig) opts.signal = sig;
+        fetch("/api/critics/batch", opts).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          var scores = (j && j.scores) || {};
+          chunk.forEach(function (it) {
+            delete imdbInFlight[it.id];
+            var s = scores[String(it.id)] || {};
+            var iv = (s.imdb != null && Number(s.imdb) > 0) ? Number(s.imdb) : 0;
+            imdbStore[String(it.id)] = { imdb: iv, _ts: Date.now() };
+            if (state.date === dt) {
+              var nodes = document.querySelectorAll('[data-imdb-slot="' + it.id + '"]');
+              Array.prototype.forEach.call(nodes, function (el) {
+                el.innerHTML = formatImdbHtml(it.id, el.getAttribute("data-imdb-compact") === "1");
+              });
+            }
+          });
+          try { localStorage.setItem(IMDB_LS_KEY, JSON.stringify(imdbStore)); } catch (e) {}
+        }).catch(function () {
+          chunk.forEach(function (it) { delete imdbInFlight[it.id]; });
+        });
+      })(todo.slice(i, i + 18));
+    }
+  }
+
+  function getUserLookup() {
+    var APP = getAPP();
+    var byTid = {};
+    if (!APP || !Array.isArray(APP.library)) return byTid;
+    APP.library.forEach(function (f) {
+      if (!f || !f.id) return;
+      var sc = typeof APP.score === "function" ? (Number(APP.score(f.id)) || 0) : 0;
+      var rec = typeof APP.rec === "function" ? APP.rec(f.id) : null;
+      var st = rec && rec.status;
+      var seen = (sc > 0) || (st === "done") || (st === "watching") || (!st);
+      if (st === "wish" && !(sc > 0)) seen = false;
+      var tid = f.tmdbId || (String(f.id).match(/^t(\d+)$/) ? parseInt(String(f.id).slice(1), 10) : 0);
+      if (tid) byTid[tid] = { film: f, score: sc, seen: seen };
+    });
+    return byTid;
+  }
+
+  function fetchDate(dt, attempt) {
+    if (_abort) { try { _abort.abort(); } catch (e) {} }
+    _abort = (typeof AbortController === "function") ? new AbortController() : null;
+    var opts = { credentials: "same-origin" };
+    if (_abort) opts.signal = _abort.signal;
+    fetch("/api/marquee?date=" + encodeURIComponent(dt) + "&v=397", opts)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (state.date !== dt) return;
+        if (d && d.ok) {
+          cache[dt] = d;
+          state.loading = false;
+          state.data = d;
+          state.err = "";
+          hydrateImdb(d, dt);
+          render();
+          return;
+        }
+        if (attempt < 1) {
+          setTimeout(function () { if (state.date === dt) fetchDate(dt, attempt + 1); }, 650);
+          return;
+        }
+        state.loading = false;
+        state.data = null;
+        state.err = "해당 날짜의 극장가 정보를 불러오지 못했습니다.";
+        render();
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        if (state.date !== dt) return;
+        if (attempt < 1) {
+          setTimeout(function () { if (state.date === dt) fetchDate(dt, attempt + 1); }, 650);
+          return;
+        }
+        state.loading = false;
+        state.data = null;
+        state.err = "네트워크 오류로 불러오지 못했습니다.";
+        render();
+      });
+  }
+
+  function setDate(dt) {
+    var clean = /^\d{4}-\d{2}-\d{2}$/.test(String(dt || "")) ? String(dt) : "1994-10-14";
+    if (clean < "1950-01-01") clean = "1950-01-01";
+    if (clean > "2026-12-31") clean = "2026-12-31";
+    state.date = clean;
+    var inp = document.getElementById("dateIn");
+    if (inp) inp.value = clean;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-dt]"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-dt") === clean));
+    });
+    document.getElementById("fDate").textContent = clean.replace(/-/g, ".");
+    if (cache[clean]) {
+      state.loading = false;
+      state.data = cache[clean];
+      state.err = "";
+      render();
+      hydrateImdb(cache[clean], clean);
+      return;
+    }
+    state.loading = true;
+    state.err = "";
+    document.getElementById("fDay").textContent = "극장 간판 복원 중…";
+    render();
+    fetchDate(clean, 0);
+  }
+
+  function renderFilmGrid(list, byTid) {
+    if (!list || !list.length) return '<p style="font-size:12.5px;color:var(--mut);margin:4px 0">이 기간에 기록된 상영작이 부족합니다.</p>';
+    return '<div class="film-grid">' + list.map(function (m) {
+      var u = byTid[m.id];
+      var isSeen = !!(u && u.seen);
+      var sc = u ? u.score : 0;
+      var pu = m.poster_path ? (IMG + "w342" + m.poster_path) : "";
+      var badge = sc > 0 ? '<span class="fbadge">★ ' + sc.toFixed(1) + '</span>' : (isSeen ? '<span class="fbadge done">감상함</span>' : '');
+      return '<button type="button" class="fcard' + (isSeen ? ' is-seen' : '') + '" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
+        '<div class="fpost">' +
+          (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') +
+          badge +
+          (m.release_date ? '<span class="fdate">' + esc(m.release_date.slice(5).replace("-", ".")) + ' 개봉</span>' : '') +
+        '</div>' +
+        '<div class="fmeta"><b>' + esc(m.title) + '</b><span class="imdb-slot" data-imdb-slot="' + m.id + '">' + formatImdbHtml(m.id, false) + '</span></div>' +
+      '</button>';
+    }).join("") + '</div>';
+  }
+
+  function render() {
+    var content = document.getElementById("content");
+    if (!content) return;
+    if (state.loading) {
+      content.innerHTML = '<div class="skel-grid">' + Array(12).join('<div class="skel"></div>') + '<div class="skel"></div></div>';
+      postHeight();
+      return;
+    }
+    if (state.err || !state.data) {
+      content.innerHTML = '<div class="err-box"><p>' + esc(state.err || "데이터가 없습니다.") + '</p><button type="button" class="dbtn pri" id="btnRetry">다시 시도</button></div>';
+      var rb = document.getElementById("btnRetry");
+      if (rb) rb.onclick = function () { setDate(state.date); };
+      postHeight();
+      return;
+    }
+
+    var d = state.data;
+    var byTid = getUserLookup();
+    document.getElementById("mqTitle").textContent = d.dateKo + " 극장가 간판";
+    document.getElementById("mqSub").textContent = d.eraNote || "";
+    document.getElementById("fDate").textContent = d.date.replace(/-/g, ".");
+    document.getElementById("fDay").textContent = d.weekdayKo + " · " + (d.windowLabel || "개봉 상영권");
+    document.getElementById("fTicket").textContent = d.ticketKr || "—";
+    document.getElementById("fTicketUs").textContent = "미국 평균 " + (d.ticketUs || "—") + " (연도 참고치)";
+
+    var topFilm = (d.globalNow && d.globalNow[0]) || (d.koreanNow && d.koreanNow[0]) || null;
+    document.getElementById("fTop").textContent = topFilm ? topFilm.title : "—";
+    document.getElementById("fTopSub").textContent = topFilm && topFilm.release_date ? (topFilm.release_date + " 개봉") : "당시 대표 화제작";
+
+    var allPool = {};
+    [].concat(d.globalNow || [], d.koreanNow || []).forEach(function (m) { if (m && m.id) allPool[m.id] = 1; });
+    var totalUniq = Object.keys(allPool).length;
+    var seenCnt = 0;
+    Object.keys(allPool).forEach(function (tid) { if (byTid[tid] && byTid[tid].seen) seenCnt++; });
+    document.getElementById("fMine").textContent = seenCnt + " / " + totalUniq + "편 감상";
+    document.getElementById("fMineSub").textContent = seenCnt ? "그날 걸려 있던 작품 중 내 기록" : "아직 안 본 그날의 상영작들";
+
+    var headliners = (d.globalNow || []).slice(0, 6);
+    var html = "";
+    if (headliners.length) {
+      html += '<section class="sect"><div class="sect-hd"><h2>NOW SHOWING · 그날의 극장 간판</h2><span>' + esc(d.dateKo) + ' 주요 상영관 대표 헤드라이너</span></div>' +
+        '<div class="board">' + headliners.map(function (m, i) {
+          var u = byTid[m.id];
+          var isSeen = !!(u && u.seen);
+          var sc = u ? u.score : 0;
+          var pu = m.poster_path ? (IMG + "w185" + m.poster_path) : "";
+          return '<button type="button" class="mslot' + (isSeen ? ' is-seen' : '') + '" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
+            '<div class="mpost">' + (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') + '</div>' +
+            '<div class="minfo">' +
+              '<span class="mscreen">SCREEN ' + (i + 1) + '</span>' +
+              '<b>' + esc(m.title) + '</b>' +
+              '<small>' + esc(m.release_date ? (m.release_date + " 개봉") : (m.original_title || "")) + '</small>' +
+              '<div class="mrow">' +
+                '<span class="imdb-slot" data-imdb-slot="' + m.id + '" data-imdb-compact="1">' + formatImdbHtml(m.id, true) + '</span>' +
+                (sc > 0 ? '<span class="my-pill">내 ★' + sc.toFixed(1) + '</span>' : (isSeen ? '<span class="my-pill">감상함</span>' : '')) +
+              '</div>' +
+            '</div>' +
+          '</button>';
+        }).join("") + '</div></section>';
+    }
+
+    if (d.globalNow && d.globalNow.length) {
+      html += '<section class="sect"><div class="sect-hd"><h2>전 세계 극장 동시 상영작</h2><span>기준일 전후 극장 개봉 흥행·화제작</span></div>' +
+        renderFilmGrid(d.globalNow, byTid) + '</section>';
+    }
+
+    if (d.koreanNow && d.koreanNow.length) {
+      html += '<section class="sect"><div class="sect-hd"><h2>그날의 한국 극장가</h2><span>동시기 한국 영화 개봉·상영작</span></div>' +
+        renderFilmGrid(d.koreanNow, byTid) + '</section>';
+    }
+
+    content.innerHTML = html || '<p style="font-size:13px;color:var(--mut)">표시할 작품이 없습니다.</p>';
+    postHeight();
+    setTimeout(postHeight, 120);
+  }
+
+  // 단일 이벤트 위임
+  document.getElementById("content").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest("[data-open-tmdb]");
+    if (!b) return;
+    var tid = parseInt(b.getAttribute("data-open-tmdb"), 10);
+    if (!tid) return;
+    openDetail({
+      kind: "tmdb", tmdbId: tid,
+      title: b.getAttribute("data-t") || "",
+      en: b.getAttribute("data-en") || "",
+      year: b.getAttribute("data-y") || "",
+      poster: b.getAttribute("data-p") || "",
+      tmdbVote: parseFloat(b.getAttribute("data-v") || "0") || 0
+    });
+  });
+
+  var dateIn = document.getElementById("dateIn");
+  document.getElementById("btnGo").onclick = function () { setDate(dateIn.value); };
+  dateIn.addEventListener("change", function () { setDate(dateIn.value); });
+  dateIn.addEventListener("keydown", function (e) { if (e.key === "Enter") setDate(dateIn.value); });
+
+  document.getElementById("btnRand").onclick = function () {
+    var y = 1970 + Math.floor(Math.random() * 56);
+    var m = 1 + Math.floor(Math.random() * 12);
+    var day = 1 + Math.floor(Math.random() * 28);
+    var s = y + "-" + String(m).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    setDate(s);
+  };
+  document.getElementById("btnToday").onclick = function () {
+    var d = new Date();
+    var s = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    setDate(s);
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dt]"), function (b) {
+    b.onclick = function () { setDate(b.getAttribute("data-dt")); };
+  });
+
+  window.addEventListener("message", function (ev) {
+    if (ev.data && ev.data.tag === "proto-shown" && ev.data.k === "marquee") render();
+  });
+
+  if (typeof ResizeObserver === "function") {
+    try { new ResizeObserver(postHeight).observe(document.getElementById("appRoot")); } catch (e) {}
+  }
+  setDate(state.date);
+  window.addEventListener("resize", postHeight);
+})();
+</script>
+</body>
+</html>

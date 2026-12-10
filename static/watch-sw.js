@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v396";
-const CACHE_IMG    = "fa-img-v396";
-const CACHE_API    = "fa-api-v396";
+const CACHE_STATIC = "fa-static-v397";
+const CACHE_IMG    = "fa-img-v397";
+const CACHE_API    = "fa-api-v397";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -10,7 +10,7 @@ let _imgWriteTick = 0;
 const SPA_SHELL_PATHS = new Set([
   "/", "/home", "/rate", "/mypage", "/shelf", "/record", "/collage", "/zine", "/taste",
   "/collection", "/tasting", "/bedtime", "/atlas", "/alchemy", "/calendar", "/biff",
-  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board", "/show", "/lab", "/coverage", "/ranker", "/yearindex"
+  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board", "/show", "/lab", "/coverage", "/ranker", "/yearindex", "/marquee"
 ]);
 
 self.addEventListener("install", () => {
@@ -76,6 +76,7 @@ function isSwrApi(url) {
     p === "/api/collection-posters" ||
     p === "/api/atlas/region-films" ||
     p.startsWith("/api/year-index/") ||
+    p === "/api/marquee" ||
     p === "/api/coverage/gap-picks" ||
     p === "/api/taste/festival-db"
   );

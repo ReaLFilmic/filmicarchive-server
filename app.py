@@ -274,7 +274,19 @@ def tmdb_proxy(subpath):
     with _TMDB_PROXY_LOCK:
         hit = _TMDB_PROXY_CACHE.get(ckey)
         if hit and hit[0] > now:
-            return Response(hit[2], status=hit[1], mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800"})
+            return Response(hit[2], status=hit[1], mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800", "X-Cache": "RAM"})
+
+    is_movie_detail = bool(re.match(r"^movie/\d+$", clean))
+    db_md_key = f"md:v1:{ckey}" if is_movie_detail else None
+    if db_md_key and "_akv_get_one" in globals():
+        db_md = _akv_get_one(db_md_key, 7 * 86400)
+        if isinstance(db_md, dict) and db_md.get("id"):
+            body_db = json.dumps(db_md, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            with _TMDB_PROXY_LOCK:
+                if len(_TMDB_PROXY_CACHE) >= 2400:
+                    _TMDB_PROXY_CACHE.clear()
+                _TMDB_PROXY_CACHE[ckey] = (now + 1800.0, 200, body_db)
+            return Response(body_db, status=200, mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800", "X-Cache": "DB"})
 
     headers = {"User-Agent": "FILM-ARCHIVE/1.0", "Accept": "application/json"}
     upstream_params = dict(params)
@@ -304,13 +316,38 @@ def tmdb_proxy(subpath):
                 f"https://api.themoviedb.org/3/{clean}",
                 params=upstream_params,
                 headers=headers,
-                timeout=4.5,
+                timeout=6.5,
             )
             if r.status_code not in (429, 500, 502, 503, 504) or _att == 1:
                 break
-            _time.sleep(0.22)
+            _time.sleep(0.28)
         body = r.content
-        if r.status_code == 200 and len(body) < 400_000:
+        if r.status_code == 200 and is_movie_detail and len(body) < 3_500_000:
+            # v397: 작품 상세 응답의 비대한 images/credits/videos 배열을 경량 절삭 (~800KB -> ~20KB) + PostgreSQL 영구 캐시!
+            try:
+                _md_obj = r.json()
+                if isinstance(_md_obj, dict) and _md_obj.get("id"):
+                    _imgs = _md_obj.get("images")
+                    if isinstance(_imgs, dict):
+                        if isinstance(_imgs.get("backdrops"), list): _imgs["backdrops"] = _imgs["backdrops"][:24]
+                        if isinstance(_imgs.get("posters"), list):   _imgs["posters"]   = _imgs["posters"][:18]
+                        if isinstance(_imgs.get("logos"), list):     _imgs["logos"]     = _imgs["logos"][:8]
+                    _creds = _md_obj.get("credits")
+                    if isinstance(_creds, dict):
+                        if isinstance(_creds.get("cast"), list): _creds["cast"] = _creds["cast"][:24]
+                        if isinstance(_creds.get("crew"), list):
+                            _key_jobs = {"Director", "Screenplay", "Writer", "Director of Photography", "Original Music Composer", "Editor", "Producer"}
+                            _pri = [c for c in _creds["crew"] if isinstance(c, dict) and c.get("job") in _key_jobs]
+                            _creds["crew"] = _pri[:45] if _pri else _creds["crew"][:45]
+                    _vids = _md_obj.get("videos")
+                    if isinstance(_vids, dict) and isinstance(_vids.get("results"), list):
+                        _vids["results"] = _vids["results"][:16]
+                    body = json.dumps(_md_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                    if db_md_key and "_akv_save_async" in globals():
+                        _akv_save_async({db_md_key: _md_obj})
+            except Exception:
+                pass
+        if r.status_code == 200 and len(body) < 2_500_000:
             ttl = 3600.0 if clean.startswith(("configuration", "genre/")) else (1800.0 if clean.startswith("movie/") else 900.0)
             with _TMDB_PROXY_LOCK:
                 if len(_TMDB_PROXY_CACHE) >= 2400:
@@ -1886,7 +1923,7 @@ _HOT_STATIC_PATHS = frozenset((
     "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
-    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/ranker.html", "/tabs/yearindex.html",
+    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/ranker.html", "/tabs/yearindex.html", "/tabs/marquee.html",
     "/tabs/mypage.html", "/tabs/seatview.html", "/tabs/shop.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js",
@@ -2217,7 +2254,7 @@ google = oauth.register(
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
     "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
-    "quiz", "shop", "board", "search", "show", "lab", "coverage", "ranker", "yearindex",
+    "quiz", "shop", "board", "search", "show", "lab", "coverage", "ranker", "yearindex", "marquee",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
 
@@ -2278,7 +2315,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=396>; rel=preload; as=style, </chunks/home_decks.js?v=396>; rel=preload; as=script, </app.js?v=396>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=397>; rel=preload; as=style, </chunks/home_decks.js?v=397>; rel=preload; as=script, </app.js?v=397>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5994,7 +6031,7 @@ _YEAR_IDX_CACHE = {}     # year -> (exp, dict)
 _YEAR_IDX_LOCK = _threading.Lock()
 _AWARD_RES_CACHE = {}    # (kind, year) -> (exp, dict)
 _AWARD_RES_LOCK = _threading.Lock()
-_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=6, thread_name_prefix="yr-idx")
+_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=8, thread_name_prefix="yr-idx")
 
 # ── v396: PostgreSQL 영구 통합 캐시 (archive_kv_cache) ──
 # 서버 재배포·재시작 후에도 연도별 영화사·감독 필모·국가 메타·공백 추천·수상작 캐시가 유지되어 외부 API 재호출을 최소화합니다.
@@ -6900,11 +6937,8 @@ def _build_year_index_payload(year, key):
         ))
         need_extra = (not top) or (abs(top_yr - year) > 2) or (not top_exact) or (int(top.get("vote_count") or 0) < 40)
         if need_extra and ko:
-            sr2 = _cur_tmdb_get("search/movie", {"query": ko, "language": "ko-KR"}, key, 2.8)
+            sr2 = _cur_tmdb_get("search/movie", {"query": ko, "language": "ko-KR"}, key, 3.2)
             pool.extend((sr2.get("results") if isinstance(sr2, dict) else None) or [])
-        if need_extra and (not top or abs(top_yr - year) > 1 or not top_exact):
-            sr3 = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year)}, key, 2.8)
-            pool.extend((sr3.get("results") if isinstance(sr3, dict) else None) or [])
         uniq_map = {}
         for m in pool:
             if isinstance(m, dict) and m.get("id"):
@@ -6965,15 +6999,11 @@ def _build_year_index_payload(year, key):
         "language": "ko-KR", "primary_release_year": str(year),
         "sort_by": "revenue.desc", "vote_count.gte": "25" if year >= 1980 else "10",
         "include_adult": "false", "page": "1",
-    }, key, 3.6)
-    fut_pop = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", {
-        "language": "ko-KR", "primary_release_year": str(year),
-        "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
-    }, key, 3.6)
+    }, key, 4.2)
     fut_rat = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", {
         "language": "ko-KR", "primary_release_year": str(year),
         "sort_by": "vote_average.desc", "vote_count.gte": min_vc, "include_adult": "false", "page": "1",
-    }, key, 3.6)
+    }, key, 4.2)
 
     awards_out = []
     for raw_item, f in zip(raw_awards, fut_awards):
@@ -6987,21 +7017,26 @@ def _build_year_index_payload(year, key):
     except Exception:
         korean_out = []
     try:
-        rev_list = _pack_disc(fut_rev.result(timeout=5.5), 18)
+        rev_list = _pack_disc(fut_rev.result(timeout=6.0), 18)
     except Exception:
         rev_list = []
-    try:
-        pop_list = _pack_disc(fut_pop.result(timeout=5.5), 18)
-    except Exception:
-        pop_list = []
     world_out = list(rev_list)
-    seen_w = {m["id"] for m in world_out}
-    for m in pop_list:
-        if len(world_out) >= 18:
-            break
-        if m["id"] not in seen_w:
-            seen_w.add(m["id"])
-            world_out.append(m)
+    # 고전 연도 등 흥행 집계 작품이 12편 미만일 때만 vote_count.desc 폴백 1회 추가 호출
+    if len(world_out) < 12:
+        try:
+            pop_list = _pack_disc(_cur_tmdb_get("discover/movie", {
+                "language": "ko-KR", "primary_release_year": str(year),
+                "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
+            }, key, 4.0), 18)
+        except Exception:
+            pop_list = []
+        seen_w = {m["id"] for m in world_out}
+        for m in pop_list:
+            if len(world_out) >= 18:
+                break
+            if m["id"] not in seen_w:
+                seen_w.add(m["id"])
+                world_out.append(m)
     try:
         rated_out = _pack_disc(fut_rat.result(timeout=5.5), 18)
     except Exception:
@@ -7036,10 +7071,10 @@ def _prewarm_featured_years_bg():
     key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
     if not key:
         return
-    featured = (1994, 1999, 2003, 2019, 2007, 2023, 2024, 1960, 1972, 1979, 2014, 1986)
+    featured = (1994, 2019, 1999, 2003)
     existing = _akv_get_many([f"yi:v2:{y}" for y in featured], 25 * 86400)
     todo = [y for y in featured if f"yi:v2:{y}" not in existing]
-    for y in todo[:4]:
+    for y in todo[:2]:
         # 사용자 요청 유입 시 즉시 양보
         for _ in range(10):
             with _USER_CUR_LOCK:
@@ -7139,6 +7174,189 @@ def api_ranker_state():
         return jsonify({"ok": True})
     except Exception:
         return jsonify({"ok": False, "error": "저장에 실패했습니다"}), 500
+
+
+
+# ──────────────────────────── v397: 특정 날짜의 극장가 타임머신 (Time-Machine Marquee) ────────────────────────────
+_MARQUEE_CACHE = {}     # week_key -> (exp, dict)
+_MARQUEE_LOCK = _threading.Lock()
+
+# 연도별 한국·미국 평균 영화 관람권 가격 참고치(역사적 연평균 추정 테이블)
+_TICKET_KR_BY_DECADE = [
+    (1960, "약 30~80원"), (1970, "약 200~500원"), (1980, "약 1,500~2,500원"),
+    (1990, "약 4,500~6,000원"), (1995, "약 6,000원"), (2000, "약 6,500~7,000원"),
+    (2005, "약 7,000~8,000원"), (2010, "약 8,000~9,000원"), (2015, "약 9,000~10,000원"),
+    (2020, "약 12,000원"), (2022, "약 14,000원"), (2024, "약 15,000원"),
+]
+_TICKET_US_BY_DECADE = [
+    (1960, "$0.70~$1.30"), (1970, "$1.55~$2.50"), (1980, "$2.70~$4.00"),
+    (1990, "$4.20"), (1995, "$4.35"), (2000, "$5.40"),
+    (2005, "$6.40"), (2010, "$7.90"), (2015, "$8.40"),
+    (2020, "$9.20"), (2022, "$10.50"), (2024, "$11.00+"),
+]
+
+
+def _estimate_ticket_price(year, table):
+    val = table[0][1]
+    for y_floor, txt in table:
+        if year >= y_floor:
+            val = txt
+    return val
+
+
+@app.route("/api/marquee", methods=["GET"])
+def api_marquee():
+    """특정 날짜(YYYY-MM-DD)에 극장 간판에 걸려 있던 글로벌·한국 상영작을 RAM → PostgreSQL → TMDB 순으로 복원(v397)."""
+    raw_dt = (request.args.get("date") or "1994-10-14").strip()
+    try:
+        dt = datetime.date.fromisoformat(raw_dt)
+    except Exception:
+        return jsonify({"ok": False, "error": "날짜 형식은 YYYY-MM-DD 여야 합니다"}), 400
+    if dt.year < 1950 or dt.year > 2026:
+        return jsonify({"ok": False, "error": "지원 범위는 1950~2026년입니다"}), 400
+
+    week_bucket = min(4, (dt.day - 1) // 7 + 1)
+    wk_key = f"{dt.year:04d}-{dt.month:02d}-W{week_bucket}"
+    db_key = f"mq:v1:{wk_key}"
+    wd_names = ("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
+    date_ko = f"{dt.year}년 {dt.month}월 {dt.day}일"
+    weekday_ko = wd_names[dt.weekday()]
+
+    def _personalize(base_pl):
+        out = dict(base_pl)
+        out["date"] = dt.isoformat()
+        out["dateKo"] = date_ko
+        out["weekdayKo"] = weekday_ko
+        return out
+
+    now = _time.monotonic()
+    with _MARQUEE_LOCK:
+        hit = _MARQUEE_CACHE.get(wk_key)
+        if hit and hit[0] > now:
+            resp = jsonify(_personalize(hit[1]))
+            resp.headers["Cache-Control"] = "public, max-age=600"
+            resp.headers["X-Cache"] = "RAM"
+            return resp
+
+    db_ttl = (2 * 86400) if dt.year >= 2025 else (30 * 86400)
+    db_hit = _akv_get_one(db_key, db_ttl)
+    if isinstance(db_hit, dict) and db_hit.get("ok") and (db_hit.get("globalNow") or db_hit.get("koreanNow")):
+        with _MARQUEE_LOCK:
+            if len(_MARQUEE_CACHE) > 200:
+                _MARQUEE_CACHE.clear()
+            _MARQUEE_CACHE[wk_key] = (now + 43200.0, db_hit)
+        resp = jsonify(_personalize(db_hit))
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        resp.headers["X-Cache"] = "DB"
+        return resp
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "error": "TMDB 키가 설정되지 않았습니다"}), 503
+
+    # 고전 시기(<1980)는 일별 개봉 기록이 드물어 전후 60일로 창을 넓히고, 현대는 직전 42일 극장 상영권 조회
+    if dt.year < 1980:
+        g_from = (dt - datetime.timedelta(days=60)).isoformat()
+        g_to = (dt + datetime.timedelta(days=30)).isoformat()
+        k_from = (dt - datetime.timedelta(days=120)).isoformat()
+        k_to = (dt + datetime.timedelta(days=60)).isoformat()
+        win_lbl = "동시기 극장 개봉권 (±2개월)"
+    else:
+        g_from = (dt - datetime.timedelta(days=42)).isoformat()
+        g_to = dt.isoformat()
+        k_from = (dt - datetime.timedelta(days=56)).isoformat()
+        k_to = dt.isoformat()
+        win_lbl = "개봉 6주 이내 극장 상영권"
+
+    g_params = {
+        "language": "ko-KR",
+        "primary_release_date.gte": g_from,
+        "primary_release_date.lte": g_to,
+        "sort_by": "revenue.desc" if dt.year >= 1980 else "vote_count.desc",
+        "vote_count.gte": "20" if dt.year >= 1985 else "5",
+        "include_adult": "false",
+        "page": "1",
+    }
+    k_params = {
+        "language": "ko-KR",
+        "with_original_language": "ko",
+        "primary_release_date.gte": k_from,
+        "primary_release_date.lte": k_to,
+        "sort_by": "vote_count.desc",
+        "include_adult": "false",
+        "page": "1",
+    }
+
+    fut_g = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", g_params, key, 4.2)
+    fut_k = _YEAR_IDX_POOL.submit(_cur_tmdb_get, "discover/movie", k_params, key, 4.2)
+
+    def _pack_mq(d, limit):
+        res = (d.get("results") if isinstance(d, dict) else None) or []
+        out_l, seen_id = [], set()
+        for m in res:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            mid = int(m["id"])
+            if mid in seen_id or not m.get("poster_path"):
+                continue
+            seen_id.add(mid)
+            rd = str(m.get("release_date") or "")
+            out_l.append({
+                "id": mid,
+                "title": str(m.get("title") or m.get("original_title") or ""),
+                "original_title": str(m.get("original_title") or ""),
+                "release_date": rd,
+                "year": rd[:4] or str(dt.year),
+                "poster_path": str(m.get("poster_path") or ""),
+                "vote_average": round(float(m.get("vote_average") or 0), 1),
+            })
+            if len(out_l) >= limit:
+                break
+        return out_l
+
+    try:
+        g_list = _pack_mq(fut_g.result(timeout=5.5), 18)
+    except Exception:
+        g_list = []
+    if len(g_list) < 8:
+        g_fb = dict(g_params)
+        g_fb["sort_by"] = "vote_count.desc"
+        g_fb["vote_count.gte"] = "3"
+        fb_res = _pack_mq(_cur_tmdb_get("discover/movie", g_fb, key, 4.0), 18)
+        seen_g = {m["id"] for m in g_list}
+        for m in fb_res:
+            if len(g_list) >= 18:
+                break
+            if m["id"] not in seen_g:
+                seen_g.add(m["id"])
+                g_list.append(m)
+
+    try:
+        k_list = _pack_mq(fut_k.result(timeout=5.5), 12)
+    except Exception:
+        k_list = []
+
+    dec_key = (dt.year // 10) * 10
+    base_payload = {
+        "ok": True,
+        "windowLabel": win_lbl,
+        "eraNote": f"{dt.year}년 · " + _ERA_NOTES.get(dec_key, "동시대 극장가 개봉작 아카이브"),
+        "ticketKr": _estimate_ticket_price(dt.year, _TICKET_KR_BY_DECADE),
+        "ticketUs": _estimate_ticket_price(dt.year, _TICKET_US_BY_DECADE),
+        "globalNow": g_list,
+        "koreanNow": k_list,
+    }
+    if len(g_list) >= 4:
+        with _MARQUEE_LOCK:
+            if len(_MARQUEE_CACHE) > 200:
+                _MARQUEE_CACHE.clear()
+            _MARQUEE_CACHE[wk_key] = (now + 43200.0, base_payload)
+        _akv_save_async({db_key: base_payload})
+
+    resp = jsonify(_personalize(base_payload))
+    resp.headers["Cache-Control"] = "public, max-age=600" if len(g_list) >= 4 else "no-store"
+    resp.headers["X-Cache"] = "MISS"
+    return resp
 
 
 if __name__ == "__main__":

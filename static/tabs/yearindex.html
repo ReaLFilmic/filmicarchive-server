@@ -409,33 +409,44 @@
     return { byTid: byTid, inYear: inYear };
   }
 
-  function _fetchYearNow(yr) {
+  function _fetchYearNow(yr, attempt) {
+    var att = attempt || 0;
     if (_yrAbort) { try { _yrAbort.abort(); } catch (e) {} }
     if (_imdbAbort) { try { _imdbAbort.abort(); } catch (e) {} _imdbAbort = null; }
     _yrAbort = (typeof AbortController === "function") ? new AbortController() : null;
     var fOpts = { credentials: "same-origin" };
     if (_yrAbort) fOpts.signal = _yrAbort.signal;
-    fetch("/api/year-index/" + yr + "?v=396", fOpts)
+    fetch("/api/year-index/" + yr + "?v=397", fOpts)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (state.year !== yr) return;
-        state.loading = false;
         if (d && d.ok) {
+          state.loading = false;
           if (d.complete !== false) cache[yr] = d;
           state.data = d;
           state.err = "";
           hydrateImdbForYear(d, yr);
-        } else {
-          state.data = null;
-          state.err = "연도 데이터를 불러오지 못했습니다. 다시 눌러 재시도해 주세요.";
+          render();
+          return;
         }
+        if (att < 1) {
+          setTimeout(function () { if (state.year === yr) _fetchYearNow(yr, att + 1); }, 650);
+          return;
+        }
+        state.loading = false;
+        state.data = null;
+        state.err = "연도 데이터를 불러오지 못했습니다.";
         render();
       })
       .catch(function (err) {
         if (err && err.name === "AbortError") return;
         if (state.year !== yr) return;
+        if (att < 1) {
+          setTimeout(function () { if (state.year === yr) _fetchYearNow(yr, att + 1); }, 650);
+          return;
+        }
         state.loading = false;
-        state.err = "네트워크 오류가 발생했습니다. 다시 눌러 재시도해 주세요.";
+        state.err = "네트워크 오류가 발생했습니다.";
         render();
       });
   }
@@ -461,6 +472,8 @@
     }
     state.loading = true;
     state.err = "";
+    var nEl = document.getElementById("eraNote");
+    if (nEl) nEl.textContent = yr + "년 영화사 단면을 불러오는 중…";
     render();
     if (debounceMs > 0) {
       _yrDebounceT = setTimeout(function () {
@@ -526,7 +539,9 @@
       return;
     }
     if (state.err || !state.data) {
-      content.innerHTML = '<p style="font-size:13px;color:var(--mut)">' + esc(state.err || "데이터가 없습니다.") + '</p>';
+      content.innerHTML = '<div style="padding:22px 14px;border-radius:14px;background:var(--panel);border:1px dashed var(--edge-hi);text-align:center"><p style="margin:0 0 10px;font-size:13px;color:var(--mut)">' + esc(state.err || "데이터가 없습니다.") + '</p><button type="button" id="btnYiRetry" style="border:0;background:var(--ink);color:var(--panel);font:inherit;font-size:12.5px;font-weight:800;padding:8px 16px;border-radius:10px;cursor:pointer">다시 시도</button></div>';
+      var rb = document.getElementById("btnYiRetry");
+      if (rb) rb.onclick = function () { setYear(state.year, 0); };
       postHeight();
       return;
     }
@@ -681,22 +696,9 @@
   yrInp.addEventListener("change", function () { if (_yrDirty) setYear(yrInp.value, 0); });
   yrInp.addEventListener("keydown", function (e) { if (e.key === "Enter") { _yrDirty = false; setYear(yrInp.value, 0); yrInp.blur(); } });
 
-  var _yrPreInFlight = 0;
-  function prefetchYearQuiet(yr) {
-    if (!yr || cache[yr] || _yrPreInFlight === yr) return;
-    _yrPreInFlight = yr;
-    fetch("/api/year-index/" + yr + "?v=396", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (_yrPreInFlight === yr) _yrPreInFlight = 0;
-        if (d && d.ok && d.complete !== false) cache[yr] = d;
-      })
-      .catch(function () { if (_yrPreInFlight === yr) _yrPreInFlight = 0; });
-  }
   Array.prototype.forEach.call(document.querySelectorAll("[data-yr]"), function (b) {
     var yv = parseInt(b.getAttribute("data-yr"), 10);
-    b.addEventListener("pointerenter", function () { prefetchYearQuiet(yv); }, { passive: true });
-    b.onclick = function () { setYear(yv); };
+    b.onclick = function () { setYear(yv, 0); };
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-filt]"), function (b) {
     b.onclick = function () {

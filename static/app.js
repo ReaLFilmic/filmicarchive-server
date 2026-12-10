@@ -564,8 +564,8 @@
      한 편만 실패하는 증상은 대개 이것입니다. */
   function retry(fn, left) {
     return fn().catch(function (e) {
-      if (left > 0 && (e.code === 429 || e.code === "net")) {
-        return new Promise(function (go) { setTimeout(go, left === 2 ? 800 : 1800); })
+      if (left > 0 && (e.code === 429 || e.code === "net" || e.code === 500 || e.code === 502 || e.code === 503 || e.code === 504)) {
+        return new Promise(function (go) { setTimeout(go, left === 2 ? 550 : 1200); })
           .then(function () { return retry(fn, left - 1); });
       }
       throw e;
@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=396";
+      s.src = "/chunks/dynamic_theme.js?v=397";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5350,7 +5350,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker", "collection", "tasting", "bedtime", "atlas", "yearindex", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker", "collection", "tasting", "bedtime", "atlas", "yearindex", "marquee", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "396";
+  var TAB_VER = "397";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=396"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=397"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5865,6 +5865,13 @@
           svg: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3M13 14h3M8 18h3"/>'
         },
         {
+          k: "marquee", badge: "TIME MACHINE", acc: "#eab308",
+          title: "극장가 타임머신",
+          desc: "태어난 날이나 기억 속 특정 날짜를 입력하면 그날 극장 간판에 걸려 있던 영화들과 당시 관람권 가격을 복원합니다.",
+          foot: "1950~2026 날짜별 극장 간판",
+          svg: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h12M6 13h8M6 2v3M12 2v3M18 2v3"/>'
+        },
+        {
           k: "bedtime", badge: "NIGHT PICK", acc: "#818cf8",
           title: "취침 전 영화",
           desc: "잠들고 싶은 시각에 딱 맞춰 끝나는 러닝타임의 영화를 지금 시각 기준으로 골라 줍니다.",
@@ -5986,7 +5993,7 @@
     { id: "show", label: "상영", hub: "show",
       secs: ["together", "cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션 · 랩", hub: "lab",
-      secs: ["tasting", "atlas", "yearindex", "bedtime", "alchemy", "collection", "quiz", "shop"] },
+      secs: ["tasting", "atlas", "yearindex", "marquee", "bedtime", "alchemy", "collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
@@ -6013,6 +6020,7 @@
     bedtime:    { name: "취침 전 영화" },
     atlas:      { name: "로케이션" },
     yearindex:  { name: "연도별 영화사" },
+    marquee:    { name: "극장가 타임머신" },
     alchemy:    { name: "크로스오버" },
     quiz:       { name: "영화 퀴즈" },
     shop:       { name: "영화 게임" },
@@ -8906,6 +8914,7 @@
         : (item.tmdbId ? APP.findByTmdb(item.tmdbId) : null);
       var tid = (libFilm && APP.tmdbIdOf(libFilm.id)) || item.tmdbId || 0;
       var curInfo = null;
+      var previewFailed = false;
       var curRecs = null; // null = loading, [] = empty
       var curComments = null; // null = loading, [] = empty
       var revealedSpoilers = {};
@@ -8973,7 +8982,7 @@
         var year = (info && info.year) || (libFilm && libFilm.year) || item.year || "";
         var rt = (info && info.runtime) || (libFilm && libFilm.runtime) || 0;
         var genres = (info && info.genres) || (libFilm && libFilm.genre) || "";
-        var poster = (info && info.poster) || (libFilm && mPosterOf(libFilm)) || item.poster || "";
+        var poster = (info && info.poster) || (libFilm && mPosterOf(libFilm)) || item.poster || (tid ? ("/api/watch/poster/" + tid + "?lang=ko&sz=w342") : "");
         var ov = (info && info.overview) || item.overview || "";
         var stills = (info && info.stills) || [];
         var trailer = (info && info.trailer) || "";
@@ -9144,7 +9153,9 @@
             : '<span class="md-card-sub">한국 기준</span>';
           if (!info) {
             ottHtml = '<div class="md-card"><div class="md-card-hd"><h3>지금 볼 수 있는 OTT</h3>' + ottAttr + '</div>' +
-              '<p class="md-ott-empty">국내 OTT 정보를 불러오는 중…</p></div>';
+              (previewFailed
+                ? '<p class="md-ott-empty">상세·OTT 정보를 불러오지 못했습니다. <button type="button" id="mdRetryPreview" style="margin-left:6px;padding:3px 9px;border-radius:7px;border:1px solid var(--edge-hi,rgba(255,255,255,.25));background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">다시 시도</button></p></div>'
+                : '<p class="md-ott-empty">국내 OTT 정보를 불러오는 중…</p></div>');
           } else {
             var groups = [
               { lbl: "구독", list: (ott && ott.flatrate) || [] },
@@ -9283,6 +9294,13 @@
           if (mActiveSect) renderMobileSectionView();
         };
 
+        var rpBtn = document.getElementById("mdRetryPreview");
+        if (rpBtn) rpBtn.onclick = function () {
+          if (tid) { delete _previewCache[tid]; }
+          previewFailed = false;
+          paint(curInfo);
+          runPreviewFetch();
+        };
         var tb = document.getElementById("mdTalkBtn");
         if (tb && tid) tb.onclick = function () {
           var pPath = poster ? String(poster).replace(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+/, "") : "";
@@ -9554,9 +9572,13 @@
         year: (libFilm && libFilm.year) || item.year || ""
       };
       if (initIid || tid) loadCritOnce(initIid, initHint);
-      if (tid && typeof APP.preview === "function") {
+      function runPreviewFetch() {
+        if (!tid || typeof APP.preview !== "function") return;
+        previewFailed = false;
         APP.preview(tid).then(function (detail) {
+          if (seq !== mDetailSeq) return;
           if (detail) {
+            previewFailed = false;
             if (_dedupedStillsCache[tid]) detail.stills = _dedupedStillsCache[tid];
             paint(detail);
             loadCritOnce(detail.imdbId || null, { en: detail.en || initHint.en, year: detail.year || initHint.year });
@@ -9571,11 +9593,19 @@
               });
             }
           } else {
+            previewFailed = true;
+            paint(curInfo);
             loadCritOnce(null, initHint);
           }
         }).catch(function () {
+          if (seq !== mDetailSeq) return;
+          previewFailed = true;
+          paint(curInfo);
           loadCritOnce(null, initHint);
         });
+      }
+      if (tid && typeof APP.preview === "function") {
+        runPreviewFetch();
       } else if (tid) {
         loadCritOnce(null, initHint);
       }
@@ -9687,7 +9717,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=396";
+        s.src = "/chunks/modals_extra.js?v=397";
         s.async = true;
         s.onload = function () {
           try {
