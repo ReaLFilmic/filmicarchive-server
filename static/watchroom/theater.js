@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=374";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=375";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -8308,10 +8308,15 @@ export class Theater {
       if (!this.running) return;
       requestAnimationFrame(loop);
       if (document.hidden) { last = now; return; }
-      // v374: 정지 대기 시(영상 미재생 · 카메라 고정 · 입력 없음) GPU 절전(20fps) / 움직임·재생 즉시 60~120fps 복귀!
-      const isPlayingNow = !!(this.playing || (this.vscreen && this.vscreen.visible) || (this.sphereScreen && this.sphereScreen.visible));
-      const curPose = `${this.me.x.toFixed(3)},${this.me.z.toFixed(3)},${this.me.yaw.toFixed(3)},${this.me.pitch.toFixed(3)},${this.me.jy.toFixed(2)},${this.dimTarget.toFixed(2)},${this.dimCur.toFixed(2)}`;
-      if (isPlayingNow || curPose !== this._idleLastPose || this.avatars.size > 0 || (this.popOut && this.popOut.enabled)) {
+      // v375: 정지 대기 시(영상 미재생 · 카메라 고정 · 입력 없음) GPU 절전(20fps) / 움직임·재생 즉시 60~120fps 복귀!
+      const isPlayingNow = !!(this.beamOn || (this.vscreen && this.vscreen.visible) || (this.sphereScreen && this.sphereScreen.visible));
+      const hasInputNow = !!(
+        (this.keys && this.keys.size > 0) || this.drag || this.fpsLook || this.focusAnim ||
+        (this.joy && (this.joy.x !== 0 || this.joy.y !== 0))
+      );
+      const popActive = !!(this._pop3dState && this._pop3dState.mode && this._pop3dState.mode !== "off");
+      const curPose = `${(Number(this.me.x) || 0).toFixed(3)},${(Number(this.me.z) || 0).toFixed(3)},${(Number(this.me.yaw) || 0).toFixed(3)},${(Number(this.me.pitch) || 0).toFixed(3)},${(Number(this.me.jy) || 0).toFixed(2)},${(Number(this.dimTarget) || 0).toFixed(2)},${(Number(this.dim) || 0).toFixed(2)}`;
+      if (isPlayingNow || hasInputNow || popActive || curPose !== this._idleLastPose || (this.avatars && this.avatars.size > 0)) {
         this._idleLastPose = curPose;
         this._idleSince = now;
       }
