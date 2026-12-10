@@ -271,7 +271,7 @@
 
         <div class="chk-row">
           <label><input type="checkbox" id="chkFrame" checked> 하단 아카이브 메타 프레임 포함</label>
-          <label><input type="checkbox" id="chkBw"> 강제 흑백</label>
+          <label><input type="checkbox" id="chkBw"> 흑백 모드</label>
         </div>
       </div>
     </aside>
@@ -338,7 +338,7 @@
     {
       id: 440298, title: "콜드 워", en: "COLD WAR", year: "2018", note: "고대비 은염 흑백",
       swatches: ["#101012", "#323236", "#717172", "#b7b5b4", "#f3f2f1"],
-      grade: { shAB: [0.0, 0.0], midAB: [0.0, 0.0], hiAB: [0.0, 0.0], sat: 0.0, lShift: -0.02, lCont: 1.28, fade: 0.02, hiRoll: 0.02, bw: 1 }
+      grade: { shAB: [0.0, 0.0], midAB: [0.0, 0.0], hiAB: [0.0, 0.0], sat: 0.85, lShift: -0.02, lCont: 1.28, fade: 0.02, hiRoll: 0.02, bw: 1 }
     },
     {
       id: 1398, title: "잠입자", en: "STALKER", year: "1979", note: "저채도 세피아 · 이끼 톤",
@@ -368,7 +368,7 @@
     {
       id: 797, title: "페르소나", en: "PERSONA", year: "1966", note: "북유럽 하이키 흑백",
       swatches: ["#181819", "#4f4f52", "#8e8e92", "#c3c1c0", "#f5f4f3"],
-      grade: { shAB: [0.0, 0.0], midAB: [0.0, -0.003], hiAB: [0.0, -0.003], sat: 0.0, lShift: 0.04, lCont: 1.22, fade: 0.015, hiRoll: 0.015, bw: 1 }
+      grade: { shAB: [0.0, 0.0], midAB: [0.0, -0.003], hiAB: [0.0, -0.003], sat: 0.85, lShift: 0.04, lCont: 1.22, fade: 0.015, hiRoll: 0.015, bw: 1 }
     },
     {
       id: 705996, title: "헤어질 결심", en: "DECISION TO LEAVE", year: "2022", note: "해무 청록 · 슬레이트",
@@ -419,14 +419,15 @@
     if (list.length === 1) return cloneGrade(list[0]);
     var bwVotes = 0;
     list.forEach(function (g) { if (g.bw) bwVotes++; });
-    var isBw = (bwVotes * 2 > list.length) ? 1 : 0;
+    // v413: 컬러 영화의 흐린/어두운 1~2장 때문에 전체가 흑백으로 오판되지 않도록 75% 이상일 때만 흑백 영화 판정
+    var isBw = (bwVotes >= Math.ceil(list.length * 0.75)) ? 1 : 0;
     var pool = isBw ? list : list.filter(function (g) { return !g.bw; });
     if (!pool.length) pool = list;
     return {
       shAB:  [medianOf(pool.map(function (g) { return g.shAB[0]; })),  medianOf(pool.map(function (g) { return g.shAB[1]; }))],
       midAB: [medianOf(pool.map(function (g) { return g.midAB[0]; })), medianOf(pool.map(function (g) { return g.midAB[1]; }))],
       hiAB:  [medianOf(pool.map(function (g) { return g.hiAB[0]; })),  medianOf(pool.map(function (g) { return g.hiAB[1]; }))],
-      sat: isBw ? 0.0 : medianOf(pool.map(function (g) { return g.sat; })),
+      sat: medianOf(pool.map(function (g) { return g.sat || 0.85; })),
       lShift: medianOf(pool.map(function (g) { return g.lShift; })),
       lCont: medianOf(pool.map(function (g) { return g.lCont; })),
       fade: medianOf(pool.map(function (g) { return g.fade; })),
@@ -505,10 +506,16 @@
       var allA = 0, allB = 0, allW = 0;
       var lVals = new Array(n);
       var cVals = new Array(n);
+      var dVals = new Array(n);
+      var colorPx = 0;
       var bins = [];
 
       for (var i = 0, p = 0; i < n; i++, p += 4) {
-        var r = data[p] / 255, g = data[p + 1] / 255, b = data[p + 2] / 255;
+        var r8 = data[p], g8 = data[p + 1], b8 = data[p + 2];
+        var maxD = Math.max(Math.abs(r8 - g8), Math.abs(g8 - b8), Math.abs(r8 - b8));
+        dVals[i] = maxD;
+        if (maxD >= 18) colorPx++;
+        var r = r8 / 255, g = g8 / 255, b = b8 / 255;
         var lab = rgbToOklab(r, g, b);
         var L = lab[0], a = lab[1], b_ = lab[2];
         var ch = Math.sqrt(a * a + b_ * b_);
@@ -529,11 +536,16 @@
 
       lVals.sort(function (x, y) { return x - y; });
       cVals.sort(function (x, y) { return x - y; });
+      dVals.sort(function (x, y) { return x - y; });
       var p90Ch = percentileSorted(cVals, 0.90);
+      var p95Ch = percentileSorted(cVals, 0.95);
+      var p95Diff = percentileSorted(dVals, 0.95);
+      var colorFrac = colorPx / n;
       var p05L = percentileSorted(lVals, 0.05);
       var p50L = percentileSorted(lVals, 0.50);
       var p95L = percentileSorted(lVals, 0.95);
-      var isBw = (p90Ch < 0.032) ? 1 : 0;
+      // v413: 실제 흑백(p95Ch<=0.014, p95Diff<=5)과 저채도 컬러(살인의 추억 등 p95Ch>=0.027, p95Diff>=21) 3중 엄격 분리
+      var isBw = (p95Ch < 0.018 && p95Diff < 12 && colorFrac < 0.035) ? 1 : 0;
 
       var baseA = allW > 1e-4 ? allA / allW : 0;
       var baseB = allW > 1e-4 ? allB / allW : 0;
@@ -546,10 +558,10 @@
 
       var span = Math.max(0.25, p95L - p05L);
       var grade = {
-        shAB:  isBw ? [0, 0] : softCapAB(zShA  * 0.92, zShB  * 0.92, 0.048),
-        midAB: isBw ? [0, 0] : softCapAB(zMidA * 0.88, zMidB * 0.88, 0.044),
-        hiAB:  isBw ? [0, 0] : softCapAB(zHiA  * 0.78, zHiB  * 0.78, 0.038),
-        sat: isBw ? 0.0 : clamp(0.55 + p90Ch * 4.2, 0.55, 1.24),
+        shAB:  softCapAB(zShA  * 0.92, zShB  * 0.92, 0.048),
+        midAB: softCapAB(zMidA * 0.88, zMidB * 0.88, 0.044),
+        hiAB:  softCapAB(zHiA  * 0.78, zHiB  * 0.78, 0.038),
+        sat: clamp(0.62 + p90Ch * 4.0, 0.62, 1.24),
         lShift: clamp((p50L - 0.48) * 0.09, -0.035, 0.035),
         lCont: clamp(0.96 + (span - 0.55) * 0.52, 0.94, 1.26),
         fade: clamp(p05L * 0.25 + 0.015, 0.015, 0.058),
@@ -807,7 +819,7 @@
       gl.uniform1f(locs.uGrain, state.grain);
       gl.uniform1f(locs.uContrast, state.contrast);
       gl.uniform1f(locs.uVignette, state.vignette);
-      gl.uniform1f(locs.uBw, (state.forceBw || gr.bw) ? 1.0 : 0.0);
+      gl.uniform1f(locs.uBw, state.forceBw ? 1.0 : 0.0);
       gl.uniform1f(locs.uTime, (nowTs || 1) * 0.001 % 100);
       gl.uniform1f(locs.uCompare, state.comparing ? 1.0 : 0.0);
       gl.uniform1f(locs.uMirror, (state.mode === "camera" && state.facing === "user") ? 1.0 : 0.0);
@@ -817,7 +829,7 @@
     } else {
       var ctx2 = canvas.getContext("2d");
       if (ctx2) {
-        var bwOn = state.forceBw || gr.bw;
+        var bwOn = !!state.forceBw;
         ctx2.filter = state.comparing ? "none" : ((bwOn ? "grayscale(1) " : "") + "contrast(" + Math.round(state.contrast * 100) + "%)");
         ctx2.drawImage(el, crop.ox * srcW, crop.oy * srcH, crop.sx * srcW, crop.sy * srcH, 0, 0, outW, outH);
         ctx2.filter = "none";
@@ -940,7 +952,7 @@
   function syncHeaderAndHud() {
     var f = state.film;
     var arStr = aspectLabel(state.aspect);
-    var toneLbl = (state.forceBw || state.grade.bw) ? "흑백 필름" : (state.usingWholeTone ? "전체 톤" : "장면 톤");
+    var toneLbl = state.forceBw ? "흑백 필름" : (state.usingWholeTone ? "전체 톤" : "장면 톤");
     $("vfFilmName").textContent = f.title || f.en || "선택한 영화";
     $("vfFilmMeta").textContent = (f.year ? f.year + " · " : "") + arStr;
     $("vfHudTag").textContent = arStr + " · " + toneLbl;
