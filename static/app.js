@@ -5093,7 +5093,8 @@
     { id: "burgundy", name: "리퀴드 레드",     mode: "light", bg: "linear-gradient(135deg,#FFF0F5 0%,#FF7AA2 55%,#FF375F 100%)", dot: "#FF2D5F", bar: "#FDEFF3" },
     { id: "navy",     name: "리퀴드 블루",     mode: "light", bg: "linear-gradient(135deg,#EBF6FF 0%,#66C7FF 55%,#007AFF 100%)", dot: "#007AFF", bar: "#EAF4FF" },
     { id: "forest",   name: "리퀴드 에메랄드", mode: "light", bg: "linear-gradient(135deg,#EBFCF4 0%,#63E6B4 55%,#10B96B 100%)", dot: "#10B96B", bar: "#EBFBF3" },
-    { id: "espresso", name: "리퀴드 앰버",     mode: "light", bg: "linear-gradient(135deg,#FFF8EC 0%,#FFD07A 55%,#F59E0B 100%)", dot: "#E8820C", bar: "#FDF6EB" }
+    { id: "espresso", name: "리퀴드 앰버",     mode: "light", bg: "linear-gradient(135deg,#FFF8EC 0%,#FFD07A 55%,#F59E0B 100%)", dot: "#E8820C", bar: "#FDF6EB" },
+    { id: "custom",   name: "다이나믹 커스텀", mode: "dark",  bg: "conic-gradient(from 45deg,#38BDF8,#A855F7,#EC4899,#F59E0B,#10B981,#38BDF8)", dot: "#38BDF8", bar: "#0B1120" }
   ];
   var COLOR_THEME_MAP = {};
   COLOR_THEMES.forEach(function (t) { COLOR_THEME_MAP[t.id] = t; });
@@ -5104,26 +5105,66 @@
 
   var IS_SAMSUNG_BROWSER = /SamsungBrowser/i.test(navigator.userAgent || "");
 
+  var _activeCustomIframeCss = "";
+  function _setParentCustomCss(cssText) {
+    var el = document.getElementById("faDynThemeStyle");
+    if (!cssText) {
+      if (el) el.textContent = "";
+      document.documentElement.style.background = "";
+      return;
+    }
+    if (!el) {
+      el = document.createElement("style");
+      el.id = "faDynThemeStyle";
+      document.head.appendChild(el);
+    }
+    el.textContent = cssText;
+  }
+
   function tellMode(f) {
     try {
       f.style.colorScheme = (MODE === "light" ? "only light" : "only dark");
-      f.contentWindow.postMessage({ tag: "proto-mode", mode: MODE, theme: THEME }, "*");
+      f.contentWindow.postMessage({
+        tag: "proto-mode",
+        mode: MODE,
+        theme: THEME,
+        customCss: (THEME === "custom" ? _activeCustomIframeCss : "")
+      }, "*");
     } catch (e) {}
   }
 
-  function applyTheme(tid, quiet) {
+  function applyTheme(tid, quiet, dynTok) {
     if (tid === "liquid") tid = "light";
     else if (tid === "liquid_dark") tid = "navy";
     var spec = COLOR_THEME_MAP[tid] || COLOR_THEME_MAP.dark;
     THEME = spec.id;
-    MODE = spec.mode;
+    var barColor = spec.bar;
+    if (THEME === "custom" && window.__FA_DYN_THEME__) {
+      var tok = dynTok || window.__FA_DYN_THEME__.computeTokens(window.__FA_DYN_THEME__.loadCfg());
+      MODE = tok.mode;
+      barColor = tok.bar;
+      _activeCustomIframeCss = tok.iframeCss || "";
+      _setParentCustomCss(tok.parentCss || "");
+      var cSw = document.querySelector('#themeGrid [data-th="custom"] .th-sw');
+      if (cSw) {
+        cSw.style.background = tok.swatchBg;
+        var dotI = cSw.querySelector("i");
+        if (dotI) dotI.style.background = tok.dot;
+      }
+    } else {
+      MODE = spec.mode;
+      _activeCustomIframeCss = "";
+      _setParentCustomCss("");
+    }
+    var cBox = document.getElementById("themeCustomBox");
+    if (cBox) cBox.hidden = (THEME !== "custom");
     var cs = (MODE === "light") ? "only light" : "only dark";
     document.documentElement.setAttribute("data-theme", THEME);
     document.documentElement.setAttribute("data-mode", MODE);
     document.documentElement.style.colorScheme = cs;
     try {
       var mt = document.querySelector('meta[name="theme-color"]');
-      if (mt) mt.setAttribute("content", spec.bar);
+      if (mt) mt.setAttribute("content", barColor);
       var mc = document.querySelector('meta[name="color-scheme"]');
       if (mc) mc.setAttribute("content", cs);
     } catch (e) {}
@@ -5169,11 +5210,18 @@
           '<strong>' + t.name + '</strong>' +
         '</button>';
       }).join("");
+      var customBox = document.getElementById("themeCustomBox");
+      if (customBox && window.__FA_DYN_THEME__) {
+        window.__FA_DYN_THEME__.mountStudio(customBox, function (tok, persist) {
+          applyTheme("custom", !persist, tok);
+        });
+      }
       grid.addEventListener("click", function (ev) {
         var x = ev.target.closest && ev.target.closest("[data-th]");
         if (!x) return;
-        applyTheme(x.getAttribute("data-th"), false);
-        closeThemePop();
+        var pick = x.getAttribute("data-th");
+        applyTheme(pick, false);
+        if (pick !== "custom") closeThemePop();
       });
     }
 
@@ -5293,11 +5341,11 @@
     "document.addEventListener('dragstart',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!(t.closest&&t.closest('[draggable=true]'))){e.preventDefault();}},true);" +
     "document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey,s=e.shiftKey,a=e.altKey;if(e.keyCode===123||k==='f12'||(c&&s&&(k==='i'||k==='j'||k==='c'||k==='k'))||(c&&a&&(k==='i'||k==='j'||k==='u'||k==='c'))||(c&&!s&&(k==='u'||k==='s'))){e.preventDefault();e.stopPropagation();return false;}},true);" +
     "window.addEventListener('blur',drop,{passive:true});" +
-    "window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.tag==='proto-mode'){if(d.mode){document.documentElement.setAttribute('data-mode',d.mode);var cs=(d.mode==='light'?'only light':'only dark');document.documentElement.style.colorScheme=cs;var mc=document.querySelector('meta[name=color-scheme]');if(mc)mc.setAttribute('content',cs);}if(d.theme)document.documentElement.setAttribute('data-theme',d.theme);}});" +
+    "window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.tag==='proto-mode'){if(d.mode){document.documentElement.setAttribute('data-mode',d.mode);var cs=(d.mode==='light'?'only light':'only dark');document.documentElement.style.colorScheme=cs;var mc=document.querySelector('meta[name=color-scheme]');if(mc)mc.setAttribute('content',cs);}if(d.theme)document.documentElement.setAttribute('data-theme',d.theme);if(typeof d.customCss==='string'){var st=document.getElementById('faDynIframeStyle');if(!st&&d.customCss){st=document.createElement('style');st.id='faDynIframeStyle';document.head.appendChild(st);}if(st)st.textContent=d.customCss;}}});" +
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "370";
+  var TAB_VER = "371";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5339,7 +5387,8 @@
     // v356: 모든 20개 섹션 탭의 렌더링 차단 Google Fonts(Noto Sans KR 등) 동기 <link> 제거 (Pretendard 캐시 즉시 사용!)
     doc = doc.replace(/<link\b[^>]*href=["']https?:\/\/fonts\.googleapis\.com[^"']*["'][^>]*>/gi, "");
     if (baseTag && /<head\b[^>]*>/i.test(doc)) doc = doc.replace(/<head\b[^>]*>/i, function (m) { return m + baseTag; });
-    var extraHead = csMeta + IFRAME_IOS_INJECT;
+    var dynStyleTag = (THEME === "custom" && _activeCustomIframeCss) ? ("<style id=\"faDynIframeStyle\">" + _activeCustomIframeCss + "</style>") : "";
+    var extraHead = csMeta + IFRAME_IOS_INJECT + dynStyleTag;
     var needInj = (k === "alchemy") || (k === "collage" && !(APP.me && APP.me.logged_in));
     if (needInj && !window.__FA_TAB_INJECTS__) {
       loadTabInjects().then(function () { if (f.isConnected && made[k] === f) _mountTabDoc(f, k, rawDoc); });
@@ -8502,6 +8551,9 @@
       dv.hidden = false;
       bringModalToFront(dv);
       dv.scrollTop = 0;
+      if (THEME === "custom" && window.__FA_DYN_THEME__ && item && item.poster) {
+        window.__FA_DYN_THEME__.applyFromPosterUrl(item.poster);
+      }
 
       var libFilm = item.id
         ? (APP.library || []).filter(function (x) { return x.id === item.id; })[0]
@@ -10024,7 +10076,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=370").then(function (mod) {
+          import("/xray.js?v=371").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10037,7 +10089,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=370").then(function (mod) {
+          import("/diorama25d.js?v=371").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {

@@ -1880,7 +1880,7 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/tab_injects.js",
+    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js",
     "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
@@ -1940,7 +1940,7 @@ def _get_hot_static_entry(url_path):
     # 초고속 Gzip-6 + 핵심 부트 2개(/app.css, /app.js)만 경량 Brotli-5 사전 압축 (전송량 ~13% 추가 절감!)
     gz = _gzip.compress(raw, compresslevel=6)
     br = None
-    if _brotli is not None and url_path in ("/app.css", "/app.js", "/chunks/home_decks.js"):
+    if _brotli is not None and url_path in ("/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/dynamic_theme.js"):
         try:
             br = _brotli.compress(raw, quality=5)
         except Exception:
@@ -2272,7 +2272,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=370>; rel=preload; as=style, </chunks/home_decks.js?v=370>; rel=preload; as=script, </app.js?v=370>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=371>; rel=preload; as=style, </chunks/home_decks.js?v=371>; rel=preload; as=script, </chunks/dynamic_theme.js?v=371>; rel=preload; as=script, </app.js?v=371>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
