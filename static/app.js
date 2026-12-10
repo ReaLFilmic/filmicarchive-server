@@ -5113,7 +5113,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=385";
+      s.src = "/chunks/dynamic_theme.js?v=386";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5379,7 +5379,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "385";
+  var TAB_VER = "386";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5430,7 +5430,17 @@
     }
     var _inj = window.__FA_TAB_INJECTS__ || {};
     if (k === "collage" && !(APP.me && APP.me.logged_in)) extraHead += (_inj.guestCollage || "");
-    if (k === "alchemy") extraHead += (_inj.alchemy || "");
+    if (k === "atlas") {
+      doc = doc.replace(/시네마\s*성지순례\s*아틀라스(?:\s*\([^)]*\))?/g, "로케이션")
+               .replace(/성지순례\s*3D/g, "로케이션")
+               .replace(/영화\s*성지순례/g, "영화 로케이션");
+    } else if (k === "alchemy") {
+      extraHead += (_inj.alchemy || "");
+      doc = doc.replace(/시네마\s*DNA\s*연금술사/g, "크로스오버")
+               .replace(/DNA\s*연금술사?/g, "크로스오버")
+               .replace(/DNA\s*연성/g, "크로스오버 조합")
+               .replace(/DNA\s*합성/g, "작품 조합");
+    }
     if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", extraHead + "</head>");
     f.srcdoc = doc;
     setTimeout(function () { if (f.isConnected) tellMode(f); }, 120);
@@ -5779,7 +5789,7 @@
     lab: {
       kicker: "CINEMA LAB & COLLECTION",
       title: "컬렉션 · 시네마 랩",
-      sub: "스틸컷 직감 탐색, 위성 3D 촬영지 순례, 취침 전 러닝타임 추천까지 필름 아카이브만의 실험적 기능들을 모았습니다.",
+      sub: "스틸컷 직감 탐색, 영화 촬영지 로케이션, 작품 크로스오버, 취침 전 러닝타임 추천까지 필름 아카이브의 탐색 기능을 모았습니다.",
       cards: [
         {
           k: "tasting", hero: true, badge: "SIGNATURE", acc: "#f97316",
@@ -5789,10 +5799,10 @@
           svg: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>'
         },
         {
-          k: "atlas", badge: "3D GLOBE", acc: "#38bdf8",
-          title: "성지순례 3D",
-          desc: "위성 3D 지구본에 영화 실제 촬영지를 꽂고 부산·서울·도쿄 1일 여행 동선을 만듭니다.",
-          foot: "위성 지구본 · 동선 생성",
+          k: "atlas", badge: "LOCATION", acc: "#38bdf8",
+          title: "로케이션",
+          desc: "지도 위에 영화 실제 촬영지를 꽂고 부산·서울·도쿄 1일 여행 동선을 만듭니다.",
+          foot: "촬영지 지도 · 동선 생성",
           svg: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
         },
         {
@@ -5803,10 +5813,10 @@
           svg: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
         },
         {
-          k: "alchemy", badge: "DNA MIX", acc: "#ec4899",
-          title: "DNA 연금술",
-          desc: "전혀 다른 두 영화나 자유 키워드를 배합해 가상의 신작 시놉시스와 콘셉트를 연성합니다.",
-          foot: "장르 · 서사 합성실",
+          k: "alchemy", badge: "CROSSOVER", acc: "#ec4899",
+          title: "크로스오버",
+          desc: "서로 다른 두 영화나 자유 키워드를 조합해 가상의 신작 시놉시스와 콘셉트를 만들어 봅니다.",
+          foot: "장르 · 서사 조합",
           svg: '<path d="M9 3h6M10 3v5.5L4.8 18A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-3L14 8.5V3"/>'
         },
         {
@@ -5890,7 +5900,7 @@
         svg: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 8 15 10.5 10 13 10 8"/>' },
       { k: "tasting",  tag: "BLIND",   acc: "#f97316", title: "블라인드 테이스팅", desc: "스틸컷 직감으로 작품 발견",
         svg: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>' },
-      { k: "atlas",    tag: "GLOBE",   acc: "#10b981", title: "성지순례 3D", desc: "위성 지구본 촬영지 · 1일 동선",
+      { k: "atlas",    tag: "LOCATION", acc: "#10b981", title: "로케이션", desc: "영화 실제 촬영지 · 1일 동선",
         svg: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>' },
       { k: "shelf",    tag: "3D SHELF", acc: "#a855f7", title: "3D 블루레이 진열장", desc: "내 컬렉션을 3D 선반으로 진열",
         svg: '<path d="M4 19.5V5a2 2 0 0 1 2-2h3v17H6a2 2 0 0 1-2-.5z"/><path d="M9 3h5v17H9z"/><path d="M14 5l4-1 2 15-4 1z"/>' }
@@ -5940,8 +5950,8 @@
     collection: { name: "선정 목록" },
     tasting:    { name: "블라인드 테이스팅" },
     bedtime:    { name: "취침 전 영화" },
-    atlas:      { name: "성지순례 3D" },
-    alchemy:    { name: "DNA 연금술" },
+    atlas:      { name: "로케이션" },
+    alchemy:    { name: "크로스오버" },
     quiz:       { name: "영화 퀴즈" },
     shop:       { name: "영화 게임" },
     board:      { name: "자유게시판" }
@@ -8002,11 +8012,11 @@
           '<i>›</i>' +
         '</button>' +
         '<button type="button" class="mpromo" data-mgo="atlas">' +
-          '<div><b>시네마 성지순례 아틀라스 (3D 지구본)</b><span>명작 영화의 실제 촬영지를 3D 지구본에 꽂고 하루 여행 코스를 만들어 보세요.</span></div>' +
+          '<div><b>로케이션</b><span>명작 영화의 실제 촬영지를 지도 위에 꽂고 하루 여행 코스를 만들어 보세요.</span></div>' +
           '<i>›</i>' +
         '</button>' +
         '<button type="button" class="mpromo" data-mgo="alchemy">' +
-          '<div><b>시네마 DNA 연금술사</b><span>전혀 다른 두 영화를 합성해 가상 신작 시놉시스와 포스터를 만들어 보세요.</span></div>' +
+          '<div><b>크로스오버</b><span>서로 다른 두 영화를 조합해 가상 신작 시놉시스와 포스터를 만들어 보세요.</span></div>' +
           '<i>›</i>' +
         '</button>' +
         '<button type="button" class="mpromo" data-mgo="zine">' +
@@ -9603,7 +9613,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=385";
+        s.src = "/chunks/modals_extra.js?v=386";
         s.async = true;
         s.onload = function () {
           try {

@@ -19,7 +19,7 @@
 
 ## 프로젝트 소개
 
-**FILM ARCHIVE**는 개인 영화 기록·별점 아카이브를 넘어, **24종 테마의 3D 온라인 시네마 상영관**, **3D 블루레이 진열장**, **스틸컷만으로 작품을 고르는 블라인드 테이스팅**, **위성 3D 성지순례 지도**, **미장센 X-Ray 분석**, **실시간 다이나믹 커스텀 테마 스튜디오**를 단일 웹 앱에 통합한 풀스택 시네마 플랫폼입니다.
+**FILM ARCHIVE**는 개인 영화 기록·별점 아카이브를 넘어, **24종 테마의 3D 온라인 시네마 상영관**, **3D 블루레이 진열장**, **스틸컷만으로 작품을 고르는 블라인드 테이스팅**, **영화 촬영지 로케이션 지도**, **미장센 X-Ray 분석**, **실시간 다이나믹 커스텀 테마 스튜디오**를 단일 웹 앱에 통합한 풀스택 시네마 플랫폼입니다.
 
 별도의 번들러나 무거운 프레임워크 없이 **Flask + Vanilla JS + 네이티브 ES 모듈 코드 스플리팅 + Three.js**로 구성되어 있으며, PC와 모바일 브라우저 모두에서 바로 실행됩니다.
 
@@ -48,9 +48,9 @@
 | 메뉴 | 섹션 | 핵심 기능 |
 | :--- | :--- | :--- |
 | **컬렉션** | 블라인드 테이스팅 (`tasting`) | 제목·포스터를 가린 무문자 스틸컷만으로 작품을 고르는 직감 탐색기(키보드·스와이프 지원) |
-| **컬렉션** | 성지순례 3D (`atlas`) | MapLibre GL 위성 3D 지구본 기반 영화 촬영지 탐색 및 지역별 1일 동선 자동 생성 |
+| **컬렉션** | 로케이션 (`atlas`) | MapLibre GL 위성 지도 기반 영화 촬영지 탐색 및 지역별 1일 동선 자동 생성 |
 | **컬렉션** | 취침 전 영화 (`bedtime`) | 희망 취침 시각과 남은 러닝타임에 맞춘 영화 추천 |
-| **컬렉션** | DNA 연금술 (`alchemy`) | 임의의 두 영화 또는 자유 키워드를 조합해 새 영화 콘셉트 연성 |
+| **컬렉션** | 크로스오버 (`alchemy`) | 서로 다른 두 영화 또는 자유 키워드를 조합해 새 영화 콘셉트 구상 |
 | **컬렉션** | 영화 퀴즈 · 게임 (`quiz`, `shop`) | 스틸컷 맞히기 퀴즈, 3D 시네마 아키텍트 커스텀 상영관 빌더(`/shop3d`) |
 
 ### 4. 작품 상세 · 테마 스튜디오
@@ -177,7 +177,7 @@ filmicarchive-server-main/
 | `GOOGLE_CLIENT_ID` | 필수 | Google Cloud OAuth 2.0 클라이언트 ID |
 | `GOOGLE_CLIENT_SECRET` | 필수 | Google Cloud OAuth 2.0 클라이언트 보안 비밀번호 |
 | `TMDB_API_KEY` | 필수 | TMDB v3 API 키 |
-| `GEMINI_API_KEY` | 선택 | AI 기반 기분 추천·연금술 기능 확장 시 사용 |
+| `GEMINI_API_KEY` | 선택 | AI 기반 기분 추천·크로스오버 기능 확장 시 사용 |
 | `WATCH_TURN_URLS` | 선택 | 방화벽 환경 WebRTC 중계용 TURN 서버 주소(쉼표 구분) |
 | `WATCH_TURN_USER` / `WATCH_TURN_PASS` | 선택 | TURN 서버 인증 계정 |
 | `RENDER_EXTERNAL_URL` | 배포 시 | Render 배포 URL (HTTPS 쿠키 및 keepalive 활성화) |
@@ -211,4 +211,4 @@ gunicorn app:app --worker-class gthread --workers 1 --threads 16 --timeout 120 -
 ## 라이선스 및 데이터 출처
 
 * 영화 메타데이터 및 이미지는 [TMDB API](https://www.themoviedb.org/)를 사용하며, 본 프로젝트는 TMDB의 공식 인증을 받지 않았습니다.
-* 성지순례 3D 위성 타일은 Esri ArcGIS World Imagery를 사용합니다.
+* 로케이션 지도 위성 타일은 Esri ArcGIS World Imagery를 사용합니다.

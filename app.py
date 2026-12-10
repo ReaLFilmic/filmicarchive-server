@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=385>; rel=preload; as=style, </chunks/home_decks.js?v=385>; rel=preload; as=script, </app.js?v=385>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=386>; rel=preload; as=style, </chunks/home_decks.js?v=386>; rel=preload; as=script, </app.js?v=386>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4237,9 +4237,9 @@ def _build_local_alchemy(fa, fb, tone, twist, seed=0, prev_setting=""):
     if has_real_films:
         dna_tag = f"<{fa['ko']}>({g_a})의 서사 문법 × <{fb['ko']}>({g_b})의 미장센"
     elif user_motifs:
-        dna_tag = f"{' × '.join(user_motifs[:3])} 자유 DNA 연성"
+        dna_tag = f"{' × '.join(user_motifs[:3])} 자유 크로스오버"
     else:
-        dna_tag = "무한 오리지널 시네마 DNA 연성"
+        dna_tag = "오리지널 시네마 크로스오버"
 
     dop_ref = fa.get("dop") or fb.get("dop") or fa.get("director") or ""
     comp_ref = fb.get("composer") or fa.get("composer") or ""
