@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=398";
+      s.src = "/chunks/dynamic_theme.js?v=399";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "398";
+  var TAB_VER = "399";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=398"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=399"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -9717,7 +9717,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=398";
+        s.src = "/chunks/modals_extra.js?v=399";
         s.async = true;
         s.onload = function () {
           try {

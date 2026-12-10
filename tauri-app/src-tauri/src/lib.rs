@@ -99,6 +99,7 @@ fn process_deep_links(app: &AppHandle, urls: Vec<url::Url>) {
                     let _ = c.set_meta(AUTH_META_KEY, &token_str);
                 }
                 let _ = app.emit("fa-auth-token", token_str);
+                #[cfg(desktop)]
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.unminimize();
                     let _ = w.set_focus();

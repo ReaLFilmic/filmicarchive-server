@@ -27,7 +27,7 @@ jobs:
 
       - name: Build Windows Installer (.exe & .msi)
         working-directory: tauri-app
-        run: npx tauri build
+        run: npx tauri build --bundles nsis,msi
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
@@ -47,19 +47,66 @@ jobs:
         with:
           node-version: 20
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK & Build Tools
+      - name: Configure Pre-installed Android SDK & NDK (No broken 3rd-party action)
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.3.11579264" >> $GITHUB_ENV
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            SDK="$HOME/android-sdk"
+            mkdir -p "$SDK"
+          fi
+          echo "Using Android SDK at: $SDK"
+
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Downloading Android commandlinetools..."
+            mkdir -p "$SDK/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-extract
+            mv /tmp/cmdline-extract/cmdline-tools "$SDK/cmdline-tools/latest"
+            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+
+          # Reuse pre-installed NDK if present (fast!), otherwise install NDK 26
+          NDK_DIR="$(ls -d "$SDK"/ndk/26.* "$SDK"/ndk/27.* "$SDK"/ndk/* 2>/dev/null | head -n 1 || true)"
+          if [ -z "$NDK_DIR" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK" "ndk;26.3.11579264"
+            NDK_DIR="$SDK/ndk/26.3.11579264"
+          fi
+          if [ ! -d "$SDK/platforms/android-34" ] || [ ! -d "$SDK/build-tools/34.0.0" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0"
+          fi
+          echo "Using Android NDK at: $NDK_DIR"
+
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+
+          # Ensure rusqlite bundled C build finds NDK clang cleanly
+          TC_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          if [ -d "$TC_BIN" ]; then
+            echo "$TC_BIN" >> "$GITHUB_PATH"
+            if [ -x "$TC_BIN/aarch64-linux-android24-clang" ]; then
+              echo "CC_aarch64_linux_android=$TC_BIN/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+            fi
+            if [ -x "$TC_BIN/llvm-ar" ]; then
+              echo "AR_aarch64_linux_android=$TC_BIN/llvm-ar" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
         with:

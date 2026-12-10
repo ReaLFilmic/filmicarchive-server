@@ -167,7 +167,14 @@ def _is_tauri_origin(origin_str):
     if not origin_str:
         return False
     o = origin_str.strip().rstrip("/").lower()
-    return o in _TAURI_ORIGINS
+    if o in _TAURI_ORIGINS:
+        return True
+    try:
+        pu = _urlparse(o)
+        base = f"{pu.scheme}://{pu.netloc}" if pu.scheme and pu.netloc else ""
+        return base in _TAURI_ORIGINS
+    except Exception:
+        return False
 
 
 def _issue_app_token(uid):
@@ -244,20 +251,23 @@ def _anti_crawl_guard():
     if (not ua) or any(tok in ua for tok in _BAD_UA_TOKENS):
         return Response("Forbidden", status=403, mimetype="text/plain")
 
-    # v398: Tauri 네이티브 앱 프리플라이트(OPTIONS) 및 Bearer 토큰 인증 허용
+    # v399: Tauri 네이티브 앱 프리플라이트(OPTIONS) · Origin/Referer 검증 · Bearer/app_token 인증 허용
     origin_hdr = (request.headers.get("Origin") or "").strip()
-    is_tauri_req = _is_tauri_origin(origin_hdr)
+    referer_hdr = (request.headers.get("Referer") or "").strip()
+    is_tauri_req = _is_tauri_origin(origin_hdr) or _is_tauri_origin(referer_hdr) or (request.headers.get("X-FA-App") == "tauri2")
     if request.method == "OPTIONS" and is_tauri_req:
         pre = Response("", status=204)
-        pre.headers["Access-Control-Allow-Origin"] = origin_hdr
+        pre.headers["Access-Control-Allow-Origin"] = origin_hdr or "http://tauri.localhost"
         pre.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
         pre.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-FA-App"
         pre.headers["Access-Control-Max-Age"] = "86400"
         return pre
 
     auth_hdr = (request.headers.get("Authorization") or "").strip()
-    if auth_hdr.startswith("Bearer ") and not session.get("user_id"):
-        _tok_uid = _verify_app_token(auth_hdr[7:])
+    q_tok = (request.args.get("app_token") or "").strip()
+    raw_tok = auth_hdr[7:] if auth_hdr.startswith("Bearer ") else q_tok
+    if raw_tok and not session.get("user_id"):
+        _tok_uid = _verify_app_token(raw_tok)
         if _tok_uid:
             session["user_id"] = _tok_uid
 
@@ -2258,8 +2268,9 @@ if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
 def _optimize_response(resp):
     path = request.path or ""
     _orig_a = (request.headers.get("Origin") or "").strip()
-    if _is_tauri_origin(_orig_a):
-        resp.headers["Access-Control-Allow-Origin"] = _orig_a
+    _ref_a = (request.headers.get("Referer") or "").strip()
+    if _is_tauri_origin(_orig_a) or _is_tauri_origin(_ref_a) or (request.headers.get("X-FA-App") == "tauri2"):
+        resp.headers["Access-Control-Allow-Origin"] = _orig_a or "http://tauri.localhost"
         resp.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-FA-App"
         resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
         resp.headers["Access-Control-Expose-Headers"] = "X-Cache, ETag"
@@ -2403,7 +2414,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=398>; rel=preload; as=style, </chunks/home_decks.js?v=398>; rel=preload; as=script, </app.js?v=398>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=399>; rel=preload; as=style, </chunks/home_decks.js?v=399>; rel=preload; as=script, </app.js?v=399>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4073,6 +4084,19 @@ def translate_titles():
                     result[orig] = orig
 
     return jsonify({"ok": True, "map": result})
+
+
+@app.route("/app-handoff")
+def app_handoff():
+    """Tauri 앱에서 3D 상영관(/watch/CODE) 등 서버 페이지로 진입 시 로그인 세션을 자연스럽게 승계."""
+    tok = (request.args.get("token") or "").strip()
+    nxt = (request.args.get("next") or "/").strip()
+    if not nxt.startswith("/") or nxt.startswith("//"):
+        nxt = "/"
+    uid = _verify_app_token(tok)
+    if uid:
+        session["user_id"] = uid
+    return _no_store_resp(redirect(nxt))
 
 
 @app.route("/logout")
