@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=372";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=374";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -531,7 +531,7 @@ function makeDownlightTex() {
   return tex;
 }
 
-const PBR_TEX_VER = "pbr281";
+const PBR_TEX_VER = "pbr374";
 
 /** 상영관 테마의 광원 색온도·스크린·벽등·다운라이트 반사를 반영한 실사 PMREM 환경맵 */
 function buildCinemaEnvMap(renderer, pal) {
@@ -3112,7 +3112,7 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '372';
+const _TH_CHUNK_VER = '374';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -3186,7 +3186,8 @@ export class Theater {
     this.isMobile = !!mobile;
     const r = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !mobile, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
     r.setClearColor(0x000000, 0);
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    // v374: 최신 영화적 하이라이트 롤오프(AgX, 미지원 시 ACES 폴백)
+    r.toneMapping = (THREE.AgXToneMapping !== undefined) ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.06;
     r.shadowMap.enabled = !mobile;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -4131,6 +4132,10 @@ export class Theater {
   }
 
   _touchThemeArch(propName, kindKey) {
+    if (this.isMobile && this[propName] && !this[propName].userData._mobOptDone) {
+      this[propName].userData._mobOptDone = true;
+      this._optimizeMobileMaterials(this[propName]);
+    }
     if (!this._archLru) this._archLru = [];
     this._archLru = this._archLru.filter((e) => e.prop !== propName);
     this._archLru.push({ prop: propName, kind: kindKey });
@@ -6561,6 +6566,8 @@ export class Theater {
       const num = parseFloat(next.resScale);
       targetDpr = Math.max(0.5, Math.min(2.0, isFinite(num) ? num : 1.0));
     }
+    this._baseTargetDpr = targetDpr;
+    this._dynDprMult = 1.0;
     this.renderer.setPixelRatio(targetDpr);
 
     // 2) 그림자 품질 (off / low=512 / medium=1024 / high=2048)
@@ -8291,18 +8298,32 @@ export class Theater {
     this._fpsLastAt = last;
     this._fpsFrames = 0;
     this._fpsRenderMsAcc = 0;
+    this._dynDprMult = 1.0;
+    this._dynEvalAt = last;
+    this._dynFrameCnt = 0;
+    this._dynRenderMs = 0;
+    this._idleLastPose = "";
+    this._idleSince = last;
     const loop = (now) => {
       if (!this.running) return;
       requestAnimationFrame(loop);
       if (document.hidden) { last = now; return; }
-      const cap = (this.gfx && this.gfx.fpsCap) ? Number(this.gfx.fpsCap) : 0;
-      if (cap > 0) {
-        const minGap = (1000 / cap) - 1.2;
+      // v374: 정지 대기 시(영상 미재생 · 카메라 고정 · 입력 없음) GPU 절전(20fps) / 움직임·재생 즉시 60~120fps 복귀!
+      const isPlayingNow = !!(this.playing || (this.vscreen && this.vscreen.visible) || (this.sphereScreen && this.sphereScreen.visible));
+      const curPose = `${this.me.x.toFixed(3)},${this.me.z.toFixed(3)},${this.me.yaw.toFixed(3)},${this.me.pitch.toFixed(3)},${this.me.jy.toFixed(2)},${this.dimTarget.toFixed(2)},${this.dimCur.toFixed(2)}`;
+      if (isPlayingNow || curPose !== this._idleLastPose || this.avatars.size > 0 || (this.popOut && this.popOut.enabled)) {
+        this._idleLastPose = curPose;
+        this._idleSince = now;
+      }
+      const isDeepIdle = (now - this._idleSince) > 2200;
+      const effCap = isDeepIdle ? 20 : ((this.gfx && this.gfx.fpsCap) ? Number(this.gfx.fpsCap) : 0);
+      if (effCap > 0) {
+        const minGap = (1000 / effCap) - 1.2;
         if (now - last < minGap) return;
       }
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const t0 = (this.gfx && this.gfx.showFps) ? performance.now() : 0;
+      const t0 = performance.now();
       this.update(dt);
       this._fitVideoScreen();
       const isAllianzNow = !!(this.pal && this.pal.allianz);
@@ -8322,6 +8343,28 @@ export class Theater {
       if (this.sphereScreen && this.sphereScreen.visible && this.sphereScreen.material.uniforms) this.sphereScreen.material.uniforms.uTime.value = pfSec;
       this._tickPopOut3D(now, dt);
       this.renderer.render(this.scene, this.camera);
+      // v374: 실시간 적응형 해상도 거버너 (프레임 드롭 감지 시 DPR 자동 하향 -> PC·모바일 끊김 방지!)
+      const frameRenderMs = performance.now() - t0;
+      this._dynFrameCnt++;
+      this._dynRenderMs += frameRenderMs;
+      if (!isDeepIdle && (now - this._dynEvalAt) >= 1800 && this._dynFrameCnt >= 20) {
+        const avgR = this._dynRenderMs / this._dynFrameCnt;
+        this._dynEvalAt = now;
+        this._dynFrameCnt = 0;
+        this._dynRenderMs = 0;
+        const baseDpr = this._baseTargetDpr || this.renderer.getPixelRatio() || 1;
+        this._baseTargetDpr = baseDpr;
+        let nextMult = this._dynDprMult;
+        if (avgR > (this.isMobile ? 19.5 : 22.0) && nextMult > (this.isMobile ? 0.68 : 0.78)) {
+          nextMult = Math.max(this.isMobile ? 0.68 : 0.78, +(nextMult - 0.12).toFixed(2));
+        } else if (avgR < 9.5 && nextMult < 1.0) {
+          nextMult = Math.min(1.0, +(nextMult + 0.08).toFixed(2));
+        }
+        if (nextMult !== this._dynDprMult) {
+          this._dynDprMult = nextMult;
+          this.renderer.setPixelRatio(Math.max(0.65, +(baseDpr * nextMult).toFixed(2)));
+        }
+      }
       if (this.cssObj && this.cssObj.visible) {
         const cp = this.camera.position, cq = this.camera.quaternion, sp = this.cssObj.position;
         const cssSig = `${cp.x.toFixed(4)},${cp.y.toFixed(4)},${cp.z.toFixed(4)}|${cq.x.toFixed(4)},${cq.y.toFixed(4)},${cq.z.toFixed(4)},${cq.w.toFixed(4)}|${this.camera.fov.toFixed(2)}|${sp.x.toFixed(3)},${sp.y.toFixed(3)},${sp.z.toFixed(3)},${this.cssObj.scale.x.toFixed(5)}`;

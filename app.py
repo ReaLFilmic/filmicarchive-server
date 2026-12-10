@@ -2152,7 +2152,7 @@ def _optimize_response(resp):
         elif path.startswith("/watchroom/vendor/"):
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         elif path.startswith("/watchroom/textures/") or path.endswith((".webp", ".woff2")):
-            resp.headers["Cache-Control"] = "public, max-age=2592000, stale-while-revalidate=86400"
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         elif path.startswith("/tabs/"):
             resp.headers["Cache-Control"] = "public, max-age=604800"
 
@@ -2272,7 +2272,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=373>; rel=preload; as=style, </chunks/home_decks.js?v=373>; rel=preload; as=script, </chunks/dynamic_theme.js?v=373>; rel=preload; as=script, </app.js?v=373>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=374>; rel=preload; as=style, </chunks/home_decks.js?v=374>; rel=preload; as=script, </chunks/dynamic_theme.js?v=374>; rel=preload; as=script, </app.js?v=374>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
