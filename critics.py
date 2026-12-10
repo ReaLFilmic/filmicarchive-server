@@ -66,6 +66,7 @@ _IMDB_GQL_HEADERS = {
     "Content-Type": "application/json",
     "Origin": "https://www.imdb.com",
     "Referer": "https://www.imdb.com/",
+    "x-imdb-client-name": "imdb-web-next",
 }
 _MC_HEADERS = {
     "User-Agent": _UA,
@@ -73,8 +74,19 @@ _MC_HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
     "Referer": "https://www.metacritic.com/",
 }
+_WIKIMEDIA_HEADERS = {
+    "User-Agent": "FILM-ARCHIVE/1.0 (https://filmicarchive-server.onrender.com; cinema-critics-bridge)",
+    "Accept": "application/json",
+}
 
-_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=10, thread_name_prefix="critics")
+# v404: 3단계 완전 분리 스레드 풀 (재귀 제출 데드락 0% 원천 차단!)
+#   _BG_POOL    : 백그라운드 종료 코디네이터 전용
+#   _API_POOL   : 최상위 소스 조회(TMDB·MDBList·RapidAPI·OMDb·GQL·Wikidata·Wikipedia·RT·MC) 전용
+#   _PROBE_POOL : _fetch_rt_direct / _fetch_meta_direct 내부 말단 HTTP 프로브 전용 (절대 타 풀에 재제출 안 함)
+_BG_POOL    = concurrent.futures.ThreadPoolExecutor(max_workers=4,  thread_name_prefix="crit-bg")
+_API_POOL   = concurrent.futures.ThreadPoolExecutor(max_workers=12, thread_name_prefix="crit-api")
+_PROBE_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=16, thread_name_prefix="crit-probe")
+_POOL = _API_POOL
 
 _CACHE = {}           # cache_key -> (expires_at, data_dict)
 _CACHE_LOCK = threading.Lock()
@@ -296,7 +308,7 @@ def _load_imdb_dataset_sync():
                 if len(votes_b) < 2:
                     continue
                 try:
-                    if int(votes_b) < 50:
+                    if int(votes_b) < 20:
                         continue
                     if not raw_line.startswith(b"tt"):
                         continue
@@ -767,7 +779,7 @@ def _fetch_mdblist(tmdb_id="", imdb_id="", timeout=1.35, allow_v1=False):
         return {}
 
     headers = {"User-Agent": _UA, "Accept": "application/json"}
-    for u in urls[:1]:
+    for u in urls[:2]:
         try:
             r = _SESSION.get(u, params={"apikey": key}, headers=headers, timeout=timeout)
             rem = _read_rem_header(r)
@@ -1320,12 +1332,12 @@ def _fetch_rt_direct(en_title, year="", known_url="", orig_title=""):
                 if u3 not in yr_slugs:
                     yr_slugs.append(u3)
 
-    # 1순위: 연도 명시 슬러그(mirror_1975, the_mirror_1975) + 검색 + 연도 엄격 검증 bare 슬러그
-    tasks = [_POOL.submit(_probe_rt_search, titles[0], year)]
+    # 1순위: 연도 명시 슬러그(mirror_1975, the_mirror_1975) + 검색 + 연도 엄격 검증 bare 슬러그 (전용 _PROBE_POOL)
+    tasks = [_PROBE_POOL.submit(_probe_rt_search, titles[0], year)]
     for u in yr_slugs[:2]:
-        tasks.append(_POOL.submit(_probe_rt_url, u, year, False))
+        tasks.append(_PROBE_POOL.submit(_probe_rt_url, u, year, False))
     for u in bare_slugs[:1]:
-        tasks.append(_POOL.submit(_probe_rt_url, u, year, has_yr))
+        tasks.append(_PROBE_POOL.submit(_probe_rt_url, u, year, has_yr))
 
     deadline = time.time() + 3.0
     pending = set(tasks)
@@ -1544,7 +1556,52 @@ def _probe_mc_search(en_title, year="", timeout=2.0):
     return None
 
 
-def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imdb=False):
+def _parse_mc_backend_json(data, target_year=None):
+    if not isinstance(data, dict):
+        return None
+    item = data.get("data", {}).get("item") if isinstance(data.get("data"), dict) else data
+    if not isinstance(item, dict):
+        return None
+    rd = str(item.get("releaseDate") or item.get("premiereYear") or "")
+    my = re.search(r"\b(19\d\d|20\d\d)\b", rd)
+    if target_year and my:
+        try:
+            if abs(int(my.group(1)) - int(str(target_year)[:4])) > 2:
+                return None
+        except ValueError:
+            pass
+    cs = item.get("criticScoreSummary") if isinstance(item.get("criticScoreSummary"), dict) else {}
+    val = _safe_int(cs.get("score"))
+    if val is None:
+        val = _safe_int(item.get("metascore"))
+    if val is not None and val > 0:
+        return {"meta": val}
+    return None
+
+
+def _probe_mc_backend(slug, year="", timeout=2.2):
+    if not slug or _is_mc_dead():
+        return None
+    clean_slug = str(slug).strip().strip("/")
+    if clean_slug.startswith("movie/"):
+        clean_slug = clean_slug[6:]
+    if not clean_slug or "/" in clean_slug:
+        return None
+    try:
+        r = _SESSION.get(
+            f"https://backend.metacritic.com/composer/metacritic/pages/movies/{clean_slug}/web",
+            params={"apiKey": "1MOZgmNFxvmljaQR1X9KAij9Mo4xAY3u"},
+            headers={"User-Agent": _UA, "Accept": "application/json", "Origin": "https://www.metacritic.com", "Referer": "https://www.metacritic.com/"},
+            timeout=timeout,
+        )
+        if not r.ok:
+            return None
+        return _parse_mc_backend_json(r.json(), target_year=year)
+    except Exception:
+        return None
+
+
+def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imdb=False, known_mc_slug=""):
     titles = []
     for t in (en_title, orig_title):
         t = str(t or "").strip()
@@ -1552,6 +1609,14 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imd
             titles.append(t)
 
     mc_urls = []
+    mc_slugs = []
+    if known_mc_slug:
+        ks = str(known_mc_slug).strip().strip("/")
+        if ks.startswith("movie/"):
+            ks = ks[6:]
+        if ks:
+            mc_slugs.append(ks)
+            mc_urls.append(f"https://www.metacritic.com/movie/{ks}/")
     if not _is_mc_dead():
         for t in titles[:2]:
             sl = _mc_slugify(t)
@@ -1573,12 +1638,18 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imd
     tasks = []
     if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
         if not _is_gql_dead():
-            tasks.append(_POOL.submit(_fetch_imdb_graphql, imdb_id, 1.8))
-        tasks.append(_POOL.submit(_probe_imdb_meta, imdb_id, 2.3))
+            tasks.append(_PROBE_POOL.submit(_fetch_imdb_graphql, imdb_id, 2.2))
+        tasks.append(_PROBE_POOL.submit(_probe_imdb_meta, imdb_id, 2.5))
+    for sl_b in mc_slugs[:1]:
+        tasks.append(_PROBE_POOL.submit(_probe_mc_backend, sl_b, year, 2.2))
+    if not mc_slugs and titles:
+        sl0 = _mc_slugify(titles[0])
+        if sl0:
+            tasks.append(_PROBE_POOL.submit(_probe_mc_backend, sl0, year, 2.2))
     for u in mc_urls[:2]:
-        tasks.append(_POOL.submit(_probe_mc_url, u, year, 2.0))
+        tasks.append(_PROBE_POOL.submit(_probe_mc_url, u, year, 2.2))
     if titles and not _is_mc_dead():
-        tasks.append(_POOL.submit(_probe_mc_search, titles[0], year, 2.0))
+        tasks.append(_PROBE_POOL.submit(_probe_mc_search, titles[0], year, 2.2))
 
     if not tasks:
         return {}, False
@@ -1607,6 +1678,281 @@ def _fetch_meta_direct(imdb_id="", en_title="", year="", orig_title="", need_imd
             if merged.get("meta") is not None and (not need_imdb or merged.get("imdb") is not None):
                 return merged, False
     return merged, bool(pending)
+
+
+
+# ── v404 Layer A: Wikidata SPARQL 브릿지 (Render/클라우드 IP 차단 0% · API 키 불필요!) ──
+# imdb_id(P345) 또는 tmdb_id(P4947) 단 1회 조회로 정확한 RT 슬러그(P1258) · MC 슬러그(P1712) ·
+# 영문 위키피디아 문서명(enwiki) · 직접 저장된 평점(P444)을 확보합니다.
+def _parse_wikidata_sparql(data):
+    if not isinstance(data, dict):
+        return {}
+    bindings = (data.get("results") or {}).get("bindings") or []
+    if not bindings:
+        return {}
+    out = {}
+    for row in bindings:
+        if not isinstance(row, dict):
+            continue
+        def _v(k):
+            obj = row.get(k)
+            return str(obj.get("value") or "").strip() if isinstance(obj, dict) else ""
+
+        iid = _v("imdbId")
+        if iid and re.match(r"^tt\d+$", iid) and not out.get("imdb_id"):
+            out["imdb_id"] = iid
+
+        rt_id = _v("rtId")
+        if rt_id and not out.get("rt_url"):
+            rt_clean = rt_id.strip("/")
+            if rt_clean.startswith("http"):
+                out["rt_url"] = rt_clean
+            elif rt_clean.startswith("m/"):
+                out["rt_url"] = "https://www.rottentomatoes.com/" + rt_clean
+            else:
+                out["rt_url"] = "https://www.rottentomatoes.com/m/" + rt_clean
+
+        mc_id = _v("mcId")
+        if mc_id and not out.get("mc_slug"):
+            out["mc_slug"] = mc_id.strip("/")
+
+        ew = _v("enwiki")
+        if ew and "/wiki/" in ew and not out.get("enwiki_title"):
+            from urllib.parse import unquote as _unq
+            out["enwiki_title"] = _unq(ew.split("/wiki/", 1)[1]).replace("_", " ").strip()
+
+        en_lbl = _v("enLabel")
+        if en_lbl and re.search(r"[A-Za-z]", en_lbl) and not out.get("en_title"):
+            out["en_title"] = en_lbl
+
+        # P444 (review score) 직접 수록분 파싱
+        sc_raw = _v("scoreVal")
+        sc_src = _v("scoreSrc")
+        if sc_raw and sc_src:
+            if sc_src.endswith("/Q105584") and out.get("rt") is None:
+                m_pct = re.search(r"(\d{1,3})\s*%", sc_raw)
+                if m_pct:
+                    rv = _safe_int(m_pct.group(1))
+                    if rv is not None:
+                        out["rt"] = rv
+            elif sc_src.endswith("/Q150248") and out.get("meta") is None:
+                m_mc = re.search(r"(\d{1,3})\s*/\s*100", sc_raw)
+                if m_mc:
+                    mv = _safe_int(m_mc.group(1))
+                    if mv is not None and mv > 0:
+                        out["meta"] = mv
+    return out
+
+
+def _fetch_wikidata_bridge(imdb_id="", tmdb_id="", timeout=2.6):
+    conds = []
+    if imdb_id and re.match(r"^tt\d+$", str(imdb_id)):
+        conds.append(f'{{ ?item wdt:P345 "{imdb_id}" . }}')
+    if tmdb_id and str(tmdb_id).isdigit():
+        conds.append(f'{{ ?item wdt:P4947 "{tmdb_id}" . }}')
+    if not conds:
+        return {}
+    where_id = " UNION ".join(conds) if len(conds) > 1 else conds[0].strip("{}")
+    sparql = (
+        "SELECT ?imdbId ?rtId ?mcId ?enwiki ?enLabel ?scoreVal ?scoreSrc WHERE { "
+        + where_id +
+        " OPTIONAL { ?item wdt:P345 ?imdbId . }"
+        " OPTIONAL { ?item wdt:P1258 ?rtId . }"
+        " OPTIONAL { ?item wdt:P1712 ?mcId . }"
+        " OPTIONAL { ?enwiki schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> . }"
+        " OPTIONAL { ?item rdfs:label ?enLabel . FILTER(LANG(?enLabel) = \"en\") }"
+        " OPTIONAL { ?item p:P444 ?st . ?st ps:P444 ?scoreVal ; pq:P447 ?scoreSrc . FILTER(?scoreSrc IN (wd:Q105584, wd:Q150248)) }"
+        " } LIMIT 8"
+    )
+    try:
+        r = _SESSION.get(
+            "https://query.wikidata.org/sparql",
+            params={"format": "json", "query": sparql},
+            headers=_WIKIMEDIA_HEADERS,
+            timeout=timeout,
+        )
+        if not r.ok:
+            return {}
+        return _parse_wikidata_sparql(r.json())
+    except Exception:
+        return {}
+
+
+# ── v404 Layer B: 영문 위키피디아 Reception 섹션 평론 추출기 (클라우드 IP 차단 0% · 키 불필요!) ──
+# RT·Metacritic이 클라우드 IP를 차단하거나 OMDb/MDBList 쿼터가 소진돼도
+# 영문 위키피디아 영화 문서의 공식 Reception/Critical response 문단에서 RT %와 Metascore를 정확히 추출합니다.
+def _extract_wiki_reception_text(full_text):
+    if not full_text:
+        return ""
+    m_sec = re.search(
+        r"(?:^|\n)==+\s*(?:Critical\s+response|Critical\s+reception|Reception|Legacy(?:\s+and\s+critical\s+reception)?|Release\s+and\s+reception)\s*==+",
+        full_text,
+        re.I,
+    )
+    if not m_sec:
+        return full_text
+    start = m_sec.start()
+    tail = full_text[start:]
+    # 다음 대단원(== ... ==) 중 비평과 무관한 섹션 전까지 슬라이스 (하위 === 섹션은 포함)
+    m_end = re.search(
+        r"\n==\s*(?:References|External\s+links|See\s+also|Bibliography|Notes|Soundtrack|Home\s+media|Box\s+office|Awards|Accolades)\s*==",
+        tail[10:],
+        re.I,
+    )
+    return tail[: 10 + m_end.start()] if m_end else tail[:16000]
+
+
+def _parse_wikipedia_critics(article_text):
+    if not article_text:
+        return {}
+    rec_text = _extract_wiki_reception_text(article_text)
+    if not rec_text:
+        return {}
+    # 문장 단위로 분리해 각 문장 안에서 Rotten Tomatoes / Metacritic 근접 점수만 엄격 추출 (타 영화·관객 점수 혼입 방지)
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", rec_text)
+    rt = None
+    meta = None
+
+    for sent in sentences:
+        s = sent.strip()
+        if len(s) < 12:
+            continue
+        low = s.lower()
+
+        if rt is None and "rotten tomatoes" in low:
+            # 관객 점수만 언급하는 문장 제외 (평론 점수가 함께 있으면 앞부분의 approval/rating/positive를 우선 추출)
+            rt_pats = (
+                r"(?:approval\s+rating\s+of|holds\s+(?:a|an)\s+|has\s+(?:a|an)\s+|rating\s+of|score\s+of|certified\s+fresh\s+with|positive\s+reviews?,?\s+with)\s*(\d{1,3})\s*%",
+                r"(\d{1,3})\s*%\s*(?:of\s+\d+\s+critics|approval\s+rating|positive|fresh|on\s+(?:the\s+review\s+aggregator\s+)?rotten\s+tomatoes)",
+                r"rotten\s+tomatoes[^.%]{0,140}?\b(\d{1,3})\s*%",
+            )
+            for pat in rt_pats:
+                m = re.search(pat, s, re.I)
+                if m:
+                    # 매치 앞쪽 바로 옆이 audience score인 경우 스킵
+                    pre = s[max(0, m.start(1) - 38):m.start(1)].lower()
+                    if "audience" in pre or "popcorn" in pre:
+                        continue
+                    v = _safe_int(m.group(1))
+                    if v is not None:
+                        rt = v
+                        break
+
+        if meta is None and "metacritic" in low:
+            mc_pats = (
+                r"(?:weighted\s+average\s+(?:score\s+)?of|average\s+score\s+of|metascore\s+of|score\s+of|assigned[^.]{0,40}?(?:score\s+of\s+)?)\s*(\d{1,3})\s*(?:out\s+of\s+100|/\s*100)",
+                r"\b(\d{1,3})\s*(?:out\s+of\s+100|/\s*100)\b[^.]{0,60}?metacritic",
+                r"metacritic[^.]{0,130}?\b(\d{1,3})\s*(?:out\s+of\s+100|/\s*100)",
+                r"metacritic[^.]{0,90}?(?:score|rating|average)\s+of\s+(\d{1,3})\b",
+            )
+            for pat in mc_pats:
+                m = re.search(pat, s, re.I)
+                if m:
+                    pre = s[max(0, m.start(1) - 38):m.start(1)].lower()
+                    if "user" in pre:
+                        continue
+                    v = _safe_int(m.group(1))
+                    if v is not None and v > 0:
+                        meta = v
+                        break
+
+        if rt is not None and meta is not None:
+            break
+
+    out = {}
+    if rt is not None:
+        out["rt"] = rt
+    if meta is not None:
+        out["meta"] = meta
+    return out
+
+
+def _fetch_wikipedia_critics(enwiki_title="", en_title="", year="", timeout=2.5):
+    target_title = str(enwiki_title or "").strip()
+    try:
+        # 1) Wikidata에서 정확한 영문 위키 문서명이 없으면 검색 API로 "{title} {year} film" 1회 탐색
+        if not target_title and en_title and re.search(r"[A-Za-z]", str(en_title)):
+            q = f'"{en_title}" {year} film' if (year and re.match(r"^\d{4}$", str(year))) else f'"{en_title}" film'
+            sr = _SESSION.get(
+                "https://en.wikipedia.org/w/api.php",
+                params={"action": "query", "list": "search", "srsearch": q, "srlimit": "5", "format": "json"},
+                headers=_WIKIMEDIA_HEADERS,
+                timeout=timeout,
+            )
+            if sr.ok:
+                hits = ((sr.json().get("query") or {}).get("search")) or []
+                t_norm = _norm_title(en_title)
+                t_no_the = t_norm[3:] if t_norm.startswith("the") and len(t_norm) > 5 else t_norm
+                best_t = ""
+                best_sc = -999
+                for h in hits:
+                    ht = str(h.get("title") or "").strip()
+                    snip = re.sub(r"<[^>]+>", "", str(h.get("snippet") or "")).lower()
+                    if not ht:
+                        continue
+                    ht_base = re.sub(r"\s*\([^)]*\)\s*$", "", ht).strip()
+                    hn = _norm_title(ht_base)
+                    hn_no_the = hn[3:] if hn.startswith("the") and len(hn) > 5 else hn
+                    sc = 0
+                    if hn == t_norm or (t_no_the and hn_no_the == t_no_the):
+                        sc += 100
+                    elif t_norm and (t_norm in hn or hn in t_norm):
+                        sc += 40
+                    else:
+                        sc -= 50
+                    if "film)" in ht.lower():
+                        sc += 45
+                    if year and str(year) in ht:
+                        sc += 70
+                    elif year and str(year) in snip:
+                        sc += 35
+                    if "film" in snip or "directed by" in snip:
+                        sc += 20
+                    if sc > best_sc:
+                        best_sc = sc
+                        best_t = ht
+                if best_t and best_sc >= 95:
+                    target_title = best_t
+
+        if not target_title:
+            return {}
+
+        # 2) 문서 plain text 추출 (explaintext=1 -> JSON ~15KB, 100ms!)
+        r = _SESSION.get(
+            "https://en.wikipedia.org/w/api.php",
+            params={
+                "action": "query",
+                "prop": "extracts",
+                "explaintext": "1",
+                "exsectionformat": "wiki",
+                "redirects": "1",
+                "titles": target_title,
+                "format": "json",
+            },
+            headers=_WIKIMEDIA_HEADERS,
+            timeout=timeout,
+        )
+        if not r.ok:
+            return {}
+        pages = ((r.json().get("query") or {}).get("pages")) or {}
+        for _, pg in pages.items():
+            if not isinstance(pg, dict) or pg.get("missing") is not None:
+                continue
+            extract = str(pg.get("extract") or "")
+            if not extract:
+                continue
+            # 연도 교차 검증 (Wikidata 직통이 아닌 검색 결과일 때만 엉뚱한 동명 영화 차단)
+            if not enwiki_title and year and re.match(r"^\d{4}$", str(year)):
+                head_txt = extract[:700]
+                ty = int(year)
+                if not any(str(y) in head_txt for y in (ty, ty - 1, ty + 1)):
+                    continue
+            parsed = _parse_wikipedia_critics(extract)
+            if parsed:
+                return parsed
+    except Exception:
+        pass
+    return {}
 
 
 def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, mc_timed_out=False):
@@ -1656,6 +2002,8 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
         "rtAudience": None,
         "rtCertified": False,
         "rtUrl": None,
+        "_mcSlug": "",
+        "_enwiki": "",
         "_en": en_title or "",
         "_orig": "",
         "_year": year or "",
@@ -1670,53 +2018,66 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
     started_om_iid = False
     started_gql = False
     started_rapid = False
+    started_wd = False
+    started_wiki = False
 
-    # 1순위(t=0): 진짜 병렬 레이스! MDBList가 느리거나 404여도 기다리지 않도록 RapidAPI·OMDb·GQL·TMDB 동시 발사!
+    # 1순위(t=0): 8중 무차단 병렬 레이스!
+    # MDBList(v2/v1) + TMDB(영문제목/imdbId) + Wikidata(정확한 RT/MC 슬러그·위키문서명) + RapidAPI + OMDb + IMDb GraphQL 동시 발사!
     if use_mdblist and (tmdb_id or imdb_id):
-        futs["mdb"] = _POOL.submit(_fetch_mdblist, tmdb_id, imdb_id, 1.35, False)
+        futs["mdb"] = _API_POOL.submit(_fetch_mdblist, tmdb_id, imdb_id, 1.6, True)
 
     if tmdb_id and tmdb_key and (not imdb_id or not has_ascii_en):
-        futs["tm"] = _POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 1.8)
+        futs["tm"] = _API_POOL.submit(_fetch_tmdb_en, tmdb_id, tmdb_key, 2.2)
+
+    if imdb_id or tmdb_id:
+        futs["wd"] = _API_POOL.submit(_fetch_wikidata_bridge, imdb_id, tmdb_id, 2.5)
+        started_wd = True
+
     if imdb_id:
         if use_rapid:
-            futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, imdb_id, 1.55)
+            futs["rapid"] = _API_POOL.submit(_fetch_rapidapi_ratings, imdb_id, 1.8)
             started_rapid = True
         if use_omdb:
-            futs["om"] = _POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 1.65)
+            futs["om"] = _API_POOL.submit(_fetch_omdb, imdb_id, en_title, year, omdb_key, 1.9)
             started_om_iid = True
         if not _is_gql_dead():
-            futs["gql"] = _POOL.submit(_fetch_imdb_graphql, imdb_id, 1.35)
+            futs["gql"] = _API_POOL.submit(_fetch_imdb_graphql, imdb_id, 1.8)
             started_gql = True
     elif has_ascii_en and use_omdb:
-        futs["om_t"] = _POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 1.65)
+        futs["om_t"] = _API_POOL.submit(_fetch_omdb, "", en_title, year, omdb_key, 1.9)
 
-    # MDBList 429/지연 시 IMDb만 남고 끝나지 않도록, 영문 제목이 있으면 RT·Metacritic 직접 조회도 초기 병렬 발사!
     if has_ascii_en:
-        futs["rt"] = _POOL.submit(_fetch_rt_direct, en_title, year, "", "")
+        futs["rt"] = _API_POOL.submit(_fetch_rt_direct, en_title, year, "", "")
         started_rt = True
-        futs["mc"] = _POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, "", out["imdb"] is None)
+        futs["mc"] = _API_POOL.submit(_fetch_meta_direct, imdb_id, en_title, year, "", out["imdb"] is None, "")
         started_mc = True
 
     def _spawn_missing_fallbacks():
-        nonlocal started_rt, started_mc, started_om_iid, started_gql, started_rapid
+        nonlocal started_rt, started_mc, started_om_iid, started_gql, started_rapid, started_wd, started_wiki
         if out["imdb"] is not None and out["meta"] is not None and out["rt"] is not None:
             return
         iid = out.get("imdbId") or ""
         if iid:
             if use_rapid and not started_rapid:
-                futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
+                futs["rapid"] = _API_POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
                 started_rapid = True
             if use_omdb and not started_om_iid:
-                futs["om"] = _POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.2)
+                futs["om"] = _API_POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.2)
                 started_om_iid = True
             if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
-                futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.8)
+                futs["gql"] = _API_POOL.submit(_fetch_imdb_graphql, iid, 2.0)
                 started_gql = True
+            if not started_wd:
+                futs["wd"] = _API_POOL.submit(_fetch_wikidata_bridge, iid, tmdb_id, 2.5)
+                started_wd = True
+        if not started_wiki and (out["rt"] is None or out["meta"] is None) and (out.get("_enwiki") or (out["_en"] and re.search(r"[A-Za-z]", out["_en"]))):
+            futs["wiki"] = _API_POOL.submit(_fetch_wikipedia_critics, out.get("_enwiki") or "", out["_en"], out["_year"], 2.4)
+            started_wiki = True
         if not started_rt and out["rt"] is None and (out["_en"] or out["_orig"] or out.get("rtUrl")):
-            futs["rt"] = _POOL.submit(_fetch_rt_direct, out["_en"], out["_year"], out.get("rtUrl") or "", out["_orig"])
+            futs["rt"] = _API_POOL.submit(_fetch_rt_direct, out["_en"], out["_year"], out.get("rtUrl") or "", out["_orig"])
             started_rt = True
-        if not started_mc and (out["meta"] is None or out["imdb"] is None) and (iid or out["_en"] or out["_orig"]):
-            futs["mc"] = _POOL.submit(_fetch_meta_direct, iid, out["_en"], out["_year"], out["_orig"], out["imdb"] is None)
+        if not started_mc and (out["meta"] is None or out["imdb"] is None) and (iid or out["_en"] or out["_orig"] or out.get("_mcSlug")):
+            futs["mc"] = _API_POOL.submit(_fetch_meta_direct, iid, out["_en"], out["_year"], out["_orig"], out["imdb"] is None, out.get("_mcSlug") or "")
             started_mc = True
 
     def _apply_result(tag, val):
@@ -1777,8 +2138,7 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
                 if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
                     futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.35)
                     started_gql = True
-            if not ("mdb" in futs and "mdb" not in consumed):
-                _spawn_missing_fallbacks()
+            _spawn_missing_fallbacks()
         elif tag in ("om", "om_t") and isinstance(val, dict):
             if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
                 return
@@ -1798,6 +2158,38 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
         elif tag == "gql" and isinstance(val, dict):
             if val.get("imdb") is not None and out["imdb"] is None:
                 out["imdb"] = val["imdb"]
+            if val.get("meta") is not None and out["meta"] is None:
+                out["meta"] = val["meta"]
+        elif tag == "wd" and isinstance(val, dict):
+            if val.get("imdb_id") and not out.get("imdbId"):
+                out["imdbId"] = val["imdb_id"]
+                _hydrate_imdb_from_ds(out)
+            if val.get("en_title") and (not out.get("_en") or not re.search(r"[A-Za-z]", out["_en"])):
+                out["_en"] = val["en_title"]
+            if val.get("rt_url") and not out.get("rtUrl"):
+                out["rtUrl"] = val["rt_url"]
+            if val.get("mc_slug") and not out.get("_mcSlug"):
+                out["_mcSlug"] = val["mc_slug"]
+            if val.get("enwiki_title") and not out.get("_enwiki"):
+                out["_enwiki"] = val["enwiki_title"]
+            if val.get("rt") is not None and out["rt"] is None:
+                out["rt"] = val["rt"]
+            if val.get("meta") is not None and out["meta"] is None:
+                out["meta"] = val["meta"]
+            # Wikidata에서 정확한 영문 위키 문서명 / RT·MC 슬러그를 받자마자 즉시 위키·직접조회 가동!
+            if (out["rt"] is None or out["meta"] is None) and out.get("_enwiki") and not started_wiki:
+                futs["wiki"] = _API_POOL.submit(_fetch_wikipedia_critics, out["_enwiki"], out["_en"], out["_year"], 2.4)
+                started_wiki = True
+            if out["rt"] is None and out.get("rtUrl") and not started_rt:
+                futs["rt"] = _API_POOL.submit(_fetch_rt_direct, out["_en"], out["_year"], out["rtUrl"], out["_orig"])
+                started_rt = True
+            if out["meta"] is None and out.get("_mcSlug") and not started_mc:
+                futs["mc"] = _API_POOL.submit(_fetch_meta_direct, out.get("imdbId") or "", out["_en"], out["_year"], out["_orig"], out["imdb"] is None, out["_mcSlug"])
+                started_mc = True
+            _spawn_missing_fallbacks()
+        elif tag == "wiki" and isinstance(val, dict):
+            if val.get("rt") is not None and out["rt"] is None:
+                out["rt"] = val["rt"]
             if val.get("meta") is not None and out["meta"] is None:
                 out["meta"] = val["meta"]
         elif tag == "rt" and isinstance(val, tuple):
@@ -1895,22 +2287,45 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                 except Exception:
                     pass
 
+            if "wd" in futs:
+                try:
+                    wd_val = futs.pop("wd").result(timeout=1.6) or {}
+                    if wd_val.get("imdb_id") and not out.get("imdbId"):
+                        out["imdbId"] = wd_val["imdb_id"]
+                        _hydrate_imdb_from_ds(out)
+                    if wd_val.get("en_title") and (not out.get("_en") or not re.search(r"[A-Za-z]", out["_en"])):
+                        out["_en"] = wd_val["en_title"]
+                    if wd_val.get("rt_url") and not out.get("rtUrl"):
+                        out["rtUrl"] = wd_val["rt_url"]
+                    if wd_val.get("mc_slug") and not out.get("_mcSlug"):
+                        out["_mcSlug"] = wd_val["mc_slug"]
+                    if wd_val.get("enwiki_title") and not out.get("_enwiki"):
+                        out["_enwiki"] = wd_val["enwiki_title"]
+                    if wd_val.get("rt") is not None and out.get("rt") is None:
+                        out["rt"] = wd_val["rt"]
+                    if wd_val.get("meta") is not None and out.get("meta") is None:
+                        out["meta"] = wd_val["meta"]
+                except Exception:
+                    pass
+
+            if "wiki" not in futs and (out.get("rt") is None or out.get("meta") is None) and (out.get("_enwiki") or (out.get("_en") and re.search(r"[A-Za-z]", out.get("_en") or ""))):
+                futs["wiki"] = _API_POOL.submit(_fetch_wikipedia_critics, out.get("_enwiki") or "", out.get("_en") or "", out.get("_year") or "", 2.5)
             if "rapid" not in futs and not _is_rapid_dead() and out.get("imdbId") and (out.get("rt") is None or out.get("meta") is None or out.get("imdb") is None):
-                futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, out["imdbId"], 2.0)
+                futs["rapid"] = _API_POOL.submit(_fetch_rapidapi_ratings, out["imdbId"], 2.0)
             if not started_rt and out.get("rt") is None and (out.get("_en") or out.get("_orig") or out.get("rtUrl")):
-                futs["rt"] = _POOL.submit(_fetch_rt_direct, out.get("_en") or "", out.get("_year") or "", out.get("rtUrl") or "", out.get("_orig") or "")
+                futs["rt"] = _API_POOL.submit(_fetch_rt_direct, out.get("_en") or "", out.get("_year") or "", out.get("rtUrl") or "", out.get("_orig") or "")
                 started_rt_local = True
             else:
                 started_rt_local = started_rt
 
-            if not started_mc and (out.get("meta") is None or out.get("imdb") is None) and (out.get("imdbId") or out.get("_en") or out.get("_orig")):
-                futs["mc"] = _POOL.submit(_fetch_meta_direct, out.get("imdbId") or "", out.get("_en") or "", out.get("_year") or "", out.get("_orig") or "", out.get("imdb") is None)
+            if not started_mc and (out.get("meta") is None or out.get("imdb") is None) and (out.get("imdbId") or out.get("_en") or out.get("_orig") or out.get("_mcSlug")):
+                futs["mc"] = _API_POOL.submit(_fetch_meta_direct, out.get("imdbId") or "", out.get("_en") or "", out.get("_year") or "", out.get("_orig") or "", out.get("imdb") is None, out.get("_mcSlug") or "")
                 started_mc_local = True
             else:
                 started_mc_local = started_mc
 
             if futs:
-                done, _ = concurrent.futures.wait(futs.values(), timeout=2.8)
+                done, _ = concurrent.futures.wait(futs.values(), timeout=3.4)
                 for tag, fut in futs.items():
                     if fut not in done:
                         if tag == "rt":
@@ -1956,6 +2371,11 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                             out["imdb"] = val["imdb"]
                         if val.get("meta") is not None and out.get("meta") is None:
                             out["meta"] = val["meta"]
+                    elif tag == "wiki" and isinstance(val, dict):
+                        if val.get("rt") is not None and out.get("rt") is None:
+                            out["rt"] = val["rt"]
+                        if val.get("meta") is not None and out.get("meta") is None:
+                            out["meta"] = val["meta"]
                     elif tag == "rt" and isinstance(val, tuple):
                         rt_hit, r_to = val
                         rt_timed_out = rt_timed_out or bool(r_to)
@@ -1990,7 +2410,7 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                 if _RT_BG_EVENTS.get(ckey) is ev:
                     _RT_BG_EVENTS.pop(ckey, None)
 
-    _POOL.submit(_job)
+    _BG_POOL.submit(_job)
     return ev
 
 
@@ -2314,8 +2734,21 @@ def _boot_and_idle_seed_loop():
         _load_imdb_dataset_sync()
 
 
+def _boot_imdb_ds_fast():
+    time.sleep(1.2)
+    try:
+        _preload_db_cache_to_ram()
+    except Exception:
+        pass
+    try:
+        _load_imdb_dataset_sync()
+    except Exception:
+        pass
+
+
 if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
-    threading.Thread(target=_boot_and_idle_seed_loop, daemon=True).start()
+    threading.Thread(target=_boot_imdb_ds_fast, daemon=True, name="imdb-ds-boot").start()
+    threading.Thread(target=_boot_and_idle_seed_loop, daemon=True, name="critics-seeder").start()
 
 
 @bp.route("/api/critics/status", methods=["GET"])
@@ -2436,6 +2869,8 @@ def get_critics():
             _MC_DEAD_UNTIL = 0.0
             _MDBLIST_DEAD_UNTIL = 0.0
             _RAPID_DEAD_UNTIL = 0.0
+        with _OMDB_DEAD_LOCK:
+            _OMDB_DEAD.clear()
 
     if rt_only:
         with _RT_BG_LOCK:
@@ -2493,7 +2928,7 @@ def get_critics():
 
         out, still_pending = _parallel_race(
             ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key,
-            fast_budget=1.45 if fast_mode else 2.8,
+            fast_budget=1.65 if fast_mode else 3.4,
             skip_omdb=False,
         )
         if fast_mode:
@@ -2503,7 +2938,7 @@ def get_critics():
             with _RT_BG_LOCK:
                 ev = _RT_BG_EVENTS.get(ckey)
             if ev is not None:
-                ev.wait(timeout=2.6)
+                ev.wait(timeout=3.4)
             out = _ram_get(ckey) or out
         return jsonify(_public_payload(out, rt_pending=False))
     finally:
