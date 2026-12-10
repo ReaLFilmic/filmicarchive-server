@@ -1954,10 +1954,10 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js", "/chunks/taste_sync.js",
+    "/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js", "/chunks/modals_extra.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js", "/chunks/taste_sync.js",
     "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
-    "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
+    "/tabs/lens.html", "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
     "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/ranker.html", "/tabs/yearindex.html", "/tabs/marquee.html",
@@ -2101,7 +2101,8 @@ def _get_hot_static_entry(url_path):
     gz = _gzip.compress(raw, compresslevel=5)
     br = None
     if _brotli is not None and url_path in (
-        "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
+        "/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
+        "/tabs/lens.html", "/tabs/ranker.html", "/tabs/shelf.html", "/tabs/together.html", "/tabs/collection.html",
     ):
         try:
             br = _brotli.compress(raw, quality=4)
@@ -2384,7 +2385,7 @@ google = oauth.register(
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
     "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
-    "quiz", "shop", "board", "search", "show", "lab", "coverage", "ranker", "yearindex", "marquee",
+    "quiz", "shop", "board", "search", "show", "lab", "coverage", "ranker", "yearindex", "marquee", "lens",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
 
@@ -2402,7 +2403,7 @@ def _get_index_bundle():
     mt = os.path.getmtime(p)
     with _INDEX_LOCK:
         if _INDEX_CACHE["raw"] is not None and _INDEX_CACHE["mtime"] == mt:
-            _INDEX_CACHE["exp"] = now + 30.0
+            _INDEX_CACHE["exp"] = now + 300.0
             return _INDEX_CACHE["etag"], _INDEX_CACHE["raw"], _INDEX_CACHE["gz"], _INDEX_CACHE.get("br")
     with open(p, "rb") as fh:
         raw = fh.read()
@@ -2415,7 +2416,7 @@ def _get_index_bundle():
         except Exception:
             br = None
     with _INDEX_LOCK:
-        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz, "br": br, "exp": now + 30.0})
+        _INDEX_CACHE.update({"etag": etag, "mtime": mt, "raw": raw, "gz": gz, "br": br, "exp": now + 300.0})
     return etag, raw, gz, br
 
 
@@ -2445,7 +2446,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=407>; rel=preload; as=style, </chunks/home_decks.js?v=407>; rel=preload; as=script, </app.js?v=407>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=408>; rel=preload; as=style, </chunks/films_catalog.js?v=408>; rel=preload; as=script, </chunks/home_decks.js?v=408>; rel=preload; as=script, </app.js?v=408>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4127,7 +4128,7 @@ def _boot_prewarm_hot_static():
         _get_index_bundle()
     except Exception:
         pass
-    for _p in ("/app.css", "/app.js", "/chunks/home_decks.js"):
+    for _p in ("/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js", "/tabs/lens.html"):
         try:
             _get_hot_static_entry(_p)
             _time.sleep(0.05)

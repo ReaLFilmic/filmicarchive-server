@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="ko" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>광학 뷰파인더 · FILM ARCHIVE</title>
+<style>
+  :root{
+    --bg:transparent;
+    --panel:#141418;--panel2:#1b1b21;--panel3:#101014;
+    --ink:#f5f5f7;--mut:#a1a1ae;--dim:#71717e;
+    --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.24);
+    --accent:#f4f4f7;--accent-ink:#111114;
+    --gold:#D4B483;--gold-soft:rgba(212,180,131,.14);
+    --danger:#f87171;
+  }
+  html[data-mode="light"]{
+    --panel:#ffffff;--panel2:#f2f2f5;--panel3:#e8e8ee;
+    --ink:#141416;--mut:#5c5c68;--dim:#848492;
+    --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.24);
+    --accent:#141416;--accent-ink:#ffffff;
+    --gold:#8C6D3F;--gold-soft:rgba(140,109,63,.12);
+    --danger:#dc2626;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  button,input{font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:1120px;margin:0 auto;padding:8px 4px 56px}
+
+  .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:0 2px}
+  .hd h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+  .hd p{margin:5px 0 0;font-size:13px;color:var(--mut);line-height:1.5;word-break:keep-all}
+  .mode-seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--panel);border:1px solid var(--edge);gap:2px}
+  .mode-seg button{height:32px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--mut);font-size:12.5px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
+  .mode-seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+  .stage-grid{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(300px,1fr);gap:16px;align-items:start}
+
+  .vf-card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;overflow:hidden}
+  .vf-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid var(--edge)}
+  .vf-film{min-width:0;display:flex;align-items:center;gap:8px}
+  .vf-dot{width:7px;height:7px;border-radius:50%;background:var(--gold);flex:none}
+  .vf-dot.live{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.7)}
+  .vf-name{font-size:13.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vf-meta{font-size:11.5px;color:var(--mut);white-space:nowrap}
+  .vf-swatches{display:flex;gap:4px;flex:none}
+  .vf-sw{width:14px;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.18)}
+
+  .vf-screen{position:relative;width:100%;aspect-ratio:16/10;background:#070709;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none}
+  .vf-screen.dragover{outline:2px dashed var(--gold);outline-offset:-8px}
+  #glCanvas{width:100%;height:100%;display:block;object-fit:contain}
+  .vf-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .26s ease-out}
+  .vf-flash.pop{opacity:.85;transition:none}
+
+  .vf-reticle{position:absolute;inset:14px;pointer-events:none;opacity:.42}
+  .vf-reticle::before,.vf-reticle::after{content:"";position:absolute;width:14px;height:14px;border-color:rgba(255,255,255,.72);border-style:solid}
+  .vf-reticle::before{top:0;left:0;border-width:1.5px 0 0 1.5px}
+  .vf-reticle::after{bottom:0;right:0;border-width:0 1.5px 1.5px 0}
+  .vf-hud-tag{position:absolute;left:14px;bottom:12px;padding:3px 8px;border-radius:4px;background:rgba(0,0,0,.62);color:rgba(255,255,255,.88);font-size:10.5px;font-weight:700;letter-spacing:.04em;pointer-events:none}
+  .vf-compare-badge{position:absolute;right:14px;top:12px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.68);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.03em;pointer-events:none;opacity:0;transition:opacity .12s}
+  .vf-compare-badge.on{opacity:1}
+
+  .vf-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,#17171d 0%,#08080a 100%);color:#e8e8ee}
+  .vf-empty[hidden]{display:none}
+  .vf-empty svg{width:34px;height:34px;stroke:var(--gold);fill:none;stroke-width:1.5;opacity:.92}
+  .vf-empty b{font-size:15px;font-weight:800;letter-spacing:-.02em}
+  .vf-empty span{font-size:12.5px;color:#9a9aa8;max-width:340px;line-height:1.5}
+  .vf-empty-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+
+  .vf-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px;border-top:1px solid var(--edge)}
+  .vf-bar-l,.vf-bar-r{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .btn{height:36px;padding:0 13px;border-radius:10px;border:1px solid var(--edge-hi);background:var(--panel2);color:var(--ink);font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .14s,background .14s,transform .1s}
+  .btn:hover{border-color:var(--gold)}
+  .btn:active{transform:scale(.98)}
+  .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800}
+  .btn.shutter{height:40px;padding:0 18px;border-radius:999px;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px}
+  .btn.shutter:disabled,.btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  .side{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .box{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:14px}
+  .box-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .box-hd b{font-size:13px;font-weight:800;letter-spacing:-.01em}
+  .box-hd span{font-size:11px;color:var(--mut)}
+
+  .srch-row{display:flex;gap:6px;margin-bottom:10px}
+  .srch-in{flex:1;min-width:0;height:36px;padding:0 11px;border-radius:10px;border:1px solid var(--edge-hi);background:var(--panel2);color:var(--ink);font-size:12.5px;outline:none}
+  .srch-in:focus{border-color:var(--gold)}
+  .srch-res{display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;margin-bottom:10px}
+  .srch-res[hidden]{display:none}
+  .srch-item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px;border:1px solid var(--edge);background:var(--panel2);color:var(--ink);text-align:left;cursor:pointer;font-size:12px}
+  .srch-item:hover{border-color:var(--gold)}
+  .srch-item img{width:28px;height:40px;object-fit:cover;border-radius:4px;background:var(--panel3);flex:none}
+  .srch-item .si-t{font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srch-item .si-y{font-size:11px;color:var(--mut)}
+
+  .preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .preset-btn{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 10px;border-radius:10px;border:1px solid var(--edge);background:var(--panel2);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .14s,background .14s}
+  .preset-btn:hover{border-color:var(--edge-hi)}
+  .preset-btn[aria-pressed="true"]{border-color:var(--gold);background:var(--gold-soft)}
+  .preset-btn b{font-size:12.5px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .preset-btn small{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .preset-dots{display:flex;gap:3px;margin-top:2px}
+  .preset-dots i{width:10px;height:4px;border-radius:2px;display:block}
+
+  .stills-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+  .stills-strip[hidden]{display:none}
+  .still-th{position:relative;aspect-ratio:16/9;border-radius:7px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--panel3);cursor:pointer}
+  .still-th[aria-pressed="true"]{border-color:var(--gold)}
+  .still-th img{width:100%;height:100%;object-fit:cover;display:block}
+  .still-note{font-size:11px;color:var(--mut);margin:7px 0 0;line-height:1.45}
+
+  .pills{display:flex;flex-wrap:wrap;gap:5px}
+  .pill{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--edge);background:var(--panel2);color:var(--mut);font-size:11.5px;font-weight:700;cursor:pointer}
+  .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+  .sl-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .sl-row{display:flex;flex-direction:column;gap:4px}
+  .sl-top{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);font-weight:700}
+  .sl-top b{color:var(--ink)}
+  .sl-row input[type="range"]{width:100%;accent-color:var(--gold);height:5px;cursor:pointer}
+
+  .chk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;margin-top:10px;border-top:1px solid var(--edge);font-size:12px;color:var(--mut);font-weight:600}
+  .chk-row label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:var(--ink)}
+
+  .cap-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+  .cap-strip[hidden]{display:none}
+  .cap-item{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--edge);background:#000;cursor:pointer}
+  .cap-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+  .cap-item span{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;z-index:50;padding:9px 15px;border-radius:999px;background:#141418;color:#f5f5f7;border:1px solid rgba(255,255,255,.18);font-size:12.5px;font-weight:700;transition:opacity .18s,transform .18s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:860px){
+    .stage-grid{grid-template-columns:1fr}
+    .vf-screen{aspect-ratio:4/3}
+    .cap-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:520px){
+    .hd h1{font-size:20px}
+    .vf-bar{padding:10px 11px}
+    .btn{height:34px;padding:0 11px;font-size:12px}
+    .btn.shutter{height:38px;padding:0 15px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="appRoot">
+  <header class="hd">
+    <div>
+      <h1>광학 뷰파인더</h1>
+      <p>영화의 실제 스틸컷에서 빛과 색을 추출해 카메라나 내 사진에 실시간으로 입힙니다.</p>
+    </div>
+    <div class="mode-seg" role="tablist" aria-label="입력 모드">
+      <button type="button" id="modeCamBtn" aria-pressed="true">실시간 카메라</button>
+      <button type="button" id="modePhotoBtn" aria-pressed="false">사진 불러오기</button>
+    </div>
+  </header>
+
+  <div class="stage-grid">
+    <section class="vf-card">
+      <div class="vf-head">
+        <div class="vf-film">
+          <i class="vf-dot" id="vfDot"></i>
+          <span class="vf-name" id="vfFilmName">화양연화</span>
+          <span class="vf-meta" id="vfFilmMeta">2000 · 1.66:1</span>
+        </div>
+        <div class="vf-swatches" id="vfSwatches" aria-label="추출 팔레트"></div>
+      </div>
+
+      <div class="vf-screen" id="vfScreen">
+        <canvas id="glCanvas" width="1280" height="800"></canvas>
+        <div class="vf-reticle" aria-hidden="true"></div>
+        <div class="vf-hud-tag" id="vfHudTag">1.66:1 · 35MM LUT</div>
+        <div class="vf-compare-badge" id="vfCompBadge">원본 비교</div>
+        <div class="vf-flash" id="vfFlash"></div>
+
+        <div class="vf-empty" id="vfEmpty">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <b id="vfEmptyTitle">카메라를 켜거나 사진을 올려 시작하세요</b>
+          <span id="vfEmptyDesc">모든 연산은 브라우저 GPU 안에서만 처리되며 사진이나 영상은 서버로 전송되지 않습니다.</span>
+          <div class="vf-empty-acts">
+            <button type="button" class="btn pri" id="startCamBtn">카메라 켜기</button>
+            <button type="button" class="btn" id="pickPhotoBtnEmpty">사진 불러오기</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="vf-bar">
+        <div class="vf-bar-l">
+          <button type="button" class="btn" id="flipCamBtn" hidden title="전면/후면 카메라 전환">
+            <svg viewBox="0 0 24 24"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+            전환
+          </button>
+          <button type="button" class="btn" id="stopCamBtn" hidden>카메라 끄기</button>
+          <button type="button" class="btn" id="uploadBtn">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            사진 선택
+          </button>
+          <button type="button" class="btn" id="compareBtn" title="누르고 있으면 원본 표시">원본 비교</button>
+        </div>
+        <div class="vf-bar-r">
+          <button type="button" class="btn shutter" id="shutterBtn" disabled>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+            스틸컷 저장
+          </button>
+        </div>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" hidden>
+      <video id="camVideo" playsinline autoplay muted hidden></video>
+    </section>
+
+    <aside class="side">
+      <div class="box">
+        <div class="box-hd">
+          <b>영화 광학 참조</b>
+          <span id="extractStatus">대표작 프리셋</span>
+        </div>
+
+        <div class="srch-row">
+          <input type="search" class="srch-in" id="filmSearchIn" placeholder="아무 영화나 검색 (예: 버닝, 스토커, 파리 텍사스)">
+          <button type="button" class="btn" id="filmSearchBtn" style="height:36px">검색</button>
+        </div>
+        <div class="srch-res" id="filmSearchRes" hidden></div>
+
+        <div class="preset-grid" id="presetGrid"></div>
+
+        <div class="stills-strip" id="stillsStrip" hidden></div>
+        <p class="still-note" id="stillNote">영화를 선택하면 실제 스틸컷의 색 온도·명암 분포를 추출해 셰이더에 적용합니다.</p>
+      </div>
+
+      <div class="box">
+        <div class="box-hd">
+          <b>화면비 · 필름 보정</b>
+          <button type="button" class="pill" id="resetTuneBtn" style="height:24px;padding:0 9px;font-size:10.5px">초기화</button>
+        </div>
+
+        <div class="pills" id="aspectPills" role="group" aria-label="화면비">
+          <button type="button" class="pill" data-ar="0" aria-pressed="false">원본</button>
+          <button type="button" class="pill" data-ar="1.3333" aria-pressed="false">4:3</button>
+          <button type="button" class="pill" data-ar="1.6667" aria-pressed="true">1.66:1</button>
+          <button type="button" class="pill" data-ar="1.85" aria-pressed="false">1.85:1</button>
+          <button type="button" class="pill" data-ar="2.39" aria-pressed="false">2.39:1</button>
+        </div>
+
+        <div class="sl-list">
+          <div class="sl-row">
+            <div class="sl-top"><span>영화 색감 강도</span><b id="valStrength">82%</b></div>
+            <input type="range" id="slStrength" min="0" max="100" value="82">
+          </div>
+          <div class="sl-row">
+            <div class="sl-top"><span>35mm 필름 그레인</span><b id="valGrain">28%</b></div>
+            <input type="range" id="slGrain" min="0" max="100" value="28">
+          </div>
+          <div class="sl-row">
+            <div class="sl-top"><span>명암 대비</span><b id="valContrast">108%</b></div>
+            <input type="range" id="slContrast" min="70" max="150" value="108">
+          </div>
+          <div class="sl-row">
+            <div class="sl-top"><span>비네팅</span><b id="valVig">26%</b></div>
+            <input type="range" id="slVig" min="0" max="100" value="26">
+          </div>
+        </div>
+
+        <div class="chk-row">
+          <label><input type="checkbox" id="chkFrame" checked> 하단 아카이브 메타 프레임 포함</label>
+          <label><input type="checkbox" id="chkBw"> 강제 흑백</label>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="cap-strip" id="capStrip" hidden></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+
+  try {
+    var pm = window.parent && window.parent.document && window.parent.document.documentElement.getAttribute("data-mode");
+    if (pm) document.documentElement.setAttribute("data-mode", pm);
+  } catch (e) {}
+
+  function postHeight() {
+    try {
+      var h = Math.max(680, document.getElementById("appRoot").scrollHeight + 28);
+      window.parent.postMessage({ tag: "proto-height", k: "lens", h: h }, "*");
+    } catch (e) {}
+  }
+
+  var toastT = 0;
+  function showToast(msg) {
+    var el = $("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.classList.remove("show"); }, 2200);
+  }
+
+  var PRESETS = [
+    {
+      id: 843, title: "화양연화", en: "IN THE MOOD FOR LOVE", year: "2000", ar: 1.6667, note: "텅스텐 레드 · 에메랄드",
+      swatches: ["#1a221d", "#4a1f1b", "#9b3d28", "#c88d4b", "#e6c79c"],
+      stats: { mean: [-0.88, 0.08, 0.14], std: [0.46, 0.09, 0.11], sh: [0.02, 0.04, 0.03], hi: [0.14, 0.06, -0.04], bw: 0 }
+    },
+    {
+      id: 440298, title: "콜드 워", en: "COLD WAR", year: "2018", ar: 1.3333, note: "4:3 고대비 은염 흑백",
+      swatches: ["#0b0b0d", "#2c2c30", "#686870", "#b2b2ba", "#ececf0"],
+      stats: { mean: [-0.72, 0.0, 0.0], std: [0.58, 0.01, 0.01], sh: [0.0, 0.0, 0.01], hi: [0.02, 0.02, 0.02], bw: 1 }
+    },
+    {
+      id: 1398, title: "잠입자", en: "STALKER", year: "1979", ar: 1.3333, note: "습윤 세피아 · 이끼 톤",
+      swatches: ["#181915", "#3a382c", "#68634d", "#9a9276", "#cfc6a8"],
+      stats: { mean: [-0.76, -0.02, 0.09], std: [0.44, 0.05, 0.07], sh: [0.02, 0.03, 0.01], hi: [0.08, 0.07, 0.01], bw: 0 }
+    },
+    {
+      id: 11104, title: "중경삼림", en: "CHUNGKING EXPRESS", year: "1994", ar: 1.6667, note: "홍콩 야간 네온 · 시안 그린",
+      swatches: ["#0d1e20", "#1e4b45", "#4c8a6c", "#c89b45", "#e8d59a"],
+      stats: { mean: [-0.78, -0.07, 0.06], std: [0.48, 0.10, 0.10], sh: [-0.02, 0.06, 0.05], hi: [0.10, 0.08, -0.02], bw: 0 }
+    },
+    {
+      id: 120467, title: "그랜드 부다페스트 호텔", en: "THE GRAND BUDAPEST HOTEL", year: "2014", ar: 1.3333, note: "파스텔 로즈 · 4:3 필름",
+      swatches: ["#3c2431", "#8c4a64", "#c77d92", "#e2b2b8", "#f3dfd5"],
+      stats: { mean: [-0.46, 0.10, 0.03], std: [0.40, 0.08, 0.07], sh: [0.05, 0.01, 0.04], hi: [0.09, 0.04, 0.04], bw: 0 }
+    },
+    {
+      id: 531428, title: "타오르는 여인의 초상", en: "PORTRAIT OF A LADY ON FIRE", year: "2019", ar: 1.85, note: "촛불 앰버 · 브르타뉴 회청",
+      swatches: ["#1a1e24", "#3d4c54", "#8a684a", "#c89a68", "#e8d3b4"],
+      stats: { mean: [-0.68, 0.02, 0.07], std: [0.45, 0.07, 0.09], sh: [-0.01, 0.02, 0.04], hi: [0.11, 0.07, -0.01], bw: 0 }
+    },
+    {
+      id: 335984, title: "블레이드 러너 2049", en: "BLADE RUNNER 2049", year: "2017", ar: 2.39, note: "오커 황사 · 차콜 시안",
+      swatches: ["#131b20", "#3a4344", "#8c5f32", "#c8863c", "#e4bc7a"],
+      stats: { mean: [-0.74, 0.04, 0.12], std: [0.47, 0.09, 0.12], sh: [-0.02, 0.02, 0.04], hi: [0.13, 0.06, -0.05], bw: 0 }
+    },
+    {
+      id: 797, title: "페르소나", en: "PERSONA", year: "1966", ar: 1.3333, note: "북유럽 해안 하이키 흑백",
+      swatches: ["#101012", "#3a3a3f", "#7e7e86", "#c6c6ce", "#f2f2f6"],
+      stats: { mean: [-0.52, 0.0, 0.0], std: [0.54, 0.01, 0.01], sh: [0.01, 0.01, 0.02], hi: [0.03, 0.03, 0.03], bw: 1 }
+    },
+    {
+      id: 705996, title: "헤어질 결심", en: "DECISION TO LEAVE", year: "2022", ar: 2.39, note: "해무 청록 · 깊은 슬레이트",
+      swatches: ["#121c22", "#243f48", "#486e74", "#8da4a6", "#cfd8d8"],
+      stats: { mean: [-0.70, -0.05, -0.02], std: [0.43, 0.06, 0.06], sh: [-0.01, 0.03, 0.05], hi: [0.03, 0.05, 0.05], bw: 0 }
+    },
+    {
+      id: 655, title: "파리, 텍사스", en: "PARIS, TEXAS", year: "1984", ar: 1.6667, note: "네온 그린 · 사막 햇살",
+      swatches: ["#1b2b24", "#2e644c", "#a33c2e", "#cf8c42", "#ebd5a7"],
+      stats: { mean: [-0.58, -0.01, 0.10], std: [0.47, 0.11, 0.11], sh: [-0.01, 0.04, 0.02], hi: [0.10, 0.06, -0.02], bw: 0 }
+    }
+  ];
+
+  var state = {
+    mode: "camera",
+    facing: "environment",
+    stream: null,
+    photoImg: null,
+    hasSource: false,
+    comparing: false,
+    aspect: 1.6667,
+    strength: 0.82,
+    grain: 0.28,
+    contrast: 1.08,
+    vignette: 0.26,
+    forceBw: false,
+    film: PRESETS[0],
+    targetStats: cloneStats(PRESETS[0].stats),
+    srcStats: { mean: [-0.65, 0.0, 0.0], std: [0.45, 0.08, 0.08] },
+    swatches: PRESETS[0].swatches.slice(),
+    stillsCache: {},
+    captures: []
+  };
+
+  function cloneStats(s) {
+    return {
+      mean: s.mean.slice(),
+      std: s.std.slice(),
+      sh: s.sh.slice(),
+      hi: s.hi.slice(),
+      bw: s.bw ? 1 : 0
+    };
+  }
+
+  function rgbToLab(r, g, b) {
+    var R = Math.max(0.003, r), G = Math.max(0.003, g), B = Math.max(0.003, b);
+    var L = 0.3811 * R + 0.5783 * G + 0.0402 * B;
+    var M = 0.1967 * R + 0.7244 * G + 0.0782 * B;
+    var S = 0.0241 * R + 0.1288 * G + 0.8444 * B;
+    var l = Math.log(Math.max(0.0005, L)) / Math.LN10;
+    var m = Math.log(Math.max(0.0005, M)) / Math.LN10;
+    var s = Math.log(Math.max(0.0005, S)) / Math.LN10;
+    return [
+      0.57735027 * (l + m + s),
+      0.40824829 * (l + m - 2.0 * s),
+      0.70710678 * (l - m)
+    ];
+  }
+
+  var _sampleCv = document.createElement("canvas");
+  _sampleCv.width = 72;
+  _sampleCv.height = 44;
+  var _sampleCtx = _sampleCv.getContext("2d", { willReadFrequently: true });
+
+  function analyzeElement(el, fullPalette) {
+    try {
+      var w = _sampleCv.width, h = _sampleCv.height;
+      _sampleCtx.drawImage(el, 0, 0, w, h);
+      var data = _sampleCtx.getImageData(0, 0, w, h).data;
+      var n = w * h;
+      var sumL = 0, sumA = 0, sumB = 0;
+      var ls = new Float32Array(n), as = new Float32Array(n), bs = new Float32Array(n);
+      var shR = 0, shG = 0, shB = 0, shN = 0;
+      var hiR = 0, hiG = 0, hiB = 0, hiN = 0;
+      var bins = fullPalette ? [] : null;
+
+      for (var i = 0, p = 0; i < n; i++, p += 4) {
+        var r = data[p] / 255, g = data[p + 1] / 255, b = data[p + 2] / 255;
+        var lab = rgbToLab(r, g, b);
+        ls[i] = lab[0]; as[i] = lab[1]; bs[i] = lab[2];
+        sumL += lab[0]; sumA += lab[1]; sumB += lab[2];
+        var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (lum < 0.25) { shR += r; shG += g; shB += b; shN++; }
+        else if (lum > 0.72) { hiR += r; hiG += g; hiB += b; hiN++; }
+        if (fullPalette && (i % 7 === 0)) bins.push([data[p], data[p + 1], data[p + 2], lum]);
+      }
+      var mL = sumL / n, mA = sumA / n, mB = sumB / n;
+      var vL = 0, vA = 0, vB = 0;
+      for (var j = 0; j < n; j++) {
+        var dL = ls[j] - mL, dA = as[j] - mA, dB = bs[j] - mB;
+        vL += dL * dL; vA += dA * dA; vB += dB * dB;
+      }
+      var sL = Math.max(0.08, Math.sqrt(vL / n));
+      var sA = Math.max(0.012, Math.sqrt(vA / n));
+      var sB = Math.max(0.012, Math.sqrt(vB / n));
+
+      var sh = [0, 0, 0], hi = [0, 0, 0];
+      if (shN > 10) {
+        var sAvg = (shR + shG + shB) / (3 * shN);
+        sh = [(shR / shN - sAvg) * 0.75, (shG / shN - sAvg) * 0.75, (shB / shN - sAvg) * 0.75];
+      }
+      if (hiN > 10) {
+        var hAvg = (hiR + hiG + hiB) / (3 * hiN);
+        hi = [(hiR / hiN - hAvg) * 0.75, (hiG / hiN - hAvg) * 0.75, (hiB / hiN - hAvg) * 0.75];
+      }
+      var isBw = (sA + sB < 0.042 && Math.abs(mA) + Math.abs(mB) < 0.045) ? 1 : 0;
+
+      var swatches = null;
+      if (fullPalette && bins.length >= 5) {
+        bins.sort(function (x, y) { return x[3] - y[3]; });
+        swatches = [0.08, 0.28, 0.50, 0.72, 0.90].map(function (q) {
+          var row = bins[Math.min(bins.length - 1, Math.floor(q * bins.length))];
+          return "#" + [row[0], row[1], row[2]].map(function (v) { return Math.round(v).toString(16).padStart(2, "0"); }).join("");
+        });
+      }
+      return {
+        stats: { mean: [mL, mA, mB], std: [sL, sA, sB], sh: sh, hi: hi, bw: isBw },
+        swatches: swatches
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var canvas = $("glCanvas");
+  var gl = null;
+  var prog = null, tex = null, locs = {};
+  var useWebGL = false;
+
+  var VERT_SRC = [
+    "attribute vec2 aPos;",
+    "varying vec2 vUv;",
+    "void main(){",
+    "  vUv = aPos * 0.5 + 0.5;",
+    "  vUv.y = 1.0 - vUv.y;",
+    "  gl_Position = vec4(aPos, 0.0, 1.0);",
+    "}"
+  ].join("\n");
+
+  var FRAG_SRC = [
+    "precision mediump float;",
+    "varying vec2 vUv;",
+    "uniform sampler2D uTex;",
+    "uniform vec3 uSrcMean;",
+    "uniform vec3 uSrcStd;",
+    "uniform vec3 uTgtMean;",
+    "uniform vec3 uTgtStd;",
+    "uniform vec3 uShTint;",
+    "uniform vec3 uHiTint;",
+    "uniform float uStrength;",
+    "uniform float uGrain;",
+    "uniform float uContrast;",
+    "uniform float uVignette;",
+    "uniform float uBw;",
+    "uniform float uTime;",
+    "uniform float uCompare;",
+    "uniform float uMirror;",
+    "uniform vec2 uCropScale;",
+    "uniform vec2 uCropOff;",
+    "",
+    "vec3 rgb2lab(vec3 c){",
+    "  vec3 cl = max(c, vec3(0.003));",
+    "  float L = 0.3811*cl.r + 0.5783*cl.g + 0.0402*cl.b;",
+    "  float M = 0.1967*cl.r + 0.7244*cl.g + 0.0782*cl.b;",
+    "  float S = 0.0241*cl.r + 0.1288*cl.g + 0.8444*cl.b;",
+    "  vec3 lms = log(max(vec3(L,M,S), vec3(0.0005))) / 2.30258509;",
+    "  return vec3(0.57735027*(lms.x+lms.y+lms.z), 0.40824829*(lms.x+lms.y-2.0*lms.z), 0.70710678*(lms.x-lms.y));",
+    "}",
+    "vec3 lab2rgb(vec3 lab){",
+    "  float l = 0.57735027*lab.x + 0.40824829*lab.y + 0.70710678*lab.z;",
+    "  float m = 0.57735027*lab.x + 0.40824829*lab.y - 0.70710678*lab.z;",
+    "  float s = 0.57735027*lab.x - 0.81649658*lab.y;",
+    "  vec3 LMS = pow(vec3(10.0), clamp(vec3(l,m,s), -3.2, 1.0));",
+    "  vec3 rgb = vec3(",
+    "     4.4679*LMS.x - 3.5873*LMS.y + 0.1193*LMS.z,",
+    "    -1.2186*LMS.x + 2.3809*LMS.y - 0.1624*LMS.z,",
+    "     0.0497*LMS.x - 0.2439*LMS.y + 1.2045*LMS.z",
+    "  );",
+    "  return clamp(rgb, 0.0, 1.0);",
+    "}",
+    "float hash12(vec2 p){",
+    "  vec3 p3 = fract(vec3(p.xyx) * 0.1031);",
+    "  p3 += dot(p3, p3.yzx + 33.33);",
+    "  return fract((p3.x + p3.y) * p3.z);",
+    "}",
+    "void main(){",
+    "  vec2 uv = vUv;",
+    "  if(uMirror > 0.5) uv.x = 1.0 - uv.x;",
+    "  vec2 sampleUv = uv * uCropScale + uCropOff;",
+    "  vec3 src = texture2D(uTex, clamp(sampleUv, 0.0, 1.0)).rgb;",
+    "  if(uCompare > 0.5){ gl_FragColor = vec4(src, 1.0); return; }",
+    "  vec3 lab = rgb2lab(src);",
+    "  vec3 ratio = clamp(uTgtStd / max(uSrcStd, vec3(0.04)), 0.42, 1.85);",
+    "  vec3 mapped = (lab - uSrcMean) * ratio + uTgtMean;",
+    "  vec3 graded = lab2rgb(mapped);",
+    "  float lum = dot(graded, vec3(0.299, 0.587, 0.114));",
+    "  graded += uShTint * (1.0 - smoothstep(0.0, 0.55, lum)) * 0.45;",
+    "  graded += uHiTint * smoothstep(0.45, 1.0, lum) * 0.45;",
+    "  vec3 col = mix(src, clamp(graded, 0.0, 1.0), uStrength);",
+    "  if(uBw > 0.5){",
+    "    float gLum = dot(col, vec3(0.24, 0.62, 0.14));",
+    "    gLum = smoothstep(0.03, 0.97, gLum);",
+    "    vec3 silver = vec3(gLum) * vec3(1.0, 0.995, 0.985);",
+    "    col = mix(col, silver, max(0.85, uStrength));",
+    "  }",
+    "  col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);",
+    "  vec3 scurve = col * col * (3.0 - 2.0 * col);",
+    "  col = mix(col, scurve, 0.18 * uStrength);",
+    "  if(uGrain > 0.005){",
+    "    float n = (hash12(gl_FragCoord.xy + vec2(uTime * 17.3, uTime * 9.7)) - 0.5) * 2.0;",
+    "    float weight = 1.0 - abs(dot(col, vec3(0.3,0.59,0.11)) - 0.48);",
+    "    col = clamp(col + n * uGrain * 0.11 * weight, 0.0, 1.0);",
+    "  }",
+    "  if(uVignette > 0.005){",
+    "    vec2 d = (vUv - 0.5) * vec2(1.15, 1.0);",
+    "    float vig = smoothstep(0.32, 0.96, length(d));",
+    "    col *= (1.0 - vig * uVignette * 0.65);",
+    "  }",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n");
+
+  function initWebGL() {
+    try {
+      gl = canvas.getContext("webgl", { preserveDrawingBuffer: true, antialias: false, alpha: false }) ||
+           canvas.getContext("experimental-webgl", { preserveDrawingBuffer: true, antialias: false, alpha: false });
+      if (!gl) return false;
+      function compile(type, src) {
+        var s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+        return s;
+      }
+      var vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+      var fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+      if (!vs || !fs) return false;
+      prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+      gl.useProgram(prog);
+
+      var buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      var aPos = gl.getAttribLocation(prog, "aPos");
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+      ["uTex", "uSrcMean", "uSrcStd", "uTgtMean", "uTgtStd", "uShTint", "uHiTint",
+       "uStrength", "uGrain", "uContrast", "uVignette", "uBw", "uTime", "uCompare",
+       "uMirror", "uCropScale", "uCropOff"].forEach(function (name) {
+        locs[name] = gl.getUniformLocation(prog, name);
+      });
+      useWebGL = true;
+      return true;
+    } catch (e) {
+      useWebGL = false;
+      return false;
+    }
+  }
+  initWebGL();
+
+  function getSourceEl() {
+    if (state.mode === "camera" && state.stream) {
+      var v = $("camVideo");
+      if (v && v.readyState >= 2 && v.videoWidth > 0) return v;
+    }
+    if (state.mode === "photo" && state.photoImg && state.photoImg.naturalWidth > 0) {
+      return state.photoImg;
+    }
+    return null;
+  }
+
+  function computeCrop(srcW, srcH, targetAr) {
+    if (!targetAr || targetAr <= 0) return { cw: srcW, ch: srcH, sx: 1, sy: 1, ox: 0, oy: 0 };
+    var srcAr = srcW / srcH;
+    if (srcAr > targetAr) {
+      var sx = targetAr / srcAr;
+      return { cw: Math.round(srcH * targetAr), ch: srcH, sx: sx, sy: 1, ox: (1 - sx) / 2, oy: 0 };
+    } else {
+      var sy = srcAr / targetAr;
+      return { cw: srcW, ch: Math.round(srcW / targetAr), sx: 1, sy: sy, ox: 0, oy: (1 - sy) / 2 };
+    }
+  }
+
+  var lastSrcSampleAt = 0;
+  var rafId = 0;
+
+  function renderFrame(nowTs) {
+    var el = getSourceEl();
+    if (!el) return;
+    var srcW = el.videoWidth || el.naturalWidth || 1280;
+    var srcH = el.videoHeight || el.naturalHeight || 720;
+    var crop = computeCrop(srcW, srcH, state.aspect);
+
+    var maxSide = (state.mode === "camera") ? 1280 : 1600;
+    var scale = Math.min(1, maxSide / Math.max(crop.cw, crop.ch));
+    var outW = Math.max(2, Math.round(crop.cw * scale));
+    var outH = Math.max(2, Math.round(crop.ch * scale));
+    if (canvas.width !== outW || canvas.height !== outH) {
+      canvas.width = outW;
+      canvas.height = outH;
+    }
+
+    if (state.mode === "camera" && (!lastSrcSampleAt || nowTs - lastSrcSampleAt > 260)) {
+      lastSrcSampleAt = nowTs;
+      var res = analyzeElement(el, false);
+      if (res && res.stats) {
+        for (var i = 0; i < 3; i++) {
+          state.srcStats.mean[i] = state.srcStats.mean[i] * 0.72 + res.stats.mean[i] * 0.28;
+          state.srcStats.std[i]  = state.srcStats.std[i]  * 0.72 + res.stats.std[i]  * 0.28;
+        }
+      }
+    }
+
+    if (useWebGL && gl) {
+      gl.viewport(0, 0, outW, outH);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
+
+      gl.uniform1i(locs.uTex, 0);
+      gl.uniform3fv(locs.uSrcMean, state.srcStats.mean);
+      gl.uniform3fv(locs.uSrcStd, state.srcStats.std);
+      gl.uniform3fv(locs.uTgtMean, state.targetStats.mean);
+      gl.uniform3fv(locs.uTgtStd, state.targetStats.std);
+      gl.uniform3fv(locs.uShTint, state.targetStats.sh);
+      gl.uniform3fv(locs.uHiTint, state.targetStats.hi);
+      gl.uniform1f(locs.uStrength, state.strength);
+      gl.uniform1f(locs.uGrain, state.grain);
+      gl.uniform1f(locs.uContrast, state.contrast);
+      gl.uniform1f(locs.uVignette, state.vignette);
+      gl.uniform1f(locs.uBw, (state.forceBw || state.targetStats.bw) ? 1.0 : 0.0);
+      gl.uniform1f(locs.uTime, (nowTs || 1) * 0.001 % 100);
+      gl.uniform1f(locs.uCompare, state.comparing ? 1.0 : 0.0);
+      gl.uniform1f(locs.uMirror, (state.mode === "camera" && state.facing === "user") ? 1.0 : 0.0);
+      gl.uniform2f(locs.uCropScale, crop.sx, crop.sy);
+      gl.uniform2f(locs.uCropOff, crop.ox, crop.oy);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } else {
+      var ctx2 = canvas.getContext("2d");
+      if (ctx2) {
+        var bwOn = state.forceBw || state.targetStats.bw;
+        ctx2.filter = state.comparing ? "none" : ((bwOn ? "grayscale(1) " : "") + "contrast(" + Math.round(state.contrast * 100) + "%)");
+        ctx2.drawImage(el, crop.ox * srcW, crop.oy * srcH, crop.sx * srcW, crop.sy * srcH, 0, 0, outW, outH);
+        ctx2.filter = "none";
+      }
+    }
+  }
+
+  function startLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    function tick(ts) {
+      if (state.mode === "camera" && state.stream) {
+        renderFrame(ts);
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function redrawOnce() {
+    if (state.hasSource) renderFrame(performance.now());
+  }
+
+  function stopCamera() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (state.stream) {
+      try { state.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      state.stream = null;
+    }
+    var v = $("camVideo");
+    if (v) v.srcObject = null;
+    $("vfDot").classList.remove("live");
+    $("flipCamBtn").hidden = true;
+    $("stopCamBtn").hidden = true;
+    if (state.mode === "camera") {
+      state.hasSource = false;
+      $("vfEmpty").hidden = false;
+      $("shutterBtn").disabled = true;
+    }
+  }
+
+  function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("이 브라우저에서는 카메라를 지원하지 않습니다. 사진을 불러와 보세요.");
+      setMode("photo");
+      return;
+    }
+    stopCamera();
+    state.mode = "camera";
+    syncModeButtons();
+    $("extractStatus").textContent = "카메라 연결 중…";
+    navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: state.facing },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      },
+      audio: false
+    }).then(function (stream) {
+      state.stream = stream;
+      var v = $("camVideo");
+      v.srcObject = stream;
+      v.play().then(function () {
+        state.hasSource = true;
+        lastSrcSampleAt = 0;
+        $("vfEmpty").hidden = true;
+        $("vfDot").classList.add("live");
+        $("flipCamBtn").hidden = false;
+        $("stopCamBtn").hidden = false;
+        $("shutterBtn").disabled = false;
+        $("extractStatus").textContent = "실시간 셰이더 작동 중";
+        startLoop();
+      }).catch(function () {});
+    }).catch(function () {
+      $("extractStatus").textContent = "카메라 권한 필요";
+      $("vfEmptyTitle").textContent = "카메라를 열 수 없습니다";
+      $("vfEmptyDesc").textContent = "브라우저 카메라 권한을 허용하거나, 아래 버튼으로 사진을 불러와 영화 필터를 적용해 보세요.";
+      $("vfEmpty").hidden = false;
+      showToast("카메라 권한이 거부되었거나 장치가 없습니다");
+    });
+  }
+
+  function loadPhotoFile(file) {
+    if (!file || !file.type || file.type.indexOf("image/") !== 0) return;
+    stopCamera();
+    state.mode = "photo";
+    syncModeButtons();
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        state.photoImg = img;
+        state.hasSource = true;
+        var res = analyzeElement(img, false);
+        if (res && res.stats) {
+          state.srcStats = { mean: res.stats.mean.slice(), std: res.stats.std.slice() };
+        }
+        $("vfEmpty").hidden = true;
+        $("shutterBtn").disabled = false;
+        $("extractStatus").textContent = "사진 로드 완료";
+        redrawOnce();
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function syncModeButtons() {
+    $("modeCamBtn").setAttribute("aria-pressed", String(state.mode === "camera"));
+    $("modePhotoBtn").setAttribute("aria-pressed", String(state.mode === "photo"));
+  }
+
+  function renderSwatches() {
+    $("vfSwatches").innerHTML = (state.swatches || []).slice(0, 5).map(function (hex) {
+      return '<i class="vf-sw" style="background:' + hex + '" title="' + hex + '"></i>';
+    }).join("");
+  }
+
+  function aspectLabel(ar) {
+    if (!ar || ar <= 0) return "원본";
+    if (Math.abs(ar - 1.3333) < 0.03) return "4:3";
+    if (Math.abs(ar - 1.6667) < 0.03) return "1.66:1";
+    if (Math.abs(ar - 1.85) < 0.03) return "1.85:1";
+    if (Math.abs(ar - 2.39) < 0.03) return "2.39:1";
+    return ar.toFixed(2) + ":1";
+  }
+
+  function syncHeaderAndHud() {
+    var f = state.film;
+    var arStr = aspectLabel(state.aspect);
+    $("vfFilmName").textContent = f.title || f.en || "선택한 영화";
+    $("vfFilmMeta").textContent = (f.year ? f.year + " · " : "") + arStr;
+    $("vfHudTag").textContent = arStr + " · " + ((state.forceBw || state.targetStats.bw) ? "B&W 35MM" : "COLOR LUT");
+    renderSwatches();
+    Array.prototype.forEach.call($("aspectPills").querySelectorAll("button"), function (b) {
+      var v = parseFloat(b.getAttribute("data-ar")) || 0;
+      b.setAttribute("aria-pressed", String(Math.abs(v - state.aspect) < 0.02));
+    });
+  }
+
+  function extractFromStillUrl(proxyUrl, stillBtn) {
+    $("extractStatus").textContent = "스틸컷 광학 분석 중…";
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function () {
+      var analyzed = analyzeElement(img, true);
+      if (analyzed && analyzed.stats) {
+        state.targetStats = analyzed.stats;
+        if (analyzed.swatches) state.swatches = analyzed.swatches;
+        $("chkBw").checked = !!state.targetStats.bw;
+        state.forceBw = !!state.targetStats.bw;
+        $("extractStatus").textContent = state.targetStats.bw ? "실제 스틸 · 은염 흑백 추출" : "실제 스틸 · 색 공간 추출 완료";
+        syncHeaderAndHud();
+        redrawOnce();
+      }
+    };
+    img.onerror = function () {
+      $("extractStatus").textContent = "기본 광학 프로파일 적용";
+    };
+    img.src = proxyUrl;
+    if (stillBtn) {
+      Array.prototype.forEach.call($("stillsStrip").querySelectorAll(".still-th"), function (b) {
+        b.setAttribute("aria-pressed", String(b === stillBtn));
+      });
+    }
+  }
+
+  function loadMovieStills(tmdbId, autoApplyFirst) {
+    var strip = $("stillsStrip");
+    if (!tmdbId) { strip.hidden = true; return; }
+    function paintStills(paths) {
+      if (!paths || !paths.length) {
+        strip.hidden = true;
+        return;
+      }
+      strip.hidden = false;
+      strip.innerHTML = paths.slice(0, 6).map(function (fp, i) {
+        var u = "/api/watch/tmdb-img/w500" + fp;
+        return '<button type="button" class="still-th" data-still="' + u + '" aria-pressed="' + (i === 0 && autoApplyFirst ? "true" : "false") + '" title="이 장면의 빛 추출"><img src="' + u + '" alt="스틸컷 ' + (i + 1) + '" loading="lazy"></button>';
+      }).join("");
+      Array.prototype.forEach.call(strip.querySelectorAll(".still-th"), function (b) {
+        b.onclick = function () { extractFromStillUrl(b.getAttribute("data-still"), b); };
+      });
+      if (autoApplyFirst) {
+        var first = strip.querySelector(".still-th");
+        if (first) extractFromStillUrl(first.getAttribute("data-still"), first);
+      }
+      postHeight();
+    }
+    if (state.stillsCache[tmdbId]) {
+      paintStills(state.stillsCache[tmdbId]);
+      return;
+    }
+    fetch("/api/tmdb/movie/" + encodeURIComponent(tmdbId) + "/images?include_image_language=null,en,ko", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var bds = (d && Array.isArray(d.backdrops)) ? d.backdrops : [];
+        var clean = bds.filter(function (x) { return x && x.file_path && !x.iso_639_1; });
+        if (clean.length < 3) clean = bds.filter(function (x) { return x && x.file_path; });
+        var paths = clean.slice(0, 6).map(function (x) { return x.file_path; });
+        state.stillsCache[tmdbId] = paths;
+        paintStills(paths);
+      })
+      .catch(function () { strip.hidden = true; });
+  }
+
+  function selectPreset(preset) {
+    state.film = preset;
+    state.targetStats = cloneStats(preset.stats);
+    state.swatches = preset.swatches.slice();
+    state.aspect = preset.ar || 1.6667;
+    state.forceBw = !!preset.stats.bw;
+    $("chkBw").checked = state.forceBw;
+    $("extractStatus").textContent = "대표작 프로파일 · 스틸 불러오는 중";
+    $("stillNote").textContent = preset.title + " (" + preset.year + ") — 아래 장면 스틸컷을 누르면 그 장면의 실제 빛으로 즉시 교체됩니다.";
+    Array.prototype.forEach.call($("presetGrid").querySelectorAll(".preset-btn"), function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-pid")) === preset.id));
+    });
+    syncHeaderAndHud();
+    redrawOnce();
+    loadMovieStills(preset.id, false);
+  }
+
+  function renderPresets() {
+    $("presetGrid").innerHTML = PRESETS.map(function (p, i) {
+      var dots = p.swatches.slice(1, 5).map(function (h) { return '<i style="background:' + h + '"></i>'; }).join("");
+      return '<button type="button" class="preset-btn" data-pid="' + p.id + '" aria-pressed="' + (i === 0 ? "true" : "false") + '">' +
+        '<b>' + p.title + '</b>' +
+        '<small>' + p.note + '</small>' +
+        '<span class="preset-dots">' + dots + '</span>' +
+      '</button>';
+    }).join("");
+    Array.prototype.forEach.call($("presetGrid").querySelectorAll(".preset-btn"), function (b) {
+      b.onclick = function () {
+        var pid = Number(b.getAttribute("data-pid"));
+        var found = PRESETS.filter(function (x) { return x.id === pid; })[0];
+        if (found) selectPreset(found);
+      };
+    });
+  }
+
+  function doFilmSearch() {
+    var q = ($("filmSearchIn").value || "").trim();
+    var box = $("filmSearchRes");
+    if (q.length < 1) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<div style="padding:8px;font-size:12px;color:var(--mut)">작품 검색 중…</div>';
+    fetch("/api/tmdb/search/movie?language=ko-KR&include_adult=false&query=" + encodeURIComponent(q), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var list = (d && Array.isArray(d.results)) ? d.results.slice(0, 8) : [];
+        if (!list.length) {
+          box.innerHTML = '<div style="padding:8px;font-size:12px;color:var(--mut)">검색 결과가 없습니다.</div>';
+          return;
+        }
+        box.innerHTML = list.map(function (m, idx) {
+          var yr = String(m.release_date || "").slice(0, 4);
+          var thumb = m.poster_path ? ("/api/watch/tmdb-img/w185" + m.poster_path) : "";
+          return '<button type="button" class="srch-item" data-sidx="' + idx + '">' +
+            (thumb ? '<img src="' + thumb + '" alt="">' : '<span style="width:28px;height:40px;border-radius:4px;background:var(--panel3);flex:none"></span>') +
+            '<span style="min-width:0"><span class="si-t">' + (m.title || m.original_title || "").replace(/[<>&"]/g, "") + '</span>' +
+            '<span class="si-y">' + (m.original_title && m.original_title !== m.title ? m.original_title.replace(/[<>&"]/g, "") + " · " : "") + (yr || "") + '</span></span>' +
+          '</button>';
+        }).join("");
+        Array.prototype.forEach.call(box.querySelectorAll(".srch-item"), function (b) {
+          b.onclick = function () {
+            var m = list[Number(b.getAttribute("data-sidx"))];
+            if (!m) return;
+            box.hidden = true;
+            var yr = String(m.release_date || "").slice(0, 4);
+            state.film = {
+              id: m.id,
+              title: m.title || m.original_title || "",
+              en: String(m.original_title || m.title || "").toUpperCase(),
+              year: yr,
+              ar: state.aspect
+            };
+            Array.prototype.forEach.call($("presetGrid").querySelectorAll(".preset-btn"), function (pb) { pb.setAttribute("aria-pressed", "false"); });
+            $("stillNote").textContent = state.film.title + (yr ? " (" + yr + ")" : "") + "의 실제 스틸컷을 분석했습니다. 다른 장면을 선택할 수도 있습니다.";
+            syncHeaderAndHud();
+            loadMovieStills(m.id, true);
+          };
+        });
+        postHeight();
+      })
+      .catch(function () {
+        box.innerHTML = '<div style="padding:8px;font-size:12px;color:var(--mut)">검색 중 오류가 발생했습니다.</div>';
+      });
+  }
+
+  function captureStill() {
+    if (!state.hasSource) return;
+    renderFrame(performance.now());
+    var fl = $("vfFlash");
+    fl.classList.add("pop");
+    requestAnimationFrame(function () { fl.classList.remove("pop"); });
+
+    var cw = canvas.width, ch = canvas.height;
+    var withFrame = !!$("chkFrame").checked;
+    var outCv = document.createElement("canvas");
+    var pad = withFrame ? Math.round(Math.max(cw, ch) * 0.032) : 0;
+    var botH = withFrame ? Math.round(Math.max(66, Math.max(cw, ch) * 0.075)) : 0;
+    outCv.width = cw + pad * 2;
+    outCv.height = ch + pad + botH;
+    var g = outCv.getContext("2d");
+
+    if (withFrame) {
+      g.fillStyle = "#0b0b0d";
+      g.fillRect(0, 0, outCv.width, outCv.height);
+      g.drawImage(canvas, pad, pad, cw, ch);
+
+      g.strokeStyle = "rgba(255,255,255,0.12)";
+      g.lineWidth = 1;
+      g.strokeRect(pad + 0.5, pad + 0.5, cw - 1, ch - 1);
+
+      var f = state.film;
+      var labelMain = ((f.en || f.title || "FILM ARCHIVE") + (f.year ? " (" + f.year + ")" : "")).toUpperCase();
+      var labelSub = "LUT · " + aspectLabel(state.aspect) + " · FILM ARCHIVE";
+      var fsMain = Math.max(13, Math.round(botH * 0.25));
+      var fsSub = Math.max(10, Math.round(botH * 0.17));
+      var midY = pad + ch + botH * 0.5;
+
+      g.fillStyle = "#f2f2f5";
+      g.font = "700 " + fsMain + "px Pretendard, -apple-system, sans-serif";
+      g.textBaseline = "middle";
+      g.fillText(labelMain, pad + 2, midY - fsSub * 0.55);
+
+      g.fillStyle = "#8e8e9a";
+      g.font = "600 " + fsSub + "px Pretendard, -apple-system, sans-serif";
+      g.fillText(labelSub, pad + 2, midY + fsMain * 0.62);
+
+      var sws = (state.swatches || []).slice(0, 5);
+      var swW = Math.max(14, Math.round(botH * 0.24));
+      var swH = Math.max(9, Math.round(botH * 0.16));
+      var swGap = Math.max(4, Math.round(swW * 0.28));
+      var startX = outCv.width - pad - sws.length * swW - (sws.length - 1) * swGap;
+      for (var i = 0; i < sws.length; i++) {
+        g.fillStyle = sws[i];
+        g.fillRect(startX + i * (swW + swGap), midY - swH / 2, swW, swH);
+      }
+    } else {
+      g.drawImage(canvas, 0, 0, cw, ch);
+    }
+
+    var dataUrl = outCv.toDataURL("image/jpeg", 0.94);
+    var safeSlug = String(state.film.en || state.film.title || "still").toLowerCase().replace(/[^a-z0-9가-힣]+/g, "-").slice(0, 32) || "still";
+    var fname = "film-archive-lens-" + safeSlug + "-" + Date.now().toString().slice(-4) + ".jpg";
+
+    var a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    state.captures.unshift({ url: dataUrl, name: fname, title: state.film.title || "스틸컷" });
+    state.captures = state.captures.slice(0, 8);
+    renderCaptures();
+    showToast("스틸컷을 저장했습니다");
+  }
+
+  function renderCaptures() {
+    var box = $("capStrip");
+    if (!state.captures.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = state.captures.map(function (c, i) {
+      return '<div class="cap-item" data-cidx="' + i + '" title="다시 저장"><img src="' + c.url + '" alt=""><span>' + c.title.replace(/[<>&"]/g, "") + '</span></div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".cap-item"), function (el) {
+      el.onclick = function () {
+        var c = state.captures[Number(el.getAttribute("data-cidx"))];
+        if (!c) return;
+        var a = document.createElement("a");
+        a.href = c.url; a.download = c.name;
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+    });
+    postHeight();
+  }
+
+  function setMode(m) {
+    state.mode = m;
+    syncModeButtons();
+    if (m === "photo") {
+      stopCamera();
+      if (state.photoImg) {
+        state.hasSource = true;
+        $("vfEmpty").hidden = true;
+        $("shutterBtn").disabled = false;
+        redrawOnce();
+      } else {
+        state.hasSource = false;
+        $("vfEmptyTitle").textContent = "보정할 사진을 선택하세요";
+        $("vfEmptyDesc").textContent = "사진을 끌어다 놓거나 버튼을 눌러 불러오면 영화의 빛과 색을 실시간으로 비교할 수 있습니다.";
+        $("vfEmpty").hidden = false;
+        $("shutterBtn").disabled = true;
+      }
+    } else {
+      if (!state.stream) startCamera();
+    }
+  }
+
+  $("modeCamBtn").onclick = function () { setMode("camera"); };
+  $("modePhotoBtn").onclick = function () { setMode("photo"); };
+  $("startCamBtn").onclick = function () { startCamera(); };
+  $("stopCamBtn").onclick = function () { stopCamera(); };
+  $("flipCamBtn").onclick = function () {
+    state.facing = (state.facing === "environment") ? "user" : "environment";
+    startCamera();
+  };
+  $("uploadBtn").onclick = function () { $("photoInput").click(); };
+  $("pickPhotoBtnEmpty").onclick = function () { $("photoInput").click(); };
+  $("photoInput").onchange = function () {
+    if (this.files && this.files[0]) loadPhotoFile(this.files[0]);
+    this.value = "";
+  };
+
+  var scr = $("vfScreen");
+  scr.addEventListener("dragover", function (e) { e.preventDefault(); scr.classList.add("dragover"); });
+  scr.addEventListener("dragleave", function () { scr.classList.remove("dragover"); });
+  scr.addEventListener("drop", function (e) {
+    e.preventDefault();
+    scr.classList.remove("dragover");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      loadPhotoFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  function setCompare(on) {
+    state.comparing = !!on;
+    $("vfCompBadge").classList.toggle("on", state.comparing);
+    redrawOnce();
+  }
+  var cb = $("compareBtn");
+  cb.addEventListener("pointerdown", function (e) { e.preventDefault(); setCompare(true); });
+  cb.addEventListener("pointerup", function () { setCompare(false); });
+  cb.addEventListener("pointerleave", function () { if (state.comparing) setCompare(false); });
+  cb.addEventListener("pointercancel", function () { setCompare(false); });
+
+  $("shutterBtn").onclick = captureStill;
+
+  Array.prototype.forEach.call($("aspectPills").querySelectorAll("button"), function (b) {
+    b.onclick = function () {
+      state.aspect = parseFloat(b.getAttribute("data-ar")) || 0;
+      syncHeaderAndHud();
+      redrawOnce();
+    };
+  });
+
+  $("slStrength").oninput = function () {
+    state.strength = Number(this.value) / 100;
+    $("valStrength").textContent = this.value + "%";
+    redrawOnce();
+  };
+  $("slGrain").oninput = function () {
+    state.grain = Number(this.value) / 100;
+    $("valGrain").textContent = this.value + "%";
+    redrawOnce();
+  };
+  $("slContrast").oninput = function () {
+    state.contrast = Number(this.value) / 100;
+    $("valContrast").textContent = this.value + "%";
+    redrawOnce();
+  };
+  $("slVig").oninput = function () {
+    state.vignette = Number(this.value) / 100;
+    $("valVig").textContent = this.value + "%";
+    redrawOnce();
+  };
+  $("chkBw").onchange = function () {
+    state.forceBw = !!this.checked;
+    syncHeaderAndHud();
+    redrawOnce();
+  };
+  $("resetTuneBtn").onclick = function () {
+    state.strength = 0.82; $("slStrength").value = "82"; $("valStrength").textContent = "82%";
+    state.grain = 0.28; $("slGrain").value = "28"; $("valGrain").textContent = "28%";
+    state.contrast = 1.08; $("slContrast").value = "108"; $("valContrast").textContent = "108%";
+    state.vignette = 0.26; $("slVig").value = "26"; $("valVig").textContent = "26%";
+    state.forceBw = !!state.targetStats.bw; $("chkBw").checked = state.forceBw;
+    syncHeaderAndHud();
+    redrawOnce();
+  };
+
+  $("filmSearchBtn").onclick = doFilmSearch;
+  $("filmSearchIn").addEventListener("keydown", function (e) { if (e.key === "Enter") doFilmSearch(); });
+
+  window.addEventListener("message", function (ev) {
+    var d = ev.data;
+    if (!d) return;
+    if (d.tag === "proto-mode") document.documentElement.setAttribute("data-mode", d.mode || "dark");
+    if (d.tag === "proto-hidden" && d.k === "lens") stopCamera();
+    if (d.tag === "proto-shown" && d.k === "lens") postHeight();
+  });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stopCamera(); });
+  window.addEventListener("pagehide", stopCamera);
+
+  renderPresets();
+  selectPreset(PRESETS[0]);
+  if (typeof ResizeObserver === "function") {
+    try { new ResizeObserver(postHeight).observe($("appRoot")); } catch (e) {}
+  }
+  setTimeout(postHeight, 120);
+})();
+</script>
+</body>
+</html>

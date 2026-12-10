@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v407";
-const CACHE_IMG    = "fa-img-v407";
-const CACHE_API    = "fa-api-v407";
+const CACHE_STATIC = "fa-static-v408";
+const CACHE_IMG    = "fa-img-v408";
+const CACHE_API    = "fa-api-v408";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -10,11 +10,24 @@ let _imgWriteTick = 0;
 const SPA_SHELL_PATHS = new Set([
   "/", "/home", "/rate", "/mypage", "/shelf", "/record", "/collage", "/zine", "/taste",
   "/collection", "/tasting", "/bedtime", "/atlas", "/alchemy", "/calendar", "/biff",
-  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board", "/show", "/lab", "/coverage", "/ranker", "/yearindex", "/marquee"
+  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board", "/show", "/lab", "/coverage", "/ranker", "/yearindex", "/marquee", "/lens"
 ]);
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+const CORE_PRECACHE = [
+  "/",
+  "/app.css?v=408",
+  "/chunks/films_catalog.js?v=408",
+  "/chunks/home_decks.js?v=408",
+  "/app.js?v=408"
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches.open(CACHE_STATIC)
+      .then((c) => Promise.all(CORE_PRECACHE.map((u) => c.add(u).catch(() => {}))))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -157,13 +170,10 @@ async function networkFirstNav(e, req) {
     return null;
   }).catch(() => null);
 
-  // v395: 캐시된 쉘이 있으면 네트워크 응답을 최대 450ms만 대기하고 즉시 표시(백그라운드 갱신 유지!)
+  // v408: 캐시된 앱 쉘이 있으면 0ms 즉시 반환(해외 서버 왕복 대기 제거!) + 백그라운드에서 조용히 최신화
   if (cached) {
-    const winner = await Promise.race([
-      netProm,
-      new Promise((res) => setTimeout(() => res(null), 300))
-    ]);
-    return winner || cached;
+    e.waitUntil(netProm);
+    return cached;
   }
   const fresh = await netProm;
   return fresh || fetch(req);

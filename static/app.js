@@ -2369,9 +2369,9 @@
   // 첫 화면 포스터·부트 번들 완료 후 유휴 시점에 평론 스냅샷 백그라운드 동기화 (초반 대역폭 보호!)
   setTimeout(function () {
     var go = function () { try { APP.syncCritSnapshot(); } catch (e) {} };
-    if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2200 });
+    if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2600 });
     else go();
-  }, 1600);
+  }, isMobileUI() ? 2400 : 1600);
 
   APP.critLoad = function (filmId) {
     var hit = APP.critOf(filmId);
@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=407";
+      s.src = "/chunks/dynamic_theme.js?v=408";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5350,7 +5350,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker", "collection", "tasting", "bedtime", "atlas", "yearindex", "marquee", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "ranker", "collection", "tasting", "lens", "bedtime", "atlas", "yearindex", "marquee", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "407";
+  var TAB_VER = "408";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=407"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=408"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5502,7 +5502,7 @@
     var f = document.createElement("iframe");
     f.title = k;
     f.setAttribute("data-k", k);
-    f.setAttribute("allow", "geolocation");
+    f.setAttribute("allow", k === "lens" ? "camera" : "geolocation");
     f.addEventListener("load", function () { tellMode(f); });
     frame.appendChild(f);
     made[k] = f;
@@ -5844,7 +5844,14 @@
       sub: "스틸컷 직감 탐색, 영화 촬영지 로케이션, 작품 크로스오버, 취침 전 러닝타임 추천까지 필름 아카이브의 탐색 기능을 모았습니다.",
       cards: [
         {
-          k: "tasting", hero: true, badge: "스틸컷", acc: "#D4B483",
+          k: "lens", hero: true, badge: "광학 필터", acc: "#D4B483",
+          title: "광학 뷰파인더",
+          desc: "영화의 실제 스틸컷에서 빛과 색을 추출해 카메라나 내 사진에 실시간으로 입힙니다.",
+          foot: "실시간 카메라 · 사진 보정 · 35mm LUT",
+          svg: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'
+        },
+        {
+          k: "tasting", badge: "스틸컷", acc: "#D4B483",
           title: "블라인드 테이스팅",
           desc: "제목과 평점 없이 스틸컷만 보고 끌리는 영화를 고릅니다.",
           foot: "← → 장면 전환 · Enter 정체 공개",
@@ -5993,7 +6000,7 @@
     { id: "show", label: "상영", hub: "show",
       secs: ["together", "cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션 · 랩", hub: "lab",
-      secs: ["tasting", "atlas", "yearindex", "marquee", "bedtime", "alchemy", "collection", "quiz", "shop"] },
+      secs: ["lens", "tasting", "atlas", "yearindex", "marquee", "bedtime", "alchemy", "collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
@@ -6009,13 +6016,14 @@
     zine:       { name: "매거진 진(Zine)" },
     taste:      { name: "취향 분석" },
     coverage:   { name: "감상 지도" },
-    ranker:     { name: "서열 랭킹" },
+    ranker:     { name: "인생 영화" },
     together:   { name: "온라인 3D 상영관" },
     cinema:     { name: "극장 시간표" },
     seatview:   { name: "좌석 시야" },
     calendar:   { name: "개봉 달력" },
     biff:       { name: "부산국제영화제" },
     collection: { name: "선정 목록" },
+    lens:       { name: "광학 뷰파인더" },
     tasting:    { name: "블라인드 테이스팅" },
     bedtime:    { name: "취침 전 영화" },
     atlas:      { name: "로케이션" },
@@ -9754,7 +9762,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=407";
+        s.src = "/chunks/modals_extra.js?v=408";
         s.async = true;
         s.onload = function () {
           try {
@@ -10137,7 +10145,7 @@
     current = k;
     /* v355 초고속 LRU 탭 풀: 무거운 WebGL 탭(shelf/atlas/shop)만 떠날 때 해제하고,
        평가·기록·컬렉션·테이스팅·퀴즈·취침 전 영화 등 경량 탭은 최대 5개까지 메모리에 유지해 재진입 0ms! */
-    var HEAVY_DISPOSE_TABS = { shelf: 1, atlas: 1, shop: 1 };
+    var HEAVY_DISPOSE_TABS = { shelf: 1, atlas: 1, shop: 1, lens: 1 };
     if (!window.__faTabLru) window.__faTabLru = [];
     if (!isMHome && !isHub && !finding && !needLogin && want && !HEAVY_DISPOSE_TABS[want]) {
       window.__faTabLru = window.__faTabLru.filter(function (x) { return x !== want; });
@@ -10157,6 +10165,9 @@
         if (f._prefetch || (!HEAVY_DISPOSE_TABS[n] && window.__faTabLru.indexOf(n) >= 0)) {
           f.hidden = true;
         } else {
+          if (n === "lens" && f.contentWindow) {
+            try { f.contentWindow.postMessage({ tag: "proto-hidden", k: "lens" }, "*"); } catch (err) {}
+          }
           f.remove();
           delete made[n];
         }
