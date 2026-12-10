@@ -834,7 +834,9 @@ load(true); setInterval(function(){ load(false); }, 10000);
   [].forEach.call($("arProps").querySelectorAll("button"), function(b){
     b.onclick = function(){ b.setAttribute("aria-pressed", b.getAttribute("aria-pressed")==="true" ? "false" : "true"); };
   });
+  var _arBusy = false;
   function saveArchitect(openNow){
+    if(_arBusy) return;
     var name = ($("arName").value || "").trim();
     if(name.length < 2){ $("arErr").textContent = "상영관 이름을 2자 이상 입력해 주세요."; return; }
     var props = [].filter.call($("arProps").querySelectorAll("button"), function(b){ return b.getAttribute("aria-pressed")==="true"; })
@@ -844,22 +846,30 @@ load(true); setInterval(function(){ load(false); }, 10000);
       sky: $("arSky").value, seat: $("arSeat").value, mood: $("arMood").value,
       accent: $("arAccent").value, seatColor: $("arSeatCol").value, brightness: 1.0, props: props
     };
+    _arBusy = true;
+    $("arSaveOnly").disabled = true;
+    $("arSaveOpen").disabled = true;
     $("arErr").textContent = "";
+    function unlock(){ _arBusy = false; $("arSaveOnly").disabled = false; $("arSaveOpen").disabled = false; }
     fetch("/api/watch/custom-theaters", {
       method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({ name: name, description: ($("arDesc").value||"").trim(), is_public: !!$("arPub").checked, config: cfg })
-    }).then(function(r){ return r.json(); }).then(function(j){
-      if(!j || !j.ok){ $("arErr").textContent = (j && j.error) || "저장에 실패했어요 (로그인을 확인해 주세요)"; return; }
+    }).then(function(r){ return r.json().catch(function(){ return {ok:false, error:"서버 응답을 해석하지 못했어요 ("+r.status+")"}; }); }).then(function(j){
+      if(!j || !j.ok){ unlock(); $("arErr").textContent = (j && j.error) || "저장에 실패했어요 (로그인을 확인해 주세요)"; return; }
       modal.classList.remove("open");
       loadCustomTheaters();
       if(openNow){
-        fetch("/api/watch/rooms", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+        fetch("/api/watch/rooms", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
           title: j.name, public: true, control: "all", theme: "custom:" + j.id, max: 20
         })}).then(function(r2){return r2.json();}).then(function(j2){
+          unlock();
           if(j2 && j2.ok){ try{localStorage.setItem("wr_host_"+j2.code, j2.host_key);}catch(e){} go(j2.code); }
-        });
+          else { alert((j2 && j2.error) || "상영관 개설에 실패했어요"); }
+        }).catch(function(){ unlock(); alert("상영관 개설 요청 중 오류가 발생했어요."); });
+      } else {
+        unlock();
       }
-    }).catch(function(){ $("arErr").textContent = "네트워크 오류가 발생했어요."; });
+    }).catch(function(){ unlock(); $("arErr").textContent = "네트워크 오류가 발생했어요."; });
   }
   $("arSaveOnly").onclick = function(){ saveArchitect(false); };
   $("arSaveOpen").onclick = function(){ saveArchitect(true); };

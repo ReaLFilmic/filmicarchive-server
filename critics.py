@@ -74,7 +74,7 @@ _MC_HEADERS = {
     "Referer": "https://www.metacritic.com/",
 }
 
-_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=28, thread_name_prefix="critics")
+_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=10, thread_name_prefix="critics")
 
 _CACHE = {}           # cache_key -> (expires_at, data_dict)
 _CACHE_LOCK = threading.Lock()

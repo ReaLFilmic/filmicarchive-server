@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 from urllib.request import Request, urlopen
 
-from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
+from flask import Blueprint, Response, current_app, jsonify, request, session, stream_with_context
 from slides_parser import parse_presentation
 import db
 
@@ -329,6 +329,8 @@ def parse_youtube_url(raw):
 def _wp_db_conn():
     fn = getattr(db, "pooled_connect", None)
     return fn() if callable(fn) else db.connect()
+
+_db_conn = _wp_db_conn
 
 
 def _ensure_screenings_table():
@@ -4238,8 +4240,8 @@ def _replenish_global_reservoir_bg(kind="tasting", exclude_set=None, target_add=
 
 
 def _boot_prewarm_quiz():
-    """경량 부팅 워커(v357): DB 검증 퀴즈 60편 RAM 적재 후 유휴 시 글로벌 테이스팅 6편만 가볍게 선예열."""
-    time.sleep(3.0)
+    """경량 부팅 워커(v401): 홈 부팅이 안정된 뒤(15초 후) DB 검증 퀴즈 60편 RAM 적재."""
+    time.sleep(15.0)
     try:
         _quiz_db_hydrate_ram_sample(60)
     except Exception:
