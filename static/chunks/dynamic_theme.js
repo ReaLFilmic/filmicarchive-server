@@ -205,7 +205,6 @@
       "--accent:" + c.accent + " !important;" +
       "--accent-ink:" + accInk + " !important;" +
       "--paper:" + ink + " !important;" +
-      "--ink:" + ink + " !important;" +
       "--mut:" + mut + " !important;" +
       "--dim:" + dim + " !important;" +
       "--gold:" + c.accent + " !important;" +
@@ -256,7 +255,7 @@
       : rgba(mixRgb(safeBg, [8, 10, 16], 0.40), c.surface === "matte" ? 0.94 : 0.72);
 
     var parentCss =
-      'html[data-theme="custom"]{' + varBlock + "}\n" +
+      'html[data-theme="custom"]{' + varBlock + "--ink:" + barHex + " !important;}\n" +
       'html[data-theme="custom"],html[data-theme="custom"] body{background:' + bgCss + " !important;background-attachment:fixed !important;color:" + ink + " !important;}\n" +
       'html[data-theme="custom"] :is(.topbar,.mtop,.mnav,.m-subbar,.m-topcats){background:' + topbarBg + " !important;-webkit-backdrop-filter:blur(" + Math.max(12, c.blur) + "px) saturate(170%) !important;backdrop-filter:blur(" + Math.max(12, c.blur) + "px) saturate(170%) !important;border-color:" + edge + " !important;}\n" +
       'html[data-theme="custom"] .pill.solid,html[data-theme="custom"] .mtop-login,html[data-theme="custom"] .m-subbar button[aria-pressed="true"],html[data-theme="custom"] .secnav button[aria-pressed="true"]{background:' + c.accent + " !important;color:" + accInk + " !important;border-color:" + c.accent + " !important;}\n" +
@@ -264,7 +263,7 @@
       glassCardCss + "\n" + grainCss;
 
     var iframeCss =
-      'html[data-theme="custom"]{' + varBlock + "}\n" +
+      'html[data-theme="custom"]{' + varBlock + "--ink:" + ink + " !important;}\n" +
       'html[data-theme="custom"],html[data-theme="custom"] body{background:transparent !important;color:' + ink + " !important;}\n" +
       glassCardCss;
 
