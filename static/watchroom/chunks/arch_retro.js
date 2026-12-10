@@ -1658,7 +1658,16 @@ export function install(Theater, ctx) {
       base.position.y = 0.29;
       const kickB = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.10, cd + 0.02), darkBronzeMat);
       kickB.position.y = 0.05;
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.12, 0.04, cd - 0.12), velvetPadMat);
+      const counterTex = loadPbrTex(W + "kd89_real_counter.webp", { repeat: [1, 1], color: true, aniso });
+      counterTex.wrapS = counterTex.wrapT = THREE.ClampToEdgeWrapping;
+      const counterTopMat = new THREE.MeshStandardMaterial({
+        map: counterTex, emissive: 0xffe6be, emissiveMap: counterTex, emissiveIntensity: 0.34,
+        roughness: 0.36, metalness: 0.12, envMapIntensity: 1.0,
+      });
+      this.wonderFadeMats.push({ m: counterTopMat, base: 1.0, baseEmissive: 0.34, kind: "kdept89" });
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.12, 0.04, cd - 0.12), [
+        velvetPadMat, velvetPadMat, counterTopMat, velvetPadMat, velvetPadMat, velvetPadMat,
+      ]);
       pad.position.y = 0.60;
       const midShelf = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.14, 0.02, cd - 0.20), glassCaseMat);
       midShelf.position.y = 0.82;
@@ -2218,15 +2227,23 @@ export function install(Theater, ctx) {
     const awnCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.04, 3.36, 16, 1, true, 0, Math.PI), awningMat);
     awnCyl.rotation.z = Math.PI / 2;
     awnCyl.position.set(0, 2.48, 0);
-    // 평대 위 실사 크라프트 대용량 특가 박스 묶음 + 높이 솟은 노란색 '990원' 특가 POP 스탠드!
-    for (const [bx, bz, bh] of [[-0.96, 0, 0.44], [0, 0, 0.50], [0.96, 0, 0.42]]) {
-      const pk = new THREE.Mesh(new THREE.BoxGeometry(0.80, bh, 1.18), kraftBoxMat);
-      pk.position.set(bx, 0.90 + bh / 2, bz);
-      lBooth.add(pk);
-    }
+    // 평대 위 1990s 한국 마트 초특가 진열 실사 텍스처(km90_real_promo_table.webp) + 실사 990원 POP(km90_real_pop990.webp)!
+    const promoTableTex = loadPbrTex(W + "km90_real_promo_table.webp", { repeat: [1, 1], color: true, aniso });
+    promoTableTex.wrapS = promoTableTex.wrapT = THREE.ClampToEdgeWrapping;
+    const promoTopMat = new THREE.MeshStandardMaterial({
+      map: promoTableTex, emissive: 0xffffff, emissiveMap: promoTableTex, emissiveIntensity: 0.26,
+      roughness: 0.44, metalness: 0.04,
+    });
+    this.wonderFadeMats.push({ m: promoTopMat, base: 1.0, baseEmissive: 0.26, kind: "kmart90" });
+    const promoMound = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.30, 1.64), [
+      kraftBoxMat, kraftBoxMat, promoTopMat, kraftBoxMat, kraftBoxMat, kraftBoxMat,
+    ]);
+    promoMound.position.set(0, 1.05, 0);
+    lBooth.add(promoMound);
     const popPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.10, 8), silverDuctMat);
     popPole.position.set(0, 1.45, 0.2);
-    const popTex = makePopSignTex("오늘의 초특가", "990원", "1인 2개 한정 · 파격할인");
+    const popTex = loadPbrTex(W + "km90_real_pop990.webp", { repeat: [1, 1], color: true, aniso });
+    popTex.wrapS = popTex.wrapT = THREE.ClampToEdgeWrapping;
     const popMat = new THREE.MeshStandardMaterial({
       map: popTex, emissive: 0xfff08a, emissiveMap: popTex, emissiveIntensity: 0.40, roughness: 0.38, side: THREE.DoubleSide,
     });
