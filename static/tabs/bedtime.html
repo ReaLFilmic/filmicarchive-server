@@ -9,14 +9,14 @@
     --bg:transparent;--panel:#131318;--panel2:#1b1b23;
     --ink:#F3F3F7;--mut:#9A9AA8;--dim:#727280;
     --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.22);
-    --accent:#F4F4F7;--accent-ink:#111114;--sky:#38bdf8;--indigo:#818cf8;--mint:#34d399;--gold:#facc15;
+    --accent:#F4F4F7;--accent-ink:#111114;--sky:#D4B483;--indigo:#A89476;--mint:#86B89A;--gold:#D4B483;
     --sans:"Archivo","Noto Sans KR",system-ui,sans-serif;
   }
   html[data-mode="light"]{
     --panel:#FFFFFF;--panel2:#F4F4F8;
     --ink:#141416;--mut:#555564;--dim:#767686;
     --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.22);
-    --accent:#141416;--accent-ink:#FFFFFF;--sky:#0284c7;--indigo:#4f46e5;--mint:#059669;--gold:#b45309;
+    --accent:#141416;--accent-ink:#FFFFFF;--sky:#8C6D3F;--indigo:#5E4B2E;--mint:#2F6F4E;--gold:#8C6D3F;
   }
   *{box-sizing:border-box}
   body{
@@ -47,7 +47,7 @@
   .dial-svg-wrap.dragging{cursor:grabbing}
   .dial-svg{width:100%;height:100%;display:block;overflow:visible}
   #dialKnob{transition:r .12s ease,filter .12s ease}
-  .dial-svg-wrap:hover #dialKnob,.dial-svg-wrap.dragging #dialKnob{filter:drop-shadow(0 0 6px rgba(56,189,248,.75))}
+  .dial-svg-wrap:hover #dialKnob,.dial-svg-wrap.dragging #dialKnob{filter:drop-shadow(0 0 5px rgba(212,180,131,.55))}
   .dial-hint{font-size:10.5px;color:var(--dim);letter-spacing:-.01em;margin-top:-4px}
   .dial-center{
     position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -170,7 +170,7 @@
   <header class="hd">
     <div>
       <h1>취침 전 딱 끝나는 영화</h1>
-      <p>희망 종료 시각을 맞추면 지금 재생했을 때 정확히 몇 시에 끝나는지 역산해 골라줍니다.</p>
+      <p>원하는 종료 시각에 맞춰 지금 시작하면 딱 끝나는 영화를 고릅니다.</p>
     </div>
     <div class="live-clock"><i class="live-dot"></i><span id="nowClock">현재 --:--</span></div>
   </header>
@@ -182,11 +182,11 @@
           <circle cx="100" cy="100" r="82" fill="none" stroke="transparent" stroke-width="28"/>
           <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(148,163,184,.16)" stroke-width="12"/>
           <path id="dialArc" d="" fill="none" stroke="url(#bedGrad)" stroke-width="12" stroke-linecap="round"/>
-          <circle id="dialKnob" cx="100" cy="18" r="8" fill="#ffffff" stroke="#38bdf8" stroke-width="3"/>
+          <circle id="dialKnob" cx="100" cy="18" r="8" fill="#ffffff" stroke="var(--sky)" stroke-width="3"/>
           <defs>
             <linearGradient id="bedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#38bdf8"/>
-              <stop offset="100%" stop-color="#818cf8"/>
+              <stop offset="0%" stop-color="#F4F4F7"/>
+              <stop offset="100%" stop-color="#C8B08A"/>
             </linearGradient>
           </defs>
         </svg>

@@ -8,12 +8,12 @@
 <style>
   :root{
     --room:transparent;--panel:#151518;--panel2:#1c1c21;--edge:rgba(255,255,255,.09);--edge-hi:rgba(255,255,255,.20);
-    --paper:#F2F2F5;--mut:#92929C;--dim:#696973;--gold:#F0BE62;--bd:#4E95FF;
+    --paper:#F2F2F5;--mut:#92929C;--dim:#696973;--gold:#D4B483;--bd:#C8B08A;
     --sans:"Archivo","Noto Sans KR",system-ui,sans-serif;
   }
   html[data-mode="light"]{
     --room:transparent;--panel:#FFFFFF;--panel2:#F4F4F7;--edge:rgba(0,0,0,.09);--edge-hi:rgba(0,0,0,.22);
-    --paper:#141416;--mut:#60606A;--dim:#8A8A94;--gold:#B88200;--bd:#1D5FD1;
+    --paper:#141416;--mut:#60606A;--dim:#8A8A94;--gold:#8C6D3F;--bd:#8C6D3F;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--room);color:var(--paper);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
@@ -26,13 +26,13 @@
   .sh-head .sub{margin:0;color:var(--mut);font-size:13px}
   .sh-badge{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;
     border:1px solid rgba(78,149,255,.32);background:rgba(26,78,168,.18);color:#8ec0ff;font-size:11.5px;font-weight:800;letter-spacing:.06em}
-  html[data-mode="light"] .sh-badge{background:rgba(29,95,209,.10);color:#1d5fd1}
+  html[data-mode="light"] .sh-badge{background:rgba(140,109,63,.10);color:#8C6D3F}
   .sh-dot{width:7px;height:7px;border-radius:50%;background:var(--bd)}
 
   .hero{background:linear-gradient(135deg,rgba(26,78,168,.22) 0%,var(--panel) 54%,rgba(240,190,98,.11) 100%);
     border:1px solid var(--edge-hi);border-radius:18px;padding:24px;margin-bottom:18px;
     display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:center}
-  html[data-mode="light"] .hero{background:linear-gradient(135deg,rgba(29,95,209,.08) 0%,#ffffff 55%,rgba(240,190,98,.10) 100%)}
+  html[data-mode="light"] .hero{background:linear-gradient(135deg,rgba(140,109,63,.06) 0%,#ffffff 55%,rgba(140,109,63,.08) 100%)}
   @media (max-width:820px){.hero{grid-template-columns:1fr;padding:18px 16px;gap:16px}}
 
   .hero-kicker{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--bd);text-transform:uppercase;margin-bottom:6px}
@@ -50,7 +50,7 @@
   .dcard:hover{border-color:var(--edge-hi)}
   .dcard b{display:block;font-size:13.5px;font-weight:800;margin-bottom:2px}
   .dcard span{display:block;font-size:10.5px;color:var(--mut);line-height:1.35}
-  .dcard[aria-pressed="true"][data-diff="normal"]{border-color:#60a5fa;background:rgba(58,130,246,.16)}
+  .dcard[aria-pressed="true"][data-diff="normal"]{border-color:#D4B483;background:rgba(212,180,131,.14)}
   .dcard[aria-pressed="true"][data-diff="normal"] b{color:#7cb8ff}
   .dcard[aria-pressed="true"][data-diff="hard"]{border-color:#f0be62;background:rgba(240,190,98,.16)}
   .dcard[aria-pressed="true"][data-diff="hard"] b{color:#f2c76b}
@@ -115,14 +115,13 @@ window.addEventListener("message", function (e) {
   <div class="sh-head">
     <div>
       <h1>3D 블루레이 가게</h1>
-      <p class="sub">매장 안을 직접 걸어 다니며 손님의 취향 요청에 맞는 블루레이를 진열대에서 꺼내 건네주는 3D 인터랙티브 게임입니다.</p>
+      <p class="sub">매장을 돌아다니며 손님 취향에 맞는 블루레이를 찾아 건네는 3D 게임입니다.</p>
     </div>
     <span class="sh-badge"><span class="sh-dot"></span>360 TITLES · 60 × 6 STAGES</span>
   </div>
 
   <section class="hero">
     <div>
-      <div class="hero-kicker">3D INTERACTIVE BLU-RAY BOUTIQUE</div>
       <h2>손님이 문을 열고 들어옵니다.<br>진열대에서 딱 맞는 블루레이를 꺼내주세요.</h2>
       <p>1단계 대중 명작부터 6단계 시네마테크 아카이브까지 매 단계 완전히 다른 60편(총 360편, 0편 중복)이 진열됩니다. 단계가 올라갈수록 장면·소품 블라인드 추리와 2편 세트 주문이 등장합니다.</p>
       <div class="spec-chips">
