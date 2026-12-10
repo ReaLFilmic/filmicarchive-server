@@ -5345,7 +5345,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "380";
+  var TAB_VER = "381";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5703,7 +5703,7 @@
     show: {
       kicker: "SCREENING & THEATER",
       title: "상영 · 온라인 시네마",
-      sub: "24종 3D 온라인 상영관부터 내 주변 극장 시간표, IMAX 좌석 시야, BIFF 아카이브까지 한곳에서 바로 들어가세요.",
+      sub: "24종 3D 온라인 상영관부터 내 주변 모든 극장 시간표, IMAX 좌석 시야, 제31회 부산국제영화제까지 한곳에서 바로 들어가세요.",
       cards: [
         {
           k: "together", hero: true, badge: "LIVE 3D", acc: "#38bdf8",
@@ -5715,15 +5715,15 @@
         {
           k: "cinema", badge: "NOW SHOWING", acc: "#f59e0b",
           title: "극장 시간표",
-          desc: "내 주변 CGV·메가박스·롯데시네마 상영 시간표와 포맷을 빠르게 확인합니다.",
-          foot: "실시간 상영 조회",
+          desc: "내 주변 모든 극장의 상영 시간표와 포맷을 빠르게 확인합니다.",
+          foot: "내 주변 전체 극장 조회",
           svg: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4"/>'
         },
         {
-          k: "seatview", badge: "SEAT VIEW", acc: "#10b981",
+          k: "seatview", badge: "IMAX", acc: "#10b981",
           title: "좌석 시야",
-          desc: "용아맥·돌비시네마·주요 상영관의 명당 좌석과 실제 시야감을 미리 비교합니다.",
-          foot: "관별 좌석 가이드",
+          desc: "전국 IMAX 상영관의 명당 좌석과 실제 시야감을 미리 비교합니다.",
+          foot: "IMAX 전용 좌석 가이드",
           svg: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/>'
         },
         {
@@ -5734,10 +5734,10 @@
           svg: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
         },
         {
-          k: "biff", badge: "FESTIVAL", acc: "#ec4899",
+          k: "biff", badge: "31st BIFF", acc: "#ec4899",
           title: "부산국제영화제 (BIFF)",
-          desc: "역대 BIFF 상영작 아카이브를 탐색하고 나만의 영화제 관람 편성을 짜 봅니다.",
-          foot: "BIFF 아카이브",
+          desc: "31회 부산국제영화제 상영작을 탐색해 보세요.",
+          foot: "제31회 BIFF 상영작",
           svg: '<path d="M12 2l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 15.2 6.7 18l1-5.8-4.2-4.1 5.9-.8L12 2z"/>'
         }
       ]
@@ -5776,10 +5776,10 @@
           svg: '<path d="M9 3h6M10 3v5.5L4.8 18A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-3L14 8.5V3"/>'
         },
         {
-          k: "collection", badge: "ARCHIVE", acc: "#eab308",
+          k: "collection", badge: "COLLECTION", acc: "#eab308",
           title: "선정 목록",
-          desc: "칸·베니스·아카데미·사이트 앤 사운드 등 대표 영화제와 비평가 선정 명작 리스트를 봅니다.",
-          foot: "세계 영화사 명작선",
+          desc: "칸·베니스·아카데미 수상작과 한국 유명 평론가들의 컬렉션을 모아 봅니다.",
+          foot: "영화제 · 국내 평론가 컬렉션",
           svg: '<path d="M4 6h16M4 12h16M4 18h10"/>'
         },
         {
@@ -10301,7 +10301,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=380").then(function (mod) {
+          import("/xray.js?v=381").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10314,7 +10314,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=380").then(function (mod) {
+          import("/diorama25d.js?v=381").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
