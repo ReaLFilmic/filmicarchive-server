@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>감상 지도 · FILM ARCHIVE</title>
+<style>
+  :root{
+    --bg:transparent;--panel:#131317;--panel2:#1b1b21;--panel3:#23232c;
+    --ink:#F3F3F6;--paper:#F3F3F6;--mut:#9A9AA6;--dim:#70707C;
+    --edge:rgba(255,255,255,.10);--edge-hi:rgba(255,255,255,.22);
+    --accent:#38BDF8;--accent-ink:#07131D;--gold:#FACC15;--mint:#34D399;--rose:#FB7185;
+    --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Archivo","Noto Sans KR",system-ui,sans-serif;
+  }
+  html[data-mode="light"]{
+    --panel:#FFFFFF;--panel2:#F4F4F7;--panel3:#EAEAEF;
+    --ink:#141416;--paper:#141416;--mut:#555562;--dim:#787886;
+    --edge:rgba(0,0,0,.10);--edge-hi:rgba(0,0,0,.22);
+    --accent:#0284C7;--accent-ink:#FFFFFF;--gold:#CA8A04;--mint:#059669;--rose:#E11D48;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:transparent;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:8px 6px 42px}
+  .hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 18px}
+  .kicker{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+  .hd h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+  .hd p{margin:5px 0 0;font-size:13px;color:var(--mut);line-height:1.5}
+  .hd-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--panel2);border:1px solid var(--edge);gap:2px}
+  .seg button{border:0;background:transparent;color:var(--mut);font:inherit;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+  .status-pill{font-size:11.5px;font-weight:700;color:var(--mut);padding:6px 11px;border-radius:999px;background:var(--panel2);border:1px solid var(--edge);display:inline-flex;align-items:center;gap:6px}
+  .dot-spin{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.1s infinite ease-in-out}
+  @keyframes pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
+  .kpi{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:14px 15px;display:flex;flex-direction:column;gap:4px}
+  .kpi-lbl{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.02em}
+  .kpi-val{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+  .kpi-sub{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:18px;margin:0 0 16px}
+  .card-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
+  .card-hd h2{margin:0;font-size:16.5px;font-weight:800;letter-spacing:-.02em}
+  .card-hd span{font-size:12px;color:var(--mut)}
+
+  .hm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+  .hm-table{width:100%;min-width:650px;border-collapse:separate;border-spacing:5px}
+  .hm-table th{font-size:11.5px;font-weight:700;color:var(--mut);padding:4px 6px;text-align:center;white-space:nowrap}
+  .hm-table th.row-lbl{text-align:left;width:118px;color:var(--ink);font-size:12.5px;padding-left:2px}
+  .hm-table th.row-tot{width:54px;color:var(--dim);font-weight:700}
+  .hm-cell{width:100%;height:42px;border-radius:9px;border:1px solid var(--edge);background:var(--panel2);color:var(--mut);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:transform .12s,border-color .14s,box-shadow .14s;padding:0}
+  .hm-cell:hover{transform:translateY(-1px);border-color:var(--edge-hi)}
+  .hm-cell.is-sel{box-shadow:0 0 0 2px var(--accent);border-color:var(--accent)}
+  .hm-cell.lv0{background:transparent;border-style:dashed;color:var(--dim);opacity:.62;font-weight:600}
+  .hm-cell.lv0:hover{opacity:1;border-style:solid}
+  .hm-cell.lv1{background:color-mix(in srgb,var(--accent) 18%,var(--panel2));border-color:color-mix(in srgb,var(--accent) 32%,var(--edge));color:var(--ink)}
+  .hm-cell.lv2{background:color-mix(in srgb,var(--accent) 36%,var(--panel2));border-color:color-mix(in srgb,var(--accent) 52%,var(--edge));color:var(--ink)}
+  .hm-cell.lv3{background:color-mix(in srgb,var(--accent) 58%,var(--panel2));border-color:color-mix(in srgb,var(--accent) 75%,var(--edge));color:#fff}
+  .hm-cell.lv4{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .hm-cell small{font-size:9.5px;font-weight:700;opacity:.82;line-height:1}
+  .hm-legend{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--mut);margin-top:10px;justify-content:flex-end;flex-wrap:wrap}
+  .hm-sw{width:14px;height:14px;border-radius:4px;border:1px solid var(--edge);display:inline-block}
+
+  .drill{margin-top:14px;padding:15px;border-radius:14px;background:var(--panel2);border:1px solid var(--edge)}
+  .drill-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+  .drill-hd h3{margin:0;font-size:15px;font-weight:800;letter-spacing:-.02em}
+  .drill-btn{border:1px solid var(--edge-hi);background:var(--panel);color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:9px;cursor:pointer}
+  .drill-btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .film-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+  .fcard{border:1px solid var(--edge);background:var(--panel);border-radius:11px;overflow:hidden;padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;transition:transform .14s,border-color .14s}
+  .fcard:hover{transform:translateY(-2px);border-color:var(--edge-hi)}
+  .fpost{position:relative;aspect-ratio:2/3;background:var(--panel3);overflow:hidden}
+  .fpost img{width:100%;height:100%;object-fit:cover;display:block}
+  .fpost-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:11px;color:var(--mut);font-weight:700}
+  .fbadge{position:absolute;top:6px;right:6px;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(10,12,16,.84);color:#FACC15;border:1px solid rgba(255,255,255,.16)}
+  .fbadge.miss{color:#E2E8F0;background:rgba(15,23,42,.82)}
+  .fmeta{padding:7px 8px 8px;display:flex;flex-direction:column;gap:2px}
+  .fmeta b{font-size:12px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .fmeta span{font-size:10.8px;color:var(--mut)}
+
+  .dir-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
+  .dir-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .dcard{background:var(--panel);border:1px solid var(--edge);border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:11px}
+  .dcard-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .dname{display:flex;align-items:center;gap:10px;min-width:0}
+  .dava{width:38px;height:38px;border-radius:50%;background:var(--panel2);border:1px solid var(--edge);overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--mut)}
+  .dava img{width:100%;height:100%;object-fit:cover;display:block}
+  .dname-txt{min-width:0}
+  .dname-btn{background:none;border:0;padding:0;color:var(--ink);font:inherit;font-size:15px;font-weight:800;letter-spacing:-.02em;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
+  .dname-btn:hover{color:var(--accent)}
+  .dsub{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .dpct{font-size:17px;font-weight:800;letter-spacing:-.02em;color:var(--accent);flex:none}
+  .dpct.done{color:var(--mint)}
+  .pbar{height:7px;border-radius:999px;background:var(--panel2);overflow:hidden}
+  .pbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--mint));transition:width .35s ease}
+  .miss-lbl{font-size:11.5px;font-weight:700;color:var(--mut);display:flex;align-items:center;justify-content:space-between}
+  .miss-rail{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .mchip{flex:0 0 92px;border:1px solid var(--edge);background:var(--panel2);border-radius:10px;overflow:hidden;padding:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .14s,transform .14s}
+  .mchip:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .mchip-p{aspect-ratio:2/3;background:var(--panel3);position:relative;overflow:hidden}
+  .mchip-p img{width:100%;height:100%;object-fit:cover;display:block}
+  .mchip-t{padding:5px 6px 6px}
+  .mchip-t b{font-size:11px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mchip-t span{font-size:10px;color:var(--mut);display:block;margin-top:2px}
+
+  .empty{text-align:center;padding:42px 18px;border-radius:16px;background:var(--panel);border:1px dashed var(--edge-hi)}
+  .empty h3{margin:0 0 8px;font-size:17px;font-weight:800}
+  .empty p{margin:0 0 14px;font-size:13px;color:var(--mut);line-height:1.55}
+  .empty button{border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:13px;font-weight:800;padding:10px 18px;border-radius:10px;cursor:pointer}
+
+  @media (max-width:860px){
+    .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .dir-list{grid-template-columns:1fr}
+  }
+  @media (max-width:600px){
+    .wrap{padding:6px 4px 36px}
+    .hd h1{font-size:20px}
+    .card{padding:13px}
+    .hm-cell{height:36px;font-size:11.5px}
+    .film-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="appRoot">
+  <div class="hd">
+    <div>
+      <span class="kicker">ARCHIVE COVERAGE &amp; FILMOGRAPHY</span>
+      <h1>감상 지도 · 필모그래피 완주율</h1>
+      <p>내 감상 기록의 연대·국가별 편중과 공백을 한눈에 보고, 자주 본 감독들의 미감상 연출작을 추적합니다.</p>
+    </div>
+    <div class="hd-acts">
+      <span class="status-pill" id="syncPill" hidden><i class="dot-spin"></i><span id="syncTxt">국가·시대 분석 중…</span></span>
+      <div class="seg" role="tablist" aria-label="보기 전환">
+        <button type="button" data-view="both" aria-pressed="true">전체</button>
+        <button type="button" data-view="matrix" aria-pressed="false">공백 지도</button>
+        <button type="button" data-view="directors" aria-pressed="false">감독 완주율</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mainContent"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  function getAPP() {
+    try { if (window.parent && window.parent !== window && window.parent.APP) return window.parent.APP; } catch (e) {}
+    return window.APP || null;
+  }
+  var IMG = "https://image.tmdb.org/t/p/";
+  var META_LS_KEY = "fa_cov_meta_v1";
+  var DIR_LS_KEY  = "fa_cov_dir_v1";
+
+  var DECADES = [
+    { id: 1950, label: "~1950s", min: 1890, max: 1959 },
+    { id: 1960, label: "1960s",  min: 1960, max: 1969 },
+    { id: 1970, label: "1970s",  min: 1970, max: 1979 },
+    { id: 1980, label: "1980s",  min: 1980, max: 1989 },
+    { id: 1990, label: "1990s",  min: 1990, max: 1999 },
+    { id: 2000, label: "2000s",  min: 2000, max: 2009 },
+    { id: 2010, label: "2010s",  min: 2010, max: 2019 },
+    { id: 2020, label: "2020s",  min: 2020, max: 2029 }
+  ];
+
+  var REGIONS = [
+    { id: "kr",        label: "한국",          isos: ["KR"], langs: ["ko"] },
+    { id: "us",        label: "미국·캐나다",   isos: ["US","CA"], langs: ["en"] },
+    { id: "jp",        label: "일본",          isos: ["JP"], langs: ["ja"] },
+    { id: "fr",        label: "프랑스",        isos: ["FR","BE"], langs: ["fr"] },
+    { id: "uk",        label: "영국·아일랜드", isos: ["GB","IE","AU","NZ"], langs: [] },
+    { id: "it",        label: "이탈리아·스페인", isos: ["IT","ES","PT"], langs: ["it","es","pt"] },
+    { id: "de_nordic", label: "독일·북유럽",   isos: ["DE","AT","CH","SE","DK","NO","FI","IS","NL"], langs: ["de","sv","da","no","fi","nl"] },
+    { id: "east_eu",   label: "동유럽·러시아", isos: ["PL","RU","SU","HU","CZ","CS","SK","RO","BG","RS","YU","UA","GR","LT","LV","EE"], langs: ["pl","ru","hu","cs","ro","el","uk"] },
+    { id: "zh",        label: "중화권",        isos: ["HK","TW","CN"], langs: ["zh","cn"] },
+    { id: "other",     label: "이란·중남미·기타", isos: ["IR","IN","MX","BR","AR","CL","TR","TH","VN","PH","ID","EG","ZA","IL","LB"], langs: ["fa","hi","th","tr","ar","vi","id"] }
+  ];
+
+  var state = {
+    view: "both",
+    dirSort: "count",  // "count" | "pct" | "score"
+    selCell: null,     // { regId, decId }
+    gapPicks: {},      // "dec|reg" -> { loading, items, err }
+    metaCache: {},     // tid -> { lang, countries, year, dir, dirId }
+    dirCache: {},      // key -> { id, name, profile, films[] }
+    dirShown: 12,
+    enriching: false
+  };
+
+  try { state.metaCache = JSON.parse(localStorage.getItem(META_LS_KEY) || "{}") || {}; } catch (e) {}
+  try {
+    var dc = JSON.parse(localStorage.getItem(DIR_LS_KEY) || "{}");
+    if (dc && dc._ts && (Date.now() - dc._ts) < 86400000 * 3) state.dirCache = dc.data || {};
+  } catch (e) {}
+
+  function saveMetaCache() {
+    try { localStorage.setItem(META_LS_KEY, JSON.stringify(state.metaCache)); } catch (e) {}
+  }
+  function saveDirCache() {
+    try { localStorage.setItem(DIR_LS_KEY, JSON.stringify({ _ts: Date.now(), data: state.dirCache })); } catch (e) {}
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function postHeight() {
+    try {
+      var el = document.getElementById("appRoot");
+      var h = Math.max(420, Math.ceil((el ? el.scrollHeight : document.documentElement.scrollHeight) + 28));
+      window.parent.postMessage({ tag: "proto-height", k: "coverage", h: h }, "*");
+    } catch (e) {}
+  }
+  function openDetail(item) {
+    var APP = getAPP();
+    if (APP && typeof APP.openDetail === "function") { APP.openDetail(item); return; }
+    try { window.parent.postMessage({ tag: "proto-detail", item: item }, "*"); } catch (e) {}
+  }
+  function openPerson(name, pid) {
+    var APP = getAPP();
+    if (APP && typeof APP.openPersonModal === "function") { APP.openPersonModal(name, { id: pid || null, role: "감독" }); return; }
+  }
+
+  function classifyRegion(film, meta) {
+    var countries = (meta && Array.isArray(meta.countries) && meta.countries.length)
+      ? meta.countries
+      : (Array.isArray(film.countries) ? film.countries : []);
+    var lang = String((meta && meta.lang) || film.lang || film.original_language || "").toLowerCase();
+    // 1. Primary production country first
+    if (countries.length) {
+      var primary = String(countries[0] || "").toUpperCase();
+      for (var i = 0; i < REGIONS.length; i++) {
+        if (REGIONS[i].isos.indexOf(primary) >= 0) return REGIONS[i].id;
+      }
+      for (var ci = 1; ci < countries.length; ci++) {
+        var c2 = String(countries[ci] || "").toUpperCase();
+        for (var j = 0; j < REGIONS.length; j++) {
+          if (REGIONS[j].isos.indexOf(c2) >= 0) return REGIONS[j].id;
+        }
+      }
+    }
+    // 2. Fallback to original language
+    if (lang) {
+      for (var k = 0; k < REGIONS.length; k++) {
+        if (REGIONS[k].langs.indexOf(lang) >= 0) return REGIONS[k].id;
+      }
+    }
+    // 3. Last heuristic fallback before enrichment finishes (Korean title vs non-Latin)
+    var en = String(film.en || "");
+    if (/[\uAC00-\uD7A3]/.test(en)) return "kr";
+    if (/[\u3040-\u30FF]/.test(en)) return "jp";
+    if (/[\u4E00-\u9FFF]/.test(en)) return "zh";
+    return null;
+  }
+
+  function classifyDecade(yr) {
+    var y = parseInt(yr, 10) || 0;
+    if (y < 1890) return null;
+    for (var i = 0; i < DECADES.length; i++) {
+      if (y >= DECADES[i].min && y <= DECADES[i].max) return DECADES[i].id;
+    }
+    return y >= 2020 ? 2020 : 1950;
+  }
+
+  function getWatchedFilms() {
+    var APP = getAPP();
+    if (!APP || !Array.isArray(APP.library)) return [];
+    var out = [];
+    APP.library.forEach(function (f) {
+      if (!f || !f.id) return;
+      var sc = typeof APP.score === "function" ? (Number(APP.score(f.id)) || 0) : 0;
+      var rec = typeof APP.rec === "function" ? APP.rec(f.id) : null;
+      var st = rec && rec.status;
+      // Include rated or done films (exclude pure wishlist items without score)
+      if (sc > 0 || st === "done" || st === "watching" || !st) {
+        if (st === "wish" && !(sc > 0)) return;
+        out.push({ film: f, score: sc });
+      }
+    });
+    return out;
+  }
+
+  function buildData() {
+    var watched = getWatchedFilms();
+    var grid = {};
+    var regTotals = {};
+    var decTotals = {};
+    REGIONS.forEach(function (r) {
+      grid[r.id] = {};
+      regTotals[r.id] = 0;
+      DECADES.forEach(function (d) { grid[r.id][d.id] = []; decTotals[d.id] = decTotals[d.id] || 0; });
+    });
+
+    var dirMap = {};
+    var missingMetaIds = [];
+    var classifiedCount = 0;
+
+    watched.forEach(function (w) {
+      var f = w.film;
+      var tid = f.tmdbId || (String(f.id || "").match(/^t(\d+)$/) ? parseInt(String(f.id).slice(1), 10) : 0);
+      var meta = tid ? state.metaCache[String(tid)] : null;
+      if (tid && !meta && !(Array.isArray(f.countries) && f.countries.length)) {
+        missingMetaIds.push(tid);
+      }
+      var yr = parseInt((meta && meta.year) || f.year, 10) || 0;
+      var decId = classifyDecade(yr);
+      var regId = classifyRegion(f, meta);
+      if (decId && regId) {
+        grid[regId][decId].push({ film: f, score: w.score, tid: tid, year: yr });
+        regTotals[regId]++;
+        decTotals[decId]++;
+        classifiedCount++;
+      }
+
+      // Director aggregation
+      var dName = String((meta && meta.dir) || f.dir || "").split(",")[0].trim();
+      var dId = (meta && meta.dirId) || f.dirId || null;
+      if (!dId && Array.isArray(f.crew)) {
+        for (var ci = 0; ci < f.crew.length; ci++) {
+          if (f.crew[ci] && f.crew[ci][0] === "감독" && f.crew[ci][2]) { dId = f.crew[ci][2]; break; }
+        }
+      }
+      if (dName && dName !== "미상") {
+        var dk = dId ? ("id:" + dId) : ("nm:" + dName);
+        if (!dirMap[dk]) dirMap[dk] = { key: dk, id: dId, name: dName, seen: [], seenTids: {}, scoreSum: 0, scoreN: 0 };
+        if (dId && !dirMap[dk].id) dirMap[dk].id = dId;
+        dirMap[dk].seen.push({ film: f, score: w.score, tid: tid, year: yr });
+        if (tid) dirMap[dk].seenTids[tid] = 1;
+        if (w.score > 0) { dirMap[dk].scoreSum += w.score; dirMap[dk].scoreN++; }
+      }
+    });
+
+    // Sort cells by score desc then year desc
+    REGIONS.forEach(function (r) {
+      DECADES.forEach(function (d) {
+        grid[r.id][d.id].sort(function (a, b) { return (b.score - a.score) || (b.year - a.year); });
+      });
+    });
+
+    var directors = Object.keys(dirMap).map(function (k) { return dirMap[k]; })
+      .filter(function (d) { return d.seen.length >= 2; });
+
+    directors.forEach(function (d) {
+      var cached = state.dirCache[d.key] || (d.id ? state.dirCache["id:" + d.id] : null) || state.dirCache["nm:" + d.name];
+      d.avgScore = d.scoreN ? (d.scoreSum / d.scoreN) : 0;
+      if (cached && Array.isArray(cached.films) && cached.films.length) {
+        d.profile = cached.profile || "";
+        if (cached.id) d.id = cached.id;
+        var seenCount = 0;
+        var missing = [];
+        cached.films.forEach(function (cf) {
+          if (d.seenTids[cf.id]) {
+            seenCount++;
+          } else {
+            missing.push(cf);
+          }
+        });
+        // Account for any seen films not in cached list (e.g. niche titles)
+        var total = Math.max(cached.films.length, d.seen.length);
+        var doneCnt = Math.min(total, Math.max(seenCount, d.seen.length));
+        d.totalFeatures = total;
+        d.doneFeatures = doneCnt;
+        d.pct = total ? Math.round((doneCnt / total) * 100) : 0;
+        d.missing = missing;
+        d.loaded = true;
+      } else {
+        d.totalFeatures = 0;
+        d.doneFeatures = d.seen.length;
+        d.pct = -1;
+        d.missing = [];
+        d.loaded = false;
+      }
+    });
+
+    directors.sort(function (a, b) {
+      if (state.dirSort === "pct") return (b.pct - a.pct) || (b.seen.length - a.seen.length);
+      if (state.dirSort === "score") return (b.avgScore - a.avgScore) || (b.seen.length - a.seen.length);
+      return (b.seen.length - a.seen.length) || (b.pct - a.pct);
+    });
+
+    return {
+      watched: watched,
+      classifiedCount: classifiedCount,
+      grid: grid,
+      regTotals: regTotals,
+      decTotals: decTotals,
+      directors: directors,
+      missingMetaIds: missingMetaIds
+    };
+  }
+
+  function setSyncPill(show, txt) {
+    var pill = document.getElementById("syncPill");
+    var tEl = document.getElementById("syncTxt");
+    if (!pill) return;
+    pill.hidden = !show;
+    if (tEl && txt) tEl.textContent = txt;
+  }
+
+  function enrichMissingMeta(ids) {
+    if (!ids.length || state.enriching) return;
+    state.enriching = true;
+    setSyncPill(true, "국가·시대 메타 보강 중 (" + ids.length + "편)…");
+    var batches = [];
+    for (var i = 0; i < ids.length; i += 80) batches.push(ids.slice(i, i + 80));
+    var idx = 0;
+    function nextBatch() {
+      if (idx >= batches.length) {
+        state.enriching = false;
+        setSyncPill(false);
+        saveMetaCache();
+        render();
+        return;
+      }
+      var chunk = batches[idx++];
+      fetch("/api/coverage/meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ ids: chunk })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (d && d.items) {
+          Object.keys(d.items).forEach(function (k) { state.metaCache[k] = d.items[k]; });
+          saveMetaCache();
+          render();
+        }
+        nextBatch();
+      }).catch(function () { nextBatch(); });
+    }
+    nextBatch();
+  }
+
+  var _dirFetching = false;
+  function fetchDirectorFilmos(directors) {
+    if (_dirFetching) return;
+    var need = directors.slice(0, state.dirShown).filter(function (d) { return !d.loaded; }).slice(0, 12);
+    if (!need.length) return;
+    _dirFetching = true;
+    setSyncPill(true, "감독 필모그래피 계산 중…");
+    fetch("/api/coverage/director-filmo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        directors: need.map(function (d) { return { key: d.key, id: d.id || 0, name: d.name }; })
+      })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+      _dirFetching = false;
+      setSyncPill(false);
+      if (res && res.items) {
+        Object.keys(res.items).forEach(function (k) { state.dirCache[k] = res.items[k]; });
+        saveDirCache();
+        render();
+      }
+    }).catch(function () {
+      _dirFetching = false;
+      setSyncPill(false);
+    });
+  }
+
+  function loadGapPicks(decId, regId) {
+    var gk = decId + "|" + regId;
+    if (state.gapPicks[gk] && (state.gapPicks[gk].loading || state.gapPicks[gk].items)) return;
+    state.gapPicks[gk] = { loading: true, items: null, err: "" };
+    render();
+    fetch("/api/coverage/gap-picks?decade=" + encodeURIComponent(decId) + "&region=" + encodeURIComponent(regId), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        state.gapPicks[gk] = { loading: false, items: (d && d.items) || [], err: d && d.ok ? "" : "불러오지 못했습니다." };
+        render();
+      })
+      .catch(function () {
+        state.gapPicks[gk] = { loading: false, items: [], err: "네트워크 오류" };
+        render();
+      });
+  }
+
+  function render() {
+    var host = document.getElementById("mainContent");
+    if (!host) return;
+    var APP = getAPP();
+    var loggedIn = !!(APP && APP.me && APP.me.logged_in);
+    var data = buildData();
+
+    if (!data.watched.length) {
+      host.innerHTML =
+        '<div class="empty">' +
+          '<h3>' + (loggedIn ? "아직 기록된 영화가 없어요" : "로그인하면 내 감상 지도가 열립니다") + '</h3>' +
+          '<p>' + (loggedIn
+            ? "영화를 몇 편만 평가하면 연대 × 국가 감상 공백 지도와 감독별 필모그래피 완주율이 자동으로 채워집니다."
+            : "내 서재의 별점과 관람 기록을 바탕으로 영화사적 공백과 감독 필모그래피 완주율을 분석합니다.") + '</p>' +
+          '<button type="button" id="emptyActBtn">' + (loggedIn ? "영화 평가하러 가기" : "Google로 로그인") + '</button>' +
+        '</div>';
+      var eb = document.getElementById("emptyActBtn");
+      if (eb) eb.onclick = function () {
+        if (!loggedIn) { try { window.parent.location.href = "/login"; } catch (e) {} return; }
+        if (APP && typeof APP.goTab === "function") APP.goTab("rate");
+      };
+      postHeight();
+      return;
+    }
+
+    if (data.missingMetaIds.length) enrichMissingMeta(data.missingMetaIds);
+    if (state.view !== "matrix") fetchDirectorFilmos(data.directors);
+
+    // KPI Summary
+    var filledCells = 0, totalCells = REGIONS.length * DECADES.length;
+    var topCell = { cnt: 0, label: "-" };
+    var maxCnt = 1;
+    var topGap = null;
+    REGIONS.forEach(function (r) {
+      DECADES.forEach(function (d) {
+        var c = data.grid[r.id][d.id].length;
+        if (c > 0) filledCells++;
+        if (c > maxCnt) maxCnt = c;
+        if (c > topCell.cnt) topCell = { cnt: c, label: d.label + " " + r.label };
+      });
+    });
+    // Pick most interesting blind spot (prefer classic eras 1960~1990 in major cinemas with 0 count)
+    var gapOrder = [
+      ["east_eu", 1970], ["fr", 1960], ["it", 1960], ["jp", 1960], ["de_nordic", 1970],
+      ["kr", 1970], ["zh", 1990], ["other", 1990], ["uk", 1980], ["us", 1950]
+    ];
+    for (var gi = 0; gi < gapOrder.length; gi++) {
+      var pr = gapOrder[gi][0], pd = gapOrder[gi][1];
+      if (data.grid[pr][pd].length === 0) {
+        var rObj = REGIONS.filter(function (x) { return x.id === pr; })[0];
+        var dObj = DECADES.filter(function (x) { return x.id === pd; })[0];
+        topGap = { regId: pr, decId: pd, label: dObj.label + " " + rObj.label };
+        break;
+      }
+    }
+
+    var kpiHtml =
+      '<div class="kpi-grid">' +
+        '<div class="kpi"><span class="kpi-lbl">분석된 감상작</span><strong class="kpi-val">' + data.watched.length + '편</strong><span class="kpi-sub">국가·연대 매핑 ' + data.classifiedCount + '편</span></div>' +
+        '<div class="kpi"><span class="kpi-lbl">채운 시대 × 국가</span><strong class="kpi-val">' + filledCells + ' / ' + totalCells + '</strong><span class="kpi-sub">커버리지 ' + Math.round((filledCells / totalCells) * 100) + '%</span></div>' +
+        '<div class="kpi"><span class="kpi-lbl">가장 두터운 영역</span><strong class="kpi-val">' + topCell.cnt + '편</strong><span class="kpi-sub">' + esc(topCell.label) + '</span></div>' +
+        '<div class="kpi"><span class="kpi-lbl">대표 감상 공백</span><strong class="kpi-val">' + (topGap ? "0편" : "완주") + '</strong><span class="kpi-sub">' + esc(topGap ? topGap.label : "전 주요 영역 탐방") + '</span></div>' +
+      '</div>';
+
+    // Section A: Heatmap
+    var matrixHtml = "";
+    if (state.view === "both" || state.view === "matrix") {
+      var ths = '<th class="row-lbl">국가 / 시대</th>' +
+        DECADES.map(function (d) { return '<th>' + d.label + '</th>'; }).join("") +
+        '<th class="row-tot">합계</th>';
+      var trs = REGIONS.map(function (r) {
+        var tds = DECADES.map(function (d) {
+          var arr = data.grid[r.id][d.id];
+          var cnt = arr.length;
+          var lv = cnt === 0 ? "lv0" : (cnt <= 2 ? "lv1" : (cnt <= Math.max(4, maxCnt * 0.35) ? "lv2" : (cnt <= Math.max(8, maxCnt * 0.7) ? "lv3" : "lv4")));
+          var isSel = state.selCell && state.selCell.regId === r.id && state.selCell.decId === d.id;
+          var avg = 0, sn = 0;
+          arr.forEach(function (x) { if (x.score > 0) { avg += x.score; sn++; } });
+          return '<td><button type="button" class="hm-cell ' + lv + (isSel ? ' is-sel' : '') + '" data-cell="' + r.id + '|' + d.id + '">' +
+            '<span>' + (cnt || "·") + '</span>' +
+            (sn ? '<small>★' + (avg / sn).toFixed(1) + '</small>' : '') +
+          '</button></td>';
+        }).join("");
+        return '<tr><th class="row-lbl">' + r.label + '</th>' + tds + '<th class="row-tot">' + data.regTotals[r.id] + '</th></tr>';
+      }).join("");
+
+      var drillHtml = "";
+      if (state.selCell) {
+        var sReg = REGIONS.filter(function (x) { return x.id === state.selCell.regId; })[0];
+        var sDec = DECADES.filter(function (x) { return x.id === state.selCell.decId; })[0];
+        var seenArr = data.grid[sReg.id][sDec.id];
+        var gk = sDec.id + "|" + sReg.id;
+        var gp = state.gapPicks[gk];
+        var seenGrid = seenArr.length
+          ? '<div class="film-grid">' + seenArr.map(function (x) {
+              var pUrl = x.film.poster || (typeof APP.posterUrlOf === "function" ? APP.posterUrlOf(x.film) : "");
+              return '<button type="button" class="fcard" data-open-lib="' + esc(x.film.id) + '">' +
+                '<div class="fpost">' +
+                  (pUrl ? '<img src="' + esc(pUrl) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(x.film.ko) + '</div>') +
+                  (x.score > 0 ? '<span class="fbadge">★ ' + x.score.toFixed(1) + '</span>' : '') +
+                '</div>' +
+                '<div class="fmeta"><b>' + esc(x.film.ko || x.film.en) + '</b><span>' + (x.year || "") + '</span></div>' +
+              '</button>';
+            }).join("") + '</div>'
+          : '<p style="margin:0 0 10px;font-size:12.5px;color:var(--mut)">이 시대·권역에는 아직 감상 기록이 없습니다. 아래 대표작으로 공백을 채워 보세요.</p>';
+
+        var gapBox = "";
+        if (gp) {
+          if (gp.loading) {
+            gapBox = '<p style="margin:12px 0 0;font-size:12.5px;color:var(--mut)">대표 명작을 불러오는 중…</p>';
+          } else if (gp.items && gp.items.length) {
+            var haveTids = {};
+            seenArr.forEach(function (x) { if (x.tid) haveTids[x.tid] = 1; });
+            var picks = gp.items.filter(function (m) { return !haveTids[m.id]; }).slice(0, 10);
+            gapBox = '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--edge)">' +
+              '<div style="font-size:12px;font-weight:800;color:var(--accent);margin:0 0 9px">' + esc(sDec.label + " " + sReg.label) + ' 공백 채우기 추천작</div>' +
+              '<div class="film-grid">' + picks.map(function (m) {
+                var pu = m.poster_path ? (IMG + "w185" + m.poster_path) : "";
+                return '<button type="button" class="fcard" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
+                  '<div class="fpost">' +
+                    (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') +
+                    (m.vote_average ? '<span class="fbadge miss">TMDB ' + Number(m.vote_average).toFixed(1) + '</span>' : '') +
+                  '</div>' +
+                  '<div class="fmeta"><b>' + esc(m.title) + '</b><span>' + esc(m.year || "") + '</span></div>' +
+                '</button>';
+              }).join("") + '</div></div>';
+          } else {
+            gapBox = '<p style="margin:12px 0 0;font-size:12.5px;color:var(--mut)">추천 결과를 찾지 못했습니다.</p>';
+          }
+        }
+
+        drillHtml =
+          '<div class="drill">' +
+            '<div class="drill-hd">' +
+              '<h3>' + esc(sDec.label + " · " + sReg.label) + ' (' + seenArr.length + '편 감상)</h3>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                '<button type="button" class="drill-btn pri" id="btnGapRec">공백 채우기 명작 추천</button>' +
+                '<button type="button" class="drill-btn" id="btnDrillClose">닫기</button>' +
+              '</div>' +
+            '</div>' +
+            seenGrid + gapBox +
+          '</div>';
+      }
+
+      matrixHtml =
+        '<div class="card">' +
+          '<div class="card-hd"><h2>연대 × 국가 감상 공백 지도</h2><span>칸을 누르면 감상 목록과 공백 채우기 추천작이 열립니다</span></div>' +
+          '<div class="hm-scroll"><table class="hm-table"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>' +
+          '<div class="hm-legend">' +
+            '<span>공백</span><i class="hm-sw" style="background:transparent;border-style:dashed"></i>' +
+            '<i class="hm-sw" style="background:color-mix(in srgb,var(--accent) 18%,var(--panel2))"></i>' +
+            '<i class="hm-sw" style="background:color-mix(in srgb,var(--accent) 36%,var(--panel2))"></i>' +
+            '<i class="hm-sw" style="background:color-mix(in srgb,var(--accent) 58%,var(--panel2))"></i>' +
+            '<i class="hm-sw" style="background:var(--accent)"></i><span>밀집</span>' +
+          '</div>' +
+          drillHtml +
+        '</div>';
+    }
+
+    // Section B: Director Filmography Completion
+    var dirHtml = "";
+    if (state.view === "both" || state.view === "directors") {
+      var list = data.directors.slice(0, state.dirShown);
+      var cardsHtml = list.length ? list.map(function (d) {
+        var pctTxt = d.loaded ? (d.pct + "%") : "조회 중…";
+        var cntTxt = d.loaded
+          ? (d.doneFeatures + " / " + d.totalFeatures + "편 완주" + (d.avgScore ? " · 평균 ★" + d.avgScore.toFixed(1) : ""))
+          : (d.seen.length + "편 감상" + (d.avgScore ? " · 평균 ★" + d.avgScore.toFixed(1) : ""));
+        var missHtml = "";
+        if (d.loaded) {
+          if (d.missing.length) {
+            missHtml =
+              '<div class="miss-lbl"><span>아직 안 본 연출작 ' + d.missing.length + '편</span><span>탭해서 상세 보기</span></div>' +
+              '<div class="miss-rail">' + d.missing.slice(0, 12).map(function (m) {
+                var pu = m.poster_path ? (IMG + "w185" + m.poster_path) : "";
+                return '<button type="button" class="mchip" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
+                  '<div class="mchip-p">' + (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') + '</div>' +
+                  '<div class="mchip-t"><b>' + esc(m.title) + '</b><span>' + esc(m.year || "") + (m.vote_average ? " · ★" + Number(m.vote_average).toFixed(1) : "") + '</span></div>' +
+                '</button>';
+              }).join("") + '</div>';
+          } else {
+            missHtml = '<div class="miss-lbl" style="color:var(--mint)"><span>주요 장편 필모그래피를 모두 완주했습니다</span></div>';
+          }
+        }
+        return '<div class="dcard">' +
+          '<div class="dcard-top">' +
+            '<div class="dname">' +
+              '<div class="dava">' + (d.profile ? '<img src="' + esc(IMG + "w185" + d.profile) + '" alt="" loading="lazy">' : esc(d.name.slice(0, 1))) + '</div>' +
+              '<div class="dname-txt">' +
+                '<button type="button" class="dname-btn" data-dir-name="' + esc(d.name) + '" data-dir-id="' + (d.id || "") + '">' + esc(d.name) + '</button>' +
+                '<div class="dsub">' + esc(cntTxt) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="dpct' + (d.pct >= 100 ? ' done' : '') + '">' + pctTxt + '</div>' +
+          '</div>' +
+          '<div class="pbar"><i style="width:' + (d.loaded ? Math.min(100, d.pct) : 12) + '%"></i></div>' +
+          missHtml +
+        '</div>';
+      }).join("") : '<p style="font-size:13px;color:var(--mut);margin:4px 0">2편 이상 감상한 감독이 쌓이면 필모그래피 완주율이 자동으로 계산됩니다.</p>';
+
+      var moreBtn = (data.directors.length > state.dirShown)
+        ? '<div style="text-align:center;margin-top:14px"><button type="button" class="drill-btn" id="btnMoreDirs">감독 더 보기 (' + state.dirShown + ' / ' + data.directors.length + ')</button></div>'
+        : '';
+
+      dirHtml =
+        '<div class="card">' +
+          '<div class="dir-bar">' +
+            '<div><h2 style="margin:0;font-size:16.5px;font-weight:800">감독 필모그래피 완주율</h2><span style="font-size:12px;color:var(--mut)">2편 이상 본 감독 ' + data.directors.length + '명의 장편 연출작 기준</span></div>' +
+            '<div class="seg" role="group" aria-label="정렬">' +
+              '<button type="button" data-dsort="count" aria-pressed="' + (state.dirSort === "count") + '">감상 편수순</button>' +
+              '<button type="button" data-dsort="pct" aria-pressed="' + (state.dirSort === "pct") + '">완주율순</button>' +
+              '<button type="button" data-dsort="score" aria-pressed="' + (state.dirSort === "score") + '">내 별점순</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="dir-list">' + cardsHtml + '</div>' +
+          moreBtn +
+        '</div>';
+    }
+
+    host.innerHTML = kpiHtml + matrixHtml + dirHtml;
+    bindDynamicEvents(data);
+    postHeight();
+    setTimeout(postHeight, 120);
+  }
+
+  function bindDynamicEvents(data) {
+    var host = document.getElementById("mainContent");
+    if (!host) return;
+    Array.prototype.forEach.call(host.querySelectorAll("[data-cell]"), function (b) {
+      b.onclick = function () {
+        var parts = b.getAttribute("data-cell").split("|");
+        var regId = parts[0], decId = parseInt(parts[1], 10);
+        if (state.selCell && state.selCell.regId === regId && state.selCell.decId === decId) {
+          state.selCell = null;
+          render();
+          return;
+        }
+        state.selCell = { regId: regId, decId: decId };
+        var cnt = data.grid[regId][decId].length;
+        render();
+        if (cnt === 0) loadGapPicks(decId, regId);
+      };
+    });
+    var bGap = document.getElementById("btnGapRec");
+    if (bGap && state.selCell) bGap.onclick = function () { loadGapPicks(state.selCell.decId, state.selCell.regId); };
+    var bCl = document.getElementById("btnDrillClose");
+    if (bCl) bCl.onclick = function () { state.selCell = null; render(); };
+
+    Array.prototype.forEach.call(host.querySelectorAll("[data-dsort]"), function (b) {
+      b.onclick = function () { state.dirSort = b.getAttribute("data-dsort"); render(); };
+    });
+    var bMore = document.getElementById("btnMoreDirs");
+    if (bMore) bMore.onclick = function () { state.dirShown += 12; render(); };
+
+    Array.prototype.forEach.call(host.querySelectorAll("[data-dir-name]"), function (b) {
+      b.onclick = function () {
+        openPerson(b.getAttribute("data-dir-name"), parseInt(b.getAttribute("data-dir-id"), 10) || null);
+      };
+    });
+    Array.prototype.forEach.call(host.querySelectorAll("[data-open-lib]"), function (b) {
+      b.onclick = function () {
+        var APP = getAPP();
+        var id = b.getAttribute("data-open-lib");
+        var f = APP && APP.library && APP.library.filter(function (x) { return x.id === id; })[0];
+        if (f) openDetail({ kind: "lib", id: f.id, tmdbId: f.tmdbId || null, title: f.ko || f.en, en: f.en || "", year: f.year || "", poster: f.poster || "" });
+      };
+    });
+    Array.prototype.forEach.call(host.querySelectorAll("[data-open-tmdb]"), function (b) {
+      b.onclick = function () {
+        var tid = parseInt(b.getAttribute("data-open-tmdb"), 10);
+        if (!tid) return;
+        openDetail({
+          kind: "tmdb", tmdbId: tid,
+          title: b.getAttribute("data-t") || "",
+          en: b.getAttribute("data-en") || "",
+          year: b.getAttribute("data-y") || "",
+          poster: b.getAttribute("data-p") || "",
+          tmdbVote: parseFloat(b.getAttribute("data-v") || "0") || 0
+        });
+      };
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (b) {
+    b.onclick = function () {
+      state.view = b.getAttribute("data-view");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (x) {
+        x.setAttribute("aria-pressed", String(x === b));
+      });
+      render();
+    };
+  });
+
+  window.addEventListener("message", function (ev) {
+    var d = ev.data;
+    if (!d) return;
+    if (d.tag === "proto-shown" && d.k === "coverage") render();
+  });
+
+  var APP0 = getAPP();
+  if (APP0 && typeof APP0.on === "function") {
+    APP0.on(function () { render(); });
+  }
+  render();
+  window.addEventListener("resize", postHeight);
+})();
+</script>
+</body>
+</html>

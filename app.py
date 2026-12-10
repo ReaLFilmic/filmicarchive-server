@@ -1880,13 +1880,13 @@ def _prewarm_static_gzip_list(rels, gap=0.15):
 
 
 _HOT_STATIC_PATHS = frozenset((
-    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js",
+    "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js", "/chunks/dynamic_theme.js", "/chunks/tab_injects.js", "/chunks/taste_sync.js",
     "/shelf3d.js", "/diorama25d.js", "/xray.js", "/profile.html",
     "/tabs/shelf.html", "/tabs/collection.html", "/tabs/together.html",
     "/tabs/tasting.html", "/tabs/bedtime.html", "/tabs/atlas.html", "/tabs/alchemy.html", "/tabs/zine.html",
     "/tabs/record.html", "/tabs/rate.html", "/tabs/taste.html",
     "/tabs/calendar.html", "/tabs/biff.html", "/tabs/board.html",
-    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html",
+    "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/yearindex.html",
     "/tabs/mypage.html", "/tabs/seatview.html", "/tabs/shop.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js",
@@ -1942,7 +1942,7 @@ def _get_hot_static_entry(url_path):
     br = None
     if _brotli is not None and url_path in (
         "/app.css", "/app.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
-        "/chunks/dynamic_theme.js", "/chunks/tab_injects.js",
+        "/chunks/dynamic_theme.js", "/chunks/tab_injects.js", "/chunks/taste_sync.js",
         "/shelf3d.js", "/diorama25d.js", "/xray.js",
         "/watchroom/room.css", "/watchroom/room.js", "/watchroom/theater.js", "/watchroom/theater_themes.js",
         "/watchroom/chunks/arch_worlds.js", "/watchroom/chunks/arch_liminal.js",
@@ -2219,7 +2219,7 @@ google = oauth.register(
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
     "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
-    "quiz", "shop", "board", "search", "show", "lab",
+    "quiz", "shop", "board", "search", "show", "lab", "coverage", "yearindex",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
 
@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=386>; rel=preload; as=style, </chunks/home_decks.js?v=386>; rel=preload; as=script, </app.js?v=386>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=387>; rel=preload; as=style, </chunks/home_decks.js?v=387>; rel=preload; as=script, </app.js?v=387>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5982,6 +5982,636 @@ def api_alchemy_fuse():
     else:
         story = _build_local_alchemy(fa, fb, tone, twist, seed=seed, prev_setting=prev_setting)
     return jsonify({"ok": True, "filmA": fa, "filmB": fb, "story": story})
+
+
+
+# ──────────────────────────── v387: 감상 공백 지도 · 필모그래피 완주율 · 영화제 싱크로율 · 연도별 영화사 (Year Index) ────────────────────────────
+_COV_META_CACHE = {}     # tid -> (exp, dict)
+_COV_META_LOCK = _threading.Lock()
+_COV_GAP_CACHE = {}      # (decade, region) -> (exp, list)
+_COV_GAP_LOCK = _threading.Lock()
+_DIR_FILMO_CACHE = {}    # key -> (exp, dict)
+_DIR_FILMO_LOCK = _threading.Lock()
+_YEAR_IDX_CACHE = {}     # year -> (exp, dict)
+_YEAR_IDX_LOCK = _threading.Lock()
+
+_COV_REGION_QUERY = {
+    "kr":        {"with_origin_country": "KR", "with_original_language": "ko"},
+    "us":        {"with_origin_country": "US|CA", "with_original_language": "en"},
+    "jp":        {"with_origin_country": "JP", "with_original_language": "ja"},
+    "fr":        {"with_origin_country": "FR|BE", "with_original_language": "fr"},
+    "uk":        {"with_origin_country": "GB|IE"},
+    "it":        {"with_origin_country": "IT|ES|PT"},
+    "de_nordic": {"with_origin_country": "DE|AT|CH|SE|DK|NO|FI"},
+    "east_eu":   {"with_origin_country": "PL|RU|SU|HU|CZ|CS|RO|GR"},
+    "zh":        {"with_origin_country": "HK|TW|CN"},
+    "other":     {"with_origin_country": "IR|MX|BR|AR|IN|TR|TH"},
+}
+
+# 역대 4대 영화제·아카데미 대표 수상작 DB (개봉/수상 연도 기준 · 1950~2024)
+# (year, ko, en, director)
+_FESTIVAL_AWARDS_DB = {
+    "cannes": [
+        (1951, "밀라노의 기적", "Miracle in Milan", "비토리오 데 시카"),
+        (1952, "오델로", "Othello", "오슨 웰스"),
+        (1953, "공포의 보수", "The Wages of Fear", "앙리-조르주 클루조"),
+        (1954, "지옥문", "Gate of Hell", "기누가사 데이노스케"),
+        (1955, "마티", "Marty", "델버트 만"),
+        (1956, "침묵의 세계", "The Silent World", "자크 쿠스토 · 루이 말"),
+        (1957, "우정어린 설득", "Friendly Persuasion", "윌리엄 와일러"),
+        (1958, "학이 난다", "The Cranes Are Flying", "미하일 칼라토조프"),
+        (1959, "흑인 올페", "Black Orpheus", "마르셀 카뮈"),
+        (1960, "달콤한 인생", "La Dolce Vita", "페데리코 펠리니"),
+        (1961, "비리디아나", "Viridiana", "루이스 부뉴엘"),
+        (1963, "레오파드", "The Leopard", "루키노 비스콘티"),
+        (1964, "쉘부르의 우산", "The Umbrellas of Cherbourg", "자크 드미"),
+        (1966, "남과 여", "A Man and a Woman", "클로드 를르슈"),
+        (1967, "욕망", "Blow-Up", "미켈란젤로 안토니오니"),
+        (1969, "만약에...", "If....", "린지 앤더슨"),
+        (1970, "매시", "M*A*S*H", "로버트 알트만"),
+        (1971, "사랑의 메신저", "The Go-Between", "조셉 로지"),
+        (1973, "허수아비", "Scarecrow", "제리 샤츠버그"),
+        (1974, "컨버세이션", "The Conversation", "프란시스 포드 코폴라"),
+        (1976, "택시 드라이버", "Taxi Driver", "마틴 스코세이지"),
+        (1977, "파드레 파드로네", "Padre Padrone", "타비아니 형제"),
+        (1978, "나막신 나무", "The Tree of Wooden Clogs", "에르만노 올미"),
+        (1979, "지옥의 묵시록", "Apocalypse Now", "프란시스 포드 코폴라"),
+        (1980, "카게무샤", "Kagemusha", "구로사와 아키라"),
+        (1981, "철의 사나이", "Man of Iron", "안제이 바이다"),
+        (1982, "의문의 실종", "Missing", "코스타 가브라스"),
+        (1983, "나라야마 부시코", "The Ballad of Narayama", "이마무라 쇼헤이"),
+        (1984, "파리, 텍사스", "Paris, Texas", "빔 벤더스"),
+        (1985, "아빠는 출장 중", "When Father Was Away on Business", "에밀 쿠스투리차"),
+        (1986, "미션", "The Mission", "롤랑 조페"),
+        (1987, "사탄의 태양 아래", "Under the Sun of Satan", "모리스 피알라"),
+        (1988, "정복자 펠레", "Pelle the Conqueror", "빌레 아우구스트"),
+        (1989, "섹스, 거짓말 그리고 비디오테이프", "Sex, Lies, and Videotape", "스티븐 소더버그"),
+        (1990, "광란의 사랑", "Wild at Heart", "데이빗 린치"),
+        (1991, "바톤 핑크", "Barton Fink", "코엔 형제"),
+        (1992, "최선의 의도", "The Best Intentions", "빌레 아우구스트"),
+        (1993, "패왕별희", "Farewell My Concubine", "천카이거"),
+        (1994, "펄프 픽션", "Pulp Fiction", "쿠엔틴 타란티노"),
+        (1995, "언더그라운드", "Underground", "에밀 쿠스투리차"),
+        (1996, "비밀과 거짓말", "Secrets & Lies", "마이크 리"),
+        (1997, "체리 향기", "Taste of Cherry", "압바스 키아로스타미"),
+        (1998, "영원과 하루", "Eternity and a Day", "테오 앙겔로풀로스"),
+        (1999, "로제타", "Rosetta", "다르덴 형제"),
+        (2000, "어둠 속의 댄서", "Dancer in the Dark", "라스 폰 트리에"),
+        (2001, "아들의 방", "The Son's Room", "난니 모레티"),
+        (2002, "피아니스트", "The Pianist", "로만 폴란스키"),
+        (2003, "엘리펀트", "Elephant", "구스 반 산트"),
+        (2004, "화씨 9/11", "Fahrenheit 9/11", "마이클 무어"),
+        (2005, "더 차일드", "L'Enfant", "다르덴 형제"),
+        (2006, "보리밭을 흔드는 바람", "The Wind That Shakes the Barley", "켄 로치"),
+        (2007, "4개월, 3주... 그리고 2일", "4 Months, 3 Weeks and 2 Days", "크리스티안 문주"),
+        (2008, "클래스", "The Class", "로랑 캉테"),
+        (2009, "하얀 리본", "The White Ribbon", "미카엘 하네케"),
+        (2010, "엉클 분미", "Uncle Boonmee Who Can Recall His Past Lives", "아피찻퐁 위라세타쿤"),
+        (2011, "트리 오브 라이프", "The Tree of Life", "테렌스 맬릭"),
+        (2012, "아무르", "Amour", "미카엘 하네케"),
+        (2013, "가장 따뜻한 색, 블루", "Blue Is the Warmest Colour", "압델라티프 케시시"),
+        (2014, "윈터 슬립", "Winter Sleep", "누리 빌게 제일란"),
+        (2015, "디판", "Dheepan", "자크 오디아르"),
+        (2016, "나, 다니엘 블레이크", "I, Daniel Blake", "켄 로치"),
+        (2017, "더 스퀘어", "The Square", "루벤 외스틀룬드"),
+        (2018, "어느 가족", "Shoplifters", "고레에다 히로카즈"),
+        (2019, "기생충", "Parasite", "봉준호"),
+        (2021, "티탄", "Titane", "쥘리아 뒤쿠르노"),
+        (2022, "슬픔의 삼각형", "Triangle of Sadness", "루벤 외스틀룬드"),
+        (2023, "추락의 해부", "Anatomy of a Fall", "쥐스틴 트리에"),
+        (2024, "아노라", "Anora", "션 베이커"),
+    ],
+    "venice": [
+        (1951, "라쇼몽", "Rashomon", "구로사와 아키라"),
+        (1952, "금지된 장난", "Forbidden Games", "르네 클레망"),
+        (1955, "오데트", "Ordet", "칼 테오도르 드레이어"),
+        (1957, "아파라지토", "Aparajito", "사티야지트 레이"),
+        (1961, "지난 해 마리앙바드에서", "Last Year at Marienbad", "알랭 레네"),
+        (1962, "이반의 어린 시절", "Ivan's Childhood", "안드레이 타르코프스키"),
+        (1964, "붉은 사막", "Red Desert", "미켈란젤로 안토니오니"),
+        (1966, "알제리 전투", "The Battle of Algiers", "질로 폰테코르보"),
+        (1967, "세브린느", "Belle de Jour", "루이스 부뉴엘"),
+        (1980, "아틀란틱 시티", "Atlantic City", "루이 말"),
+        (1982, "사물의 상태", "The State of Things", "빔 벤더스"),
+        (1983, "카르멘이라는 이름", "First Name: Carmen", "장뤽 고다르"),
+        (1985, "방랑자", "Vagabond", "아녜스 바르다"),
+        (1986, "녹색 광선", "The Green Ray", "에릭 로메르"),
+        (1987, "굿바이 칠드런", "Au revoir les enfants", "루이 말"),
+        (1989, "비정성시", "A City of Sadness", "허우 샤오시엔"),
+        (1991, "우르가", "Close to Eden", "니키타 미할코프"),
+        (1992, "귀주 이야기", "The Story of Qiu Ju", "장이머우"),
+        (1993, "세 가지 색: 블루", "Three Colours: Blue", "크시슈토프 키에슬로프스키"),
+        (1994, "애정만세", "Vive L'Amour", "차이밍량"),
+        (1995, "씨클로", "Cyclo", "트란 안 훙"),
+        (1997, "하나비", "Hana-bi", "기타노 다케시"),
+        (1999, "책상 서랍 속의 동화", "Not One Less", "장이머우"),
+        (2000, "써클", "The Circle", "자파르 파나히"),
+        (2001, "몬순 웨딩", "Monsoon Wedding", "미라 네어"),
+        (2003, "리턴", "The Return", "안드레이 즈뱌긴체프"),
+        (2004, "베라 드레이크", "Vera Drake", "마이크 리"),
+        (2005, "브로크백 마운틴", "Brokeback Mountain", "이안"),
+        (2006, "스틸 라이프", "Still Life", "지아장커"),
+        (2007, "색, 계", "Lust, Caution", "이안"),
+        (2008, "더 레슬러", "The Wrestler", "대런 아로노프스키"),
+        (2010, "썸웨어", "Somewhere", "소피아 코폴라"),
+        (2011, "파우스트", "Faust", "알렉산드르 소쿠로프"),
+        (2012, "피에타", "Pietà", "김기덕"),
+        (2013, "성스러운 도로", "Sacro GRA", "잔프랑코 로시"),
+        (2014, "비둘기, 가지에 앉아 존재를 성찰하다", "A Pigeon Sat on a Branch Reflecting on Existence", "로이 안데르손"),
+        (2015, "먼 곳으로부터", "From Afar", "로렌소 비가스"),
+        (2016, "떠나간 여인", "The Woman Who Left", "라브 디아즈"),
+        (2017, "셰이프 오브 워터: 사랑의 모양", "The Shape of Water", "기예르모 델 토로"),
+        (2018, "로마", "Roma", "알폰소 쿠아론"),
+        (2019, "조커", "Joker", "토드 필립스"),
+        (2020, "노매드랜드", "Nomadland", "클로이 자오"),
+        (2021, "레벤느망", "Happening", "오드리 디완"),
+        (2022, "낸 골딘, 모든 아름다움과 유혈사태", "All the Beauty and the Bloodshed", "로라 포이트러스"),
+        (2023, "가여운 것들", "Poor Things", "요르고스 란티모스"),
+        (2024, "룸 넥스트 도어", "The Room Next Door", "페드로 알모도바르"),
+    ],
+    "berlin": [
+        (1957, "12명의 성난 사람들", "12 Angry Men", "시드니 루멧"),
+        (1958, "산딸기", "Wild Strawberries", "잉마르 베리만"),
+        (1961, "밤", "La Notte", "미켈란젤로 안토니오니"),
+        (1965, "알파빌", "Alphaville", "장뤽 고다르"),
+        (1966, "궁지", "Cul-de-sac", "로만 폴란스키"),
+        (1975, "입양", "Adoption", "마르타 메자로시"),
+        (1988, "붉은 수수밭", "Red Sorghum", "장이머우"),
+        (1989, "레인 맨", "Rain Man", "배리 레빈슨"),
+        (1993, "결혼 피로연", "The Wedding Banquet", "이안"),
+        (1994, "아버지의 이름으로", "In the Name of the Father", "짐 셰리단"),
+        (1996, "센스 앤 센서빌리티", "Sense and Sensibility", "이안"),
+        (1998, "중앙역", "Central Station", "월터 살레스"),
+        (1999, "씬 레드 라인", "The Thin Red Line", "테렌스 맬릭"),
+        (2000, "매그놀리아", "Magnolia", "폴 토마스 앤더슨"),
+        (2002, "센과 치히로의 행방불명", "Spirited Away", "미야자키 하야오"),
+        (2004, "미치고 싶을 때", "Head-On", "파티 아킨"),
+        (2006, "그르바비차", "Grbavica", "야스밀라 즈바니치"),
+        (2008, "엘리트 스쿼드", "Elite Squad", "호세 파딜라"),
+        (2010, "허니", "Honey", "세미 카플라노글루"),
+        (2011, "씨민과 나데르의 별거", "A Separation", "아스가르 파르하디"),
+        (2012, "시저는 죽어야 한다", "Caesar Must Die", "타비아니 형제"),
+        (2013, "아들의 자리", "Child's Pose", "칼린 피터 네처"),
+        (2014, "백일염화", "Black Coal, Thin Ice", "디아오 이난"),
+        (2015, "택시", "Taxi", "자파르 파나히"),
+        (2016, "화염의 바다", "Fire at Sea", "잔프랑코 로시"),
+        (2017, "우리는 같은 꿈을 꾼다", "On Body and Soul", "일디코 엔예디"),
+        (2018, "터치 미 낫", "Touch Me Not", "아디나 핀틸리에"),
+        (2019, "시너님즈", "Synonyms", "나다브 라피드"),
+        (2020, "사탄은 없다", "There Is No Evil", "모함마드 라술로프"),
+        (2021, "배드 럭 뱅잉", "Bad Luck Banging or Loony Porn", "라두 주데"),
+        (2022, "알카라스의 여름", "Alcarràs", "카를라 시몬"),
+        (2023, "아다망에서", "On the Adamant", "니콜라 필리베르"),
+        (2024, "다호메이", "Dahomey", "마티 디옵"),
+    ],
+    "oscar": [
+        (1950, "이브의 모든 것", "All About Eve", "조셉 L. 맨키위즈"),
+        (1951, "파리의 아메리카인", "An American in Paris", "빈센트 미넬리"),
+        (1953, "지상에서 영원으로", "From Here to Eternity", "프레드 진네만"),
+        (1954, "워터프론트", "On the Waterfront", "엘리아 카잔"),
+        (1957, "콰이강의 다리", "The Bridge on the River Kwai", "데이빗 린"),
+        (1959, "벤허", "Ben-Hur", "윌리엄 와일러"),
+        (1960, "아파트 열쇠를 빌려드립니다", "The Apartment", "빌리 와일더"),
+        (1961, "웨스트 사이드 스토리", "West Side Story", "로버트 와이즈 · 제롬 로빈스"),
+        (1962, "아라비아의 로렌스", "Lawrence of Arabia", "데이빗 린"),
+        (1965, "사운드 오브 뮤직", "The Sound of Music", "로버트 와이즈"),
+        (1969, "미드나잇 카우보이", "Midnight Cowboy", "존 슐레진저"),
+        (1971, "프렌치 커넥션", "The French Connection", "윌리엄 프리드킨"),
+        (1972, "대부", "The Godfather", "프란시스 포드 코폴라"),
+        (1973, "스팅", "The Sting", "조지 로이 힐"),
+        (1974, "대부 2", "The Godfather Part II", "프란시스 포드 코폴라"),
+        (1975, "뻐꾸기 둥지 위로 날아간 새", "One Flew Over the Cuckoo's Nest", "밀로스 포만"),
+        (1976, "록키", "Rocky", "존 G. 아빌드센"),
+        (1977, "애니 홀", "Annie Hall", "우디 앨런"),
+        (1978, "디어 헌터", "The Deer Hunter", "마이클 치미노"),
+        (1979, "크레이머 대 크레이머", "Kramer vs. Kramer", "로버트 벤튼"),
+        (1980, "보통 사람들", "Ordinary People", "로버트 레드포드"),
+        (1984, "아마데우스", "Amadeus", "밀로스 포만"),
+        (1986, "플래툰", "Platoon", "올리버 스톤"),
+        (1987, "마지막 황제", "The Last Emperor", "베르나르도 베르톨루치"),
+        (1988, "레인 맨", "Rain Man", "배리 레빈슨"),
+        (1990, "늑대와 춤을", "Dances with Wolves", "케빈 코스트너"),
+        (1991, "양들의 침묵", "The Silence of the Lambs", "조나단 드미"),
+        (1992, "용서받지 못한 자", "Unforgiven", "클린트 이스트우드"),
+        (1993, "쉰들러 리스트", "Schindler's List", "스티븐 스필버그"),
+        (1994, "포레스트 검프", "Forrest Gump", "로버트 저메키스"),
+        (1995, "브레이브하트", "Braveheart", "멜 깁슨"),
+        (1996, "잉글리쉬 페이션트", "The English Patient", "안소니 밍겔라"),
+        (1997, "타이타닉", "Titanic", "제임스 카메론"),
+        (1998, "셰익스피어 인 러브", "Shakespeare in Love", "존 매든"),
+        (1999, "아메리칸 뷰티", "American Beauty", "샘 멘데스"),
+        (2000, "글래디에이터", "Gladiator", "리들리 스콧"),
+        (2001, "뷰티풀 마인드", "A Beautiful Mind", "론 하워드"),
+        (2002, "시카고", "Chicago", "롭 마샬"),
+        (2003, "반지의 제왕: 왕의 귀환", "The Lord of the Rings: The Return of the King", "피터 잭슨"),
+        (2004, "밀리언 달러 베이비", "Million Dollar Baby", "클린트 이스트우드"),
+        (2005, "크래쉬", "Crash", "폴 해기스"),
+        (2006, "디파티드", "The Departed", "마틴 스코세이지"),
+        (2007, "노인을 위한 나라는 없다", "No Country for Old Men", "코엔 형제"),
+        (2008, "슬럼독 밀리어네어", "Slumdog Millionaire", "대니 보일"),
+        (2009, "허트 로커", "The Hurt Locker", "캐스린 비글로우"),
+        (2010, "킹스 스피치", "The King's Speech", "톰 후퍼"),
+        (2011, "아티스트", "The Artist", "미셸 하자나비시우스"),
+        (2012, "아르고", "Argo", "벤 애플렉"),
+        (2013, "노예 12년", "12 Years a Slave", "스티브 맥퀸"),
+        (2014, "버드맨", "Birdman", "알레한드로 G. 이냐리투"),
+        (2015, "스포트라이트", "Spotlight", "토마스 맥카시"),
+        (2016, "문라이트", "Moonlight", "배리 젠킨스"),
+        (2017, "셰이프 오브 워터: 사랑의 모양", "The Shape of Water", "기예르모 델 토로"),
+        (2018, "그린 북", "Green Book", "피터 패럴리"),
+        (2019, "기생충", "Parasite", "봉준호"),
+        (2020, "노매드랜드", "Nomadland", "클로이 자오"),
+        (2021, "코다", "CODA", "션 헤이더"),
+        (2022, "에브리씽 에브리웨어 올 앳 원스", "Everything Everywhere All at Once", "다니엘 콴 · 다니엘 쉐이너트"),
+        (2023, "오펜하이머", "Oppenheimer", "크리스토퍼 놀란"),
+        (2024, "아노라", "Anora", "션 베이커"),
+    ],
+}
+
+_ERA_NOTES = {
+    1950: "고전 할리우드 황금기와 일본·이탈리아 거장들의 전성기",
+    1960: "누벨바그와 유럽 모더니즘, 한국 영화 르네상스가 교차한 시대",
+    1970: "아메리칸 뉴시네마와 유럽 작가주의의 절정기",
+    1980: "홍콩·대만 뉴웨이브와 대중 장르 영화가 폭발한 시대",
+    1990: "독립 영화의 약진과 동아시아 작가주의의 부상",
+    2000: "한국 영화 르네상스와 디지털 시네마 전환기",
+    2010: "장르와 아트하우스의 경계가 확장된 동시대 영화사",
+    2020: "글로벌 스트리밍과 극장 미학이 공존하는 현재의 영화사",
+}
+
+
+@app.route("/api/taste/festival-db", methods=["GET"])
+def api_taste_festival_db():
+    resp = jsonify({"ok": True, "pools": _FESTIVAL_AWARDS_DB})
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+@app.route("/api/coverage/meta", methods=["POST"])
+def api_coverage_meta():
+    """서재 영화들의 제작 국가·원어·개봉연도·감독 ID를 RAM 캐시 + 16-병렬 TMDB 조회로 고속 반환."""
+    body = request.get_json(silent=True) or {}
+    raw_ids = body.get("ids") or []
+    ids = []
+    seen = set()
+    for x in raw_ids[:100]:
+        try:
+            n = int(x)
+            if n > 0 and n not in seen:
+                seen.add(n)
+                ids.append(n)
+        except Exception:
+            pass
+    if not ids:
+        return jsonify({"ok": True, "items": {}})
+
+    now = _time.monotonic()
+    out = {}
+    missing = []
+    with _COV_META_LOCK:
+        for tid in ids:
+            hit = _COV_META_CACHE.get(tid)
+            if hit and hit[0] > now:
+                out[str(tid)] = hit[1]
+            else:
+                missing.append(tid)
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if missing and key:
+        def _fetch_one(tid):
+            d = _cur_tmdb_get(f"movie/{tid}", {"language": "ko-KR", "append_to_response": "credits"}, key, 3.0)
+            if not isinstance(d, dict) or not d.get("id"):
+                return None
+            pcs = [c.get("iso_3166_1") for c in (d.get("production_countries") or []) if isinstance(c, dict) and c.get("iso_3166_1")]
+            if not pcs and isinstance(d.get("origin_country"), list):
+                pcs = [str(x).upper() for x in d["origin_country"] if x]
+            crew = ((d.get("credits") or {}).get("crew")) or []
+            dir_c = next((c for c in crew if c.get("job") == "Director"), None)
+            yr_s = str(d.get("release_date") or "")[:4]
+            return {
+                "lang": str(d.get("original_language") or "").lower(),
+                "countries": pcs[:4],
+                "year": int(yr_s) if yr_s.isdigit() else 0,
+                "dir": (dir_c.get("name") if dir_c else "") or "",
+                "dirId": (dir_c.get("id") if dir_c else None),
+            }
+
+        futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_one, tid) for tid in missing[:80]}
+        for tid, fut in futs.items():
+            try:
+                pl = fut.result(timeout=4.2)
+                if pl:
+                    out[str(tid)] = pl
+                    with _COV_META_LOCK:
+                        if len(_COV_META_CACHE) > 4500:
+                            _COV_META_CACHE.clear()
+                        _COV_META_CACHE[tid] = (now + 86400.0, pl)
+            except Exception:
+                pass
+
+    resp = jsonify({"ok": True, "items": out})
+    resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+@app.route("/api/coverage/gap-picks", methods=["GET"])
+def api_coverage_gap_picks():
+    """선택한 시대 × 국가 공백 셀을 채울 대표 명작 12편을 TMDB에서 조회(24시간 RAM 캐시)."""
+    try:
+        dec = int(request.args.get("decade") or 1970)
+    except Exception:
+        dec = 1970
+    reg = str(request.args.get("region") or "fr").strip().lower()
+    if reg not in _COV_REGION_QUERY:
+        return jsonify({"ok": False, "items": []}), 400
+
+    ck = (dec, reg)
+    now = _time.monotonic()
+    with _COV_GAP_LOCK:
+        hit = _COV_GAP_CACHE.get(ck)
+        if hit and hit[0] > now:
+            resp = jsonify({"ok": True, "items": hit[1]})
+            resp.headers["Cache-Control"] = "public, max-age=3600"
+            return resp
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "items": []}), 503
+
+    gte = "1920-01-01" if dec <= 1950 else f"{dec}-01-01"
+    lte = "1959-12-31" if dec <= 1950 else f"{dec + 9}-12-31"
+    params = {
+        "language": "ko-KR",
+        "sort_by": "vote_count.desc",
+        "primary_release_date.gte": gte,
+        "primary_release_date.lte": lte,
+        "vote_average.gte": "6.7",
+        "vote_count.gte": "30" if dec >= 1980 else "15",
+        "include_adult": "false",
+        "page": "1",
+    }
+    params.update(_COV_REGION_QUERY[reg])
+    d = _cur_tmdb_get("discover/movie", params, key, 4.0)
+    raw = (d.get("results") if isinstance(d, dict) else None) or []
+    if len(raw) < 6:
+        # Relax vote_count floor for rarer eras/regions
+        params["vote_count.gte"] = "5"
+        params["vote_average.gte"] = "6.0"
+        d2 = _cur_tmdb_get("discover/movie", params, key, 4.0)
+        raw = (d2.get("results") if isinstance(d2, dict) else None) or raw
+
+    items = []
+    for m in raw[:14]:
+        if not isinstance(m, dict) or not m.get("id"):
+            continue
+        items.append({
+            "id": int(m["id"]),
+            "title": str(m.get("title") or m.get("original_title") or ""),
+            "original_title": str(m.get("original_title") or ""),
+            "year": str(m.get("release_date") or "")[:4],
+            "poster_path": str(m.get("poster_path") or ""),
+            "vote_average": round(float(m.get("vote_average") or 0), 1),
+        })
+
+    with _COV_GAP_LOCK:
+        if len(_COV_GAP_CACHE) > 200:
+            _COV_GAP_CACHE.clear()
+        _COV_GAP_CACHE[ck] = (now + 86400.0, items)
+
+    resp = jsonify({"ok": True, "items": items})
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@app.route("/api/coverage/director-filmo", methods=["POST"])
+def api_coverage_director_filmo():
+    """2편 이상 감상한 감독들의 주요 장편 연출 필모그래피를 병렬 조회(24시간 RAM 캐시)."""
+    body = request.get_json(silent=True) or {}
+    raw_dirs = body.get("directors") or []
+    if not isinstance(raw_dirs, list) or not raw_dirs:
+        return jsonify({"ok": True, "items": {}})
+
+    now = _time.monotonic()
+    out = {}
+    missing = []
+    for item in raw_dirs[:14]:
+        if not isinstance(item, dict):
+            continue
+        dkey = str(item.get("key") or "").strip()
+        did = int(item.get("id") or 0)
+        dname = str(item.get("name") or "").strip()
+        if not dkey:
+            dkey = f"id:{did}" if did > 0 else f"nm:{dname}"
+        with _DIR_FILMO_LOCK:
+            hit = _DIR_FILMO_CACHE.get(dkey)
+            if hit and hit[0] > now:
+                out[dkey] = hit[1]
+                continue
+        missing.append((dkey, did, dname))
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if missing and key:
+        cur_year = 2026
+
+        def _fetch_dir(dkey, did, dname):
+            pid = did
+            profile = ""
+            if pid <= 0 and dname:
+                sr = _cur_tmdb_get("search/person", {"query": dname, "language": "ko-KR"}, key, 3.0)
+                res = (sr.get("results") if isinstance(sr, dict) else None) or []
+                pick = next((p for p in res if p.get("known_for_department") == "Directing"), res[0] if res else None)
+                if pick and pick.get("id"):
+                    pid = int(pick["id"])
+                    profile = str(pick.get("profile_path") or "")
+            if pid <= 0:
+                return None
+            if not profile:
+                pdet = _cur_tmdb_get(f"person/{pid}", {"language": "ko-KR"}, key, 2.5)
+                if isinstance(pdet, dict):
+                    profile = str(pdet.get("profile_path") or "")
+            cr = _cur_tmdb_get(f"person/{pid}/movie_credits", {"language": "ko-KR"}, key, 3.2)
+            crew = (cr.get("crew") if isinstance(cr, dict) else None) or []
+            seen_mid = set()
+            films = []
+            for c in crew:
+                if not isinstance(c, dict) or c.get("job") != "Director":
+                    continue
+                mid = int(c.get("id") or 0)
+                if mid <= 0 or mid in seen_mid:
+                    continue
+                seen_mid.add(mid)
+                rd = str(c.get("release_date") or "")
+                yr = int(rd[:4]) if len(rd) >= 4 and rd[:4].isdigit() else 0
+                if yr <= 0 or yr > cur_year:
+                    continue
+                vc = int(c.get("vote_count") or 0)
+                gids = c.get("genre_ids") or []
+                # Filter out obscure shorts/making-of featurettes while keeping real features & major docs
+                if not c.get("poster_path") and vc < 25:
+                    continue
+                if 99 in gids and vc < 45:
+                    continue
+                if vc < 12:
+                    continue
+                films.append({
+                    "id": mid,
+                    "title": str(c.get("title") or c.get("original_title") or ""),
+                    "original_title": str(c.get("original_title") or ""),
+                    "year": yr,
+                    "poster_path": str(c.get("poster_path") or ""),
+                    "vote_average": round(float(c.get("vote_average") or 0), 1),
+                    "vote_count": vc,
+                })
+            films.sort(key=lambda x: (-x["vote_count"], -x["vote_average"]))
+            return {"id": pid, "name": dname, "profile": profile, "films": films[:32]}
+
+        futs = {dkey: _CUR_RESOLVE_POOL.submit(_fetch_dir, dkey, did, dname) for dkey, did, dname in missing}
+        for dkey, fut in futs.items():
+            try:
+                pl = fut.result(timeout=5.0)
+                if pl:
+                    out[dkey] = pl
+                    with _DIR_FILMO_LOCK:
+                        if len(_DIR_FILMO_CACHE) > 600:
+                            _DIR_FILMO_CACHE.clear()
+                        _DIR_FILMO_CACHE[dkey] = (now + 86400.0, pl)
+            except Exception:
+                pass
+
+    resp = jsonify({"ok": True, "items": out})
+    resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+@app.route("/api/year-index/<int:year>", methods=["GET"])
+def api_year_index(year):
+    """연도별 영화사 단면(Year Index): 4대 영화제·아카데미 수상작 + 동시대 한국 영화 + 세계 대표작(12시간 RAM 캐시)."""
+    if year < 1920 or year > 2026:
+        return jsonify({"ok": False, "error": "지원 연도 범위는 1920~2026년입니다"}), 400
+
+    now = _time.monotonic()
+    with _YEAR_IDX_LOCK:
+        hit = _YEAR_IDX_CACHE.get(year)
+        if hit and hit[0] > now:
+            resp = jsonify(hit[1])
+            resp.headers["Cache-Control"] = "public, max-age=3600"
+            return resp
+
+    key = (os.environ.get("TMDB_API_KEY") or _SERVER_TMDB_KEY or "").strip()
+    if not key:
+        return jsonify({"ok": False, "error": "TMDB 키가 설정되지 않았습니다"}), 503
+
+    award_labels = {
+        "cannes": "칸 황금종려상",
+        "venice": "베니스 황금사자상",
+        "berlin": "베를린 황금곰상",
+        "oscar":  "아카데미 작품상",
+    }
+    raw_awards = []
+    for kind, rows in _FESTIVAL_AWARDS_DB.items():
+        for row in rows:
+            if row[0] == year:
+                raw_awards.append((kind, award_labels[kind], row[1], row[2], row[3]))
+
+    def _resolve_award(item):
+        kind, lbl, ko, en, director = item
+        sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR", "primary_release_year": str(year)}, key, 3.0)
+        res = (sr.get("results") if isinstance(sr, dict) else None) or []
+        if not res:
+            sr = _cur_tmdb_get("search/movie", {"query": en, "language": "ko-KR"}, key, 3.0)
+            res = (sr.get("results") if isinstance(sr, dict) else None) or []
+            res = sorted(res, key=lambda m: (abs((int(str(m.get("release_date") or "0")[:4]) if str(m.get("release_date") or "")[:4].isdigit() else 0) - year), -(m.get("vote_count") or 0)))
+        top = res[0] if res else None
+        return {
+            "kind": kind,
+            "award": lbl,
+            "ko": ko,
+            "en": en,
+            "director": director,
+            "id": int(top["id"]) if top and top.get("id") else 0,
+            "title": str((top.get("title") if top else "") or ko),
+            "original_title": str((top.get("original_title") if top else "") or en),
+            "year": str((top.get("release_date") if top else "") or year)[:4],
+            "poster_path": str((top.get("poster_path") if top else "") or ""),
+            "vote_average": round(float((top.get("vote_average") if top else 0) or 0), 1),
+        }
+
+    def _pack_disc(d, limit):
+        res = (d.get("results") if isinstance(d, dict) else None) or []
+        out_l = []
+        seen_id = set()
+        for m in res:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            mid = int(m["id"])
+            if mid in seen_id or not m.get("poster_path"):
+                continue
+            seen_id.add(mid)
+            out_l.append({
+                "id": mid,
+                "title": str(m.get("title") or m.get("original_title") or ""),
+                "original_title": str(m.get("original_title") or ""),
+                "year": str(m.get("release_date") or year)[:4],
+                "poster_path": str(m.get("poster_path") or ""),
+                "vote_average": round(float(m.get("vote_average") or 0), 1),
+            })
+            if len(out_l) >= limit:
+                break
+        return out_l
+
+    min_vc = "400" if year >= 2000 else ("180" if year >= 1980 else ("80" if year >= 1960 else "35"))
+    fut_awards = [_CUR_RESOLVE_POOL.submit(_resolve_award, a) for a in raw_awards]
+    fut_kr = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+        "language": "ko-KR", "primary_release_year": str(year),
+        "with_original_language": "ko", "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
+    }, key, 3.8)
+    fut_pop = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+        "language": "ko-KR", "primary_release_year": str(year),
+        "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
+    }, key, 3.8)
+    fut_rat = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+        "language": "ko-KR", "primary_release_year": str(year),
+        "sort_by": "vote_average.desc", "vote_count.gte": min_vc, "include_adult": "false", "page": "1",
+    }, key, 3.8)
+
+    awards_out = []
+    for f in fut_awards:
+        try:
+            awards_out.append(f.result(timeout=4.5))
+        except Exception:
+            pass
+    try:
+        korean_out = _pack_disc(fut_kr.result(timeout=4.5), 12)
+    except Exception:
+        korean_out = []
+    try:
+        world_out = _pack_disc(fut_pop.result(timeout=4.5), 18)
+    except Exception:
+        world_out = []
+    try:
+        rated_out = _pack_disc(fut_rat.result(timeout=4.5), 18)
+    except Exception:
+        rated_out = []
+
+    dec_key = (year // 10) * 10
+    era_note = f"{year}년 · " + _ERA_NOTES.get(dec_key, "동시대 세계 영화사의 주요 작품 단면")
+    payload = {
+        "ok": True,
+        "year": year,
+        "eraNote": era_note,
+        "awards": awards_out,
+        "korean": korean_out,
+        "world": world_out,
+        "worldRated": rated_out,
+    }
+    with _YEAR_IDX_LOCK:
+        if len(_YEAR_IDX_CACHE) > 120:
+            _YEAR_IDX_CACHE.clear()
+        _YEAR_IDX_CACHE[year] = (now + 43200.0, payload)
+
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 if __name__ == "__main__":

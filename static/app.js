@@ -1037,6 +1037,8 @@
       en: d.original_title || d.title,
       year: parseInt(String(d.release_date || "0").slice(0, 4), 10) || 0,
       runtime: d.runtime || 0,
+      lang: String(d.original_language || "").toLowerCase(),
+      countries: (d.production_countries || []).map(function (pc) { return pc && pc.iso_3166_1; }).filter(Boolean).slice(0, 4),
       dir: dir,
       genres: (d.genres || []).map(function (g) { return g.name; }).slice(0, 3),
       imdb: Math.round((d.vote_average || 0) * 10) / 10,
@@ -3546,6 +3548,19 @@
   APP.goTab = function (k) {
     try { show(k); window.scrollTo(0, 0); return true; } catch (e) { return false; }
   };
+  APP.openYearIndex = function (yr) {
+    var y = parseInt(yr, 10) || 0;
+    if (y >= 1920 && y <= 2026) APP.pendingYearIndex = y;
+    try {
+      if (typeof window.__resetMobileOverlays === "function") window.__resetMobileOverlays();
+      show("yearindex");
+      window.scrollTo(0, 0);
+      if (y && made["yearindex"] && made["yearindex"].contentWindow) {
+        made["yearindex"].contentWindow.postMessage({ tag: "proto-year", year: y }, "*");
+      }
+      return true;
+    } catch (e) { return false; }
+  };
 
   APP.openStillViewer = function (urls, startIdx, title) {
     if (typeof window.__openStillViewer === "function") {
@@ -5113,7 +5128,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=386";
+      s.src = "/chunks/dynamic_theme.js?v=387";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5304,7 +5319,7 @@
     }).catch(function () { applyTheme(THEME, true); });
   })();
 
-  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
+  var KEYS = ["rate", "mypage", "shelf", "record", "collage", "zine", "taste", "coverage", "collection", "tasting", "bedtime", "atlas", "yearindex", "alchemy", "calendar", "biff", "cinema", "seatview", "together", "quiz", "shop", "board"];
   var frame = document.getElementById("frame");
   var made = {}, current = KEYS[0];
 
@@ -5379,7 +5394,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "386";
+  var TAB_VER = "387";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5440,6 +5455,11 @@
                .replace(/DNA\s*연금술사?/g, "크로스오버")
                .replace(/DNA\s*연성/g, "크로스오버 조합")
                .replace(/DNA\s*합성/g, "작품 조합");
+    }
+    if (k === "taste") {
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=387"><\/script>';
+      if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
+      else doc += tsTag;
     }
     if (doc.indexOf("</head>") !== -1) doc = doc.replace("</head>", extraHead + "</head>");
     f.srcdoc = doc;
@@ -5806,6 +5826,13 @@
           svg: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
         },
         {
+          k: "yearindex", badge: "YEAR INDEX", acc: "#f59e0b",
+          title: "연도별 영화사",
+          desc: "특정 연도의 4대 영화제·아카데미 수상작, 동시대 한국 영화와 세계 대표작을 내 별점과 함께 펼쳐 봅니다.",
+          foot: "1920~2026 연도 단면",
+          svg: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3M13 14h3M8 18h3"/>'
+        },
+        {
           k: "bedtime", badge: "NIGHT PICK", acc: "#818cf8",
           title: "취침 전 영화",
           desc: "잠들고 싶은 시각에 딱 맞춰 끝나는 러닝타임의 영화를 지금 시각 기준으로 골라 줍니다.",
@@ -5923,11 +5950,11 @@
     { id: "home", label: "홈",
       secs: ["mhome"] },
     { id: "log",  label: "내 서재",
-      secs: ["rate", "shelf", "record", "collage", "zine", "taste"] },
+      secs: ["rate", "shelf", "record", "collage", "zine", "taste", "coverage"] },
     { id: "show", label: "상영", hub: "show",
       secs: ["together", "cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션 · 랩", hub: "lab",
-      secs: ["tasting", "atlas", "bedtime", "alchemy", "collection", "quiz", "shop"] },
+      secs: ["tasting", "atlas", "yearindex", "bedtime", "alchemy", "collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
@@ -5942,6 +5969,7 @@
     collage:    { name: "포토 콜라주" },
     zine:       { name: "매거진 진(Zine)" },
     taste:      { name: "취향 분석" },
+    coverage:   { name: "감상 지도" },
     together:   { name: "온라인 3D 상영관" },
     cinema:     { name: "극장 시간표" },
     seatview:   { name: "좌석 시야" },
@@ -5951,6 +5979,7 @@
     tasting:    { name: "블라인드 테이스팅" },
     bedtime:    { name: "취침 전 영화" },
     atlas:      { name: "로케이션" },
+    yearindex:  { name: "연도별 영화사" },
     alchemy:    { name: "크로스오버" },
     quiz:       { name: "영화 퀴즈" },
     shop:       { name: "영화 게임" },
@@ -9166,7 +9195,7 @@
               '<div class="md-post">' + (poster ? '<img src="' + mEsc(poster) + '" alt="' + mEsc(title) + '">' : '') + '</div>' +
               '<div>' +
                 '<h1 class="md-title">' + mEsc(title) + '</h1>' +
-                (metaParts.length ? '<p class="md-meta">' + mEsc(metaParts.join(" · ")) + '</p>' : '') +
+                (metaParts.length ? '<p class="md-meta">' + metaParts.map(function (mp) { var ym = mp.match(/^(\d{4})년$/); return ym ? '<button type="button" class="md-yr-link" data-yidx="' + ym[1] + '" title="' + ym[1] + '년 영화사 단면 보기">' + mEsc(mp) + '</button>' : mEsc(mp); }).join(" · ") + '</p>' : '') +
                 '<div class="md-badges">' +
                   (item.badge ? '<span class="md-badge">' + mEsc(item.badge) + '</span>' : '') +
                   (inShelf ? '<span class="md-badge">내 진열장</span>' : '') +
@@ -9563,6 +9592,12 @@
 
     var mdetEl = document.getElementById("mdetail");
     if (mdetEl) mdetEl.addEventListener("click", function (e) {
+      var yBtn = e.target.closest && e.target.closest("[data-yidx]");
+      if (yBtn) {
+        var yr = parseInt(yBtn.getAttribute("data-yidx"), 10);
+        if (yr && typeof APP.openYearIndex === "function") { mdetEl.hidden = true; APP.openYearIndex(yr); }
+        return;
+      }
       var msc = e.target.closest && e.target.closest("[data-mdscroll]");
       if (msc) {
         var wrap = msc.closest && msc.closest(".md-rec-wrap");
@@ -9613,7 +9648,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=386";
+        s.src = "/chunks/modals_extra.js?v=387";
         s.async = true;
         s.onload = function () {
           try {
