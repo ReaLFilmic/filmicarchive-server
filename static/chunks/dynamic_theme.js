@@ -214,6 +214,14 @@
       "--dd-menu:" + ddMenu + " !important;" +
       "--dd-border:" + edge + " !important;" +
       "--lg-rim:" + rgba(acc, isL ? 0.24 : 0.32) + " !important;" +
+      "--fa-fg:" + ink + " !important;" +
+      "--fa-mut:" + mut + " !important;" +
+      "--fa-card:" + panel + " !important;" +
+      "--fa-pill:" + panel2 + " !important;" +
+      "--fa-edge:" + edge + " !important;" +
+      "--fa-edge-hi:" + edgeHi + " !important;" +
+      "--fa-kicker:" + c.accent + " !important;" +
+      "--fa-inv:" + barHex + " !important;" +
       "--dyn-blur:" + c.blur + "px;";
 
     var glassCardCss = "";
@@ -225,7 +233,7 @@
         ? "0 12px 30px -12px rgba(0,0,0,.12),inset 0 1.5px 1px rgba(255,255,255,.94),inset 0 -1px 1.5px var(--lg-rim)"
         : "0 14px 34px -14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 1.5px var(--lg-rim)";
       glassCardCss =
-        'html[data-theme="custom"] :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty,.mpromo,.theme-pop,.md-sheet,.msect-sheet,.msearch-sheet):not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="true"]):not(.on):not(.active):not(.pri):not(.sel){' +
+        'html[data-theme="custom"] :is(.box,.room,.hall-card,.code-bar,.icon-btn,.mob-hall-pick,.card,.post,.side,.sleeve,.done,.chipbtn,.fr-dd-btn,.fr-dd-menu,.empty,.mpromo,.sig-card,.hub-card,.theme-pop,.md-sheet,.msect-sheet,.msearch-sheet):not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="true"]):not(.on):not(.active):not(.pri):not(.sel){' +
           "background:" + gCardBg + " !important;" +
           "-webkit-backdrop-filter:blur(" + c.blur + "px) saturate(185%) !important;" +
           "backdrop-filter:blur(" + c.blur + "px) saturate(185%) !important;" +
