@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=414";
+      s.src = "/chunks/dynamic_theme.js?v=415";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "414";
+  var TAB_VER = "415";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=414"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=415"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5805,21 +5805,21 @@
           k: "together", hero: true, badge: "상영관", acc: "#D4B483",
           title: "온라인 3D 상영관",
           desc: "24종 3D 극장과 라운지에서 유튜브·로컬 영상을 실시간으로 함께 봅니다.",
-          foot: "24개 테마 · 35mm 영사 · 보이스",
+          foot: "24종 테마 · 동시 감상",
           svg: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 8 15 10.5 10 13 10 8"/>'
         },
         {
           k: "cinema", badge: "시간표", acc: "#C8C4BC",
           title: "극장 시간표",
           desc: "내 주변 극장의 상영 시간표와 포맷을 확인합니다.",
-          foot: "내 주변 전체 극장 조회",
+          foot: "내 주변 극장 조회",
           svg: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4"/>'
         },
         {
           k: "seatview", badge: "IMAX", acc: "#C8C4BC",
           title: "좌석 시야",
           desc: "전국 IMAX 상영관의 좌석별 시야각을 비교합니다.",
-          foot: "IMAX 전용 좌석 가이드",
+          foot: "IMAX 좌석 가이드",
           svg: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/>'
         },
         {
@@ -5831,7 +5831,7 @@
         },
         {
           k: "biff", badge: "BIFF", acc: "#D4B483",
-          title: "부산국제영화제 (BIFF)",
+          title: "부산국제영화제",
           desc: "31회 부산국제영화제 상영작 아카이브.",
           foot: "제31회 BIFF 상영작",
           svg: '<path d="M12 2l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 15.2 6.7 18l1-5.8-4.2-4.1 5.9-.8L12 2z"/>'
@@ -5847,14 +5847,14 @@
           k: "lens", hero: true, badge: "광학 필터", acc: "#D4B483",
           title: "광학 뷰파인더",
           desc: "영화의 실제 스틸컷에서 빛과 색을 추출해 카메라나 내 사진에 실시간으로 입힙니다.",
-          foot: "실시간 카메라 · 사진 보정 · 35mm LUT",
+          foot: "카메라 · 사진 실시간 보정",
           svg: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'
         },
         {
           k: "tasting", badge: "스틸컷", acc: "#D4B483",
           title: "블라인드 테이스팅",
           desc: "제목과 평점 없이 스틸컷만 보고 끌리는 영화를 고릅니다.",
-          foot: "← → 장면 전환 · Enter 정체 공개",
+          foot: "스틸컷 직감 탐색",
           svg: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>'
         },
         {
@@ -5875,13 +5875,13 @@
           k: "marquee", badge: "타임머신", acc: "#D4B483",
           title: "극장가 타임머신",
           desc: "특정 날짜의 극장 간판 상영작과 당시 관람권 가격을 복원합니다.",
-          foot: "1950~2026 날짜별 극장 간판",
+          foot: "1950~2026 극장 간판",
           svg: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h12M6 13h8M6 2v3M12 2v3M18 2v3"/>'
         },
         {
           k: "bedtime", badge: "취침 전", acc: "#C8C4BC",
           title: "취침 전 영화",
-          desc: "원하는 종료 시각에 맞춰 지금 시작하면 딱 끝나는 영화를 고릅니다.",
+          desc: "원하는 종료 시각에 딱 끝나는 영화를 고릅니다.",
           foot: "러닝타임 맞춤 추천",
           svg: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
         },
@@ -5896,7 +5896,7 @@
           k: "collection", badge: "선정 목록", acc: "#D4B483",
           title: "선정 목록",
           desc: "주요 영화제 수상작과 평론가 선정 리스트를 모아 봅니다.",
-          foot: "영화제 · 국내 평론가 컬렉션",
+          foot: "영화제 · 평론가 목록",
           svg: '<path d="M4 6h16M4 12h16M4 18h10"/>'
         },
         {
@@ -5908,7 +5908,7 @@
         },
         {
           k: "shop", badge: "3D 게임", acc: "#C8C4BC",
-          title: "영화 게임 · 3D 아키텍트",
+          title: "3D 아키텍트 · 게임",
           desc: "3D 블루레이 매장 게임과 상영관 공간 제작.",
           foot: "커스텀 극장 · 미니 게임",
           svg: '<path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/>'
@@ -9720,7 +9720,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=414";
+        s.src = "/chunks/modals_extra.js?v=415";
         s.async = true;
         s.onload = function () {
           try {
