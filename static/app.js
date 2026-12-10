@@ -5113,7 +5113,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=384";
+      s.src = "/chunks/dynamic_theme.js?v=385";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5183,6 +5183,12 @@
         var dotI = cSw.querySelector("i");
         if (dotI) dotI.style.background = tok.dot;
       }
+    } else if (THEME === "custom") {
+      try {
+        var _dc = JSON.parse(localStorage.getItem("fa-custom-theme-v1") || "null");
+        MODE = (_dc && _dc.mode === "light") ? "light" : "dark";
+        if (_dc && _dc.bg) barColor = _dc.bg;
+      } catch (e) { MODE = spec.mode; }
     } else {
       MODE = spec.mode;
       _activeCustomIframeCss = "";
@@ -5373,7 +5379,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "384";
+  var TAB_VER = "385";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -9597,7 +9603,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=384";
+        s.src = "/chunks/modals_extra.js?v=385";
         s.async = true;
         s.onload = function () {
           try {
