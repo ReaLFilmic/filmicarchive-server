@@ -2,7 +2,7 @@
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
 
 export function install(Theater, ctx) {
-  const { LOUNGE_FLOOR_Y, ROOM, SCREEN_CHANEL, SCREEN_POOL, SEATS, SEAT_LAYOUTS, batchStaticGroup, computeColumnXs, loadPbrTex, rowBaseY, rowBaseZ } = ctx;
+  const { LOUNGE_FLOOR_Y, ROOM, SCREEN_CHANEL, SCREEN_POOL, SEATS, SEAT_LAYOUTS, batchStaticGroup, computeColumnXs, loadPbrTex, makeCanvasTex, rowBaseY, rowBaseZ } = ctx;
   const proto = Theater.prototype;
 
   proto._buildChanelArchitecture = function() {
@@ -1172,6 +1172,13 @@ export function install(Theater, ctx) {
 
   /* ── 신 맵 13 (19번째 관): 1989 한국 백화점 (100% 순수 실사 건축 PBR · 폐점 후 아날로그 백화점 아케이드!) ── */;
 
+  /* ══════════════════════════════════════════════════════════════════════════
+     v372 전면 리뉴얼: 1989 한국 백화점 (롯데·신세계·미도파·태화 감성 중앙 아트리움!)
+     - 폐점 회색 셔터 제거 → 따뜻한 3800K 주백색·할로겐 영업 중 백화점 로비
+     - 2층 스모크 유리·황동 발코니 난간 + 대형 세로 세일 현수막 4폭
+     - 백라이트 매장 코너 간판 10개 + 쇼윈도 디스플레이 + 1989 층별 안내 키오스크
+     - 황동 원형 아날로그 벽시계 + 화강암 실내 관엽수 플랜터 + 바닥 대리석 인레이
+  ══════════════════════════════════════════════════════════════════════════ */
   proto._buildKdept89Architecture = function() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
@@ -1186,250 +1193,490 @@ export function install(Theater, ctx) {
     const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
     const aoMat = this._getAoStripMat();
 
-    // 1. 100% 순수 실사 건축 PBR 재질 (트래버틴 석재 · 어쿠스틱 텍스 천장 · 셔터 · 모루 유리 · 월넛 루버 · 화강암)
+    // 1. 1989 한국 고급 백화점 웜 대리석 · 황동 · 월넛 · 아크릴 루버 PBR 재질
     const travertineMat = new THREE.MeshStandardMaterial({
-      color: 0xd6d0c0,
+      color: 0xe6dac4,
       map: loadPbrTex(W + "kd89_travertine_albedo.webp", { repeat: [1, 2], color: true, aniso }),
       normalMap: loadPbrTex(W + "kd89_travertine_normal.webp", { repeat: [1, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: loadPbrTex(W + "kd89_travertine_rough.webp", { repeat: [1, 2], color: false, aniso }),
-      roughness: 0.66, metalness: 0.02, envMapIntensity: 0.48,
+      roughness: 0.48, metalness: 0.02, envMapIntensity: 0.65,
     });
     const ceilTileMat = new THREE.MeshStandardMaterial({
-      color: 0xc8c6bc,
+      color: 0xe4dfd2,
       map: loadPbrTex(W + "nc_ceil_tile_albedo.webp", { repeat: [8, 12], color: true, aniso }),
       normalMap: loadPbrTex(W + "nc_ceil_tile_normal.webp", { repeat: [8, 12], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.70, 0.70),
       roughnessMap: loadPbrTex(W + "nc_ceil_tile_rough.webp", { repeat: [8, 12], color: false, aniso }),
-      roughness: 0.90, metalness: 0.02, envMapIntensity: 0.20,
+      roughness: 0.84, metalness: 0.02, envMapIntensity: 0.30,
     });
     const sideCeilMat = new THREE.MeshStandardMaterial({
-      color: 0xc4c2b6,
+      color: 0xe2dbcc,
       map: loadPbrTex(W + "nc_ceil_tile_albedo.webp", { repeat: [2, 12], color: true, aniso }),
       normalMap: loadPbrTex(W + "nc_ceil_tile_normal.webp", { repeat: [2, 12], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.82, 0.82),
-      roughness: 0.90, metalness: 0.02, envMapIntensity: 0.22,
+      normalScale: new THREE.Vector2(0.70, 0.70),
+      roughness: 0.84, metalness: 0.02, envMapIntensity: 0.32,
     });
     const graniteMat = new THREE.MeshStandardMaterial({
-      color: 0x565a58,
+      color: 0x5c534c,
       map: loadPbrTex(L + "marble_albedo.webp", { repeat: [2, 2], color: true, aniso }),
       normalMap: loadPbrTex(L + "marble_normal.webp", { repeat: [2, 2], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.50, 0.50),
-      roughness: 0.34, metalness: 0.05, envMapIntensity: 0.86,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.28, metalness: 0.05, envMapIntensity: 0.95,
+    });
+    const burgundyMarbleMat = new THREE.MeshStandardMaterial({
+      color: 0x5c2228,
+      map: loadPbrTex(L + "marble_albedo.webp", { repeat: [1, 14], color: true, aniso }),
+      roughness: 0.20, metalness: 0.06, envMapIntensity: 1.15,
     });
     const brownMarbleMat = new THREE.MeshStandardMaterial({
-      color: 0x3e3026,
+      color: 0x4b382a,
       map: loadPbrTex(L + "marble_albedo.webp", { repeat: [1, 14], color: true, aniso }),
-      roughness: 0.24, metalness: 0.05, envMapIntensity: 1.05,
+      roughness: 0.22, metalness: 0.05, envMapIntensity: 1.10,
     });
     const walnutMat = new THREE.MeshStandardMaterial({
-      color: 0x5c422e,
+      color: 0x6b472d,
       map: loadPbrTex(L + "walnut_albedo.webp", { repeat: [1, 2], color: true, aniso }),
       normalMap: loadPbrTex(L + "walnut_normal.webp", { repeat: [1, 2], color: false, aniso }),
       roughnessMap: loadPbrTex(L + "walnut_rough.webp", { repeat: [1, 2], color: false, aniso }),
-      roughness: 0.44, metalness: 0.02, envMapIntensity: 0.56,
+      roughness: 0.36, metalness: 0.03, envMapIntensity: 0.72,
     });
     const darkBronzeMat = new THREE.MeshStandardMaterial({
-      color: 0x24201c,
+      color: 0x2d231c,
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 3], color: false, aniso }),
-      roughness: 0.38, metalness: 0.78, envMapIntensity: 0.85,
+      roughness: 0.34, metalness: 0.80, envMapIntensity: 0.96,
     });
     const brushedSteelMat = new THREE.MeshStandardMaterial({
-      color: 0xb6bcc0,
+      color: 0xc8ccd0,
       map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [1, 3], color: true, aniso }),
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 3], color: false, aniso }),
       roughnessMap: loadPbrTex(C + "brushed_metal_rough.webp", { repeat: [1, 3], color: false, aniso }),
-      roughness: 0.26, metalness: 0.90, envMapIntensity: 1.35,
+      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
     });
     const agedBrassMat = new THREE.MeshStandardMaterial({
-      color: 0xa88a4e,
+      color: 0xd4ae5c,
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [1, 2], color: false, aniso }),
-      roughness: 0.30, metalness: 0.88, envMapIntensity: 1.25,
+      roughness: 0.22, metalness: 0.92, envMapIntensity: 1.55,
     });
-    const redTrussMat = new THREE.MeshStandardMaterial({
-      color: 0x862822, roughness: 0.44, metalness: 0.48, envMapIntensity: 0.62,
-    });
-    // 폐점 후 실제 1980s 백화점 상가 주름 철제 셔터 PBR (사진 0%!)
-    const shutterMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(W + "nc_shutter_albedo.webp", { repeat: [1.5, 1], color: true, aniso }),
-      normalMap: loadPbrTex(W + "nc_shutter_normal.webp", { repeat: [1.5, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: loadPbrTex(W + "nc_shutter_rough.webp", { repeat: [1.5, 1], color: false, aniso }),
-      color: 0xb8b6aa, roughness: 0.50, metalness: 0.58, envMapIntensity: 0.66,
-    });
-    // 1980s 세로 모루(Fluted) 반투명 매장 유리 PBR (은은한 내부 잔광, 사진·글자 0%!)
-    const flutedTex = loadPbrTex(W + "kd89_fluted_glass.webp", { repeat: [1, 1], color: true, aniso });
-    flutedTex.wrapS = flutedTex.wrapT = THREE.ClampToEdgeWrapping;
-    const flutedGlassMat = new THREE.MeshPhysicalMaterial({
-      map: flutedTex, color: 0x4a483c,
-      emissive: 0xe6d8b4, emissiveMap: flutedTex, emissiveIntensity: 0.62,
-      roughness: 0.16, metalness: 0.04, clearcoat: 0.92, clearcoatRoughness: 0.08, envMapIntensity: 1.15,
-    });
-    const velvetPadMat = new THREE.MeshStandardMaterial({
-      color: 0x4c1418,
-      map: loadPbrTex(C + "velvet_seat_albedo.webp", { repeat: [2, 1], color: true, aniso }),
-      normalMap: loadPbrTex(C + "velvet_seat_normal.webp", { repeat: [2, 1], color: false, aniso }),
-      roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18,
+    const smokeGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b2e24, roughness: 0.08, metalness: 0.10, clearcoat: 1.0,
+      transparent: true, opacity: 0.42, envMapIntensity: 1.65,
     });
     const glassCaseMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd4e6e0, roughness: 0.06, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.05,
-      transparent: true, opacity: 0.24, envMapIntensity: 1.60,
+      color: 0xe6f0ec, roughness: 0.05, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04,
+      transparent: true, opacity: 0.24, envMapIntensity: 1.65,
+    });
+    const velvetPadMat = new THREE.MeshStandardMaterial({
+      color: 0x621822,
+      map: loadPbrTex(C + "velvet_seat_albedo.webp", { repeat: [2, 1], color: true, aniso }),
+      normalMap: loadPbrTex(C + "velvet_seat_normal.webp", { repeat: [2, 1], color: false, aniso }),
+      roughness: 0.88, metalness: 0.0, envMapIntensity: 0.22,
     });
     const benchVinylMat = new THREE.MeshStandardMaterial({
-      color: 0x3c2820,
+      color: 0x582420,
       map: loadPbrTex(C + "seat_fullgrain_albedo.webp", { repeat: [1.5, 1.0], color: true, aniso }),
       normalMap: loadPbrTex(C + "seat_fullgrain_normal.webp", { repeat: [1.5, 1.0], color: false, aniso }),
-      roughness: 0.42, metalness: 0.04, envMapIntensity: 0.64,
+      roughness: 0.36, metalness: 0.04, envMapIntensity: 0.72,
     });
-    const trofferGlowMat = new THREE.MeshBasicMaterial({ color: 0xecf2dc, transparent: true, opacity: 0.92 });
-    const downlightMat   = new THREE.MeshBasicMaterial({ color: 0xffe8c2, transparent: true, opacity: 0.90 });
-    const fluorBarMat    = new THREE.MeshBasicMaterial({ color: 0xeaf4e6, transparent: true, opacity: 0.88 });
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x264c2c, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.36 });
+    const soilMat    = new THREE.MeshStandardMaterial({ color: 0x2c2218, roughness: 0.95 });
+
+    const trofferGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff5dc, transparent: true, opacity: 0.95 });
+    const downlightMat   = new THREE.MeshBasicMaterial({ color: 0xffe4b0, transparent: true, opacity: 0.94 });
+    const fluorBarMat    = new THREE.MeshBasicMaterial({ color: 0xfff6e4, transparent: true, opacity: 0.92 });
     const warmHaloMat    = new THREE.SpriteMaterial({
-      map: this.glowSpriteTex, color: 0xe8e4be, transparent: true, opacity: 0.14,
+      map: this.glowSpriteTex, color: 0xffe8b8, transparent: true, opacity: 0.18,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: true,
     });
     this.wonderFadeMats.push(
-      { m: flutedGlassMat, base: 1.0,  baseEmissive: 0.62, kind: "kdept89" },
-      { m: trofferGlowMat, base: 0.92, kind: "kdept89" },
-      { m: downlightMat,   base: 0.90, kind: "kdept89" },
-      { m: fluorBarMat,    base: 0.88, kind: "kdept89" },
-      { m: warmHaloMat,    base: 0.14, kind: "kdept89" },
+      { m: trofferGlowMat, base: 0.95, kind: "kdept89" },
+      { m: downlightMat,   base: 0.94, kind: "kdept89" },
+      { m: fluorBarMat,    base: 0.92, kind: "kdept89" },
+      { m: warmHaloMat,    base: 0.18, kind: "kdept89" },
     );
 
-    // 2. 어쿠스틱 텍스 천장 + 1989 빨간 철골 파이프 트러스 + 2×4 매립 알루미늄 루버 형광등 트로퍼
+    // ── 고해상도 1989 한국 백화점 그래픽 캔버스 텍스처 생성기 ──
+    const makeBannerTex = (bg1, bg2, borderCol, titleTop, mainTxt, subTxt, footTxt) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        const grd = ctx.createLinearGradient(0, 0, 0, h);
+        grd.addColorStop(0, bg1); grd.addColorStop(1, bg2);
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+        // 1989 직물 미세 질감
+        ctx.strokeStyle = "rgba(255,255,255,0.04)"; ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 8) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+        // 이중 금박 테두리
+        ctx.strokeStyle = borderCol; ctx.lineWidth = 10; ctx.strokeRect(18, 18, w - 36, h - 36);
+        ctx.lineWidth = 3; ctx.strokeRect(34, 34, w - 68, h - 68);
+        // 상단 엠블럼 리본
+        ctx.fillStyle = borderCol; ctx.fillRect(72, 68, w - 144, 58);
+        ctx.fillStyle = bg1; ctx.font = "900 28px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(titleTop, w / 2, 97);
+        // 세로 강조 타이틀 (80년대 한국 백화점 현수막 감성)
+        ctx.fillStyle = "#fff8e8";
+        const chars = Array.from(mainTxt);
+        const startY = 205, stepY = Math.min(118, (h - 420) / Math.max(1, chars.length));
+        ctx.font = `900 ${chars.length > 5 ? 78 : 94}px 'Batang', 'Noto Serif KR', serif`;
+        chars.forEach((ch, idx) => {
+          ctx.fillStyle = "rgba(0,0,0,0.34)";
+          ctx.fillText(ch, w / 2 + 4, startY + idx * stepY + 4);
+          ctx.fillStyle = (idx % 2 === 0) ? "#fff9eb" : "#ffe08a";
+          ctx.fillText(ch, w / 2, startY + idx * stepY);
+        });
+        // 하단 기간/층수 안내
+        ctx.fillStyle = borderCol; ctx.fillRect(58, h - 220, w - 116, 4);
+        ctx.fillStyle = "#ffe6a6"; ctx.font = "800 30px 'Noto Sans KR', sans-serif";
+        ctx.fillText(subTxt, w / 2, h - 165);
+        ctx.fillStyle = "#f5ecd8"; ctx.font = "700 24px 'Noto Sans KR', sans-serif";
+        ctx.fillText(footTxt, w / 2, h - 108);
+      }, { w: 384, h: 960, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeCornerSignTex = (title, sub, bgHex, accentHex) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        ctx.fillStyle = bgHex; ctx.fillRect(0, 0, w, h);
+        // 상·하 금빛 아크릴 띠
+        ctx.fillStyle = accentHex; ctx.fillRect(0, 0, w, 10); ctx.fillRect(0, h - 10, w, 10);
+        ctx.strokeStyle = "rgba(255,236,188,0.45)"; ctx.lineWidth = 3;
+        ctx.strokeRect(14, 16, w - 28, h - 32);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff6dc"; ctx.font = "900 54px 'Batang', 'Noto Serif KR', serif";
+        ctx.fillText(title, w / 2, h * 0.44);
+        ctx.fillStyle = accentHex; ctx.font = "700 22px 'Noto Sans KR', sans-serif";
+        ctx.fillText(sub, w / 2, h * 0.78);
+      }, { w: 640, h: 160, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeShowWindowTex = (themeType, accentCol) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        // 따뜻한 백화점 매장 내부 공간 원근 조명
+        const grd = ctx.createLinearGradient(0, 0, 0, h);
+        grd.addColorStop(0, "#4a3826"); grd.addColorStop(0.28, "#8f7150");
+        grd.addColorStop(0.75, "#5c4530"); grd.addColorStop(1, "#2a1e14");
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+        // 천장 할로겐 스포트 콘 3줄
+        for (const sx of [w * 0.22, w * 0.5, w * 0.78]) {
+          const sp = ctx.createRadialGradient(sx, 20, 8, sx, h * 0.55, w * 0.26);
+          sp.addColorStop(0, "rgba(255,244,210,0.52)");
+          sp.addColorStop(0.6, "rgba(255,222,165,0.14)");
+          sp.addColorStop(1, "rgba(255,220,160,0)");
+          ctx.fillStyle = sp; ctx.fillRect(0, 0, w, h);
+        }
+        // 매장 뒷벽 선반 / 브라운관 가전 / 부티크 행거
+        if (themeType === "elec") {
+          // 1989 가전·하이파이 매장 (CRT TV 6대 + 콤포넌트 오디오 랙!)
+          for (let row = 0; row < 2; row++) {
+            const sy = 150 + row * 155;
+            ctx.fillStyle = "#2b2119"; ctx.fillRect(30, sy + 95, w - 60, 14);
+            for (let col = 0; col < 3; col++) {
+              const bx = 56 + col * 142;
+              ctx.fillStyle = "#1c1c1e"; ctx.fillRect(bx, sy, 114, 92);
+              ctx.fillStyle = "#2f3b44"; ctx.fillRect(bx + 10, sy + 10, 78, 62);
+              // 브라운관 반사 하이라이트
+              const cg = ctx.createLinearGradient(bx + 10, sy + 10, bx + 88, sy + 72);
+              cg.addColorStop(0, "rgba(180,225,255,0.34)"); cg.addColorStop(1, "rgba(40,60,80,0.1)");
+              ctx.fillStyle = cg; ctx.fillRect(bx + 10, sy + 10, 78, 62);
+              ctx.fillStyle = "#c8a252"; ctx.fillRect(bx + 94, sy + 18, 12, 5);
+              ctx.fillStyle = "#d93636"; ctx.beginPath(); ctx.arc(bx + 100, sy + 76, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else if (themeType === "fashion") {
+          // 1989 숙녀·신사 정장 쇼윈도 (단상 + 마네킹 실루엣 + 커튼)
+          ctx.fillStyle = "#3a251c"; ctx.fillRect(0, h - 96, w, 96);
+          ctx.fillStyle = "#c8a252"; ctx.fillRect(0, h - 98, w, 5);
+          for (const [mx, suitCol] of [[w * 0.28, "#3e2228"], [w * 0.52, "#1f2b3a"], [w * 0.76, "#5a4632"]]) {
+            ctx.fillStyle = "#d8c4a4"; ctx.beginPath(); ctx.arc(mx, 154, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = suitCol;
+            ctx.beginPath(); ctx.moveTo(mx - 36, 184); ctx.lineTo(mx + 36, 184); ctx.lineTo(mx + 28, 355); ctx.lineTo(mx - 28, 355); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#f4ebd8"; ctx.beginPath(); ctx.moveTo(mx - 10, 184); ctx.lineTo(mx + 10, 184); ctx.lineTo(mx, 232); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#b88a42"; ctx.fillRect(mx - 4, 355, 8, 62);
+          }
+        } else {
+          // 1989 화장품·시계·보석 3단 조명 진열장
+          for (let row = 0; row < 3; row++) {
+            const sy = 118 + row * 118;
+            ctx.fillStyle = "#e8d2a6"; ctx.fillRect(42, sy + 72, w - 84, 8);
+            ctx.fillStyle = "rgba(255,244,210,0.28)"; ctx.fillRect(42, sy + 2, w - 84, 68);
+            for (let i = 0; i < 7; i++) {
+              const px = 64 + i * 56;
+              const bh = 32 + ((i * 17 + row * 11) % 24);
+              ctx.fillStyle = (i % 3 === 0) ? accentCol : ((i % 3 === 1) ? "#d9b468" : "#f2e6cf");
+              ctx.fillRect(px, sy + 72 - bh, 22, bh);
+              ctx.fillStyle = "#b88e40"; ctx.fillRect(px + 5, sy + 72 - bh - 9, 12, 9);
+            }
+          }
+        }
+        // 매장 유리 반사 사선
+        ctx.fillStyle = "rgba(255,250,235,0.06)";
+        ctx.beginPath(); ctx.moveTo(w * 0.15, 0); ctx.lineTo(w * 0.42, 0); ctx.lineTo(w * 0.12, h); ctx.lineTo(-w * 0.15, h); ctx.closePath(); ctx.fill();
+      }, { w: 512, h: 512, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeDirectoryTex = () => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        ctx.fillStyle = "#241714"; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#d4ae5c"; ctx.lineWidth = 10; ctx.strokeRect(14, 14, w - 28, h - 28);
+        ctx.fillStyle = "#5c1822"; ctx.fillRect(24, 24, w - 48, 86);
+        ctx.fillStyle = "#ffe5a3"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "900 38px 'Batang', 'Noto Serif KR', serif";
+        ctx.fillText("층 별 안 내", w / 2, 56);
+        ctx.font = "700 18px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#f2dec0";
+        ctx.fillText("FLOOR GUIDE · 1989", w / 2, 92);
+        const rows = [
+          ["6F", "전문식당가 · 스카이라운지 · 옥상공원"],
+          ["5F", "가전 · 오디오 · 가구 · 혼수특선"],
+          ["4F", "아동복 · 완구 · 스포츠 · 레저"],
+          ["3F", "신사정장 · 와이셔츠 · 넥타이"],
+          ["2F", "숙녀복 · 모피 · 영캐주얼"],
+          ["1F", "화장품 · 시계 · 귀금속 · 피혁"],
+          ["B1", "수퍼마켓 · 식품관 · 양과자점"],
+        ];
+        rows.forEach(([fl, desc], i) => {
+          const y = 148 + i * 74;
+          ctx.fillStyle = "rgba(212,174,92,0.16)"; ctx.fillRect(32, y - 24, 72, 48);
+          ctx.fillStyle = "#ffd980"; ctx.textAlign = "center"; ctx.font = "900 28px 'Archivo', sans-serif";
+          ctx.fillText(fl, 68, y);
+          ctx.fillStyle = "#f8f0df"; ctx.textAlign = "left"; ctx.font = "700 22px 'Noto Sans KR', sans-serif";
+          ctx.fillText(desc, 120, y);
+          ctx.fillStyle = "rgba(212,174,92,0.22)"; ctx.fillRect(32, y + 34, w - 64, 2);
+        });
+      }, { w: 512, h: 680, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeClockFaceTex = () => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        const cx = w / 2, cy = h / 2, R = w * 0.46;
+        ctx.fillStyle = "#faf2e0"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#9e7a34"; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(cx, cy, R - 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#2a1e16"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R - 24, 0, Math.PI * 2); ctx.stroke();
+        const nums = ["12","1","2","3","4","5","6","7","8","9","10","11"];
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        nums.forEach((n, i) => {
+          const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+          ctx.fillStyle = "#241812"; ctx.font = "900 36px 'Batang', serif";
+          ctx.fillText(n, cx + Math.cos(a) * (R - 58), cy + Math.sin(a) * (R - 58));
+          ctx.strokeStyle = "#8a6828"; ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * (R - 22), cy + Math.sin(a) * (R - 22));
+          ctx.lineTo(cx + Math.cos(a) * (R - 36), cy + Math.sin(a) * (R - 36));
+          ctx.stroke();
+        });
+        ctx.fillStyle = "#6c4e24"; ctx.font = "800 20px 'Batang', serif";
+        ctx.fillText("1989 · SEOUL", cx, cy + 72);
+        // 시침 (10시 10분 백화점 개점 감성!)
+        ctx.strokeStyle = "#1c1410"; ctx.lineCap = "round";
+        ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 72, cy - 42); ctx.stroke();
+        ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 104, cy - 62); ctx.stroke();
+        ctx.fillStyle = "#b82828"; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+      }, { w: 512, h: 512, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    // 2. 천장 어쿠스틱 텍스 + 아크릴 루버 조명 + 2층 아트리움 발코니 난간 & 황동 핸드레일!
     const centerCeil = new THREE.Mesh(new THREE.PlaneGeometry(wallW + 0.4, roomD + 0.4), ceilTileMat);
     centerCeil.rotation.x = Math.PI / 2;
     centerCeil.position.set(0, hallCeilY, midZ);
     g.add(centerCeil);
 
-    // 중앙 천장 매립 2×4 형광등 트로퍼 2열 (실제 80년대 한국 백화점 천장 조명!)
+    // 바닥 중앙 대리석 기하학 인레이 라인 (버건디 + 황동 띠)
+    const centerRunner = new THREE.Mesh(new THREE.PlaneGeometry(3.6, roomD - 4.0), burgundyMarbleMat);
+    centerRunner.rotation.x = -Math.PI / 2;
+    centerRunner.position.set(0, yF + 0.012, midZ);
+    g.add(centerRunner);
+    for (const bx of [-1.86, 1.86]) {
+      const bLine = new THREE.Mesh(new THREE.PlaneGeometry(0.08, roomD - 4.0), agedBrassMat);
+      bLine.rotation.x = -Math.PI / 2;
+      bLine.position.set(bx, yF + 0.014, midZ);
+      g.add(bLine);
+    }
+
     for (const sx of [-1, 1]) {
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.64, roomD - 1.0), brownMarbleMat);
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.68, roomD - 1.0), brownMarbleMat);
       strip.rotation.x = -Math.PI / 2;
       strip.position.set(sx * 11.4, yF + 0.014, midZ);
-      // 공면 Z-fighting 0%: sideCeil(12.64..19.8), dropFace(12.24..12.64), oakEdge(12.02..12.20), col(12.30..13.34)
-      const sideCeil = new THREE.Mesh(new THREE.BoxGeometry(7.20, 0.40, roomD + 0.4), sideCeilMat);
+      const sideCeil = new THREE.Mesh(new THREE.BoxGeometry(7.20, 0.42, roomD + 0.4), sideCeilMat);
       sideCeil.position.set(sx * 16.20, sideCeilY, midZ);
-      const dropFace = new THREE.Mesh(new THREE.BoxGeometry(0.40, hallCeilY - sideCeilY, roomD + 0.4), travertineMat);
-      dropFace.position.set(sx * 12.44, (sideCeilY + hallCeilY) / 2, midZ);
-      const oakEdge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, roomD + 0.2), walnutMat);
-      oakEdge.position.set(sx * 12.11, sideCeilY - 0.10, midZ);
+      const oakEdge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, roomD + 0.2), walnutMat);
+      oakEdge.position.set(sx * 12.14, sideCeilY - 0.06, midZ);
+      const brassFascia = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, roomD + 0.2), agedBrassMat);
+      brassFascia.position.set(sx * 12.01, sideCeilY - 0.16, midZ);
+      // ★ 2층 아트리움 발코니 난간 (스모크 브론즈 유리 + 상단 황동 파이프 핸드레일 + 2층 바닥 띠!)
+      const balcSlab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, roomD + 0.4), travertineMat);
+      balcSlab.position.set(sx * 12.44, sideCeilY + 0.44, midZ);
+      const balcGlass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.08, roomD - 0.4), smokeGlassMat);
+      balcGlass.position.set(sx * 12.24, sideCeilY + 1.22, midZ);
+      const balcRail = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, roomD - 0.2, 10), agedBrassMat);
+      balcRail.rotation.x = Math.PI / 2;
+      balcRail.position.set(sx * 12.24, sideCeilY + 1.78, midZ);
+      // 2층 상단 백화점 외벽 파사드 (따뜻한 간접광 띠)
+      const upperWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, hallCeilY - (sideCeilY + 2.1), roomD + 0.4), travertineMat);
+      upperWall.position.set(sx * 14.6, sideCeilY + 2.1 + (hallCeilY - (sideCeilY + 2.1)) / 2, midZ);
+      const upperCove = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, roomD - 1.0), downlightMat);
+      upperCove.position.set(sx * 14.36, sideCeilY + 2.25, midZ);
+
       const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, roomD - 0.4), aoMat);
       aoFl.rotation.x = -Math.PI / 2;
       if (sx > 0) aoFl.rotation.z = Math.PI;
       aoFl.position.set(sx * (ROOM.xMax - 1.35), yF + 0.014, midZ);
-      g.add(strip, sideCeil, dropFace, oakEdge, aoFl);
+      g.add(strip, sideCeil, oakEdge, brassFascia, balcSlab, balcGlass, balcRail, upperWall, upperCove, aoFl);
 
-      // 측면 소핏 매립 황동 베젤 다운라이트 & 형광 트로퍼
+      // 측면 1층 천장 매립 트로퍼 + 황동 테두리 다운라이트
       for (let dz = -19.5; dz <= 23.5; dz += 5.4) {
-        const tfFrame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 2.15), brushedSteelMat);
+        const tfFrame = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.06, 2.20), agedBrassMat);
         tfFrame.position.set(sx * 15.8, sideCeilY - 0.21, dz);
-        const tfPane = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 2.02), trofferGlowMat);
+        const tfPane = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 2.06), trofferGlowMat);
         tfPane.rotation.x = Math.PI / 2;
         tfPane.position.set(sx * 15.8, sideCeilY - 0.245, dz);
         const halo = new THREE.Sprite(warmHaloMat);
         halo.position.set(sx * 15.8, sideCeilY - 0.72, dz);
-        halo.scale.set(4.2, 2.6, 1);
+        halo.scale.set(4.5, 2.8, 1);
         g.add(tfFrame, tfPane, halo);
       }
+      // 아트리움 중앙 천장 대형 아크릴 루버 조명 2열
       for (let dz = -17.0; dz <= 21.0; dz += 7.6) {
-        const tfC = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.06, 2.45), darkBronzeMat);
-        tfC.position.set(sx * 5.8, hallCeilY - 0.04, dz);
-        const tfP = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 2.30), trofferGlowMat);
+        const tfC = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 2.85), agedBrassMat);
+        tfC.position.set(sx * 5.6, hallCeilY - 0.05, dz);
+        const tfP = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 2.70), trofferGlowMat);
         tfP.rotation.x = Math.PI / 2;
-        tfP.position.set(sx * 5.8, hallCeilY - 0.08, dz);
+        tfP.position.set(sx * 5.6, hallCeilY - 0.095, dz);
         g.add(tfC, tfP);
       }
     }
 
-    const trussY = hallCeilY - 1.35;
-    for (const tz of [-14.0, -5.0, 4.0, 13.0, 22.0]) {
-      const mainPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 24.4, 12), redTrussMat);
-      mainPipe.rotation.z = Math.PI / 2;
-      mainPipe.position.set(0, trussY, tz);
-      const topPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 24.4, 10), brushedSteelMat);
-      topPipe.rotation.z = Math.PI / 2;
-      topPipe.position.set(0, trussY + 0.82, tz);
-      g.add(mainPipe, topPipe);
-      for (let bx = -10.5; bx <= 10.5; bx += 3.0) {
-        const diag = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 1.32, 6), brushedSteelMat);
-        diag.position.set(bx, trussY + 0.41, tz);
-        diag.rotation.z = (Math.round(bx) % 2 === 0) ? 0.55 : -0.55;
-        g.add(diag);
-      }
+    // 아트리움 샹들리에형 황동 펜던트 조명 3기 (중앙 통로 상공)
+    for (const lz of [-9.0, 3.0, 15.0]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 10), agedBrassMat);
+      rod.position.set(0, hallCeilY - 1.1, lz);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.07, 10, 28), agedBrassMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, hallCeilY - 2.2, lz);
+      const glow = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.04, 8, 24), downlightMat);
+      glow.rotation.x = Math.PI / 2;
+      glow.position.set(0, hallCeilY - 2.26, lz);
+      const spH = new THREE.Sprite(warmHaloMat);
+      spH.position.set(0, hallCeilY - 2.4, lz);
+      spH.scale.set(6.4, 3.8, 1);
+      g.add(rod, ring, glow, spH);
     }
 
-    // 3. ★ 100% 실사 건축 PBR 매장 외벽 (5연 아케이드 베이: 모루 유리 쇼윈도 ↔ 폐점 철제 셔터 ↔ 월넛 루버 벽체 — 사진 0%!)
+    // 3. ★ 1989 한국 백화점 대형 수직 현수막 4폭 (아트리움 2층 난간 앞 수직 걸이!)
+    const bannerSpecs = [
+      { sx: -1, z: -10.5, bg1: "#7a1622", bg2: "#460b12", bd: "#e6c36a", top: "1989 창립기념", main: "바겐세일", sub: "전관 20~40% 특별할인", foot: "10월 14일 ~ 29일" },
+      { sx:  1, z: -10.5, bg1: "#182c4c", bg2: "#0d1a30", bd: "#e2be68", top: "신혼·혼수 특별전", main: "가전특선", sub: "금성·삼성·대우 최신형", foot: "5층 가전 특설매장" },
+      { sx: -1, z:  11.5, bg1: "#6a2030", bg2: "#3b1019", bd: "#f0d284", top: "해외명품 초대전", main: "보석시계", sub: "1층 화장품·귀금속 코너", foot: "사은품 증정 행사" },
+      { sx:  1, z:  11.5, bg1: "#1c4432", bg2: "#0e261b", bd: "#e6c672", top: "가을·겨울 신상품", main: "패션대전", sub: "숙녀·신사 정장 모음전", foot: "2·3층 본매장" },
+    ];
+    bannerSpecs.forEach((bs) => {
+      const bTex = makeBannerTex(bs.bg1, bs.bg2, bs.bd, bs.top, bs.main, bs.sub, bs.foot);
+      const bMat = new THREE.MeshStandardMaterial({
+        map: bTex, emissive: 0xffe8c0, emissiveMap: bTex, emissiveIntensity: 0.24,
+        roughness: 0.65, metalness: 0.04, side: THREE.DoubleSide,
+      });
+      this.wonderFadeMats.push({ m: bMat, base: 1.0, baseEmissive: 0.24, kind: "kdept89" });
+      const bPl = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 5.10), bMat);
+      bPl.rotation.y = bs.sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      bPl.position.set(bs.sx * 11.45, sideCeilY + 2.85, bs.z);
+      const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.38, 10), agedBrassMat);
+      topBar.rotation.x = Math.PI / 2;
+      topBar.position.set(bs.sx * 11.45, sideCeilY + 5.42, bs.z);
+      const botBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.32, 10), agedBrassMat);
+      botBar.rotation.x = Math.PI / 2;
+      botBar.position.set(bs.sx * 11.45, sideCeilY + 0.28, bs.z);
+      g.add(bPl, topBar, botBar);
+    });
+
+    // 4. ★ 영업 중인 1989 백화점 5연 매장 아케이드 (폐점 셔터 제거 → 따뜻한 쇼윈도 + 백라이트 코너 간판 10개!)
     const bayCenters = [-18.0, -8.5, 1.0, 10.5, 20.0];
-    const bayW = 8.2, bayH = 4.35;
+    const bayW = 8.2, bayH = 4.25;
+    const shopConfigs = {
+      left: [
+        { t: "화장품 · 향수", sub: "COSMETICS · PERFUME", bg: "#4a1822", ac: "#e6c16c", kind: "cosmetic" },
+        { t: "시계 · 귀금속", sub: "WATCH · JEWELRY",     bg: "#2b2018", ac: "#e8c672", kind: "cosmetic" },
+        { t: "가전 · 하이파이", sub: "AUDIO · COLOR TV",    bg: "#1b2838", ac: "#8ec5e8", kind: "elec" },
+        { t: "숙녀정장 · 모피", sub: "LADIES BOUTIQUE",     bg: "#4a1c28", ac: "#f0c987", kind: "fashion" },
+        { t: "양과자 · 선물코너", sub: "BAKERY · GIFT",      bg: "#4a2c18", ac: "#f0c878", kind: "cosmetic" },
+      ],
+      right: [
+        { t: "신사복 · 양복", sub: "MEN'S TAILOR",         bg: "#1f2a36", ac: "#dec074", kind: "fashion" },
+        { t: "피혁 · 고급구두", sub: "LEATHER · SHOES",     bg: "#382418", ac: "#e4be6c", kind: "cosmetic" },
+        { t: "카메라 · 광학", sub: "CAMERA · OPTICS",      bg: "#1c2b28", ac: "#9cd6c4", kind: "elec" },
+        { t: "도자기 · 전통공예", sub: "CERAMICS · ART",    bg: "#3c261c", ac: "#e6c478", kind: "cosmetic" },
+        { t: "에스컬레이터 · 안내", sub: "ESCALATOR · 2F~6F", bg: "#28221e", ac: "#f0cf7e", kind: "fashion" },
+      ],
+    };
+
+    const winTexMap = {
+      cosmetic: makeShowWindowTex("cosmetic", "#b83648"),
+      elec:     makeShowWindowTex("elec",     "#4a8ab8"),
+      fashion:  makeShowWindowTex("fashion",  "#c89648"),
+    };
+    const winMatMap = {};
+    for (const wk of Object.keys(winTexMap)) {
+      const wm = new THREE.MeshStandardMaterial({
+        map: winTexMap[wk], emissive: 0xffe4b8, emissiveMap: winTexMap[wk], emissiveIntensity: 0.42,
+        roughness: 0.16, metalness: 0.06, envMapIntensity: 1.15,
+      });
+      this.wonderFadeMats.push({ m: wm, base: 1.0, baseEmissive: 0.42, kind: "kdept89" });
+      winMatMap[wk] = wm;
+    }
+
     for (const sx of [-1, 1]) {
+      const sideShops = sx < 0 ? shopConfigs.left : shopConfigs.right;
       bayCenters.forEach((bz, bi) => {
+        const cfg = sideShops[bi];
         const wx = sx * (ROOM.xMax - 0.14);
         const yBot = yF + 0.24;
         const yMid = yBot + bayH / 2;
-        const isShutter = (sx < 0) ? (bi % 2 === 1) : (bi % 2 === 0);
 
-        // 화강암 하단 걸레받이 + 상단 원목/브론즈 셔터 박스
-        const kick = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, bayW + 0.44), graniteMat);
+        // 화강암 하단 걸레받이 + 월넛 사이드 기둥 + 상단 백라이트 코너 간판!
+        const kick = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, bayW + 0.44), graniteMat);
         kick.position.set(sx * (ROOM.xMax - 0.24), yF + 0.12, bz);
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, bayW + 0.52), isShutter ? darkBronzeMat : walnutMat);
-        hood.position.set(sx * (ROOM.xMax - 0.28), yBot + bayH + 0.18, bz);
-        g.add(kick, hood);
+        const signTex = makeCornerSignTex(cfg.t, cfg.sub, cfg.bg, cfg.ac);
+        const signMat = new THREE.MeshStandardMaterial({
+          map: signTex, emissive: 0xfff0cc, emissiveMap: signTex, emissiveIntensity: 0.56,
+          roughness: 0.22, metalness: 0.12,
+        });
+        this.wonderFadeMats.push({ m: signMat, base: 1.0, baseEmissive: 0.56, kind: "kdept89" });
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.78, bayW + 0.30), darkBronzeMat);
+        hood.position.set(sx * (ROOM.xMax - 0.26), yBot + bayH + 0.36, bz);
+        const signFace = new THREE.Mesh(new THREE.PlaneGeometry(bayW + 0.10, 0.68), signMat);
+        signFace.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+        signFace.position.set(sx * (ROOM.xMax - 0.50), yBot + bayH + 0.36, bz);
+        g.add(kick, hood, signFace);
+
         for (const ds of [-1, 1]) {
-          const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.46, bayH, 0.30), isShutter ? darkBronzeMat : walnutMat);
-          jamb.position.set(sx * (ROOM.xMax - 0.24), yMid, bz + ds * (bayW / 2 + 0.15));
+          const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.46, bayH + 0.74, 0.30), walnutMat);
+          jamb.position.set(sx * (ROOM.xMax - 0.24), yMid + 0.37, bz + ds * (bayW / 2 + 0.15));
           g.add(jamb);
         }
 
-        if (isShutter) {
-          // 1989 폐점 후 내려진 실제 아연도금 주름 철제 셔터 + 하단 황동 손잡이 바
-          const sh = new THREE.Mesh(new THREE.BoxGeometry(0.10, bayH, bayW), shutterMat);
-          sh.position.set(wx - sx * 0.04, yMid, bz);
-          const bBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, bayW - 0.1), darkBronzeMat);
-          bBar.position.set(wx - sx * 0.08, yBot + 0.06, bz);
-          g.add(sh, bBar);
-        } else {
-          // 은은한 잔광이 배어 나오는 1980s 모루(Fluted) 반투명 매장 유리 + 다크 브론즈 4분할 멀리언!
-          const pGeo = new THREE.PlaneGeometry(bayW, bayH);
-          const uv = pGeo.attributes.uv;
-          const si = (bi % 3);
-          const u0 = si / 3.0, u1 = (si + 1) / 3.0;
-          for (let vi = 0; vi < uv.count; vi++) uv.setX(vi, u0 + uv.getX(vi) * (u1 - u0));
-          uv.needsUpdate = true;
-          const glPl = new THREE.Mesh(pGeo, flutedGlassMat);
-          glPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-          glPl.position.set(wx - sx * 0.06, yMid, bz);
-          const hTrans = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, bayW), darkBronzeMat);
-          hTrans.position.set(wx - sx * 0.12, yBot + bayH * 0.72, bz);
-          const brassRail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, bayW), agedBrassMat);
-          brassRail.position.set(wx - sx * 0.24, yBot + 0.96, bz);
-          g.add(glPl, hTrans, brassRail);
-          for (const mz of [-bayW * 0.25, 0, bayW * 0.25]) {
-            const mull = new THREE.Mesh(new THREE.BoxGeometry(0.14, bayH, 0.08), darkBronzeMat);
-            mull.position.set(wx - sx * 0.12, yMid, bz + mz);
-            g.add(mull);
-          }
+        // 따뜻한 쇼윈도 디스플레이 + 황동 프레임 멀리언
+        const glPl = new THREE.Mesh(new THREE.PlaneGeometry(bayW, bayH), winMatMap[cfg.kind]);
+        glPl.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+        glPl.position.set(wx - sx * 0.06, yMid, bz);
+        const hTrans = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, bayW), darkBronzeMat);
+        hTrans.position.set(wx - sx * 0.12, yBot + bayH * 0.78, bz);
+        const brassRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, bayW), agedBrassMat);
+        brassRail.position.set(wx - sx * 0.22, yBot + 0.94, bz);
+        g.add(glPl, hTrans, brassRail);
+        for (const mz of [-bayW * 0.25, 0, bayW * 0.25]) {
+          const mull = new THREE.Mesh(new THREE.BoxGeometry(0.12, bayH, 0.07), darkBronzeMat);
+          mull.position.set(wx - sx * 0.12, yMid, bz + mz);
+          g.add(mull);
         }
       });
     }
 
-    // 4. 사각 트래버틴 석재 기둥 8본 + 1989 굵은 고딕 층별 안내 사인 + 스테인리스 로비 휴지통 4기
-    const sign5Tex = loadPbrTex(W + "kd89_sign_5f.webp", { repeat: [1, 1], color: true, aniso });
-    const sign4Tex = loadPbrTex(W + "kd89_sign_4f.webp", { repeat: [1, 1], color: true, aniso });
-    // 1980s 흥업백화점 스타일: 스모크 유리 트랜섬 위 골드 채널 입체 간판 (반사·메탈릭 질감!)
-    const sign5Mat = new THREE.MeshStandardMaterial({
-      map: sign5Tex, color: 0xd8d2c6, emissive: 0xdfd4bc, emissiveMap: sign5Tex, emissiveIntensity: 0.44,
-      roughness: 0.24, metalness: 0.36, envMapIntensity: 1.15,
-    });
-    const sign4Mat = new THREE.MeshStandardMaterial({
-      map: sign4Tex, color: 0xd8d2c6, emissive: 0xdfd4bc, emissiveMap: sign4Tex, emissiveIntensity: 0.44,
-      roughness: 0.24, metalness: 0.36, envMapIntensity: 1.15,
-    });
-    this.wonderFadeMats.push(
-      { m: sign5Mat, base: 1.0, baseEmissive: 0.44, kind: "kdept89" },
-      { m: sign4Mat, base: 1.0, baseEmissive: 0.44, kind: "kdept89" },
-    );
-
+    // 5. 사각 트래버틴 석재 기둥 8본 (황동 몰딩 띠 + 스테인리스 원형 휴지통)
     const colZs = [-16.0, -4.0, 8.0, 20.0];
     for (const sx of [-1, 1]) {
       colZs.forEach((cz, ci) => {
@@ -1439,35 +1686,26 @@ export function install(Theater, ctx) {
         kick.position.set(cx, yF + 0.14, cz);
         const col = new THREE.Mesh(new THREE.BoxGeometry(1.04, (colTopY - yF) - 0.42, 1.04), travertineMat);
         col.position.set(cx, yF + 0.28 + ((colTopY - yF) - 0.42) / 2, cz);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 1.14), walnutMat);
-        cap.position.set(cx, colTopY - 0.07, cz);
-        // 기둥 4면 황동 몰딩 띠 (80년대 한국 고급 백화점 디테일!)
-        const bRing = new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.05, 1.07), agedBrassMat);
-        bRing.position.set(cx, yF + 2.45, cz);
-        g.add(kick, col, cap, bRing);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.16, 1.16), walnutMat);
+        cap.position.set(cx, colTopY - 0.08, cz);
+        const bRing1 = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.06, 1.08), agedBrassMat);
+        bRing1.position.set(cx, yF + 2.45, cz);
+        const bRing2 = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.04, 1.08), agedBrassMat);
+        bRing2.position.set(cx, yF + 4.45, cz);
+        g.add(kick, col, cap, bRing1, bRing2);
 
-        // 기둥 옆 1980년대 스테인리스 원형 재떨이·휴지통 컬럼 4기
         if (ci === 1 || ci === 2) {
-          const urn = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.74, 18), brushedSteelMat);
+          const urn = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.74, 16), brushedSteelMat);
           urn.position.set(cx - sx * 0.85, yF + 0.37, cz + 0.55);
-          const urnTop = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16), darkBronzeMat);
+          const urnTop = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16), agedBrassMat);
           urnTop.position.set(cx - sx * 0.85, yF + 0.74, cz + 0.55);
           g.add(urn, urnTop);
         }
       });
-
-      for (const sz of [-10.0, 14.0]) {
-        const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.86, 3.25), darkBronzeMat);
-        sBox.position.set(sx * 12.15, sideCeilY - 0.78, sz);
-        const sFace = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 0.76), sx < 0 ? sign5Mat : sign4Mat);
-        sFace.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-        sFace.position.set(sx * 12.05, sideCeilY - 0.78, sz);
-        g.add(sBox, sFace);
-      }
     }
 
-    // 5. ★ 폐점 후 고요한 3D 유리 진열 쇼케이스 4기 (월넛 하부장 + 버건디 벨벳 내부 패드 + 형광등 바 + 투명 유리 — 장난감 소품 0%!)
-    const makeEmptyGlassCounter = (sxPos, szPos, rotY) => {
+    // 6. 백화점 1층 유리 진열 쇼케이스 4기 (벨벳 패드 + 금빛 시계/향수 디스플레이 소품 배치!)
+    const makeDeptShowcase = (sxPos, szPos, rotY) => {
       const sg = new THREE.Group();
       const cw = 3.20, cd = 0.96;
       const base = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.58, cd), walnutMat);
@@ -1480,16 +1718,25 @@ export function install(Theater, ctx) {
       midShelf.position.y = 0.82;
       const gBox = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.04, 0.46, cd - 0.04), glassCaseMat);
       gBox.position.y = 0.81;
-      const topBarF = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, 0.036), brushedSteelMat);
+      const topBarF = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, 0.036), agedBrassMat);
       topBarF.position.set(0, 1.04, cd / 2 - 0.01);
-      const topBarB = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, 0.036), brushedSteelMat);
+      const topBarB = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, 0.036), agedBrassMat);
       topBarB.position.set(0, 1.04, -cd / 2 + 0.01);
       const lampBar = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.24, 0.028, 0.038), fluorBarMat);
       lampBar.position.set(0, 1.00, cd / 2 - 0.08);
       sg.add(base, kickB, pad, midShelf, gBox, topBarF, topBarB, lampBar);
+      // 쇼케이스 안 황동 보석함·향수 보틀·시계 스탠드 진열!
+      for (let di = -3; di <= 3; di++) {
+        const dx = di * 0.40;
+        const riser = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08 + (Math.abs(di) % 2) * 0.06, 0.22), agedBrassMat);
+        riser.position.set(dx, 0.66, (di % 2 === 0) ? 0.10 : -0.10);
+        const item = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.13, 10), (di % 2 === 0) ? brushedSteelMat : downlightMat);
+        item.position.set(dx, 0.78, riser.position.z);
+        sg.add(riser, item);
+      }
       for (const ox of [-cw / 2 + 0.01, cw / 2 - 0.01]) {
         for (const oz of [-cd / 2 + 0.01, cd / 2 - 0.01]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.48, 0.036), brushedSteelMat);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.48, 0.036), agedBrassMat);
           post.position.set(ox, 0.81, oz);
           sg.add(post);
         }
@@ -1498,26 +1745,78 @@ export function install(Theater, ctx) {
       sg.rotation.y = rotY;
       return sg;
     };
-    g.add(makeEmptyGlassCounter(-15.6, -8.5,  Math.PI / 2));
-    g.add(makeEmptyGlassCounter(-15.6, 10.5,  Math.PI / 2));
-    g.add(makeEmptyGlassCounter( 15.6, -8.5, -Math.PI / 2));
-    g.add(makeEmptyGlassCounter( 15.6, 10.5, -Math.PI / 2));
+    g.add(makeDeptShowcase(-15.6, -8.5,  Math.PI / 2));
+    g.add(makeDeptShowcase(-15.6, 10.5,  Math.PI / 2));
+    g.add(makeDeptShowcase( 15.6, -8.5, -Math.PI / 2));
+    g.add(makeDeptShowcase( 15.6, 10.5, -Math.PI / 2));
 
-    // 전방 좌·우 화강암 & 황동 갤러리 디스플레이 단상 + 프로스트 아크릴 라이트 컬럼 2기
-    for (const sx of [-1, 1]) {
-      const px = sx * 8.8, pz = -11.5;
-      const pl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.56, 1.35), graniteMat);
-      pl.position.set(px, yF + 0.28, pz);
-      const plTrim = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.05, 1.41), agedBrassMat);
-      plTrim.position.set(px, yF + 0.56, pz);
-      const lampCol = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.18, 20), flutedGlassMat);
-      lampCol.position.set(px, yF + 1.18, pz);
-      const lampCap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 20), agedBrassMat);
-      lampCap.position.set(px, yF + 1.79, pz);
-      g.add(pl, plTrim, lampCol, lampCap);
+    // 7. ★ 전방 좌·우 1989 백화점 시그니처 (좌: 층별 안내판 키오스크 / 우: 화강암 실내 관엽수 플랜터 + 황동 아날로그 시계 기둥!)
+    // 좌측 (x = -8.8, z = -11.5)
+    const dirGroup = new THREE.Group();
+    const dirBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.46, 0.92), graniteMat);
+    dirBase.position.y = 0.23;
+    const dirTrim = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.05, 0.98), agedBrassMat);
+    dirTrim.position.y = 0.47;
+    const dirCab = new THREE.Mesh(new THREE.BoxGeometry(1.78, 2.32, 0.22), darkBronzeMat);
+    dirCab.position.y = 1.66;
+    const dirTex = makeDirectoryTex();
+    const dirFaceMat = new THREE.MeshStandardMaterial({
+      map: dirTex, emissive: 0xfff0cc, emissiveMap: dirTex, emissiveIntensity: 0.48, roughness: 0.20,
+    });
+    this.wonderFadeMats.push({ m: dirFaceMat, base: 1.0, baseEmissive: 0.48, kind: "kdept89" });
+    const dirFaceF = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 2.18), dirFaceMat);
+    dirFaceF.position.set(0, 1.66, 0.115);
+    const dirFaceB = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 2.18), dirFaceMat);
+    dirFaceB.rotation.y = Math.PI;
+    dirFaceB.position.set(0, 1.66, -0.115);
+    const dirCap = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.08, 0.30), agedBrassMat);
+    dirCap.position.y = 2.86;
+    dirGroup.add(dirBase, dirTrim, dirCab, dirFaceF, dirFaceB, dirCap);
+    dirGroup.position.set(-8.8, yF, -11.5);
+    dirGroup.rotation.y = 0.26;
+    g.add(dirGroup);
+
+    // 우측 (x = +8.8, z = -11.5): 화강암 대형 플랜터(관엽수) + 1989 황동 원형 아날로그 시계 기둥!
+    const clkGroup = new THREE.Group();
+    const potBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.56, 1.25), graniteMat);
+    potBase.position.y = 0.28;
+    const potTrim = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.06, 1.31), agedBrassMat);
+    potTrim.position.y = 0.57;
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.06, 1.08), soilMat);
+    soil.position.y = 0.56;
+    clkGroup.add(potBase, potTrim, soil);
+    // 실내 관엽수 (좌·우 화분 2그루)
+    for (const px of [-0.66, 0.66]) {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.05, 8), walnutMat);
+      trunk.position.set(px, 1.08, 0);
+      const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 1), foliageMat);
+      crown1.position.set(px, 1.68, 0);
+      const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), foliageMat);
+      crown2.position.set(px + (px < 0 ? 0.18 : -0.18), 1.98, 0.12);
+      clkGroup.add(trunk, crown1, crown2);
     }
+    // 중앙 1989 황동 스탠드 시계 (양면 원형 아날로그 문자판)
+    const clkPole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 2.35, 14), agedBrassMat);
+    clkPole.position.y = 1.72;
+    const clkRim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 28), agedBrassMat);
+    clkRim.rotation.x = Math.PI / 2;
+    clkRim.position.y = 3.22;
+    const clkTex = makeClockFaceTex();
+    const clkFaceMat = new THREE.MeshStandardMaterial({
+      map: clkTex, emissive: 0xfff0cc, emissiveMap: clkTex, emissiveIntensity: 0.42, roughness: 0.25,
+    });
+    this.wonderFadeMats.push({ m: clkFaceMat, base: 1.0, baseEmissive: 0.42, kind: "kdept89" });
+    const clkF = new THREE.Mesh(new THREE.CircleGeometry(0.50, 28), clkFaceMat);
+    clkF.position.set(0, 3.22, 0.085);
+    const clkB = new THREE.Mesh(new THREE.CircleGeometry(0.50, 28), clkFaceMat);
+    clkB.rotation.y = Math.PI;
+    clkB.position.set(0, 3.22, -0.085);
+    clkGroup.add(clkPole, clkRim, clkF, clkB);
+    clkGroup.position.set(8.8, yF, -11.5);
+    clkGroup.rotation.y = -0.26;
+    g.add(clkGroup);
 
-    // 6. 1989 백화점 매장 휴게 벤치 6기 (24석)
+    // 8. 1989 백화점 매장 휴게 벤치 6기 (24석 — 버건디 가죽 + 월넛 에이프런 + 황동 다리)
     const kdSpec = SEAT_LAYOUTS.kdept89;
     const kdCol = kdSpec._colInfo || (kdSpec._colInfo = computeColumnXs(kdSpec));
     const kdRows = kdSpec.rows || 3;
@@ -1536,42 +1835,47 @@ export function install(Theater, ctx) {
         apron.position.set(cx, yF + 0.34, rz);
         g.add(seatPad, backPad, apron);
         for (const lx of [-bw / 2 + 0.18, 0, bw / 2 - 0.18]) {
-          const legF = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), brushedSteelMat);
+          const legF = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), agedBrassMat);
           legF.position.set(cx + lx, yF + 0.18, rz - 0.28);
-          const legB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), brushedSteelMat);
+          const legB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), agedBrassMat);
           legB.position.set(cx + lx, yF + 0.18, rz + 0.28);
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.68), brushedSteelMat);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.68), agedBrassMat);
           arm.position.set(cx + lx, yF + 0.62, rz + 0.02);
           g.add(legF, legB, arm);
         }
       }
     }
 
-    // 7. 1989 아날로그 백화점 무디한 형광·할로겐 4축 조명
-    const kdL1 = new THREE.PointLight(0xe6edd6, 30, 48, 1.48);
-    kdL1.position.set(-8.5, hallCeilY - 3.2, -5.0);
-    const kdL2 = new THREE.PointLight(0xefe4cc, 30, 48, 1.48);
-    kdL2.position.set( 8.5, hallCeilY - 3.2, -5.0);
-    const kdL3 = new THREE.PointLight(0xe4ebd4, 28, 46, 1.50);
-    kdL3.position.set(-8.5, hallCeilY - 3.2, 14.0);
-    const kdL4 = new THREE.PointLight(0xede2ca, 28, 46, 1.50);
-    kdL4.position.set( 8.5, hallCeilY - 3.2, 14.0);
+    // 9. 1989 백화점 따뜻한 주백색·할로겐 4축 조명 (명확한 금빛 아이보리 볼륨!)
+    const kdL1 = new THREE.PointLight(0xffedd2, 46, 54, 1.42);
+    kdL1.position.set(-8.5, hallCeilY - 3.0, -5.0);
+    const kdL2 = new THREE.PointLight(0xfff0d8, 46, 54, 1.42);
+    kdL2.position.set( 8.5, hallCeilY - 3.0, -5.0);
+    const kdL3 = new THREE.PointLight(0xffead0, 42, 52, 1.44);
+    kdL3.position.set(-8.5, hallCeilY - 3.0, 14.0);
+    const kdL4 = new THREE.PointLight(0xffecd4, 42, 52, 1.44);
+    kdL4.position.set( 8.5, hallCeilY - 3.0, 14.0);
     g.add(kdL1, kdL2, kdL3, kdL4);
     this.wonderLights.push(
-      { l: kdL1, base: 30, kind: "kdept89" },
-      { l: kdL2, base: 30, kind: "kdept89" },
-      { l: kdL3, base: 28, kind: "kdept89" },
-      { l: kdL4, base: 28, kind: "kdept89" },
+      { l: kdL1, base: 46, kind: "kdept89" },
+      { l: kdL2, base: 46, kind: "kdept89" },
+      { l: kdL3, base: 42, kind: "kdept89" },
+      { l: kdL4, base: 42, kind: "kdept89" },
     );
 
     g.visible = !!(this.pal && this.pal.kdept89);
     batchStaticGroup(g);
     this.scene.add(g);
     this.kdept89Group = g;
-  }
+  };
 
-  /* ── 신 맵 14 (20 HALLS 완성): 1990s 한국 마트 (100% 순수 실사 건축 PBR · 심야 폐장 후 창고형 할인매장!) ── */;
-
+  /* ══════════════════════════════════════════════════════════════════════════
+     v372 전면 리뉴얼: 1990s 한국 마트 (초기 이마트·킴스클럽·까르푸 감성 대형할인점!)
+     - 칙칙한 갈색 박스 폐창고 탈피 → 눈높이 컬러풀 한국 상품 진열대 + 상단 창고형 랙
+     - 중앙 밝은 유리문 냉장·유제품 쇼케이스 + 노랑/빨강 한국 마트 가격표 레일
+     - 천장 대형 통로 안내판 4기 + '가격파괴 초특가' 대형 현수막 2폭
+     - 전방 좌: 초특가 행사 평대 + 990원 POP / 전방 우: 90s 계산대(컨베이어+POS+번호등)
+  ══════════════════════════════════════════════════════════════════════════ */
   proto._buildKmart90Architecture = function() {
     const g = new THREE.Group();
     const aniso = this.maxAniso;
@@ -1584,126 +1888,248 @@ export function install(Theater, ctx) {
     const midZ  = (ROOM.zMax + ROOM.zMin) / 2;
     const aoMat = this._getAoStripMat();
 
-    // 1. 100% 순수 실사 창고 건축 PBR 재질 (시멘트 블록 · 골판 스틸 천장 · 셔터 · 크라프트 박스 · 위험 경고 띠)
+    // 1. 1990s 한국 대형마트 PBR 재질
     const concreteColMat = new THREE.MeshStandardMaterial({
-      color: 0xc2c6c0,
+      color: 0xd8dcd6,
       map: loadPbrTex(W + "kd89_wall_albedo.webp", { repeat: [1, 3], color: true, aniso }),
       normalMap: loadPbrTex(W + "kd89_wall_normal.webp", { repeat: [1, 3], color: false, aniso }),
-      roughness: 0.82, metalness: 0.0, envMapIntensity: 0.28,
+      roughness: 0.76, metalness: 0.0, envMapIntensity: 0.36,
     });
     const corCeilMat = new THREE.MeshStandardMaterial({
-      color: 0x3a4042,
+      color: 0x464e52,
       map: loadPbrTex(W + "km90_corrugated_albedo.webp", { repeat: [12, 16], color: true, aniso }),
       normalMap: loadPbrTex(W + "km90_corrugated_normal.webp", { repeat: [12, 16], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      roughness: 0.72, metalness: 0.42, envMapIntensity: 0.45,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughness: 0.68, metalness: 0.42, envMapIntensity: 0.50,
     });
     const silverDuctMat = new THREE.MeshStandardMaterial({
-      color: 0xaeb6ba,
+      color: 0xc2cacd,
       map: loadPbrTex(C + "brushed_metal_albedo.webp", { repeat: [2, 8], color: true, aniso }),
       normalMap: loadPbrTex(C + "brushed_metal_normal.webp", { repeat: [2, 8], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.34, metalness: 0.86, envMapIntensity: 1.25,
+      normalScale: new THREE.Vector2(0.50, 0.50),
+      roughness: 0.30, metalness: 0.88, envMapIntensity: 1.32,
     });
-    const rackGreenMat = new THREE.MeshStandardMaterial({
-      color: 0x1b5238, roughness: 0.46, metalness: 0.54, envMapIntensity: 0.58,
-    });
-    const rackWhiteMat = new THREE.MeshStandardMaterial({
-      color: 0xc8cac4, roughness: 0.52, metalness: 0.32, envMapIntensity: 0.48,
-    });
-    const palletYellowMat = new THREE.MeshStandardMaterial({
-      color: 0xb8942e, roughness: 0.62, metalness: 0.04, envMapIntensity: 0.34,
-    });
-    const woodPalletMat = new THREE.MeshStandardMaterial({
-      color: 0x7e6648, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.20,
-    });
+    const rackGreenMat  = new THREE.MeshStandardMaterial({ color: 0x166840, roughness: 0.42, metalness: 0.50, envMapIntensity: 0.62 });
+    const rackOrangeMat = new THREE.MeshStandardMaterial({ color: 0xd9661f, roughness: 0.44, metalness: 0.42, envMapIntensity: 0.56 });
+    const rackWhiteMat  = new THREE.MeshStandardMaterial({ color: 0xe2e4de, roughness: 0.46, metalness: 0.24, envMapIntensity: 0.52 });
+    const palletYellowMat = new THREE.MeshStandardMaterial({ color: 0xe6b822, roughness: 0.50, metalness: 0.04, envMapIntensity: 0.42 });
+    const woodPalletMat = new THREE.MeshStandardMaterial({ color: 0x8c704e, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.24 });
     const kraftBoxMat = new THREE.MeshStandardMaterial({
       map: loadPbrTex(W + "km90_kraft_box_albedo.webp", { repeat: [1, 1], color: true, aniso }),
       normalMap: loadPbrTex(W + "km90_kraft_box_normal.webp", { repeat: [1, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(0.90, 0.90),
       roughnessMap: loadPbrTex(W + "km90_kraft_box_rough.webp", { repeat: [1, 1], color: false, aniso }),
-      roughness: 0.86, metalness: 0.0, envMapIntensity: 0.22,
+      roughness: 0.84, metalness: 0.0, envMapIntensity: 0.24,
     });
     const shrinkWrapMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd8e0dc, roughness: 0.16, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.10,
-      transparent: true, opacity: 0.32, envMapIntensity: 1.45,
-    });
-    const shutterMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(W + "nc_shutter_albedo.webp", { repeat: [1.5, 1], color: true, aniso }),
-      normalMap: loadPbrTex(W + "nc_shutter_normal.webp", { repeat: [1.5, 1], color: false, aniso }),
-      normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: loadPbrTex(W + "nc_shutter_rough.webp", { repeat: [1.5, 1], color: false, aniso }),
-      color: 0x9ea6a4, roughness: 0.52, metalness: 0.58, envMapIntensity: 0.60,
+      color: 0xe0e8e4, roughness: 0.14, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.08,
+      transparent: true, opacity: 0.28, envMapIntensity: 1.50,
     });
     const hazardMat = new THREE.MeshStandardMaterial({
       map: loadPbrTex(W + "km90_hazard_stripe.webp", { repeat: [2, 1], color: true, aniso }),
-      roughness: 0.64, metalness: 0.04, envMapIntensity: 0.32,
+      roughness: 0.60, metalness: 0.04, envMapIntensity: 0.36,
     });
-    const redPipeMat = new THREE.MeshStandardMaterial({
-      color: 0x922620, roughness: 0.42, metalness: 0.48, envMapIntensity: 0.62,
-    });
-    const darkSteelMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2224, roughness: 0.48, metalness: 0.72, envMapIntensity: 0.58,
-    });
-    const dadoGreenMat = new THREE.MeshStandardMaterial({
-      color: 0x1e4434, roughness: 0.76, metalness: 0.04, envMapIntensity: 0.24,
-    });
-    const yellowLineMat = new THREE.MeshStandardMaterial({
-      color: 0xc2a034, roughness: 0.64, metalness: 0.0,
-    });
+    const redPipeMat   = new THREE.MeshStandardMaterial({ color: 0xc42822, roughness: 0.38, metalness: 0.46, envMapIntensity: 0.65 });
+    const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.46, metalness: 0.68, envMapIntensity: 0.60 });
+    const beltBlackMat = new THREE.MeshStandardMaterial({ color: 0x181a1c, roughness: 0.78, metalness: 0.06 });
+    const beigePosMat  = new THREE.MeshStandardMaterial({ color: 0xd6ccb6, roughness: 0.44, metalness: 0.06 });
+    const dadoGreenMat = new THREE.MeshStandardMaterial({ color: 0x165e3b, roughness: 0.62, metalness: 0.04, envMapIntensity: 0.30 });
+    const yellowLineMat = new THREE.MeshStandardMaterial({ color: 0xf0c224, roughness: 0.54, metalness: 0.0 });
     const benchGreenMat = new THREE.MeshStandardMaterial({
-      color: 0x26543c,
+      color: 0x1e6b46,
       map: loadPbrTex(C + "seat_fullgrain_albedo.webp", { repeat: [1.5, 1.0], color: true, aniso }),
       normalMap: loadPbrTex(C + "seat_fullgrain_normal.webp", { repeat: [1.5, 1.0], color: false, aniso }),
-      roughness: 0.46, metalness: 0.02, envMapIntensity: 0.52,
+      roughness: 0.44, metalness: 0.02, envMapIntensity: 0.56,
     });
-    const wiredGlassTex = loadPbrTex(W + "nc_wired_glass.webp", { repeat: [1, 1], color: true, aniso });
-    const coldDoorGlassMat = new THREE.MeshStandardMaterial({
-      map: wiredGlassTex, color: 0x364a4c, emissive: 0x9ed4d2, emissiveMap: wiredGlassTex, emissiveIntensity: 0.68,
-      roughness: 0.22, metalness: 0.08,
-    });
-    const fluoMat = new THREE.MeshBasicMaterial({ color: 0xeef8ee, transparent: true, opacity: 0.94 });
+    const fluoMat = new THREE.MeshBasicMaterial({ color: 0xf4fff6, transparent: true, opacity: 0.96 });
     const fluoHaloMat = new THREE.SpriteMaterial({
-      map: this.glowSpriteTex, color: 0xd0ebd4, transparent: true, opacity: 0.14,
+      map: this.glowSpriteTex, color: 0xdcf7e4, transparent: true, opacity: 0.16,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: true,
     });
     this.wonderFadeMats.push(
-      { m: coldDoorGlassMat, base: 1.0,  baseEmissive: 0.68, kind: "kmart90" },
-      { m: fluoMat,          base: 0.94, kind: "kmart90" },
-      { m: fluoHaloMat,      base: 0.14, kind: "kmart90" },
+      { m: fluoMat,     base: 0.96, kind: "kmart90" },
+      { m: fluoHaloMat, base: 0.16, kind: "kmart90" },
     );
 
-    // 2. 골판 스틸 노출 천장 + 철골 H-빔 + 대형 원형 은색 공조 덕트 3줄 + 빨간 소방 배관 + 줄형광등
+    // ── 고해상도 1990s 한국 마트 진열대 · 통로 안내판 · POP · 냉장 쇼케이스 캔버스 텍스처 ──
+    const makeShelfProductTex = (palette, headerTxt, headerBg) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        ctx.fillStyle = "#ecece6"; ctx.fillRect(0, 0, w, h);
+        // 상단 코너 띠
+        ctx.fillStyle = headerBg; ctx.fillRect(0, 0, w, 54);
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 28px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(headerTxt, w / 2, 28);
+        // 4단 컬러풀 1990s 한국 마트 상품 패키지 + 노랑/빨강 가격표 레일!
+        for (let row = 0; row < 4; row++) {
+          const yTop = 64 + row * 112;
+          ctx.fillStyle = "#d4d4cc"; ctx.fillRect(0, yTop, w, 96);
+          // 상품 팩 8~10개
+          const cnt = 8;
+          const pw = (w - 24) / cnt;
+          for (let i = 0; i < cnt; i++) {
+            const px = 12 + i * pw + 3;
+            const col = palette[(row * 3 + i) % palette.length];
+            const ph = 74 + ((i * 7 + row * 5) % 14);
+            ctx.fillStyle = col; ctx.fillRect(px, yTop + 92 - ph, pw - 6, ph);
+            // 라벨 띠 (90년대 과자·라면·세제 패키지 느낌)
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            ctx.fillRect(px + 4, yTop + 92 - ph + 14, pw - 14, 18);
+            ctx.fillStyle = "rgba(0,0,0,0.22)";
+            ctx.fillRect(px + 4, yTop + 92 - ph + 38, pw - 18, 8);
+            ctx.fillStyle = "rgba(255,255,255,0.22)";
+            ctx.fillRect(px + 2, yTop + 92 - ph, 5, ph);
+          }
+          // 선반 철제 엣지 + 노란/빨간 가격표 택!
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, yTop + 94, w, 16);
+          ctx.fillStyle = "#c8c8c0"; ctx.fillRect(0, yTop + 108, w, 4);
+          for (let ti = 0; ti < 4; ti++) {
+            const tx = 26 + ti * 124;
+            ctx.fillStyle = (ti % 2 === 0) ? "#ffdf2b" : "#e63228";
+            ctx.fillRect(tx, yTop + 95, 58, 13);
+            ctx.fillStyle = (ti % 2 === 0) ? "#111" : "#fff";
+            ctx.fillRect(tx + 6, yTop + 99, 34, 4);
+          }
+        }
+      }, { w: 512, h: 512, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeCoolerTex = () => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        // 밝게 빛나는 90년대 냉장 유제품·음료 쇼케이스
+        ctx.fillStyle = "#e8f6fb"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#0e6b4a"; ctx.fillRect(0, 0, w, 68);
+        ctx.fillStyle = "#ffea58"; ctx.font = "900 32px 'Noto Sans KR', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("신선 냉장 · 우유 · 유제품 · 음료", w / 2, 35);
+        const cols = ["#2563eb", "#16a34a", "#f59e0b", "#ef4444", "#ffffff", "#06b6d4", "#facc15"];
+        for (let r = 0; r < 4; r++) {
+          const y0 = 84 + r * 102;
+          ctx.fillStyle = "#cde5ee"; ctx.fillRect(14, y0, w - 28, 86);
+          for (let c = 0; c < 11; c++) {
+            const x0 = 22 + c * 43;
+            ctx.fillStyle = cols[(r * 4 + c) % cols.length];
+            ctx.fillRect(x0, y0 + 18, 32, 64);
+            ctx.fillStyle = "rgba(255,255,255,0.75)";
+            ctx.fillRect(x0 + 4, y0 + 28, 24, 14);
+          }
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(14, y0 + 84, w - 28, 12);
+          ctx.fillStyle = "#ffe135";
+          for (let p = 0; p < 5; p++) ctx.fillRect(30 + p * 92, y0 + 86, 46, 8);
+        }
+        // 유리문 3분할 프레임 & 손잡이
+        ctx.strokeStyle = "#526068"; ctx.lineWidth = 10;
+        for (let d = 0; d < 3; d++) {
+          const dx = 12 + d * ((w - 24) / 3);
+          const dw = (w - 24) / 3;
+          ctx.strokeRect(dx, 74, dw, h - 86);
+          ctx.fillStyle = "#94a3b8"; ctx.fillRect(dx + dw - 22, h * 0.45, 9, 96);
+        }
+      }, { w: 512, h: 512, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeAisleSignTex = (numStr, mainTxt, subTxt, bgHex, badgeBg, badgeFg) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        ctx.fillStyle = bgHex; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
+        // 왼쪽 큼직한 통로 번호 배지
+        ctx.fillStyle = badgeBg; ctx.fillRect(22, 22, 132, h - 44);
+        ctx.fillStyle = badgeFg; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "900 84px 'Archivo', sans-serif";
+        ctx.fillText(numStr, 88, h * 0.46);
+        ctx.font = "800 22px 'Noto Sans KR', sans-serif";
+        ctx.fillText("통로", 88, h * 0.80);
+        // 오른쪽 한국어 카테고리 굵은 고딕
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "left";
+        ctx.font = "900 46px 'Noto Sans KR', sans-serif";
+        ctx.fillText(mainTxt, 178, h * 0.40);
+        ctx.fillStyle = badgeBg; ctx.font = "800 26px 'Noto Sans KR', sans-serif";
+        ctx.fillText(subTxt, 178, h * 0.74);
+      }, { w: 680, h: 176, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeSaleBannerTex = (topTxt, bigTxt, bgHex, stripeHex) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        ctx.fillStyle = bgHex; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = stripeHex; ctx.fillRect(0, 0, w, 24); ctx.fillRect(0, h - 24, w, 24);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff5b8"; ctx.font = "900 32px 'Noto Sans KR', sans-serif";
+        ctx.fillText(topTxt, w / 2, h * 0.30);
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 62px 'Noto Sans KR', sans-serif";
+        ctx.fillText(bigTxt, w / 2, h * 0.66);
+      }, { w: 960, h: 210, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makePopSignTex = (topTxt, priceTxt, subTxt) => {
+      const t = makeCanvasTex(512, (ctx, w, h) => {
+        ctx.fillStyle = "#ffe424"; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#d9221a"; ctx.lineWidth = 18; ctx.strokeRect(12, 12, w - 24, h - 24);
+        ctx.fillStyle = "#d9221a"; ctx.fillRect(24, 24, w - 48, 86);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 48px 'Noto Sans KR', sans-serif";
+        ctx.fillText(topTxt, w / 2, 68);
+        ctx.fillStyle = "#d91810"; ctx.font = "900 108px 'Archivo', 'Noto Sans KR', sans-serif";
+        ctx.fillText(priceTxt, w / 2, h * 0.56);
+        ctx.fillStyle = "#181818"; ctx.font = "900 34px 'Noto Sans KR', sans-serif";
+        ctx.fillText(subTxt, w / 2, h * 0.84);
+      }, { w: 512, h: 384, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    const makeLaneLightTex = (laneNum) => {
+      const t = makeCanvasTex(256, (ctx, w, h) => {
+        ctx.fillStyle = "#ffdf24"; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#146b3e"; ctx.lineWidth = 14; ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = "#146b3e"; ctx.fillRect(16, 16, w - 32, 62);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 32px 'Noto Sans KR', sans-serif";
+        ctx.fillText("계 산 대", w / 2, 47);
+        ctx.fillStyle = "#111111"; ctx.font = "900 116px 'Archivo', sans-serif";
+        ctx.fillText(String(laneNum), w / 2, h * 0.65);
+      }, { w: 256, h: 256, color: true, aniso });
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    };
+
+    // 2. 골판 스틸 노출 천장 + 철골 H-빔 + 원형 은색 공조 덕트 3줄 + 빨간 소방 배관 + 밝은 줄형광등
     const ceilPl = new THREE.Mesh(new THREE.PlaneGeometry(wallW + 0.4, roomD + 0.4), corCeilMat);
     ceilPl.rotation.x = Math.PI / 2;
     ceilPl.position.set(0, hallCeilY, midZ);
     g.add(ceilPl);
 
     for (const bz of [-18.0, -10.0, -2.0, 6.0, 14.0, 22.0]) {
-      const hBeam = new THREE.Mesh(new THREE.BoxGeometry(wallW - 0.2, 0.58, 0.34), darkSteelMat);
-      hBeam.position.set(0, hallCeilY - 0.35, bz);
+      const hBeam = new THREE.Mesh(new THREE.BoxGeometry(wallW - 0.2, 0.56, 0.34), darkSteelMat);
+      hBeam.position.set(0, hallCeilY - 0.34, bz);
       g.add(hBeam);
     }
     for (const dx of [-13.8, 0, 13.8]) {
-      const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, roomD - 0.6, 18), silverDuctMat);
+      const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.60, roomD - 0.6, 16), silverDuctMat);
       duct.rotation.x = Math.PI / 2;
-      duct.position.set(dx, hallCeilY - 1.35, midZ);
+      duct.position.set(dx, hallCeilY - 1.32, midZ);
       g.add(duct);
       for (let dz = -20.0; dz <= 24.0; dz += 5.5) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.04, 8, 18), darkSteelMat);
-        ring.position.set(dx, hallCeilY - 1.35, dz);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 8, 16), darkSteelMat);
+        ring.position.set(dx, hallCeilY - 1.32, dz);
         g.add(ring);
       }
     }
     for (const sx of [-1, 1]) {
-      // 바닥 노란 안전 통로 라인 (x = ±11.2m) + 시멘트 블록 벽 하단 짙은 초록 페인트 허리띠
-      const floorLine = new THREE.Mesh(new THREE.PlaneGeometry(0.14, roomD - 1.4), yellowLineMat);
+      const floorLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, roomD - 1.4), yellowLineMat);
       floorLine.rotation.x = -Math.PI / 2;
       floorLine.position.set(sx * 11.2, yF + 0.015, midZ);
       const wallDado = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, roomD - 0.4), dadoGreenMat);
       wallDado.position.set(sx * (ROOM.xMax - 0.04), yF + 0.675, midZ);
-      const dadoTrim = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, roomD - 0.4), yellowLineMat);
-      dadoTrim.position.set(sx * (ROOM.xMax - 0.05), yF + 1.38, midZ);
+      const dadoTrim = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, roomD - 0.4), yellowLineMat);
+      dadoTrim.position.set(sx * (ROOM.xMax - 0.05), yF + 1.39, midZ);
       const fPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, roomD - 0.6, 10), redPipeMat);
       fPipe.rotation.x = Math.PI / 2;
       fPipe.position.set(sx * 9.8, hallCeilY - 0.95, midZ);
@@ -1711,11 +2137,14 @@ export function install(Theater, ctx) {
 
       for (const fx of [5.4, 11.4]) {
         for (let fz = -18.5; fz <= 23.5; fz += 5.2) {
-          const fix = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 3.6), rackWhiteMat);
+          const fix = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 3.8), rackWhiteMat);
           fix.position.set(sx * fx, hallCeilY - 1.55, fz);
-          const tube = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 3.45), fluoMat);
+          const tube = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 3.65), fluoMat);
           tube.position.set(sx * fx, hallCeilY - 1.61, fz);
-          g.add(fix, tube);
+          const sp = new THREE.Sprite(fluoHaloMat);
+          sp.position.set(sx * fx, hallCeilY - 1.95, fz);
+          sp.scale.set(4.6, 2.2, 1);
+          g.add(fix, tube, sp);
         }
       }
       const aoFl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, roomD - 0.4), aoMat);
@@ -1725,28 +2154,55 @@ export function install(Theater, ctx) {
       g.add(aoFl);
     }
 
-    // 3. 콘크리트 기둥 8본 (노란-검정 위험 경고 범퍼 띠!) + 천장 CCTV 돔 카메라 2기
+    // 3. 콘크리트 기둥 8본 (노랑-검정 범퍼 + 눈높이 90년대 마트 노랑/빨강 POP 포스터 부착!)
+    const colPopTex = makePopSignTex("가격파괴", "1+1", "매일 최저가 할인");
+    const colPopMat = new THREE.MeshStandardMaterial({
+      map: colPopTex, emissive: 0xffe880, emissiveMap: colPopTex, emissiveIntensity: 0.24, roughness: 0.48,
+    });
+    this.wonderFadeMats.push({ m: colPopMat, base: 1.0, baseEmissive: 0.24, kind: "kmart90" });
+
     const colZs = [-16.0, -4.0, 8.0, 20.0];
     const colH = hallCeilY - yF;
     for (const sx of [-1, 1]) {
-      colZs.forEach((cz) => {
+      colZs.forEach((cz, ci) => {
         const cx = sx * 13.0;
         const col = new THREE.Mesh(new THREE.BoxGeometry(1.10, colH - 1.15, 1.10), concreteColMat);
         col.position.set(cx, yF + 1.15 + (colH - 1.15) / 2, cz);
         const hazBase = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.15, 1.16), hazardMat);
         hazBase.position.set(cx, yF + 0.575, cz);
         g.add(col, hazBase);
+        if (ci === 1 || ci === 2) {
+          const popP = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.72), colPopMat);
+          popP.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+          popP.position.set(cx - sx * 0.56, yF + 2.35, cz);
+          g.add(popP);
+        }
       });
     }
-    for (const cz of [-6.0, 12.0]) {
-      const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), darkSteelMat);
-      mount.position.set(0, hallCeilY - 0.8, cz);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), darkSteelMat);
-      dome.position.set(0, hallCeilY - 1.65, cz);
-      g.add(mount, dome);
-    }
 
-    // 4. ★ 100% 실사 창고형 3D 철제 파렛트 랙 + 크라프트 골판지 박스 적재 + 하역장 셔터 & 냉장창고 철문 (단색 장난감/사진 0%!)
+    // 4. ★ 1990s 한국 대형할인점 하이브리드 진열대!
+    //    - 1단 눈높이(0~2.15m): 다채로운 한국 마트 상품 진열 + 가격표 레일 (물류창고 느낌 완전 탈피!)
+    //    - 중앙 베이(bi===2): 밝게 빛나는 유리문 냉장·유제품 쇼케이스!
+    //    - 2~3단 상부(2.2~6.6m): 초록/주황 창고형 파렛트 랙 + 재고 박스 적재!
+    const shelfMats = [
+      makeShelfProductTex(["#d9261c", "#f59e0b", "#ef4444", "#fbbf24", "#15803d", "#dc2626"], "라면 · 스낵 · 과자", "#c81e1e"),
+      makeShelfProductTex(["#0284c7", "#16a34a", "#f97316", "#eab308", "#0ea5e9", "#22c55e"], "음료 · 주스 · 생수", "#0369a1"),
+      makeShelfProductTex(["#2563eb", "#10b981", "#ec4899", "#f8fafc", "#38bdf8", "#a855f7"], "세제 · 화장지 · 생활", "#15803d"),
+      makeShelfProductTex(["#b45309", "#dc2626", "#ca8a04", "#1d4ed8", "#16a34a", "#f59e0b"], "통조림 · 식용유 · 선물", "#b45309"),
+    ].map((tex) => {
+      const m = new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22, roughness: 0.44, metalness: 0.04,
+      });
+      this.wonderFadeMats.push({ m, base: 1.0, baseEmissive: 0.22, kind: "kmart90" });
+      return m;
+    });
+
+    const coolerTex = makeCoolerTex();
+    const coolerMat = new THREE.MeshStandardMaterial({
+      map: coolerTex, emissive: 0xdff8ff, emissiveMap: coolerTex, emissiveIntensity: 0.56, roughness: 0.16, metalness: 0.08,
+    });
+    this.wonderFadeMats.push({ m: coolerMat, base: 1.0, baseEmissive: 0.56, kind: "kmart90" });
+
     const bayZs = [-18.0, -9.0, 0.0, 9.0, 18.0];
     const bayW = 7.8, rackD = 1.85;
     for (const sx of [-1, 1]) {
@@ -1754,30 +2210,21 @@ export function install(Theater, ctx) {
       const rxFront  = sx * (ROOM.xMax - rackD - 0.14);
 
       bayZs.forEach((bz, bi) => {
-        // 중앙 1베이(bi === 2)는 냉장·하역 창고 출입구 (아연도금 셔터 + 철망 유리 양개문 — 실제 마트 동선!)
         if (bi === 2) {
-          const dW = 5.2, dH = 4.2;
-          const sh = new THREE.Mesh(new THREE.BoxGeometry(0.14, dH, dW), shutterMat);
-          sh.position.set(sx * (ROOM.xMax - 0.16), yF + dH / 2, bz);
-          const hood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, dW + 0.4), darkSteelMat);
-          hood.position.set(sx * (ROOM.xMax - 0.24), yF + dH + 0.22, bz);
-          // 셔터 옆 철망 유리창이 달린 스테인리스 냉장창고 스윙 도어
-          const doorZ = bz + 3.4;
-          const swDoor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.75, 1.35), silverDuctMat);
-          swDoor.position.set(sx * (ROOM.xMax - 0.18), yF + 1.375, doorZ);
-          const port = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.72), coldDoorGlassMat);
-          port.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-          port.position.set(sx * (ROOM.xMax - 0.26), yF + 1.88, doorZ);
-          g.add(sh, hood, swDoor, port);
-          for (const ds of [-1, 1]) {
-            const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.05, 12), hazardMat);
-            bollard.position.set(sx * (ROOM.xMax - 0.85), yF + 0.525, bz + ds * (dW / 2 + 0.25));
-            g.add(bollard);
-          }
+          // 중앙 베이: 밝게 빛나는 90년대 유리문 냉장·유제품 쇼케이스!
+          const cW = 7.2, cH = 3.25;
+          const cBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, cH, cW), rackWhiteMat);
+          cBody.position.set(sx * (ROOM.xMax - 0.80), yF + cH / 2, bz);
+          const cFace = new THREE.Mesh(new THREE.PlaneGeometry(cW - 0.2, cH - 0.14), coolerMat);
+          cFace.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+          cFace.position.set(sx * (ROOM.xMax - 1.54), yF + cH / 2, bz);
+          const cRail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, cW + 0.1), rackGreenMat);
+          cRail.position.set(sx * (ROOM.xMax - 1.62), yF + 0.10, bz);
+          g.add(cBody, cFace, cRail);
           return;
         }
 
-        // 나머지 4베이: 실제 3D 중량물 창고형 파렛트 랙 (화이트 기둥 + 초록 로드 빔 3단 + 크라프트 골판지 팔레트 적재!)
+        // 철제 기둥 & 하단 보호 범퍼
         for (const dzOff of [-bayW / 2, 0, bayW / 2]) {
           const postF = new THREE.Mesh(new THREE.BoxGeometry(0.14, 6.8, 0.14), rackWhiteMat);
           postF.position.set(rxFront, yF + 3.4, bz + dzOff);
@@ -1785,41 +2232,50 @@ export function install(Theater, ctx) {
           postB.position.set(sx * (ROOM.xMax - 0.20), yF + 3.4, bz + dzOff);
           g.add(postF, postB);
         }
-        // 하단 노란 철제 보호 범퍼 레일
         const railGuard = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, bayW + 0.2), palletYellowMat);
         railGuard.position.set(rxFront - sx * 0.08, yF + 0.09, bz);
         g.add(railGuard);
 
-        for (const by of [2.10, 4.35, 6.55]) {
-          const beamF = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, bayW), rackGreenMat);
+        for (const [bIdx, by] of [[0, 2.25], [1, 4.45], [2, 6.60]]) {
+          const beamMat = (bIdx === 0) ? rackOrangeMat : rackGreenMat;
+          const beamF = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, bayW), beamMat);
           beamF.position.set(rxFront, yF + by, bz);
-          const beamB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, bayW), rackGreenMat);
+          const beamB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, bayW), beamMat);
           beamB.position.set(sx * (ROOM.xMax - 0.20), yF + by, bz);
           g.add(beamF, beamB);
         }
 
-        // 3단(바닥 0.0m · 2층 2.19m · 3층 4.44m) 모두 100% 실제 크라프트 골판지 팔레트 박스 & 수축필름 팔레트 적재!
-        for (const [ti, tierY] of [[0, 0.0], [1, 2.19], [2, 4.44]]) {
+        // 1단 눈높이(0.0~2.15m): 다채로운 한국 상품 진열 패널 2면 (좌/우 반씩 분할)
+        const sMat = shelfMats[(bi + (sx > 0 ? 2 : 0)) % shelfMats.length];
+        const shelfBlock = new THREE.Mesh(new THREE.BoxGeometry(1.56, 2.12, bayW - 0.26), rackWhiteMat);
+        shelfBlock.position.set(rxCenter, yF + 1.06, bz);
+        g.add(shelfBlock);
+        for (const pzOff of [-1.88, 1.88]) {
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(3.64, 2.04), sMat);
+          face.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+          face.position.set(rxFront + sx * 0.06, yF + 1.08, bz + pzOff);
+          g.add(face);
+        }
+
+        // 2~3단 상부(2.34m · 4.54m): 창고형 마트 재고 팔레트 박스 적재
+        for (const [ti, tierY] of [[1, 2.34], [2, 4.54]]) {
           for (const [pi, pzOff] of [[0, -1.95], [1, 1.95]]) {
-            const pal = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.15, 2.85), (ti === 0) ? palletYellowMat : woodPalletMat);
+            const pal = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.15, 2.85), (ti === 1) ? palletYellowMat : woodPalletMat);
             pal.position.set(rxCenter, yF + tierY + 0.075, bz + pzOff);
             g.add(pal);
-
-            // 팔레트 위 자연스럽게 2단으로 적재된 골판지 배송 카톤 박스들 (색상·높이 미세 변주!)
             for (const [dxB, dzB, bh, dyOff] of [
-              [-0.32, -0.72, 0.72, 0.00], [ 0.32, -0.72, 0.72, 0.00],
-              [-0.32,  0.72, 0.72, 0.00], [ 0.32,  0.72, 0.72, 0.00],
-              [ 0.00, -0.68, 0.68, 0.72], [ 0.00,  0.68, 0.68, 0.72],
+              [-0.32, -0.72, 0.70, 0.00], [ 0.32, -0.72, 0.70, 0.00],
+              [-0.32,  0.72, 0.70, 0.00], [ 0.32,  0.72, 0.70, 0.00],
+              [ 0.00, -0.68, 0.66, 0.70], [ 0.00,  0.68, 0.66, 0.70],
             ]) {
               const bwB = (dyOff > 0) ? 1.18 : 0.58;
               const box = new THREE.Mesh(new THREE.BoxGeometry(bwB, bh, 1.24), kraftBoxMat);
               box.position.set(rxCenter + dxB, yF + tierY + 0.15 + dyOff + bh / 2, bz + pzOff + dzB);
               g.add(box);
             }
-            // 일부 팔레트는 실제 창고형 마트 특유의 투명 랩(Shrink-wrap) 포장 반사 덮개!
-            if ((bi + ti + pi) % 3 === 0) {
-              const wrap = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.44, 2.74), shrinkWrapMat);
-              wrap.position.set(rxCenter, yF + tierY + 0.15 + 0.72, bz + pzOff);
+            if ((bi + ti + pi) % 2 === 0) {
+              const wrap = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.40, 2.74), shrinkWrapMat);
+              wrap.position.set(rxCenter, yF + tierY + 0.15 + 0.70, bz + pzOff);
               g.add(wrap);
             }
           }
@@ -1827,67 +2283,117 @@ export function install(Theater, ctx) {
       });
     }
 
-    // 5. 천장 매달림 90년대 굵은 고딕 통로 안내판 (노란 식품 / 파란 가전)
-    const signYTex = loadPbrTex(W + "km90_sign_yellow.webp", { repeat: [1, 1], color: true, aniso });
-    const signBTex = loadPbrTex(W + "km90_sign_blue.webp",   { repeat: [1, 1], color: true, aniso });
-    // 1990s 한국 마트 코발트블루 PVC 행잉 간판 (전화기 · 뚜띠 균일가전 스타일!)
-    const signYMat = new THREE.MeshStandardMaterial({
-      map: signYTex, color: 0xdce0ee, emissive: 0x9eb0e6, emissiveMap: signYTex, emissiveIntensity: 0.42,
-      roughness: 0.46, metalness: 0.04, envMapIntensity: 0.55, side: THREE.DoubleSide,
-    });
-    const signBMat = new THREE.MeshStandardMaterial({
-      map: signBTex, color: 0xdce0ee, emissive: 0x9eb0e6, emissiveMap: signBTex, emissiveIntensity: 0.42,
-      roughness: 0.46, metalness: 0.04, envMapIntensity: 0.55, side: THREE.DoubleSide,
-    });
-    this.wonderFadeMats.push(
-      { m: signYMat, base: 1.0, baseEmissive: 0.42, kind: "kmart90" },
-      { m: signBMat, base: 1.0, baseEmissive: 0.42, kind: "kmart90" },
-    );
-    [[-9.2, -10.0, signYMat], [9.2, -10.0, signBMat], [-9.2, 10.0, signYMat], [9.2, 10.0, signBMat]].forEach(([hx, hz, smat]) => {
-      const sY = yF + 5.6;
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.96, 0.08), smat);
-      panel.position.set(hx, sY, hz);
+    // 5. ★ 천장 매달림 1990s 한국 마트 통로 번호 안내판 4기 + '가격파괴 초특가' 대형 현수막 2폭!
+    const aisleSpecs = [
+      { x: -9.4, z: -9.5, n: "1", m: "라면 · 과자 · 식품", s: "통조림 · 식용유 · 커피", bg: "#146b3e", bBg: "#ffdf24", bFg: "#111111" },
+      { x:  9.4, z: -9.5, n: "2", m: "음료 · 우유 · 냉장", s: "주스 · 생수 · 아이스크림", bg: "#144994", bBg: "#ffdf24", bFg: "#111111" },
+      { x: -9.4, z:  9.5, n: "3", m: "세제 · 화장지 · 생활", s: "주방 · 욕실 · 청소용품", bg: "#b82018", bBg: "#ffdf24", bFg: "#111111" },
+      { x:  9.4, z:  9.5, n: "4", m: "가전 · 문구 · 비디오", s: "카세트 · 공구 · 완구",   bg: "#146b3e", bBg: "#ffffff", bFg: "#146b3e" },
+    ];
+    aisleSpecs.forEach((as) => {
+      const aTex = makeAisleSignTex(as.n, as.m, as.s, as.bg, as.bBg, as.bFg);
+      const aMat = new THREE.MeshStandardMaterial({
+        map: aTex, emissive: 0xffffff, emissiveMap: aTex, emissiveIntensity: 0.44, roughness: 0.36, side: THREE.DoubleSide,
+      });
+      this.wonderFadeMats.push({ m: aMat, base: 1.0, baseEmissive: 0.44, kind: "kmart90" });
+      const sY = yF + 5.7;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.08, 0.08), aMat);
+      panel.position.set(as.x, sY, as.z);
       const wireL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, hallCeilY - sY - 0.5, 6), silverDuctMat);
-      wireL.position.set(hx - 1.5, (hallCeilY + sY + 0.5) / 2, hz);
+      wireL.position.set(as.x - 1.65, (hallCeilY + sY + 0.5) / 2, as.z);
       const wireR = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, hallCeilY - sY - 0.5, 6), silverDuctMat);
-      wireR.position.set(hx + 1.5, (hallCeilY + sY + 0.5) / 2, hz);
+      wireR.position.set(as.x + 1.65, (hallCeilY + sY + 0.5) / 2, as.z);
       g.add(panel, wireL, wireR);
     });
 
-    // 6. 전방 좌·우 폐장 후 아일랜드 부스 (좌: 빨강/흰색 천막 어닝 스테인리스 시식대 / 우: 빈 초록 철제 평대 & 적재 팔레트 — 장난감 음식 0%!)
-    const awningTex = loadPbrTex(W + "km90_awning.webp", { repeat: [2, 1], color: true, aniso });
-    const awningMat = new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.80, side: THREE.DoubleSide });
+    // 천장 중앙 대형 가로 세일 현수막 2폭 (스크린 위로 여유 있게 배치!)
+    const saleBannerSpecs = [
+      { z: -2.0, top: "1990s 가격파괴 대할인점", big: "매일 최저가 초특가 大잔치!", bg: "#c81e1e", st: "#ffe124" },
+      { z: 14.0, top: "주말 알뜰 장보기 특매", big: "산지직송 신선식품 · 1+1 기획", bg: "#146b3e", st: "#ffe124" },
+    ];
+    saleBannerSpecs.forEach((sb) => {
+      const tex = makeSaleBannerTex(sb.top, sb.big, sb.bg, sb.st);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.36, roughness: 0.52, side: THREE.DoubleSide,
+      });
+      this.wonderFadeMats.push({ m: mat, base: 1.0, baseEmissive: 0.36, kind: "kmart90" });
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.95), mat);
+      pl.position.set(0, hallCeilY - 3.05, sb.z);
+      g.add(pl);
+    });
 
+    // 6. ★ 전방 좌·우 1990s 한국 마트 시그니처!
+    // 좌측 (x = -8.6, z = -11.8): 초특가 행사 평대 + 빨강/흰색 천막 어닝 + 대형 노란 POP 가격표 ('오늘의 초특가 990원')!
+    const awningTex = loadPbrTex(W + "km90_awning.webp", { repeat: [2, 1], color: true, aniso });
+    const awningMat = new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.72, side: THREE.DoubleSide });
     const lBooth = new THREE.Group();
-    const lBase = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.86, 1.75), rackWhiteMat);
+    const lBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.86, 1.80), rackGreenMat);
     lBase.position.y = 0.43;
-    const lTop = new THREE.Mesh(new THREE.BoxGeometry(3.18, 0.06, 1.82), silverDuctMat);
-    lTop.position.y = 0.89;
-    const awnCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 3.30, 16, 1, true, 0, Math.PI), awningMat);
+    const lRim = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.08, 1.86), palletYellowMat);
+    lRim.position.y = 0.88;
+    const awnCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.04, 3.36, 16, 1, true, 0, Math.PI), awningMat);
     awnCyl.rotation.z = Math.PI / 2;
-    awnCyl.position.set(0, 2.38, 0);
-    lBooth.add(lBase, lTop, awnCyl);
-    for (const [px, pz] of [[-1.52, -0.86], [1.52, -0.86], [-1.52, 0.86], [1.52, 0.86]]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.40, 8), silverDuctMat);
-      pole.position.set(px, 1.20, pz);
+    awnCyl.position.set(0, 2.48, 0);
+    // 평대 위 상품 묶음 박스들 + 높이 솟은 노란색 '990원' 특가 POP 스탠드!
+    for (const [bx, bz, col] of [[-0.95, 0, 0xd9261c], [0, 0, 0xf59e0b], [0.95, 0, 0x2563eb]]) {
+      const pk = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 1.15), new THREE.MeshStandardMaterial({ color: col, roughness: 0.46 }));
+      pk.position.set(bx, 1.12, bz);
+      lBooth.add(pk);
+    }
+    const popPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.10, 8), silverDuctMat);
+    popPole.position.set(0, 1.45, 0.2);
+    const popTex = makePopSignTex("오늘의 초특가", "990원", "1인 2개 한정 · 파격할인");
+    const popMat = new THREE.MeshStandardMaterial({
+      map: popTex, emissive: 0xfff08a, emissiveMap: popTex, emissiveIntensity: 0.40, roughness: 0.38, side: THREE.DoubleSide,
+    });
+    this.wonderFadeMats.push({ m: popMat, base: 1.0, baseEmissive: 0.40, kind: "kmart90" });
+    const popBoard = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.92, 0.04), popMat);
+    popBoard.position.set(0, 1.98, 0.2);
+    lBooth.add(lBase, lRim, awnCyl, popPole, popBoard);
+    for (const [px, pz] of [[-1.56, -0.88], [1.56, -0.88], [-1.56, 0.88], [1.56, 0.88]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.50, 8), silverDuctMat);
+      pole.position.set(px, 1.25, pz);
       lBooth.add(pole);
     }
     lBooth.position.set(-8.6, yF, -11.8);
     lBooth.rotation.y = 0.24;
     g.add(lBooth);
 
-    const rBooth = new THREE.Group();
-    const rPal = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 1.8), palletYellowMat);
-    rPal.position.y = 0.08;
-    rBooth.add(rPal);
-    for (const [bx, bz, bh, by] of [[-0.6, -0.4, 0.72, 0.16], [0.6, -0.4, 0.72, 0.16], [-0.6, 0.4, 0.72, 0.16], [0.6, 0.4, 0.72, 0.16], [0, 0, 0.68, 0.88]]) {
-      const cb = new THREE.Mesh(new THREE.BoxGeometry(1.08, bh, 0.72), kraftBoxMat);
-      cb.position.set(bx, by + bh / 2, bz);
-      rBooth.add(cb);
-    }
-    rBooth.position.set(8.6, yF, -11.8);
-    rBooth.rotation.y = -0.24;
-    g.add(rBooth);
+    // 우측 (x = +8.6, z = -11.8): 1990s 한국 마트 계산대 (검은 컨베이어 벨트 + 베이지 구형 CRT POS + 높이 솟은 노란 발광 '계산대 1' 번호등!)
+    const ckBooth = new THREE.Group();
+    const ckBody = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.88, 3.10), rackGreenMat);
+    ckBody.position.y = 0.44;
+    const ckTrim = new THREE.Mesh(new THREE.BoxGeometry(1.09, 0.06, 3.14), palletYellowMat);
+    ckTrim.position.y = 0.86;
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 1.85), beltBlackMat);
+    belt.position.set(-0.14, 0.90, 0.42);
+    const scanGlass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.36), silverDuctMat);
+    scanGlass.position.set(-0.14, 0.90, -0.72);
+    // 구형 베이지 CRT POS 모니터 + 키보드 계산기
+    const posBase = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.36), beigePosMat);
+    posBase.position.set(0.18, 0.96, -0.78);
+    const posCrt = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.34), beigePosMat);
+    posCrt.position.set(0.18, 1.24, -0.76);
+    const posScr = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.22), fluoMat);
+    posScr.position.set(0.18, 1.25, -0.585);
+    // 높이 솟은 노란색 발광 '계산대 1' 번호등 폴!
+    const lanePole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.15, 10), silverDuctMat);
+    lanePole.position.set(0.36, 1.92, -1.25);
+    const laneTex = makeLaneLightTex(1);
+    const laneMat = new THREE.MeshStandardMaterial({
+      map: laneTex, emissive: 0xffe860, emissiveMap: laneTex, emissiveIntensity: 0.65, roughness: 0.28,
+    });
+    this.wonderFadeMats.push({ m: laneMat, base: 1.0, baseEmissive: 0.65, kind: "kmart90" });
+    const laneCube = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), laneMat);
+    laneCube.position.set(0.36, 3.15, -1.25);
+    // 크롬 줄서기 가드레일
+    const gRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 8), silverDuctMat);
+    gRail.rotation.x = Math.PI / 2;
+    gRail.position.set(-0.98, 0.82, 0.35);
+    ckBooth.add(ckBody, ckTrim, belt, scanGlass, posBase, posCrt, posScr, lanePole, laneCube, gRail);
+    ckBooth.position.set(8.6, yF, -11.8);
+    ckBooth.rotation.y = -0.32;
+    g.add(ckBooth);
 
     // 7. 3D 크롬 쇼핑카트 4대 + 1990s 마트 쉼터 벤치 6기 (24석)
     const makeShoppingCart = (cx, cz, ry) => {
@@ -1958,21 +2464,21 @@ export function install(Theater, ctx) {
       }
     }
 
-    // 8. 심야 창고형 마트 차가운 녹백색 형광등 4축 조명 (과노출 제거 → 깊은 창고 그림자!)
-    const kmL1 = new THREE.PointLight(0xe0f0e2, 32, 50, 1.48);
-    kmL1.position.set(-7.5, hallCeilY - 3.0, -5.0);
-    const kmL2 = new THREE.PointLight(0xe0f0e2, 32, 50, 1.48);
-    kmL2.position.set( 7.5, hallCeilY - 3.0, -5.0);
-    const kmL3 = new THREE.PointLight(0xd8e8dc, 28, 48, 1.50);
-    kmL3.position.set(-7.5, hallCeilY - 3.0, 14.0);
-    const kmL4 = new THREE.PointLight(0xd8e8dc, 28, 48, 1.50);
-    kmL4.position.set( 7.5, hallCeilY - 3.0, 14.0);
+    // 8. 1990s 한국 대형마트 밝고 선명한 주광색 형광등 4축 조명
+    const kmL1 = new THREE.PointLight(0xf0faf2, 48, 54, 1.40);
+    kmL1.position.set(-7.5, hallCeilY - 2.8, -5.0);
+    const kmL2 = new THREE.PointLight(0xf0faf2, 48, 54, 1.40);
+    kmL2.position.set( 7.5, hallCeilY - 2.8, -5.0);
+    const kmL3 = new THREE.PointLight(0xeaf6ee, 44, 52, 1.42);
+    kmL3.position.set(-7.5, hallCeilY - 2.8, 14.0);
+    const kmL4 = new THREE.PointLight(0xeaf6ee, 44, 52, 1.42);
+    kmL4.position.set( 7.5, hallCeilY - 2.8, 14.0);
     g.add(kmL1, kmL2, kmL3, kmL4);
     this.wonderLights.push(
-      { l: kmL1, base: 32, kind: "kmart90" },
-      { l: kmL2, base: 32, kind: "kmart90" },
-      { l: kmL3, base: 28, kind: "kmart90" },
-      { l: kmL4, base: 28, kind: "kmart90" },
+      { l: kmL1, base: 48, kind: "kmart90" },
+      { l: kmL2, base: 48, kind: "kmart90" },
+      { l: kmL3, base: 44, kind: "kmart90" },
+      { l: kmL4, base: 44, kind: "kmart90" },
     );
 
     g.visible = !!(this.pal && this.pal.kmart90);

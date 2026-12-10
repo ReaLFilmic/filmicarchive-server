@@ -40,7 +40,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=368";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=372";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -998,23 +998,22 @@ function buildCinemaEnvMap(renderer, pal) {
   }
 
   if (pal && pal.kdept89) {
-    // 1989 한국 백화점 HDRI: 형광등 백화점 평천장 확산광 + CRT 가전 청백색 + 따뜻한 쇼케이스 할로겐!
-    envScene.background = new THREE.Color(0x1c2220);
-    const ceilFl = new THREE.MeshBasicMaterial({ color: 0xe6eee4, side: THREE.DoubleSide });
-    ceilFl.color.multiplyScalar(2.4);
+    // 1989 한국 백화점 HDRI (v372): 따뜻한 3800K 주백색·할로겐 샹들리에 + 샴페인 대리석 반사광
+    envScene.background = new THREE.Color(0x32281e);
+    const ceilFl = new THREE.MeshBasicMaterial({ color: 0xfff0d4, side: THREE.DoubleSide });
+    ceilFl.color.multiplyScalar(2.6);
     for (const tz of [-7, -2, 3, 8]) {
-      const bar = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 1.4), ceilFl);
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 1.6), ceilFl);
       bar.position.set(0, 9.6, tz); bar.rotation.x = Math.PI / 2;
       envScene.add(bar);
     }
-    const crtGlow = new THREE.MeshBasicMaterial({ color: 0x7cb0c4, side: THREE.DoubleSide });
-    crtGlow.color.multiplyScalar(1.25);
-    const leftW = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.5), crtGlow);
+    const leftW = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.5), new THREE.MeshBasicMaterial({ color: 0xedd8b4, side: THREE.DoubleSide }));
+    leftW.material.color.multiplyScalar(1.35);
     leftW.position.set(-10.5, 1.8, 0); leftW.rotation.y = Math.PI / 2;
-    const warmW = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.5), new THREE.MeshBasicMaterial({ color: 0xd6c49e, side: THREE.DoubleSide }));
-    warmW.material.color.multiplyScalar(1.15);
+    const warmW = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.5), new THREE.MeshBasicMaterial({ color: 0xe6cda6, side: THREE.DoubleSide }));
+    warmW.material.color.multiplyScalar(1.35);
     warmW.position.set(10.5, 1.8, 0); warmW.rotation.y = -Math.PI / 2;
-    const flP = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x3a423e, side: THREE.DoubleSide }));
+    const flP = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x625648, side: THREE.DoubleSide }));
     flP.position.set(0, -6.0, 0); flP.rotation.x = -Math.PI / 2;
     envScene.add(leftW, warmW, flP);
 
@@ -1026,23 +1025,23 @@ function buildCinemaEnvMap(renderer, pal) {
   }
 
   if (pal && pal.kmart90) {
-    // 1990s 한국 창고형 마트 HDRI: 천장 줄형광등 5열 + 차가운 콘크리트 바닥 바운스
-    envScene.background = new THREE.Color(0x161a19);
-    const tubeM = new THREE.MeshBasicMaterial({ color: 0xf0f6f0, side: THREE.DoubleSide });
-    tubeM.color.multiplyScalar(2.6);
+    // 1990s 한국 대형마트 HDRI (v372): 활기찬 주광색 줄형광등 5열 + 밝은 왁스 바닥 반사
+    envScene.background = new THREE.Color(0x283230);
+    const tubeM = new THREE.MeshBasicMaterial({ color: 0xf6fcf8, side: THREE.DoubleSide });
+    tubeM.color.multiplyScalar(3.0);
     for (const tz of [-8, -4, 0, 4, 8]) {
-      const tb = new THREE.Mesh(new THREE.PlaneGeometry(18.0, 0.75), tubeM);
+      const tb = new THREE.Mesh(new THREE.PlaneGeometry(18.0, 0.9), tubeM);
       tb.position.set(0, 9.6, tz); tb.rotation.x = Math.PI / 2;
       envScene.add(tb);
     }
-    const warmSide = new THREE.MeshBasicMaterial({ color: 0xd4c28e, side: THREE.DoubleSide });
-    warmSide.color.multiplyScalar(1.0);
+    const warmSide = new THREE.MeshBasicMaterial({ color: 0xe8e0c4, side: THREE.DoubleSide });
+    warmSide.color.multiplyScalar(1.25);
     for (const sx of [-1, 1]) {
-      const sw = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.0), warmSide);
+      const sw = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.2), warmSide);
       sw.position.set(sx * 10.5, 1.8, 0); sw.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
       envScene.add(sw);
     }
-    const flP = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x3a3e3c, side: THREE.DoubleSide }));
+    const flP = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0x646c68, side: THREE.DoubleSide }));
     flP.position.set(0, -6.0, 0); flP.rotation.x = -Math.PI / 2;
     envScene.add(flP);
 
@@ -3113,7 +3112,7 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '368';
+const _TH_CHUNK_VER = '372';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -4531,39 +4530,39 @@ export class Theater {
       this.matWall.envMapIntensity = 0.55;
       this.matWall.normalScale.set(0.42, 0.42);
     } else if (pal.kdept89) {
-      // 1989 한국 백화점: 에이징 연민트-아이보리 테라조 반사 + 베이지 트래버틴 석재 벽체
-      this.matCarpet.color.setHex(0xdfe4dc);
-      this.matCarpet.roughness = 0.26;
+      // 1989 한국 백화점 (v372): 유광 크림-샴페인 테라조 바닥 + 따뜻한 허니 트래버틴 대리석 벽
+      this.matCarpet.color.setHex(0xede4d3);
+      this.matCarpet.roughness = 0.20;
       this.matCarpet.metalness = 0.04;
-      this.matCarpet.envMapIntensity = 1.15;
-      this.matCarpet.normalScale.set(0.55, 0.55);
-      this.matCarpet.aoMapIntensity = 0.68;
+      this.matCarpet.envMapIntensity = 1.28;
+      this.matCarpet.normalScale.set(0.48, 0.48);
+      this.matCarpet.aoMapIntensity = 0.56;
 
-      this.matWall.color.setHex(0xc8c2b4);
-      this.matWall.roughness = 0.68;
-      this.matWall.metalness = 0.01;
-      this.matWall.clearcoat = 0.0;
+      this.matWall.color.setHex(0xdfd2bc);
+      this.matWall.roughness = 0.54;
+      this.matWall.metalness = 0.02;
+      this.matWall.clearcoat = 0.14;
       this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 0.42;
-      this.matWall.normalScale.set(0.95, 0.95);
+      this.matWall.envMapIntensity = 0.56;
+      this.matWall.normalScale.set(0.82, 0.82);
     } else if (pal.kmart90) {
-      // 1990s 한국 창고형 마트: 에폭시 폴리싱 콘크리트 바닥 + 시멘트 블록(Cinderblock) 창고 외벽!
-      this.matCarpet.color.setHex(0xd4dad6);
-      this.matCarpet.roughness = 0.28;
-      this.matCarpet.metalness = 0.04;
-      this.matCarpet.envMapIntensity = 1.08;
-      this.matCarpet.normalScale.set(0.45, 0.45);
-      this.matCarpet.aoMapIntensity = 0.64;
+      // 1990s 한국 대형마트 (v372): 밝은 왁스 광택 데코타일 바닥 + 깔끔한 아이보리-그레이 창고 외벽
+      this.matCarpet.color.setHex(0xe4e8e2);
+      this.matCarpet.roughness = 0.22;
+      this.matCarpet.metalness = 0.03;
+      this.matCarpet.envMapIntensity = 1.18;
+      this.matCarpet.normalScale.set(0.38, 0.38);
+      this.matCarpet.aoMapIntensity = 0.52;
 
-      this.matWall.color.setHex(0xb8bebc);
-      this.matWall.roughness = 0.88;
+      this.matWall.color.setHex(0xd4dad6);
+      this.matWall.roughness = 0.78;
       this.matWall.metalness = 0.0;
       this.matWall.clearcoat = 0.0;
       this.matWall.sheen = 0.0;
-      this.matWall.envMapIntensity = 0.26;
-      this.matWall.normalScale.set(1.18, 1.18);
+      this.matWall.envMapIntensity = 0.36;
+      this.matWall.normalScale.set(0.92, 0.92);
 
-      this.matCeil.color.setHex(0x16221e);
+      this.matCeil.color.setHex(0x283230);
       this.matCeil.roughness = 0.90;
       this.matCeil.metalness = 0.05;
       this.matCeil.envMapIntensity = 0.30;
