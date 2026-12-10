@@ -2138,7 +2138,7 @@
   /* 메타스코어 · 로튼토마토는 TMDB 에 없습니다. OMDb 에 IMDb 번호로 물어봅니다.
      한 번 받은 값은 저장해 두고 다시 요청하지 않습니다. */
   APP.crit = {};
-  var CRIT_VER = 10;
+  var CRIT_VER = 11;
   APP.critOf = function (filmId) {
     var c = APP.crit[filmId];
     if (c && c._v === CRIT_VER) return c;
@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=404";
+      s.src = "/chunks/dynamic_theme.js?v=405";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "404";
+  var TAB_VER = "405";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=404"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=405"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -8981,7 +8981,8 @@
           critRtOnlyPending = false;
           critDone = true;
           var emptyRes = !(curCrit && (curCrit.imdb != null || curCrit.meta != null || curCrit.rt != null || curCrit.rtAudience != null));
-          if (emptyRes && !critAutoRetried && curInfo && (curInfo.imdbId || curInfo.en)) {
+          var missingImdb = !(curCrit && curCrit.imdb != null);
+          if ((emptyRes || missingImdb) && !critAutoRetried && curInfo && (curInfo.imdbId || curInfo.en)) {
             critAutoRetried = true;
             loadCritOnce(curInfo.imdbId || null, { en: curInfo.en || "", year: curInfo.year || "" }, true);
             return;
@@ -9615,7 +9616,9 @@
             previewFailed = false;
             if (_dedupedStillsCache[tid]) detail.stills = _dedupedStillsCache[tid];
             paint(detail);
-            loadCritOnce(detail.imdbId || null, { en: detail.en || initHint.en, year: detail.year || initHint.year });
+            var needReWithIid = !!(detail.imdbId && critDone && !(curCrit && curCrit.imdb != null) && !critAutoRetried);
+            if (needReWithIid) critAutoRetried = true;
+            loadCritOnce(detail.imdbId || null, { en: detail.en || initHint.en, year: detail.year || initHint.year }, needReWithIid);
             var rawSt = detail.stillsRaw || detail.stills || [];
             if (rawSt.length > 1 && !_dedupedStillsCache[tid]) {
               dedupeDetailStills(rawSt, 12, tid).then(function (cleanSt) {
@@ -9751,7 +9754,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=404";
+        s.src = "/chunks/modals_extra.js?v=405";
         s.async = true;
         s.onload = function () {
           try {

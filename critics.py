@@ -14,6 +14,7 @@ import bisect
 import concurrent.futures
 import gzip
 import hashlib
+import zlib
 import html as _html
 import json
 import os
@@ -127,6 +128,7 @@ _IMDB_DS_IDS = array.array("I")
 _IMDB_DS_VALS = array.array("B")
 _IMDB_DS_LOADED_AT = 0.0
 _IMDB_DS_LOADING = False
+_IMDB_DS_ERR = ""
 
 _SESSION = requests.Session()
 _ADAPTER = HTTPAdapter(pool_connections=36, pool_maxsize=36, max_retries=0)
@@ -269,78 +271,129 @@ def _save_imdb_bin(ids, vals):
         pass
 
 
+def _parse_imdb_tsv_stream(chunk_iter):
+    """v405: gzip 매직바이트(\x1f\x8b) 자동 감지 + 순수 zlib 스트리밍 해제(urllib3 v2/Python 3.12+ 100% 호환)."""
+    ids = array.array("I")
+    vals = array.array("B")
+    prev_id = -1
+    sorted_ok = True
+    line_no = 0
+    decomp = None
+    mode_decided = False
+    buf = b""
+
+    def _consume_lines(data_bytes):
+        nonlocal buf, line_no, prev_id, sorted_ok
+        if not data_bytes:
+            return
+        buf += data_bytes
+        parts = buf.split(b"\n")
+        buf = parts.pop()
+        for raw_line in parts:
+            line_no += 1
+            if line_no == 1 and raw_line.startswith(b"tconst"):
+                continue
+            if (line_no & 0x3FFF) == 0:
+                time.sleep(0.004)
+            t1 = raw_line.find(b"\t")
+            if t1 <= 2:
+                continue
+            t2 = raw_line.find(b"\t", t1 + 1)
+            if t2 <= t1 + 1:
+                continue
+            votes_b = raw_line[t2 + 1 :].strip()
+            if len(votes_b) < 2:
+                continue
+            try:
+                if int(votes_b) < 20:
+                    continue
+                if not raw_line.startswith(b"tt"):
+                    continue
+                tid_num = int(raw_line[2:t1])
+                rb = raw_line[t1 + 1 : t2]
+                dot = rb.find(b".")
+                if dot > 0:
+                    r10 = int(rb[:dot]) * 10 + int(rb[dot + 1 : dot + 2])
+                else:
+                    r10 = int(rb) * 10
+                if r10 < 10 or r10 > 100 or tid_num <= 0 or tid_num > 0xFFFFFFFF:
+                    continue
+            except Exception:
+                continue
+            if tid_num < prev_id:
+                sorted_ok = False
+            prev_id = tid_num
+            ids.append(tid_num)
+            vals.append(r10)
+
+    for chunk in chunk_iter:
+        if not chunk:
+            continue
+        if not mode_decided:
+            mode_decided = True
+            if len(chunk) >= 2 and chunk[0] == 0x1F and chunk[1] == 0x8B:
+                decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        if decomp is not None:
+            _consume_lines(decomp.decompress(chunk))
+        else:
+            _consume_lines(chunk)
+    if decomp is not None:
+        _consume_lines(decomp.flush())
+    if buf:
+        _consume_lines(b"\n")
+    if not sorted_ok and ids:
+        pairs = sorted(zip(ids, vals), key=lambda x: x[0])
+        ids = array.array("I", (p[0] for p in pairs))
+        vals = array.array("B", (p[1] for p in pairs))
+    return ids, vals
+
+
 def _load_imdb_dataset_sync():
-    global _IMDB_DS_IDS, _IMDB_DS_VALS, _IMDB_DS_LOADED_AT, _IMDB_DS_LOADING
+    global _IMDB_DS_IDS, _IMDB_DS_VALS, _IMDB_DS_LOADED_AT, _IMDB_DS_LOADING, _IMDB_DS_ERR
     with _IMDB_DS_LOCK:
         if _IMDB_DS_LOADING:
             return
         _IMDB_DS_LOADING = True
     try:
         if _try_load_imdb_bin():
+            _IMDB_DS_ERR = ""
             return
-        r = _SESSION.get(
-            "https://datasets.imdbws.com/title.ratings.tsv.gz",
-            headers={"User-Agent": _UA},
-            stream=True,
-            timeout=(6.0, 25.0),
-        )
-        if not r.ok:
-            return
-        r.raw.decode_content = False
-        ids = array.array("I")
-        vals = array.array("B")
-        prev_id = -1
-        sorted_ok = True
-        line_no = 0
-        with gzip.GzipFile(fileobj=r.raw) as gz:
-            gz.readline()
-            for raw_line in gz:
-                line_no += 1
-                if (line_no & 0x3FFF) == 0:
-                    time.sleep(0.008)
-                t1 = raw_line.find(b"\t")
-                if t1 <= 2:
-                    continue
-                t2 = raw_line.find(b"\t", t1 + 1)
-                if t2 <= t1 + 1:
-                    continue
-                votes_b = raw_line[t2 + 1 :].strip()
-                if len(votes_b) < 2:
+        last_err = ""
+        for attempt in range(2):
+            try:
+                r = _SESSION.get(
+                    "https://datasets.imdbws.com/title.ratings.tsv.gz",
+                    headers={"User-Agent": _UA, "Accept-Encoding": "identity"},
+                    stream=True,
+                    timeout=(10.0, 90.0),
+                )
+                if not r.ok:
+                    last_err = f"http_{r.status_code}"
+                    r.close()
+                    time.sleep(1.5)
                     continue
                 try:
-                    if int(votes_b) < 20:
-                        continue
-                    if not raw_line.startswith(b"tt"):
-                        continue
-                    tid_num = int(raw_line[2:t1])
-                    rb = raw_line[t1 + 1 : t2]
-                    dot = rb.find(b".")
-                    if dot > 0:
-                        r10 = int(rb[:dot]) * 10 + int(rb[dot + 1 : dot + 2])
-                    else:
-                        r10 = int(rb) * 10
-                    if r10 < 10 or r10 > 100 or tid_num <= 0 or tid_num > 0xFFFFFFFF:
-                        continue
-                except Exception:
+                    ids, vals = _parse_imdb_tsv_stream(r.iter_content(chunk_size=65536))
+                finally:
+                    r.close()
+                if not ids:
+                    last_err = "empty_parsed_ids"
+                    time.sleep(1.5)
                     continue
-                if tid_num < prev_id:
-                    sorted_ok = False
-                prev_id = tid_num
-                ids.append(tid_num)
-                vals.append(r10)
-        if not ids:
-            return
-        if not sorted_ok:
-            pairs = sorted(zip(ids, vals), key=lambda x: x[0])
-            ids = array.array("I", (p[0] for p in pairs))
-            vals = array.array("B", (p[1] for p in pairs))
+                with _IMDB_DS_LOCK:
+                    _IMDB_DS_IDS = ids
+                    _IMDB_DS_VALS = vals
+                    _IMDB_DS_LOADED_AT = time.time()
+                    _IMDB_DS_ERR = ""
+                _save_imdb_bin(ids, vals)
+                print(f"[critics] IMDb dataset loaded: {len(ids):,} titles", flush=True)
+                return
+            except Exception as e:
+                last_err = f"{type(e).__name__}: {str(e)[:120]}"
+                print(f"[critics] IMDb dataset attempt {attempt + 1}/2 failed: {last_err}", flush=True)
+                time.sleep(1.5)
         with _IMDB_DS_LOCK:
-            _IMDB_DS_IDS = ids
-            _IMDB_DS_VALS = vals
-            _IMDB_DS_LOADED_AT = time.time()
-        _save_imdb_bin(ids, vals)
-    except Exception:
-        pass
+            _IMDB_DS_ERR = last_err or "unknown_ds_error"
     finally:
         with _IMDB_DS_LOCK:
             _IMDB_DS_LOADING = False
@@ -788,7 +841,7 @@ def _fetch_mdblist(tmdb_id="", imdb_id="", timeout=1.35, allow_v1=False):
                 return {}
             if r.status_code == 404:
                 _mdblist_report(True, remaining=rem)
-                return {}
+                continue
             if not r.ok:
                 _mdblist_report(False, remaining=rem)
                 continue
@@ -1984,7 +2037,11 @@ def _store_final(ckey, out, want_rt=False, want_meta=False, rt_timed_out=False, 
     return out
 
 
-def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, fast_budget=1.15, skip_omdb=False, skip_paid_apis=False):
+def _has_ascii(s):
+    return bool(s and re.search(r"[A-Za-z]", str(s)))
+
+
+def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, fast_budget=1.15, skip_omdb=False, skip_paid_apis=False, trace=None):
     """초고속 1-Pass 병렬 레이스 (v6):
        t=0에 MDBList(TMDB ID 직통!) + RapidAPI(movies-ratings2) + IMDb 데이터셋 + TMDB + OMDb + GraphQL 동시 발사!
        - MDBList 단 1회 호출로 IMDb·메타·로튼 3종이 ~0.2초 만에 완성되면 HTML 스크래핑 없이 즉시 종료!
@@ -2020,6 +2077,7 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
     started_rapid = False
     started_wd = False
     started_wiki = False
+    started_mdb_iid = bool(imdb_id)
 
     # 1순위(t=0): 8중 무차단 병렬 레이스!
     # MDBList(v2/v1) + TMDB(영문제목/imdbId) + Wikidata(정확한 RT/MC 슬러그·위키문서명) + RapidAPI + OMDb + IMDb GraphQL 동시 발사!
@@ -2053,22 +2111,25 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
         started_mc = True
 
     def _spawn_missing_fallbacks():
-        nonlocal started_rt, started_mc, started_om_iid, started_gql, started_rapid, started_wd, started_wiki
+        nonlocal started_rt, started_mc, started_om_iid, started_gql, started_rapid, started_wd, started_wiki, started_mdb_iid
         if out["imdb"] is not None and out["meta"] is not None and out["rt"] is not None:
             return
         iid = out.get("imdbId") or ""
         if iid:
+            if use_mdblist and not started_mdb_iid:
+                futs["mdb_i"] = _API_POOL.submit(_fetch_mdblist, "", iid, 2.0, True)
+                started_mdb_iid = True
             if use_rapid and not started_rapid:
                 futs["rapid"] = _API_POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
                 started_rapid = True
             if use_omdb and not started_om_iid:
-                futs["om"] = _API_POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.2)
+                futs["om"] = _API_POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 2.4)
                 started_om_iid = True
             if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
-                futs["gql"] = _API_POOL.submit(_fetch_imdb_graphql, iid, 2.0)
+                futs["gql"] = _API_POOL.submit(_fetch_imdb_graphql, iid, 2.2)
                 started_gql = True
             if not started_wd:
-                futs["wd"] = _API_POOL.submit(_fetch_wikidata_bridge, iid, tmdb_id, 2.5)
+                futs["wd"] = _API_POOL.submit(_fetch_wikidata_bridge, iid, tmdb_id, 2.8)
                 started_wd = True
         if not started_wiki and (out["rt"] is None or out["meta"] is None) and (out.get("_enwiki") or (out["_en"] and re.search(r"[A-Za-z]", out["_en"]))):
             futs["wiki"] = _API_POOL.submit(_fetch_wikipedia_critics, out.get("_enwiki") or "", out["_en"], out["_year"], 2.4)
@@ -2081,15 +2142,20 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
             started_mc = True
 
     def _apply_result(tag, val):
+        if trace is not None:
+            if isinstance(val, tuple):
+                trace[tag] = val[0] if isinstance(val[0], dict) else str(val[0])
+            else:
+                trace[tag] = val if val else "empty"
         if not val:
-            if tag == "mdb":
+            if tag in ("mdb", "mdb_i"):
                 _spawn_missing_fallbacks()
             return
-        if tag == "mdb" and isinstance(val, dict):
+        if tag in ("mdb", "mdb_i") and isinstance(val, dict):
             if val.get("imdb_id") and not out.get("imdbId"):
                 out["imdbId"] = val["imdb_id"]
                 _hydrate_imdb_from_ds(out)
-            if val.get("en_title") and not out.get("_en"):
+            if val.get("en_title") and not _has_ascii(out.get("_en")):
                 out["_en"] = val["en_title"]
             if val.get("year") and not out.get("_year"):
                 out["_year"] = val["year"]
@@ -2120,24 +2186,12 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
             if val.get("imdb_id"):
                 out["imdbId"] = val["imdb_id"]
                 _hydrate_imdb_from_ds(out)
-            if val.get("en_title"):
+            if val.get("en_title") and (_has_ascii(val["en_title"]) or not out.get("_en")):
                 out["_en"] = val["en_title"]
             if val.get("orig_title"):
                 out["_orig"] = val["orig_title"]
             if val.get("year") and not out["_year"]:
                 out["_year"] = val["year"]
-            # TMDB에서 imdb_id 확보 즉시(~150ms) MDBList 대기 없이 RapidAPI · OMDb · GQL 동시 투입!
-            iid = out.get("imdbId") or ""
-            if iid:
-                if use_rapid and not started_rapid:
-                    futs["rapid"] = _POOL.submit(_fetch_rapidapi_ratings, iid, 1.55)
-                    started_rapid = True
-                if use_omdb and not started_om_iid:
-                    futs["om"] = _POOL.submit(_fetch_omdb, iid, out["_en"], out["_year"], omdb_key, 1.65)
-                    started_om_iid = True
-                if not started_gql and not _is_gql_dead() and (out["meta"] is None or out["imdb"] is None):
-                    futs["gql"] = _POOL.submit(_fetch_imdb_graphql, iid, 1.35)
-                    started_gql = True
             _spawn_missing_fallbacks()
         elif tag in ("om", "om_t") and isinstance(val, dict):
             if tag == "om_t" and out.get("imdbId") and val.get("imdb_id") and val["imdb_id"] != out["imdbId"]:
@@ -2253,17 +2307,19 @@ def _parallel_race(ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key, f
 
     if any(out.get(k) is not None for k in ("imdb", "meta", "rt", "rtAudience")):
         _ram_set(ckey, out, 120, bump_snap=True)
-    _handoff_bg_finish(ckey, dict(out), rem_futs, started_rt, started_mc)
+    _handoff_bg_finish(ckey, dict(out), rem_futs, started_rt, started_mc, omdb_key=omdb_key, tmdb_id=tmdb_id)
     return out, True
 
 
-def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
+def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc, omdb_key="", tmdb_id=""):
     with _RT_BG_LOCK:
         ev = _RT_BG_EVENTS.get(ckey)
         if ev is not None:
             return ev
         ev = threading.Event()
         _RT_BG_EVENTS[ckey] = ev
+
+    eff_omdb = (omdb_key or DEFAULT_OMDB_KEY or "").strip()
 
     def _job():
         try:
@@ -2274,11 +2330,12 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
 
             if "tm" in futs:
                 try:
-                    tm_val = futs.pop("tm").result(timeout=1.5) or {}
+                    tm_val = futs.pop("tm").result(timeout=2.2) or {}
                     if tm_val.get("imdb_id") and not out.get("imdbId"):
                         out["imdbId"] = tm_val["imdb_id"]
                         _hydrate_imdb_from_ds(out)
-                    if tm_val.get("en_title") and not out.get("_en"):
+                    # v405: 비영문 원제("Зеркало")가 들어있어도 TMDB 영문 제목("Mirror")으로 반드시 교체!
+                    if tm_val.get("en_title") and (_has_ascii(tm_val["en_title"]) or not out.get("_en")):
                         out["_en"] = tm_val["en_title"]
                     if tm_val.get("orig_title") and not out.get("_orig"):
                         out["_orig"] = tm_val["orig_title"]
@@ -2289,11 +2346,11 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
 
             if "wd" in futs:
                 try:
-                    wd_val = futs.pop("wd").result(timeout=1.6) or {}
+                    wd_val = futs.pop("wd").result(timeout=2.4) or {}
                     if wd_val.get("imdb_id") and not out.get("imdbId"):
                         out["imdbId"] = wd_val["imdb_id"]
                         _hydrate_imdb_from_ds(out)
-                    if wd_val.get("en_title") and (not out.get("_en") or not re.search(r"[A-Za-z]", out["_en"])):
+                    if wd_val.get("en_title") and not _has_ascii(out.get("_en")):
                         out["_en"] = wd_val["en_title"]
                     if wd_val.get("rt_url") and not out.get("rtUrl"):
                         out["rtUrl"] = wd_val["rt_url"]
@@ -2308,24 +2365,33 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                 except Exception:
                     pass
 
-            if "wiki" not in futs and (out.get("rt") is None or out.get("meta") is None) and (out.get("_enwiki") or (out.get("_en") and re.search(r"[A-Za-z]", out.get("_en") or ""))):
-                futs["wiki"] = _API_POOL.submit(_fetch_wikipedia_critics, out.get("_enwiki") or "", out.get("_en") or "", out.get("_year") or "", 2.5)
-            if "rapid" not in futs and not _is_rapid_dead() and out.get("imdbId") and (out.get("rt") is None or out.get("meta") is None or out.get("imdb") is None):
-                futs["rapid"] = _API_POOL.submit(_fetch_rapidapi_ratings, out["imdbId"], 2.0)
-            if not started_rt and out.get("rt") is None and (out.get("_en") or out.get("_orig") or out.get("rtUrl")):
+            # v405: 백그라운드에서 확보된 imdbId·영문제목으로 누락된 OMDb · GraphQL · MDBList(imdb) · Wikipedia · RT · MC 전부 가동!
+            iid = out.get("imdbId") or ""
+            if iid:
+                if "om" not in futs and eff_omdb and not _is_omdb_dead(eff_omdb) and (out.get("imdb") is None or out.get("meta") is None or out.get("rt") is None):
+                    futs["om"] = _API_POOL.submit(_fetch_omdb, iid, out.get("_en") or "", out.get("_year") or "", eff_omdb, 2.8)
+                if "gql" not in futs and not _is_gql_dead() and (out.get("imdb") is None or out.get("meta") is None):
+                    futs["gql"] = _API_POOL.submit(_fetch_imdb_graphql, iid, 2.5)
+                if "mdb" not in futs and "mdb_i" not in futs and not _is_mdblist_dead() and (out.get("imdb") is None or out.get("meta") is None or out.get("rt") is None):
+                    futs["mdb_i"] = _API_POOL.submit(_fetch_mdblist, "", iid, 2.4, True)
+            if "wiki" not in futs and (out.get("rt") is None or out.get("meta") is None) and (out.get("_enwiki") or _has_ascii(out.get("_en"))):
+                futs["wiki"] = _API_POOL.submit(_fetch_wikipedia_critics, out.get("_enwiki") or "", out.get("_en") or "", out.get("_year") or "", 2.8)
+            if "rapid" not in futs and not _is_rapid_dead() and iid and (out.get("rt") is None or out.get("meta") is None or out.get("imdb") is None):
+                futs["rapid"] = _API_POOL.submit(_fetch_rapidapi_ratings, iid, 2.0)
+            if not started_rt and out.get("rt") is None and (_has_ascii(out.get("_en")) or _has_ascii(out.get("_orig")) or out.get("rtUrl")):
                 futs["rt"] = _API_POOL.submit(_fetch_rt_direct, out.get("_en") or "", out.get("_year") or "", out.get("rtUrl") or "", out.get("_orig") or "")
                 started_rt_local = True
             else:
                 started_rt_local = started_rt
 
-            if not started_mc and (out.get("meta") is None or out.get("imdb") is None) and (out.get("imdbId") or out.get("_en") or out.get("_orig") or out.get("_mcSlug")):
-                futs["mc"] = _API_POOL.submit(_fetch_meta_direct, out.get("imdbId") or "", out.get("_en") or "", out.get("_year") or "", out.get("_orig") or "", out.get("imdb") is None, out.get("_mcSlug") or "")
+            if not started_mc and (out.get("meta") is None or out.get("imdb") is None) and (iid or _has_ascii(out.get("_en")) or _has_ascii(out.get("_orig")) or out.get("_mcSlug")):
+                futs["mc"] = _API_POOL.submit(_fetch_meta_direct, iid, out.get("_en") or "", out.get("_year") or "", out.get("_orig") or "", out.get("imdb") is None, out.get("_mcSlug") or "")
                 started_mc_local = True
             else:
                 started_mc_local = started_mc
 
             if futs:
-                done, _ = concurrent.futures.wait(futs.values(), timeout=3.4)
+                done, _ = concurrent.futures.wait(futs.values(), timeout=3.8)
                 for tag, fut in futs.items():
                     if fut not in done:
                         if tag == "rt":
@@ -2339,7 +2405,7 @@ def _handoff_bg_finish(ckey, base_out, rem_futs, started_rt, started_mc):
                         val = None
                     if not val:
                         continue
-                    if tag in ("mdb", "rapid") and isinstance(val, dict):
+                    if tag in ("mdb", "mdb_i", "rapid") and isinstance(val, dict):
                         if val.get("imdb_id") and not out.get("imdbId"):
                             out["imdbId"] = val["imdb_id"]
                             _hydrate_imdb_from_ds(out)
@@ -2753,9 +2819,12 @@ if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
 
 @bp.route("/api/critics/status", methods=["GET"])
 def critics_status():
+    if (request.args.get("reload") or "").strip() == "1" and not _imdb_ds_ready():
+        threading.Thread(target=_load_imdb_dataset_sync, daemon=True, name="imdb-ds-manual").start()
     with _IMDB_DS_LOCK:
         ds_cnt = len(_IMDB_DS_IDS)
         ds_loading = _IMDB_DS_LOADING
+        ds_err = _IMDB_DS_ERR
     with _CACHE_LOCK:
         ram_cnt = len(_CACHE)
     with _CB_LOCK:
@@ -2766,6 +2835,7 @@ def critics_status():
         "dsCount": ds_cnt,
         "dsReady": ds_cnt > 10000,
         "dsLoading": ds_loading,
+        "dsErr": ds_err,
         "mdblistAlive": not _is_mdblist_dead(),
         "mdblistRemaining": mdb_rem,
         "rapidapiAlive": not _is_rapid_dead(),
@@ -2841,7 +2911,8 @@ def get_critics():
     tmdb_id = (request.args.get("tmdb_id") or "").strip()
     en_title = (request.args.get("en") or "").strip()
     year = (request.args.get("year") or "").strip()[:4]
-    force_mode = (request.args.get("force") or "").strip() == "1"
+    debug_mode = (request.args.get("debug") or "").strip() == "1"
+    force_mode = ((request.args.get("force") or "").strip() == "1") or debug_mode
     fast_mode = (not force_mode) and ((request.args.get("fast") or "").strip() == "1")
     rt_only = (not force_mode) and ((request.args.get("rt_only") or "").strip() == "1")
     omdb_key = (request.args.get("omdb_key") or DEFAULT_OMDB_KEY or "").strip()
@@ -2898,7 +2969,7 @@ def get_critics():
         need_enrich = need_rt or need_meta
         if (not need_enrich) or fast_mode:
             if need_enrich and fast_mode:
-                _handoff_bg_finish(ckey, cached, {}, False, False)
+                _handoff_bg_finish(ckey, cached, {}, False, False, omdb_key=omdb_key, tmdb_id=tmdb_id)
             return jsonify(_public_payload(cached, rt_pending=need_enrich))
 
     inflight_key = f"{ckey}:{'f' if fast_mode else 'r'}"
@@ -2921,15 +2992,17 @@ def get_critics():
 
     try:
         if rt_only and cached is not None:
-            ev = _handoff_bg_finish(ckey, cached, {}, False, False)
+            ev = _handoff_bg_finish(ckey, cached, {}, False, False, omdb_key=omdb_key, tmdb_id=tmdb_id)
             ev.wait(timeout=3.2)
             done_obj = _ram_get(ckey) or cached
             return jsonify(_public_payload(done_obj, rt_pending=False))
 
+        trace_d = {} if debug_mode else None
         out, still_pending = _parallel_race(
             ckey, tmdb_id, imdb_id, en_title, year, omdb_key, tmdb_key,
-            fast_budget=1.65 if fast_mode else 3.4,
+            fast_budget=1.65 if fast_mode else 3.8,
             skip_omdb=False,
+            trace=trace_d,
         )
         if fast_mode:
             return jsonify(_public_payload(out, rt_pending=still_pending))
@@ -2938,9 +3011,19 @@ def get_critics():
             with _RT_BG_LOCK:
                 ev = _RT_BG_EVENTS.get(ckey)
             if ev is not None:
-                ev.wait(timeout=3.4)
+                ev.wait(timeout=4.0)
             out = _ram_get(ckey) or out
-        return jsonify(_public_payload(out, rt_pending=False))
+        pl = _public_payload(out, rt_pending=False)
+        if debug_mode:
+            pl["_debug"] = {
+                "en": out.get("_en"),
+                "enwiki": out.get("_enwiki"),
+                "mcSlug": out.get("_mcSlug"),
+                "trace": trace_d,
+                "dsCount": len(_IMDB_DS_IDS),
+                "dsErr": _IMDB_DS_ERR,
+            }
+        return jsonify(pl)
     finally:
         if wait_ev is None:
             with _INFLIGHT_LOCK:
