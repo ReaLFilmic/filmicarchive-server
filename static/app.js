@@ -5159,7 +5159,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=399";
+      s.src = "/chunks/dynamic_theme.js?v=400";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5426,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "399";
+  var TAB_VER = "400";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5489,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=399"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=400"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -6171,17 +6171,11 @@
         setTimeout(next, 320);
       }
       next();
-      if (!isMobileUI()) {
-        setTimeout(function () {
-          if (document.hidden || typeof APP.popular !== "function") return;
-          APP.popular(2, { sort: "vote_count.desc", minVotes: 300 }).catch(function () {});
-        }, 900);
-      }
     };
     setTimeout(function () {
-      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 3000 });
+      if (typeof requestIdleCallback === "function") requestIdleCallback(runWarm, { timeout: 3200 });
       else runWarm();
-    }, isMobileUI() ? 2200 : 1400);
+    }, isMobileUI() ? 2800 : 2000);
   }
   // 홈/모달 카드 포인터 호버·터치 시 작품 상세(APP.preview) 선행 프리패치 (클릭 즉시 모달 표시!)
   (function bindCardDetailPrefetch() {
@@ -6530,9 +6524,14 @@
             };
             added++;
           });
-          if (added) setTimeout(saveHomeCurStore, 1200);
+          if (added) {
+            setTimeout(saveHomeCurStore, 1200);
+            try { hydrateCuratedDecksFromStore(); } catch (e) {}
+            try { renderMobileHome(); } catch (e) {}
+          } else if (!(mMostRatedCache && mMostRatedCache.length)) {
+            try { renderMobileHome(); } catch (e) {}
+          }
         }
-        try { renderMobileHome(); } catch (e) {}
         return added;
       })
       .catch(function () { mCurSnapDone = true; return 0; });
@@ -6688,6 +6687,30 @@
   pickHomeRotation(false);
 
   var mHomeCuratedLimit = {};
+  /* v400: localStorage에 이미 있는 큐레이션 520편을 0ms 동기 복원 -> 재방문 시 스켈레톤·네트워크 대기 0ms! */
+  function hydrateCuratedDecksFromStore() {
+    if (!mHomePlan || !mHomeCurStore) return;
+    var nowH = Date.now(), ttlH = 14 * 86400 * 1000;
+    var deckPool = [mHomePlan.festival, mHomePlan.festival2, mHomePlan.cinephile, mHomePlan.cinephile2, mHomePlan.explore, mHomePlan.explore2];
+    deckPool.forEach(function (dk) {
+      if (!dk || !dk.list || !dk.id) return;
+      var found = [];
+      for (var i = 0; i < Math.min(18, dk.list.length); i++) {
+        var e = dk.list[i];
+        var wl = e[4] || dk.defaultLang || "";
+        var ck = e[1] + "|" + e[0] + (wl ? ("|" + wl) : "");
+        var c = mHomeCurStore[ck];
+        if (c && c.id && c.poster_path && (nowH - (c._ts || 0) < ttlH)) {
+          found.push(c);
+        }
+      }
+      if (found.length >= 6 && (!mHomeCuratedCache[dk.id] || found.length > mHomeCuratedCache[dk.id].length)) {
+        mHomeCuratedCache[dk.id] = found;
+        mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, found.length);
+      }
+    });
+  }
+  hydrateCuratedDecksFromStore();
   function resolveCuratedDeck(deck, quiet, reqLimit, isTopPriority) {
     if (!deck || !deck.list) return;
     var defLim = isTopPriority ? 14 : 18;
@@ -7328,19 +7351,23 @@
     return APP.predictScore(m, P);
   }
 
-  var _mhomeRaf = 0;
+  var _mhomeRaf = 0, _mhomeDeb = 0;
   var _mhomeSecSigs = {};
   function renderMobileHome(immediate) {
     var host = document.getElementById("mhome");
     if (!host || host.hidden) return;
     if (!immediate && host.firstElementChild) {
-      if (_mhomeRaf) return;
-      _mhomeRaf = requestAnimationFrame(function () {
-        _mhomeRaf = 0;
-        _renderMobileHomeNow();
-      });
+      if (_mhomeDeb || _mhomeRaf) return;
+      _mhomeDeb = setTimeout(function () {
+        _mhomeDeb = 0;
+        _mhomeRaf = requestAnimationFrame(function () {
+          _mhomeRaf = 0;
+          _renderMobileHomeNow();
+        });
+      }, 48);
       return;
     }
+    if (_mhomeDeb) { clearTimeout(_mhomeDeb); _mhomeDeb = 0; }
     if (_mhomeRaf) { cancelAnimationFrame(_mhomeRaf); _mhomeRaf = 0; }
     _renderMobileHomeNow();
   }
@@ -7498,8 +7525,9 @@
     } else if (!mPredSimLoading[curPredKey] && typeof APP.similarTo === "function") {
       mPredKey = curPredKey;
       mPredSimLoading[curPredKey] = true;
-      (function (kSnap) {
-        APP.similarTo(seedObjs).then(function (list) {
+      (function (kSnap, seedsSnap) {
+        setTimeout(function () {
+        APP.similarTo(seedsSnap).then(function (list) {
           var norm = (list || []).map(function (m) {
             if (!m) return null;
             var mid = m.tmdbId || m.id;
@@ -7527,7 +7555,8 @@
         }).catch(function () {}).then(function () {
           mPredSimLoading[kSnap] = false;
         });
-      })(curPredKey);
+        }, isMobileUI() ? 900 : 650);
+      })(curPredKey, seedObjs);
     }
 
     // 예상 별점 후보용 다중 페이지(1~4) 고평점 풀도 로테이션마다 유동 조회
@@ -7535,12 +7564,14 @@
     var predDiscKey = "predPg:" + predPg;
     if (predPg > 1 && !mPredDiscCache[predDiscKey] && !mPredDiscLoading[predDiscKey] && typeof APP.popular === "function") {
       mPredDiscLoading[predDiscKey] = true;
-      APP.popular(predPg, { sort: "vote_average.desc", minVotes: 1200, withoutGenres: "10770" }).then(function (arr) {
-        mPredDiscCache[predDiscKey] = (arr || []).filter(function (m) { return m && m.id && m.poster_path; });
-        renderMobileHome();
-      }).catch(function () {
-        mPredDiscCache[predDiscKey] = [];
-      }).then(function () { mPredDiscLoading[predDiscKey] = false; });
+      setTimeout(function () {
+        APP.popular(predPg, { sort: "vote_average.desc", minVotes: 1200, withoutGenres: "10770" }).then(function (arr) {
+          mPredDiscCache[predDiscKey] = (arr || []).filter(function (m) { return m && m.id && m.poster_path; });
+          renderMobileHome();
+        }).catch(function () {
+          mPredDiscCache[predDiscKey] = [];
+        }).then(function () { mPredDiscLoading[predDiscKey] = false; });
+      }, isMobileUI() ? 1300 : 950);
     }
 
     // 로테이션 슬롯 2단계 초고속 점진 로딩:
@@ -7607,9 +7638,9 @@
     });
 
     if (heroCurBatch.length) {
-      // 0ms 스냅샷이 진행 중이면 최대 400ms만 기다려보고, 이미 채워진 항목은 POST에서 통째로 제외!
+      // v400: 단일 통합 부트 번들(/api/home/boot-bundle)이 520편 전체를 싣고 오므로 최대 1400ms 대기 후 정말 누락된 항목만 POST!
       var waitSnap = (!mCurSnapDone && mCurSnapProm)
-        ? Promise.race([mCurSnapProm, new Promise(function (res) { setTimeout(res, 250); })])
+        ? Promise.race([mCurSnapProm, new Promise(function (res) { setTimeout(res, 1400); })])
         : Promise.resolve();
       waitSnap.then(function () {
         var nowAfter = Date.now();
@@ -7637,11 +7668,11 @@
           renderMobileHome();
           setTimeout(function () {
             heroCurDecks.forEach(function (hd) {
-              if (!mHomeCuratedFailTs[hd.dk.id] && (mHomeCuratedLimit[hd.dk.id] || 0) < Math.min(16, hd.dk.list.length)) {
-                resolveCuratedDeck(hd.dk, false, Math.min(16, hd.dk.list.length), false);
+              if (!mHomeCuratedFailTs[hd.dk.id] && (mHomeCuratedLimit[hd.dk.id] || 0) < Math.min(14, hd.dk.list.length)) {
+                resolveCuratedDeck(hd.dk, false, Math.min(14, hd.dk.list.length), false);
               }
             });
-          }, 260);
+          }, 1100);
         }
         if (!stillMiss.length) {
           finishHeroDecks(false);
@@ -7677,8 +7708,8 @@
     } else {
       heroSlots.forEach(function (sk) {
         var dk = deckObjOfSlot(sk);
-        if (dk && dk.list && (mHomeCuratedLimit[dk.id] || 0) < Math.min(16, dk.list.length)) {
-          setTimeout(function () { resolveCuratedDeck(dk, false, Math.min(16, dk.list.length), false); }, 280);
+        if (dk && dk.list && (mHomeCuratedLimit[dk.id] || 0) < Math.min(14, dk.list.length)) {
+          setTimeout(function () { resolveCuratedDeck(dk, false, Math.min(14, dk.list.length), false); }, 1100);
         }
       });
     }
@@ -7698,7 +7729,7 @@
           window.__mLowerLaunchTimer = 0;
           window.__mLowerDoneSig = lowerSig;
           lowerSlots.forEach(function (sk) { launchSlotDeck(sk, false); });
-        }, isMobileUI() ? 120 : 100);
+        }, isMobileUI() ? 700 : 520);
       }
     }
     if (plan.trend) {
@@ -7741,7 +7772,7 @@
             mHomeLikeLoading[tidSnap] = false;
             renderMobileHome();
           });
-        }, isMobileUI() ? 350 : 120);
+        }, isMobileUI() ? 1500 : 1100);
       })(likeSeedTid, likeSeed.ko || "");
     }
 
@@ -8189,14 +8220,14 @@
         '</div>' + wxSubHtml +
         '<div class="mrail-wrap">' +
           '<button type="button" class="mrail-nav prev is-edge" data-mscroll="-1" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.75 5.75L8.5 12l6.25 6.25"/></svg></button>' +
-          '<div class="mrail">' + sec.items.slice(0, isMobileUI() ? 10 : 18).map(function (it, i) { return mCardHtml(it, i, sec.id, rowRank); }).join("") + '</div>' +
+          '<div class="mrail">' + sec.items.slice(0, isMobileUI() ? 8 : 14).map(function (it, i) { return mCardHtml(it, i, sec.id, rowRank); }).join("") + '</div>' +
           '<button type="button" class="mrail-nav next" data-mscroll="1" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.25 5.75L15.5 12l-6.25 6.25"/></svg></button>' +
         '</div>';
     }
 
     function secSigOf(sec) {
       if (sec.loading && !sec.items.length) return "L|" + sec.title + "|" + (sec.wxCity || "");
-      return "R|" + sec.title + "|" + (sec.wxBadge || "") + "|" + sec.items.slice(0, 18).map(function (it) {
+      return "R|" + sec.title + "|" + (sec.wxBadge || "") + "|" + sec.items.slice(0, isMobileUI() ? 8 : 14).map(function (it) {
         return (it.tmdbId || it.id || "") + ":" + (it.poster ? 1 : 0) + ":" + (it.rateText || "");
       }).join(",");
     }
@@ -9717,7 +9748,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=399";
+        s.src = "/chunks/modals_extra.js?v=400";
         s.async = true;
         s.onload = function () {
           try {

@@ -151,76 +151,6 @@ def _check_rate_limit(ip, tier, limit, window_sec=60.0):
         return True
 
 
-# ── v398: Tauri 2.0 네이티브 앱 (Windows EXE / Android APK) CORS · 딥링크 OAuth · Bearer 인증 ──
-from itsdangerous import URLSafeTimedSerializer as _AppTokenSer, BadSignature as _BadTok, SignatureExpired as _ExpTok
-
-_TAURI_ORIGINS = {
-    "http://tauri.localhost",
-    "https://tauri.localhost",
-    "tauri://localhost",
-    "http://localhost:1420",
-    "http://127.0.0.1:1420",
-}
-
-
-def _is_tauri_origin(origin_str):
-    if not origin_str:
-        return False
-    o = origin_str.strip().rstrip("/").lower()
-    if o in _TAURI_ORIGINS:
-        return True
-    try:
-        pu = _urlparse(o)
-        base = f"{pu.scheme}://{pu.netloc}" if pu.scheme and pu.netloc else ""
-        return base in _TAURI_ORIGINS
-    except Exception:
-        return False
-
-
-def _issue_app_token(uid):
-    ser = _AppTokenSer(app.secret_key, salt="fa-tauri-app-v1")
-    return ser.dumps({"u": int(uid), "v": 1})
-
-
-def _verify_app_token(tok):
-    if not tok or len(tok) > 512:
-        return None
-    try:
-        ser = _AppTokenSer(app.secret_key, salt="fa-tauri-app-v1")
-        data = ser.loads(tok.strip(), max_age=30 * 86400)
-        uid = int(data.get("u") or 0)
-        return uid if uid > 0 else None
-    except (_BadTok, _ExpTok, Exception):
-        return None
-
-
-def _render_app_deeplink_page(token):
-    import html as _h
-    deep_url = f"filmicarchive://auth?token={token}"
-    esc_url = _h.escape(deep_url, quote=True)
-    body = (
-        "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>"
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>FILM ARCHIVE 앱 로그인 완료</title>"
-        "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
-        "background:#0a0a0d;color:#f3f3f6;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px}"
-        ".card{max-width:380px;width:100%;background:#141419;border:1px solid rgba(255,255,255,.12);"
-        "border-radius:18px;padding:26px 22px;text-align:center}"
-        "h1{margin:0 0 8px;font-size:19px;font-weight:800}"
-        "p{margin:0 0 18px;font-size:13px;color:#9a9aa6;line-height:1.55}"
-        "a.btn{display:inline-block;padding:11px 20px;border-radius:12px;background:#f3f3f6;color:#0a0a0d;"
-        "font-weight:800;font-size:13.5px;text-decoration:none}</style></head>"
-        "<body><div class='card'><h1>로그인 완료</h1>"
-        "<p>FILM ARCHIVE 앱으로 자동 복귀합니다.<br>열리지 않으면 아래 버튼을 눌러 주세요.</p>"
-        f"<a class='btn' href='{esc_url}'>FILM ARCHIVE 앱으로 돌아가기</a></div>"
-        f"<script>setTimeout(function(){{window.location.href={json.dumps(deep_url)};}},120);</script>"
-        "</body></html>"
-    )
-    resp = Response(body, status=200, mimetype="text/html; charset=utf-8")
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
-
-
 def _host_matches(url_str, req_host):
     if not url_str or not req_host:
         return True
@@ -251,42 +181,21 @@ def _anti_crawl_guard():
     if (not ua) or any(tok in ua for tok in _BAD_UA_TOKENS):
         return Response("Forbidden", status=403, mimetype="text/plain")
 
-    # v399: Tauri 네이티브 앱 프리플라이트(OPTIONS) · Origin/Referer 검증 · Bearer/app_token 인증 허용
-    origin_hdr = (request.headers.get("Origin") or "").strip()
-    referer_hdr = (request.headers.get("Referer") or "").strip()
-    is_tauri_req = _is_tauri_origin(origin_hdr) or _is_tauri_origin(referer_hdr) or (request.headers.get("X-FA-App") == "tauri2")
-    if request.method == "OPTIONS" and is_tauri_req:
-        pre = Response("", status=204)
-        pre.headers["Access-Control-Allow-Origin"] = origin_hdr or "http://tauri.localhost"
-        pre.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-        pre.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-FA-App"
-        pre.headers["Access-Control-Max-Age"] = "86400"
-        return pre
-
-    auth_hdr = (request.headers.get("Authorization") or "").strip()
-    q_tok = (request.args.get("app_token") or "").strip()
-    raw_tok = auth_hdr[7:] if auth_hdr.startswith("Bearer ") else q_tok
-    if raw_tok and not session.get("user_id"):
-        _tok_uid = _verify_app_token(raw_tok)
-        if _tok_uid:
-            session["user_id"] = _tok_uid
-
     is_api = path.startswith("/api/")
     if is_api:
         req_host = request.host or ""
         sfs = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
         sfm = (request.headers.get("Sec-Fetch-Mode") or "").strip().lower()
-        origin = origin_hdr
+        origin = (request.headers.get("Origin") or "").strip()
         referer = (request.headers.get("Referer") or "").strip()
 
-        # 타 사이트에서의 무단 API 호출(크로스 오리진) 차단 (Tauri 공식 앱 오리진은 예외 허용)
-        if not is_tauri_req:
-            if sfs and sfs not in ("same-origin", "same-site", "none"):
-                return jsonify({"error": "접근이 제한된 요청입니다"}), 403
-            if origin and not _host_matches(origin, req_host):
-                return jsonify({"error": "허용되지 않은 출처입니다"}), 403
-            if referer and not _host_matches(referer, req_host):
-                return jsonify({"error": "허용되지 않은 참조 경로입니다"}), 403
+        # 타 사이트에서의 무단 API 호출(크로스 오리진) 차단
+        if sfs and sfs not in ("same-origin", "same-site", "none"):
+            return jsonify({"error": "접근이 제한된 요청입니다"}), 403
+        if origin and not _host_matches(origin, req_host):
+            return jsonify({"error": "허용되지 않은 출처입니다"}), 403
+        if referer and not _host_matches(referer, req_host):
+            return jsonify({"error": "허용되지 않은 참조 경로입니다"}), 403
 
         # 브라우저 주소창에 직접 JSON API 주소를 쳐서 덤프하는 행위 차단 (이미지·상태 확인 제외)
         if sfm == "navigate" and any(path.startswith(p) for p in _DIRECT_NAV_BLOCKED_API):
@@ -582,26 +491,28 @@ def _queue_cur_resolve_db_save(ck, norm):
 
 
 def _extract_index_curated_entries():
-    """static/app.js (폴백: static/index.html) 의 38개 큐레이션 덱에서 고유 영화 목록(~520편)을 자동 추출."""
+    """v400: static/chunks/home_decks.js (폴백: app.js / index.html)에서 모든 홈 큐레이션 덱 영화(~520편)를 자동 추출."""
     try:
         sdir = app.static_folder or "static"
         txt = ""
-        for cand in ("app.js", "index.html"):
+        for cand in (os.path.join("chunks", "home_decks.js"), "app.js", "index.html"):
             fp = os.path.join(sdir, cand)
             if os.path.isfile(fp):
                 with open(fp, "r", encoding="utf-8", errors="replace") as f:
                     raw_t = f.read()
-                if "var HOME_FESTIVAL_DECKS = [" in raw_t:
+                if ("__FA_HOME_DECKS__" in raw_t) or ("HOME_FESTIVAL_DECKS" in raw_t):
                     txt = raw_t
                     break
         if not txt:
             return []
-        s = txt.find("var HOME_FESTIVAL_DECKS = [")
-        e = txt.find("var HOME_TREND_DECKS = [", s)
-        if s == -1 or e == -1:
-            return []
-        blk = txt[s:e]
-        chunks = re.split(r'(?=\{\s*id:\s*"[^"]+")', blk)
+        # home_decks.js는 파일 전체가 덱 정의이므로 그대로 파싱; 레거시 파일이면 구간만 슬라이스
+        if "var HOME_FESTIVAL_DECKS = [" in txt:
+            s = txt.find("var HOME_FESTIVAL_DECKS = [")
+            e = txt.find("var HOME_TREND_DECKS = [", s)
+            blk = txt[s:e] if (s != -1 and e != -1) else txt[s:]
+        else:
+            blk = txt
+        chunks = re.split(r'(?=\{\s*"?id"?\s*:\s*"[^"]+")', blk)
         row_re = re.compile(
             r'\[\s*(\d{4})\s*,\s*"([^"]+)"'
             r'(?:\s*,\s*"([^"]*)")?'
@@ -612,14 +523,38 @@ def _extract_index_curated_entries():
         seen = set()
         out = []
         for ch in chunks:
-            if "list:" not in ch:
+            if "list:" not in ch and '"list":' not in ch:
                 continue
-            m_dl = re.search(r'defaultLang:\s*"([^"]*)"', ch)
+            m_dl = re.search(r'"?defaultLang"?\s*:\s*"([^"]*)"', ch)
             def_lang = m_dl.group(1) if m_dl else ""
-            m_lst = re.search(r'list:\s*\[([\s\S]*?)\n\s*\]', ch)
-            if not m_lst:
+            # list:[ ... ] 끝 괄호까지 안전 추출 (단일/멀티라인 모두 지원)
+            m_lstart = re.search(r'"?list"?\s*:\s*\[', ch)
+            if not m_lstart:
                 continue
-            for rm in row_re.finditer(m_lst.group(1)):
+            pos = m_lstart.end()
+            depth = 1
+            in_str = False
+            esc_c = False
+            end_pos = pos
+            while end_pos < len(ch) and depth > 0:
+                c = ch[end_pos]
+                if in_str:
+                    if esc_c:
+                        esc_c = False
+                    elif c == "\\":
+                        esc_c = True
+                    elif c == '"':
+                        in_str = False
+                else:
+                    if c == '"':
+                        in_str = True
+                    elif c == "[":
+                        depth += 1
+                    elif c == "]":
+                        depth -= 1
+                end_pos += 1
+            list_body = ch[pos:max(pos, end_pos - 1)]
+            for rm in row_re.finditer(list_body):
                 yr = int(rm.group(1))
                 ko = rm.group(2)
                 en = rm.group(3) or ""
@@ -823,17 +758,11 @@ def _cur_resolve_one(entry, key):
         else:
             merged = list(res1)
             seen_ids = {x.get("id") for x in merged if isinstance(x, dict)}
-            extra_qs = [primary_q] + ([alt_q] if alt_q and alt_q != primary_q else [])
-            if len(extra_qs) > 1:
-                f2 = [_CUR_SUB_POOL.submit(search_q, eq, False) for eq in extra_qs]
-                extra_lists = []
-                for ft in f2:
-                    try:
-                        extra_lists.append(ft.result(timeout=3.0))
-                    except Exception:
-                        pass
-            else:
-                extra_lists = [search_q(eq, False) for eq in extra_qs]
+            extra_lists = []
+            if alt_q and alt_q != primary_q:
+                extra_lists.append(search_q(alt_q, False))
+            if not score_list(merged + (extra_lists[0] if extra_lists else [])):
+                extra_lists.append(search_q(primary_q, False))
             for elist in extra_lists:
                 for x in elist:
                     if isinstance(x, dict) and x.get("id") and x["id"] not in seen_ids:
@@ -1939,16 +1868,21 @@ def home_boot_bundle():
                         with _WEATHER_LOCK:
                             _WX_REFRESHING.discard(ck)
                 _BG_PREWARM_POOL.submit(_bg_w2)
+    # v400: 도시 단위 60초 SWR + 사전 Brotli-4/Gzip-5 캐시 (백그라운드 1편 예열마다 JSON 재압축 폭증 제거!)
     base_ok = bool(isinstance(base_data, dict) and base_data.get("ok") and (base_data.get("most") or base_data.get("trending")))
     cacheable = base_ok and (len(cur_map) > 0)
     wx_sig = (wx_data.get("badge") if isinstance(wx_data, dict) else "") or ""
-    b_key = (city, _HOME_BASE_VER, cur_ver, wx_sig, len(cur_map))
+    sig_tuple = (_HOME_BASE_VER, cur_ver, wx_sig, len(cur_map))
     hit_bb = None
     if cacheable:
         with _BOOT_BUNDLE_LOCK:
-            hit_bb = _BOOT_BUNDLE_CACHE.get(b_key)
+            prev_c = _BOOT_BUNDLE_CACHE.get(city)
+            if prev_c is not None:
+                # 60초 이내이거나 시그니처가 동일하면 0ms 즉시 반환 (단, 큐레이션 편수가 30편 이상 크게 늘면 즉시 갱신)
+                if prev_c[4] == sig_tuple or (prev_c[0] > now and (len(cur_map) - prev_c[4][3]) < 30):
+                    hit_bb = prev_c
     if hit_bb is not None:
-        etag, raw, gz = hit_bb
+        _, etag, raw, gz, _, br = hit_bb
     else:
         payload = {
             "ok": True,
@@ -1959,11 +1893,17 @@ def home_boot_bundle():
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         etag = '"' + _hashlib.md5(raw).hexdigest()[:16] + '"'
         gz = _gzip.compress(raw, compresslevel=5)
+        br = None
+        if _brotli is not None:
+            try:
+                br = _brotli.compress(raw, quality=4)
+            except Exception:
+                br = None
         if cacheable:
             with _BOOT_BUNDLE_LOCK:
                 if len(_BOOT_BUNDLE_CACHE) >= 16:
                     _BOOT_BUNDLE_CACHE.clear()
-                _BOOT_BUNDLE_CACHE[b_key] = (etag, raw, gz)
+                _BOOT_BUNDLE_CACHE[city] = (now + 60.0, etag, raw, gz, sig_tuple, br)
     if request.headers.get("If-None-Match") == etag:
         resp = Response(status=304)
         resp.headers["ETag"] = etag
@@ -1971,7 +1911,11 @@ def home_boot_bundle():
         resp.headers["Vary"] = "Accept-Encoding"
         return resp
     ae = (request.headers.get("Accept-Encoding") or "").lower()
-    if "gzip" in ae:
+    if br is not None and "br" in ae:
+        resp = Response(br, status=200, mimetype="application/json")
+        resp.headers["Content-Encoding"] = "br"
+        resp.headers["Content-Length"] = str(len(br))
+    elif "gzip" in ae:
         resp = Response(gz, status=200, mimetype="application/json")
         resp.headers["Content-Encoding"] = "gzip"
         resp.headers["Content-Length"] = str(len(gz))
@@ -2171,13 +2115,20 @@ def _boot_prewarm_home_worker():
             has_base = _HOME_BASE_CACHE[1] is not None
         base_d = _HOME_BASE_CACHE[1] if has_base else _build_home_base_bundle(force=False, bg=True)
         cur_v, cur_m = _get_curated_snapshot_dict()
-        for _ck in ("seoul", "busan"):
-            _bk = (_ck, _HOME_BASE_VER, cur_v, "", len(cur_m))
-            _raw = json.dumps({"ok": True, "base": base_d, "cur": {"v": cur_v, "n": len(cur_m), "m": cur_m}, "wx": None}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            _et = '"' + _hashlib.md5(_raw).hexdigest()[:16] + '"'
-            _gz = _gzip.compress(_raw, compresslevel=3)
-            with _BOOT_BUNDLE_LOCK:
-                _BOOT_BUNDLE_CACHE[_bk] = (_et, _raw, _gz)
+        _raw = json.dumps({"ok": True, "base": base_d, "cur": {"v": cur_v, "n": len(cur_m), "m": cur_m}, "wx": None}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        _et = '"' + _hashlib.md5(_raw).hexdigest()[:16] + '"'
+        _gz = _gzip.compress(_raw, compresslevel=4)
+        _br = None
+        if _brotli is not None:
+            try:
+                _br = _brotli.compress(_raw, quality=4)
+            except Exception:
+                _br = None
+        _sig0 = (_HOME_BASE_VER, cur_v, "", len(cur_m))
+        _exp0 = _time.monotonic() + 60.0
+        with _BOOT_BUNDLE_LOCK:
+            for _ck in ("seoul", "busan"):
+                _BOOT_BUNDLE_CACHE[_ck] = (_exp0, _et, _raw, _gz, _sig0, _br)
     except Exception:
         pass
     _time.sleep(2.8)
@@ -2220,22 +2171,22 @@ def _boot_prewarm_home_worker():
                                 missing_entries.append(e)
                     # 미캐시 항목만 4편씩 저부하 예열 (사용자 요청 유입 시 즉시 양보해 TMDB 대역폭 100% 보호!)
                     if missing_entries:
-                        _time.sleep(3.0)
-                    for i in range(0, len(missing_entries), 4):
+                        _time.sleep(2.0)
+                    for i in range(0, len(missing_entries), 6):
                         while True:
                             with _USER_CUR_LOCK:
-                                busy = (_USER_CUR_ACTIVE > 0) or ((_time.monotonic() - _LAST_USER_CUR_AT) < 4.0)
+                                busy = (_USER_CUR_ACTIVE > 0) or ((_time.monotonic() - _LAST_USER_CUR_AT) < 3.5)
                             if not busy:
                                 break
-                            _time.sleep(0.8)
-                        chunk = missing_entries[i:i + 4]
-                        futs = [_BG_PREWARM_POOL.submit(_cur_resolve_one, e, key) for e in chunk]
+                            _time.sleep(0.6)
+                        chunk = missing_entries[i:i + 6]
+                        futs = [_CUR_SUB_POOL.submit(_cur_resolve_one, e, key) for e in chunk]
                         for ft in futs:
                             try:
                                 ft.result(timeout=4.5)
                             except Exception:
                                 pass
-                        _time.sleep(0.80)
+                        _time.sleep(0.30)
             except Exception:
                 pass
         try:
@@ -2267,14 +2218,6 @@ if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
 @app.after_request
 def _optimize_response(resp):
     path = request.path or ""
-    _orig_a = (request.headers.get("Origin") or "").strip()
-    _ref_a = (request.headers.get("Referer") or "").strip()
-    if _is_tauri_origin(_orig_a) or _is_tauri_origin(_ref_a) or (request.headers.get("X-FA-App") == "tauri2"):
-        resp.headers["Access-Control-Allow-Origin"] = _orig_a or "http://tauri.localhost"
-        resp.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-FA-App"
-        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-        resp.headers["Access-Control-Expose-Headers"] = "X-Cache, ETag"
-        resp.headers.setdefault("Vary", "Origin")
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
@@ -2414,7 +2357,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=399>; rel=preload; as=style, </chunks/home_decks.js?v=399>; rel=preload; as=script, </app.js?v=399>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=400>; rel=preload; as=style, </chunks/home_decks.js?v=400>; rel=preload; as=script, </app.js?v=400>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2463,10 +2406,6 @@ def login():
         session["login_next"] = nxt.rstrip("/") or "/"
     elif not request.args.get("retry"):
         session.pop("login_next", None)
-    if request.args.get("app") == "1":
-        session["oauth_app"] = 1
-    elif not request.args.get("retry"):
-        session.pop("oauth_app", None)
     if not request.args.get("retry"):
         session.pop("_oauth_retried", None)
     _clear_stale_oauth_state()
@@ -2566,7 +2505,6 @@ def callback():
 
         session.pop("_oauth_retried", None)
         session["user_id"] = uid          # 번호표 발급
-        is_app_oauth = bool(session.pop("oauth_app", None))
         nxt = session.pop("login_next", None)
         if nxt not in _SPA_PATHS:
             nxt = "/"
@@ -2576,9 +2514,6 @@ def callback():
                 if len(_OAUTH_CODE_DONE) > 64:
                     _OAUTH_CODE_DONE.clear()
                 _OAUTH_CODE_DONE[code_key] = (_time.monotonic() + 35.0, uid, nxt)
-
-        if is_app_oauth:
-            return _render_app_deeplink_page(_issue_app_token(uid))
 
         return _no_store_resp(redirect(nxt))
     finally:
@@ -4084,19 +4019,6 @@ def translate_titles():
                     result[orig] = orig
 
     return jsonify({"ok": True, "map": result})
-
-
-@app.route("/app-handoff")
-def app_handoff():
-    """Tauri 앱에서 3D 상영관(/watch/CODE) 등 서버 페이지로 진입 시 로그인 세션을 자연스럽게 승계."""
-    tok = (request.args.get("token") or "").strip()
-    nxt = (request.args.get("next") or "/").strip()
-    if not nxt.startswith("/") or nxt.startswith("//"):
-        nxt = "/"
-    uid = _verify_app_token(tok)
-    if uid:
-        session["user_id"] = uid
-    return _no_store_resp(redirect(nxt))
 
 
 @app.route("/logout")
@@ -7477,6 +7399,140 @@ def api_marquee():
     resp.headers["Cache-Control"] = "public, max-age=600" if len(g_list) >= 4 else "no-store"
     resp.headers["X-Cache"] = "MISS"
     return resp
+
+
+
+# ──────────────────────────── v400: /api/* JSON 오류 보장 + 시네마 아키텍트(/api/watch/*) 안정화 래퍼 ────────────────────────────
+from werkzeug.exceptions import HTTPException as _WerkzeugHTTPExc
+import traceback as _tb
+
+
+@app.errorhandler(_WerkzeugHTTPExc)
+def _handle_http_exc_json(err):
+    if (request.path or "").startswith("/api/"):
+        resp = jsonify({"ok": False, "error": f"{err.name} ({err.code})"})
+        resp.status_code = err.code or 500
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    return err
+
+
+@app.errorhandler(Exception)
+def _handle_unhandled_exc_json(err):
+    if (request.path or "").startswith("/api/"):
+        print(f"[api 500] {request.method} {request.path}: {err!r}", flush=True)
+        _tb.print_exc()
+        resp = jsonify({"ok": False, "error": f"서버 처리 오류 ({type(err).__name__}: {str(err)[:120]})"})
+        resp.status_code = 500
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    raise err
+
+
+def _install_watch_api_resilience():
+    """v400: 시네마 아키텍트(custom-theaters)·상영관 개설 POST API의 일시적 DB 끊김 자동 복구 + HTML 500 원천 차단."""
+    from functools import wraps as _wraps
+
+    has_custom_theaters = any(r.rule == "/api/watch/custom-theaters" for r in app.url_map.iter_rules())
+
+    for rule in list(app.url_map.iter_rules()):
+        if not rule.rule.startswith("/api/watch/"):
+            continue
+        if not (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}):
+            continue
+        ep = rule.endpoint
+        orig_fn = app.view_functions.get(ep)
+        if not orig_fn or getattr(orig_fn, "_fa_v400_wrapped", False):
+            continue
+
+        @_wraps(orig_fn)
+        def _safe_watch_view(*args, __orig=orig_fn, __rule=rule.rule, **kwargs):
+            last_err = None
+            for attempt in range(2):
+                try:
+                    return __orig(*args, **kwargs)
+                except _WerkzeugHTTPExc:
+                    raise
+                except Exception as exc:
+                    last_err = exc
+                    ename = type(exc).__name__
+                    emsg = str(exc)
+                    print(f"[watch api err] {request.method} {__rule} (try {attempt + 1}/2): {ename}: {emsg}", flush=True)
+                    _tb.print_exc()
+                    # Render Postgres 유휴 SSL 연결 끊김·트랜잭션 중단 시 1회 자동 재시도
+                    is_transient = any(tok in (ename + " " + emsg).lower() for tok in (
+                        "operational", "interface", "ssl", "closed", "connection", "broken pipe", "timeout", "infailedsqltransaction"
+                    ))
+                    if attempt == 0 and is_transient:
+                        _time.sleep(0.15)
+                        continue
+                    break
+            resp = jsonify({
+                "ok": False,
+                "error": f"상영관 요청 처리 중 오류가 발생했습니다 ({type(last_err).__name__}: {str(last_err)[:110]})"
+            })
+            resp.status_code = 500
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+
+        _safe_watch_view._fa_v400_wrapped = True
+        app.view_functions[ep] = _safe_watch_view
+
+    # 혹시 배포 환경의 watch.py에 /api/watch/custom-theaters 라우트가 누락된 경우를 대비한 안전 폴백
+    if not has_custom_theaters:
+        @app.route("/api/watch/custom-theaters", methods=["GET", "POST"])
+        def _fallback_custom_theaters():
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "CREATE TABLE IF NOT EXISTS custom_theaters ("
+                        "id SERIAL PRIMARY KEY, user_id INTEGER, name TEXT NOT NULL, "
+                        "tagline TEXT NOT NULL DEFAULT '', config JSONB NOT NULL, "
+                        "is_public BOOLEAN NOT NULL DEFAULT TRUE, "
+                        "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
+                    )
+                conn.commit()
+            if request.method == "GET":
+                uid = session.get("user_id")
+                with _db_conn() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT id, user_id, name, tagline, config, is_public FROM custom_theaters "
+                            "WHERE is_public = TRUE OR user_id = %s ORDER BY id DESC LIMIT 60",
+                            (uid,),
+                        )
+                        rows = cur.fetchall()
+                items = [
+                    {"id": r[0], "user_id": r[1], "name": r[2], "tagline": r[3], "config": r[4], "is_public": bool(r[5])}
+                    for r in rows
+                ]
+                return jsonify({"ok": True, "theaters": items, "items": items})
+            uid = session.get("user_id")
+            if not uid:
+                return jsonify({"ok": False, "error": "로그인이 필요합니다"}), 401
+            body = request.get_json(silent=True) or {}
+            name = str(body.get("name") or "").strip()[:60]
+            if not name:
+                return jsonify({"ok": False, "error": "상영관 이름을 입력해 주세요"}), 400
+            tagline = str(body.get("tagline") or body.get("desc") or "").strip()[:120]
+            is_pub = bool(body.get("is_public", body.get("public", True)))
+            cfg = body.get("config") if isinstance(body.get("config"), dict) else body
+            with _db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO custom_theaters (user_id, name, tagline, config, is_public) "
+                        "VALUES (%s, %s, %s, %s::jsonb, %s) RETURNING id",
+                        (int(uid), name, tagline, json.dumps(cfg, ensure_ascii=False), is_pub),
+                    )
+                    new_id = cur.fetchone()[0]
+                conn.commit()
+            return jsonify({"ok": True, "id": new_id, "theater": {"id": new_id, "name": name, "tagline": tagline, "config": cfg, "is_public": is_pub}})
+
+
+try:
+    _install_watch_api_resilience()
+except Exception as _w_err:
+    print("[watch api resilience init warn]", repr(_w_err), flush=True)
 
 
 if __name__ == "__main__":
