@@ -151,6 +151,69 @@ def _check_rate_limit(ip, tier, limit, window_sec=60.0):
         return True
 
 
+# ── v398: Tauri 2.0 네이티브 앱 (Windows EXE / Android APK) CORS · 딥링크 OAuth · Bearer 인증 ──
+from itsdangerous import URLSafeTimedSerializer as _AppTokenSer, BadSignature as _BadTok, SignatureExpired as _ExpTok
+
+_TAURI_ORIGINS = {
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+    "http://localhost:1420",
+    "http://127.0.0.1:1420",
+}
+
+
+def _is_tauri_origin(origin_str):
+    if not origin_str:
+        return False
+    o = origin_str.strip().rstrip("/").lower()
+    return o in _TAURI_ORIGINS
+
+
+def _issue_app_token(uid):
+    ser = _AppTokenSer(app.secret_key, salt="fa-tauri-app-v1")
+    return ser.dumps({"u": int(uid), "v": 1})
+
+
+def _verify_app_token(tok):
+    if not tok or len(tok) > 512:
+        return None
+    try:
+        ser = _AppTokenSer(app.secret_key, salt="fa-tauri-app-v1")
+        data = ser.loads(tok.strip(), max_age=30 * 86400)
+        uid = int(data.get("u") or 0)
+        return uid if uid > 0 else None
+    except (_BadTok, _ExpTok, Exception):
+        return None
+
+
+def _render_app_deeplink_page(token):
+    import html as _h
+    deep_url = f"filmicarchive://auth?token={token}"
+    esc_url = _h.escape(deep_url, quote=True)
+    body = (
+        "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>FILM ARCHIVE 앱 로그인 완료</title>"
+        "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+        "background:#0a0a0d;color:#f3f3f6;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px}"
+        ".card{max-width:380px;width:100%;background:#141419;border:1px solid rgba(255,255,255,.12);"
+        "border-radius:18px;padding:26px 22px;text-align:center}"
+        "h1{margin:0 0 8px;font-size:19px;font-weight:800}"
+        "p{margin:0 0 18px;font-size:13px;color:#9a9aa6;line-height:1.55}"
+        "a.btn{display:inline-block;padding:11px 20px;border-radius:12px;background:#f3f3f6;color:#0a0a0d;"
+        "font-weight:800;font-size:13.5px;text-decoration:none}</style></head>"
+        "<body><div class='card'><h1>로그인 완료</h1>"
+        "<p>FILM ARCHIVE 앱으로 자동 복귀합니다.<br>열리지 않으면 아래 버튼을 눌러 주세요.</p>"
+        f"<a class='btn' href='{esc_url}'>FILM ARCHIVE 앱으로 돌아가기</a></div>"
+        f"<script>setTimeout(function(){{window.location.href={json.dumps(deep_url)};}},120);</script>"
+        "</body></html>"
+    )
+    resp = Response(body, status=200, mimetype="text/html; charset=utf-8")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 def _host_matches(url_str, req_host):
     if not url_str or not req_host:
         return True
@@ -181,21 +244,39 @@ def _anti_crawl_guard():
     if (not ua) or any(tok in ua for tok in _BAD_UA_TOKENS):
         return Response("Forbidden", status=403, mimetype="text/plain")
 
+    # v398: Tauri 네이티브 앱 프리플라이트(OPTIONS) 및 Bearer 토큰 인증 허용
+    origin_hdr = (request.headers.get("Origin") or "").strip()
+    is_tauri_req = _is_tauri_origin(origin_hdr)
+    if request.method == "OPTIONS" and is_tauri_req:
+        pre = Response("", status=204)
+        pre.headers["Access-Control-Allow-Origin"] = origin_hdr
+        pre.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        pre.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-FA-App"
+        pre.headers["Access-Control-Max-Age"] = "86400"
+        return pre
+
+    auth_hdr = (request.headers.get("Authorization") or "").strip()
+    if auth_hdr.startswith("Bearer ") and not session.get("user_id"):
+        _tok_uid = _verify_app_token(auth_hdr[7:])
+        if _tok_uid:
+            session["user_id"] = _tok_uid
+
     is_api = path.startswith("/api/")
     if is_api:
         req_host = request.host or ""
         sfs = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
         sfm = (request.headers.get("Sec-Fetch-Mode") or "").strip().lower()
-        origin = (request.headers.get("Origin") or "").strip()
+        origin = origin_hdr
         referer = (request.headers.get("Referer") or "").strip()
 
-        # 타 사이트에서의 무단 API 호출(크로스 오리진) 차단
-        if sfs and sfs not in ("same-origin", "same-site", "none"):
-            return jsonify({"error": "접근이 제한된 요청입니다"}), 403
-        if origin and not _host_matches(origin, req_host):
-            return jsonify({"error": "허용되지 않은 출처입니다"}), 403
-        if referer and not _host_matches(referer, req_host):
-            return jsonify({"error": "허용되지 않은 참조 경로입니다"}), 403
+        # 타 사이트에서의 무단 API 호출(크로스 오리진) 차단 (Tauri 공식 앱 오리진은 예외 허용)
+        if not is_tauri_req:
+            if sfs and sfs not in ("same-origin", "same-site", "none"):
+                return jsonify({"error": "접근이 제한된 요청입니다"}), 403
+            if origin and not _host_matches(origin, req_host):
+                return jsonify({"error": "허용되지 않은 출처입니다"}), 403
+            if referer and not _host_matches(referer, req_host):
+                return jsonify({"error": "허용되지 않은 참조 경로입니다"}), 403
 
         # 브라우저 주소창에 직접 JSON API 주소를 쳐서 덤프하는 행위 차단 (이미지·상태 확인 제외)
         if sfm == "navigate" and any(path.startswith(p) for p in _DIRECT_NAV_BLOCKED_API):
@@ -2176,6 +2257,13 @@ if os.environ.get("CRITICS_SKIP_BOOT_DS") != "1":
 @app.after_request
 def _optimize_response(resp):
     path = request.path or ""
+    _orig_a = (request.headers.get("Origin") or "").strip()
+    if _is_tauri_origin(_orig_a):
+        resp.headers["Access-Control-Allow-Origin"] = _orig_a
+        resp.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-FA-App"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        resp.headers["Access-Control-Expose-Headers"] = "X-Cache, ETag"
+        resp.headers.setdefault("Vary", "Origin")
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
@@ -2315,7 +2403,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=397>; rel=preload; as=style, </chunks/home_decks.js?v=397>; rel=preload; as=script, </app.js?v=397>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=398>; rel=preload; as=style, </chunks/home_decks.js?v=398>; rel=preload; as=script, </app.js?v=398>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2364,6 +2452,10 @@ def login():
         session["login_next"] = nxt.rstrip("/") or "/"
     elif not request.args.get("retry"):
         session.pop("login_next", None)
+    if request.args.get("app") == "1":
+        session["oauth_app"] = 1
+    elif not request.args.get("retry"):
+        session.pop("oauth_app", None)
     if not request.args.get("retry"):
         session.pop("_oauth_retried", None)
     _clear_stale_oauth_state()
@@ -2463,6 +2555,7 @@ def callback():
 
         session.pop("_oauth_retried", None)
         session["user_id"] = uid          # 번호표 발급
+        is_app_oauth = bool(session.pop("oauth_app", None))
         nxt = session.pop("login_next", None)
         if nxt not in _SPA_PATHS:
             nxt = "/"
@@ -2472,6 +2565,9 @@ def callback():
                 if len(_OAUTH_CODE_DONE) > 64:
                     _OAUTH_CODE_DONE.clear()
                 _OAUTH_CODE_DONE[code_key] = (_time.monotonic() + 35.0, uid, nxt)
+
+        if is_app_oauth:
+            return _render_app_deeplink_page(_issue_app_token(uid))
 
         return _no_store_resp(redirect(nxt))
     finally:
