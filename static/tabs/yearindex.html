@@ -81,6 +81,12 @@
   .fmeta{padding:8px 9px 9px;display:flex;flex-direction:column;gap:2px}
   .fmeta b{font-size:12.5px;font-weight:700;line-height:1.28;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .fmeta span{font-size:11px;color:var(--mut)}
+  .imdb-slot{display:inline-flex;align-items:center;min-height:17px;margin-top:2px}
+  .imdb-line{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink)}
+  .imdb-line b{font-weight:800;letter-spacing:-.01em}
+  .imdb-b{font-style:normal;font-size:9.5px;font-weight:900;letter-spacing:.01em;padding:1.5px 4.5px;border-radius:4px;background:#F5C518;color:#111114;line-height:1.2}
+  .imdb-none,.imdb-wait{font-size:10.8px;color:var(--dim)}
+  .ameta-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
 
   .skel-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
   .skel{aspect-ratio:2/3;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);animation:sh 1.2s infinite ease-in-out}
@@ -165,6 +171,140 @@
   }
   var IMG = "https://image.tmdb.org/t/p/";
   var cache = {};
+  var IMDB_LS_KEY = "fa_imdb_scores_v1";
+  var IMDB_TTL = 14 * 86400000;
+  var imdbStore = (function () {
+    try {
+      var o = JSON.parse(localStorage.getItem(IMDB_LS_KEY) || "{}");
+      if (o && typeof o === "object") return o;
+    } catch (e) {}
+    return {};
+  })();
+  var imdbInFlight = {};
+  var _imdbSaveT = null;
+
+  function saveImdbStore() {
+    clearTimeout(_imdbSaveT);
+    _imdbSaveT = setTimeout(function () {
+      try {
+        var ks = Object.keys(imdbStore);
+        if (ks.length > 1400) {
+          ks.sort(function (a, b) { return (imdbStore[a]._ts || 0) - (imdbStore[b]._ts || 0); });
+          ks.slice(0, ks.length - 1000).forEach(function (k) { delete imdbStore[k]; });
+        }
+        localStorage.setItem(IMDB_LS_KEY, JSON.stringify(imdbStore));
+      } catch (e) {}
+    }, 300);
+  }
+
+  function lookupImdb(tid) {
+    if (!tid) return { val: 0, done: true };
+    var k = String(tid);
+    var APP = getAPP();
+    var cr = APP && APP.crit && APP.crit["t" + k];
+    if (cr && cr.imdb != null && Number(cr.imdb) > 0) {
+      return { val: Number(cr.imdb), done: true };
+    }
+    var st = imdbStore[k];
+    if (st && (Date.now() - (st._ts || 0)) < IMDB_TTL) {
+      return { val: Number(st.imdb) || 0, done: true };
+    }
+    if (cr && cr._checked && (cr.imdb == null || Number(cr.imdb) <= 0)) {
+      return { val: 0, done: true };
+    }
+    return { val: 0, done: false };
+  }
+
+  function formatImdbHtml(tid, compact) {
+    var info = lookupImdb(tid);
+    if (info.val > 0) {
+      return '<span class="imdb-line"><i class="imdb-b">IMDb</i><b>' + info.val.toFixed(1) + '</b></span>';
+    }
+    if (info.done) {
+      return compact ? '' : '<span class="imdb-none">IMDb —</span>';
+    }
+    return compact ? '' : '<span class="imdb-wait">IMDb ···</span>';
+  }
+
+  function paintImdbSlots(tids) {
+    var content = document.getElementById("content");
+    if (!content) return;
+    tids.forEach(function (tid) {
+      var nodes = content.querySelectorAll('[data-imdb-slot="' + tid + '"]');
+      Array.prototype.forEach.call(nodes, function (el) {
+        var compact = el.getAttribute("data-imdb-compact") === "1";
+        el.innerHTML = formatImdbHtml(tid, compact);
+      });
+    });
+  }
+
+  function hydrateImdbForYear(d, yr) {
+    if (!d) return;
+    var APP = getAPP();
+    if (APP && typeof APP.syncCritSnapshot === "function" && !window.__yiSnapSynced) {
+      window.__yiSnapSynced = true;
+      try { APP.syncCritSnapshot(); } catch (e) {}
+    }
+    var pool = [].concat(d.awards || [], d.world || [], d.korean || [], d.worldRated || []);
+    var todo = [];
+    var seen = {};
+    pool.forEach(function (m) {
+      if (!m || !m.id || seen[m.id]) return;
+      seen[m.id] = 1;
+      var info = lookupImdb(m.id);
+      if (info.done || imdbInFlight[m.id]) return;
+      imdbInFlight[m.id] = 1;
+      todo.push({
+        id: m.id,
+        en: m.original_title || m.en || m.title || m.ko || "",
+        year: String(m.year || yr)
+      });
+    });
+    if (!todo.length) return;
+
+    var batches = [];
+    for (var i = 0; i < todo.length; i += 18) batches.push(todo.slice(i, i + 18));
+
+    batches.forEach(function (chunk) {
+      fetch("/api/critics/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ items: chunk })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        var scores = (j && j.scores) || {};
+        var updatedIds = [];
+        chunk.forEach(function (it) {
+          delete imdbInFlight[it.id];
+          var s = scores[String(it.id)] || {};
+          var iv = (s.imdb != null && Number(s.imdb) > 0) ? Number(s.imdb) : 0;
+          imdbStore[String(it.id)] = { imdb: iv, _ts: Date.now() };
+          if (APP && APP.crit && iv > 0) {
+            var tk = "t" + it.id;
+            var prev = APP.crit[tk] || {};
+            if (prev.imdb == null) {
+              APP.crit[tk] = {
+                _v: prev._v || 8,
+                _checked: prev._checked || 0,
+                imdbId: prev.imdbId || null,
+                imdb: iv,
+                meta: s.meta != null ? s.meta : (prev.meta != null ? prev.meta : null),
+                rt: s.rt != null ? s.rt : (prev.rt != null ? prev.rt : null)
+              };
+            }
+          }
+          updatedIds.push(it.id);
+        });
+        saveImdbStore();
+        if (state.year === yr) {
+          if (state.wsort === "rated") render();
+          else paintImdbSlots(updatedIds);
+        }
+      }).catch(function () {
+        chunk.forEach(function (it) { delete imdbInFlight[it.id]; });
+      });
+    });
+  }
   var state = {
     year: 1994,
     filt: "all",     // "all" | "seen" | "unseen"
@@ -226,6 +366,7 @@
       state.data = cache[yr];
       state.err = "";
       render();
+      hydrateImdbForYear(cache[yr], yr);
       return;
     }
     state.loading = true;
@@ -240,6 +381,7 @@
           cache[yr] = d;
           state.data = d;
           state.err = "";
+          hydrateImdbForYear(d, yr);
         } else {
           state.data = null;
           state.err = "연도 데이터를 불러오지 못했습니다.";
@@ -282,7 +424,7 @@
           (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') +
           rkBadge + badge +
         '</div>' +
-        '<div class="fmeta"><b>' + esc(m.title) + '</b><span>' + (m.vote_average ? "TMDB " + Number(m.vote_average).toFixed(1) : esc(m.year || state.year)) + '</span></div>' +
+        '<div class="fmeta"><b>' + esc(m.title) + '</b><span class="imdb-slot" data-imdb-slot="' + m.id + '">' + formatImdbHtml(m.id, false) + '</span></div>' +
       '</button>';
     }).join("") + '</div>';
   }
@@ -341,18 +483,27 @@
                 '<span class="atag ' + esc(a.kind || "") + '">' + esc(a.award) + '</span>' +
                 '<b>' + esc(a.title || a.ko) + '</b>' +
                 '<small>' + esc(a.director || a.original_title || "") + '</small>' +
-                (sc > 0 ? '<span class="my-pill">내 별점 ★ ' + sc.toFixed(1) + '</span>' : (isSeen ? '<span class="my-pill">감상함</span>' : '')) +
+                '<div class="ameta-row">' +
+                  (a.id ? '<span class="imdb-slot" data-imdb-slot="' + a.id + '" data-imdb-compact="1">' + formatImdbHtml(a.id, true) + '</span>' : '') +
+                  (sc > 0 ? '<span class="my-pill">내 별점 ★ ' + sc.toFixed(1) + '</span>' : (isSeen ? '<span class="my-pill">감상함</span>' : '')) +
+                '</div>' +
               '</div>' +
             '</button>';
           }).join("") + '</div></section>';
       }
     }
 
-    // 2. World Cinema Box Office Order (흥행 순 기본 / 평점 상위작 보조)
-    var worldList = (state.wsort === "rated" && d.worldRated && d.worldRated.length) ? d.worldRated : (d.world || []);
+    // 2. World Cinema Box Office Order (흥행 순 기본 / IMDb 평점 상위작 보조)
+    var worldList = (state.wsort === "rated" && d.worldRated && d.worldRated.length)
+      ? d.worldRated.slice().sort(function (a, b) {
+          var ia = lookupImdb(a.id).val, ib = lookupImdb(b.id).val;
+          if (ia !== ib) return ib - ia;
+          return (b.vote_average || 0) - (a.vote_average || 0);
+        })
+      : (d.world || []);
     if (worldList.length) {
       var isRev = (state.wsort !== "rated");
-      html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 ' + (isRev ? '글로벌 흥행 순' : '세계 평점 상위작') + '</h2><span>' + (isRev ? '전 세계 박스오피스 흥행 순위 기준' : '관객 평점 상위 대표작') + '</span></div>' +
+      html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 ' + (isRev ? '글로벌 흥행 순' : 'IMDb 평점 상위작') + '</h2><span>' + (isRev ? '전 세계 박스오피스 흥행 순위 · IMDb 평점 표시' : 'IMDb 평점 기준 상위 대표작') + '</span></div>' +
         renderFilmCards(worldList, lookup, isRev) + '</section>';
     }
 

@@ -74,7 +74,8 @@
   .fpost img{width:100%;height:100%;object-fit:cover;display:block}
   .fpost-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:11px;color:var(--mut);font-weight:700}
   .fbadge{position:absolute;top:6px;right:6px;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(10,12,16,.84);color:#FACC15;border:1px solid rgba(255,255,255,.16)}
-  .fbadge.miss{color:#E2E8F0;background:rgba(15,23,42,.82)}
+  .fbadge.miss{color:#111114;background:#F5C518;border-color:#F5C518;font-weight:900}
+  .fbadge[hidden]{display:none}
   .fmeta{padding:7px 8px 8px;display:flex;flex-direction:column;gap:2px}
   .fmeta b{font-size:12px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .fmeta span{font-size:10.8px;color:var(--mut)}
@@ -151,6 +152,75 @@
     return window.APP || null;
   }
   var IMG = "https://image.tmdb.org/t/p/";
+  var IMDB_LS_KEY = "fa_imdb_scores_v1";
+  var IMDB_TTL = 14 * 86400000;
+  var imdbStore = (function () {
+    try {
+      var o = JSON.parse(localStorage.getItem(IMDB_LS_KEY) || "{}");
+      if (o && typeof o === "object") return o;
+    } catch (e) {}
+    return {};
+  })();
+  var imdbInFlight = {};
+  function lookupImdb(tid) {
+    if (!tid) return { val: 0, done: true };
+    var k = String(tid);
+    var APP = getAPP();
+    var cr = APP && APP.crit && APP.crit["t" + k];
+    if (cr && cr.imdb != null && Number(cr.imdb) > 0) return { val: Number(cr.imdb), done: true };
+    var st = imdbStore[k];
+    if (st && (Date.now() - (st._ts || 0)) < IMDB_TTL) return { val: Number(st.imdb) || 0, done: true };
+    if (cr && cr._checked && (cr.imdb == null || Number(cr.imdb) <= 0)) return { val: 0, done: true };
+    return { val: 0, done: false };
+  }
+  function hydrateImdbList(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    var todo = [], seen = {};
+    list.forEach(function (m) {
+      if (!m || !m.id || seen[m.id]) return;
+      seen[m.id] = 1;
+      if (lookupImdb(m.id).done || imdbInFlight[m.id]) return;
+      imdbInFlight[m.id] = 1;
+      todo.push({ id: m.id, en: m.original_title || m.title || "", year: String(m.year || "") });
+    });
+    if (!todo.length) return;
+    for (var i = 0; i < todo.length; i += 18) {
+      (function (chunk) {
+        fetch("/api/critics/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ items: chunk })
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          var scores = (j && j.scores) || {};
+          var APP = getAPP();
+          chunk.forEach(function (it) {
+            delete imdbInFlight[it.id];
+            var s = scores[String(it.id)] || {};
+            var iv = (s.imdb != null && Number(s.imdb) > 0) ? Number(s.imdb) : 0;
+            imdbStore[String(it.id)] = { imdb: iv, _ts: Date.now() };
+            if (APP && APP.crit && iv > 0 && !APP.crit["t" + it.id]) {
+              APP.crit["t" + it.id] = { _v: 8, _checked: 0, imdb: iv, meta: s.meta != null ? s.meta : null, rt: s.rt != null ? s.rt : null };
+            }
+            var nodes = document.querySelectorAll('[data-cov-imdb="' + it.id + '"]');
+            Array.prototype.forEach.call(nodes, function (el) {
+              var mode = el.getAttribute("data-cov-mode");
+              if (mode === "badge") {
+                el.textContent = iv > 0 ? ("IMDb " + iv.toFixed(1)) : "";
+                el.hidden = !(iv > 0);
+              } else {
+                var yr = el.getAttribute("data-cov-yr") || "";
+                el.textContent = yr + (iv > 0 ? (" · IMDb " + iv.toFixed(1)) : "");
+              }
+            });
+          });
+          try { localStorage.setItem(IMDB_LS_KEY, JSON.stringify(imdbStore)); } catch (e) {}
+        }).catch(function () {
+          chunk.forEach(function (it) { delete imdbInFlight[it.id]; });
+        });
+      })(todo.slice(i, i + 18));
+    }
+  }
   var META_LS_KEY = "fa_cov_meta_v1";
   var DIR_LS_KEY  = "fa_cov_dir_v1";
 
@@ -468,8 +538,10 @@
     fetch("/api/coverage/gap-picks?decade=" + encodeURIComponent(decId) + "&region=" + encodeURIComponent(regId), { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        state.gapPicks[gk] = { loading: false, items: (d && d.items) || [], err: d && d.ok ? "" : "불러오지 못했습니다." };
+        var gItems = (d && d.items) || [];
+        state.gapPicks[gk] = { loading: false, items: gItems, err: d && d.ok ? "" : "불러오지 못했습니다." };
         render();
+        hydrateImdbList(gItems);
       })
       .catch(function () {
         state.gapPicks[gk] = { loading: false, items: [], err: "네트워크 오류" };
@@ -598,7 +670,7 @@
                 return '<button type="button" class="fcard" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
                   '<div class="fpost">' +
                     (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') +
-                    (m.vote_average ? '<span class="fbadge miss">TMDB ' + Number(m.vote_average).toFixed(1) + '</span>' : '') +
+                    (function () { var iv = lookupImdb(m.id).val; return '<span class="fbadge miss" data-cov-imdb="' + m.id + '" data-cov-mode="badge"' + (iv > 0 ? '' : ' hidden') + '>' + (iv > 0 ? ("IMDb " + iv.toFixed(1)) : "") + '</span>'; })() +
                   '</div>' +
                   '<div class="fmeta"><b>' + esc(m.title) + '</b><span>' + esc(m.year || "") + '</span></div>' +
                 '</button>';
@@ -654,7 +726,7 @@
                 var pu = m.poster_path ? (IMG + "w185" + m.poster_path) : "";
                 return '<button type="button" class="mchip" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || "") + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
                   '<div class="mchip-p">' + (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') + '</div>' +
-                  '<div class="mchip-t"><b>' + esc(m.title) + '</b><span>' + esc(m.year || "") + (m.vote_average ? " · ★" + Number(m.vote_average).toFixed(1) : "") + '</span></div>' +
+                  (function () { var iv = lookupImdb(m.id).val; return '<div class="mchip-t"><b>' + esc(m.title) + '</b><span data-cov-imdb="' + m.id + '" data-cov-mode="line" data-cov-yr="' + esc(m.year || "") + '">' + esc(m.year || "") + (iv > 0 ? (" · IMDb " + iv.toFixed(1)) : "") + '</span></div>'; })() +
                 '</button>';
               }).join("") + '</div>';
           } else {
@@ -698,6 +770,9 @@
 
     host.innerHTML = kpiHtml + matrixHtml + dirHtml;
     bindDynamicEvents(data);
+    var missPool = [];
+    data.directors.slice(0, state.dirShown).forEach(function (d) { if (d.loaded && d.missing) missPool = missPool.concat(d.missing.slice(0, 12)); });
+    if (missPool.length) hydrateImdbList(missPool);
     postHeight();
     setTimeout(postHeight, 120);
   }
