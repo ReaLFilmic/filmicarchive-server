@@ -1,17 +1,17 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=368";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=370";
 import { VoiceChat } from "/watchroom/voice.js";
-import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=368";
+import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=370";
 import { Net } from "/watchroom/net.js";
-import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=368";
+import { VideoPlayer, YouTubePlayer, SyncEngine, parseYouTube } from "/watchroom/players.js?v=370";
 import { decodeBytes, parseSubtitle, SubTrack, cueHtml } from "/watchroom/subs.js";
 import { scanMkv, trackLabel, trackName } from "/watchroom/mkvsubs.js";
 import { LivePlayer, LiveShare, LIVE_QUALITY_PRESETS } from "/watchroom/live.js";
 import { FileStream } from "/watchroom/stream.js";
 import { SlideViewer } from "/watchroom/slides.js";
-import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=368";
+import { CinemaArchitect, ARCHITECT_CATEGORIES, ARCHITECT_MATERIALS, ARCHITECT_MAT_MAP, ARCHITECT_PARTS } from "/watchroom/architect.js?v=370";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -664,7 +664,8 @@ async function applyMedia(media, play) {
       playLocalFile(lf.file);
     } else {
       S.localFile = null;
-      watchStream();
+      if (shouldPreferLive(media)) watchLive();
+      else watchStream();
     }
   } else if (media.kind === "slides") {
     setScreenMode("pres");
@@ -712,6 +713,20 @@ function stopStreaming() {
   stream.close();
 }
 
+/* MKV(파일 끝 Cues 구조 · 대용량 · 모바일/사파리 코덱 미지원)는 느린 P2P 바이트 전송 대신
+   방장의 하드웨어 디코더 실시간 WebRTC 송출(LiveShare)로 1~2초 내 즉시 재생 시작!
+   (원할 경우 하단 화질 메뉴에서 '원본 화질 (직접)'으로 언제든 수동 전환 가능) */
+function shouldPreferLive(m) {
+  if (!m || m.kind !== "file") return true;
+  if (!FileStream.supported()) return true;
+  const isMobOrSafari = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
+    (/^((?!chrome|android|crios|edg).)*safari/i.test(navigator.userAgent || ""));
+  if (isMobOrSafari) return true;
+  const isMkv = /\.(mkv|mka)$/i.test(String(m.name || ""));
+  const isHuge = Number(m.size || 0) >= 1.5 * 1024 * 1024 * 1024;
+  return isMkv || isHuge;
+}
+
 /* 파일 없는 사람: 원본 파일을 필요한 만큼씩 받아 내 브라우저에서 재생 */
 async function watchStream() {
   const m = S.media;
@@ -730,7 +745,7 @@ async function watchStream() {
     if (stale()) return;
     vp.loadUrl(url, { video: true });
     // 휴대폰 브라우저가 mkv 를 열지도 못하고 오류도 안 내는 경우를 위해, 일정 시간 안에 준비가 안 되면 화면 전송으로 바꿉니다
-    setTimeout(() => { if (!stale() && !vp.ready) fallbackLive(); }, 15000);
+    setTimeout(() => { if (!stale() && !vp.ready) fallbackLive(); }, 6500);
   } catch (e) {
     console.warn("stream", e);
     if (!stale()) fallbackLive();
@@ -3840,7 +3855,7 @@ net.on("source", (d) => {
   if (S.me && d.uid === S.me.uid) { if (S.localFile) startSending(d.v); return; }
   if (S.localFile) return;
   if (player === lp || S.streaming) {
-    if (FileStream.supported()) { hideNotice(); live.stopWatch(); lp.unload(); vp.unload(); screenEl.classList.remove("playing"); watchStream(); engine.setTarget(S.play); return; }
+    if (FileStream.supported() && !shouldPreferLive(S.media)) { hideNotice(); live.stopWatch(); lp.unload(); vp.unload(); screenEl.classList.remove("playing"); watchStream(); engine.setTarget(S.play); return; }
     hideNotice();
     const who = S.members.get(d.uid);
     if (!lp.ready) idle("영상을 받아오는 중…", `${who ? who.name + " 님의 " : ""}「${S.media.name}」`);
