@@ -2211,7 +2211,7 @@ google = oauth.register(
 _SPA_ROUTES = (
     "home", "rate", "mypage", "shelf", "record", "collage", "zine", "taste",
     "collection", "tasting", "bedtime", "atlas", "alchemy", "calendar", "biff", "cinema", "seatview", "together",
-    "quiz", "shop", "board", "search",
+    "quiz", "shop", "board", "search", "show", "lab",
 )
 _SPA_PATHS = {"/"} | {"/" + r for r in _SPA_ROUTES} | {"/" + r + "/" for r in _SPA_ROUTES}
 
@@ -2272,7 +2272,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=374>; rel=preload; as=style, </chunks/home_decks.js?v=374>; rel=preload; as=script, </chunks/dynamic_theme.js?v=374>; rel=preload; as=script, </app.js?v=374>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=379>; rel=preload; as=style, </chunks/home_decks.js?v=379>; rel=preload; as=script, </chunks/dynamic_theme.js?v=379>; rel=preload; as=script, </app.js?v=379>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

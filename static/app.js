@@ -5037,7 +5037,7 @@
     if (!pn) return;
     var hasOpen = !!pn.querySelector("details[open]");
     var kNow = (typeof current === "string" && current) ? current : "mhome";
-    var hideByTab = (kNow === "board" || kNow === "mhome" || (typeof isMobileUI === "function" && isMobileUI() && kNow !== "mypage"));
+    var hideByTab = (kNow === "board" || kNow === "mhome" || kNow === "show" || kNow === "lab" || (typeof isMobileUI === "function" && isMobileUI() && kNow !== "mypage"));
     pn.hidden = !hasOpen && hideByTab;
   }
 
@@ -5345,7 +5345,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "374";
+  var TAB_VER = "379";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5695,32 +5695,214 @@
   /* ══ 메뉴 셋과 그 안의 섹션 ══
      화면 열한 개를 한 줄에 늘어놓으면 무엇부터 볼지 알 수 없습니다.
      "무엇을 하러 왔는가"로 셋으로 묶고, 고른 뒤에 섹션을 보여줍니다. */
+  /* ══ v379 벤토 카드 허브 ('상영' / '컬렉션 · 랩') & 홈 시그니처 4종 런처 ══ */
+  var HUB_KEYS = { show: "show", lab: "coll" };
+  function isHubKey(k) { return !!(k && HUB_KEYS[k]); }
+
+  var HUB_DEFS = {
+    show: {
+      kicker: "SCREENING & THEATER",
+      title: "상영 · 온라인 시네마",
+      sub: "24종 3D 온라인 상영관부터 내 주변 극장 시간표, IMAX 좌석 시야, BIFF 아카이브까지 한곳에서 바로 들어가세요.",
+      cards: [
+        {
+          k: "together", hero: true, badge: "LIVE 3D", acc: "#38bdf8",
+          title: "온라인 3D 상영관",
+          desc: "스타워즈 함교·호그와트·홍콩 94·1989 한국 백화점 등 24종 3D 극장과 라운지에서 유튜브·로컬 영상을 친구들과 실시간으로 함께 감상합니다.",
+          foot: "24개 테마 · 35mm 영사 · 보이스",
+          svg: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 8 15 10.5 10 13 10 8"/>'
+        },
+        {
+          k: "cinema", badge: "NOW SHOWING", acc: "#f59e0b",
+          title: "극장 시간표",
+          desc: "내 주변 CGV·메가박스·롯데시네마 상영 시간표와 포맷을 빠르게 확인합니다.",
+          foot: "실시간 상영 조회",
+          svg: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4"/>'
+        },
+        {
+          k: "seatview", badge: "SEAT VIEW", acc: "#10b981",
+          title: "좌석 시야",
+          desc: "용아맥·돌비시네마·주요 상영관의 명당 좌석과 실제 시야감을 미리 비교합니다.",
+          foot: "관별 좌석 가이드",
+          svg: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/>'
+        },
+        {
+          k: "calendar", badge: "UPCOMING", acc: "#a855f7",
+          title: "개봉 달력",
+          desc: "이번 달과 다음 달 개봉 예정 화제작을 날짜별 캘린더로 훑어봅니다.",
+          foot: "월별 개봉 일정",
+          svg: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+        },
+        {
+          k: "biff", badge: "FESTIVAL", acc: "#ec4899",
+          title: "부산국제영화제 (BIFF)",
+          desc: "역대 BIFF 상영작 아카이브를 탐색하고 나만의 영화제 관람 편성을 짜 봅니다.",
+          foot: "BIFF 아카이브",
+          svg: '<path d="M12 2l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 15.2 6.7 18l1-5.8-4.2-4.1 5.9-.8L12 2z"/>'
+        }
+      ]
+    },
+    lab: {
+      kicker: "CINEMA LAB & COLLECTION",
+      title: "컬렉션 · 시네마 랩",
+      sub: "스틸컷 직감 탐색, 위성 3D 촬영지 순례, 취침 전 러닝타임 추천까지 필름 아카이브만의 실험적 기능들을 모았습니다.",
+      cards: [
+        {
+          k: "tasting", hero: true, badge: "SIGNATURE", acc: "#f97316",
+          title: "블라인드 테이스팅",
+          desc: "제목·감독·평점을 전부 가린 무문자 스틸컷 몇 장만 보고, 오직 이미지의 직감으로 끌리는 영화를 발견합니다.",
+          foot: "← → 장면 전환 · Enter 정체 공개",
+          svg: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>'
+        },
+        {
+          k: "atlas", badge: "3D GLOBE", acc: "#38bdf8",
+          title: "성지순례 3D",
+          desc: "위성 3D 지구본에 영화 실제 촬영지를 꽂고 부산·서울·도쿄 1일 여행 동선을 만듭니다.",
+          foot: "위성 지구본 · 동선 생성",
+          svg: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
+        },
+        {
+          k: "bedtime", badge: "NIGHT PICK", acc: "#818cf8",
+          title: "취침 전 영화",
+          desc: "잠들고 싶은 시각에 딱 맞춰 끝나는 러닝타임의 영화를 지금 시각 기준으로 골라 줍니다.",
+          foot: "러닝타임 맞춤 추천",
+          svg: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+        },
+        {
+          k: "alchemy", badge: "DNA MIX", acc: "#ec4899",
+          title: "DNA 연금술",
+          desc: "전혀 다른 두 영화나 자유 키워드를 배합해 가상의 신작 시놉시스와 콘셉트를 연성합니다.",
+          foot: "장르 · 서사 합성실",
+          svg: '<path d="M9 3h6M10 3v5.5L4.8 18A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-3L14 8.5V3"/>'
+        },
+        {
+          k: "collection", badge: "ARCHIVE", acc: "#eab308",
+          title: "선정 목록",
+          desc: "칸·베니스·아카데미·사이트 앤 사운드 등 대표 영화제와 비평가 선정 명작 리스트를 봅니다.",
+          foot: "세계 영화사 명작선",
+          svg: '<path d="M4 6h16M4 12h16M4 18h10"/>'
+        },
+        {
+          k: "quiz", badge: "QUIZ", acc: "#10b981",
+          title: "영화 스틸컷 퀴즈",
+          desc: "대표 장면 한 컷만 보고 어느 영화인지 맞혀 보는 시네필 실력 테스트입니다.",
+          foot: "스틸컷 맞히기",
+          svg: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><line x1="12" y1="17.5" x2="12.01" y2="17.5"/>'
+        },
+        {
+          k: "shop", badge: "3D BUILDER", acc: "#14b8a6",
+          title: "영화 게임 · 3D 아키텍트",
+          desc: "3D 시네마 아키텍트 공간 제작과 시네필 미니 게임을 즐겨 보세요.",
+          foot: "커스텀 극장 · 미니 게임",
+          svg: '<path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/>'
+        },
+        {
+          k: "board", badge: "COMMUNITY", acc: "#94a3b8",
+          title: "자유게시판",
+          desc: "영화 감상 수다, 숨은 명작 추천, 온라인 상영회 모집 글을 자유롭게 나눕니다.",
+          foot: "시네필 커뮤니티",
+          svg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
+        }
+      ]
+    }
+  };
+
+  function renderHubView(hubKey) {
+    var host = document.getElementById("hubView");
+    var def = HUB_DEFS[hubKey];
+    if (!host || !def) return;
+    if (host.getAttribute("data-hub") === hubKey && host.childElementCount) return;
+    host.setAttribute("data-hub", hubKey);
+    host.innerHTML =
+      '<div class="hub-head">' +
+        '<span class="hub-kicker">' + def.kicker + '</span>' +
+        '<h2>' + def.title + '</h2>' +
+        '<p>' + def.sub + '</p>' +
+      '</div>' +
+      '<div class="hub-grid">' +
+        def.cards.map(function (c) {
+          return '<button type="button" class="hub-card' + (c.hero ? ' is-hero' : '') + '" data-hubgo="' + c.k + '" style="--hc-acc:' + c.acc + '">' +
+            '<div class="hub-card-top">' +
+              '<span class="hub-ico" aria-hidden="true"><svg viewBox="0 0 24 24">' + c.svg + '</svg></span>' +
+              '<span class="hub-badge">' + c.badge + '</span>' +
+            '</div>' +
+            '<div class="hub-body"><b>' + c.title + '</b><span>' + c.desc + '</span></div>' +
+            '<div class="hub-foot"><span>' + c.foot + '</span><em>열기 ›</em></div>' +
+          '</button>';
+        }).join("") +
+      '</div>';
+    if (!host._v379Bound) {
+      host._v379Bound = true;
+      var preHub = function (ev) {
+        var b = ev.target.closest && ev.target.closest("[data-hubgo]");
+        if (b && typeof window.__prewarmSectionData === "function") {
+          window.__prewarmSectionData(b.getAttribute("data-hubgo"));
+        }
+      };
+      host.addEventListener("pointerenter", preHub, { passive: true, capture: true });
+      host.addEventListener("touchstart", preHub, { passive: true });
+      host.addEventListener("click", function (ev) {
+        var b = ev.target.closest && ev.target.closest("[data-hubgo]");
+        if (!b) return;
+        show(b.getAttribute("data-hubgo"));
+        window.scrollTo(0, 0);
+      });
+    }
+  }
+
+  function buildHomeSigStripHtml() {
+    var items = [
+      { k: "together", tag: "LIVE 3D", acc: "#38bdf8", title: "온라인 3D 상영관", desc: "24종 테마 극장 · 동시 감상",
+        svg: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 8 15 10.5 10 13 10 8"/>' },
+      { k: "tasting",  tag: "BLIND",   acc: "#f97316", title: "블라인드 테이스팅", desc: "스틸컷 직감으로 작품 발견",
+        svg: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>' },
+      { k: "atlas",    tag: "GLOBE",   acc: "#10b981", title: "성지순례 3D", desc: "위성 지구본 촬영지 · 1일 동선",
+        svg: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>' },
+      { k: "shelf",    tag: "3D SHELF", acc: "#a855f7", title: "3D 블루레이 진열장", desc: "내 컬렉션을 3D 선반으로 진열",
+        svg: '<path d="M4 19.5V5a2 2 0 0 1 2-2h3v17H6a2 2 0 0 1-2-.5z"/><path d="M9 3h5v17H9z"/><path d="M14 5l4-1 2 15-4 1z"/>' }
+    ];
+    return '<div class="sig-strip" id="homeSigStrip">' +
+      '<div class="sig-hd"><span>SIGNATURE EXPERIENCES</span><button type="button" data-mgo="lab">전체 기능 보기 ›</button></div>' +
+      '<div class="sig-grid">' +
+        items.map(function (it) {
+          return '<button type="button" class="sig-card" data-mgo="' + it.k + '" style="--sig-acc:' + it.acc + '">' +
+            '<div class="sig-top"><span class="sig-ico" aria-hidden="true"><svg viewBox="0 0 24 24">' + it.svg + '</svg></span><span class="sig-tag">' + it.tag + '</span></div>' +
+            '<b>' + it.title + '</b>' +
+            '<span class="sig-desc">' + it.desc + '</span>' +
+          '</button>';
+        }).join("") +
+      '</div>' +
+    '</div>';
+  }
+
   var MENUS = [
     { id: "home", label: "홈",
       secs: ["mhome"] },
-    { id: "log",  label: "기록",
+    { id: "log",  label: "내 서재",
       secs: ["rate", "shelf", "record", "collage", "zine", "taste"] },
-    { id: "show", label: "상영",
-      secs: ["cinema", "seatview", "calendar", "biff", "together"] },
-    { id: "coll", label: "컬렉션",
-      secs: ["collection", "tasting", "bedtime", "atlas", "alchemy", "quiz", "shop"] },
+    { id: "show", label: "상영", hub: "show",
+      secs: ["together", "cinema", "seatview", "calendar", "biff"] },
+    { id: "coll", label: "컬렉션 · 랩", hub: "lab",
+      secs: ["tasting", "atlas", "bedtime", "alchemy", "collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
 
   var SEC = {
     mhome:      { name: "홈" },
+    show:       { name: "상영" },
+    lab:        { name: "컬렉션 · 랩" },
     rate:       { name: "평가" },
-    shelf:      { name: "진열장" },
-    record:     { name: "기록" },
-    collage:    { name: "콜라주" },
+    shelf:      { name: "3D 진열장" },
+    record:     { name: "감상 기록" },
+    collage:    { name: "포토 콜라주" },
     zine:       { name: "매거진 진(Zine)" },
     taste:      { name: "취향 분석" },
+    together:   { name: "온라인 3D 상영관" },
     cinema:     { name: "극장 시간표" },
     seatview:   { name: "좌석 시야" },
     calendar:   { name: "개봉 달력" },
     biff:       { name: "부산국제영화제" },
-    together:   { name: "온라인 시네마" },
     collection: { name: "선정 목록" },
     tasting:    { name: "블라인드 테이스팅" },
     bedtime:    { name: "취침 전 영화" },
@@ -5730,12 +5912,11 @@
     shop:       { name: "영화 게임" },
     board:      { name: "자유게시판" }
   };
-;
-;
 
   var curMenu = "home";
 
   function menuOf(k) {
+    if (HUB_KEYS[k]) return HUB_KEYS[k];
     for (var i = 0; i < MENUS.length; i++)
       if (MENUS[i].secs.indexOf(k) >= 0) return MENUS[i].id;
     return MENUS[0].id;
@@ -5778,9 +5959,11 @@
       b.addEventListener("touchstart", pre, { passive: true });
       b.addEventListener("click", function () {
         var m = MENUS.filter(function (x) { return x.id === b.dataset.menu; })[0];
-        if (!m || (m.id === curMenu && current === m.secs[0])) return;
+        if (!m) return;
+        var dest = m.hub || m.secs[0];
+        if (m.id === curMenu && current === dest) return;
         curMenu = m.id;
-        show(m.secs[0]);          /* 메뉴를 고르면 그 안의 첫 섹션으로 */
+        show(dest);               /* 허브형 메뉴는 벤토 허브로, 일반 메뉴는 첫 섹션으로 */
       });
     });
   }
@@ -5789,7 +5972,11 @@
     var el = document.getElementById("secnav");
     if (!el) return;
     var m = MENUS.filter(function (x) { return x.id === curMenu; })[0];
-    el.innerHTML = m.secs.map(function (n) {
+    if (!m || isHubKey(k)) { el.innerHTML = ""; return; }
+    var backBtn = m.hub
+      ? '<button class="hub-back-btn" data-k="' + m.hub + '" aria-pressed="false">‹ 전체 허브</button>'
+      : '';
+    el.innerHTML = backBtn + m.secs.map(function (n) {
       return '<button data-k="' + n + '" aria-pressed="' + (n === k) + '">' +
         SEC[n].name + "</button>";
     }).join("");
@@ -5917,13 +6104,13 @@
     var h = (location.hash || "").replace(/^#/, "").trim();
     if (h) {
       if (h === "home" || h === "mhome") return "mhome";
-      if (KEYS.indexOf(h) >= 0 || (h === "search" && searched)) return h;
+      if (isHubKey(h) || KEYS.indexOf(h) >= 0 || (h === "search" && searched)) return h;
     }
-    /* 2) History API 경로(/rate, /collage, /board 등) 판독 */
+    /* 2) History API 경로(/rate, /collage, /board, /show, /lab 등) 판독 */
     if (USE_HISTORY_PATH) {
       var seg = (location.pathname || "/").replace(/^\/+|\/+$/g, "").split("/")[0];
       if (!seg || seg === "home" || seg === "mhome") return "mhome";
-      if (KEYS.indexOf(seg) >= 0) return seg;
+      if (isHubKey(seg) || KEYS.indexOf(seg) >= 0) return seg;
       if (seg === "search" && searched) return "search";
     }
     return "";
@@ -7824,9 +8011,18 @@
     var secsBox = document.getElementById("mhomeSecs");
     if (!secsBox) {
       host.innerHTML =
-        '<div id="mhomeHead"><div id="mhomeWelcomeSlot">' + welcomeHtml + '</div>' + barHtml + moodBarHtml + '</div>' +
+        '<div id="mhomeHead"><div id="mhomeWelcomeSlot">' + welcomeHtml + '</div>' + buildHomeSigStripHtml() + barHtml + moodBarHtml + '</div>' +
         '<div id="mhomeSecs"></div>' +
         '<div id="mhomePromo">' + promoHtml + '</div>';
+      var sigEl = document.getElementById("homeSigStrip");
+      if (sigEl) {
+        var preSig = function (ev) {
+          var b = ev.target.closest && ev.target.closest("[data-mgo]");
+          if (b && typeof window.__prewarmSectionData === "function") window.__prewarmSectionData(b.getAttribute("data-mgo"));
+        };
+        sigEl.addEventListener("pointerenter", preSig, { passive: true, capture: true });
+        sigEl.addEventListener("touchstart", preSig, { passive: true });
+      }
       _mhomeSecSigs = {};
       secsBox = document.getElementById("mhomeSecs");
       var mf = document.getElementById("homeMoodForm");
@@ -8065,28 +8261,37 @@
       }
     }
 
-    // 상단 왓챠 스타일 큰 카테고리 바: 홈 | 기록 | 상영 | 컬렉션 | 게시판
-    if (topTabs) {
-      var items = [
-        { id: "mhome", label: "홈", active: k === "mhome" },
-        { id: "log",   label: "기록", active: k !== "mhome" && k !== "search" && k !== "mypage" && curMenu === "log" },
-        { id: "show",  label: "상영", active: k !== "mhome" && k !== "search" && k !== "mypage" && curMenu === "show" },
-        { id: "coll",  label: "컬렉션", active: k !== "mhome" && k !== "search" && k !== "mypage" && curMenu === "coll" },
-        { id: "board", label: "게시판", active: k === "board" }
-      ];
-      topTabs.innerHTML = items.map(function (it, idx) {
-        return (idx ? '<span class="mtop-sep" aria-hidden="true"></span>' : '') +
-          '<button type="button" data-mtop="' + it.id + '" aria-current="' + it.active + '">' + it.label + '</button>';
-      }).join("");
+    // v379: 중복 5탭 상단 바 제거 -> 깔끔한 브랜드/현재 섹션 타이틀 + 뒤로가기 버튼
+    var topTitle = document.getElementById("mTopTitle");
+    var topBack  = document.getElementById("mTopBack");
+    var mObjNow  = MENUS.filter(function (x) { return x.id === curMenu; })[0];
+    if (topTitle) {
+      if (k === "mhome") {
+        topTitle.textContent = "FILM ARCHIVE";
+        topTitle.classList.add("is-wm");
+      } else {
+        var ttl = (k === "mypage") ? "마이페이지" : (k === "search" ? "검색" : ((SEC[k] && SEC[k].name) || (mObjNow && mObjNow.label) || "FILM ARCHIVE"));
+        topTitle.textContent = ttl;
+        topTitle.classList.remove("is-wm");
+      }
+    }
+    if (topBack) {
+      var backDest = "";
+      if (k === "board") backDest = "lab";
+      else if (mObjNow && mObjNow.hub && !isHubKey(k)) backDest = mObjNow.hub;
+      topBack.hidden = !backDest;
+      topBack.setAttribute("data-backdest", backDest);
     }
 
-    // 하위 서브 탭 바
+    // 하위 서브 탭 바 (허브 화면 자체에서는 숨겨서 벤토 카드만 깔끔하게 표시!)
     if (subBar) {
-      var showSub = (k !== "mhome" && k !== "search" && k !== "mypage" && k !== "board");
-      var mObj = MENUS.filter(function (x) { return x.id === curMenu; })[0];
-      if (showSub && mObj && mObj.secs.length > 1) {
+      var showSub = (k !== "mhome" && k !== "search" && k !== "mypage" && k !== "board" && !isHubKey(k));
+      if (showSub && mObjNow && mObjNow.secs.length > 1) {
         subBar.hidden = false;
-        subBar.innerHTML = mObj.secs.map(function (n) {
+        var mBackPill = mObjNow.hub
+          ? '<button type="button" class="hub-back-btn" data-mk="' + mObjNow.hub + '" aria-pressed="false">‹ 허브</button>'
+          : '';
+        subBar.innerHTML = mBackPill + mObjNow.secs.map(function (n) {
           return '<button type="button" data-mk="' + n + '" aria-pressed="' + (n === k) + '">' + SEC[n].name + '</button>';
         }).join("");
       } else {
@@ -8104,15 +8309,15 @@
       if (ao) ao.hidden = !APP.me;
     }
 
-    // 하단 5탭 고정 바 활성화 표시 (홈 · 검색 · 평가 · 상영 · MY)
+    // 하단 5탭 고정 바 활성화 표시 (홈 · 서재 · 상영 · 탐색 · MY)
     if (mnav) {
       var activeBot = "";
+      var mn = menuOf(k);
       if (k === "mhome") activeBot = "mhome";
-      else if (k === "search") activeBot = "search";
-      else if (k === "rate") activeBot = "rate";
       else if (k === "mypage") activeBot = "mypage";
-      else if (menuOf(k) === "show") activeBot = "cinema";
-      else activeBot = "";
+      else if (mn === "log") activeBot = "rate";
+      else if (mn === "show") activeBot = "show";
+      else if (mn === "coll" || k === "board") activeBot = "lab";
       Array.prototype.forEach.call(mnav.querySelectorAll("[data-mtab]"), function (b) {
         b.setAttribute("aria-current", String(b.getAttribute("data-mtab") === activeBot));
       });
@@ -8162,7 +8367,7 @@
       var preMobNav = function (e) {
         var b = e.target.closest && e.target.closest("[data-mtab]");
         var tk = b && b.getAttribute("data-mtab");
-        if (tk && tk !== "mhome" && tk !== "search" && !_tabDocCache[tk]) loadTabDoc(tk).catch(function () {});
+        if (tk && tk !== "mhome" && tk !== "search" && !isHubKey(tk) && !_tabDocCache[tk]) loadTabDoc(tk).catch(function () {});
       };
       mnav.addEventListener("pointerenter", preMobNav, { passive: true, capture: true });
       mnav.addEventListener("touchstart", preMobNav, { passive: true });
@@ -8179,6 +8384,18 @@
           window.__openSearchModal(true);
         }
       }
+    });
+
+    var mTopBack = document.getElementById("mTopBack");
+    if (mTopBack) mTopBack.addEventListener("click", function () {
+      var dest = mTopBack.getAttribute("data-backdest") || "mhome";
+      show(dest); window.scrollTo(0, 0);
+    });
+    var mTopTitle = document.getElementById("mTopTitle");
+    if (mTopTitle) mTopTitle.addEventListener("click", function () {
+      if (current === "mhome") { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      var dest = (mTopBack && !mTopBack.hidden && mTopBack.getAttribute("data-backdest")) || "mhome";
+      show(dest); window.scrollTo(0, 0);
     });
 
     var mSearchBtn = document.getElementById("mSearchBtn");
@@ -10084,7 +10301,7 @@
       if (svState.xray) {
         var xm = document.getElementById("svXrayMount");
         if (xm) {
-          import("/xray.js?v=374").then(function (mod) {
+          import("/xray.js?v=379").then(function (mod) {
             if (svState.seq !== seqNow) return;
             return mod.mountStillXray(xm, hdUrl || rawUrl);
           }).catch(function () {
@@ -10097,7 +10314,7 @@
         var stEl = document.getElementById("svD25Status");
         var barEl = document.getElementById("svD25Bar");
         if (mountEl) {
-          import("/diorama25d.js?v=374").then(function (mod) {
+          import("/diorama25d.js?v=379").then(function (mod) {
             if (svState.seq !== seqNow) return;
             var _aiModelCached = false;
             if (typeof caches !== "undefined" && caches.open) {
@@ -12476,6 +12693,7 @@
     }
     if (k === "home") k = "mhome";
     var isMHome = (k === "mhome");
+    var isHub   = isHubKey(k);
     var finding = (k === "search");        /* 검색 결과는 iframe 이 아니라 본문에 있습니다 */
     var needLogin = !!(AUTH_ONLY_TABS[k] && !(APP.me && APP.me.logged_in));
     var want = (k === "biff") ? biffSub : k;
@@ -12494,7 +12712,7 @@
        평가·기록·컬렉션·테이스팅·퀴즈·취침 전 영화 등 경량 탭은 최대 5개까지 메모리에 유지해 재진입 0ms! */
     var HEAVY_DISPOSE_TABS = { shelf: 1, atlas: 1, shop: 1 };
     if (!window.__faTabLru) window.__faTabLru = [];
-    if (!isMHome && !finding && !needLogin && want && !HEAVY_DISPOSE_TABS[want]) {
+    if (!isMHome && !isHub && !finding && !needLogin && want && !HEAVY_DISPOSE_TABS[want]) {
       window.__faTabLru = window.__faTabLru.filter(function (x) { return x !== want; });
       window.__faTabLru.push(want);
       while (window.__faTabLru.length > 5) {
@@ -12508,7 +12726,7 @@
     KEYS.forEach(function (n) {
       var f = made[n];
       if (!f) return;
-      if (isMHome || finding || needLogin || n !== want) {
+      if (isMHome || isHub || finding || needLogin || n !== want) {
         if (f._prefetch || (!HEAVY_DISPOSE_TABS[n] && window.__faTabLru.indexOf(n) >= 0)) {
           f.hidden = true;
         } else {
@@ -12524,7 +12742,7 @@
         }
       }
     });
-    if (!isMHome && !finding && !needLogin && !made[want]) build(want);
+    if (!isMHome && !isHub && !finding && !needLogin && !made[want]) build(want);
     var mhomeEl = document.getElementById("mhome");
     if (mhomeEl) {
       mhomeEl.hidden = !isMHome;
@@ -12534,12 +12752,17 @@
         });
       }
     }
+    var hubEl = document.getElementById("hubView");
+    if (hubEl) {
+      hubEl.hidden = !isHub;
+      if (isHub) renderHubView(k);
+    }
     var agEl = document.getElementById("authgate");
     if (agEl) {
       agEl.hidden = !needLogin;
       if (needLogin) renderAuthGate(k);
     }
-    frame.hidden = isMHome || finding || needLogin;
+    frame.hidden = isMHome || isHub || finding || needLogin;
     if (finding && typeof window.__openSearchModal === "function") window.__openSearchModal(true);
     if (isMHome) renderMobileHome(true);
     if (k === "collection" || k === "tasting" || k === "quiz" || k === "bedtime") {
@@ -12556,7 +12779,7 @@
     syncPanelsVisibility();
 
     var hdEl = document.querySelector(".head");
-    if (hdEl) hdEl.hidden = isMHome;
+    if (hdEl) hdEl.hidden = isMHome || isHub;
 
     if (!muteHash) {
       try {
@@ -12596,7 +12819,7 @@
     renderHead(k);
     renderMobileChrome(k);
     current = isMHome ? "mhome" : want;
-    if (!isMHome && !finding) {
+    if (!isMHome && !isHub && !finding) {
       setTimeout(fit, 60);
       setTimeout(fit, 400);
     }
