@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v416";
-const CACHE_IMG    = "fa-img-v416";
-const CACHE_API    = "fa-api-v416";
+const CACHE_STATIC = "fa-static-v417";
+const CACHE_IMG    = "fa-img-v417";
+const CACHE_API    = "fa-api-v417";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -10,15 +10,15 @@ let _imgWriteTick = 0;
 const SPA_SHELL_PATHS = new Set([
   "/", "/home", "/rate", "/mypage", "/shelf", "/record", "/collage", "/taste",
   "/collection", "/tasting", "/bedtime", "/atlas", "/alchemy", "/calendar", "/biff",
-  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board", "/show", "/lab", "/coverage", "/ranker", "/yearindex", "/marquee", "/lens"
+  "/cinema", "/seatview", "/together", "/quiz", "/shop", "/board", "/show", "/lab", "/all", "/coverage", "/ranker", "/yearindex", "/marquee", "/lens"
 ]);
 
 const CORE_PRECACHE = [
   "/",
-  "/app.css?v=416",
-  "/chunks/films_catalog.js?v=416",
-  "/chunks/home_decks.js?v=416",
-  "/app.js?v=416"
+  "/app.css?v=417",
+  "/chunks/films_catalog.js?v=417",
+  "/chunks/home_decks.js?v=417",
+  "/app.js?v=417"
 ];
 
 self.addEventListener("install", (e) => {

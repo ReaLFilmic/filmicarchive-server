@@ -5092,7 +5092,7 @@
     if (!pn) return;
     var hasOpen = !!pn.querySelector("details[open]");
     var kNow = (typeof current === "string" && current) ? current : "mhome";
-    var hideByTab = (kNow === "board" || kNow === "mhome" || kNow === "show" || kNow === "lab" || (typeof isMobileUI === "function" && isMobileUI() && kNow !== "mypage"));
+    var hideByTab = (kNow === "board" || kNow === "mhome" || isHubKey(kNow) || (typeof isMobileUI === "function" && isMobileUI() && kNow !== "mypage"));
     pn.hidden = !hasOpen && hideByTab;
   }
 
@@ -5168,7 +5168,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=416";
+      s.src = "/chunks/dynamic_theme.js?v=417";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5435,7 +5435,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "416";
+  var TAB_VER = "417";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5498,7 +5498,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=416"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=417"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -5801,7 +5801,7 @@
      화면 열한 개를 한 줄에 늘어놓으면 무엇부터 볼지 알 수 없습니다.
      "무엇을 하러 왔는가"로 셋으로 묶고, 고른 뒤에 섹션을 보여줍니다. */
   /* ══ v379 벤토 카드 허브 ('상영' / '컬렉션 · 랩') & 홈 시그니처 4종 런처 ══ */
-  var HUB_KEYS = { show: "show", lab: "coll" };
+  var HUB_KEYS = { show: "show", lab: "coll", all: "home" };
   function isHubKey(k) { return !!(k && HUB_KEYS[k]); }
 
   var HUB_DEFS = {
@@ -5933,33 +5933,162 @@
     }
   };
 
+  var HUB_LIB_CARDS = [
+    {
+      k: "shelf", hero: true, badge: "진열장", acc: "#D4B483",
+      title: "3D 블루레이 진열장",
+      desc: "내 서재의 영화를 3D 블루레이 선반으로 진열하고 공유합니다.",
+      foot: "3D 컬렉션 · 공개 공유",
+      svg: '<path d="M4 19.5V5a2 2 0 0 1 2-2h3v17H6a2 2 0 0 1-2-.5z"/><path d="M9 3h5v17H9z"/><path d="M14 5l4-1 2 15-4 1z"/>'
+    },
+    {
+      k: "rate", badge: "평가", acc: "#C8C4BC",
+      title: "평가",
+      desc: "본 영화에 별점을 매겨 내 서재와 취향 기준을 채웁니다.",
+      foot: "빠른 별점 평가",
+      svg: '<path d="M12 3.4l2.55 5.18 5.72.83-4.14 4.03.98 5.7L12 16.45 6.89 19.14l.98-5.7-4.14-4.03 5.72-.83L12 3.4z"/>'
+    },
+    {
+      k: "record", badge: "기록", acc: "#C8C4BC",
+      title: "감상 기록",
+      desc: "별점, 코멘트, 감상일을 작품별로 정리해 모아 봅니다.",
+      foot: "코멘트 · 감상일 기록",
+      svg: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/>'
+    },
+    {
+      k: "collage", badge: "콜라주", acc: "#C8C4BC",
+      title: "포토 콜라주",
+      desc: "원하는 레이아웃에 영화 포스터를 채워 이미지로 저장합니다.",
+      foot: "포스터 그리드 제작",
+      svg: '<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="6" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/>'
+    },
+    {
+      k: "taste", badge: "분석", acc: "#D4B483",
+      title: "취향 분석",
+      desc: "감독·장르·연대별 감상 통계와 평론 싱크로율을 봅니다.",
+      foot: "통계 · 평론 싱크로율",
+      svg: '<path d="M18 20V10M12 20V4M6 20v-6"/>'
+    },
+    {
+      k: "coverage", badge: "지도", acc: "#C8C4BC",
+      title: "감상 지도",
+      desc: "연대·국가별 감상 분포와 자주 본 감독의 미감상작을 확인합니다.",
+      foot: "공백 히트맵 · 필모",
+      svg: '<rect x="3" y="3" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="3" width="4.5" height="4.5" rx="1"/><rect x="16.5" y="3" width="4.5" height="4.5" rx="1"/><rect x="3" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="3" y="16.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1"/><rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1"/>'
+    },
+    {
+      k: "ranker", badge: "순위", acc: "#D4B483",
+      title: "인생 영화",
+      desc: "작품들을 1:1로 비교해 나만의 인생 영화 순위를 정리합니다.",
+      foot: "1:1 비교 · TOP 10",
+      svg: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z"/>'
+    }
+  ];
+
+  var HUB_COMM_EXTRA_CARDS = [
+    {
+      act: "openTalkHub", badge: "실시간", acc: "#D4B483",
+      title: "이슈 영화 실시간 톡",
+      desc: "화제작과 개봉작을 두고 다른 관객들과 실시간으로 대화합니다.",
+      foot: "작품별 오픈 톡방",
+      svg: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><circle cx="9.5" cy="11.5" r=".8"/><circle cx="13" cy="11.5" r=".8"/><circle cx="16.5" cy="11.5" r=".8"/>'
+    },
+    {
+      act: "openListHub", badge: "리스트", acc: "#C8C4BC",
+      title: "유저 커스텀 리스트",
+      desc: "나만의 영화 리스트를 만들고 다른 회원의 목록을 둘러봅니다.",
+      foot: "공개 리스트 탐색",
+      svg: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+    },
+    {
+      act: "openSocialHub", badge: "소셜", acc: "#C8C4BC",
+      title: "팔로우 · 취향 궁합",
+      desc: "다른 회원과 별점을 비교하고 취향이 맞는 시네필을 팔로우합니다.",
+      foot: "취향 궁합 · 팔로우",
+      svg: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
+    }
+  ];
+
+  (function initAllHubDef() {
+    var labOnly = HUB_DEFS.lab.cards.filter(function (c) { return c.k !== "board"; });
+    var boardCard = HUB_DEFS.lab.cards.filter(function (c) { return c.k === "board"; });
+    var commCards = boardCard.concat(HUB_COMM_EXTRA_CARDS);
+    var totalCnt = HUB_DEFS.show.cards.length + labOnly.length + HUB_LIB_CARDS.length + commCards.length;
+    HUB_DEFS.all = {
+      kicker: "전체 " + totalCnt + "개 기능",
+      title: "전체 기능",
+      sub: "상영, 컬렉션 · 랩, 내 서재, 커뮤니티 기능을 한곳에 모았습니다.",
+      groups: [
+        { id: "show", title: "상영", cards: HUB_DEFS.show.cards },
+        { id: "lab",  title: "컬렉션 · 랩", cards: labOnly },
+        { id: "log",  title: "내 서재", cards: HUB_LIB_CARDS },
+        { id: "comm", title: "커뮤니티", cards: commCards }
+      ]
+    };
+  })();
+
+  function renderHubCardHtml(c) {
+    var attr = c.act ? ('data-hubact="' + c.act + '"') : ('data-hubgo="' + c.k + '"');
+    return '<button type="button" class="hub-card' + (c.hero ? ' is-hero' : '') + '" ' + attr + ' style="--hc-acc:' + c.acc + '">' +
+      '<div class="hub-card-top">' +
+        '<span class="hub-ico" aria-hidden="true"><svg viewBox="0 0 24 24">' + c.svg + '</svg></span>' +
+        '<span class="hub-badge">' + c.badge + '</span>' +
+      '</div>' +
+      '<div class="hub-body"><b>' + c.title + '</b><span>' + c.desc + '</span></div>' +
+      '<div class="hub-foot"><span>' + c.foot + '</span><em>열기 ›</em></div>' +
+    '</button>';
+  }
+
+  function applyHubFilter(host, wantGrp) {
+    if (!host) return;
+    Array.prototype.forEach.call(host.querySelectorAll(".hub-fbtn[data-hfilt]"), function (btn) {
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("data-hfilt") === wantGrp));
+    });
+    Array.prototype.forEach.call(host.querySelectorAll(".hub-sec[data-hsec]"), function (sec) {
+      sec.hidden = (wantGrp !== "all" && sec.getAttribute("data-hsec") !== wantGrp);
+    });
+  }
+
   function renderHubView(hubKey) {
     var host = document.getElementById("hubView");
     var def = HUB_DEFS[hubKey];
     if (!host || !def) return;
     if (host.getAttribute("data-hub") === hubKey && host.childElementCount) return;
     host.setAttribute("data-hub", hubKey);
+    var filtersHtml = def.groups
+      ? '<div class="hub-filters" role="group" aria-label="기능 분류 필터">' +
+          '<button type="button" class="hub-fbtn" data-hfilt="all" aria-pressed="true">전체</button>' +
+          def.groups.map(function (g) {
+            return '<button type="button" class="hub-fbtn" data-hfilt="' + g.id + '" aria-pressed="false">' + g.title + '</button>';
+          }).join("") +
+        '</div>'
+      : '';
+    var bodyHtml = def.groups
+      ? '<div class="hub-sections">' +
+          def.groups.map(function (g) {
+            return '<section class="hub-sec" data-hsec="' + g.id + '" aria-label="' + g.title + '">' +
+              '<div class="hub-sec-hd"><h3>' + g.title + '</h3><span class="hub-sec-cnt">' + g.cards.length + '</span></div>' +
+              '<div class="hub-grid">' + g.cards.map(renderHubCardHtml).join("") + '</div>' +
+            '</section>';
+          }).join("") +
+        '</div>'
+      : '<div class="hub-grid">' + def.cards.map(renderHubCardHtml).join("") + '</div>';
     host.innerHTML =
       '<div class="hub-head">' +
-        '<span class="hub-kicker">' + def.kicker + '</span>' +
+        (def.kicker ? '<span class="hub-kicker">' + def.kicker + '</span>' : '') +
         '<h2>' + def.title + '</h2>' +
         '<p>' + def.sub + '</p>' +
+        filtersHtml +
       '</div>' +
-      '<div class="hub-grid">' +
-        def.cards.map(function (c) {
-          return '<button type="button" class="hub-card' + (c.hero ? ' is-hero' : '') + '" data-hubgo="' + c.k + '" style="--hc-acc:' + c.acc + '">' +
-            '<div class="hub-card-top">' +
-              '<span class="hub-ico" aria-hidden="true"><svg viewBox="0 0 24 24">' + c.svg + '</svg></span>' +
-              '<span class="hub-badge">' + c.badge + '</span>' +
-            '</div>' +
-            '<div class="hub-body"><b>' + c.title + '</b><span>' + c.desc + '</span></div>' +
-            '<div class="hub-foot"><span>' + c.foot + '</span><em>열기 ›</em></div>' +
-          '</button>';
-        }).join("") +
-      '</div>';
+      bodyHtml;
     if (!host._v379Bound) {
       host._v379Bound = true;
       var preHub = function (ev) {
+        var ba = ev.target.closest && ev.target.closest("[data-hubact]");
+        if (ba) {
+          if (typeof window.__prewarmModalsExtra === "function") window.__prewarmModalsExtra();
+          return;
+        }
         var b = ev.target.closest && ev.target.closest("[data-hubgo]");
         if (b && typeof window.__prewarmSectionData === "function") {
           window.__prewarmSectionData(b.getAttribute("data-hubgo"));
@@ -5968,6 +6097,19 @@
       host.addEventListener("pointerenter", preHub, { passive: true, capture: true });
       host.addEventListener("touchstart", preHub, { passive: true });
       host.addEventListener("click", function (ev) {
+        var fb = ev.target.closest && ev.target.closest(".hub-fbtn[data-hfilt]");
+        if (fb) {
+          applyHubFilter(host, fb.getAttribute("data-hfilt") || "all");
+          return;
+        }
+        var ba = ev.target.closest && ev.target.closest("[data-hubact]");
+        if (ba) {
+          var act = ba.getAttribute("data-hubact");
+          if (act === "openTalkHub" && typeof window.__openTalkHub === "function") window.__openTalkHub();
+          else if (act === "openListHub" && typeof window.__openListHub === "function") window.__openListHub("public");
+          else if (act === "openSocialHub" && typeof window.__openSocialHub === "function") window.__openSocialHub();
+          return;
+        }
         var b = ev.target.closest && ev.target.closest("[data-hubgo]");
         if (!b) return;
         show(b.getAttribute("data-hubgo"));
@@ -5988,7 +6130,7 @@
         svg: '<path d="M4 19.5V5a2 2 0 0 1 2-2h3v17H6a2 2 0 0 1-2-.5z"/><path d="M9 3h5v17H9z"/><path d="M14 5l4-1 2 15-4 1z"/>' }
     ];
     return '<div class="sig-strip" id="homeSigStrip">' +
-      '<div class="sig-hd"><span>주요 기능</span><button type="button" data-mgo="lab">전체 기능 보기 ›</button></div>' +
+      '<div class="sig-hd"><span>주요 기능</span><button type="button" data-mgo="all">전체 기능 보기 ›</button></div>' +
       '<div class="sig-grid">' +
         items.map(function (it) {
           return '<button type="button" class="sig-card" data-mgo="' + it.k + '" style="--sig-acc:' + it.acc + '">' +
@@ -6018,6 +6160,7 @@
     mhome:      { name: "홈" },
     show:       { name: "상영" },
     lab:        { name: "컬렉션 · 랩" },
+    all:        { name: "전체 기능" },
     rate:       { name: "평가" },
     shelf:      { name: "3D 진열장" },
     record:     { name: "감상 기록" },
@@ -6056,12 +6199,12 @@
     var el = document.getElementById("menu");
     if (!el) return;
     el.innerHTML = MENUS.map(function (m) {
-      var isCur = (m.id === curMenu && current !== "mypage" && current !== "search");
+      var isCur = (m.id === curMenu && current !== "mypage" && current !== "search" && current !== "all");
       return '<button data-menu="' + m.id + '" aria-current="' +
         isCur + '">' + m.label + "</button>";
     }).join("");
     function prewarmSectionData(secKey) {
-      if (!secKey || secKey === "home" || secKey === "mhome") return;
+      if (!secKey || secKey === "home" || secKey === "mhome" || isHubKey(secKey)) return;
       if (!_tabDocCache[secKey]) loadTabDoc(secKey).catch(function () {});
       if (secKey === "tasting" && typeof APP.prewarmTastingBatch === "function") APP.prewarmTastingBatch();
       else if (secKey === "quiz" && typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom();
@@ -8526,7 +8669,8 @@
     }
     if (topBack) {
       var backDest = "";
-      if (k === "board") backDest = "lab";
+      if (k === "all") backDest = "mhome";
+      else if (k === "board") backDest = "lab";
       else if (mObjNow && mObjNow.hub && !isHubKey(k)) backDest = mObjNow.hub;
       topBack.hidden = !backDest;
       topBack.setAttribute("data-backdest", backDest);
@@ -9864,7 +10008,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=416";
+        s.src = "/chunks/modals_extra.js?v=417";
         s.async = true;
         s.onload = function () {
           try {
