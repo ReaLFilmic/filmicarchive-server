@@ -685,50 +685,42 @@ function isTabVisible(){
 function paintRoomsList(rs){
   rs.sort(function(a,b){return (hostKey(b.code)?1:0)-(hostKey(a.code)?1:0)});
   $("cnt").textContent=rs.length+"개";
-  if(!rs.length){$("list").innerHTML='<div class="empty">열린 상영관이 없습니다. 위에서 새 상영관을 열어보세요.</div>';return}
-  $("list").innerHTML=rs.map(card).join("");
-  Array.prototype.forEach.call($("list").querySelectorAll("[data-del]"),function(b){
+  if(!rs.length){
+    $("list").innerHTML='<div class="empty"><div class="empty-t">현재 열려 있는 공개 상영이 없습니다</div><div class="empty-s">위에서 상영관을 고른 뒤 오른쪽에서 바로 개설하거나 초대 코드로 입장하세요.</div></div>';
+    return;
+  }
+  $("list").innerHTML=rs.map(roomRow).join("");
+  Array.prototype.forEach.call($("list").querySelectorAll(".room"),function(el){
+    el.onclick=function(){ go(el.dataset.c); };
+  });
+  Array.prototype.forEach.call($("list").querySelectorAll(".room .del"),function(b){
     b.onclick=function(e){
-      e.preventDefault();e.stopPropagation();
-      var c=b.dataset.del;
-      if(!confirm("이 상영관을 닫을까요? 안에 있는 사람들도 나가게 됩니다."))return;
-      fetch("/api/watch/"+c+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host_key:hostKey(c)})})
-        .then(function(){forget(c);load(true)});
+      e.preventDefault(); e.stopPropagation();
+      del(b.dataset.del, b);
     };
   });
 }
 function load(force){
   if(!force && !isTabVisible()) return;
   var curList = [];
-  fetch("/api/watch/rooms").then(function(r){return r.json()}).then(function(pub){
+  fetch("/api/watch/rooms", { cache: "no-store" }).then(function(r){ return r.json(); }).then(function(pub){
     curList = (pub && pub.rooms || []).slice();
     paintRoomsList(curList);
     var seen = {};
-    curList.forEach(function(r){seen[r.code]=1});
-    var extraCodes = myCodes().filter(function(c){return !seen[c]}).slice(0, 6);
+    curList.forEach(function(r){ seen[r.code]=1; });
+    var extraCodes = myCodes().filter(function(c){ return !seen[c]; }).slice(0, 6);
     if(!extraCodes.length) return;
     Promise.all(extraCodes.map(function(c){
-      return fetch("/api/watch/"+c).then(function(r){ if(r.status===404){forget(c);return null} return r.ok?r.json():null }).catch(function(){return null});
+      return fetch("/api/watch/"+c, { cache: "no-store" }).then(function(r){ if(r.status===404){forget(c);return null;} return r.ok?r.json():null; }).catch(function(){return null;});
     })).then(function(extras){
       var added = false;
       extras.forEach(function(r){ if(r&&r.ok&&!seen[r.code]){seen[r.code]=1;curList.unshift(r);added=true;} });
       if(added) paintRoomsList(curList);
     });
-  }).catch(function(){});
-}
-function _unused_old_load_tail(){
-  Promise.resolve([{}]).then(function(all){
-    var rs=[];
-    $("cnt").textContent=rs.length+"개";
-    if(!rs.length){
-      $("list").innerHTML='<div class="empty"><div class="empty-t">현재 열려 있는 공개 상영이 없습니다</div><div class="empty-s">위에서 상영관을 고른 뒤 오른쪽에서 바로 개설하거나 초대 코드로 입장하세요.</div></div>';
-      return;
-    }
-    $("list").innerHTML=rs.map(roomRow).join("");
-    [].forEach.call(document.querySelectorAll(".room"),function(el){el.onclick=function(){go(el.dataset.c)}});
-    [].forEach.call(document.querySelectorAll(".room .del"),function(b){b.onclick=function(e){e.stopPropagation();del(b.dataset.del,b)}});
   }).catch(function(){
-    $("list").innerHTML='<div class="empty"><div class="empty-t">상영관 목록을 불러오지 못했습니다</div><div class="empty-s">서버가 준비 중일 수 있습니다. 잠시 후 다시 시도해 주세요.</div></div>';
+    if(!$("list").children.length){
+      $("list").innerHTML='<div class="empty"><div class="empty-t">상영관 목록을 불러오지 못했습니다</div><div class="empty-s">서버가 준비 중일 수 있습니다. 잠시 후 다시 시도해 주세요.</div></div>';
+    }
   });
 }
 function del(c,btn){
@@ -737,7 +729,7 @@ function del(c,btn){
   fetch("/api/watch/"+c+"/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host_key:hostKey(c)})})
   .then(function(r){return r.json()}).then(function(j){
     if(!j.ok){alert(j.error||"삭제하지 못했습니다");btn.disabled=false;return}
-    forget(c); load();
+    forget(c); load(true);
   }).catch(function(){alert("서버에 연결하지 못했습니다");btn.disabled=false});
 }
 function go(c){ try{ window.top.location.href="/watch/"+c; }catch(e){ location.href="/watch/"+c; } }
@@ -756,7 +748,7 @@ $("join").onclick=function(){
   if(m) go(m[1].toLowerCase()); else $("err").textContent="방 코드를 확인해 주세요";
 };
 $("code").addEventListener("keydown",function(e){if(e.key==="Enter")$("join").click()});
-$("refresh").onclick=load;
+$("refresh").onclick=function(){ load(true); };
 load(true); setInterval(function(){ load(false); }, 10000);
 
 /* ── 시네마 아키텍트: 유저 제작 3D 상영관 갤러리 & 빌더 (v301) ── */
