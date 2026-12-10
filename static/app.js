@@ -2362,7 +2362,10 @@
           };
           changed = true;
         });
-        if (changed) _saveCritCache();
+        if (changed) {
+          _saveCritCache();
+          try { if (typeof window.__refreshHomeRatings === "function") window.__refreshHomeRatings(); } catch (e) {}
+        }
       })
       .catch(function () {});
   };
@@ -3424,6 +3427,12 @@
     else if (movie.vote_average > 0) pub = Number(movie.vote_average) / 2.0;
     else if (movie.tmdbVote > 0) pub = Number(movie.tmdbVote) / 2.0;
     else if (movie.imdb > 0) pub = Number(movie.imdb) > 5 ? Number(movie.imdb) / 2.0 : Number(movie.imdb);
+    if (!pub && libHit && libHit.imdb > 0) {
+      pub = Number(libHit.imdb) > 5 ? Number(libHit.imdb) / 2.0 : Number(libHit.imdb);
+    }
+    if (!pub && tid && window.__faVoteCache && window.__faVoteCache[String(tid)] > 0) {
+      pub = Number(window.__faVoteCache[String(tid)]) / 2.0;
+    }
     if (!pub && tid) {
       var crHit = (APP.crit && (APP.crit["t" + tid] || (libHit && APP.crit[libHit.id]))) || null;
       if (crHit && crHit.imdb > 0) pub = Number(crHit.imdb) / 2.0;
@@ -5159,7 +5168,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=415";
+      s.src = "/chunks/dynamic_theme.js?v=416";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5426,7 +5435,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "415";
+  var TAB_VER = "416";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5489,7 +5498,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=415"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=416"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -6517,15 +6526,23 @@
             var row = mp[ck];
             if (!Array.isArray(row) || !row[0] || !row[3]) return;
             var prev = mHomeCurStore[ck];
-            if (prev && prev.id === row[0] && prev.poster_path === row[3] && (nowT - (prev._ts || 0) < 10 * 86400 * 1000)) return;
+            var prevVa = (prev && prev.vote_average > 0) ? Number(prev.vote_average) : 0;
+            var rowVa = (row[4] > 0) ? Number(row[4]) : 0;
+            var nextVa = rowVa > 0 ? rowVa : prevVa;
+            var voteImproved = (rowVa > 0 && prevVa <= 0);
+            if (nextVa > 0) {
+              if (!window.__faVoteCache) window.__faVoteCache = {};
+              window.__faVoteCache[String(row[0])] = nextVa;
+            }
+            if (prev && prev.id === row[0] && prev.poster_path === row[3] && !voteImproved && (nowT - (prev._ts || 0) < 10 * 86400 * 1000)) return;
             mHomeCurStore[ck] = {
               id: row[0],
               title: row[1] || "",
               original_title: (prev && prev.original_title) || "",
               release_date: (row[2] || "") + "-01-01",
               poster_path: row[3],
-              vote_average: row[4] || 0,
-              genre_ids: Array.isArray(row[5]) ? row[5] : [],
+              vote_average: nextVa,
+              genre_ids: (Array.isArray(row[5]) && row[5].length) ? row[5] : ((prev && prev.genre_ids) || []),
               overview: (prev && prev.overview) || "",
               _ts: nowT
             };
@@ -6711,9 +6728,21 @@
           found.push(c);
         }
       }
-      if (found.length >= 6 && (!mHomeCuratedCache[dk.id] || found.length > mHomeCuratedCache[dk.id].length)) {
-        mHomeCuratedCache[dk.id] = found;
-        mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, found.length);
+      var curArr = mHomeCuratedCache[dk.id];
+      var voteUp = false;
+      if (curArr && curArr.length) {
+        var byIdV = {};
+        found.forEach(function (x) { if (x && x.id && x.vote_average > 0) byIdV[x.id] = Number(x.vote_average); });
+        curArr.forEach(function (x) {
+          if (x && x.id && !(x.vote_average > 0) && byIdV[x.id] > 0) {
+            x.vote_average = byIdV[x.id];
+            voteUp = true;
+          }
+        });
+      }
+      if (found.length >= 6 && (!curArr || found.length > curArr.length || voteUp)) {
+        mHomeCuratedCache[dk.id] = (!curArr || found.length >= curArr.length) ? found : curArr;
+        mHomeCuratedLimit[dk.id] = Math.max(mHomeCuratedLimit[dk.id] || 0, mHomeCuratedCache[dk.id].length);
       }
     });
   }
@@ -6750,6 +6779,8 @@
 
     function quickVoteOf(tid) {
       if (!tid) return 0;
+      var vc = window.__faVoteCache && window.__faVoteCache[String(tid)];
+      if (vc > 0) return Number(vc);
       var mc = mHomeMcStore && mHomeMcStore[String(tid)];
       if (mc && mc.imdb > 0) return Number(mc.imdb);
       var cr = APP.crit && APP.crit["t" + tid];
@@ -7352,6 +7383,107 @@
   }
 
   var mHomeRows = {}, mSectionMeta = {}, mActiveSect = null, mDetailSeq = 0;
+  window.__faVoteCache = window.__faVoteCache || {};
+  var _voteFillQ = {}, _voteFillTried = {}, _voteFillT = 0, _voteFillBusy = false, _voteSaveT = 0;
+  function queueMissingVotes(tids) {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return;
+    if (!Array.isArray(tids) || !tids.length) return;
+    var nowV = Date.now(), added = 0;
+    for (var i = 0; i < tids.length; i++) {
+      var id = parseInt(tids[i], 10);
+      if (!(id > 0)) continue;
+      var k = String(id);
+      if (window.__faVoteCache[k] > 0) continue;
+      var triedAt = _voteFillTried[k] || 0;
+      if (triedAt && (triedAt === 1 || (nowV - triedAt < 60000))) continue;
+      if (!_voteFillQ[k]) { _voteFillQ[k] = id; added++; }
+    }
+    if (!added || _voteFillT || _voteFillBusy) return;
+    _voteFillT = setTimeout(flushMissingVotes, 140);
+  }
+  function flushMissingVotes() {
+    _voteFillT = 0;
+    if (_voteFillBusy) return;
+    var keys = Object.keys(_voteFillQ);
+    if (!keys.length) return;
+    var take = keys.slice(0, 24);
+    var batch = [];
+    take.forEach(function (k) {
+      batch.push(_voteFillQ[k]);
+      delete _voteFillQ[k];
+      _voteFillTried[k] = 1;
+    });
+    _voteFillBusy = true;
+    fetch("/api/tmdb/batch-brief", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: batch })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var mp = j && j.ok && j.items;
+        if (!mp || typeof mp !== "object") {
+          var failTs = Date.now();
+          take.forEach(function (k) { _voteFillTried[k] = failTs; });
+          return;
+        }
+        var updated = 0, storeDirty = false;
+        Object.keys(mp).forEach(function (tidStr) {
+          var it = mp[tidStr];
+          var va = (it && it.vote_average > 0) ? Number(it.vote_average) : 0;
+          if (va > 0) {
+            window.__faVoteCache[tidStr] = va;
+            updated++;
+          }
+        });
+        if (updated) {
+          if (mHomeCurStore) {
+            Object.keys(mHomeCurStore).forEach(function (ck) {
+              var c = mHomeCurStore[ck];
+              if (c && c.id && !(c.vote_average > 0)) {
+                var nv = window.__faVoteCache[String(c.id)];
+                if (nv > 0) { c.vote_average = nv; storeDirty = true; }
+              }
+            });
+          }
+          if (mHomeCuratedCache) {
+            Object.keys(mHomeCuratedCache).forEach(function (dk) {
+              var arr = mHomeCuratedCache[dk];
+              if (!Array.isArray(arr)) return;
+              arr.forEach(function (m) {
+                if (m && m.id && !(m.vote_average > 0)) {
+                  var nv = window.__faVoteCache[String(m.id)];
+                  if (nv > 0) m.vote_average = nv;
+                }
+              });
+            });
+          }
+          if (mActiveSect && Array.isArray(mActiveSect.items)) {
+            mActiveSect.items.forEach(function (it) {
+              if (it && it.rawTmdb && it.rawTmdb.id && !(it.rawTmdb.vote_average > 0)) {
+                var nv = window.__faVoteCache[String(it.rawTmdb.id)];
+                if (nv > 0) it.rawTmdb.vote_average = nv;
+              }
+            });
+          }
+          if (storeDirty && !_voteSaveT) {
+            _voteSaveT = setTimeout(function () { _voteSaveT = 0; try { saveHomeCurStore(); } catch (e) {} }, 900);
+          }
+          try { renderMobileHome(); } catch (e) {}
+          try { if (typeof window.__refreshMobileSection === "function") window.__refreshMobileSection(); } catch (e) {}
+        }
+      })
+      .catch(function () {
+        var failTs = Date.now();
+        take.forEach(function (k) { _voteFillTried[k] = failTs; });
+      })
+      .then(function () {
+        _voteFillBusy = false;
+        if (Object.keys(_voteFillQ).length && !_voteFillT) {
+          _voteFillT = setTimeout(flushMissingVotes, 240);
+        }
+      });
+  }
 
   function computePredictedScore(m, prof) {
     var P = (prof && typeof prof === "object") ? prof : APP.tasteProfile();
@@ -7421,7 +7553,7 @@
 
     function fromLib(f, prefix) {
       var sc = APP.score(f.id);
-      var lbl = f.year ? f.year + "년" : "기록하기";
+      var lbl = "평균 ★ —";
       var isDim = !sc;
       if (sc) {
         lbl = (prefix || "★ ") + sc.toFixed(1);
@@ -7444,7 +7576,7 @@
     function fromTmdb(m) {
       var yr = String(m.release_date || "").slice(0, 4);
       var pr = APP.predictScore(m, profile);
-      var label = yr ? yr + "년" : "상세 보기";
+      var label = "평균 ★ —";
       if (pr.score > 0) {
         if (pr.isMine) label = "★ " + pr.score.toFixed(1);
         else if (pr.personalized) label = "예상 ★ " + pr.score.toFixed(1);
@@ -8248,17 +8380,22 @@
       });
       _mhomeSecSigs = nextSigs;
     }
-    var missVis = [], missSeen = {};
+    var missVis = [], missSeen = {}, missVotes = [];
     sections.forEach(function (sec) {
       (sec.items || []).slice(0, 18).forEach(function (it) {
-        if (it && it.kind === "lib" && !it.poster && it.id && !missSeen[it.id]) {
+        if (!it) return;
+        if (it.kind === "lib" && !it.poster && it.id && !missSeen[it.id]) {
           missSeen[it.id] = 1;
           var fObj = (APP.library || []).filter(function (x) { return x.id === it.id; })[0];
           if (fObj) missVis.push(fObj);
         }
+        if (it.rateText === "평균 ★ —" && it.tmdbId > 0) {
+          missVotes.push(it.tmdbId);
+        }
       });
     });
     if (missVis.length) hydrateLibraryPosters(missVis);
+    if (missVotes.length) queueMissingVotes(missVotes);
     if (sections.length) scheduleHomePrewarm();
   }
 
@@ -8582,6 +8719,11 @@
       var sv = document.getElementById("msectview");
       if (sv && !sv.hidden && mActiveSect) renderMobileSectionView();
     };
+    window.__refreshHomeRatings = function () {
+      try { hydrateCuratedDecksFromStore(); } catch (e) {}
+      try { renderMobileHome(); } catch (e) {}
+      try { window.__refreshMobileSection(); } catch (e) {}
+    };
     window.__syncCuratedSection = function (deckId) {
       var sv = document.getElementById("msectview");
       if (!sv || sv.hidden || !mActiveSect || !mActiveSect.curatedDeck || mActiveSect.curatedDeck.id !== deckId) return;
@@ -8590,7 +8732,7 @@
       mActiveSect.items = raw.map(function (m) {
         var yr = String(m.release_date || "").slice(0, 4);
         var pr = APP.predictScore(m, prof);
-        var lb = yr ? yr + "년" : "상세 보기";
+        var lb = "평균 ★ —";
         if (pr.score > 0) {
           if (pr.isMine) lb = "★ " + pr.score.toFixed(1);
           else if (pr.personalized) lb = "예상 ★ " + pr.score.toFixed(1);
@@ -8627,7 +8769,7 @@
         if (it.kind === "tmdb" && it.rawTmdb) {
           var pr = APP.predictScore(it.rawTmdb, profNow);
           var yr = it.year || String(it.rawTmdb.release_date || "").slice(0, 4);
-          var lb = yr ? yr + "년" : "상세 보기";
+          var lb = "평균 ★ —";
           if (pr.score > 0) {
             if (pr.isMine) lb = "★ " + pr.score.toFixed(1);
             else if (pr.personalized) lb = "예상 ★ " + pr.score.toFixed(1);
@@ -8663,6 +8805,8 @@
           moreHtml;
 
       if (missSect.length) hydrateLibraryPosters(missSect.slice(0, 24));
+      var missSectVotes = sec.items.filter(function (it) { return it && it.rateText === "평균 ★ —" && it.tmdbId > 0; }).map(function (it) { return it.tmdbId; });
+      if (missSectVotes.length) queueMissingVotes(missSectVotes.slice(0, 48));
       var bk = document.getElementById("mSectBack");
       if (bk) bk.onclick = function () { sv.hidden = true; mActiveSect = null; };
 
@@ -8689,7 +8833,7 @@
               seenIds[m.id] = 1;
               var yr = String(m.release_date || "").slice(0, 4);
               var pr = APP.predictScore(m);
-              var lbl = yr ? yr + "년" : "상세 보기";
+              var lbl = "평균 ★ —";
               if (pr.score > 0) {
                 if (pr.isMine) lbl = "★ " + pr.score.toFixed(1);
                 else if (pr.personalized) lbl = "예상 ★ " + pr.score.toFixed(1);
@@ -9720,7 +9864,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=415";
+        s.src = "/chunks/modals_extra.js?v=416";
         s.async = true;
         s.onload = function () {
           try {

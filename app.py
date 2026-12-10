@@ -637,6 +637,18 @@ def _cur_tmdb_get(subpath, params, key, timeout=3.2):
     return None
 
 
+def _cur_has_vote(pl):
+    """v416: 평점이 존재하거나 TMDB 실조회(_vchecked)로 미집계 확인된 항목만 정상 캐시 히트로 간주."""
+    if not isinstance(pl, dict):
+        return False
+    try:
+        if float(pl.get("vote_average") or 0) > 0.0:
+            return True
+    except Exception:
+        pass
+    return bool(pl.get("_vchecked"))
+
+
 def _cur_resolve_one(entry, key):
     try:
         yr = int(entry[0] or 0)
@@ -653,18 +665,30 @@ def _cur_resolve_one(entry, key):
 
     ck = f"{ko}|{yr}|{want_lang}|{fixed_tid}"
     now = _time.monotonic()
+    prev_hit = None
     with _CUR_RESOLVE_LOCK:
         hit = _CUR_RESOLVE_CACHE.get(ck)
-        if hit and hit[0] > now:
+        if hit and hit[0] > now and _cur_has_vote(hit[1]):
             return hit[1]
+        if hit and isinstance(hit[1], dict) and hit[1].get("id") and hit[1].get("poster_path"):
+            prev_hit = hit[1]
 
-    # DB collection_posters 메모리 캐시 즉시 히트 (TMDB 왕복 0ms!)
-    if not fixed_tid and not want_lang and ko and yr:
+    # v416: collection_posters 또는 기존 0점 캐시에서 tmdb_id를 확보했으면 movie/{tid} 단일 조회로 실제 평점 보강
+    col_fallback = None
+    if prev_hit is not None:
+        if not fixed_tid:
+            try:
+                fixed_tid = int(prev_hit["id"])
+            except Exception:
+                fixed_tid = 0
+        col_fallback = prev_hit
+    elif not fixed_tid and not want_lang and ko and yr:
         cmap = _get_col_posters_mem()
         ch = cmap.get(f"{ko}|{yr}") or cmap.get(f"{ko}|{yr + 1}") or cmap.get(f"{ko}|{yr - 1}")
         if ch and ch[0] and ch[1]:
-            fast_norm = {
-                "id": int(ch[0]),
+            fixed_tid = int(ch[0])
+            col_fallback = {
+                "id": fixed_tid,
                 "title": ko,
                 "original_title": en,
                 "release_date": f"{ch[2] or yr}-01-01",
@@ -673,14 +697,14 @@ def _cur_resolve_one(entry, key):
                 "genre_ids": [],
                 "overview": "",
             }
-            with _CUR_RESOLVE_LOCK:
-                _CUR_RESOLVE_CACHE[ck] = (now + 7 * 86400.0, fast_norm)
-            return fast_norm
 
     m = None
     if fixed_tid > 0:
         d = _cur_tmdb_get(f"movie/{fixed_tid}", {"language": "ko-KR"}, key, timeout=2.8)
-        if isinstance(d, dict) and d.get("id") and d.get("poster_path"):
+        if isinstance(d, dict) and d.get("id") and (d.get("poster_path") or (col_fallback and col_fallback.get("poster_path"))):
+            if not d.get("poster_path") and col_fallback:
+                d = dict(d)
+                d["poster_path"] = col_fallback["poster_path"]
             m = d
     else:
         want_ko = _cur_norm(ko)
@@ -775,6 +799,11 @@ def _cur_resolve_one(entry, key):
                 m = hit2[0]
 
     if not m or not m.get("id") or not m.get("poster_path"):
+        if col_fallback is not None:
+            # TMDB 일시 실패 시에만 5분 임시 RAM 폴백 (DB에 0.0 영구 저장 금지)
+            with _CUR_RESOLVE_LOCK:
+                _CUR_RESOLVE_CACHE[ck] = (now + 300.0, col_fallback)
+            return col_fallback
         return None
 
     title_raw = str(m.get("title") or "")
@@ -782,22 +811,25 @@ def _cur_resolve_one(entry, key):
     gids = m.get("genre_ids")
     if not isinstance(gids, list):
         gids = [g.get("id") for g in (m.get("genres") or []) if isinstance(g, dict) and g.get("id")]
+    va = float(m.get("vote_average") or 0)
     norm = {
         "id": int(m["id"]),
         "title": title_raw if has_ko else (ko or title_raw or str(m.get("original_title") or "")),
         "original_title": str(m.get("original_title") or en or ""),
         "release_date": str(m.get("release_date") or (f"{yr}-01-01" if yr else "")),
         "poster_path": str(m["poster_path"]),
-        "vote_average": float(m.get("vote_average") or 0),
+        "vote_average": va,
         "genre_ids": gids[:6],
         "overview": str(m.get("overview") or "")[:360],
+        "_vchecked": True,
     }
+    ttl_sec = (14 * 86400.0) if va > 0.0 else (6 * 3600.0)
     global _CUR_SNAP_VER
     with _CUR_RESOLVE_LOCK:
         if len(_CUR_RESOLVE_CACHE) >= 2600:
             for k in list(_CUR_RESOLVE_CACHE.keys())[:400]:
                 _CUR_RESOLVE_CACHE.pop(k, None)
-        _CUR_RESOLVE_CACHE[ck] = (now + 14 * 86400.0, norm)
+        _CUR_RESOLVE_CACHE[ck] = (now + ttl_sec, norm)
         _CUR_SNAP_VER += 1
     _queue_cur_resolve_db_save(ck, norm)
     return norm
@@ -825,14 +857,15 @@ def _get_curated_snapshot_bytes():
         ko_k, yr_k = parts[0], parts[1]
         wl_k = parts[2] if len(parts) > 2 else ""
         cli_k = f"{ko_k}|{yr_k}|{wl_k}" if wl_k else f"{ko_k}|{yr_k}"
-        if cli_k in snap:
+        va_r = round(float(norm.get("vote_average") or 0), 1)
+        if cli_k in snap and (snap[cli_k][4] > 0 or va_r <= 0):
             continue
         snap[cli_k] = [
             int(norm["id"]),
             str(norm.get("title") or ko_k),
             str(norm.get("release_date") or "")[:4] or yr_k,
             str(norm["poster_path"]),
-            round(float(norm.get("vote_average") or 0), 1),
+            va_r,
             (norm.get("genre_ids") or [])[:3],
         ]
     raw = _cj.dumps({"ok": True, "v": ver_snap, "n": len(snap), "m": snap}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -898,7 +931,7 @@ def curated_resolve_batch():
             wl = str(e[4] or "").strip() if len(e) > 4 else ""
             ck = f"{ko}|{yr}|{wl}|{ftid}"
             hit = _CUR_RESOLVE_CACHE.get(ck)
-            if hit and hit[0] > now:
+            if hit and hit[0] > now and _cur_has_vote(hit[1]):
                 out[i] = hit[1]
             else:
                 miss_idx.append(i)
@@ -1821,14 +1854,15 @@ def _get_curated_snapshot_dict():
         ko_k, yr_k = parts[0], parts[1]
         wl_k = parts[2] if len(parts) > 2 else ""
         cli_k = f"{ko_k}|{yr_k}|{wl_k}" if wl_k else f"{ko_k}|{yr_k}"
-        if cli_k in snap:
+        va_r = round(float(norm.get("vote_average") or 0), 1)
+        if cli_k in snap and (snap[cli_k][4] > 0 or va_r <= 0):
             continue
         snap[cli_k] = [
             int(norm["id"]),
             str(norm.get("title") or ko_k),
             str(norm.get("release_date") or "")[:4] or yr_k,
             str(norm["poster_path"]),
-            round(float(norm.get("vote_average") or 0), 1),
+            va_r,
             (norm.get("genre_ids") or [])[:3],
         ]
     return ver_snap, snap
@@ -2256,7 +2290,7 @@ def _boot_prewarm_home_worker():
                         for e in all_entries:
                             ck = f"{e[1]}|{e[0]}|{e[4]}|{e[3]}"
                             hit = _CUR_RESOLVE_CACHE.get(ck)
-                            if not (hit and hit[0] > now_m):
+                            if not (hit and hit[0] > now_m and _cur_has_vote(hit[1])):
                                 missing_entries.append(e)
                     # 미캐시 항목만 4편씩 저부하 예열 (사용자 요청 유입 시 즉시 양보해 TMDB 대역폭 100% 보호!)
                     if missing_entries:
@@ -2446,7 +2480,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=415>; rel=preload; as=style, </chunks/films_catalog.js?v=415>; rel=preload; as=script, </chunks/home_decks.js?v=415>; rel=preload; as=script, </app.js?v=415>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=416>; rel=preload; as=style, </chunks/films_catalog.js?v=416>; rel=preload; as=script, </chunks/home_decks.js?v=416>; rel=preload; as=script, </app.js?v=416>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -5039,11 +5073,12 @@ def api_tmdb_batch_brief():
     now = _time.monotonic()
     out = {}
     missing = []
+    global _CUR_SNAP_VER
     with _TMDB_BRIEF_LOCK:
         for tid in ids:
             hit = _TMDB_BRIEF_CACHE.get(tid)
-            if hit and hit[0] > now:
-                out[str(tid)] = hit[1]
+            if hit and hit[0] > now and _cur_has_vote(hit[1]):
+                out[str(tid)] = {k: v for k, v in hit[1].items() if k != "_vchecked"}
             else:
                 missing.append(tid)
 
@@ -5052,22 +5087,27 @@ def api_tmdb_batch_brief():
         with _CUR_RESOLVE_LOCK:
             by_id = {}
             for _ck, (_exp, pl) in _CUR_RESOLVE_CACHE.items():
-                if isinstance(pl, dict) and pl.get("id") and pl.get("poster_path"):
-                    by_id[int(pl["id"])] = pl
+                if isinstance(pl, dict) and pl.get("id") and pl.get("poster_path") and _cur_has_vote(pl):
+                    pid = int(pl["id"])
+                    prev_p = by_id.get(pid)
+                    if prev_p is None or (float(pl.get("vote_average") or 0) > float(prev_p.get("vote_average") or 0)):
+                        by_id[pid] = pl
         for tid in missing:
             hit = by_id.get(tid)
             if hit:
+                va_h = float(hit.get("vote_average") or 0)
                 item = {
                     "id": tid,
                     "title": str(hit.get("title") or hit.get("original_title") or ""),
                     "original_title": str(hit.get("original_title") or ""),
                     "year": str(hit.get("release_date") or "")[:4],
                     "poster_path": str(hit.get("poster_path") or ""),
-                    "vote_average": float(hit.get("vote_average") or 0),
+                    "vote_average": va_h,
+                    "_vchecked": True,
                 }
-                out[str(tid)] = item
+                out[str(tid)] = {k: v for k, v in item.items() if k != "_vchecked"}
                 with _TMDB_BRIEF_LOCK:
-                    _TMDB_BRIEF_CACHE[tid] = (now + 86400.0, item)
+                    _TMDB_BRIEF_CACHE[tid] = (now + (86400.0 if va_h > 0.0 else 21600.0), item)
             else:
                 still.append(tid)
         missing = still
@@ -5084,21 +5124,46 @@ def api_tmdb_batch_brief():
                     "year": str(d.get("release_date") or "")[:4],
                     "poster_path": str(d.get("poster_path") or ""),
                     "vote_average": float(d.get("vote_average") or 0),
+                    "_vchecked": True,
                 }
             return None
 
+        healed_votes = {}
         futs = {tid: _CUR_RESOLVE_POOL.submit(_fetch_one, tid) for tid in missing[:24]}
         for tid, fut in futs.items():
             try:
                 item = fut.result(timeout=3.4)
                 if item:
-                    out[str(tid)] = item
+                    va_f = float(item.get("vote_average") or 0)
+                    out[str(tid)] = {k: v for k, v in item.items() if k != "_vchecked"}
                     with _TMDB_BRIEF_LOCK:
                         if len(_TMDB_BRIEF_CACHE) > 2500:
                             _TMDB_BRIEF_CACHE.clear()
-                        _TMDB_BRIEF_CACHE[tid] = (now + 86400.0, item)
+                        _TMDB_BRIEF_CACHE[tid] = (now + (86400.0 if va_f > 0.0 else 21600.0), item)
+                    if va_f > 0.0:
+                        healed_votes[tid] = va_f
             except Exception:
                 pass
+        if healed_votes:
+            to_save = []
+            with _CUR_RESOLVE_LOCK:
+                for ck_m, (exp_m, pl_m) in list(_CUR_RESOLVE_CACHE.items()):
+                    if not isinstance(pl_m, dict):
+                        continue
+                    try:
+                        pid_m = int(pl_m.get("id") or 0)
+                    except Exception:
+                        continue
+                    new_va = healed_votes.get(pid_m)
+                    if new_va and float(pl_m.get("vote_average") or 0) <= 0.0:
+                        patched = dict(pl_m)
+                        patched["vote_average"] = new_va
+                        patched["_vchecked"] = True
+                        _CUR_RESOLVE_CACHE[ck_m] = (now + 14 * 86400.0, patched)
+                        _CUR_SNAP_VER += 1
+                        to_save.append((ck_m, patched))
+            for ck_s, pl_s in to_save:
+                _queue_cur_resolve_db_save(ck_s, pl_s)
 
     resp = jsonify({"ok": True, "items": out})
     resp.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
