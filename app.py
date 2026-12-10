@@ -2280,7 +2280,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=387>; rel=preload; as=style, </chunks/home_decks.js?v=387>; rel=preload; as=script, </app.js?v=387>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=388>; rel=preload; as=style, </chunks/home_decks.js?v=388>; rel=preload; as=script, </app.js?v=388>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -6145,8 +6145,10 @@ _FESTIVAL_AWARDS_DB = {
         (1999, "씬 레드 라인", "The Thin Red Line", "테렌스 맬릭"),
         (2000, "매그놀리아", "Magnolia", "폴 토마스 앤더슨"),
         (2002, "센과 치히로의 행방불명", "Spirited Away", "미야자키 하야오"),
+        (2003, "인 디스 월드", "In This World", "마이클 윈터바텀"),
         (2004, "미치고 싶을 때", "Head-On", "파티 아킨"),
         (2006, "그르바비차", "Grbavica", "야스밀라 즈바니치"),
+        (2007, "투야의 결혼", "Tuya's Marriage", "왕취안안"),
         (2008, "엘리트 스쿼드", "Elite Squad", "호세 파딜라"),
         (2010, "허니", "Honey", "세미 카플라노글루"),
         (2011, "씨민과 나데르의 별거", "A Separation", "아스가르 파르하디"),
@@ -6501,15 +6503,16 @@ def api_year_index(year):
     if not key:
         return jsonify({"ok": False, "error": "TMDB 키가 설정되지 않았습니다"}), 503
 
+    award_order = ("cannes", "berlin", "venice", "oscar")
     award_labels = {
         "cannes": "칸 황금종려상",
-        "venice": "베니스 황금사자상",
         "berlin": "베를린 황금곰상",
+        "venice": "베니스 황금사자상",
         "oscar":  "아카데미 작품상",
     }
     raw_awards = []
-    for kind, rows in _FESTIVAL_AWARDS_DB.items():
-        for row in rows:
+    for kind in award_order:
+        for row in _FESTIVAL_AWARDS_DB.get(kind, ()):
             if row[0] == year:
                 raw_awards.append((kind, award_labels[kind], row[1], row[2], row[3]))
 
@@ -6565,6 +6568,11 @@ def api_year_index(year):
         "language": "ko-KR", "primary_release_year": str(year),
         "with_original_language": "ko", "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
     }, key, 3.8)
+    fut_rev = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
+        "language": "ko-KR", "primary_release_year": str(year),
+        "sort_by": "revenue.desc", "vote_count.gte": "25" if year >= 1980 else "10",
+        "include_adult": "false", "page": "1",
+    }, key, 3.8)
     fut_pop = _CUR_RESOLVE_POOL.submit(_cur_tmdb_get, "discover/movie", {
         "language": "ko-KR", "primary_release_year": str(year),
         "sort_by": "vote_count.desc", "include_adult": "false", "page": "1",
@@ -6585,9 +6593,22 @@ def api_year_index(year):
     except Exception:
         korean_out = []
     try:
-        world_out = _pack_disc(fut_pop.result(timeout=4.5), 18)
+        rev_list = _pack_disc(fut_rev.result(timeout=4.5), 18)
     except Exception:
-        world_out = []
+        rev_list = []
+    try:
+        pop_list = _pack_disc(fut_pop.result(timeout=4.5), 18)
+    except Exception:
+        pop_list = []
+    # 흥행 순(revenue.desc) 우선 정렬 + 고전 연도 흥행 데이터 부족 시 대표작(vote_count.desc)으로 자연 보충
+    world_out = list(rev_list)
+    seen_w = {m["id"] for m in world_out}
+    for m in pop_list:
+        if len(world_out) >= 18:
+            break
+        if m["id"] not in seen_w:
+            seen_w.add(m["id"])
+            world_out.append(m)
     try:
         rated_out = _pack_disc(fut_rat.result(timeout=4.5), 18)
     except Exception:

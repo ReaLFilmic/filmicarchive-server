@@ -76,6 +76,8 @@
   .fpost-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:11px;color:var(--mut);font-weight:700}
   .fbadge{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(10,12,16,.86);color:#FACC15;border:1px solid rgba(250,204,21,.45)}
   .fbadge.done{color:#34D399;border-color:rgba(52,211,153,.45)}
+  .frank{position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:7px;font-size:10.5px;font-weight:800;background:rgba(10,12,16,.84);color:#F4F4F6;border:1px solid rgba(255,255,255,.16);letter-spacing:-.01em}
+  .frank.top3{background:rgba(250,204,21,.92);color:#111114;border-color:rgba(250,204,21,.95)}
   .fmeta{padding:8px 9px 9px;display:flex;flex-direction:column;gap:2px}
   .fmeta b{font-size:12.5px;font-weight:700;line-height:1.28;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .fmeta span{font-size:11px;color:var(--mut)}
@@ -146,7 +148,7 @@
       <button type="button" data-filt="unseen" aria-pressed="false">아직 안 본 작품</button>
     </div>
     <div class="seg" role="group" aria-label="세계 영화 정렬">
-      <button type="button" data-wsort="pop" aria-pressed="true">대표 화제작</button>
+      <button type="button" data-wsort="pop" aria-pressed="true">흥행 순</button>
       <button type="button" data-wsort="rated" aria-pressed="false">평점 상위작</button>
     </div>
   </div>
@@ -252,8 +254,10 @@
       });
   }
 
-  function renderFilmCards(list, lookup) {
-    var filtered = list.filter(function (m) {
+  function renderFilmCards(list, lookup, showRank) {
+    var ranked = list.map(function (m, idx) { return { m: m, rank: idx + 1 }; });
+    var filtered = ranked.filter(function (entry) {
+      var m = entry.m;
       var u = lookup.byTid[m.id];
       var isSeen = !!(u && u.seen);
       if (state.filt === "seen") return isSeen;
@@ -263,7 +267,8 @@
     if (!filtered.length) {
       return '<p style="font-size:12.5px;color:var(--mut);margin:4px 0">현재 필터 조건에 해당하는 작품이 없습니다.</p>';
     }
-    return '<div class="film-grid">' + filtered.map(function (m) {
+    return '<div class="film-grid">' + filtered.map(function (entry) {
+      var m = entry.m, rk = entry.rank;
       var u = lookup.byTid[m.id];
       var isSeen = !!(u && u.seen);
       var sc = u ? u.score : 0;
@@ -271,10 +276,11 @@
       var badge = sc > 0
         ? '<span class="fbadge">★ ' + sc.toFixed(1) + '</span>'
         : (isSeen ? '<span class="fbadge done">감상함</span>' : '');
+      var rkBadge = showRank ? '<span class="frank' + (rk <= 3 ? ' top3' : '') + '">' + rk + '위</span>' : '';
       return '<button type="button" class="fcard' + (isSeen ? ' is-seen' : '') + '" data-open-tmdb="' + m.id + '" data-t="' + esc(m.title) + '" data-en="' + esc(m.original_title || "") + '" data-y="' + esc(m.year || state.year) + '" data-p="' + esc(pu) + '" data-v="' + (m.vote_average || 0) + '">' +
         '<div class="fpost">' +
           (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy">' : '<div class="fpost-ph">' + esc(m.title) + '</div>') +
-          badge +
+          rkBadge + badge +
         '</div>' +
         '<div class="fmeta"><b>' + esc(m.title) + '</b><span>' + (m.vote_average ? "TMDB " + Number(m.vote_average).toFixed(1) : esc(m.year || state.year)) + '</span></div>' +
       '</button>';
@@ -323,7 +329,7 @@
         return true;
       });
       if (aFiltered.length) {
-        html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 주요 영화제 · 아카데미</h2><span>칸 · 베니스 · 베를린 · 아카데미 대표 수상작</span></div>' +
+        html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 주요 영화제 · 아카데미</h2><span>칸 황금종려상 · 베를린 황금곰상 · 베니스 황금사자상 · 아카데미 작품상</span></div>' +
           '<div class="award-grid">' + aFiltered.map(function (a) {
             var u = a.id ? lookup.byTid[a.id] : null;
             var isSeen = !!(u && u.seen);
@@ -342,7 +348,21 @@
       }
     }
 
-    // 2. My own watched films from this year (that might not appear in top discover!)
+    // 2. World Cinema Box Office Order (흥행 순 기본 / 평점 상위작 보조)
+    var worldList = (state.wsort === "rated" && d.worldRated && d.worldRated.length) ? d.worldRated : (d.world || []);
+    if (worldList.length) {
+      var isRev = (state.wsort !== "rated");
+      html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 ' + (isRev ? '글로벌 흥행 순' : '세계 평점 상위작') + '</h2><span>' + (isRev ? '전 세계 박스오피스 흥행 순위 기준' : '관객 평점 상위 대표작') + '</span></div>' +
+        renderFilmCards(worldList, lookup, isRev) + '</section>';
+    }
+
+    // 3. Contemporary Korean Cinema
+    if (d.korean && d.korean.length) {
+      html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 한국 영화</h2><span>동시대 한국 대표·화제작</span></div>' +
+        renderFilmCards(d.korean, lookup, false) + '</section>';
+    }
+
+    // 4. My own watched films from this year
     if (lookup.inYear.length && state.filt !== "unseen") {
       html += '<section class="sect"><div class="sect-hd"><h2>내 서재의 ' + state.year + '년 작품</h2><span>' + lookup.inYear.length + '편 기록됨</span></div>' +
         '<div class="film-grid">' + lookup.inYear.slice(0, 12).map(function (x) {
@@ -356,19 +376,6 @@
             '<div class="fmeta"><b>' + esc(x.film.ko || x.film.en) + '</b><span>' + esc(x.film.dir || "") + '</span></div>' +
           '</button>';
         }).join("") + '</div></section>';
-    }
-
-    // 3. Contemporary Korean Cinema
-    if (d.korean && d.korean.length) {
-      html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 동시대 한국 영화</h2><span>한국 개봉·제작 대표작</span></div>' +
-        renderFilmCards(d.korean, lookup) + '</section>';
-    }
-
-    // 4. World Cinema Highlights
-    var worldList = (state.wsort === "rated" && d.worldRated && d.worldRated.length) ? d.worldRated : (d.world || []);
-    if (worldList.length) {
-      html += '<section class="sect"><div class="sect-hd"><h2>' + state.year + '년 세계 영화 단면</h2><span>' + (state.wsort === "rated" ? "평점 상위 대표작" : "화제성·관객 주목 대표작") + '</span></div>' +
-        renderFilmCards(worldList, lookup) + '</section>';
     }
 
     content.innerHTML = html || '<p style="font-size:13px;color:var(--mut)">표시할 작품이 없습니다.</p>';
