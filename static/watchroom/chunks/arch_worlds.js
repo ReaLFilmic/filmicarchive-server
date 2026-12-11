@@ -68,11 +68,11 @@ export function install(Theater, ctx) {
           float n1 = fbm(d * 3.4);
           float n2 = fbm(d * 8.2 + vec3(n1 * 1.4));
           float dust = smoothstep(0.46, 0.78, fbm(d * 6.0 + vec3(4.2, 1.8, -3.1)));
-          vec3 col = vec3(0.004, 0.008, 0.016);
-          vec3 nebBlue = vec3(0.025, 0.072, 0.145) * band * smoothstep(0.30, 0.80, n1);
-          vec3 nebCyan = vec3(0.032, 0.115, 0.155) * band * smoothstep(0.42, 0.85, n2) * 0.75;
-          vec3 nebWarm = vec3(0.095, 0.062, 0.042) * band * smoothstep(0.56, 0.88, n2) * 0.42;
-          col += (nebBlue + nebCyan + nebWarm) * (1.0 - dust * 0.62);
+          vec3 col = vec3(0.0018, 0.0035, 0.0080);
+          vec3 nebBlue = vec3(0.030, 0.092, 0.195) * band * smoothstep(0.34, 0.78, n1);
+          vec3 nebCyan = vec3(0.042, 0.155, 0.215) * band * smoothstep(0.46, 0.84, n2) * 0.88;
+          vec3 nebWarm = vec3(0.118, 0.072, 0.044) * band * smoothstep(0.58, 0.88, n2) * 0.48;
+          col += (nebBlue + nebCyan + nebWarm) * (1.0 - dust * 0.74);
           gl_FragColor = vec4(col * uFade, 1.0);
         }
       `,
@@ -156,7 +156,7 @@ export function install(Theater, ctx) {
             spike = (sx + sy) * 0.45;
           }
           float a = clamp(core + spike, 0.0, 1.0) * uFade;
-          gl_FragColor = vec4(vColor * (1.15 + core * 0.6), a);
+          gl_FragColor = vec4(vColor * (1.42 + core * 0.95), a);
         }
       `,
     });
@@ -219,8 +219,8 @@ export function install(Theater, ctx) {
           // BackSide 구면에서 카메라 방향과 법선 내적이 0에 가까울수록 림(지평선) 광채 극대화
           float rim = pow(clamp(1.0 + dot(N, V), 0.0, 1.0), 3.4);
           float day = smoothstep(-0.35, 0.55, dot(-N, uSunDir));
-          vec3 col = mix(vec3(0.14, 0.46, 0.88), vec3(0.48, 0.86, 1.00), rim);
-          float alpha = rim * (0.28 + 0.72 * day) * 0.92 * uFade;
+          vec3 col = mix(vec3(0.12, 0.56, 1.00), vec3(0.68, 0.95, 1.00), rim);
+          float alpha = rim * (0.34 + 0.66 * day) * 1.15 * uFade;
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -274,17 +274,17 @@ export function install(Theater, ctx) {
       roughness: 0.34, metalness: 0.84, envMapIntensity: 1.40,
     });
     const darkArmorMat = new THREE.MeshStandardMaterial({
-      color: 0x101620, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.48,
+      color: 0x0b1018, roughness: 0.16, metalness: 0.92, envMapIntensity: 1.95,
     });
     const slitAlb = loadPbrTex(W + "sw_wall_slit_albedo.webp", { repeat: [1, 1], color: true, aniso });
     const slitEm  = loadPbrTex(W + "sw_wall_slit_emissive.webp", { repeat: [1, 1], color: true, aniso });
     const slitNrm = loadPbrTex(W + "sw_wall_slit_normal.webp", { repeat: [1, 1], color: false, aniso });
     const imperialWallMat = new THREE.MeshStandardMaterial({
       map: slitAlb, normalMap: slitNrm, normalScale: new THREE.Vector2(0.85, 0.85),
-      emissive: 0xdff2ff, emissiveMap: slitEm, emissiveIntensity: 1.32,
-      color: 0xffffff, roughness: 0.34, metalness: 0.72, envMapIntensity: 1.15,
+      emissive: 0xeaf6ff, emissiveMap: slitEm, emissiveIntensity: 1.55,
+      color: 0xffffff, roughness: 0.26, metalness: 0.78, envMapIntensity: 1.38,
     });
-    this.wonderFadeMats.push({ m: imperialWallMat, base: 1.0, baseEmissive: 1.32, kind: "starwars" });
+    this.wonderFadeMats.push({ m: imperialWallMat, base: 1.0, baseEmissive: 1.55, kind: "starwars" });
 
     // 3. 계단 단차에 밀착된 좌·우 제국 함교 라이트 슬릿 허리벽
     const swSpec = SEAT_LAYOUTS.starwars || SEAT_LAYOUTS.classic;
@@ -426,160 +426,46 @@ export function install(Theater, ctx) {
       { m: xwGlowSprMat,    base: 0.84, kind: "starwars" },
     );
 
-    // 외부 우주 함선 전용 태양 직사광 + 행성 청록 림 바운스광
-    const spaceSun = new THREE.DirectionalLight(0xeef6ff, 2.75);
-    spaceSun.position.set(-55, 68, -22);
-    const planetBounce = new THREE.DirectionalLight(0x3a94d8, 0.95);
-    planetBounce.position.set(18, -60, -45);
-    g.add(spaceSun, planetBounce);
+    // ★ v425: Battlefront (2015) 스타일 고대비 3점 궤도 태양광 (강렬한 직사광 + 선명한 행성 청록 바운스 + 림 라이트!) ★
+    const spaceSun = new THREE.DirectionalLight(0xfffaf0, 4.65);
+    spaceSun.position.set(-165, 122, -92);
+    const planetBounce = new THREE.DirectionalLight(0x28a8ff, 1.85);
+    planetBounce.position.set(22, -78, -52);
+    const spaceRim = new THREE.DirectionalLight(0xd2ecff, 1.55);
+    spaceRim.position.set(140, 56, 95);
+    g.add(spaceSun, planetBounce, spaceRim);
     this.wonderLights.push(
-      { l: spaceSun,     base: 2.75, kind: "starwars" },
-      { l: planetBounce, base: 0.95, kind: "starwars" },
+      { l: spaceSun,     base: 4.65, kind: "starwars" },
+      { l: planetBounce, base: 1.85, kind: "starwars" },
+      { l: spaceRim,     base: 1.55, kind: "starwars" },
     );
 
-    // 정밀 다층 임페리얼-I급 스타 디스트로이어 빌더 (상·하 쐐기 + 브림 트렌치 + 3단 테라스 + 포탑 8기 + 함교 + 7기 이온 엔진!)
-    const makeStarDestroyer = (sc = 1.0) => {
-      const sg = new THREE.Group();
-      // 메인 상부·하부 쐐기 선체 (UV 늘어짐을 줄이기 위해 상/하 2중 판재 + 측면 어두운 브림 트렌치 분리)
-      const upperHullGeo = new THREE.ConeGeometry(10.8, 32.0, 4);
-      upperHullGeo.rotateY(Math.PI / 4);
-      upperHullGeo.scale(1.22, 1.0, 0.16);
-      upperHullGeo.rotateX(-Math.PI / 2);
-      const upperHull = new THREE.Mesh(upperHullGeo, sdHullMat);
-      upperHull.position.y = 0.52;
-
-      const lowerHullGeo = new THREE.ConeGeometry(10.4, 31.2, 4);
-      lowerHullGeo.rotateY(Math.PI / 4);
-      lowerHullGeo.scale(1.18, 1.0, 0.14);
-      lowerHullGeo.rotateX(-Math.PI / 2);
-      const lowerHull = new THREE.Mesh(lowerHullGeo, sdHullMat);
-      lowerHull.position.y = -0.46;
-
-      // 측면 어두운 브림 트렌치(Brim Trench — 스타 디스트로이어 특유의 허리 홈 & 미세 발광창 띠!)
-      const trenchGeo = new THREE.ConeGeometry(10.55, 31.5, 4);
-      trenchGeo.rotateY(Math.PI / 4);
-      trenchGeo.scale(1.20, 1.0, 0.09);
-      trenchGeo.rotateX(-Math.PI / 2);
-      const trench = new THREE.Mesh(trenchGeo, sdDarkTrenchMat);
-      trench.position.y = 0.04;
-
-      // 후면 함미 리세스 격벽 (엔진이 떠 보이지 않도록 어두운 격벽 박스로 감쌈)
-      const sternBulk = new THREE.Mesh(new THREE.BoxGeometry(14.8, 3.1, 1.4), sdDarkTrenchMat);
-      sternBulk.position.set(0, 0.05, 14.8);
-      const ventralDome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 18, 12), sdHullMat);
-      ventralDome.scale.set(1.0, 0.45, 1.0);
-      ventralDome.position.set(0, -1.55, 4.2);
-
-      // 3단 계단식 테라스 상부 구조물 (Terraced Superstructure)
-      const deck1 = new THREE.Mesh(new THREE.BoxGeometry(11.4, 1.35, 15.2), sdHullMat);
-      deck1.position.set(0, 1.48, 5.2);
-      const deck1Trim = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.34, 14.8), sdDarkTrenchMat);
-      deck1Trim.position.set(0, 1.02, 5.2);
-      const deck2 = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.25, 10.6), sdHullMat);
-      deck2.position.set(0, 2.70, 6.8);
-      const deck3 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.95, 6.4), sdHullMat);
-      deck3.position.set(0, 3.74, 8.2);
-
-      // 좌·우 중터보레이저 포대 8기
-      for (const sx of [-1, 1]) {
-        for (let ti = 0; ti < 4; ti++) {
-          const tur = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.82), sdDarkTrenchMat);
-          tur.position.set(sx * (4.4 - ti * 0.25), 2.32, 2.2 + ti * 2.1);
-          sg.add(tur);
-        }
-      }
-
-      // 경사 함교 넥 + 확장 커맨드 브릿지 + 전방 발광 뷰포트 슬릿 + 쌍둥이 실드 돔 + 통신 타워
-      const neck = new THREE.Mesh(new THREE.BoxGeometry(2.3, 3.8, 2.5), sdHullMat);
-      neck.position.set(0, 5.5, 9.0);
-      neck.rotation.x = -0.10;
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.55, 2.2), sdHullMat);
-      bridge.position.set(0, 7.35, 9.2);
-      const bridgeMid = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.72, 2.55), sdDarkTrenchMat);
-      bridgeMid.position.set(0, 7.28, 9.05);
-      const bridgeSlit = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.12), bridgeWinMat);
-      bridgeSlit.position.set(0, 7.32, 7.80);
-      const commMast = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.9, 0.26), sdDarkTrenchMat);
-      commMast.position.set(0, 9.0, 9.2);
-      const commBar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 0.22), sdHullMat);
-      commBar.position.set(0, 9.55, 9.2);
-
-      sg.add(upperHull, lowerHull, trench, sternBulk, ventralDome, deck1, deck1Trim, deck2, deck3, neck, bridge, bridgeMid, bridgeSlit, commMast, commBar);
-
-      for (const sx of [-1, 1]) {
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.75, 10), sdDarkTrenchMat);
-        stalk.position.set(sx * 2.55, 8.35, 9.2);
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.76, 18, 14), sdHullMat);
-        dome.position.set(sx * 2.55, 8.95, 9.2);
-        sg.add(stalk, dome);
-      }
-
-      // 주 이온 엔진 노즐 3기 (어두운 금속 노즐 링 + 청백 코어 + 블루 이온 볼류메트릭 글로우!)
-      for (const ex of [-4.2, 0, 4.2]) {
-        const housing = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.66, 1.45, 20), sdDarkTrenchMat);
-        housing.rotation.x = Math.PI / 2;
-        housing.position.set(ex, 0.12, 15.35);
-        const innerRing = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, 0.22, 20), ionBlueMat);
-        innerRing.rotation.x = Math.PI / 2;
-        innerRing.position.set(ex, 0.12, 16.02);
-        const core = new THREE.Mesh(new THREE.CircleGeometry(0.86, 20), ionCoreMat);
-        core.position.set(ex, 0.12, 16.16);
-        const spr = new THREE.Sprite(ionGlowSprMat);
-        spr.position.set(ex, 0.12, 16.55);
-        spr.scale.set(6.4, 6.4, 1);
-        sg.add(housing, innerRing, core, spr);
-      }
-      // 보조 이온 엔진 4기 (상·하 2쌍)
-      for (const [ax, ay] of [[-2.1, 0.85], [2.1, 0.85], [-2.1, -0.62], [2.1, -0.62]]) {
-        const auxH = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 0.9, 14), sdDarkTrenchMat);
-        auxH.rotation.x = Math.PI / 2;
-        auxH.position.set(ax, ay, 15.25);
-        const auxC = new THREE.Mesh(new THREE.CircleGeometry(0.40, 14), ionCoreMat);
-        auxC.position.set(ax, ay, 15.72);
-        const auxSpr = new THREE.Sprite(ionGlowSprMat);
-        auxSpr.position.set(ax, ay, 15.95);
-        auxSpr.scale.set(2.5, 2.5, 1);
-        sg.add(auxH, auxC, auxSpr);
-      }
-      sg.scale.setScalar(sc);
-      return sg;
-    };
-
-    const makeXWing = (sc = 1.0) => {
-      const xg = new THREE.Group();
-      const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.50, 5.4, 8), xwHullMat);
-      nose.rotation.x = Math.PI / 2;
-      nose.position.z = -1.25;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.72, 2.9), xwHullMat);
-      body.position.z = 1.6;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.74, 2.2), xwRedMat);
-      stripe.position.set(0, 0.01, 1.4);
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 1.85), cockpitGlassMat);
-      canopy.position.set(0, 0.46, 0.48);
-      xg.add(nose, body, stripe, canopy);
-      for (const [sy, sx] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.09, 1.18), xwHullMat);
-        wing.position.set(sx * 2.18, sy * 0.52, 1.9);
-        wing.rotation.z = sx * sy * 0.25;
-        const wMark = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.10, 1.20), xwRedMat);
-        wMark.position.set(sx * 2.45, sy * 0.58, 1.9);
-        wMark.rotation.z = sx * sy * 0.25;
-        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.9, 8), darkArmorMat);
-        can.rotation.x = Math.PI / 2;
-        can.position.set(sx * 4.00, sy * 0.96, 1.0);
-        const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.95, 10), darkArmorMat);
-        eng.rotation.x = Math.PI / 2;
-        eng.position.set(sx * 0.78, sy * 0.34, 2.85);
-        const glow = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), ionPinkMat);
-        glow.position.set(sx * 0.78, sy * 0.34, 3.35);
-        const gSpr = new THREE.Sprite(xwGlowSprMat);
-        gSpr.position.set(sx * 0.78, sy * 0.34, 3.55);
-        gSpr.scale.set(1.55, 1.55, 1);
-        xg.add(wing, wMark, can, eng, glow, gSpr);
-      }
-      xg.scale.setScalar(sc);
-      return xg;
-    };
+    // 좌상단 궤도 태양 디스크 + 코로나 + 아나모픽 블루-화이트 플레어 (Frostbite 시네마틱 룩!)
+    const sunPos = new THREE.Vector3(-172, 126, -218);
+    const sunCore = new THREE.Mesh(
+      new THREE.SphereGeometry(7.2, 24, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
+    );
+    sunCore.position.copy(sunPos);
+    const sunHaloMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: 0xdff2ff, transparent: true, opacity: 0.96,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    const sunHalo = new THREE.Sprite(sunHaloMat);
+    sunHalo.position.copy(sunPos);
+    sunHalo.scale.set(96, 96, 1);
+    const sunStreakMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: 0x6ecaff, transparent: true, opacity: 0.68,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    const sunStreak = new THREE.Sprite(sunStreakMat);
+    sunStreak.position.copy(sunPos);
+    sunStreak.scale.set(260, 11, 1);
+    this.wonderFadeMats.push(
+      { m: sunHaloMat,   base: 0.96, kind: "starwars" },
+      { m: sunStreakMat, base: 0.68, kind: "starwars" },
+    );
+    g.add(sunCore, sunHalo, sunStreak);
 
     const makeTieFighter = (sc = 1.0) => {
       const tg = new THREE.Group();
@@ -607,38 +493,197 @@ export function install(Theater, ctx) {
       return tg;
     };
 
-    const sdMain = makeStarDestroyer(1.55);
-    sdMain.position.set(-46, 36, -82);
-    sdMain.rotation.set(0.12, 0.56, -0.06);
-    g.add(sdMain);
+    // ★ v425: 실사 3D 스타워즈 함대 GLB 마운트 (임페리얼급 스타 디스트로이어 2척 · 데스스타 · 제다이 스타파이터 4기) ★
+    const swFleetRoot = new THREE.Group();
+    swFleetRoot.name = "starwars_glb_fleet";
+    g.add(swFleetRoot);
 
-    const sdFlank = makeStarDestroyer(1.08);
-    sdFlank.position.set(64, 26, -104);
-    sdFlank.rotation.set(-0.08, -0.78, 0.05);
-    g.add(sdFlank);
+    const dsEmitterGlowMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: 0x52ff9a, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    const jfGlowSprMat = new THREE.SpriteMaterial({
+      map: this.glowSpriteTex, color: 0x68dcff, transparent: true, opacity: 0.90,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    this.wonderFadeMats.push(
+      { m: dsEmitterGlowMat, base: 0.72, kind: "starwars" },
+      { m: jfGlowSprMat,     base: 0.90, kind: "starwars" },
+    );
 
-    // 고세그먼트 데스스타 (64×48 구 + 2048px 선체 PBR + 깊은 적도 트렌치 + 오목 슈퍼레이저 디시!)
-    const dsGrp = new THREE.Group();
-    const dsSphere = new THREE.Mesh(new THREE.SphereGeometry(22.5, 64, 48), dsHullMat);
-    const dsTrench = new THREE.Mesh(new THREE.TorusGeometry(22.48, 0.62, 10, 72), sdDarkTrenchMat);
-    dsTrench.rotation.x = Math.PI / 2;
-    const dsDishRim = new THREE.Mesh(new THREE.TorusGeometry(5.65, 0.32, 10, 40), sdDarkTrenchMat);
-    dsDishRim.position.set(-8.6, 9.0, 18.4);
-    dsDishRim.lookAt(-28, 28, 52);
-    const dsDish = new THREE.Mesh(new THREE.SphereGeometry(5.6, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.42), sdDarkTrenchMat);
-    dsDish.position.set(-8.2, 8.6, 17.5);
-    dsDish.lookAt(-26, 26, 48);
-    const dsCore = new THREE.Mesh(new THREE.SphereGeometry(0.65, 14, 12), ionBlueMat);
-    dsCore.position.set(-9.1, 9.5, 19.3);
-    dsGrp.add(dsSphere, dsTrench, dsDishRim, dsDish, dsCore);
-    dsGrp.position.set(46, 44, -142);
-    g.add(dsGrp);
+    const cloneSwTpl = (tpl, sharedMats, styleFn) => {
+      const grp = new THREE.Group();
+      for (const pt of tpl.parts) {
+        let mat = sharedMats.get(pt.mat);
+        if (!mat) {
+          mat = styleFn(pt.mat, pt.role);
+          sharedMats.set(pt.mat, mat);
+        }
+        const m = new THREE.Mesh(pt.geo, mat);
+        m.name = pt.mesh.name;
+        grp.add(m);
+      }
+      if (this.isMobile) this._optimizeMobileMaterials(grp);
+      return grp;
+    };
+    const disposeSwTplMats = (tpl) => {
+      if (!tpl) return;
+      const done = new Set();
+      tpl.parts.forEach((p) => { if (!done.has(p.mat)) { done.add(p.mat); try { p.mat.dispose(); } catch (_) {} } });
+    };
 
-    const xw1 = makeXWing(1.15); xw1.position.set(-24, 30, -52); xw1.rotation.set(0.18, -0.58, -0.34); g.add(xw1);
-    const xw2 = makeXWing(0.95); xw2.position.set(-34, 24, -64); xw2.rotation.set(0.14, -0.52, -0.28); g.add(xw2);
-    const xw3 = makeXWing(1.05); xw3.position.set( 32, 34, -66); xw3.rotation.set(-0.16, 0.72,  0.38); g.add(xw3);
+    const M_SW = "/watchroom/models/";
+    const swAniso = Math.max(aniso, 4);
+    Promise.all([
+      loadGlbLite(M_SW + "sw_star_destroyer.glb?v=425", swAniso).catch((err) => { console.error("sw_star_destroyer load fail:", err); return null; }),
+      loadGlbLite(M_SW + "sw_death_star.glb?v=425",     swAniso).catch((err) => { console.error("sw_death_star load fail:", err); return null; }),
+      loadGlbLite(M_SW + "sw_jedi_starfighter.glb?v=425", swAniso).catch((err) => { console.error("sw_jedi_starfighter load fail:", err); return null; }),
+    ]).then(([sdTpl, dsTpl, jfTpl]) => {
+      if (this.starwarsGroup !== g || g.userData._disposed) {
+        for (const tpl of [sdTpl, dsTpl, jfTpl]) {
+          if (!tpl) continue;
+          tpl.parts.forEach((p) => { try { p.geo.dispose(); p.mat.dispose(); } catch (_) {} });
+          tpl.textures.forEach((t) => { try { t.dispose(); } catch (_) {} });
+        }
+        return;
+      }
+      const addFade = (mat, baseEm = 0) => {
+        if (baseEm > 0) this.wonderFadeMats.push({ m: mat, base: 1.0, baseEmissive: baseEm, kind: "starwars", keepOpaque: true });
+      };
 
-    const tie1 = makeTieFighter(1.05); tie1.position.set(-14, 29, -56); tie1.rotation.set(0.12, -0.45, -0.22); g.add(tie1);
+      // 1) 임페리얼급 스타 디스트로이어 2척 (기함 좌전방 위협적 진입 + 우측 원경 함미 이온엔진 편대)
+      if (sdTpl) {
+        const sdMats = new Map();
+        const styleSd = (src, role) => {
+          if (role === "sd_engines") {
+            const m = new THREE.MeshStandardMaterial({
+              color: 0xf0fcff, emissive: 0x5ed8ff, emissiveIntensity: 3.4,
+              roughness: 0.08, metalness: 0.0, fog: false, side: THREE.DoubleSide,
+            });
+            addFade(m, 3.4);
+            return m;
+          }
+          if (role === "sd_windows") {
+            const m = new THREE.MeshStandardMaterial({
+              map: src.map || null, emissiveMap: src.emissiveMap || null,
+              color: 0xd8e2ec, emissive: 0xebf6ff, emissiveIntensity: 2.8,
+              roughness: 0.36, metalness: 0.25, fog: false, side: THREE.DoubleSide,
+            });
+            addFade(m, 2.8);
+            return m;
+          }
+          if (role === "sd_plating") {
+            return new THREE.MeshStandardMaterial({
+              map: src.map || null, metalnessMap: src.metalnessMap || null, roughnessMap: src.roughnessMap || null,
+              color: 0xf4f7fb, metalness: 0.44, roughness: 0.46, envMapIntensity: 1.65, fog: false, side: THREE.DoubleSide,
+            });
+          }
+          return new THREE.MeshStandardMaterial({
+            map: src.map || null, color: 0xedf2f8,
+            metalness: 0.38, roughness: 0.42, envMapIntensity: 1.55, fog: false, side: THREE.DoubleSide,
+          });
+        };
+        const sdConfigs = [
+          { pos: [-54, 37, -92],  rot: [0.10,  0.72, -0.06], scale: 76, sprites: true },
+          { pos: [ 72, 27, -116], rot: [-0.08, -2.35, 0.05], scale: 56, sprites: true },
+        ];
+        for (const cfg of sdConfigs) {
+          const wrap = cloneSwTpl(sdTpl, sdMats, styleSd);
+          if (cfg.sprites) {
+            // 정규화 좌표 함미(-Z ≈ -0.49) 주 이온엔진 3기 + 보조 4기 볼류메트릭 글로우
+            for (const ex of [-0.115, 0.0, 0.115]) {
+              const sp = new THREE.Sprite(ionGlowSprMat);
+              sp.position.set(ex, 0.0, -0.50);
+              sp.scale.set(0.19, 0.19, 1);
+              wrap.add(sp);
+            }
+            for (const [ax, ay] of [[-0.062, 0.024], [0.062, 0.024], [-0.062, -0.022], [0.062, -0.022]]) {
+              const sp = new THREE.Sprite(ionGlowSprMat);
+              sp.position.set(ax, ay, -0.49);
+              sp.scale.set(0.08, 0.08, 1);
+              wrap.add(sp);
+            }
+          }
+          wrap.position.set(...cfg.pos);
+          wrap.rotation.set(...cfg.rot);
+          wrap.scale.setScalar(cfg.scale);
+          swFleetRoot.add(wrap);
+        }
+        disposeSwTplMats(sdTpl);
+      }
+
+      // 2) 데스스타 (우상단 원경, 슈퍼레이저 디시 함교 정면 지향 + 미세 에메랄드 초점 글로우)
+      if (dsTpl) {
+        const dsMats = new Map();
+        const styleDs = (src, role) => {
+          if (role === "ds_dish") {
+            return new THREE.MeshStandardMaterial({
+              map: src.map || null, normalMap: src.normalMap || null, normalScale: new THREE.Vector2(1.9, 1.9),
+              color: 0xe6ecf4, metalness: 0.34, roughness: 0.54, envMapIntensity: 1.35, fog: false, side: THREE.DoubleSide,
+            });
+          }
+          const m = new THREE.MeshStandardMaterial({
+            map: src.map || null, normalMap: src.normalMap || null, normalScale: new THREE.Vector2(1.85, 1.85),
+            emissiveMap: src.emissiveMap || null, emissive: 0xdcf2ff, emissiveIntensity: 1.65,
+            color: 0xeaf0f7, metalness: 0.28, roughness: 0.58, envMapIntensity: 1.30, fog: false, side: THREE.DoubleSide,
+          });
+          addFade(m, 1.65);
+          return m;
+        };
+        const dsObj = cloneSwTpl(dsTpl, dsMats, styleDs);
+        const dishGlow = new THREE.Sprite(dsEmitterGlowMat);
+        dishGlow.position.set(0.0, 0.335, 0.96);
+        dishGlow.scale.set(0.28, 0.28, 1);
+        dsObj.add(dishGlow);
+        dsObj.position.set(50, 48, -154);
+        dsObj.rotation.set(0.05, -0.34, 0.04);
+        dsObj.scale.setScalar(27.5);
+        swFleetRoot.add(dsObj);
+        disposeSwTplMats(dsTpl);
+      }
+
+      // 3) 제다이 스타파이터 4기 요격 편대 (풀 PBR + 클리어코트 + 쌍발 시안 이온 추진 글로우)
+      if (jfTpl) {
+        const jfMats = new Map();
+        const styleJf = (src) => new THREE.MeshPhysicalMaterial({
+          map: src.map || null,
+          metalnessMap: src.metalnessMap || null,
+          roughnessMap: src.roughnessMap || null,
+          normalMap: src.normalMap || null,
+          normalScale: new THREE.Vector2(1.3, 1.3),
+          color: 0xfafcff,
+          metalness: 0.92,
+          roughness: 0.78,
+          clearcoat: 0.42,
+          clearcoatRoughness: 0.16,
+          envMapIntensity: 1.95,
+          fog: false,
+          side: THREE.DoubleSide,
+        });
+        const jfConfigs = [
+          { pos: [-24, 30, -50], rot: [ 0.20,  2.52, -0.38], scale: 8.8 },
+          { pos: [-35, 24, -62], rot: [ 0.14,  2.60, -0.30], scale: 7.4 },
+          { pos: [ 30, 34, -58], rot: [-0.16, -2.42,  0.42], scale: 8.4 },
+          { pos: [ 45, 23, -44], rot: [-0.10, -2.05,  0.28], scale: 7.6 },
+        ];
+        for (const cfg of jfConfigs) {
+          const ship = cloneSwTpl(jfTpl, jfMats, styleJf);
+          for (const ex of [-0.13, 0.13]) {
+            const engSp = new THREE.Sprite(jfGlowSprMat);
+            engSp.position.set(ex, 0.0, -0.50);
+            engSp.scale.set(0.28, 0.28, 1);
+            ship.add(engSp);
+          }
+          ship.position.set(...cfg.pos);
+          ship.rotation.set(...cfg.rot);
+          ship.scale.setScalar(cfg.scale);
+          swFleetRoot.add(ship);
+        }
+        disposeSwTplMats(jfTpl);
+      }
+    });
+
+        const tie1 = makeTieFighter(1.05); tie1.position.set(-14, 29, -56); tie1.rotation.set(0.12, -0.45, -0.22); g.add(tie1);
     const tie2 = makeTieFighter(0.95); tie2.position.set( 24, 27, -58); tie2.rotation.set(-0.10, 0.55,  0.18); g.add(tie2);
     const tie3 = makeTieFighter(0.90); tie3.position.set(-48, 22, -24); tie3.rotation.set(0.08,  1.20, -0.15); g.add(tie3);
     const tie4 = makeTieFighter(0.90); tie4.position.set( 48, 25, -28); tie4.rotation.set(-0.08,-1.15,  0.14); g.add(tie4);
@@ -646,8 +691,8 @@ export function install(Theater, ctx) {
     // 6. 원경 터보레이저 볼트 8발 (고휘도 백색 코어 + 초록/빨강 외부 글로우 2중 레이어!)
     this.swBolts = [];
     const boltCoreMat  = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const boltRedMat   = new THREE.MeshBasicMaterial({ color: 0xff3b28, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const boltGreenMat = new THREE.MeshBasicMaterial({ color: 0x3dff64, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const boltRedMat   = new THREE.MeshBasicMaterial({ color: 0xff2a18, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const boltGreenMat = new THREE.MeshBasicMaterial({ color: 0x2cff5a, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.wonderFadeMats.push(
       { m: boltCoreMat,  base: 0.96, kind: "starwars" },
       { m: boltRedMat,   base: 0.72, kind: "starwars" },
@@ -761,7 +806,7 @@ export function install(Theater, ctx) {
     );
 
     g.visible = !!(this.pal && this.pal.starwars);
-    batchStaticGroup(g, [spaceDome, planetMesh, planetAtmo, planetRing, ...this.swBolts.map((b) => b.mesh)]);
+    batchStaticGroup(g, [spaceDome, planetMesh, planetAtmo, planetRing, sunCore, sunHalo, sunStreak, swFleetRoot, ...this.swBolts.map((b) => b.mesh)]);
     this.scene.add(g);
     this.starwarsGroup = g;
   }
