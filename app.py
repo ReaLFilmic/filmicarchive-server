@@ -2538,7 +2538,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=419>; rel=preload; as=style; fetchpriority=high, </app.js?v=419>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=419>; rel=preload; as=script, </chunks/home_decks.js?v=419>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=420>; rel=preload; as=style; fetchpriority=high, </app.js?v=420>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=420>; rel=preload; as=script, </chunks/home_decks.js?v=420>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2723,6 +2723,7 @@ def me():
         return resp, 200
 
     rec_rows = None
+    purged_tids = []
     with _db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -2730,9 +2731,11 @@ def me():
             )
             row = cur.fetchone()
             if row and want_rec:
+                purged_tids = _purge_empty_records_once(conn, uid)
                 cur.execute(
                     "SELECT tmdb_id, score, comment, watched_at, status, spoiler "
-                    "FROM records WHERE user_id = %s ORDER BY updated_at DESC",
+                    f"FROM records WHERE user_id = %s AND {_NON_EMPTY_REC_SQL} "
+                    "ORDER BY updated_at DESC",
                     (uid,),
                 )
                 rec_rows = cur.fetchall()
@@ -2755,6 +2758,8 @@ def me():
         "nickname": row[3],           # 아직 안 정했으면 null
     }
     if want_rec and rec_rows is not None:
+        if purged_tids:
+            out["purged_tids"] = purged_tids
         out["records"] = [
             {
                 "tmdb_id": r[0],
@@ -2799,19 +2804,88 @@ def login_required(fn):
     return guard
 
 
+_NON_EMPTY_REC_SQL = (
+    "(COALESCE(score, 0) > 0 "
+    "OR COALESCE(btrim(comment), '') <> '' "
+    "OR watched_at IS NOT NULL "
+    "OR COALESCE(btrim(status), '') <> '')"
+)
+_EMPTY_REC_SQL = (
+    "(COALESCE(score, 0) <= 0 "
+    "AND COALESCE(btrim(comment), '') = '' "
+    "AND watched_at IS NULL "
+    "AND COALESCE(btrim(status), '') = '')"
+)
+_PURGED_EMPTY_REC_UIDS = set()
+_PURGED_EMPTY_REC_LOCK = _threading.Lock()
+
+
+def _is_empty_record_tuple(got):
+    """v420: 별점·코멘트·감상일·관람 상태가 모두 비어 있으면 True (빈 유령 행 저장 방지)."""
+    _, score, comment, watched_at, status, _ = got
+    has_score = (score is not None) and (score > 0)
+    has_comment = bool((comment or "").strip())
+    has_date = watched_at is not None
+    has_status = bool((status or "").strip())
+    return not (has_score or has_comment or has_date or has_status)
+
+
+def _purge_empty_records_once(conn, uid):
+    """v420: 과거에 취소·초기화로 남은 빈 records 행을 계정당 1회 정리하고 삭제된 tmdb_id를 반환."""
+    try:
+        uid_i = int(uid)
+    except Exception:
+        return []
+    with _PURGED_EMPTY_REC_LOCK:
+        if uid_i in _PURGED_EMPTY_REC_UIDS:
+            return []
+    purged = []
+    try:
+        with conn.cursor() as pcur:
+            pcur.execute(
+                f"DELETE FROM records WHERE user_id = %s AND {_EMPTY_REC_SQL} RETURNING tmdb_id",
+                (uid_i,),
+            )
+            purged = [int(r[0]) for r in pcur.fetchall() if r and r[0]]
+        if purged:
+            conn.commit()
+        with _PURGED_EMPTY_REC_LOCK:
+            if len(_PURGED_EMPTY_REC_UIDS) > 2000:
+                _PURGED_EMPTY_REC_UIDS.clear()
+            _PURGED_EMPTY_REC_UIDS.add(uid_i)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return []
+    return purged
+
+
+def _invalidate_cf_cache(uid):
+    try:
+        with _CF_LOCK:
+            _CF_CACHE.pop(uid, None)
+            _CF_CACHE.pop(int(uid), None)
+    except Exception:
+        pass
+
+
 @app.route("/api/records", methods=["GET"])
 @login_required
 def get_records(uid):
     with _db_conn() as conn:
+        _purge_empty_records_once(conn, uid)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT tmdb_id, score, comment, watched_at, status, spoiler "
-                "FROM records WHERE user_id = %s ORDER BY updated_at DESC",
+                f"FROM records WHERE user_id = %s AND {_NON_EMPTY_REC_SQL} "
+                "ORDER BY updated_at DESC",
                 (uid,),
             )
             rows = cur.fetchall()
 
-    return jsonify([
+    resp = jsonify([
         {
             "tmdb_id": r[0],
             "score": float(r[1]) if r[1] is not None else None,
@@ -2822,6 +2896,8 @@ def get_records(uid):
         }
         for r in rows
     ])
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 import datetime
@@ -2884,39 +2960,100 @@ def save_record(uid):
     if err:
         return jsonify({"error": err}), 400
 
+    is_empty = _is_empty_record_tuple(got)
+    gone = 0
     with _db_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute(UPSERT_RECORD, (uid,) + got)
+            if is_empty:
+                cur.execute(
+                    "DELETE FROM records WHERE user_id = %s AND tmdb_id = %s",
+                    (uid, got[0]),
+                )
+                gone = cur.rowcount
+            else:
+                cur.execute(UPSERT_RECORD, (uid,) + got)
         conn.commit()
 
-    return jsonify({"ok": True, "tmdb_id": got[0]})
+    _invalidate_cf_cache(uid)
+    out = {"ok": True, "tmdb_id": got[0]}
+    if is_empty:
+        out["deleted"] = gone
+    resp = jsonify(out)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/api/records/bulk", methods=["POST"])
 @login_required
 def save_records_bulk(uid):
-    """여러 기록을 한 번에 저장합니다. 왓챠피디아·레터박스 가져오기처럼
-       수백 편이 한꺼번에 바뀔 때, 요청을 편수만큼 보내면 DB 연결이 몰립니다."""
+    """여러 기록을 한 번에 저장·삭제합니다. 빈 행과 delete_ids는 DB에서 제거합니다."""
     body = request.get_json(silent=True) or {}
-    items = body.get("records")
-    if not isinstance(items, list):
+    raw_items = body.get("records")
+    raw_dels = body.get("delete_ids")
+    if raw_items is None and isinstance(raw_dels, list):
+        raw_items = []
+    if not isinstance(raw_items, list):
         return jsonify({"error": "records 배열이 필요합니다"}), 400
 
-    rows, bad = [], 0
-    for it in items[:500]:
+    upsert_map = {}
+    del_set = set()
+    bad = 0
+    if isinstance(raw_dels, list):
+        for raw_tid in raw_dels[:500]:
+            try:
+                tid_i = int(raw_tid)
+                if tid_i > 0:
+                    del_set.add(tid_i)
+            except (TypeError, ValueError):
+                pass
+    for it in raw_items[:500]:
         got, err = _clean_record(it if isinstance(it, dict) else {})
         if err:
             bad += 1
             continue
-        rows.append((uid,) + got)
+        tid_i = got[0]
+        if _is_empty_record_tuple(got):
+            upsert_map.pop(tid_i, None)
+            del_set.add(tid_i)
+        else:
+            del_set.discard(tid_i)
+            upsert_map[tid_i] = (uid,) + got
 
-    if rows:
+    rows = list(upsert_map.values())
+    del_ids = sorted(del_set)
+    deleted_cnt = 0
+    if rows or del_ids:
         with _db_conn() as conn:
             with conn.cursor() as cur:
-                cur.executemany(UPSERT_RECORD, rows)
+                if del_ids:
+                    cur.execute(
+                        "DELETE FROM records WHERE user_id = %s AND tmdb_id = ANY(%s)",
+                        (uid, del_ids),
+                    )
+                    deleted_cnt = cur.rowcount
+                if rows:
+                    cur.executemany(UPSERT_RECORD, rows)
             conn.commit()
+        _invalidate_cf_cache(uid)
 
-    return jsonify({"ok": True, "saved": len(rows), "skipped": bad})
+    resp = jsonify({"ok": True, "saved": len(rows), "deleted": deleted_cnt, "skipped": bad})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/records", methods=["DELETE"])
+@login_required
+def delete_all_records(uid):
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM records WHERE user_id = %s", (uid,))
+            gone = cur.rowcount
+        conn.commit()
+
+    _invalidate_cf_cache(uid)
+    resp = jsonify({"ok": True, "deleted": gone})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/api/records/<int:tmdb_id>", methods=["DELETE"])
@@ -2932,7 +3069,10 @@ def delete_record(uid, tmdb_id):
             gone = cur.rowcount
         conn.commit()
 
-    return jsonify({"ok": True, "deleted": gone})
+    _invalidate_cf_cache(uid)
+    resp = jsonify({"ok": True, "deleted": gone})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 

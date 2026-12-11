@@ -9,6 +9,132 @@
   var dirty = {}, saveTimer = null, retryN = 0, syncWarned = false;
   /* 내부 id → TMDB 번호. 서버는 TMDB 번호만 알아듣습니다. */
   var TMDBOF = {};
+  var pendingDel = {};    // { "<tmdbId>": 1 } 또는 { "__ALL__": 1 }
+  var prevSrvTids = {};   // 직전 서버 동기화에서 확인된 tmdb_id 목록 (타 기기 삭제 반영용)
+  function isEmptyRecord(r) {
+    if (!r || typeof r !== "object") return true;
+    return !(Number(r.score || 0) > 0) &&
+      !String(r.comment || "").trim() &&
+      !String(r.status || "").trim() &&
+      !String(r.at || r.watched_at || "").trim();
+  }
+  function savePendingDel() {
+    if (!APP.me || !APP.me.id) return;
+    try {
+      var k = "pendingDel:u" + APP.me.id;
+      if (Object.keys(pendingDel).length) localStorage.setItem(k, JSON.stringify(pendingDel));
+      else localStorage.removeItem(k);
+    } catch (e) {}
+  }
+  function saveSrvTids() {
+    if (!APP.me || !APP.me.id) return;
+    try { localStorage.setItem("srvTids:u" + APP.me.id, JSON.stringify(Object.keys(prevSrvTids))); } catch (e) {}
+  }
+  function markSrvTid(tid, present) {
+    var n = parseInt(tid, 10);
+    if (!(n > 0)) return;
+    if (present) prevSrvTids[String(n)] = 1;
+    else delete prevSrvTids[String(n)];
+  }
+  function clearRemovalMarks(id, tid) {
+    var changedPd = false;
+    if (id && REMOVED[id]) delete REMOVED[id];
+    var n = parseInt(tid, 10) || 0;
+    if (n > 0) {
+      if (REMOVED["t" + n]) delete REMOVED["t" + n];
+      if (pendingDel[String(n)]) { delete pendingDel[String(n)]; changedPd = true; }
+    }
+    if (changedPd) savePendingDel();
+  }
+  function sendServerDelete(tid, matchIds, attempt) {
+    var n = parseInt(tid, 10) || 0;
+    if (!(n > 0) || !(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve(true);
+    if (!APP.me || !APP.me.logged_in) return Promise.resolve(false);
+    var tr = attempt || 0;
+    return fetch("/api/records/" + encodeURIComponent(n), {
+      method: "DELETE", credentials: "same-origin", keepalive: true
+    }).then(function (r) {
+      if (r.ok || r.status === 404) {
+        delete pendingDel[String(n)];
+        savePendingDel();
+        markSrvTid(n, false);
+        saveSrvTids();
+        (matchIds || ["t" + n]).forEach(function (mid) { if (REMOVED[mid]) delete REMOVED[mid]; });
+        delete REMOVED["t" + n];
+        libSave();
+        return true;
+      }
+      if (r.status === 401) {
+        toast("로그인이 풀렸습니다", "서버에서 삭제되지 않았습니다. 다시 로그인해 주세요.", 0);
+        return false;
+      }
+      throw new Error("HTTP " + r.status);
+    }).catch(function () {
+      if (tr < 1) {
+        return new Promise(function (res) {
+          setTimeout(function () { sendServerDelete(n, matchIds, tr + 1).then(res); }, 1500);
+        });
+      }
+      pendingDel[String(n)] = 1;
+      savePendingDel();
+      toast("서버 삭제가 지연되고 있습니다", "새로고침하거나 다시 연결되면 자동으로 삭제됩니다.", 0);
+      return false;
+    });
+  }
+  function sendServerClearAll(attempt) {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return Promise.resolve(true);
+    if (!APP.me || !APP.me.logged_in) return Promise.resolve(false);
+    var tr = attempt || 0;
+    return fetch("/api/records", {
+      method: "DELETE", credentials: "same-origin", keepalive: true
+    }).then(function (r) {
+      if (r.ok) {
+        pendingDel = {};
+        savePendingDel();
+        prevSrvTids = {};
+        saveSrvTids();
+        return true;
+      }
+      if (r.status === 401) {
+        toast("로그인이 풀렸습니다", "서버 기록이 비워지지 않았습니다. 다시 로그인해 주세요.", 0);
+        return false;
+      }
+      throw new Error("HTTP " + r.status);
+    }).catch(function () {
+      if (tr < 1) {
+        return new Promise(function (res) {
+          setTimeout(function () { sendServerClearAll(tr + 1).then(res); }, 1500);
+        });
+      }
+      pendingDel = { __ALL__: 1 };
+      savePendingDel();
+      toast("서버 비우기가 지연되고 있습니다", "다시 연결되면 자동으로 반영됩니다.", 0);
+      return false;
+    });
+  }
+  function flushPendingDeletes() {
+    if (!APP.me || !APP.me.logged_in) return Promise.resolve();
+    if (pendingDel.__ALL__) return sendServerClearAll(0);
+    var tids = Object.keys(pendingDel).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n > 0; });
+    if (!tids.length) return Promise.resolve();
+    return fetch("/api/records/bulk", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ records: [], delete_ids: tids.slice(0, 500) })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      tids.slice(0, 500).forEach(function (n) {
+        delete pendingDel[String(n)];
+        delete REMOVED["t" + n];
+        markSrvTid(n, false);
+      });
+      savePendingDel();
+      saveSrvTids();
+      libSave();
+    }).catch(function () {
+      tids.slice(0, 12).forEach(function (n) { sendServerDelete(n, ["t" + n], 1); });
+    });
+  }
   window.APP = {
     keysBaked: false,
     records: records,
@@ -51,7 +177,10 @@
     persist: function (id) {
       if (!this.me || !this.me.logged_in) return;
       var self = this;
-      if (id) dirty[id] = 1;
+      if (id) {
+        if (!isEmptyRecord(records[id])) clearRemovalMarks(id, APP.tmdbIdOf(id));
+        dirty[id] = 1;
+      }
       clearTimeout(saveTimer);
       saveTimer = setTimeout(function () { self.flush(); }, 400);
     },
@@ -84,20 +213,28 @@
       if (retryN++ < 3) setTimeout(function () { APP.flush(); }, 4000 * retryN);
     },
 
-    flush: function () {
+    flush: function (useKeepalive) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
       if (!this.me || !this.me.logged_in) {
         /* 비로그인 시 브라우저에 기록을 쌓지 않습니다. */
         dirty = {};
         return Promise.resolve({ sent: 0, skipped: 0, failed: 0 });
       }
-      /* 로그인 후 — 바뀐 것만 서버로 보냅니다 */
+      /* 로그인 후 — 바뀐 것만 서버로 보냅니다 (빈 기록은 DELETE로 전환) */
       var ids = Object.keys(dirty);
       dirty = {};
-      var rows = [], rowIds = [], skipped = 0, skippedIds = [];
+      var rows = [], rowIds = [], delTids = [], delIds = [], skipped = 0;
       ids.forEach(function (id) {
         var t = APP.tmdbIdOf(id);
-        if (!t) { skipped++; skippedIds.push(id); return; }     // TMDB 번호가 없으면 보낼 수 없습니다
+        if (!t) { skipped++; return; }     // TMDB 번호가 없으면 보낼 수 없습니다
         var r = records[id] || {};
+        if (isEmptyRecord(r)) {
+          delete records[id];
+          delTids.push(t);
+          delIds.push(id);
+          return;
+        }
         rows.push({
           tmdb_id: t,
           score: r.score || null,
@@ -108,15 +245,35 @@
         });
         rowIds.push(id);
       });
-      if (!rows.length) return Promise.resolve({ sent: 0, skipped: skipped, failed: 0 });
+      if (!rows.length && !delTids.length) return Promise.resolve({ sent: 0, skipped: skipped, failed: 0 });
 
       var post = function (url, body) {
-        return fetch(url, {
+        var payload = JSON.stringify(body);
+        var opts = {
           method: "POST", credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
-        });
+          body: payload
+        };
+        if (useKeepalive && payload.length < 55000) opts.keepalive = true;
+        return fetch(url, opts);
       };
+
+      function deleteEach(listTids) {
+        var bad = 0, idx = 0;
+        function nextD() {
+          if (idx >= listTids.length) return Promise.resolve(bad ? "fail" : "ok");
+          var tidOne = listTids[idx++];
+          var optsD = { method: "DELETE", credentials: "same-origin" };
+          if (useKeepalive) optsD.keepalive = true;
+          return fetch("/api/records/" + encodeURIComponent(tidOne), optsD).then(function (r) {
+            if (r.status === 401) { bad++; return "auth"; }
+            if (!r.ok && r.status !== 404) bad++;
+          }).catch(function () { bad++; }).then(function (x) {
+            return x === "auth" ? "auth" : nextD();
+          });
+        }
+        return nextD();
+      }
 
       /* 서버가 아직 /bulk 를 모르면(옛 서버) 한 편씩 보냅니다. */
       function sendEach(from, to) {
@@ -144,22 +301,44 @@
             if (r.status === 404 || r.status === 405) return sendEach(from, to);
             return r.ok ? "ok" : "fail";
           }).catch(function () { return "fail"; }).then(function (res) {
-            return { res: res, from: from, to: to };
+            return { res: res, kind: "up", from: from, to: to };
           });
         });
       })(i);
+      if (delTids.length) {
+        jobs.push(function () {
+          var pDel = delTids.length <= 5
+            ? deleteEach(delTids)
+            : post("/api/records/bulk", { records: [], delete_ids: delTids.slice(0, 500) }).then(function (r) {
+                if (r.status === 401) return "auth";
+                if (r.status === 404 || r.status === 405) return deleteEach(delTids);
+                return r.ok ? "ok" : "fail";
+              }).catch(function () { return "fail"; });
+          return pDel.then(function (res) { return { res: res, kind: "del", from: 0, to: delIds.length }; });
+        });
+      }
 
       var outcome = [];
       return jobs.reduce(function (p, job) {
         return p.then(function () { return job().then(function (o) { outcome.push(o); }); });
       }, Promise.resolve()).then(function () {
-        var failed = 0, auth = false, sent = 0;
+        var failed = 0, sent = 0, srvDirty = false;
         outcome.forEach(function (o) {
-          if (o.res === "ok") { sent += o.to - o.from; return; }
+          if (o.res === "ok") {
+            sent += o.to - o.from;
+            if (o.kind === "up") {
+              for (var ui = o.from; ui < o.to; ui++) markSrvTid(rows[ui].tmdb_id, true);
+            } else {
+              for (var di = o.from; di < o.to; di++) markSrvTid(delTids[di], false);
+            }
+            srvDirty = true;
+            return;
+          }
           failed += o.to - o.from;
-          if (o.res === "auth") auth = true;
-          APP.syncFail(o.res === "auth" ? "auth" : "fail", rowIds.slice(o.from, o.to));
+          var failIds = (o.kind === "up") ? rowIds.slice(o.from, o.to) : delIds.slice(o.from, o.to);
+          APP.syncFail(o.res === "auth" ? "auth" : "fail", failIds);
         });
+        if (srvDirty) saveSrvTids();
         if (!failed) {
           retryN = 0;
           if (syncWarned) { syncWarned = false; toast(null); }
@@ -193,6 +372,8 @@
             /* 비로그인 상태: 서재와 기록을 완전히 비워 둡니다. */
             APP.library = [];
             REMOVED = {};
+            pendingDel = {};
+            prevSrvTids = {};
             Object.keys(records).forEach(function (k) { delete records[k]; });
             libRefresh();
             return null;
@@ -207,29 +388,75 @@
           return Promise.all([
             Store.get("removed:u" + uid),
             Store.get("library:u" + uid),
-            recProm
+            recProm,
+            Store.get("pendingDel:u" + uid),
+            Store.get("srvTids:u" + uid)
           ]).then(function (res) {
             try { REMOVED = JSON.parse(res[0]) || {}; } catch (e) { REMOVED = {}; }
+            try {
+              var pdRaw = JSON.parse(res[3] || "{}");
+              pendingDel = (pdRaw && typeof pdRaw === "object") ? pdRaw : {};
+            } catch (e) { pendingDel = {}; }
+            prevSrvTids = {};
+            try {
+              var stRaw = JSON.parse(res[4] || "[]");
+              if (Array.isArray(stRaw)) stRaw.forEach(function (x) { markSrvTid(x, true); });
+            } catch (e) {}
+            var purgedMap = {};
+            if (d && Array.isArray(d.purged_tids)) {
+              d.purged_tids.forEach(function (x) { if (x) purgedMap[String(x)] = 1; });
+            }
+            var hasPendingAll = !!pendingDel.__ALL__;
+            var preList = hasPendingAll ? [] : res[2];
+            var srvValidMap = null;
+            var libChanged = false;
+            if (Array.isArray(preList)) {
+              srvValidMap = {};
+              preList.forEach(function (row) {
+                if (!row || !row.tmdb_id) return;
+                var tk = String(row.tmdb_id);
+                if (pendingDel[tk] || isEmptyRecord(row)) return;
+                srvValidMap[tk] = 1;
+              });
+            }
             var saved = [];
-            try { saved = JSON.parse(res[1]) || []; } catch (e) {}
+            try { saved = hasPendingAll ? [] : (JSON.parse(res[1]) || []); } catch (e) {}
             APP.library = [];
+            Object.keys(records).forEach(function (k) { delete records[k]; });
             saved.forEach(function (f) {
-              if (f && f.id && !REMOVED[f.id] && !APP.library.some(function (g) { return g.id === f.id; })) {
+              if (!f || !f.id) return;
+              var tk = f.tmdbId ? String(f.tmdbId) : "";
+              if (REMOVED[f.id] || (tk && (REMOVED["t" + tk] || pendingDel[tk] || purgedMap[tk]))) {
+                delete APP.media[f.id];
+                libChanged = true;
+                return;
+              }
+              if (srvValidMap && tk && prevSrvTids[tk] && !srvValidMap[tk]) {
+                // 다른 기기·세션에서 서버 삭제된 작품은 로컬 캐시에서도 함께 제거
+                delete APP.media[f.id];
+                libChanged = true;
+                return;
+              }
+              if (!APP.library.some(function (g) { return g.id === f.id || (f.tmdbId && g.tmdbId === f.tmdbId); })) {
                 APP.library.push(f);
               }
             });
             APP.library.forEach(function (f) { if (f.tmdbId) TMDBOF[f.id] = f.tmdbId; });
-            var preList = res[2];
             var srvMeta = (d && d.meta_map && typeof d.meta_map === "object") ? d.meta_map : null;
             var libByTid = {};
             APP.library.forEach(function (x) { if (x && x.tmdbId) libByTid[x.tmdbId] = x; });
+            if (Object.keys(pendingDel).length) {
+              setTimeout(function () { flushPendingDeletes(); }, 80);
+            }
             if (Array.isArray(preList)) {
               APP.serverOnly = [];
               var addedFromSrv = 0;
               preList.forEach(function (row) {
+                if (!row || !row.tmdb_id || isEmptyRecord(row)) return;
                 var tid = row.tmdb_id;
+                if (pendingDel[String(tid)] || REMOVED["t" + tid]) return;
                 var f = libByTid[tid];
-                if (!f && srvMeta && srvMeta[String(tid)] && !REMOVED["t" + tid]) {
+                if (!f && srvMeta && srvMeta[String(tid)]) {
                   f = makeFilmFromServerMeta(srvMeta[String(tid)]);
                   if (f) {
                     APP.library.push(f);
@@ -245,7 +472,9 @@
                   comment: row.comment || "", spoiler: !!row.spoiler, at: row.watched_at || ""
                 };
               });
-              if (addedFromSrv > 0) {
+              prevSrvTids = srvValidMap || {};
+              saveSrvTids();
+              if (addedFromSrv > 0 || libChanged || hasPendingAll) {
                 try { libSave(); saveMediaDebounced(); } catch (e) {}
               }
               /* 현재 브라우저에 이미 285편 등이 있으면 서버 영구 DB에도 1회 조용히 동기화 -> 다음 재로그인 0.05초 복원! */
@@ -291,7 +520,12 @@
           /* 서버는 TMDB 번호로 돌려주므로, 서재의 내부 id 로 되돌립니다.
              서재에 없는 작품의 id 는 "t" + 번호 — 나중에 담길 때의 id 와 같아서
              담기는 순간 이 기록이 그대로 붙습니다. */
+          var nextSrv = {};
           (list || []).forEach(function (row) {
+            if (!row || !row.tmdb_id || isEmptyRecord(row)) return;
+            var tk = String(row.tmdb_id);
+            if (pendingDel.__ALL__ || pendingDel[tk] || REMOVED["t" + tk]) return;
+            nextSrv[tk] = 1;
             var f = APP.library.filter(function (x) {
               return x.tmdbId === row.tmdb_id;
             })[0];
@@ -306,6 +540,19 @@
               at: row.watched_at || ""
             };
           });
+          var hadDrop = false;
+          APP.library = APP.library.filter(function (f) {
+            var tk = f && f.tmdbId ? String(f.tmdbId) : "";
+            if (tk && prevSrvTids[tk] && !nextSrv[tk]) {
+              delete APP.media[f.id];
+              hadDrop = true;
+              return false;
+            }
+            return true;
+          });
+          prevSrvTids = nextSrv;
+          saveSrvTids();
+          if (hadDrop) { try { libSave(); saveMediaDebounced(); } catch (e) {} }
           return true;
         })
         .catch(function () { return false; });
@@ -316,7 +563,7 @@
        그래서 서버에 기록이 있는데 서재에 없는 작품을 TMDB 에서 다시 담습니다. */
     restoreMissing: function () {
       var want = (APP.serverOnly || []).filter(function (t) {
-        return !APP.findByTmdb(t) && !REMOVED["t" + t];
+        return !APP.findByTmdb(t) && !REMOVED["t" + t] && !pendingDel.__ALL__ && !pendingDel[String(t)];
       });
       if (!want.length) return Promise.resolve(0);
 
@@ -339,7 +586,7 @@
               var map = (res && res.ok && res.items) ? res.items : {};
               var batchAdded = 0;
               idsChunk.forEach(function (tid) {
-                if (APP.findByTmdb(tid)) return;
+                if (APP.findByTmdb(tid) || REMOVED["t" + tid] || pendingDel.__ALL__ || pendingDel[String(tid)]) return;
                 var meta = map[String(tid)];
                 if (meta) {
                   var f = makeFilmFromServerMeta(meta);
@@ -400,6 +647,17 @@
       });
     }
   };
+
+  /* 탭 전환·새로고침 직전 대기 중인 별점·삭제 변경분을 keepalive로 즉시 전송 */
+  if (typeof window !== "undefined") {
+    var _flushOnLeave = function () {
+      try { if (Object.keys(dirty).length) APP.flush(true); } catch (e) {}
+    };
+    window.addEventListener("pagehide", _flushOnLeave);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") _flushOnLeave();
+    });
+  }
 
   /* ══════════════════════════════════════════════════════════════
      방법 1 — 아래 따옴표 안에 키를 붙여넣으면 열 때마다 자동으로 씁니다.
@@ -1338,7 +1596,7 @@
   if ($("seed")) $("seed").addEventListener("click", function () {
     var added = 0;
     FILMS.forEach(function (f) {
-      if (REMOVED[f.id]) delete REMOVED[f.id];
+      clearRemovalMarks(f.id, f.tmdbId || (typeof tmdbId !== "undefined" ? tmdbId : 0));
       if (!APP.library.some(function (g) { return g.id === f.id; })) { APP.library.push(f); added++; }
     });
     libSave(); libRefresh(); reloadAll();
@@ -1693,6 +1951,7 @@
              서재 안에서 같은 작품이 두 번 담기지 않게 합니다. */
           f.tmdbId = tmdbId;
           f.id = "t" + tmdbId;
+          clearRemovalMarks(f.id, tmdbId);
           APP.library.push(f);
           var backs = pickCleanBackdrops(d.images && d.images.backdrops, 6);
           var ytVids = (d.videos && d.videos.results || []).filter(function (v) {
@@ -2508,13 +2767,43 @@
     }).catch(function () { return []; });
   };
 
-  /* 한 편만 서재에서 뺍니다. 별점·코멘트는 남겨둡니다. */
+  /* v420: 서재·로컬 캐시·서버 DB 기록을 함께 삭제해 새로고침·재로그인 시 되살아나지 않게 합니다. */
   APP.removeFilm = function (id) {
     if (!isGuestCollageMode() && !APP.requireLogin("서재 수정")) return;
-    APP.library = APP.library.filter(function (f) { return f.id !== id; });
-    delete APP.media[id];
+    var tid = APP.tmdbIdOf(id);
+    var matchIds = {};
+    if (id != null && id !== "") matchIds[String(id)] = 1;
+    (APP.library || []).forEach(function (f) {
+      if (!f) return;
+      if (f.id === id || (tid && f.tmdbId === tid)) {
+        if (f.id) matchIds[String(f.id)] = 1;
+        if (!tid && f.tmdbId) tid = f.tmdbId;
+      }
+    });
+    if (tid) matchIds["t" + tid] = 1;
+    var idList = Object.keys(matchIds);
+    APP.library = (APP.library || []).filter(function (f) {
+      return f && !matchIds[String(f.id)] && !(tid && f.tmdbId === tid);
+    });
+    idList.forEach(function (mid) {
+      delete APP.media[mid];
+      delete records[mid];
+      delete dirty[mid];
+    });
+    if (tid && Array.isArray(APP.serverOnly)) {
+      APP.serverOnly = APP.serverOnly.filter(function (t) { return Number(t) !== Number(tid); });
+    }
     if (isGuestCollageMode()) { saveGuestCollage(); libRefresh(); APP.notify(); return; }
-    libSave(); libRefresh(); reloadAll();
+    idList.forEach(function (mid) { REMOVED[mid] = 1; });
+    libSave();
+    saveMediaDebounced(true);
+    libRefresh();
+    reloadAll();
+    if (tid) {
+      pendingDel[String(tid)] = 1;
+      savePendingDel();
+      sendServerDelete(tid, idList, 0);
+    }
   };
 
   /* 한 작품의 포스터 후보를 모두 가져옵니다. TMDB 는 나라별·판본별로 여러 장을 갖고 있습니다. */
@@ -3629,21 +3918,33 @@
   APP.clearLibrary = function () {
     if (!isGuestCollageMode() && !APP.requireLogin("서재 비우기")) return 0;
     var n = APP.library.length;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    dirty = {};
+    APP.serverOnly = [];
     APP.library = [];
     APP.media = {};
     REMOVED = {};
+    Object.keys(records).forEach(function (k) { delete records[k]; });
+    if (isGuestCollageMode()) { saveGuestCollage(); libRefresh(); APP.notify(); return n; }
     if (APP.me && APP.me.id) {
       Store.set("library:u" + APP.me.id, "[]");
       Store.set("removed:u" + APP.me.id, "{}");
+      prevSrvTids = {};
+      saveSrvTids();
+      pendingDel = { __ALL__: 1 };
+      savePendingDel();
     }
+    try { localStorage.removeItem("fa-lib-uid"); } catch (e) {}
     Store.del("library");
     Store.del("removed");
     Store.del("tmdb-media");
     try { if (window.storage && window.storage.delete) window.storage.delete("shelf-order"); }
     catch (e) {}
-    if (isGuestCollageMode()) { saveGuestCollage(); libRefresh(); APP.notify(); return n; }
-    libRefresh(); reloadAll();
-    qlog("서재를 비웠습니다 (" + n + "편). 별점과 코멘트는 그대로 있어서, 다시 담으면 되살아납니다.");
+    libRefresh();
+    reloadAll();
+    sendServerClearAll(0);
+    qlog("서재와 서버 기록을 비웠습니다 (" + n + "편).");
     return n;
   };
 
@@ -3651,9 +3952,10 @@
     APP.notify();
     KEYS.forEach(function (k) { if (made[k]) rebuild(k); });
     try { renderMobileHome(); } catch (e) {}
+    try { if (typeof window.__refreshMobileSection === "function") window.__refreshMobileSection(); } catch (e) {}
   }
 
-  function qlog(m) { $("qlog").innerHTML = m; }
+  function qlog(m) { var el = $("qlog"); if (el) el.innerHTML = m; }
 
   /* ══ 통합 검색 ══
      제목 · 감독 · 배우를 고르지 않고 한 번에 찾습니다.
@@ -4489,7 +4791,7 @@
         .then(function (c) { return { d: d, c: c }; });
     }).then(function (x) {
       var f = toFilm(x.d, x.c);
-      if (REMOVED[f.id]) delete REMOVED[f.id];
+      clearRemovalMarks(f.id, f.tmdbId || (typeof tmdbId !== "undefined" ? tmdbId : 0));
       APP.library.push(f);
 
       var backs = pickCleanBackdrops(x.d.images && x.d.images.backdrops, 6);
@@ -5168,7 +5470,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=419";
+      s.src = "/chunks/dynamic_theme.js?v=420";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5435,7 +5737,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "419";
+  var TAB_VER = "420";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5498,7 +5800,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=419"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=420"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -9705,6 +10007,16 @@
           if (!APP.requireLogin("진열장 관리")) return;
           sb.disabled = true;
           if (libFilm) {
+            var curRecDel = records[libFilm.id];
+            if (curRecDel && String(curRecDel.comment || "").trim()) {
+              if (!window.confirm("진열장에서 빼면 작성한 코멘트와 별점도 서버에서 함께 삭제됩니다. 계속할까요?")) {
+                sb.disabled = false;
+                return;
+              }
+            }
+            _mdetailDirty = true;
+            cmtDraft = "";
+            cmtSpoilerDraft = false;
             APP.removeFilm(libFilm.id);
             libFilm = null;
             paint(info);
@@ -9712,6 +10024,7 @@
             sb.textContent = "담는 중…";
             APP.addByTmdbId(tid).then(function (f) {
               libFilm = f;
+              _mdetailDirty = true;
               paint(info);
             }).catch(function () {
               sb.disabled = false;
@@ -9920,8 +10233,9 @@
           ensureLibFilm().then(function (f) {
             var r = APP.rec(f.id);
             r.comment = txt;
-            r.spoiler = spOn;
-            r.at = new Date().toISOString().slice(0, 10);
+            r.spoiler = txt ? spOn : false;
+            if (txt) r.at = new Date().toISOString().slice(0, 10);
+            else if (!(r.score > 0) && !r.status) r.at = "";
             cmtDraft = null;
             cmtSpoilerDraft = null;
             _mdetailDirty = true;
@@ -10103,7 +10417,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=419";
+        s.src = "/chunks/modals_extra.js?v=420";
         s.async = true;
         s.onload = function () {
           try {
