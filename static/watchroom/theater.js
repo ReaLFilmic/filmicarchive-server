@@ -3112,7 +3112,7 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '378';
+const _TH_CHUNK_VER = '421';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -3849,7 +3849,8 @@ export class Theater {
       if (this.sphereSubMesh) this.sphereSubMesh.visible = hasSub && useCurvedSub;
     }
 
-    const showFlatFrame = !isSphere && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit;
+    const isFrutiger  = !!(this.pal && this.pal.frutiger);
+    const showFlatFrame = !isSphere && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isFrutiger;
     this.screenBack.visible = showFlatFrame;
     this.screenBack.scale.set(w + 2.6, h + 2.6, 1);
     this.screenBack.position.set(x, y, z - 0.3);
@@ -3870,7 +3871,6 @@ export class Theater {
     setBox(this.trimRight, trimT, h + fT * 2, 0.46, w / 2 + fT + trimT / 2, 0, -0.02);
     if (this._pop3dGroup) this._syncPopOut3DLayout();
 
-    const isFrutiger  = !!(this.pal && this.pal.frutiger);
     const isNostalgia = !!(this.pal && this.pal.nostalgia);
     const isDreamcore = !!(this.pal && this.pal.dreamcore);
     const isY2k       = !!(this.pal && this.pal.y2k);
@@ -4117,6 +4117,11 @@ export class Theater {
           for (const k of ["map", "normalMap", "roughnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"]) {
             if (m[k] && m[k].isTexture && !keepTex.has(m[k])) texs.add(m[k]);
           }
+          if (m.uniforms && typeof m.uniforms === "object") {
+            for (const u of Object.values(m.uniforms)) {
+              if (u && u.value && u.value.isTexture && !keepTex.has(u.value)) texs.add(u.value);
+            }
+          }
         });
       }
     });
@@ -4154,7 +4159,7 @@ export class Theater {
         else if (victim.prop === "starwarsGroup") this.swBolts = [];
         else if (victim.prop === "mallsoftGroup") { this.mallsoftJets = []; this.mallsoftSprayTex = null; }
         else if (victim.prop === "poolcoreGroup") { this.poolcoreWaterTex = null; this.poolcorePourTex = null; this.poolcoreFlickerLight = null; }
-        else if (victim.prop === "frutigerGroup") { this.frutigerBubbles = []; this.frutigerWaterTex = null; this.frutigerWaterNorm = null; if (this.frutigerCausticTex) { this.frutigerCausticTex.dispose(); this.frutigerCausticTex = null; } this.frutigerGrassUniforms = null; }
+        else if (victim.prop === "frutigerGroup") { this.frutigerBubbles = []; this.frutigerFx = null; this.frutigerWaterTex = null; this.frutigerWaterNorm = null; if (this.frutigerCausticTex) { this.frutigerCausticTex.dispose(); this.frutigerCausticTex = null; } this.frutigerGrassUniforms = null; }
         else if (victim.prop === "allianzGroup") { this.allianzIntGroup = null; this.allianzExtGroup = null; this._al = null; }
         else if (victim.prop === "hogwartsGroup") { this.hogwartsCandleClusters = []; this.hogwartsFireLights = []; this.hogwartsSkyTex = null; }
         else if (victim.prop === "starklabGroup") { this.starkSpinners = []; this.starkArms = []; this.starkWeldLight = null; this.starkWeldFlare = null; }
@@ -8680,6 +8685,56 @@ export class Theater {
         for (let i = 0; i < this.frutigerBubbles.length; i++) {
           const b = this.frutigerBubbles[i];
           b.mesh.position.y = b.baseY + Math.sin(wt * b.speed + b.phase) * b.amp;
+        }
+        const ffx = this.frutigerFx;
+        if (ffx) {
+          const darkOn = (this.zone === "lounge") ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.25);
+          for (let i = 0; i < ffx.timeUniforms.length; i++) ffx.timeUniforms[i].value = wt;
+          if (ffx.panoMat) {
+            const tgtPx = clamp((this.cam.x / 20.0) * 0.022 - Math.sin(me.yaw || 0) * 0.012, -0.028, 0.028);
+            const tgtPy = clamp(((this.cam.y - (ffx.yF + 1.6)) / 10.0) * 0.014 + Math.sin(me.pitch || 0) * 0.010, -0.018, 0.018);
+            const kp = 1 - Math.exp(-7.5 * dt);
+            ffx.px += (tgtPx - ffx.px) * kp;
+            ffx.py += (tgtPy - ffx.py) * kp;
+            ffx.panoMat.uniforms.uParallax.value.set(ffx.px, ffx.py);
+            // 실내 아트리움을 벗어나 야외 블리스 초원으로 걸어 나가면 곡면 파노라마를 부드럽게 페이드아웃
+            const rOut = Math.hypot(this.cam.x, this.cam.z - 2.0);
+            const tgtWf = 1.0 - clamp((rOut - 29.0) / 10.0, 0.0, 1.0);
+            ffx.walkFade += (tgtWf - ffx.walkFade) * kp;
+            ffx.panoMat.uniforms.uWalkFade.value = ffx.walkFade;
+          }
+          if (ffx.bounceMats.length && this.glow && this.glow.color) {
+            const gc = this.glow.color;
+            for (let i = 0; i < ffx.bounceMats.length; i++) {
+              const bm = ffx.bounceMats[i];
+              if (bm.uniforms && bm.uniforms.uBounce) bm.uniforms.uBounce.value.lerp(gc, 0.08);
+              else if (bm.color) bm.color.lerp(gc, 0.08);
+            }
+          }
+          for (let i = 0; i < ffx.turbines.length; i++) {
+            ffx.turbines[i].rotor.rotation.z -= dt * ffx.turbines[i].speed;
+          }
+          for (let i = 0; i < ffx.ripples.length; i++) {
+            const rp = ffx.ripples[i];
+            const tR = (wt * 0.44 + rp.phase) % 1.0;
+            rp.mesh.scale.setScalar(0.55 + tR * 2.55);
+            rp.mat.opacity = Math.sin(tR * Math.PI) * (1.0 - tR * 0.55) * 0.46 * darkOn;
+          }
+          for (let i = 0; i < ffx.mists.length; i++) {
+            const ms = ffx.mists[i];
+            const tM = (wt * ms.speed + ms.phase) % 1.0;
+            ms.sprite.position.set(ms.bx + Math.sin(wt * 0.9 + ms.phase * 6.2) * 0.48, ms.by + tM * 2.35, ms.bz + Math.cos(wt * 0.7 + ms.phase * 4.5) * 0.26);
+            const sc = ms.baseScale * (0.72 + tM * 0.88);
+            ms.sprite.scale.set(sc, sc * 0.78, 1);
+            ms.mat.opacity = Math.sin(tM * Math.PI) * 0.34 * darkOn;
+          }
+          for (let i = 0; i < ffx.bubbles.length; i++) {
+            const bb = ffx.bubbles[i];
+            const wv = wt * bb.speed + bb.phase;
+            bb.sprite.position.set(bb.bx + Math.sin(wv * 0.72) * bb.ampX, bb.by + Math.sin(wv) * bb.ampY, bb.bz + Math.cos(wv * 0.58) * bb.ampX * 0.6);
+            const br = bb.baseSize * (1.0 + Math.sin(wv * 1.65) * 0.045);
+            bb.sprite.scale.set(br, br, 1);
+          }
         }
       } else if (this.nostalgiaGroup && this.nostalgiaGroup.visible && this.nostalgiaFlicker.length) {
         // 낡은 심야 형광등 1기의 불규칙하고 음산한 깜빡임 (상영 시작·라운지 진입 시 완전 소등)
