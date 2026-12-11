@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=422";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=423";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=384";
 import { Net } from "/watchroom/net.js";
@@ -1120,7 +1120,7 @@ function paintPeople() {
     if (m.uid === S.host) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "방장"; li.appendChild(t); }
     if (m.seat >= 0) {
       const s = document.createElement("span"); s.className = "seat"; const p = seatPose(m.seat);
-      const seatTxt = p.zone === "lounge" ? (p.row === 0 ? "라운지 롱 테이블" : `라운지 ${p.row}번 테이블`) : `${p.row + 1}줄 ${p.col + 1}번`;
+      const seatTxt = p.zone === "lounge" ? (p.row === 0 ? "라운지 롱 테이블" : `라운지 ${p.row}번 테이블`) : (p.boothName || `${p.row + 1}줄 ${p.col + 1}번`);
       s.textContent = m.mic ? `${seatTxt} · 마이크 켜짐` : seatTxt;
       li.appendChild(s);
     } else if (m.zone === "lounge" || m.mic) {
@@ -2470,7 +2470,7 @@ function renderSpeakerSvg() {
     let where = "현재 서 있는 위치";
     if (theater.me.seat >= 0 && theater.me.seat < THEATER_SEAT_COUNT) {
       const p = seatPose(theater.me.seat);
-      where = `${p.row + 1}줄 ${p.col + 1}번 좌석`;
+      where = p.boothName ? p.boothName : `${p.row + 1}줄 ${p.col + 1}번 좌석`;
     }
     note.textContent = `${where} 기준으로 청취 시점이 맞춰져 있습니다. 스크린 뒤 전면(흰색) · 벽면 서라운드(회색) · 천장 높이(파란색) · 바닥 서브우퍼(주황색) 총 ${AUDITORIUM_SPEAKERS.length}개 가상 스피커가 동작합니다. 점을 누르면 개별 HRTF 테스트음이 재생됩니다.`;
   }
@@ -3476,7 +3476,7 @@ function paintHint(hoverSeat = -1) {
     const p = seatPose(hoverSeat);
     $("hint").textContent = p.zone === "lounge"
       ? (p.row === 0 ? `클릭해서 라운지 롱 테이블 앉기 — ${p.col + 1}번 자리` : `클릭해서 라운지 테이블 앉기 — ${p.row}번 테이블 ${p.col + 1}석`)
-      : `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`;
+      : (p.boothName ? `클릭 또는 E 키로 앉기 — ${p.boothName}` : `클릭해서 앉기 — ${p.row + 1}줄 ${p.col + 1}번`);
     return;
   }
   if (inLounge) {
@@ -4103,6 +4103,7 @@ function theaterWire() {
       }
     });
     theater.on("hover", (seat) => paintHint(seat));
+    theater.on("seatclick", (seat) => { if (S.joined && seat >= 0) sitAt(seat); });
     theater.on("interact", () => { if (S.joined) doInteract(); });
     theater.on("zone", (z) => {
       voice.setZone(z);

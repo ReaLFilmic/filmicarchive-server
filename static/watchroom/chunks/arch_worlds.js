@@ -1,8 +1,9 @@
 // arch_worlds.js — Lazy-loaded 3D Theater Architecture Chunk (v368)
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
+import { loadGlbLite } from "/watchroom/glb_lite.js?v=423";
 
 export function install(Theater, ctx) {
-  const { DOOR_H, LOUNGE_FLOOR_Y, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_STARKLAB, SEAT_LAYOUTS, SEAT_ROWS, _pbrLoader, batchStaticGroup, buildSeatPoseForTheme, clamp, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ } = ctx;
+  const { DOOR_H, JACKRABBIT_CAR_BOOTHS, LOUNGE_FLOOR_Y, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_STARKLAB, SEAT_LAYOUTS, SEAT_ROWS, _pbrLoader, batchStaticGroup, buildSeatPoseForTheme, clamp, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ } = ctx;
   const proto = Theater.prototype;
 
   proto._buildStarWarsArchitecture = function() {
@@ -3406,8 +3407,10 @@ export function install(Theater, ctx) {
     dialAlb.wrapS = dialAlb.wrapT = THREE.ClampToEdgeWrapping;
     const dialRgh   = loadTex(J + "stage_dial_rough.webp", 1, 1, false);
     dialRgh.wrapS = dialRgh.wrapT = THREE.ClampToEdgeWrapping;
-    const dfAlb     = loadTex(J + "diner_floor_albedo.webp", 12, 16, true);
-    const dfRgh     = loadTex(J + "diner_floor_rough.webp",  12, 16, false);
+    const dfAlb     = _pbrLoader.load(J + "diner_checker_albedo.webp?v=423");
+    dfAlb.wrapS = dfAlb.wrapT = THREE.RepeatWrapping; dfAlb.repeat.set(14, 20); dfAlb.anisotropy = aniso; dfAlb.colorSpace = THREE.SRGBColorSpace;
+    const dfRgh     = _pbrLoader.load(J + "diner_checker_rough.webp?v=423");
+    dfRgh.wrapS = dfRgh.wrapT = THREE.RepeatWrapping; dfRgh.repeat.set(14, 20); dfRgh.anisotropy = aniso;
     const fsAlb     = loadTex(J + "fieldstone_albedo.webp", 10, 2.6, true);
     const fsNrm     = loadTex(J + "fieldstone_normal.webp", 10, 2.6, false);
     const fsRgh     = loadTex(J + "fieldstone_rough.webp",  10, 2.6, false);
@@ -3427,8 +3430,9 @@ export function install(Theater, ctx) {
     [nCocktTex, nIceTex, nShakeTex, nJrsTex, cadGrille, poster1T, poster2T].forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
 
     // ── 포토리얼 1994 35mm 다이너 PBR 재질 ──
-    const dinerFloorMat = new THREE.MeshStandardMaterial({
-      map: dfAlb, roughnessMap: dfRgh, roughness: 0.72, color: 0xb09896, metalness: 0.14, envMapIntensity: 0.92,
+    const dinerFloorMat = new THREE.MeshPhysicalMaterial({
+      map: dfAlb, roughnessMap: dfRgh, roughness: 0.88, color: 0xe6e0d8, metalness: 0.08,
+      clearcoat: 0.68, clearcoatRoughness: 0.22, envMapIntensity: 1.25,
     });
     const stageDialMat = new THREE.MeshStandardMaterial({
       map: dialAlb, roughnessMap: dialRgh, roughness: 0.88, color: 0xebe0cb, metalness: 0.01, envMapIntensity: 0.22,
@@ -3688,268 +3692,316 @@ export function install(Theater, ctx) {
     southTop.position.set(0, yF + DOOR_H + 5.7, Z1 + 0.35);
     g.add(southTop);
 
-    // ── 5. ★ 실차 곡면 비례 1959 캐딜락 엘도라도 컨버터블 다이닝 부스 6대 (ExtrudeGeometry 베지어 차체 + 휠아치 + 샤크 테일핀!) ★ ──
-    const grilleMat = new THREE.MeshStandardMaterial({
-      map: cadGrille, roughness: 0.22, metalness: 0.92, envMapIntensity: 1.45,
+    // ── 5. ★ 실사 .glb 1959 캐딜락 엘도라도 비아리츠(4대) & 1957 쉐보레 벨에어 컨버터블(2대) 다이닝 부스 (6대 × 4석 = 24석) ★ ──
+    //    3D Models: "1959 Cadillac El Dorado Biarritz" & "1957 Chevrolet Bel Air" by DisneyCars (Sketchfab, CC-BY-4.0)
+    const formicaTex = _pbrLoader.load(J + "formica_aqua.webp?v=423");
+    formicaTex.wrapS = formicaTex.wrapT = THREE.RepeatWrapping;
+    formicaTex.repeat.set(2.2, 1.0);
+    formicaTex.anisotropy = aniso;
+    formicaTex.colorSpace = THREE.SRGBColorSpace;
+    const formicaMat = new THREE.MeshPhysicalMaterial({
+      map: formicaTex, color: 0xe6f6f0, roughness: 0.14, metalness: 0.04,
+      clearcoat: 0.92, clearcoatRoughness: 0.08, envMapIntensity: 1.35,
     });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.82 });
-    const whitewallMat = new THREE.MeshStandardMaterial({ color: 0xdcd6c8, roughness: 0.56 });
-    const underbodyMat = new THREE.MeshStandardMaterial({ color: 0x131417, roughness: 0.88 });
-    const tailLensMat = new THREE.MeshStandardMaterial({
-      color: 0xb41414, emissive: 0xd81c18, emissiveIntensity: 0.72, roughness: 0.18,
+    const carpetInMat = new THREE.MeshStandardMaterial({ color: 0x171416, roughness: 0.92, metalness: 0.0 });
+    const whitePipeMat = new THREE.MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.34, metalness: 0.06 });
+    const whitewallMat = new THREE.MeshStandardMaterial({ color: 0xe2dcd0, roughness: 0.50, metalness: 0.02, side: THREE.DoubleSide });
+    const bootCreamMat = new THREE.MeshPhysicalMaterial({
+      normalMap: vnNrm, normalScale: new THREE.Vector2(0.28, 0.28),
+      color: 0xe2d8c5, roughness: 0.62, metalness: 0.02, clearcoat: 0.16, clearcoatRoughness: 0.45,
     });
-    const headGlassMat = new THREE.MeshStandardMaterial({
-      color: 0xfff4d8, emissive: 0xffe4a8, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.2,
+    const ketchupMat = new THREE.MeshPhysicalMaterial({ color: 0xc81c18, roughness: 0.22, clearcoat: 0.75 });
+    const mustardMat = new THREE.MeshPhysicalMaterial({ color: 0xdda414, roughness: 0.24, clearcoat: 0.68 });
+    const menuRedMat = new THREE.MeshPhysicalMaterial({ color: 0xa81b22, roughness: 0.28, clearcoat: 0.55 });
+    const shakeGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf6efe2, roughness: 0.12, metalness: 0.04, clearcoat: 1.0, envMapIntensity: 1.4,
     });
+    const creamDomeMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.46 });
+    const cherryMat = new THREE.MeshPhysicalMaterial({ color: 0xd61020, roughness: 0.12, clearcoat: 1.0 });
 
-    // 공유 1959 캐딜락 엘도라도 측면 곡선 차체 지오메트리 (반원형 휠아치 + 유선형 후드 + 샤크 테일핀 + 4단 부드러운 베벨!)
-    const cadL = 5.42, halfL = cadL * 0.5;
-    const wR = 0.39, fAxZ = 1.66, rAxZ = -1.62;
-    const cadSideShape = new THREE.Shape();
-    cadSideShape.moveTo(-halfL + 0.14, 0.28);
-    cadSideShape.lineTo(rAxZ - wR - 0.06, 0.28);
-    cadSideShape.absarc(rAxZ, 0.35, wR + 0.06, Math.PI, 0, true);
-    cadSideShape.lineTo(fAxZ - wR - 0.06, 0.28);
-    cadSideShape.absarc(fAxZ, 0.35, wR + 0.06, Math.PI, 0, true);
-    cadSideShape.lineTo(halfL - 0.10, 0.30);
-    // 전면 크롬 노즈 -> 유선형 긴 보닛 -> 오픈탑 캐빈 컷아웃 -> 1959 캐딜락 특유의 상승 테일핀!
-    cadSideShape.quadraticCurveTo(halfL + 0.06, 0.58, halfL - 0.06, 0.85);
-    cadSideShape.bezierCurveTo(halfL - 0.65, 0.92, 1.15, 0.90, 0.78, 0.86);
-    cadSideShape.lineTo(0.62, 0.62);
-    cadSideShape.lineTo(-1.10, 0.62);
-    cadSideShape.lineTo(-1.24, 0.89);
-    cadSideShape.bezierCurveTo(-1.82, 0.96, -2.32, 1.18, -halfL + 0.04, 1.28);
-    cadSideShape.lineTo(-halfL - 0.04, 0.82);
-    cadSideShape.quadraticCurveTo(-halfL - 0.02, 0.48, -halfL + 0.14, 0.28);
-
-    // 좌·우 펜더/도어 측면 쉘(폭 0.28m) + 중앙 하부 섀시/보닛/트렁크로 분리해 진짜 속이 빈 오픈카 캐빈 구현!
-    const sideFenderGeo = new THREE.ExtrudeGeometry(cadSideShape, {
-      depth: 0.26,
-      bevelEnabled: true,
-      bevelThickness: 0.048,
-      bevelSize: 0.036,
-      bevelSegments: 4,
-      curveSegments: 22,
-    });
-    sideFenderGeo.translate(0, 0, -0.13);
-    sideFenderGeo.rotateY(Math.PI * 0.5); // 이제 +Z가 차량 전면, X가 좌우 두께!
-
-    // 부드럽게 아치형으로 솟은 보닛 & 트렁크 데크
-    const hoodArcShape = new THREE.Shape();
-    hoodArcShape.moveTo(-0.84, 0.0);
-    hoodArcShape.quadraticCurveTo(0, 0.14, 0.84, 0.0);
-    hoodArcShape.lineTo(0.84, -0.22);
-    hoodArcShape.lineTo(-0.84, -0.22);
-    hoodArcShape.closePath();
-    const cadHoodGeo = new THREE.ExtrudeGeometry(hoodArcShape, { depth: 1.88, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 });
-    cadHoodGeo.translate(0, 0, -0.94);
-    const trunkGeo = new THREE.ExtrudeGeometry(hoodArcShape, { depth: 1.38, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 });
-    trunkGeo.translate(0, 0, -0.69);
-
-    const carAoTex = (() => {
+    const safeAddFloor = {
+      transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneFactor,
+      blendEquationAlpha: THREE.AddEquation,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
+    };
+    const makeRadialTex = (w, h, stops) => {
       const cv = document.createElement("canvas");
-      cv.width = 128; cv.height = 256;
-      const g = cv.getContext("2d");
-      const rg = g.createRadialGradient(64, 128, 12, 64, 128, 118);
-      rg.addColorStop(0, "rgba(0,0,0,0.86)");
-      rg.addColorStop(0.55, "rgba(0,0,0,0.58)");
-      rg.addColorStop(1, "rgba(0,0,0,0.0)");
-      g.fillStyle = rg;
-      g.fillRect(0, 0, 128, 256);
-      const t = new THREE.CanvasTexture(cv);
-      t.needsUpdate = true;
-      return t;
-    })();
-    const carAoMat = new THREE.MeshBasicMaterial({ map: carAoTex, transparent: true, depthWrite: false, opacity: 0.88 });
-    const caPlateTex = (() => {
-      const cv = document.createElement("canvas");
-      cv.width = 256; cv.height = 128;
-      const g = cv.getContext("2d");
-      g.fillStyle = "#e6b83c"; g.fillRect(0, 0, 256, 128);
-      g.strokeStyle = "#141414"; g.lineWidth = 8; g.strokeRect(6, 6, 244, 116);
-      g.fillStyle = "#141414"; g.textAlign = "center";
-      g.font = "700 22px sans-serif"; g.fillText("CALIFORNIA 59", 128, 34);
-      g.font = "800 58px monospace"; g.fillText("JRS 59", 128, 94);
-      const t = new THREE.CanvasTexture(cv);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.needsUpdate = true;
-      return t;
-    })();
-    const caPlateMat = new THREE.MeshStandardMaterial({ map: caPlateTex, roughness: 0.32, metalness: 0.35 });
-    const steerMat = new THREE.MeshStandardMaterial({ color: 0xf0e4ce, roughness: 0.28, metalness: 0.15 });
-    const headBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff5dc, emissive: 0xffe4ad, emissiveIntensity: 1.45, roughness: 0.12 });
+      cv.width = w; cv.height = h;
+      const c2 = cv.getContext("2d");
+      const rg = c2.createRadialGradient(w * 0.5, h * 0.5, w * 0.06, w * 0.5, h * 0.5, w * 0.49);
+      for (const [t, col] of stops) rg.addColorStop(t, col);
+      c2.fillStyle = rg;
+      c2.fillRect(0, 0, w, h);
+      const tx = new THREE.CanvasTexture(cv);
+      tx.needsUpdate = true;
+      return tx;
+    };
+    const carAoMat = new THREE.MeshBasicMaterial({
+      map: makeRadialTex(128, 256, [[0, "rgba(0,0,0,0.92)"], [0.58, "rgba(0,0,0,0.68)"], [1, "rgba(0,0,0,0)"]]),
+      transparent: true, depthWrite: false, opacity: 0.94,
+    });
+    const headPoolMat = new THREE.MeshBasicMaterial({
+      map: makeRadialTex(128, 128, [[0, "rgba(255,228,170,0.34)"], [0.48, "rgba(255,204,132,0.13)"], [1, "rgba(255,190,110,0)"]]),
+      ...safeAddFloor,
+    });
+    const tailPoolMat = new THREE.MeshBasicMaterial({
+      map: makeRadialTex(128, 128, [[0, "rgba(255,44,36,0.30)"], [0.52, "rgba(210,20,24,0.10)"], [1, "rgba(180,10,16,0)"]]),
+      ...safeAddFloor,
+    });
+    this.wonderFadeMats.push(
+      { m: headPoolMat, base: 1.0, kind: "jackrabbit" },
+      { m: tailPoolMat, base: 1.0, kind: "jackrabbit" },
+    );
 
-    const buildClassicCarBooth = (paintHex, vinylMat, px, pz, rotY) => {
-      const cg = new THREE.Group();
-      cg.position.set(px, yF, pz);
-      cg.rotation.y = rotY;
-      const paintMat = new THREE.MeshPhysicalMaterial({
-        color: paintHex, roughness: 0.14, metalness: 0.52,
-        clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 0.96, envMapIntensity: 1.65,
+    // 차량 내부 다이닝 부스 공유 지오메트리 (폭 1.36m — 캐딜락 1.44m · 벨에어 1.54m 실내 도어 내부 완벽 수납)
+    const inW = 1.36;
+    const rearCushGeo = makeBeveledPadGeo(inW, 0.47, 0.16, 0.09, 0.036, 10);
+    const rearRollGeo = new THREE.CylinderGeometry(0.072, 0.072, inW - 0.06, 14); rearRollGeo.rotateZ(Math.PI * 0.5);
+    const rearBackGeo = makeBeveledPadGeo(inW, 0.145, 0.43, 0.08, 0.034, 10);
+    const frontCushGeo = makeBeveledPadGeo(inW, 0.43, 0.16, 0.09, 0.036, 10);
+    const frontBackGeo = makeBeveledPadGeo(inW, 0.13, 0.39, 0.08, 0.032, 10);
+    const topPipeGeo = new THREE.CylinderGeometry(0.022, 0.022, inW - 0.04, 10); topPipeGeo.rotateZ(Math.PI * 0.5);
+    const tblTopGeo = makeBeveledPadGeo(1.20, 0.50, 0.048, 0.14, 0.012, 12);
+    const tblBandGeo = makeBeveledPadGeo(1.236, 0.536, 0.036, 0.15, 0.008, 12);
+    const shakeGeo = new THREE.LatheGeometry([
+      new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.040, 0.0), new THREE.Vector2(0.040, 0.014),
+      new THREE.Vector2(0.016, 0.026), new THREE.Vector2(0.018, 0.052),
+      new THREE.Vector2(0.049, 0.178), new THREE.Vector2(0.052, 0.192), new THREE.Vector2(0.0, 0.192),
+    ], 14);
+    const bootGeo = new THREE.CapsuleGeometry(0.16, 1.24, 10, 18); bootGeo.rotateZ(Math.PI * 0.5);
+    const vinylMatCache = new Map();
+    const getBoothVinylMat = (hex) => {
+      if (vinylMatCache.has(hex)) return vinylMatCache.get(hex);
+      const m = new THREE.MeshPhysicalMaterial({
+        color: hex, normalMap: vnNrm, normalScale: new THREE.Vector2(1.05, 1.05),
+        roughnessMap: vnRgh, roughness: 0.44, metalness: 0.03,
+        clearcoat: 0.36, clearcoatRoughness: 0.28, envMapIntensity: 1.05,
       });
-      const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 6.25), carAoMat);
-      aoPlane.rotation.x = -Math.PI * 0.5;
-      aoPlane.position.set(0, 0.015, 0);
-      cg.add(aoPlane);
-
-      // 1) 좌·우 곡면 1959 캐딜락 펜더 & 테일핀 + 중앙 아치형 보닛 & 트렁크 + 어두운 언더바디 팬
-      const fenderL = new THREE.Mesh(sideFenderGeo, paintMat); fenderL.position.x = -0.84;
-      const fenderR = new THREE.Mesh(sideFenderGeo, paintMat); fenderR.position.x =  0.84;
-      const hoodMesh  = new THREE.Mesh(cadHoodGeo, paintMat); hoodMesh.position.set(0, 0.80, 1.66);
-      const trunkMesh = new THREE.Mesh(trunkGeo, paintMat); trunkMesh.position.set(0, 0.80, -1.94);
-      const underPan  = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.22, 4.92), underbodyMat);
-      underPan.position.set(0, 0.38, 0);
-      cg.add(fenderL, fenderR, hoodMesh, trunkMesh, underPan);
-
-      // 2) 곡면 크롬 다그마(Dagmar) 전·후 범퍼 + 총알 오버라이더 + 보석 에그크레이트 그릴 + 쿼드 헤드라이트 + 듀얼 불릿 테일램프!
-      const frontBumper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.08, 18), chromeMat);
-      frontBumper.rotation.z = Math.PI * 0.5; frontBumper.position.set(0, 0.42, halfL + 0.04);
-      const rearBumper = frontBumper.clone(); rearBumper.position.set(0, 0.44, -halfL - 0.04);
-      const grilleMesh = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.30, 0.08), grilleMat);
-      grilleMesh.position.set(0, 0.64, halfL - 0.02);
-      const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.19, 0.03), caPlateMat);
-      const frontPlate = rearPlate.clone(); frontPlate.position.set(0, 0.42, halfL + 0.15);
-      const hoodOrn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.28, 10), chromeMat);
-      hoodOrn.rotation.x = Math.PI * 0.5; hoodOrn.position.set(0, 0.90, halfL - 0.34);
-      cg.add(frontPlate, hoodOrn);
-      rearPlate.position.set(0, 0.56, -halfL - 0.03);
-      cg.add(frontBumper, rearBumper, grilleMesh, rearPlate);
-
-      for (const sx of [-1, 1]) {
-        // 전면 크롬 다그마 총알 범퍼 콘
-        const dagmar = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), chromeMat);
-        dagmar.scale.set(0.85, 1.0, 1.65); dagmar.position.set(sx * 0.58, 0.46, halfL + 0.12);
-        // 1959 캐딜락 쿼드(4등) 원형 헤드라이트 + 크롬 베젤
-        for (const hOff of [0.64, 0.84]) {
-          const hBez = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 8, 16), chromeMat);
-          hBez.position.set(sx * hOff, 0.72, halfL - 0.01);
-          const hLens = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 14), headBulbMat);
-          hLens.rotation.x = Math.PI * 0.5; hLens.position.set(sx * hOff, 0.72, halfL - 0.02);
-          cg.add(hBez, hLens);
-        }
-        // 측면 크롬 웨이스트라인 스피어 몰딩
-        const spear = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.048, 4.92), chromeMat);
-        spear.position.set(sx * 1.01, 0.68, -0.02);
-        // 1959 엘도라도 시그니처 듀얼(상·하) 루비 불릿 테일램프 + 크롬 나셀!
-        for (const ty of [0.98, 1.12]) {
-          const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 0.24, 14), chromeMat);
-          nac.rotation.x = Math.PI * 0.5; nac.position.set(sx * 0.84, ty, -halfL + 0.02);
-          const lens = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.13, 12), tailLensMat);
-          lens.rotation.x = -Math.PI * 0.5; lens.position.set(sx * 0.84, ty, -halfL - 0.12);
-          cg.add(nac, lens);
-        }
-        cg.add(dagmar, spear);
-      }
-
-      // 3) 4개 실차 조형 화이트월 타이어 (둥근 트레드 토러스 + 딥디쉬 크롬 림 + 스피너 노크오프 캡!)
-      for (const [wx, wz] of [[-0.86, fAxZ], [0.86, fAxZ], [-0.86, rAxZ], [0.86, rAxZ]]) {
-        const outSign = wx < 0 ? -1 : 1;
-        const tireRing = new THREE.Mesh(new THREE.TorusGeometry(wR - 0.085, 0.095, 14, 26), tireMat);
-        tireRing.rotation.y = Math.PI * 0.5; tireRing.position.set(wx, wR, wz);
-        const tireCore = new THREE.Mesh(new THREE.CylinderGeometry(wR - 0.07, wR - 0.07, 0.21, 22), tireMat);
-        tireCore.rotation.z = Math.PI * 0.5; tireCore.position.set(wx, wR, wz);
-        const ww = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.036, 10, 24), whitewallMat);
-        ww.rotation.y = Math.PI * 0.5; ww.position.set(wx + outSign * 0.092, wR, wz);
-        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 10, 22), chromeMat);
-        rimRing.rotation.y = Math.PI * 0.5; rimRing.position.set(wx + outSign * 0.105, wR, wz);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), chromeMat);
-        cap.rotation.z = outSign < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        cap.position.set(wx + outSign * 0.02, wR, wz);
-        const spinner = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.038, 0.07, 10), chromeMat);
-        spinner.rotation.z = Math.PI * 0.5; spinner.position.set(wx + outSign * 0.165, wR, wz);
-        cg.add(tireRing, tireCore, ww, rimRing, cap, spinner);
-      }
-      for (const sx of [-1, 1]) {
-        const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 12), chromeMat);
-        exh.rotation.x = Math.PI * 0.5; exh.position.set(sx * 0.54, 0.34, -halfL - 0.02);
-        const aPil = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.52, 8), chromeMat);
-        aPil.position.set(sx * 0.78, 1.08, 0.74); aPil.rotation.x = -0.34; aPil.rotation.z = sx * 0.14;
-        const sMir = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), chromeMat);
-        sMir.scale.set(1.2, 0.85, 0.7); sMir.position.set(sx * 0.99, 0.98, 0.82);
-        const sMirArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.12, 6), chromeMat);
-        sMirArm.position.set(sx * 0.95, 0.92, 0.82); sMirArm.rotation.z = -sx * 0.45;
-        cg.add(exh, aPil, sMir, sMirArm);
-      }
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.18, 0.34), paintMat);
-      dash.position.set(0, 0.82, 0.78);
-      const dashTrim = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 0.05), chromeMat);
-      dashTrim.position.set(0, 0.84, 0.60);
-      const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 10, 22), steerMat);
-      steerWheel.position.set(-0.44, 0.94, 0.56); steerWheel.rotation.x = -0.52;
-      const steerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 12), chromeMat);
-      steerHub.position.set(-0.44, 0.94, 0.56); steerHub.rotation.x = Math.PI * 0.5 - 0.52;
-      cg.add(dash, dashTrim, steerWheel, steerHub);
-
-      // 4) 곡면 랩어라운드 윈드실드 + 크롬 A필러 + 백미러 + 접힌 크림 컨버터블 탑 부트! (sources 76 & 77!)
-      const wsGlass = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.96, 1.04, 0.48, 24, 1, true, -0.82, 1.64),
-        windshieldMat
-      );
-      wsGlass.position.set(0, 1.09, 0.12); wsGlass.rotation.x = -0.32;
-      const wsHeader = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.026, 8, 24, 1.64), chromeMat);
-      wsHeader.rotation.x = Math.PI * 0.5 - 0.32; wsHeader.rotation.z = Math.PI * 0.5 - 0.82;
-      wsHeader.position.set(0, 1.32, 0.04);
-      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.04), chromeMat);
-      mirror.position.set(0, 1.24, 0.90);
-      // 접힌 컨버터블 소프트탑 부트 (sources 76 & 77 전경!)
-      const softBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.23, 1.68, 16, 1, false, 0, Math.PI), creamTopMat);
-      softBoot.rotation.z = Math.PI * 0.5; softBoot.scale.set(1.0, 0.68, 1.38);
-      softBoot.position.set(0, 0.90, -1.24);
-      cg.add(wsGlass, wsHeader, mirror, softBoot);
-      dynObjs.push(wsGlass);
-
-      // 5) 마주보는 턱앤롤 주름 가죽 다이닝 벤치 2열 + 크롬 포마이카 테이블 + 케첩·머스터드·5달러 밀크셰이크!
-      for (const [sz, backZ, tilt] of [[-0.78, -0.98, -0.14], [0.34, 0.54, 0.14]]) {
-        const sCush = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.18, 0.48), vinylMat); sCush.position.set(0, 0.56, sz);
-        const sBack = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.46, 0.14), vinylMat);
-        sBack.position.set(0, 0.84, backZ); sBack.rotation.x = tilt;
-        cg.add(sCush, sBack);
-      }
-      const bTbl = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.055, 0.56), new THREE.MeshStandardMaterial({ color: 0x6c9082, roughness: 0.32, metalness: 0.06 }));
-      bTbl.position.set(0, 0.78, -0.22);
-      const bTblRim = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.05, 0.60), chromeMat);
-      bTblRim.position.set(0, 0.78, -0.22);
-      const ketchup = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.034, 0.19, 10), new THREE.MeshStandardMaterial({ color: 0xc21c1a, roughness: 0.34 }));
-      ketchup.position.set(-0.46, 0.90, -0.20);
-      const mustard = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.17, 10), new THREE.MeshStandardMaterial({ color: 0xd4a01c, roughness: 0.36 }));
-      mustard.position.set(-0.36, 0.89, -0.12);
-      const napkin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.07), chromeMat);
-      napkin.position.set(-0.56, 0.88, -0.26);
-      const shakeGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.034, 0.19, 12), new THREE.MeshStandardMaterial({ color: 0xf2eada, roughness: 0.22 }));
-      shakeGlass.position.set(0.28, 0.90, -0.22);
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.25, 6), neonRedBarMat);
-      straw.position.set(0.30, 0.98, -0.22); straw.rotation.z = -0.18;
-      cg.add(bTbl, bTblRim, ketchup, mustard, napkin, shakeGlass, straw);
-      g.add(cg);
+      vinylMatCache.set(hex, m);
+      return m;
     };
 
-    // 6대의 1959 캐딜락 엘도라도 컨버터블 부스 배치 (좌·우 무대를 감싸며 정렬!)
-    const carBooths = [
-      [0x5c766d, mintVinylMat, -10.8, -10.2,  Math.PI + 0.32], // 미아&빈센트 민트-올리브 1959 캐딜락
-      [0x861b20, redVinylMat,  -11.2,   0.8,  Math.PI + 0.18], // 체리 레드 1959 캐딜락
-      [0x3a6f7e, mintVinylMat, -10.8,  11.8,  Math.PI + 0.25], // 터쿼이즈 1959 캐딜락
-      [0x5c766d, mintVinylMat,  10.8, -10.2,  Math.PI - 0.32], // 우전방 민트-올리브 캐딜락
-      [0xbaa98b, redVinylMat,   11.2,   0.8,  Math.PI - 0.18], // 크림 아이보리 캐딜락
-      [0x861b20, redVinylMat,   10.8,  11.8,  Math.PI - 0.25], // 체리 레드 캐딜락
-    ];
-    carBooths.forEach(([col, vMat, cx, cz, ry]) => buildClassicCarBooth(col, vMat, cx, cz, ry));
+    const booths = Array.isArray(JACKRABBIT_CAR_BOOTHS) ? JACKRABBIT_CAR_BOOTHS : [];
+    const boothGroups = [];
+    for (const b of booths) {
+      const cg = new THREE.Group();
+      cg.position.set(b.cx, yF, b.cz);
+      cg.rotation.y = b.rotY;
+      const isBel = b.model === "belair";
+      const vMat = getBoothVinylMat(b.vinyl);
 
-    // ── 5B. 다이너 현장감 디테일: 빈티지 50s 칵테일 테이블 4세트 + 월리처 주크박스 + 액자 포스터 4점! ──
-    const ckTopMat = new THREE.MeshStandardMaterial({ color: 0xb8302c, roughness: 0.34, metalness: 0.08 });
-    for (const [tx, tz] of [[-5.6, 12.2], [5.6, 12.2], [-6.8, -14.8], [6.8, -14.8]]) {
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.32, 0.76, 12), chromeMat); ped.position.set(tx, yF + 0.38, tz);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 20), ckTopMat);  top.position.set(tx, yF + 0.78, tz);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.025, 8, 24), chromeMat);
-      rim.rotation.x = Math.PI / 2; rim.position.set(tx, yF + 0.78, tz);
-      g.add(ped, top, rim);
-      // 각 테이블 양옆 크롬-레드 다이너 체어 2석
-      for (const cs of [-0.95, 0.95]) {
-        const chBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.22, 0.44, 10), chromeMat); chBase.position.set(tx + cs, yF + 0.22, tz);
-        const chPad  = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.09, 14), redVinylMat); chPad.position.set(tx + cs, yF + 0.46, tz);
-        const chBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.42), redVinylMat); chBack.position.set(tx + cs * 1.24, yF + 0.72, tz);
-        g.add(chBase, chPad, chBack);
+      // 접지 그림자(AO) + 바닥 전조등·후미등 부드러운 반사광 풀
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.85, isBel ? 6.15 : 6.55), carAoMat);
+      ao.rotation.x = -Math.PI * 0.5; ao.position.y = 0.012;
+      const hPool = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.6), headPoolMat);
+      hPool.rotation.x = -Math.PI * 0.5; hPool.position.set(0, 0.017, isBel ? -4.05 : -4.25);
+      const tPool = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.2), tailPoolMat);
+      tPool.rotation.x = -Math.PI * 0.5; tPool.position.set(0, 0.017, isBel ? 3.45 : 3.65);
+      cg.add(ao, hPool, tPool);
+
+      // 어두운 카펫 실내 바닥판
+      const floorPan = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.06, 1.72), carpetInMat);
+      floorPan.position.set(0, 0.29, 0.08);
+      cg.add(floorPan);
+
+      // 마주 보는 턱앤롤 주름 비닐 다이닝 벤치 2열 (뒷벤치 z=+0.60 스크린 정면 / 앞벤치 z=-0.49 마주 보기)
+      const rCush = new THREE.Mesh(rearCushGeo, vMat); rCush.position.set(0, 0.39, 0.62);
+      const rRoll = new THREE.Mesh(rearRollGeo, vMat); rRoll.position.set(0, 0.47, 0.39);
+      const rBack = new THREE.Mesh(rearBackGeo, vMat); rBack.position.set(0, 0.50, 0.84); rBack.rotation.x = -0.15;
+      const rPipe = new THREE.Mesh(topPipeGeo, whitePipeMat); rPipe.position.set(0, 0.925, 0.905);
+      const rBase = new THREE.Mesh(new THREE.BoxGeometry(inW - 0.04, 0.14, 0.42), carpetInMat); rBase.position.set(0, 0.34, 0.63);
+
+      const fCush = new THREE.Mesh(frontCushGeo, vMat); fCush.position.set(0, 0.39, -0.50);
+      const fRoll = new THREE.Mesh(rearRollGeo, vMat); fRoll.position.set(0, 0.47, -0.29);
+      const fBack = new THREE.Mesh(frontBackGeo, vMat); fBack.position.set(0, 0.50, -0.71); fBack.rotation.x = 0.14;
+      const fPipe = new THREE.Mesh(topPipeGeo, whitePipeMat); fPipe.position.set(0, 0.885, -0.765);
+      const fBase = new THREE.Mesh(new THREE.BoxGeometry(inW - 0.04, 0.14, 0.38), carpetInMat); fBase.position.set(0, 0.34, -0.51);
+      cg.add(rCush, rRoll, rBack, rPipe, rBase, fCush, fRoll, fBack, fPipe, fBase);
+
+      // 접힌 크림 비닐 컨버터블 소프트탑 부트 (뒷벤치 바로 뒤 + 벨에어 컷 엣지 마감)
+      const boot = new THREE.Mesh(bootGeo, bootCreamMat);
+      boot.scale.set(isBel ? 1.02 : 1.06, isBel ? 0.58 : 0.52, 1.25);
+      boot.position.set(0, isBel ? 0.995 : 0.925, isBel ? 1.07 : 1.12);
+      const bootBar = new THREE.Mesh(new THREE.BoxGeometry(isBel ? 1.58 : 1.62, 0.032, 0.04), chromeMat);
+      bootBar.position.set(0, isBel ? 0.985 : 0.915, isBel ? 0.92 : 0.97);
+      cg.add(boot, bootBar);
+
+      if (isBel) {
+        // 1957 벨에어 컨버터블 도어 상단 크롬 벨트라인 & 앞유리 헤더 림 마감
+        for (const sx of [-1, 1]) {
+          const sill = new THREE.Mesh(new THREE.CapsuleGeometry(0.030, 1.66, 6, 10), chromeMat);
+          sill.rotation.x = Math.PI * 0.5;
+          sill.position.set(sx * 0.875, 0.972, 0.14);
+          const capIn = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.045, 1.66), vMat);
+          capIn.position.set(sx * 0.805, 0.945, 0.14);
+          cg.add(sill, capIn);
+        }
+        const wsArc = makeTubeCurveGeo([
+          [-0.84, 1.295, -0.60], [-0.46, 1.338, -0.71], [0, 1.352, -0.74], [0.46, 1.338, -0.71], [0.84, 1.295, -0.60],
+        ], 0.024, 24, 10);
+        cg.add(new THREE.Mesh(wsArc, chromeMat));
       }
+
+      // 중앙 터콰이즈 포마이카 & 이중 크롬 림 다이닝 테이블 + 50s 소품 (케첩·머스터드·냅킨·메뉴·밀크셰이크 2잔)
+      const tz = 0.06;
+      const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 0.04, 14), chromeMat); pedBase.position.set(0, 0.33, tz);
+      const pedPole = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.44, 12), chromeMat); pedPole.position.set(0, 0.55, tz);
+      const tTop = new THREE.Mesh(tblTopGeo, formicaMat); tTop.position.set(0, 0.755, tz);
+      const tBand = new THREE.Mesh(tblBandGeo, chromeMat); tBand.position.set(0, 0.761, tz);
+      const ketchup = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.031, 0.19, 10), ketchupMat); ketchup.position.set(-0.43, 0.895, tz + 0.02);
+      const mustard = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.029, 0.175, 10), mustardMat); mustard.position.set(-0.34, 0.888, tz - 0.06);
+      const napkin = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.145, 0.068), chromeMat); napkin.position.set(-0.48, 0.875, tz - 0.09);
+      const menu = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.012, 0.23), menuRedMat); menu.position.set(0.03, 0.808, tz + 0.04); menu.rotation.y = 0.22;
+      cg.add(pedBase, pedPole, tTop, tBand, ketchup, mustard, napkin, menu);
+      for (const [mx, mz, tiltZ] of [[0.32, tz + 0.08, -0.18], [0.22, tz - 0.09, 0.16]]) {
+        const gl = new THREE.Mesh(shakeGeo, shakeGlassMat); gl.position.set(mx, 0.802, mz);
+        const wh = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), creamDomeMat); wh.position.set(mx, 0.985, mz);
+        const ch = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), cherryMat); ch.position.set(mx, 1.032, mz);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.15, 6), neonRedBarMat); st.position.set(mx - tiltZ * 0.10, 1.025, mz); st.rotation.z = tiltZ;
+        cg.add(gl, wh, ch, st);
+      }
+
+      // 50s 클래식 화이트월 타이어 링 (각 GLB 실측 축·외곽면 기준)
+      const axF = isBel ? -1.772 : -1.983;
+      const axR = isBel ?  1.355 :  1.331;
+      const wRad = isBel ? 0.321 : 0.286;
+      const wOutX = isBel ? 0.942 : 1.008;
+      const wwGeo = new THREE.RingGeometry(wRad * 0.56, wRad * 0.77, 28);
+      for (const wz of [axF, axR]) {
+        for (const sx of [-1, 1]) {
+          const ww = new THREE.Mesh(wwGeo, whitewallMat);
+          ww.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          ww.position.set(sx * wOutX, wRad + 0.01, wz);
+          cg.add(ww);
+        }
+      }
+
+      g.add(cg);
+      dynObjs.push(cg);
+      boothGroups.push({ b, cg });
     }
+
+    // 비동기 병렬 GLB 로드 (같은 차종은 geometry/texture 공유 -> VRAM 최소화, 테마 이탈 시 안전 해제)
+    const styleGlbCar = (tpl, b, sharedMats) => {
+      const cloneRoot = new THREE.Group();
+      const paintMat = new THREE.MeshPhysicalMaterial({
+        color: b.paint, roughness: 0.14, metalness: 0.56,
+        clearcoat: 1.0, clearcoatRoughness: 0.04, reflectivity: 0.98,
+        envMapIntensity: 2.05, side: THREE.DoubleSide,
+      });
+      for (const pt of tpl.parts) {
+        const role = pt.role;
+        let mat;
+        if (role === "body_paint") {
+          mat = paintMat;
+        } else if (sharedMats.has(pt.mat)) {
+          mat = sharedMats.get(pt.mat);
+        } else {
+          const src = pt.mat;
+          if (role === "chrome") {
+            mat = new THREE.MeshPhysicalMaterial({
+              color: 0xf0f4f8, roughness: 0.08, metalness: 0.98,
+              clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.25, side: THREE.DoubleSide,
+            });
+          } else if (role === "accent_trim") {
+            mat = new THREE.MeshPhysicalMaterial({
+              color: 0xe6e9ee, roughness: 0.16, metalness: 0.90,
+              clearcoat: 0.75, clearcoatRoughness: 0.08, envMapIntensity: 1.95, side: THREE.DoubleSide,
+            });
+          } else if (role === "hubcap") {
+            mat = new THREE.MeshPhysicalMaterial({
+              map: src.map || null, color: 0xecf1f5, roughness: 0.15, metalness: 0.94,
+              clearcoat: 0.85, envMapIntensity: 2.1, side: THREE.DoubleSide,
+            });
+          } else if (role === "trim_det") {
+            mat = new THREE.MeshPhysicalMaterial({
+              map: src.map || null, color: 0xeaeef2, roughness: 0.22, metalness: 0.76,
+              clearcoat: 0.7, envMapIntensity: 1.75, side: THREE.DoubleSide,
+            });
+          } else if (role === "windshield") {
+            mat = new THREE.MeshPhysicalMaterial({
+              color: 0xdaf0ff, roughness: 0.04, metalness: 0.08, clearcoat: 1.0,
+              transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2.0, side: THREE.DoubleSide,
+            });
+          } else if (role === "glass_dark") {
+            mat = new THREE.MeshPhysicalMaterial({
+              color: 0x0c1016, roughness: 0.08, metalness: 0.12,
+              transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide,
+            });
+          } else if (role === "headlight") {
+            mat = new THREE.MeshStandardMaterial({
+              map: src.map || null, color: 0xfff8e6, emissive: 0xffe4a6, emissiveIntensity: 1.85,
+              roughness: 0.10, metalness: 0.15, side: THREE.DoubleSide,
+            });
+            this.wonderFadeMats.push({ m: mat, base: 1.0, baseEmissive: 1.85, keepOpaque: true, kind: "jackrabbit" });
+          } else if (role === "taillight") {
+            mat = new THREE.MeshStandardMaterial({
+              map: src.map || null, color: 0xcc1818, emissive: 0xf2241c, emissiveIntensity: 1.65,
+              roughness: 0.16, metalness: 0.12, side: THREE.DoubleSide,
+            });
+            this.wonderFadeMats.push({ m: mat, base: 1.0, baseEmissive: 1.65, keepOpaque: true, kind: "jackrabbit" });
+          } else if (role === "tire") {
+            mat = new THREE.MeshStandardMaterial({
+              color: 0x18191d, roughness: 0.85, metalness: 0.02, envMapIntensity: 0.42, side: THREE.DoubleSide,
+            });
+          } else if (role === "interior") {
+            mat = new THREE.MeshStandardMaterial({
+              map: src.map || null, color: 0xc2c0ba, roughness: 0.64, metalness: 0.05, envMapIntensity: 0.65, side: THREE.DoubleSide,
+            });
+          } else if (role === "int_accent") {
+            mat = new THREE.MeshStandardMaterial({
+              color: 0xddd7c9, roughness: 0.48, metalness: 0.08, envMapIntensity: 0.78, side: THREE.DoubleSide,
+            });
+          } else {
+            mat = new THREE.MeshStandardMaterial({
+              color: 0x16171b, roughness: 0.80, metalness: 0.16, envMapIntensity: 0.45, side: THREE.DoubleSide,
+            });
+          }
+          sharedMats.set(src, mat);
+        }
+        const m = new THREE.Mesh(pt.geo, mat);
+        m.name = pt.mesh.name;
+        cloneRoot.add(m);
+      }
+      if (this.isMobile) this._optimizeMobileMaterials(cloneRoot);
+      return cloneRoot;
+    };
+
+    const M = "/watchroom/models/";
+    Promise.all([
+      loadGlbLite(M + "cadillac59.glb?v=423", aniso).catch((err) => { console.error("cadillac59 load fail:", err); return null; }),
+      loadGlbLite(M + "belair57_conv.glb?v=423", aniso).catch((err) => { console.error("belair57 load fail:", err); return null; }),
+    ]).then(([cadTpl, belTpl]) => {
+      if (this.jackrabbitGroup !== g || g.userData._disposed) {
+        for (const tpl of [cadTpl, belTpl]) {
+          if (!tpl) continue;
+          tpl.parts.forEach((p) => { try { p.geo.dispose(); p.mat.dispose(); } catch (_) {} });
+          tpl.textures.forEach((t) => { try { t.dispose(); } catch (_) {} });
+        }
+        return;
+      }
+      const cadShared = new Map();
+      const belShared = new Map();
+      for (const { b, cg } of boothGroups) {
+        const tpl = (b.model === "belair") ? (belTpl || cadTpl) : (cadTpl || belTpl);
+        const sm = (tpl === belTpl) ? belShared : cadShared;
+        if (!tpl) continue;
+        cg.add(styleGlbCar(tpl, b, sm));
+      }
+      // 템플릿용 미사용 임시 머티리얼 정리 (텍스처는 sharedMats가 이어받아 유지)
+      for (const tpl of [cadTpl, belTpl]) {
+        if (!tpl) continue;
+        const done = new Set();
+        tpl.parts.forEach((p) => { if (!done.has(p.mat)) { done.add(p.mat); try { p.mat.dispose(); } catch (_) {} } });
+      }
+    });
+
+    // ── 5B. 다이너 현장감 디테일: 월리처 주크박스 + 액자 포스터 4점 (바닥 칵테일 테이블·빨간 의자 제거 -> 차량 6대 전용 24석) ──
 
     // 우측 벽 클래식 1950s 월리처(Wurlitzer) 아치형 주크박스!
     const jbX = HW - 0.95, jbZ = -15.4;

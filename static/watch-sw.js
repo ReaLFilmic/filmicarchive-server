@@ -1,6 +1,6 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v422";
+const CACHE_STATIC = "fa-static-v423";
 const CACHE_IMG    = "fa-img-v1";
 const CACHE_API    = "fa-api-v420";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
@@ -50,11 +50,11 @@ function isCacheFirstStatic(url) {
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;
   if (p === "/watch-sw.js") return false;
-  if (p.startsWith("/watchroom/vendor/") || p.startsWith("/watchroom/textures/")) return true;
+  if (p.startsWith("/watchroom/vendor/") || p.startsWith("/watchroom/textures/") || p.startsWith("/watchroom/models/")) return true;
   if (p.startsWith("/shelf-") || p.startsWith("/shelf-assets/") || p.startsWith("/favicon") || p === "/tmdb.svg") return true;
   if (url.searchParams.has("v") && (
     p.endsWith(".js") || p.endsWith(".css") || p.endsWith(".webp") ||
-    p.endsWith(".png") || p.endsWith(".svg") || p.endsWith(".woff2") ||
+    p.endsWith(".png") || p.endsWith(".svg") || p.endsWith(".woff2") || p.endsWith(".glb") ||
     p.startsWith("/tabs/")
   )) return true;
   return false;

@@ -65,6 +65,22 @@ const CAFE_PILLARS = [
 ];
 
 /* ── 상영관별 고유 좌석 배치 스펙 (샤넬은 프라이빗 VIP 5열×6석=30석, 일반관은 16열×18석=288석) ── */
+/* ── 잭 래빗 슬림스: 실사 .glb 클래식 컨버터블 부스 6대 공통 좌표 (6대 × 4석 = 24석 · 좌석/하차/OBB 충돌 단일 기준) ── */
+export const JACKRABBIT_CAR_BOOTHS = [
+  { model: "caddy",  name: "1959 민트 캐딜락",     paint: 0x3b6e60, vinyl: 0x89a892, cx: -10.5, cz: -7.8, rotY: -0.34, exitSide:  1, halfW: 1.24, halfL: 3.04 },
+  { model: "belair", name: "1957 옐로우 벨에어",   paint: 0xd99610, vinyl: 0xefeae0, cx: -10.6, cz:  3.0, rotY: -0.22, exitSide:  1, halfW: 1.20, halfL: 2.86 },
+  { model: "caddy",  name: "1959 로열블루 캐딜락", paint: 0x103682, vinyl: 0xe8e3da, cx: -10.0, cz: 13.8, rotY: -0.28, exitSide:  1, halfW: 1.24, halfL: 3.04 },
+  { model: "caddy",  name: "1959 체리레드 캐딜락", paint: 0x8f111c, vinyl: 0xece6dc, cx:  10.5, cz: -7.8, rotY:  0.34, exitSide: -1, halfW: 1.24, halfL: 3.04 },
+  { model: "belair", name: "1957 코랄레드 벨에어", paint: 0xc63e18, vinyl: 0xefeae0, cx:  10.6, cz:  3.0, rotY:  0.22, exitSide: -1, halfW: 1.20, halfL: 2.86 },
+  { model: "caddy",  name: "1959 터쿼이즈 캐딜락", paint: 0x166d7e, vinyl: 0xdceae5, cx:  10.0, cz: 13.8, rotY:  0.28, exitSide: -1, halfW: 1.24, halfL: 3.04 },
+];
+const _JR_SEAT_SLOTS = [
+  { lx: -0.36, lz:  0.60, faceBack: false, lbl: "뒷좌석 1" },
+  { lx:  0.36, lz:  0.60, faceBack: false, lbl: "뒷좌석 2" },
+  { lx: -0.36, lz: -0.49, faceBack: true,  lbl: "앞좌석 1" },
+  { lx:  0.36, lz: -0.49, faceBack: true,  lbl: "앞좌석 2" },
+];
+
 const SEAT_LAYOUTS = {
   classic:  { label: "4-10-4 대극장 2통로",     blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
   chanel:   { label: "2-2-2 VIP 프라이빗 30석",  blocks: [2, 2, 2],     pitch: 1.78, aisle: 4.10, rowPitch: 4.50, tier: 1.05, curve: 0.000, z15: 23.2, vip: true, rows: 5, cols: 6 },
@@ -150,6 +166,31 @@ function buildSeatPoseForTheme(id, themeKey) {
     const cz = tb.z + Math.sin(ang) * CAFE_CHAIR_RADIUS;
     const yaw = Math.atan2(-(tb.x - cx), -(tb.z - cz));
     return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: ti + 1, col: ci, yaw, zone: "lounge", chairKind: "bentwood" };
+  }
+  if (themeKey === "jackrabbit") {
+    const totalJr = JACKRABBIT_CAR_BOOTHS.length * 4;
+    if (id >= totalJr) {
+      return { x: 0, y: -999, z: 0, row: 0, col: 0, yaw: 0, zone: "theater", hidden: true };
+    }
+    const bi = Math.floor(id / 4);
+    const si = id % 4;
+    const b = JACKRABBIT_CAR_BOOTHS[bi];
+    const sl = _JR_SEAT_SLOTS[si];
+    const cos = Math.cos(b.rotY), sin = Math.sin(b.rotY);
+    const x = b.cx + sl.lx * cos + sl.lz * sin;
+    const z = b.cz - sl.lx * sin + sl.lz * cos;
+    const exL = b.exitSide * (b.halfW + 0.42);
+    const exitX = b.cx + exL * cos + 0.06 * sin;
+    const exitZ = b.cz - exL * sin + 0.06 * cos;
+    const yaw = sl.faceBack ? (b.rotY + Math.PI) : b.rotY;
+    return {
+      x, y: LOUNGE_FLOOR_Y - 0.07, z,
+      row: bi, col: si, yaw,
+      exitX, exitZ,
+      freeYaw: true,
+      boothName: `${b.name} · ${sl.lbl}`,
+      zone: "theater", hidden: false,
+    };
   }
   const spec = SEAT_LAYOUTS[themeKey] || SEAT_LAYOUTS.classic;
   const colInfo = spec._colInfo || (spec._colInfo = computeColumnXs(spec));
@@ -542,35 +583,63 @@ function buildCinemaEnvMap(renderer, pal) {
   // 실사 건축 환경맵 (프루티거 에어로 · 노스탤지어코어 · 드림코어 전용 광학 HDRI)
   // Y2K 소프트걸 · 코케트 핑크 드림룸 전용 파스텔 펄 HDRI (뽀얀 밀키 크림 천장 + 베이비핑크/파스텔 스카이 소프트 채광)
   if (pal && pal.jackrabbit) {
+    // v423: 1024×512 고해상도 50s 네온 다이너 스튜디오 반사맵 (클래식카 메탈릭 클리어코트 · 크롬 범퍼 리얼 반사!)
     const cv = document.createElement("canvas");
-    cv.width = 256; cv.height = 128;
+    cv.width = 1024; cv.height = 512;
     const ctx = cv.getContext("2d");
-    const gr = ctx.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0.00, "#0b1630");
-    gr.addColorStop(0.34, "#1e3a72");
-    gr.addColorStop(0.50, "#7c2624");
-    gr.addColorStop(0.72, "#3a1e16");
-    gr.addColorStop(1.00, "#160d0b");
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 128);
-    // Warm tungsten twist-stage spotlight + bright backlit bar mirror reflection for car chrome!
-    const gBar = ctx.createRadialGradient(128, 56, 4, 128, 56, 44);
-    gBar.addColorStop(0, "rgba(255,244,218,0.96)");
-    gBar.addColorStop(0.55, "rgba(255,168,92,0.42)");
-    gBar.addColorStop(1, "rgba(255,168,92,0)");
-    ctx.fillStyle = gBar; ctx.fillRect(0, 0, 256, 128);
-    const gBlue = ctx.createRadialGradient(128, 30, 3, 128, 30, 34);
-    gBlue.addColorStop(0, "rgba(92,168,255,0.88)");
-    gBlue.addColorStop(1, "rgba(92,168,255,0)");
-    ctx.fillStyle = gBlue; ctx.fillRect(0, 0, 256, 128);
+    const gr = ctx.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0.00, "#09132a");
+    gr.addColorStop(0.28, "#17346d");
+    gr.addColorStop(0.45, "#234a8e");
+    gr.addColorStop(0.49, "#111622");
+    gr.addColorStop(0.51, "#8d2220");
+    gr.addColorStop(0.62, "#4c1a18");
+    gr.addColorStop(0.76, "#241918");
+    gr.addColorStop(1.00, "#100c0d");
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, 1024, 512);
+    // 수평선 코발트 블루 네온 코브 튜브 스트립 (보닛·테일핀 위 선명한 푸른 반사선)
+    const drawStrip = (y, h, inner, glow) => {
+      const gg = ctx.createLinearGradient(0, y - h * 4, 0, y + h * 4);
+      gg.addColorStop(0, "rgba(0,0,0,0)");
+      gg.addColorStop(0.5, glow);
+      gg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gg; ctx.fillRect(0, y - h * 4, 1024, h * 8);
+      ctx.fillStyle = inner; ctx.fillRect(0, y - h * 0.5, 1024, h);
+    };
+    drawStrip(206, 6, "#d4eeff", "rgba(68,162,255,0.68)");
+    drawStrip(268, 4, "#ffd0cc", "rgba(255,62,54,0.52)");
+    // 정면 대형 백라이트 바 미러 반사 창
+    const gBar = ctx.createRadialGradient(512, 244, 14, 512, 244, 185);
+    gBar.addColorStop(0.0, "rgba(255,250,235,1.0)");
+    gBar.addColorStop(0.42, "rgba(255,222,164,0.62)");
+    gBar.addColorStop(1.0, "rgba(255,168,92,0)");
+    ctx.fillStyle = gBar; ctx.fillRect(280, 100, 464, 280);
+    ctx.fillStyle = "#fffaf0"; ctx.fillRect(422, 232, 180, 28);
+    // 천장 텅스텐 펜던트 글로브 반사 스페큘러 포인트
+    for (let i = 0; i < 8; i++) {
+      const bx = 64 + i * 128;
+      const by = (i % 2 === 0) ? 128 : 158;
+      const gp = ctx.createRadialGradient(bx, by, 2, bx, by, 34);
+      gp.addColorStop(0, "rgba(255,248,224,0.98)");
+      gp.addColorStop(0.35, "rgba(255,212,144,0.48)");
+      gp.addColorStop(1, "rgba(255,190,110,0)");
+      ctx.fillStyle = gp; ctx.fillRect(bx - 36, by - 36, 72, 72);
+    }
+    // 하반부 은은한 체커 바닥 반사 힌트 (크롬 범퍼 하단 대비)
+    ctx.fillStyle = "rgba(195,186,170,0.13)";
+    for (let ry = 320; ry < 500; ry += 28) {
+      const off = ((ry / 28) | 0) % 2 === 0 ? 0 : 32;
+      for (let rx = off; rx < 1024; rx += 64) ctx.fillRect(rx, ry, 30, 18);
+    }
     const envTex = new THREE.CanvasTexture(cv);
     envTex.colorSpace = THREE.SRGBColorSpace;
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(24, 32, 16),
+      new THREE.SphereGeometry(24, 48, 24),
       new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide })
     );
     envScene.add(dome);
-    const rt = pmrem.fromScene(envScene, 0.03);
+    const rt = pmrem.fromScene(envScene, 0.015);
     envTex.dispose(); dome.geometry.dispose(); dome.material.dispose(); pmrem.dispose();
     return rt;
   }
@@ -3112,11 +3181,11 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '422';
+const _TH_CHUNK_VER = '423';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
-  return { BANQUETTE_ZS, CAFE_PILLARS, CAFE_TABLES, COMMUNAL_TABLE, DOOR_H, LOUNGE, LOUNGE_FLOOR_Y, LOUNGE_SEAT_COUNT, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_CHANEL, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_POOL, SCREEN_STARKLAB, SEATS, SEAT_LAYOUTS, SEAT_ROWS, THEATER_SEAT_COUNT, _pbrLoader, applyBoxUV, batchStaticGroup, buildSeatPoseForTheme, clamp, computeColumnXs, frutigerTerrainY, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeSculptedBowlGeo, makeSignPlane, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ };
+  return { BANQUETTE_ZS, CAFE_PILLARS, CAFE_TABLES, COMMUNAL_TABLE, DOOR_H, JACKRABBIT_CAR_BOOTHS, LOUNGE, LOUNGE_FLOOR_Y, LOUNGE_SEAT_COUNT, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_CHANEL, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_POOL, SCREEN_STARKLAB, SEATS, SEAT_LAYOUTS, SEAT_ROWS, THEATER_SEAT_COUNT, _pbrLoader, applyBoxUV, batchStaticGroup, buildSeatPoseForTheme, clamp, computeColumnXs, frutigerTerrainY, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeSculptedBowlGeo, makeSignPlane, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ };
 }
 function _loadTheaterChunk(name) {
   if (_TH_CHUNKS_LOADED[name]) return Promise.resolve(true);
@@ -4152,6 +4221,7 @@ export class Theater {
       if (victim.prop === "sphereGroup" || victim.prop === "y2kGroup") continue;
       const vg = this[victim.prop];
       if (vg) {
+        vg.userData._disposed = true;
         this._disposeGroupResources(vg, victim.kind);
         this[victim.prop] = null;
         if (victim.prop === "hk94Group") this.hk94Fans = [];
@@ -7481,7 +7551,7 @@ export class Theater {
       this.me.pitch = -0.05;
       this.focusAnim = null;
     } else {
-      this.me.yaw = clamp(this.me.yaw, -1.2, 1.2);
+      if (!s.freeYaw) this.me.yaw = clamp(this.me.yaw, -1.2, 1.2);
       this.focusScreen(true);
     }
     this._paintSeats();
@@ -7499,6 +7569,9 @@ export class Theater {
       // 테이블 바깥쪽으로 자연스럽게 일어나기
       nx = clamp(s.x + Math.sin(s.yaw) * 0.75, BOUNDS.x0, BOUNDS.x1);
       nz = clamp(s.z + Math.cos(s.yaw) * 0.75, ROOM.zMax + 0.6, BOUNDS.z1);
+    } else if (s.exitX != null && s.exitZ != null) {
+      nx = clamp(s.exitX, BOUNDS.x0, BOUNDS.x1);
+      nz = clamp(s.exitZ, BOUNDS.z0, ROOM.zMax - 0.5);
     } else {
       nz = clamp(s.z - 0.62, BOUNDS.z0, ROOM.zMax - 0.5);
     }
@@ -7987,7 +8060,11 @@ export class Theater {
       const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
       if (this.zone === "lounge" && this.pickLpBar(cx, cy)) { this.emit("lpclick"); return; }
       const pf = this.pickPoster(cx, cy);
-      if (pf) this.emit("posterclick", pf);
+      if (pf) { this.emit("posterclick", pf); return; }
+      if (this.pal && this.pal.jackrabbit && this.zone !== "lounge") {
+        const sid = this.pickSeat(cx, cy);
+        if (sid >= 0) this.emit("seatclick", sid);
+      }
     });
     document.addEventListener("mousemove", (e) => {
       if (!this.fpsLook) return;
@@ -8005,7 +8082,11 @@ export class Theater {
         if (document.body.classList.contains("ui-locked")) return;
         if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) { this.emit("lpclick"); return; }
         const pf = this.pickPoster(e.clientX, e.clientY);
-        if (pf) this.emit("posterclick", pf);
+        if (pf) { this.emit("posterclick", pf); return; }
+        if (this.pal && this.pal.jackrabbit && this.zone !== "lounge") {
+          const sid = this.pickSeat(e.clientX, e.clientY);
+          if (sid >= 0) this.emit("seatclick", sid);
+        }
       }
     };
     cv.addEventListener("pointerup", mouseUp);
@@ -8072,7 +8153,9 @@ export class Theater {
               this.emit("lpclick");
             } else {
               const pf = this.pickPoster(t.clientX, t.clientY);
+              const jrSid = (!pf && this.pal && this.pal.jackrabbit && this.zone !== "lounge") ? this.pickSeat(t.clientX, t.clientY) : -1;
               if (pf) this.emit("posterclick", pf);
+              else if (jrSid >= 0) this.emit("seatclick", jrSid);
               else this.emit("tapblank");
             }
           }
@@ -8199,7 +8282,8 @@ export class Theater {
     const inLoungeSeat = seated && this.me.seat >= THEATER_SEAT_COUNT;
     this.me.yaw += dyaw;
     this.me.pitch += dpitch;
-    if (seated && !inLoungeSeat) {
+    const _curSeatObj = seated ? SEATS[this.me.seat] : null;
+    if (seated && !inLoungeSeat && !(_curSeatObj && _curSeatObj.freeYaw)) {
       this.me.yaw = clamp(this.me.yaw, -1.35, 1.35);
       this.me.pitch = clamp(this.me.pitch, -0.75, 0.85);
     } else {
@@ -8226,10 +8310,12 @@ export class Theater {
     let bestId = -1, bestT = 48;
     for (let i = start; i < end; i++) {
       const s = SEATS[i];
-      const hw = s.zone === "lounge" ? 0.36 : 0.48;
-      const hd = s.zone === "lounge" ? 0.36 : 0.46;
-      const yMin = s.y + 0.25;
-      const yMax = s.y + (s.zone === "lounge" ? 1.05 : 1.48);
+      if (!s || s.hidden) continue;
+      const isBooth = !!s.boothName;
+      const hw = s.zone === "lounge" ? 0.36 : (isBooth ? 0.54 : 0.48);
+      const hd = s.zone === "lounge" ? 0.36 : (isBooth ? 0.54 : 0.46);
+      const yMin = s.y + (isBooth ? 0.14 : 0.25);
+      const yMax = s.y + (s.zone === "lounge" ? 1.05 : (isBooth ? 1.28 : 1.48));
 
       let tx1 = (s.x - hw - ox) * invX, tx2 = (s.x + hw - ox) * invX;
       let tmin = tx1 < tx2 ? tx1 : tx2, tmax = tx1 < tx2 ? tx2 : tx1;
@@ -8276,12 +8362,13 @@ export class Theater {
     const onLp = this.zone === "lounge" && this.pickLpBar(cx, cy);
     const pf = onLp ? null : this.pickPoster(cx, cy);
     const pfSlot = pf ? pf.slot : null;
-    if (this.hoverSeat !== -1 || onLp !== this.hoverLp || pfSlot !== this.hoverPoster) {
-      this.hoverSeat = -1;
+    const hs = (!onLp && !pfSlot && this.pal && this.pal.jackrabbit && this.zone !== "lounge") ? this.pickSeat(cx, cy) : -1;
+    if (this.hoverSeat !== hs || onLp !== this.hoverLp || pfSlot !== this.hoverPoster) {
+      this.hoverSeat = hs;
       this.hoverLp = onLp;
       this.hoverPoster = pfSlot;
-      this.o.canvas.style.cursor = (onLp || pfSlot) ? "pointer" : "";
-      this.emit("hover", onLp ? -2 : (pfSlot ? -3 : -1));
+      this.o.canvas.style.cursor = (onLp || pfSlot || hs >= 0) ? "pointer" : "";
+      this.emit("hover", onLp ? -2 : (pfSlot ? -3 : hs));
     }
   }
 
@@ -8476,9 +8563,9 @@ export class Theater {
         const inTheaterBox = !isAllianzFree && !this._inLounge && (Math.abs(nx) <= ROOM.xMax + 0.4 && nz >= ROOM.zMin - 0.5 && nz < ROOM.zMax);
         const inLoungeBox  = !isAllianzFree && !!this._inLounge;
         if (inTheaterBox) {
-          // 상영관 좌석 충돌 (현재 상영관의 동적 좌석 피치 기준 인근 3줄 검사)
+          // 상영관 좌석 충돌 (잭 래빗 슬림스는 아래 회전 OBB 차량 충돌로 대체해 빈 바닥 가상 충돌 제거)
           const sp = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
-          const rc = sp.rows || SEAT_ROWS, cc = sp.cols || SEAT_COLS;
+          const rc = (this.pal && this.pal.jackrabbit) ? 0 : (sp.rows || SEAT_ROWS), cc = sp.cols || SEAT_COLS;
           const approxRow = Math.round((nz - rowBaseZ(sp, 0)) / sp.rowPitch);
           const rMin = Math.max(0, approxRow - 1), rMax = Math.min(rc - 1, approxRow + 1);
           const rad = sp.vip ? 0.96 : 0.56;
@@ -8525,12 +8612,20 @@ export class Theater {
           if (this.pal && this.pal.jackrabbit) {
             nz = Math.max(nz, -19.2);
             if (nz <= ROOM.zMax + 0.35) {
-              nx = clamp(nx, -15.4, 15.4);
-              const cars = [[-10.8,-10.2],[-11.2,0.8],[-10.8,11.8],[10.8,-10.2],[11.2,0.8],[10.8,11.8]];
-              for (const [cx, cz] of cars) {
-                const dx = (nx - cx) / 1.65, dz = (nz - cz) / 2.85;
-                const d = Math.hypot(dx, dz);
-                if (d < 1.0 && d > 1e-4) { nx = cx + (dx / d) * 1.65; nz = cz + (dz / d) * 2.85; }
+              nx = clamp(nx, -15.6, 15.6);
+              for (const b of JACKRABBIT_CAR_BOOTHS) {
+                const dx = nx - b.cx, dz = nz - b.cz;
+                const cos = Math.cos(b.rotY), sin = Math.sin(b.rotY);
+                let lx = dx * cos - dz * sin;
+                let lz = dx * sin + dz * cos;
+                const ox = b.halfW - Math.abs(lx);
+                const oz = b.halfL - Math.abs(lz);
+                if (ox > 0 && oz > 0) {
+                  if (ox < oz) lx = (lx >= 0 ? 1 : -1) * b.halfW;
+                  else lz = (lz >= 0 ? 1 : -1) * b.halfL;
+                  nx = b.cx + lx * cos + lz * sin;
+                  nz = b.cz - lx * sin + lz * cos;
+                }
               }
             }
           }
