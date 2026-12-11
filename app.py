@@ -221,7 +221,7 @@ def _anti_crawl_guard():
         ok = _check_rate_limit(ip, "watch_act", 900, 60.0)
     elif is_api:
         ok = _check_rate_limit(ip, "api", 260, 60.0)
-    elif path in _SPA_PATHS or path == "/shop3d" or path.startswith(("/watch/", "/u/", "/list/")):
+    elif path in _SPA_PATHS or path in ("/shop3d", "/cut") or path.startswith(("/watch/", "/cut/", "/u/", "/list/")):
         ok = _check_rate_limit(ip, "page", 80, 60.0)
     else:
         ok = True
@@ -2401,7 +2401,10 @@ def _optimize_response(resp):
     path = request.path or ""
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    if path == "/cut" or path.startswith("/cut/"):
+        resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    else:
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
     if path.startswith("/api/") or (resp.mimetype or "").lower() == "text/html":
         resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
     # 불변/정적 에셋(Three.js, PBR 텍스처, 버전 쿼리 JS/CSS, 블루레이 쉘)에 장기 브라우저 캐시 부여
@@ -2538,7 +2541,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=420>; rel=preload; as=style; fetchpriority=high, </app.js?v=420>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=420>; rel=preload; as=script, </chunks/home_decks.js?v=420>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=420>; rel=preload; as=style; fetchpriority=high, </app.js?v=430>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=420>; rel=preload; as=script, </chunks/home_decks.js?v=420>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -2588,7 +2591,7 @@ def _no_store_resp(resp):
 def login():
     # 로그인 직전 보던 SPA 경로(?next=/collage 등)가 유효하면 기억해 로그인 후 복귀합니다.
     nxt = (request.args.get("next") or "").strip()
-    if nxt in _SPA_PATHS and nxt != "/":
+    if (nxt in _SPA_PATHS and nxt != "/") or nxt == "/cut" or bool(re.match(r"^/cut/[a-z0-9]{6,12}$", nxt)):
         session["login_next"] = nxt.rstrip("/") or "/"
     elif not request.args.get("retry"):
         session.pop("login_next", None)
@@ -2692,7 +2695,7 @@ def callback():
         session.pop("_oauth_retried", None)
         session["user_id"] = uid          # 번호표 발급
         nxt = session.pop("login_next", None)
-        if nxt not in _SPA_PATHS:
+        if nxt not in _SPA_PATHS and nxt != "/cut" and not re.match(r"^/cut/[a-z0-9]{6,12}$", str(nxt or "")):
             nxt = "/"
 
         if code_key:

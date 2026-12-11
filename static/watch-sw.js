@@ -1,6 +1,6 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v429";
+const CACHE_STATIC = "fa-static-v430";
 const CACHE_IMG    = "fa-img-v1";
 const CACHE_API    = "fa-api-v420";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
@@ -18,13 +18,13 @@ const CORE_PRECACHE = [
   "/app.css?v=420",
   "/chunks/films_catalog.js?v=420",
   "/chunks/home_decks.js?v=420",
-  "/app.js?v=420"
+  "/app.js?v=430"
 ];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE_STATIC)
-      .then((c) => Promise.all(CORE_PRECACHE.map((u) => c.add(u).catch(() => {}))))
+      .then((c) => Promise.all(CORE_PRECACHE.map((u) => c.add(u === "/" ? new Request("/", { cache: "reload" }) : u).catch(() => {}))))
       .catch(() => {})
       .then(() => self.skipWaiting())
   );

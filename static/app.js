@@ -5737,7 +5737,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "420";
+  var TAB_VER = "430";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -6110,13 +6110,13 @@
     show: {
       kicker: "SCREENING & THEATER",
       title: "상영 · 온라인 시네마",
-      sub: "24종 3D 온라인 상영관부터 내 주변 모든 극장 시간표, IMAX 좌석 시야, 제31회 부산국제영화제까지 한곳에서 바로 들어가세요.",
+      sub: "25종 3D 온라인 상영관부터 내 주변 모든 극장 시간표, IMAX 좌석 시야, 제31회 부산국제영화제까지 한곳에서 바로 들어가세요.",
       cards: [
         {
           k: "together", hero: true, badge: "상영관", acc: "#D4B483",
           title: "온라인 3D 상영관",
-          desc: "24종 3D 극장과 라운지에서 유튜브·로컬 영상을 실시간으로 함께 봅니다.",
-          foot: "24종 테마 · 동시 감상",
+          desc: "25종 3D 극장과 라운지에서 유튜브·로컬 영상을 실시간으로 함께 봅니다.",
+          foot: "25종 테마 · 동시 감상",
           svg: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 8 15 10.5 10 13 10 8"/>'
         },
         {
@@ -6160,6 +6160,13 @@
           desc: "영화의 실제 스틸컷에서 빛과 색을 추출해 카메라나 내 사진에 실시간으로 입힙니다.",
           foot: "카메라 · 사진 실시간 보정",
           svg: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'
+        },
+        {
+          k: "cut", badge: "편집기", acc: "#D4B483",
+          title: "컷 편집대",
+          desc: "다운로드 없이 유튜브 구간만 잘라 자막과 배경음악을 붙여 공유합니다.",
+          foot: "최대 10분 · 링크 공유",
+          svg: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>'
         },
         {
           k: "tasting", badge: "스틸컷", acc: "#D4B483",
@@ -6433,7 +6440,7 @@
 
   function buildHomeSigStripHtml() {
     var items = [
-      { k: "together", tag: "상영관", acc: "#D4B483", title: "온라인 3D 상영관", desc: "24종 3D 극장 · 동시 감상",
+      { k: "together", tag: "상영관", acc: "#D4B483", title: "온라인 3D 상영관", desc: "25종 3D 극장 · 동시 감상",
         svg: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 8 15 10.5 10 13 10 8"/>' },
       { k: "tasting",  tag: "스틸컷", acc: "#C8C4BC", title: "블라인드 테이스팅", desc: "스틸컷 직감으로 작품 고르기",
         svg: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/>' },
@@ -6464,7 +6471,7 @@
     { id: "show", label: "상영", hub: "show",
       secs: ["together", "cinema", "seatview", "calendar", "biff"] },
     { id: "coll", label: "컬렉션 · 랩", hub: "lab",
-      secs: ["lens", "tasting", "atlas", "yearindex", "marquee", "bedtime", "alchemy", "collection", "quiz", "shop"] },
+      secs: ["lens", "cut", "tasting", "atlas", "yearindex", "marquee", "bedtime", "alchemy", "collection", "quiz", "shop"] },
     { id: "board", label: "자유게시판",
       secs: ["board"] }
   ];
@@ -6488,6 +6495,7 @@
     biff:       { name: "부산국제영화제" },
     collection: { name: "선정 목록" },
     lens:       { name: "광학 뷰파인더" },
+    cut:        { name: "컷 편집대" },
     tasting:    { name: "블라인드 테이스팅" },
     bedtime:    { name: "취침 전 영화" },
     atlas:      { name: "로케이션" },
@@ -6517,7 +6525,7 @@
         isCur + '">' + m.label + "</button>";
     }).join("");
     function prewarmSectionData(secKey) {
-      if (!secKey || secKey === "home" || secKey === "mhome" || isHubKey(secKey)) return;
+      if (!secKey || secKey === "home" || secKey === "mhome" || secKey === "cut" || isHubKey(secKey)) return;
       if (!_tabDocCache[secKey]) loadTabDoc(secKey).catch(function () {});
       if (secKey === "quiz" && typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom();
       else if (secKey === "bedtime" && typeof APP.prewarmBedtime === "function") APP.prewarmBedtime();
@@ -6784,7 +6792,7 @@
   else _initOverlayHistoryObserver();
 
   function onHistoryNav(ev) {
-    // 1) iframe 내부 모달(예: 24개 상영관 선택 시트)이 열려 있으면 최우선으로 닫기
+    // 1) iframe 내부 모달(예: 25개 상영관 선택 시트)이 열려 있으면 최우선으로 닫기
     if (_iframeModalOpen) {
       _iframeModalOpen = false;
       var curF = made[current];
@@ -10783,6 +10791,10 @@
     clearPressedUi();
     if (k === "search") {
       if (typeof window.__openSearchModal === "function") window.__openSearchModal(true);
+      return;
+    }
+    if (k === "cut") {
+      location.href = "/cut";
       return;
     }
     if (k === "home") k = "mhome";
