@@ -242,7 +242,7 @@ def robots_txt():
 # ── 2단계 보안: 서버 전용 TMDB 프록시 (클라이언트 소스에 API 키 0% 노출) ──
 _SERVER_TMDB_KEY = (os.environ.get("TMDB_API_KEY") or "03d13268fd8493feaf306767a3791f7a").strip()
 _TMDB_PROXY_SESSION = _sec_requests.Session()
-_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=64, pool_maxsize=64, max_retries=0))
+_TMDB_PROXY_SESSION.mount("https://", _SecHTTPAdapter(pool_connections=24, pool_maxsize=24, max_retries=0))
 _TMDB_PROXY_CACHE = {}  # cache_key -> (expires_at, status_code, body_bytes)
 _TMDB_PROXY_LOCK = _threading.Lock()
 _TMDB_ALLOWED_PREFIXES = (
@@ -285,7 +285,7 @@ def tmdb_proxy(subpath):
         if isinstance(db_md, dict) and db_md.get("id"):
             body_db = json.dumps(db_md, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             with _TMDB_PROXY_LOCK:
-                if len(_TMDB_PROXY_CACHE) >= 2400:
+                if len(_TMDB_PROXY_CACHE) >= 300:
                     _TMDB_PROXY_CACHE.clear()
                 _TMDB_PROXY_CACHE[ckey] = (now + 1800.0, 200, body_db)
             return Response(body_db, status=200, mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800", "X-Cache": "DB"})
@@ -349,15 +349,15 @@ def tmdb_proxy(subpath):
                         _akv_save_async({db_md_key: _md_obj})
             except Exception:
                 pass
-        if r.status_code == 200 and len(body) < 2_500_000:
+        if r.status_code == 200 and len(body) < 600_000:
             ttl = 3600.0 if clean.startswith(("configuration", "genre/")) else (1800.0 if clean.startswith("movie/") else 900.0)
             with _TMDB_PROXY_LOCK:
-                if len(_TMDB_PROXY_CACHE) >= 2400:
+                if len(_TMDB_PROXY_CACHE) >= 300:
                     expired = [k for k, v in _TMDB_PROXY_CACHE.items() if v[0] <= now]
                     for k in expired:
                         _TMDB_PROXY_CACHE.pop(k, None)
-                    if len(_TMDB_PROXY_CACHE) >= 2400:
-                        for k in list(_TMDB_PROXY_CACHE.keys())[:400]:
+                    if len(_TMDB_PROXY_CACHE) >= 300:
+                        for k in list(_TMDB_PROXY_CACHE.keys())[:80]:
                             _TMDB_PROXY_CACHE.pop(k, None)
                 _TMDB_PROXY_CACHE[ckey] = (now + ttl, 200, body)
         return Response(body, status=r.status_code, mimetype="application/json", headers={"Cache-Control": "public, max-age=600, stale-while-revalidate=1800"})
@@ -375,8 +375,8 @@ import math as _cur_math
 import concurrent.futures as _cur_cf
 
 # 4개 풀 완전 분리 (부모 풀 -> 자식 풀 제출 시 스레드풀 데드락 0% 원천 차단!)
-_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=6, thread_name_prefix="cur-user")
-_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cur-sub")
+_CUR_RESOLVE_POOL = _cur_cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="cur-user")
+_CUR_SUB_POOL     = _cur_cf.ThreadPoolExecutor(max_workers=2, thread_name_prefix="cur-sub")
 _CUR_DB_POOL      = _cur_cf.ThreadPoolExecutor(max_workers=1,  thread_name_prefix="cur-db")
 _BG_PREWARM_POOL  = _cur_cf.ThreadPoolExecutor(max_workers=2,  thread_name_prefix="bg-prewarm")
 _CUR_RESOLVE_CACHE = {}   # cache_key -> (expires_at, norm_dict)
@@ -826,8 +826,8 @@ def _cur_resolve_one(entry, key):
     ttl_sec = (14 * 86400.0) if va > 0.0 else (6 * 3600.0)
     global _CUR_SNAP_VER
     with _CUR_RESOLVE_LOCK:
-        if len(_CUR_RESOLVE_CACHE) >= 2600:
-            for k in list(_CUR_RESOLVE_CACHE.keys())[:400]:
+        if len(_CUR_RESOLVE_CACHE) >= 1200:
+            for k in list(_CUR_RESOLVE_CACHE.keys())[:200]:
                 _CUR_RESOLVE_CACHE.pop(k, None)
         _CUR_RESOLVE_CACHE[ck] = (now + ttl_sec, norm)
         _CUR_SNAP_VER += 1
@@ -2393,7 +2393,7 @@ def _optimize_response(resp):
             gz = _gzip.compress(raw, compresslevel=3)
             if ckey is not None:
                 with _GZIP_LOCK:
-                    if len(_GZIP_CACHE) >= 96:
+                    if len(_GZIP_CACHE) >= 24:
                         _GZIP_CACHE.clear()
                     _GZIP_CACHE[ckey] = gz
         resp.set_data(gz)
@@ -2480,7 +2480,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=417>; rel=preload; as=style, </chunks/films_catalog.js?v=417>; rel=preload; as=script, </chunks/home_decks.js?v=417>; rel=preload; as=script, </app.js?v=417>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=418>; rel=preload; as=style, </chunks/films_catalog.js?v=418>; rel=preload; as=script, </chunks/home_decks.js?v=418>; rel=preload; as=script, </app.js?v=418>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -3278,8 +3278,8 @@ _BOARD_POST_TTL = 45.0
 # 게시글 이미지 LRU RAM 캐시 (최대 64장 / 20MB -> 썸네일 다중 DB 커넥션 폭주 완전 제거!)
 _POST_IMG_CACHE = _OrderedDict()  # img_id -> (mime, data, etag)
 _POST_IMG_BYTES = 0
-_POST_IMG_MAX_CACHE_BYTES = 20 * 1024 * 1024
-_POST_IMG_MAX_CACHE_ITEMS = 64
+_POST_IMG_MAX_CACHE_BYTES = 8 * 1024 * 1024
+_POST_IMG_MAX_CACHE_ITEMS = 24
 _POST_IMG_LOCK = _threading.Lock()
 
 
@@ -4021,7 +4021,7 @@ import requests as _requests
 
 _TR_CACHE = {}           # (tl, text) -> (expires_at, translated)
 _TR_LOCK = _threading.Lock()
-_TR_MAX = 4000
+_TR_MAX = 1000
 _TR_TTL = 7 * 86400
 _TR_SESSION = _requests.Session()
 _TR_HANGUL_RE = _re.compile(r"[가-힣]")
@@ -4576,7 +4576,7 @@ def _film_meta_get_many(tids):
                     )
                     rows = cur.fetchall()
             with _FILM_META_LOCK:
-                if len(_FILM_META_CACHE) > 5000:
+                if len(_FILM_META_CACHE) > 1000:
                     _FILM_META_CACHE.clear()
                 for tid_r, pl in rows:
                     if isinstance(pl, str):
@@ -4599,7 +4599,7 @@ def _film_meta_save_many(items_dict):
         return
     clean_rows = []
     with _FILM_META_LOCK:
-        if len(_FILM_META_CACHE) > 5000:
+        if len(_FILM_META_CACHE) > 1000:
             _FILM_META_CACHE.clear()
         for tid_k, pl in items_dict.items():
             try:
@@ -4855,7 +4855,7 @@ def _fetch_bedtime_movie_detail(tid, key):
         "hasFlatrate": bool(ott["flatrate"]),
     }
     with _BEDTIME_LOCK:
-        if len(_BEDTIME_DET_CACHE) >= 1500:
+        if len(_BEDTIME_DET_CACHE) >= 400:
             _BEDTIME_DET_CACHE.clear()
         _BEDTIME_DET_CACHE[tid_i] = (now + 86400.0, out)
     return dict(out)
@@ -5137,7 +5137,7 @@ def api_tmdb_batch_brief():
                     va_f = float(item.get("vote_average") or 0)
                     out[str(tid)] = {k: v for k, v in item.items() if k != "_vchecked"}
                     with _TMDB_BRIEF_LOCK:
-                        if len(_TMDB_BRIEF_CACHE) > 2500:
+                        if len(_TMDB_BRIEF_CACHE) > 600:
                             _TMDB_BRIEF_CACHE.clear()
                         _TMDB_BRIEF_CACHE[tid] = (now + (86400.0 if va_f > 0.0 else 21600.0), item)
                     if va_f > 0.0:
@@ -5208,7 +5208,7 @@ def api_tmdb_posters(tmdb_id):
             posters = []
 
     with _TMDB_POSTERS_LOCK:
-        if len(_TMDB_POSTERS_CACHE) > 800:
+        if len(_TMDB_POSTERS_CACHE) > 250:
             _TMDB_POSTERS_CACHE.clear()
         _TMDB_POSTERS_CACHE[tmdb_id] = (now + (86400.0 if posters else 120.0), posters)
 
@@ -6232,7 +6232,7 @@ _YEAR_IDX_CACHE = {}     # year -> (exp, dict)
 _YEAR_IDX_LOCK = _threading.Lock()
 _AWARD_RES_CACHE = {}    # (kind, year) -> (exp, dict)
 _AWARD_RES_LOCK = _threading.Lock()
-_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=8, thread_name_prefix="yr-idx")
+_YEAR_IDX_POOL = _cur_cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="yr-idx")
 
 # ── v396: PostgreSQL 영구 통합 캐시 (archive_kv_cache) ──
 # 서버 재배포·재시작 후에도 연도별 영화사·감독 필모·국가 메타·공백 추천·수상작 캐시가 유지되어 외부 API 재호출을 최소화합니다.
@@ -6764,7 +6764,7 @@ def api_coverage_meta():
             if isinstance(pl, dict):
                 out[str(tid)] = pl
                 with _COV_META_LOCK:
-                    if len(_COV_META_CACHE) > 4500:
+                    if len(_COV_META_CACHE) > 1000:
                         _COV_META_CACHE.clear()
                     _COV_META_CACHE[tid] = (now + 86400.0, pl)
             else:
@@ -6800,7 +6800,7 @@ def api_coverage_meta():
                     out[str(tid)] = pl
                     newly_db[f"cm:v1:{tid}"] = pl
                     with _COV_META_LOCK:
-                        if len(_COV_META_CACHE) > 4500:
+                        if len(_COV_META_CACHE) > 1000:
                             _COV_META_CACHE.clear()
                         _COV_META_CACHE[tid] = (now + 86400.0, pl)
             except Exception:
@@ -7692,6 +7692,245 @@ try:
     _install_watch_api_resilience()
 except Exception as _w_err:
     print("[watch api resilience init warn]", repr(_w_err), flush=True)
+
+
+
+def _install_low_mem_guard():
+    """v418: 512MB 환경용 이미지 프록시 RAM 우회·tasting 동시성 제한·RSS 자동 정리."""
+    import ctypes
+    import gc
+    from collections import OrderedDict
+    from functools import wraps
+    from itertools import islice
+
+    img_re = re.compile(
+        r"^(?:w92|w154|w185|w300|w342|w500|w780|w1280|h632|original)/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$"
+    )
+    probe_prefixes = ("w92/", "w154/", "w185/", "w300/")
+    skip_cache_tokens = ("ROOM", "SESSION", "CLIENT", "USER", "LIVE", "SSE", "CHAT", "VOICE", "SIGNAL", "PEER", "P2P")
+    img_lru = OrderedDict()  # subpath -> (bytes, mime)
+    img_bytes = [0]
+    img_lock = _threading.Lock()
+    inflight = {}            # subpath -> [Event, result_tuple_or_None]
+    inflight_lock = _threading.Lock()
+    img_sem = _threading.BoundedSemaphore(8)
+    max_img_bytes = 6 * 1024 * 1024
+    max_img_items = 48
+    max_single_stream = 4 * 1024 * 1024
+    tasting_sem = _threading.BoundedSemaphore(2)
+    trim_lock = _threading.Lock()
+    last_trim = [0.0]
+
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        libc.malloc_trim.argtypes = [ctypes.c_size_t]
+        libc.malloc_trim.restype = ctypes.c_int
+    except Exception:
+        libc = None
+
+    def read_rss_mb():
+        try:
+            with open("/proc/self/status", "r", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("VmRSS:"):
+                        return int(line.split()[1]) / 1024.0
+        except Exception:
+            return 0.0
+        return 0.0
+
+    def _entry_has_bytes(val):
+        if isinstance(val, (bytes, bytearray)):
+            return True
+        if isinstance(val, (tuple, list)):
+            return any(isinstance(x, (bytes, bytearray)) for x in val)
+        return False
+
+    def trim_watch_caches(max_items=20, trim_large_meta=False):
+        lock = getattr(_watch, "_MEDIA_CACHE_LOCK", None)
+        if lock is not None and not lock.acquire(timeout=0.05):
+            return
+        try:
+            for attr, obj in list(vars(_watch).items()):
+                if not (attr.endswith("_CACHE") and isinstance(obj, dict)):
+                    continue
+                if any(tok in attr for tok in skip_cache_tokens):
+                    continue
+                cur_len = len(obj)
+                if cur_len <= max_items:
+                    continue
+                samples = list(islice(obj.values(), 5))
+                if any(_entry_has_bytes(v) for v in samples):
+                    drop_n = cur_len - max_items
+                    for k in list(obj.keys())[:drop_n]:
+                        obj.pop(k, None)
+                elif trim_large_meta and cur_len > 300:
+                    drop_n = cur_len - 150
+                    for k in list(obj.keys())[:drop_n]:
+                        obj.pop(k, None)
+        finally:
+            if lock is not None:
+                lock.release()
+
+    def maybe_trim(force=False):
+        now_t = _time.monotonic()
+        if not force and (now_t - last_trim[0] < 5.0):
+            return
+        if not trim_lock.acquire(blocking=False):
+            return
+        try:
+            now_t = _time.monotonic()
+            if not force and (now_t - last_trim[0] < 5.0):
+                return
+            rss = read_rss_mb()
+            if not force and rss < 260.0:
+                return
+            last_trim[0] = now_t
+            high = rss >= 320.0
+            trim_watch_caches(0 if high else 20, trim_large_meta=high)
+            with img_lock:
+                img_lru.clear()
+                img_bytes[0] = 0
+            with _TMDB_PROXY_LOCK:
+                if len(_TMDB_PROXY_CACHE) > 80:
+                    for k in list(_TMDB_PROXY_CACHE.keys())[: len(_TMDB_PROXY_CACHE) - 80]:
+                        _TMDB_PROXY_CACHE.pop(k, None)
+            with _GZIP_LOCK:
+                _GZIP_CACHE.clear()
+            if high:
+                keep_static = {"/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js"}
+                with _HOT_STATIC_LOCK:
+                    for k in list(_HOT_STATIC_MEM.keys()):
+                        if k not in keep_static:
+                            _HOT_STATIC_MEM.pop(k, None)
+                if rss >= 360.0:
+                    with _CUR_RESOLVE_LOCK:
+                        if len(_CUR_RESOLVE_CACHE) > 650:
+                            for k in list(_CUR_RESOLVE_CACHE.keys())[: len(_CUR_RESOLVE_CACHE) - 650]:
+                                _CUR_RESOLVE_CACHE.pop(k, None)
+                gc.collect()
+                if libc is not None:
+                    try:
+                        libc.malloc_trim(0)
+                    except Exception:
+                        pass
+        finally:
+            trim_lock.release()
+
+    def _fetch_tmdb_img_bounded(sub):
+        if not img_sem.acquire(timeout=10.0):
+            return (503, b"busy", "text/plain")
+        try:
+            url = f"https://image.tmdb.org/t/p/{sub}"
+            with _TMDB_PROXY_SESSION.get(url, timeout=(4.0, 6.0), stream=True) as r:
+                if not r.ok:
+                    return (r.status_code, b"not found", "text/plain")
+                cl_raw = r.headers.get("Content-Length")
+                if cl_raw and cl_raw.isdigit() and int(cl_raw) > max_single_stream:
+                    return (502, b"too large", "text/plain")
+                buf = bytearray()
+                for chunk in r.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    buf.extend(chunk)
+                    if len(buf) > max_single_stream:
+                        return (502, b"too large", "text/plain")
+                if not buf:
+                    return (502, b"empty", "text/plain")
+                mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+                return (200, bytes(buf), mime)
+        except Exception:
+            return (502, b"upstream error", "text/plain")
+        finally:
+            img_sem.release()
+
+    for rule in list(app.url_map.iter_rules()):
+        ep = rule.endpoint
+        orig = app.view_functions.get(ep)
+        if not orig or getattr(orig, "_fa_v418_guarded", False):
+            continue
+        if rule.rule == "/api/watch/tmdb-img/<path:subpath>":
+            def _light_tmdb_img(subpath):
+                sub = str(subpath or "").lstrip("/")
+                if ".." in sub or not img_re.match(sub):
+                    return "invalid path", 400
+                skip_ram = sub.startswith(probe_prefixes)
+                if not skip_ram:
+                    with img_lock:
+                        hit = img_lru.get(sub)
+                        if hit is not None:
+                            img_lru.move_to_end(sub)
+                            return Response(hit[0], mimetype=hit[1], headers={"Cache-Control": "public, max-age=2592000, immutable"})
+                slot = None
+                is_owner = False
+                with inflight_lock:
+                    slot = inflight.get(sub)
+                    if slot is None:
+                        slot = [_threading.Event(), None]
+                        inflight[sub] = slot
+                        is_owner = True
+                if is_owner:
+                    try:
+                        res = _fetch_tmdb_img_bounded(sub)
+                        slot[1] = res
+                    finally:
+                        with inflight_lock:
+                            inflight.pop(sub, None)
+                        slot[0].set()
+                else:
+                    slot[0].wait(timeout=11.0)
+                    res = slot[1] or (504, b"timeout", "text/plain")
+                status_c, data, mime = res
+                if status_c != 200:
+                    hdrs = {"Retry-After": "1", "Cache-Control": "no-store"} if status_c == 503 else {"Cache-Control": "no-store"}
+                    return Response(data, status=status_c, mimetype=mime, headers=hdrs)
+                if not skip_ram and len(data) <= 600_000:
+                    with img_lock:
+                        if sub in img_lru:
+                            old_b, _ = img_lru.pop(sub)
+                            img_bytes[0] -= len(old_b)
+                        img_lru[sub] = (data, mime)
+                        img_bytes[0] += len(data)
+                        while len(img_lru) > max_img_items or img_bytes[0] > max_img_bytes:
+                            _, (ev_b, _) = img_lru.popitem(last=False)
+                            img_bytes[0] -= len(ev_b)
+                maybe_trim(False)
+                return Response(data, mimetype=mime, headers={"Cache-Control": "public, max-age=2592000, immutable"})
+
+            _light_tmdb_img._fa_v418_guarded = True
+            app.view_functions[ep] = _light_tmdb_img
+        elif rule.rule == "/api/watch/tasting-batch":
+            @wraps(orig)
+            def _guarded_tasting(*args, __orig=orig, **kwargs):
+                if not tasting_sem.acquire(timeout=12.0):
+                    resp = jsonify({"ok": False, "items": [], "error": "요청이 몰려 잠시 후 다시 시도해 주세요"})
+                    resp.status_code = 503
+                    resp.headers["Cache-Control"] = "no-store"
+                    return resp
+                try:
+                    return __orig(*args, **kwargs)
+                finally:
+                    tasting_sem.release()
+                    maybe_trim(False)
+
+            _guarded_tasting._fa_v418_guarded = True
+            app.view_functions[ep] = _guarded_tasting
+        elif rule.rule.startswith(("/api/watch/quiz-img", "/api/watch/poster/", "/api/watch/shop-poster/")):
+            @wraps(orig)
+            def _guarded_media(*args, __orig=orig, **kwargs):
+                try:
+                    return __orig(*args, **kwargs)
+                finally:
+                    trim_watch_caches(20)
+                    maybe_trim(False)
+
+            _guarded_media._fa_v418_guarded = True
+            app.view_functions[ep] = _guarded_media
+
+
+try:
+    _install_low_mem_guard()
+except Exception as _lm_err:
+    print("[low mem guard warn]", repr(_lm_err), flush=True)
 
 
 if __name__ == "__main__":

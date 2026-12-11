@@ -621,8 +621,18 @@ window.addEventListener("message", function (e) {
           var grid24 = new Float32Array(24 * 14);
           for (var q = 0; q < 24 * 14; q++) grid24[q] = (0.299 * d24[q * 4] + 0.587 * d24[q * 4 + 1] + 0.114 * d24[q * 4 + 2]) / 255.0;
 
+          cv.width = 0; cv.height = 0;
+          cv64.width = 0; cv64.height = 0;
+          cv24.width = 0; cv24.height = 0;
+          im.onload = im.onerror = null;
           var res = { bits: bits, flip: bitsFlip, fgHist: fgHist, grid24: grid24, isPromo: isPromo };
-          if (ck) _qHashMemo[ck] = res;
+          if (ck) {
+            var _qmKeys = Object.keys(_qHashMemo);
+            if (_qmKeys.length >= 120) {
+              for (var _qi = 0; _qi < 40; _qi++) delete _qHashMemo[_qmKeys[_qi]];
+            }
+            _qHashMemo[ck] = res;
+          }
           resolve(res);
         } catch (e) { resolve(null); }
       };
@@ -674,9 +684,18 @@ window.addEventListener("message", function (e) {
       if (hd && (!ck || !seen[ck])) { if (ck) seen[ck] = 1; uniq.push(hd); }
     });
     if (uniq.length <= 1) return Promise.resolve(uniq);
-    return Promise.all(uniq.slice(0, 12).map(function (u) {
-      return qComputeHash(u).then(function (h) { return { u: u, h: h }; });
-    })).then(function (rows) {
+    var probeList = uniq.slice(0, 8);
+    var rows = new Array(probeList.length);
+    var cursor = 0;
+    function runQProbe() {
+      if (cursor >= probeList.length) return Promise.resolve();
+      var idx = cursor++;
+      var u = probeList[idx];
+      return qComputeHash(u).then(function (h) {
+        rows[idx] = { u: u, h: h };
+      }).then(runQProbe);
+    }
+    return Promise.all([runQProbe(), runQProbe()]).then(function () {
       var pool = rows.filter(function (r) { return !(r.h && r.h.isPromo); });
       var chosen = [];
       for (var i = 0; i < pool.length && chosen.length < (cap || 10); i++) {

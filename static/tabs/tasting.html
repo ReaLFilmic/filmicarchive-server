@@ -272,6 +272,7 @@
   var revealSeq = 0;
   var fetchingBatch = false;
   var passedCnt = 0;
+  var autoSkipCnt = 0;
   var poolMode = "all";
 
   (function loadState() {
@@ -478,7 +479,17 @@
             flatRatio: flatRatio, whiteRatio: whiteRatio, isPromoPoster: isPromoPoster,
             rgb: [mr / (81 * 255), mg / (81 * 255), mb / (81 * 255)]
           };
-          if (ck) _hashMemo[ck] = res;
+          cv.width = 0; cv.height = 0;
+          cv64.width = 0; cv64.height = 0;
+          cv24.width = 0; cv24.height = 0;
+          im.onload = im.onerror = null;
+          if (ck) {
+            var _hmKeys = Object.keys(_hashMemo);
+            if (_hmKeys.length >= 120) {
+              for (var _hi = 0; _hi < 40; _hi++) delete _hashMemo[_hmKeys[_hi]];
+            }
+            _hashMemo[ck] = res;
+          }
           resolve(res);
         } catch (e) { resolve(null); }
       };
@@ -561,10 +572,18 @@
       }
     });
     if (uniq.length <= 1) return Promise.resolve(uniq);
-    var probeList = uniq.slice(0, 12);
-    return Promise.all(probeList.map(function (u) {
-      return computeStillHash(u).then(function (h) { return { u: u, h: h }; });
-    })).then(function (rows) {
+    var probeList = uniq.slice(0, 6);
+    var rows = new Array(probeList.length);
+    var cursor = 0;
+    function runProbe() {
+      if (cursor >= probeList.length) return Promise.resolve();
+      var idx = cursor++;
+      var u = probeList[idx];
+      return computeStillHash(u).then(function (h) {
+        rows[idx] = { u: u, h: h };
+      }).then(runProbe);
+    }
+    return Promise.all([runProbe(), runProbe()]).then(function () {
       var pool = rows.filter(function (r) { return !(r.h && r.h.isPromoPoster); });
       var chosen = [];
       for (var i = 0; i < pool.length && chosen.length < (cap || 8); i++) {
@@ -618,17 +637,20 @@
     if (!item || item._deduped) return Promise.resolve(item);
     item._deduped = true;
     var allCand = [].concat(item.stills || [], item.backup || []);
-    return dedupeVisualStills(allCand, 8).then(function (clean) {
+    return dedupeVisualStills(allCand, 6).then(function (clean) {
+      var nowCur = !!(current && current.tmdb_id === item.tmdb_id);
       if (!clean || clean.length < 2) {
         item._badStills = true;
-        if (isCurrent && current && current.tmdb_id === item.tmdb_id && !revealed) {
-          nextMovie(false);
+        if ((isCurrent || nowCur) && nowCur && !revealed && autoSkipCnt < 3) {
+          autoSkipCnt++;
+          nextMovie(false, true);
         }
         return item;
       }
+      if (nowCur) autoSkipCnt = 0;
       item.stills = clean.slice(0, 3);
-      item.backup = clean.slice(3, 8);
-      if (isCurrent && current && current.tmdb_id === item.tmdb_id) {
+      item.backup = clean.slice(3, 6);
+      if (nowCur) {
         syncStillUiInPlace();
       }
       return item;
@@ -660,12 +682,12 @@
     fetchingBatch = true;
     var ex = buildExcludeList();
     var reqProm = (APP && typeof APP.fetchTastingBatch === "function")
-      ? APP.fetchTastingBatch(wantCount || 8, ex, poolMode)
+      ? APP.fetchTastingBatch(wantCount || 4, ex, poolMode)
       : fetch(getApiOrigin() + "/api/watch/tasting-batch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ count: wantCount || 8, exclude: ex, pool: poolMode })
+          body: JSON.stringify({ count: wantCount || 4, exclude: ex, pool: poolMode })
         }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
           return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
         });
@@ -681,8 +703,8 @@
         queue.push(it);
       });
       persistQueueSs();
-      // 대기열 앞쪽 2편 스틸 HD 시각 중복 제거 + 미리 디코딩
-      queue.slice(0, 2).forEach(function (qIt) { cleanItemStillsBg(qIt, false).then(function (cl) { persistQueueSs(); if (cl && !cl._badStills) preloadStills(cl); }); });
+      // 대기열 맨 앞 1편만 순차적으로 중복 제거 + 미리 디코딩 (서버 512MB 메모리 보호)
+      queue.slice(0, 1).forEach(function (qIt) { cleanItemStillsBg(qIt, false).then(function (cl) { persistQueueSs(); if (cl && !cl._badStills) preloadStills(cl); }); });
       return items;
     }).catch(function () {
       fetchingBatch = false;
@@ -721,7 +743,8 @@
     el.textContent = passedCnt > 0 ? ("넘김 " + passedCnt + "편") : "미평가 탐색";
   }
 
-  function nextMovie(countAsPass) {
+  function nextMovie(countAsPass, isAutoSkip) {
+    if (!isAutoSkip) autoSkipCnt = 0;
     if (current && current.tmdb_id) {
       markSeen(current.tmdb_id);
       if (countAsPass && !revealed) passedCnt++;
@@ -738,17 +761,22 @@
     if (queue.length > 0) {
       current = queue.shift();
       persistQueueSs();
-      cleanItemStillsBg(current, true);
+      var curSnap = current;
+      cleanItemStillsBg(curSnap, true).then(function () {
+        if (current !== curSnap) return;
+        if (queue.length > 0 && !queue[0]._deduped) {
+          cleanItemStillsBg(queue[0], false).then(function (q0) { persistQueueSs(); if (q0 && !q0._badStills) preloadStills(q0); });
+        }
+      });
       preloadStills(current);
-      if (queue.length > 0) cleanItemStillsBg(queue[0], false).then(function (q0) { persistQueueSs(); if (q0 && !q0._badStills) preloadStills(q0); });
       renderStage();
-      if (queue.length <= 3) fetchMoreBatch(6);
+      if (queue.length <= 1) fetchMoreBatch(4);
       return;
     }
 
     current = null;
     $("stage").innerHTML = '<div class="load-box">아직 평가하지 않은 새로운 영화 스틸컷을 불러오는 중…</div>';
-    fetchMoreBatch(6).then(function () {
+    fetchMoreBatch(4).then(function () {
       if (queue.length > 0) {
         current = queue.shift();
         preloadStills(current);
@@ -768,6 +796,7 @@
   function triggerReveal() {
     if (!current || revealed) return;
     revealed = true;
+    autoSkipCnt = 0;
     markSeen(current.tmdb_id);
     var mySeq = ++revealSeq;
     var tid = current.tmdb_id;
@@ -792,22 +821,25 @@
               renderStage();
             });
           }
-          // 평론 점수 보강 호출
+          // 평론 점수 보강 호출 (단 1회)
           loadCritics(tid, det.imdbId || null, det.en || current.en || "", det.year || current.year || "", mySeq);
+        } else {
+          loadCritics(tid, null, current.en || "", current.year || "", mySeq);
         }
         renderStage();
       }).catch(function () {
         if (mySeq !== revealSeq) return;
         revealLoading = false;
+        if (current && current.tmdb_id === tid) {
+          loadCritics(tid, null, current.en || "", current.year || "", mySeq);
+        }
         renderStage();
       });
     } else {
       revealLoading = false;
+      loadCritics(tid, null, current.en || "", current.year || "", mySeq);
       renderStage();
     }
-
-    // 2) IMDb · 로튼토마토 · 메타크리틱 평점 병렬 조회
-    loadCritics(tid, null, current.en || "", current.year || "", mySeq);
   }
 
   function loadCritics(tid, imdbId, en, year, mySeq) {

@@ -3058,7 +3058,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ count: Math.max(1, Math.min(12, Number(count) || 8)), exclude: exArr, pool: poolMode })
+      body: JSON.stringify({ count: Math.max(1, Math.min(6, Number(count) || 4)), exclude: exArr, pool: poolMode })
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       return (d && d.ok && Array.isArray(d.items)) ? d.items : [];
     }).catch(function () { return []; });
@@ -3120,7 +3120,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ count: 8, exclude: ex, pool: "all" })
+      body: JSON.stringify({ count: 4, exclude: ex, pool: "all" })
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
       items.slice(0, 2).forEach(function (it) {
@@ -5168,7 +5168,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=417";
+      s.src = "/chunks/dynamic_theme.js?v=418";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5435,7 +5435,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "417";
+  var TAB_VER = "418";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5498,7 +5498,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=417"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=418"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -6206,8 +6206,7 @@
     function prewarmSectionData(secKey) {
       if (!secKey || secKey === "home" || secKey === "mhome" || isHubKey(secKey)) return;
       if (!_tabDocCache[secKey]) loadTabDoc(secKey).catch(function () {});
-      if (secKey === "tasting" && typeof APP.prewarmTastingBatch === "function") APP.prewarmTastingBatch();
-      else if (secKey === "quiz" && typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom();
+      if (secKey === "quiz" && typeof APP.prewarmQuizRandom === "function") APP.prewarmQuizRandom();
       else if (secKey === "bedtime" && typeof APP.prewarmBedtime === "function") APP.prewarmBedtime();
       else if (secKey === "collection" && typeof loadColPostersOnce === "function") loadColPostersOnce(450).catch(function () {});
       else if (secKey === "cinema" && typeof APP.nowPlaying === "function") APP.nowPlaying().catch(function () {});
@@ -10008,7 +10007,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=417";
+        s.src = "/chunks/modals_extra.js?v=418";
         s.async = true;
         s.onload = function () {
           try {
