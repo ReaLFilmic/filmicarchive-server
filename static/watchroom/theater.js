@@ -3112,7 +3112,7 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '421';
+const _TH_CHUNK_VER = '422';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -8690,24 +8690,13 @@ export class Theater {
         if (ffx) {
           const darkOn = (this.zone === "lounge") ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.25);
           for (let i = 0; i < ffx.timeUniforms.length; i++) ffx.timeUniforms[i].value = wt;
-          if (ffx.panoMat) {
-            const tgtPx = clamp((this.cam.x / 20.0) * 0.022 - Math.sin(me.yaw || 0) * 0.012, -0.028, 0.028);
-            const tgtPy = clamp(((this.cam.y - (ffx.yF + 1.6)) / 10.0) * 0.014 + Math.sin(me.pitch || 0) * 0.010, -0.018, 0.018);
-            const kp = 1 - Math.exp(-7.5 * dt);
-            ffx.px += (tgtPx - ffx.px) * kp;
-            ffx.py += (tgtPy - ffx.py) * kp;
-            ffx.panoMat.uniforms.uParallax.value.set(ffx.px, ffx.py);
-            // 실내 아트리움을 벗어나 야외 블리스 초원으로 걸어 나가면 곡면 파노라마를 부드럽게 페이드아웃
-            const rOut = Math.hypot(this.cam.x, this.cam.z - 2.0);
-            const tgtWf = 1.0 - clamp((rOut - 29.0) / 10.0, 0.0, 1.0);
-            ffx.walkFade += (tgtWf - ffx.walkFade) * kp;
-            ffx.panoMat.uniforms.uWalkFade.value = ffx.walkFade;
-          }
           if (ffx.bounceMats.length && this.glow && this.glow.color) {
             const gc = this.glow.color;
             for (let i = 0; i < ffx.bounceMats.length; i++) {
               const bm = ffx.bounceMats[i];
               if (bm.uniforms && bm.uniforms.uBounce) bm.uniforms.uBounce.value.lerp(gc, 0.08);
+              else if (bm.uniforms && bm.uniforms.uColor) bm.uniforms.uColor.value.lerp(gc, 0.08);
+              else if (bm.emissive) bm.emissive.lerp(gc, 0.06);
               else if (bm.color) bm.color.lerp(gc, 0.08);
             }
           }
@@ -8716,24 +8705,36 @@ export class Theater {
           }
           for (let i = 0; i < ffx.ripples.length; i++) {
             const rp = ffx.ripples[i];
-            const tR = (wt * 0.44 + rp.phase) % 1.0;
-            rp.mesh.scale.setScalar(0.55 + tR * 2.55);
-            rp.mat.opacity = Math.sin(tR * Math.PI) * (1.0 - tR * 0.55) * 0.46 * darkOn;
+            const tR = (wt * 0.42 + rp.phase) % 1.0;
+            rp.mesh.scale.setScalar(0.55 + tR * 2.85);
+            rp.mat.opacity = Math.sin(tR * Math.PI) * (1.0 - tR * 0.55) * 0.42 * darkOn;
           }
           for (let i = 0; i < ffx.mists.length; i++) {
             const ms = ffx.mists[i];
             const tM = (wt * ms.speed + ms.phase) % 1.0;
-            ms.sprite.position.set(ms.bx + Math.sin(wt * 0.9 + ms.phase * 6.2) * 0.48, ms.by + tM * 2.35, ms.bz + Math.cos(wt * 0.7 + ms.phase * 4.5) * 0.26);
-            const sc = ms.baseScale * (0.72 + tM * 0.88);
+            ms.sprite.position.set(
+              ms.bx + Math.sin(wt * 0.85 + ms.phase * 6.2) * 0.44,
+              ms.by + tM * 2.25,
+              ms.bz + Math.cos(wt * 0.68 + ms.phase * 4.5) * 0.24
+            );
+            const sc = ms.baseScale * (0.72 + tM * 0.86);
             ms.sprite.scale.set(sc, sc * 0.78, 1);
-            ms.mat.opacity = Math.sin(tM * Math.PI) * 0.34 * darkOn;
+            ms.mat.opacity = Math.sin(tM * Math.PI) * 0.30 * darkOn;
           }
           for (let i = 0; i < ffx.bubbles.length; i++) {
             const bb = ffx.bubbles[i];
             const wv = wt * bb.speed + bb.phase;
-            bb.sprite.position.set(bb.bx + Math.sin(wv * 0.72) * bb.ampX, bb.by + Math.sin(wv) * bb.ampY, bb.bz + Math.cos(wv * 0.58) * bb.ampX * 0.6);
-            const br = bb.baseSize * (1.0 + Math.sin(wv * 1.65) * 0.045);
+            bb.sprite.position.set(
+              bb.bx + Math.sin(wv * 0.72) * bb.ampX,
+              bb.by + Math.sin(wv) * bb.ampY,
+              bb.bz + Math.cos(wv * 0.58) * bb.ampX * 0.6
+            );
+            const br = bb.baseSize * (1.0 + Math.sin(wv * 1.65) * 0.04);
             bb.sprite.scale.set(br, br, 1);
+          }
+          for (let i = 0; i < ffx.orbs.length; i++) {
+            const ob = ffx.orbs[i];
+            ob.mesh.position.y = ob.baseY + Math.sin(wt * ob.speed + ob.phase) * ob.amp;
           }
         }
       } else if (this.nostalgiaGroup && this.nostalgiaGroup.visible && this.nostalgiaFlicker.length) {
