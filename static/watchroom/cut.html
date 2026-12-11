@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<title>CUT ROOM · 컷 편집대 · FILM ARCHIVE</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=114">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=114">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Noto+Serif+KR:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/watchroom/cut.css?v=429">
+</head>
+<body class="mode-edit">
+  <header class="topbar">
+    <div class="tb-left">
+      <a class="tb-back" href="/together" title="온라인 시네마로 돌아가기" aria-label="돌아가기">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </a>
+      <a class="tb-brand" href="/cut" id="brandLink" title="CUT ROOM">
+        <span class="tb-dot"></span>
+        <span>CUT ROOM</span>
+      </a>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <input id="projTitle" class="tb-title" type="text" maxlength="60" placeholder="무제 편집본" aria-label="편집본 제목" autocomplete="off">
+      <span id="dirtyDot" class="tb-dirty" hidden title="저장되지 않은 변경 사항">미저장</span>
+    </div>
+    <div class="tb-right">
+      <div class="seg" role="tablist" aria-label="화면 모드">
+        <button type="button" id="btnModeEdit" class="seg-btn is-on" role="tab" aria-selected="true">편집</button>
+        <button type="button" id="btnModeView" class="seg-btn" role="tab" aria-selected="false">감상</button>
+      </div>
+      <button type="button" id="btnGallery" class="btn">작품</button>
+      <button type="button" id="btnSave" class="btn btn-accent">저장</button>
+      <button type="button" id="btnShare" class="btn">링크 복사</button>
+      <div class="menu-wrap">
+        <button type="button" id="btnMore" class="btn btn-ico" aria-haspopup="menu" aria-expanded="false" aria-label="더보기" title="더보기">⋯</button>
+        <div id="moreMenu" class="pop-menu" role="menu" hidden>
+          <button type="button" id="mNew" role="menuitem">새 빈 프로젝트</button>
+          <button type="button" id="mFork" role="menuitem">현재 편집 복제 (리컷)</button>
+          <div class="pop-div"></div>
+          <button type="button" id="mExport" role="menuitem">JSON 내보내기 (.facut.json)</button>
+          <button type="button" id="mImport" role="menuitem">JSON 불러오기</button>
+          <div class="pop-div"></div>
+          <button type="button" id="mHelp" role="menuitem">단축키 · 안내</button>
+        </div>
+        <input type="file" id="importFile" accept=".json,.facut.json,application/json" hidden>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 메인 뷰어 컬럼 -->
+    <section class="stage-col" aria-label="미리보기 스테이지">
+      <div id="stageShell" class="stage-shell">
+        <div class="stage-center">
+          <div id="stageViewport" class="stage-viewport" data-aspect="16:9">
+            <div id="ytWrap" class="yt-wrap" data-tone="none">
+              <div id="ytLayerA" class="yt-slot"><div id="ytSlotA"></div></div>
+              <div id="ytLayerB" class="yt-slot"><div id="ytSlotB"></div></div>
+            </div>
+            <div id="grainLayer" class="grain-layer" aria-hidden="true"></div>
+            <div id="cardLayer" class="card-layer" hidden>
+              <div class="card-inner">
+                <div id="cardSub" class="card-sub"></div>
+                <div id="cardText" class="card-text"></div>
+              </div>
+            </div>
+            <div id="errLayer" class="err-layer" hidden>
+              <div class="err-inner">
+                <span class="err-kicker">UNAVAILABLE CLIP</span>
+                <b id="errTitle">외부 재생이 제한된 영상입니다</b>
+                <p id="errNote"></p>
+                <a id="errLink" href="#" target="_blank" rel="noopener noreferrer">YouTube에서 원본 열기 ↗</a>
+              </div>
+            </div>
+            <div id="emptyLayer" class="empty-layer">
+              <div class="empty-inner">
+                <p class="empty-kicker">YOUTUBE NON-DESTRUCTIVE CUT EDITOR</p>
+                <h2>다운로드 없이 유튜브 구간만 이어 붙이기</h2>
+                <p class="empty-desc">원하는 영상의 몇 초만 골라 자르고, 검은 정적과 자막, 배경음악을 얹어 링크로 공유할 수 있습니다. (최대 10분 · 60컷)</p>
+                <div class="empty-actions">
+                  <button type="button" id="eAddClip" class="btn btn-accent">+ 첫 유튜브 클립 추가</button>
+                  <button type="button" id="eAddCard" class="btn">+ 타이틀 카드로 시작</button>
+                  <button type="button" id="eBrowse" class="btn">공개 작품 보기</button>
+                </div>
+              </div>
+            </div>
+            <div id="fadeCurtain" class="fade-curtain" aria-hidden="true"></div>
+            <div id="subLayer" class="sub-layer" data-pos="bottom" data-style="cinema" hidden>
+              <span id="subText" class="sub-text"></span>
+            </div>
+            <div id="stageClick" class="stage-click" title="재생 / 일시정지 (Space)"></div>
+            <div id="stageHud" class="stage-hud" hidden>
+              <span id="hudCut">01 / 01</span>
+              <span id="hudBuf" class="hud-buf" hidden>버퍼링…</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 트랜스포트 바 -->
+        <div class="transport">
+          <div class="tr-left">
+            <button type="button" id="btnPrev" class="t-btn" title="이전 컷 ([)" aria-label="이전 컷">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button type="button" id="btnPlay" class="t-btn t-play" title="재생 / 일시정지 (Space)" aria-label="재생">
+              <svg id="icoPlay" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="icoPause" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" hidden><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button type="button" id="btnNext" class="t-btn" title="다음 컷 (])" aria-label="다음 컷">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+            <span class="timecode" aria-live="off">
+              <b id="tcNow">00:00.0</b>
+              <span class="tc-sl">/</span>
+              <span id="tcTot">00:00.0</span>
+            </span>
+          </div>
+          <div class="tr-mid">
+            <input id="miniScrub" class="mini-scrub" type="range" min="0" max="1" step="0.05" value="0" aria-label="재생 위치">
+          </div>
+          <div class="tr-right">
+            <button type="button" id="btnLoop" class="t-chip is-on" title="반복 재생">반복</button>
+            <button type="button" id="btnYtInteract" class="t-chip" title="유튜브 플레이어 직접 클릭/음소거 해제 허용">YT 조작</button>
+            <button type="button" id="btnFs" class="t-btn" title="전체화면 (M)" aria-label="전체화면">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 감상 모드 메타 바 -->
+      <div id="viewMeta" class="view-meta">
+        <div class="vm-main">
+          <div class="vm-title-row">
+            <h1 id="vmTitle">무제 편집본</h1>
+            <a id="vmParent" class="vm-parent" href="#" hidden></a>
+          </div>
+          <p id="vmSub" class="vm-sub"></p>
+          <p id="vmDesc" class="vm-desc" hidden></p>
+        </div>
+        <div class="vm-actions">
+          <button type="button" id="vmLike" class="btn" hidden>
+            <span id="vmLikeIco">♡</span> <span id="vmLikeCnt">0</span>
+          </button>
+          <button type="button" id="vmFork" class="btn btn-accent">복제해서 리컷</button>
+          <button type="button" id="vmEdit" class="btn">타임라인 열기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 우측 인스펙터 패널 -->
+    <aside class="inspector" aria-label="편집 패널">
+      <nav class="ins-tabs" role="tablist">
+        <button type="button" class="ins-tab is-on" data-tab="source" role="tab" aria-selected="true">추가</button>
+        <button type="button" class="ins-tab" data-tab="edit" role="tab" aria-selected="false">선택</button>
+        <button type="button" class="ins-tab" data-tab="bgm" role="tab" aria-selected="false">음악</button>
+        <button type="button" class="ins-tab" data-tab="look" role="tab" aria-selected="false">화면</button>
+      </nav>
+
+      <div class="ins-body">
+        <!-- 탭 1: 소스 추가 / 유튜브 검색 -->
+        <div class="ins-pane is-on" data-pane="source">
+          <div class="sec">
+            <label class="lbl" for="urlIn">유튜브 링크로 바로 추가</label>
+            <div class="in-row">
+              <input id="urlIn" class="inp" type="text" placeholder="URL 또는 11자리 영상 ID" autocomplete="off">
+              <button type="button" id="btnAddUrl" class="btn btn-sm btn-accent">추가</button>
+            </div>
+            <div class="in-grid2 mt6">
+              <div>
+                <label class="mini-lbl" for="urlStart">시작 (초 / 분:초)</label>
+                <input id="urlStart" class="inp mono" type="text" value="0:10" autocomplete="off">
+              </div>
+              <div>
+                <label class="mini-lbl" for="urlEnd">끝 (초 / 분:초)</label>
+                <input id="urlEnd" class="inp mono" type="text" value="0:15" autocomplete="off">
+              </div>
+            </div>
+            <button type="button" id="btnUrlTrim" class="btn btn-full btn-sm mt6">링크 열고 원본에서 IN/OUT 고르기</button>
+          </div>
+
+          <div class="sec">
+            <label class="lbl" for="ytQ">유튜브 검색</label>
+            <form id="ytSearchForm" class="in-row">
+              <input id="ytQ" class="inp" type="text" maxlength="80" placeholder="영화 제목, 장면, OST 검색…" autocomplete="off">
+              <button type="submit" id="btnYtSearch" class="btn btn-sm">검색</button>
+            </form>
+            <div id="ytResults" class="yt-results">
+              <p class="hint">검색 결과에서 <b>구간+</b>를 누르면 원본에서 IN/OUT을 고른 뒤 추가되고, <b>BGM</b>을 누르면 배경음악으로 지정됩니다.</p>
+            </div>
+          </div>
+
+          <div class="sec">
+            <span class="lbl">카드 · 자막 · 시작 틀</span>
+            <div class="chip-grid">
+              <button type="button" id="qAddBlack" class="btn btn-sm">+ 검은 정적 1.5초</button>
+              <button type="button" id="qAddTitle" class="btn btn-sm">+ 중간 자막 카드</button>
+              <button type="button" id="qAddSub" class="btn btn-sm">+ 하단 자막 (T)</button>
+              <button type="button" id="qTplEssay" class="btn btn-sm">타이틀+엔딩 뼈대</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 탭 2: 선택된 클립 / 카드 / 자막 속성 -->
+        <div class="ins-pane" data-pane="edit">
+          <div id="insNone" class="empty-ins">
+            <p>타임라인에서 클립이나 자막을 선택하면 여기서 세밀하게 다듬을 수 있습니다.</p>
+          </div>
+
+          <!-- 유튜브 클립 인스펙터 -->
+          <div id="insYt" hidden>
+            <div class="sec">
+              <div class="sec-hd">
+                <span class="lbl" style="margin:0">유튜브 클립</span>
+                <a id="cYtLink" class="ext-link" href="#" target="_blank" rel="noopener noreferrer">원본 ↗</a>
+              </div>
+              <input id="cTitle" class="inp mt6" type="text" maxlength="90" placeholder="클립 메모/제목">
+              <button type="button" id="cOpenTrim" class="btn btn-accent btn-full btn-sm mt8">원본에서 IN / OUT 잡기</button>
+            </div>
+
+            <div class="sec">
+              <div class="sec-hd">
+                <span class="lbl" style="margin:0">재생 구간</span>
+                <span id="cDurBadge" class="badge mono">5.0s</span>
+              </div>
+              <div class="in-grid2 mt6">
+                <div>
+                  <label class="mini-lbl" for="cStart">IN (시작)</label>
+                  <input id="cStart" class="inp mono" type="text" autocomplete="off">
+                  <div class="nudge-row">
+                    <button type="button" data-nudge="start:-1">-1</button>
+                    <button type="button" data-nudge="start:-0.1">-0.1</button>
+                    <button type="button" data-nudge="start:0.1">+0.1</button>
+                    <button type="button" data-nudge="start:1">+1</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="mini-lbl" for="cEnd">OUT (끝)</label>
+                  <input id="cEnd" class="inp mono" type="text" autocomplete="off">
+                  <div class="nudge-row">
+                    <button type="button" data-nudge="end:-1">-1</button>
+                    <button type="button" data-nudge="end:-0.1">-0.1</button>
+                    <button type="button" data-nudge="end:0.1">+0.1</button>
+                    <button type="button" data-nudge="end:1">+1</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sec">
+              <div class="sec-hd">
+                <label class="lbl" style="margin:0" for="cVol">원본 음량</label>
+                <div class="inline-end">
+                  <span id="cVolVal" class="mono mut">100%</span>
+                  <button type="button" id="cMute" class="t-chip">음소거</button>
+                </div>
+              </div>
+              <input id="cVol" class="rng mt6" type="range" min="0" max="100" step="1" value="100">
+
+              <label class="lbl mt12">배속</label>
+              <div id="cRateRow" class="rate-row">
+                <button type="button" data-rate="0.5">0.5×</button>
+                <button type="button" data-rate="0.75">0.75×</button>
+                <button type="button" data-rate="1">1×</button>
+                <button type="button" data-rate="1.25">1.25×</button>
+                <button type="button" data-rate="1.5">1.5×</button>
+                <button type="button" data-rate="2">2×</button>
+              </div>
+
+              <div class="sec-hd mt12">
+                <label class="lbl" style="margin:0" for="cZoom">화면 확대 (여백 잘라내기)</label>
+                <span id="cZoomVal" class="mono mut">1.00×</span>
+              </div>
+              <input id="cZoom" class="rng mt6" type="range" min="1" max="1.8" step="0.02" value="1">
+
+              <label class="lbl mt12">컷 전환 (진입)</label>
+              <div class="seg seg-full" id="cTransRow">
+                <button type="button" class="seg-btn" data-trans="cut">하드 컷</button>
+                <button type="button" class="seg-btn" data-trans="fade">암전 페이드</button>
+              </div>
+
+              <label class="lbl mt12" for="cNote">결손 대체 메모 (선택)</label>
+              <input id="cNote" class="inp" type="text" maxlength="80" placeholder="임베드 차단 시 화면에 대신 표시">
+            </div>
+
+            <div class="sec act-bar">
+              <button type="button" id="cMoveL" class="btn btn-sm" title="앞으로 이동">◀</button>
+              <button type="button" id="cMoveR" class="btn btn-sm" title="뒤로 이동">▶</button>
+              <button type="button" id="cSplit" class="btn btn-sm" title="재생헤드 위치에서 분할 (S)">분할</button>
+              <button type="button" id="cDup" class="btn btn-sm">복제</button>
+              <button type="button" id="cDel" class="btn btn-sm btn-bad">삭제</button>
+            </div>
+          </div>
+
+          <!-- 정적 / 중간 자막 카드 인스펙터 -->
+          <div id="insCard" hidden>
+            <div class="sec">
+              <span class="lbl">암전 · 중간 자막 카드</span>
+              <div class="sec-hd mt6">
+                <label class="mini-lbl" for="kDur">길이 (초)</label>
+                <div class="nudge-row">
+                  <button type="button" data-kdur="0.8">0.8s</button>
+                  <button type="button" data-kdur="1.5">1.5s</button>
+                  <button type="button" data-kdur="3">3s</button>
+                  <button type="button" data-kdur="5">5s</button>
+                </div>
+              </div>
+              <input id="kDur" class="inp mono mt4" type="number" min="0.4" max="60" step="0.1" value="2.0">
+
+              <label class="lbl mt12">배경</label>
+              <div id="kBgRow" class="swatch-row">
+                <button type="button" data-bg="#000000" style="--sw:#000000">순흑</button>
+                <button type="button" data-bg="#0d0d10" style="--sw:#0d0d10">먹색</button>
+                <button type="button" data-bg="#f3f0e8" style="--sw:#f3f0e8">지류</button>
+              </div>
+
+              <label class="lbl mt12" for="kSub">상단 보조 문구 (선택)</label>
+              <input id="kSub" class="inp" type="text" maxlength="80" placeholder="예: PART I · 1968">
+
+              <label class="lbl mt12" for="kText">본문 (비우면 완전 암전)</label>
+              <textarea id="kText" class="inp ta" rows="3" maxlength="140" placeholder="최대 3줄 입력…"></textarea>
+
+              <label class="lbl mt12">컷 전환 (진입)</label>
+              <div class="seg seg-full" id="kTransRow">
+                <button type="button" class="seg-btn" data-trans="cut">하드 컷</button>
+                <button type="button" class="seg-btn" data-trans="fade">암전 페이드</button>
+              </div>
+            </div>
+
+            <div class="sec act-bar">
+              <button type="button" id="kMoveL" class="btn btn-sm">◀</button>
+              <button type="button" id="kMoveR" class="btn btn-sm">▶</button>
+              <button type="button" id="kDup" class="btn btn-sm">복제</button>
+              <button type="button" id="kDel" class="btn btn-sm btn-bad">삭제</button>
+            </div>
+          </div>
+
+          <!-- 자막 큐 인스펙터 -->
+          <div id="insSub" hidden>
+            <div class="sec">
+              <span class="lbl">자막</span>
+              <div class="in-grid2 mt6">
+                <div>
+                  <div class="sec-hd"><label class="mini-lbl" for="sT0">시작</label><button type="button" id="sSnap0" class="link-btn">현재시간</button></div>
+                  <input id="sT0" class="inp mono" type="text" autocomplete="off">
+                </div>
+                <div>
+                  <div class="sec-hd"><label class="mini-lbl" for="sT1">끝</label><button type="button" id="sSnap1" class="link-btn">현재시간</button></div>
+                  <input id="sT1" class="inp mono" type="text" autocomplete="off">
+                </div>
+              </div>
+
+              <label class="lbl mt12" for="sText">내용</label>
+              <textarea id="sText" class="inp ta" rows="3" maxlength="160" placeholder="자막 대사 또는 해설 (최대 3줄)"></textarea>
+
+              <label class="lbl mt12">위치</label>
+              <div class="seg seg-full" id="sPosRow">
+                <button type="button" class="seg-btn" data-pos="bottom">하단</button>
+                <button type="button" class="seg-btn" data-pos="center">중앙</button>
+                <button type="button" class="seg-btn" data-pos="top">상단</button>
+              </div>
+
+              <label class="lbl mt12">서체 스타일</label>
+              <div class="seg seg-full" id="sStyleRow">
+                <button type="button" class="seg-btn" data-style="cinema">시네마</button>
+                <button type="button" class="seg-btn" data-style="box">박스</button>
+                <button type="button" class="seg-btn" data-style="serif">명조</button>
+              </div>
+            </div>
+
+            <div class="sec act-bar">
+              <button type="button" id="sDup" class="btn btn-sm">복제</button>
+              <button type="button" id="sDel" class="btn btn-sm btn-bad">삭제</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 탭 3: 배경음악 (유튜브 / 로컬 파일) -->
+        <div class="ins-pane" data-pane="bgm">
+          <div class="sec">
+            <span class="lbl">배경음악 소스</span>
+            <div class="seg seg-full" id="bgmKindRow">
+              <button type="button" class="seg-btn is-on" data-kind="none">없음</button>
+              <button type="button" class="seg-btn" data-kind="youtube">유튜브</button>
+              <button type="button" class="seg-btn" data-kind="local">로컬 파일</button>
+            </div>
+          </div>
+
+          <div id="bgmYtBox" class="sec" hidden>
+            <label class="lbl" for="bgmUrl">유튜브 음악 링크</label>
+            <div class="in-row">
+              <input id="bgmUrl" class="inp" type="text" placeholder="URL 또는 영상 ID" autocomplete="off">
+              <button type="button" id="btnSetBgm" class="btn btn-sm btn-accent">적용</button>
+            </div>
+            <p id="bgmTitleRead" class="mut small mt6"></p>
+            <p class="hint mt6">유튜브 임베드 정책을 고려해 음악 재생 시 좌측 하단 204×204 미니 모니터가 표시됩니다. 검색 탭의 <b>BGM</b> 버튼으로도 바로 넣을 수 있습니다.</p>
+          </div>
+
+          <div id="bgmLocalBox" class="sec" hidden>
+            <label class="lbl" for="bgmFile">오디오 파일 선택 (MP3 · WAV · M4A · OGG)</label>
+            <input id="bgmFile" class="file-inp" type="file" accept="audio/*">
+            <p id="bgmLocalRead" class="mut small mt6"></p>
+            <p class="hint mt6">로컬 오디오는 현재 브라우저 미리보기 전용이며, 링크 저장·공유 시 서버에 업로드되지 않습니다.</p>
+          </div>
+
+          <div id="bgmCtrlBox" class="sec" hidden>
+            <div class="sec-hd">
+              <label class="lbl" style="margin:0" for="bgmVol">음악 음량</label>
+              <span id="bgmVolVal" class="mono mut">55%</span>
+            </div>
+            <input id="bgmVol" class="rng mt6" type="range" min="0" max="100" step="1" value="55">
+
+            <div class="in-grid3 mt12">
+              <div>
+                <label class="mini-lbl" for="bgmStart">곡 시작점</label>
+                <input id="bgmStart" class="inp mono" type="text" value="0:00" title="음악 트랙 안에서 시작할 초">
+              </div>
+              <div>
+                <div class="sec-hd"><label class="mini-lbl" for="bgmOffset">등장 시점</label><button type="button" id="bgmSnapIn" class="link-btn">현재</button></div>
+                <input id="bgmOffset" class="inp mono" type="text" value="0:00" title="타임라인에서 음악이 시작될 초">
+              </div>
+              <div>
+                <div class="sec-hd"><label class="mini-lbl" for="bgmEndAt">차단 시점</label><button type="button" id="bgmSnapOut" class="link-btn">현재</button></div>
+                <input id="bgmEndAt" class="inp mono" type="text" value="0" title="0이면 끝까지 재생, 값을 넣으면 해당 초에 정적 차단">
+              </div>
+            </div>
+            <p class="hint mt6">차단 시점에 초를 넣으면 그 순간 음악이 뚝 끊기며 정적으로 전환됩니다. (0 = 끝까지)</p>
+            <label class="chk mt10"><input type="checkbox" id="bgmLoop" checked> 트랙 끝나면 반복 재생</label>
+            <button type="button" id="btnMuteAllClips" class="btn btn-sm btn-full mt10">모든 영상 클립 음소거 (음악만 살리기)</button>
+          </div>
+        </div>
+
+        <!-- 탭 4: 화면비 · 색감 · 프로젝트 정보 -->
+        <div class="ins-pane" data-pane="look">
+          <div class="sec">
+            <span class="lbl">화면비 마스크</span>
+            <div class="chip-row" id="aspectRow">
+              <button type="button" class="t-chip is-on" data-aspect="16:9">16:9</button>
+              <button type="button" class="t-chip" data-aspect="1.85:1">1.85:1</button>
+              <button type="button" class="t-chip" data-aspect="2.39:1">2.39:1</button>
+              <button type="button" class="t-chip" data-aspect="4:3">4:3</button>
+              <button type="button" class="t-chip" data-aspect="1:1">1:1</button>
+            </div>
+
+            <span class="lbl mt14">톤 · 필터</span>
+            <div class="chip-grid" id="toneRow">
+              <button type="button" class="btn btn-sm is-on" data-tone="none">원본</button>
+              <button type="button" class="btn btn-sm" data-tone="bw">흑백</button>
+              <button type="button" class="btn btn-sm" data-tone="bw_hi">고대비 흑백</button>
+              <button type="button" class="btn btn-sm" data-tone="warm">웜 필름</button>
+              <button type="button" class="btn btn-sm" data-tone="cold">콜드 블루</button>
+              <button type="button" class="btn btn-sm" data-tone="faded">페이드</button>
+            </div>
+
+            <div class="sec-hd mt14">
+              <label class="lbl" style="margin:0" for="grainRng">필름 그레인</label>
+              <span id="grainVal" class="mono mut">0%</span>
+            </div>
+            <input id="grainRng" class="rng mt6" type="range" min="0" max="0.35" step="0.01" value="0">
+
+            <label class="chk mt12"><input type="checkbox" id="fadeEdges"> 시작 / 끝 0.7초 암전 페이드</label>
+          </div>
+
+          <div class="sec">
+            <label class="lbl" for="projDesc">작품 설명</label>
+            <textarea id="projDesc" class="inp ta" rows="3" maxlength="200" placeholder="사용한 영화나 편집 의도를 짧게 남겨 주세요"></textarea>
+            <label class="chk mt10"><input type="checkbox" id="projPublic" checked> 공개 갤러리에 표시 (해제 시 링크 보유자만 감상)</label>
+            <button type="button" id="btnDeleteProj" class="btn btn-sm btn-bad btn-full mt12" hidden>저장된 편집본 삭제</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- YouTube BGM 가시 미니 모니터 (204×204 프레임) -->
+  <div id="bgmMonitor" class="bgm-monitor" hidden aria-label="유튜브 배경음악 모니터">
+    <div class="bm-hd">
+      <span class="bm-tag">BGM</span>
+      <span id="bmState" class="bm-state">대기</span>
+      <button type="button" id="bmMute" class="bm-btn" title="배경음악 음소거">소리</button>
+    </div>
+    <div class="bm-frame"><div id="ytBgmSlot"></div></div>
+  </div>
+  <audio id="localAudio" preload="auto"></audio>
+
+  <!-- 하단 멀티트랙 타임라인 -->
+  <section class="timeline-dock" aria-label="타임라인">
+    <div class="tl-bar">
+      <div class="tl-tools">
+        <button type="button" id="tlAddClip" class="btn btn-xs">+ 클립</button>
+        <button type="button" id="tlAddBlack" class="btn btn-xs">+ 암전</button>
+        <button type="button" id="tlAddCard" class="btn btn-xs">+ 자막카드</button>
+        <button type="button" id="tlAddSub" class="btn btn-xs">+ 자막</button>
+        <span class="tl-div"></span>
+        <button type="button" id="tlSplit" class="btn btn-xs" title="재생헤드 위치에서 클립 분할 (S)">분할</button>
+      </div>
+      <div class="tl-meta">
+        <span id="tlStat" class="mono mut">0컷 · 00:00.0 / 10:00</span>
+        <button type="button" id="tlFit" class="btn btn-xs" title="전체 길이에 맞춤">맞춤</button>
+        <input id="tlZoom" class="rng tl-zoom" type="range" min="10" max="96" step="2" value="38" aria-label="타임라인 확대">
+      </div>
+    </div>
+    <div id="tlScroll" class="tl-scroll">
+      <div id="tlCanvas" class="tl-canvas">
+        <div class="tl-row tl-ruler-row">
+          <div class="tl-head">TIME</div>
+          <div id="tlRuler" class="tl-lane tl-ruler" aria-label="시간 눈금"></div>
+        </div>
+        <div class="tl-row tl-v-row">
+          <div class="tl-head">V1<small>영상</small></div>
+          <div id="tlVideo" class="tl-lane"></div>
+        </div>
+        <div class="tl-row tl-t-row">
+          <div class="tl-head">T1<small>자막</small></div>
+          <div id="tlSubs" class="tl-lane"></div>
+        </div>
+        <div class="tl-row tl-a-row">
+          <div class="tl-head">A1<small>음악</small></div>
+          <div id="tlAudio" class="tl-lane"></div>
+        </div>
+        <div id="playhead" class="playhead" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- IN / OUT 구간 선택 모달 -->
+  <div id="trimModal" class="modal" role="dialog" aria-modal="true" aria-label="클립 구간 선택" hidden>
+    <div class="modal-box modal-lg">
+      <div class="modal-hd">
+        <div>
+          <b>원본에서 IN / OUT 구간 고르기</b>
+          <span id="trimName" class="mut small"></span>
+        </div>
+        <button type="button" class="m-close" data-close="trimModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="trim-stage"><div id="ytTrimSlot"></div></div>
+      <div class="trim-bar">
+        <div class="trim-btns">
+          <button type="button" id="trPlay" class="btn btn-sm">재생/정지</button>
+          <button type="button" id="trBack1" class="btn btn-sm mono">-1s</button>
+          <button type="button" id="trFwd1" class="btn btn-sm mono">+1s</button>
+          <button type="button" id="trSetIn" class="btn btn-sm btn-accent">IN 잡기 (I)</button>
+          <button type="button" id="trSetOut" class="btn btn-sm btn-accent">OUT 잡기 (O)</button>
+          <button type="button" id="trPreview" class="btn btn-sm">구간 미리보기</button>
+        </div>
+        <div class="trim-read mono">
+          <span>현재 <b id="trCur">00:00.0</b></span>
+          <span>IN <input id="trIn" class="inp mono tr-inp" type="text"></span>
+          <span>OUT <input id="trOut" class="inp mono tr-inp" type="text"></span>
+          <span id="trDur" class="badge">5.0s</span>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <span class="hint">단축키: <kbd>I</kbd> 시작 · <kbd>O</kbd> 끝 · <kbd>←/→</kbd> ±1초 · <kbd>Shift+←/→</kbd> ±0.1초</span>
+        <div class="ft-btns">
+          <button type="button" class="btn" data-close="trimModal">취소</button>
+          <button type="button" id="trApply" class="btn btn-accent">구간 적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공개 / 내 작품 갤러리 모달 -->
+  <div id="galleryModal" class="modal" role="dialog" aria-modal="true" aria-label="편집 작품 목록" hidden>
+    <div class="modal-box modal-xl">
+      <div class="modal-hd">
+        <b>컷 편집대 작품</b>
+        <button type="button" class="m-close" data-close="galleryModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="gal-bar">
+        <div class="seg">
+          <button type="button" id="gTabPub" class="seg-btn is-on">공개 작품</button>
+          <button type="button" id="gTabMine" class="seg-btn">내 작품</button>
+        </div>
+        <select id="gSort" class="inp gal-sort" aria-label="정렬">
+          <option value="recent">최신순</option>
+          <option value="popular">인기순</option>
+        </select>
+      </div>
+      <div id="galGrid" class="gal-grid"></div>
+    </div>
+  </div>
+
+  <!-- 저장 모달 -->
+  <div id="saveModal" class="modal" role="dialog" aria-modal="true" aria-label="편집본 저장" hidden>
+    <div class="modal-box modal-sm">
+      <div class="modal-hd">
+        <b>편집본 저장 · 공유 링크 발급</b>
+        <button type="button" class="m-close" data-close="saveModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="saveLoginNote" class="notice" hidden>
+          서버 저장과 짧은 링크(/cut/코드) 발급은 로그인이 필요합니다. 비로그인 상태에서도 <b>임시 URL 링크 복사</b>나 <b>JSON 내보내기</b>는 바로 쓸 수 있습니다.
+          <div class="mt6"><a href="/login" class="btn btn-xs btn-accent" style="text-decoration:none">로그인하러 가기</a></div>
+        </div>
+        <label class="lbl" for="svTitle">제목</label>
+        <input id="svTitle" class="inp" type="text" maxlength="60" placeholder="예: 1968 vs 2018 컷 비교">
+        <label class="lbl mt12" for="svDesc">설명 (선택)</label>
+        <textarea id="svDesc" class="inp ta" rows="3" maxlength="200" placeholder="사용한 영화나 감상 메모"></textarea>
+        <label class="chk mt10"><input type="checkbox" id="svPublic" checked> 공개 갤러리에 표시 (해제 시 링크 보유자만 감상)</label>
+        <p id="svLocalWarn" class="hint warn mt8" hidden>현재 로컬 오디오 파일을 사용 중입니다. 로컬 파일은 서버에 저장되지 않으므로 공유 시 배경음악이 비어 있게 됩니다.</p>
+        <p id="svErr" class="err-msg mt6" role="alert"></p>
+      </div>
+      <div class="modal-ft">
+        <button type="button" id="svCopyHash" class="btn btn-sm">임시 링크 복사</button>
+        <div class="ft-btns">
+          <button type="button" id="svSaveNew" class="btn btn-accent">새 링크로 저장</button>
+          <button type="button" id="svUpdate" class="btn btn-accent" hidden>덮어쓰기 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 단축키 · 안내 모달 -->
+  <div id="helpModal" class="modal" role="dialog" aria-modal="true" aria-label="단축키 및 안내" hidden>
+    <div class="modal-box modal-sm">
+      <div class="modal-hd">
+        <b>단축키 · 작동 방식</b>
+        <button type="button" class="m-close" data-close="helpModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="kv"><span>재생 / 일시정지</span><kbd>Space</kbd></div>
+        <div class="kv"><span>뒤로 / 앞으로 0.2초</span><kbd>← / →</kbd></div>
+        <div class="kv"><span>뒤로 / 앞으로 2초</span><kbd>J / L</kbd></div>
+        <div class="kv"><span>일시정지</span><kbd>K</kbd></div>
+        <div class="kv"><span>이전 / 다음 컷</span><kbd>[ / ]</kbd></div>
+        <div class="kv"><span>현재 위치에서 클립 분할</span><kbd>S</kbd></div>
+        <div class="kv"><span>현재 위치에 자막 추가</span><kbd>T</kbd></div>
+        <div class="kv"><span>전체화면 전환</span><kbd>M</kbd></div>
+        <div class="kv"><span>저장 모달 열기</span><kbd>Ctrl/Cmd + S</kbd></div>
+        <div class="kv"><span>선택 항목 삭제</span><kbd>Delete</kbd></div>
+        <div class="pop-div mt12"></div>
+        <ul class="help-notes">
+          <li>영상 파일을 서버에 저장·재인코딩하지 않고 타임스탬프와 연출 정보(JSON)만 기록해 가볍게 공유합니다. (MP4 추출은 지원하지 않습니다.)</li>
+          <li>임베드가 차단된 유튜브 클립은 재생 중 대체 카드로 표시되며, 타임라인과 배경음악은 멈추지 않고 이어집니다.</li>
+          <li>네트워크 상태에 따라 컷 전환 시 보통 0.1~0.5초 내외의 짧은 버퍼링이 생길 수 있으며, 모바일 브라우저에서는 동시 재생·개별 음량 제어가 제한될 수 있습니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/watchroom/cut.js?v=429" defer></script>
+</body>
+</html>

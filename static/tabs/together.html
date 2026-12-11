@@ -264,6 +264,10 @@
   .arch-props button[aria-pressed="true"]{background:#f4f4f7;color:#111114;border-color:#f4f4f7}
   html[data-mode="light"] .arch-props button[aria-pressed="true"]{background:#141416;color:#fff;border-color:#141416}
 
+  .cut-btn{text-decoration:none;border-color:rgba(214,177,112,.48);color:#e6cb99}
+  .cut-btn:hover{border-color:#e6cb99;color:#f5e1bc}
+  html[data-mode="light"] .cut-btn{border-color:rgba(154,112,42,.45);color:#8a611e}
+  html[data-mode="light"] .cut-btn:hover{border-color:#6d4a12;color:#5a3b0b}
 </style>
 </head>
 <body>
@@ -278,6 +282,7 @@
         <input id="code" placeholder="방 코드 또는 초대 링크" autocomplete="off" aria-label="방 코드 또는 초대 링크">
         <button type="button" id="join">입장</button>
       </div>
+      <a class="icon-btn cut-btn" href="/cut" target="_top" title="유튜브 구간 컷 편집대 열기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg> 컷 편집대</a>
       <button type="button" class="icon-btn" id="refresh" title="목록 새로고침">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         새로고침
@@ -287,7 +292,7 @@
 
   <section class="hall-sec" aria-label="상영관 선택">
     <div class="sec-bar">
-      <span class="sec-lbl">상영관 아키텍처 · 24 HALLS</span>
+      <span class="sec-lbl">상영관 아키텍처 · 25 HALLS</span>
       <span class="sec-hint">선택한 상영관이 개설 설정에 즉시 반영됩니다</span>
     </div>
     <button type="button" class="mob-hall-pick" id="mobHallPick" aria-haspopup="dialog">
@@ -295,12 +300,12 @@
         <div class="mhp-top"><span class="mhp-name" id="mhpName">클래식</span><span class="mhp-ratio" id="mhpRatio">16:9</span></div>
         <span class="mhp-desc" id="mhpDesc">버건디 벨벳 · 벽등 스탠다드관</span>
       </div>
-      <span class="mhp-cta">24개 선택 ›</span>
+      <span class="mhp-cta">25개 선택 ›</span>
     </button>
     <div class="hall-grid" id="hallGrid"></div>
     <div class="hp-modal" id="hpModal" role="dialog" aria-modal="true" aria-label="상영관 선택">
       <div class="hp-sheet">
-        <div class="hp-hd"><b>상영관 아키텍처 · 24 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
+        <div class="hp-hd"><b>상영관 아키텍처 · 25 HALLS</b><button type="button" class="hp-close" id="hpClose" aria-label="닫기">✕</button></div>
         <div class="hp-cats" id="hpCats" role="tablist"></div>
         <div class="hp-grid" id="hpGrid"></div>
       </div>

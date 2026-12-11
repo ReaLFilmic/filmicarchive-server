@@ -5979,3 +5979,524 @@ def shop3d_page():
     resp = current_app.send_static_file("watchroom/shop3d.html")
     resp.headers["Cache-Control"] = "no-cache"
     return resp
+
+
+# ──────────────────────────── 컷 편집대 (유튜브 비파괴 타임라인 편집 · v429) ────────────────────────────
+
+_CUT_LOCK = threading.Lock()
+_CUT_TABLE_READY = False
+_CUT_CODE_RE = re.compile(r"^[a-z0-9]{6,12}$")
+_CUT_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+_CUT_ASPECTS = ("16:9", "4:3", "1.85:1", "2.39:1", "1:1")
+_CUT_TONES = ("none", "bw", "bw_hi", "warm", "cold", "faded")
+_CUT_RATES = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+_CUT_CARD_BGS = ("#000000", "#0d0d10", "#f3f0e8")
+_CUT_SUB_POS = ("bottom", "center", "top")
+_CUT_SUB_STYLES = ("cinema", "box", "serif")
+_CUT_MAX_CLIPS = 60
+_CUT_MAX_SUBS = 160
+_CUT_MAX_TOTAL_SEC = 600.0
+_CUT_MAX_PER_USER = 40
+
+
+def _ensure_cuts_table():
+    global _CUT_TABLE_READY
+    if _CUT_TABLE_READY:
+        return
+    with _CUT_LOCK:
+        if _CUT_TABLE_READY:
+            return
+        with _db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS cut_projects (
+                      code        TEXT PRIMARY KEY,
+                      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                      author_name TEXT NOT NULL,
+                      title       TEXT NOT NULL,
+                      description TEXT NOT NULL DEFAULT '',
+                      parent_code TEXT,
+                      total_sec   DOUBLE PRECISION NOT NULL DEFAULT 0,
+                      clip_count  INTEGER NOT NULL DEFAULT 0,
+                      thumb_vid   TEXT NOT NULL DEFAULT '',
+                      config      JSONB NOT NULL,
+                      is_public   BOOLEAN NOT NULL DEFAULT true,
+                      view_count  INTEGER NOT NULL DEFAULT 0,
+                      created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                      updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+                    );
+                    CREATE TABLE IF NOT EXISTS cut_project_likes (
+                      cut_code    TEXT NOT NULL REFERENCES cut_projects(code) ON DELETE CASCADE,
+                      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                      created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                      PRIMARY KEY (cut_code, user_id)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_cut_projects_pub ON cut_projects (updated_at DESC) WHERE is_public = true;
+                    CREATE INDEX IF NOT EXISTS idx_cut_projects_user ON cut_projects (user_id, updated_at DESC);
+                    """
+                )
+            conn.commit()
+        _CUT_TABLE_READY = True
+
+
+def _clean_cut_multiline(raw, max_len=160, max_lines=3):
+    s = CUE_CTRL.sub("", str(raw or "")).replace("\r\n", "\n").replace("\r", "\n")
+    s = s.replace("<", "").replace(">", "")
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in s.split("\n")]
+    lines = [ln for ln in lines[:max_lines]]
+    return "\n".join(lines).strip()[:max_len]
+
+
+def _snap_cut_rate(val):
+    f = _num(val, 0.25, 2.0, 1.0)
+    return min(_CUT_RATES, key=lambda r: abs(r - f))
+
+
+def _sanitize_cut_config(raw):
+    d = raw if isinstance(raw, dict) else {}
+    aspect = str(d.get("aspect") or "16:9")
+    if aspect not in _CUT_ASPECTS:
+        aspect = "16:9"
+    tone = str(d.get("tone") or "none")
+    if tone not in _CUT_TONES:
+        tone = "none"
+    grain = round(_num(d.get("grain"), 0.0, 0.35, 0.0), 2)
+    fade_edges = bool(d.get("fadeEdges", False))
+
+    clips_out = []
+    total = 0.0
+    thumb_vid = ""
+    raw_clips = d.get("clips") if isinstance(d.get("clips"), list) else []
+    for item in raw_clips:
+        if len(clips_out) >= _CUT_MAX_CLIPS:
+            break
+        if not isinstance(item, dict):
+            continue
+        rem = _CUT_MAX_TOTAL_SEC - total
+        if rem < 0.3:
+            break
+        kind = str(item.get("kind") or "youtube")
+        trans = "fade" if str(item.get("trans") or "cut") == "fade" else "cut"
+        if kind == "card":
+            dur = round(_num(item.get("dur"), 0.4, min(60.0, rem), 2.0), 1)
+            if dur < 0.4:
+                continue
+            bg = str(item.get("bg") or "#000000").lower()
+            if bg not in _CUT_CARD_BGS:
+                bg = "#000000"
+            clips_out.append({
+                "kind": "card",
+                "dur": dur,
+                "bg": bg,
+                "sub": _clean(item.get("sub"), 80),
+                "text": _clean_cut_multiline(item.get("text"), 140, 3),
+                "trans": trans,
+            })
+            total = round(total + dur, 2)
+        else:
+            vid = parse_youtube_url(item.get("vid") or item.get("url") or "")
+            if not vid or not YT_ID_RE.match(vid):
+                continue
+            rate = _snap_cut_rate(item.get("rate"))
+            start = round(_num(item.get("start"), 0.0, 43200.0, 0.0), 1)
+            max_span = min(600.0, rem * rate)
+            end = round(_num(item.get("end"), start + 0.3, start + max_span, start + min(5.0, max_span)), 1)
+            if end - start < 0.3:
+                continue
+            dur = (end - start) / rate
+            if dur < 0.25:
+                continue
+            vol = int(round(_num(item.get("vol"), 0, 100, 100)))
+            mute = bool(item.get("mute", False))
+            zoom = round(_num(item.get("zoom"), 1.0, 1.8, 1.0), 2)
+            clips_out.append({
+                "kind": "youtube",
+                "vid": vid,
+                "title": _clean(item.get("title"), 90) or f"YouTube ({vid})",
+                "start": start,
+                "end": end,
+                "rate": rate,
+                "vol": vol,
+                "mute": mute,
+                "zoom": zoom,
+                "trans": trans,
+                "note": _clean(item.get("note"), 80),
+            })
+            if not thumb_vid:
+                thumb_vid = vid
+            total = round(total + dur, 2)
+
+    subs_out = []
+    raw_subs = d.get("subs") if isinstance(d.get("subs"), list) else []
+    cap_t = max(total, 0.5)
+    for sc in raw_subs:
+        if len(subs_out) >= _CUT_MAX_SUBS:
+            break
+        if not isinstance(sc, dict):
+            continue
+        text = _clean_cut_multiline(sc.get("text"), 160, 3)
+        if not text:
+            continue
+        t0 = round(_num(sc.get("t0"), 0.0, max(0.0, cap_t - 0.2), 0.0), 1)
+        t1 = round(_num(sc.get("t1"), t0 + 0.2, cap_t, min(cap_t, t0 + 2.5)), 1)
+        if t1 - t0 < 0.2:
+            continue
+        pos = str(sc.get("pos") or "bottom")
+        if pos not in _CUT_SUB_POS:
+            pos = "bottom"
+        style = str(sc.get("style") or "cinema")
+        if style not in _CUT_SUB_STYLES:
+            style = "cinema"
+        subs_out.append({"t0": t0, "t1": t1, "text": text, "pos": pos, "style": style})
+    subs_out.sort(key=lambda x: (x["t0"], x["t1"]))
+
+    raw_bgm = d.get("bgm") if isinstance(d.get("bgm"), dict) else {}
+    bgm_kind = str(raw_bgm.get("kind") or "none")
+    bgm_vid = parse_youtube_url(raw_bgm.get("vid") or raw_bgm.get("url") or "") if bgm_kind == "youtube" else None
+    if bgm_kind == "youtube" and bgm_vid and YT_ID_RE.match(bgm_vid):
+        bgm_offset = round(_num(raw_bgm.get("offset"), 0.0, _CUT_MAX_TOTAL_SEC, 0.0), 1)
+        bgm_end = round(_num(raw_bgm.get("endAt"), 0.0, _CUT_MAX_TOTAL_SEC, 0.0), 1)
+        if bgm_end > 0 and bgm_end <= bgm_offset:
+            bgm_end = 0.0
+        bgm_out = {
+            "kind": "youtube",
+            "vid": bgm_vid,
+            "title": _clean(raw_bgm.get("title"), 90) or f"BGM ({bgm_vid})",
+            "start": round(_num(raw_bgm.get("start"), 0.0, 43200.0, 0.0), 1),
+            "offset": bgm_offset,
+            "endAt": bgm_end,
+            "vol": int(round(_num(raw_bgm.get("vol"), 0, 100, 55))),
+            "loop": bool(raw_bgm.get("loop", True)),
+        }
+    else:
+        bgm_out = {"kind": "none", "vid": "", "title": "", "start": 0.0, "offset": 0.0, "endAt": 0.0, "vol": 55, "loop": True}
+
+    cfg = {
+        "v": 1,
+        "aspect": aspect,
+        "tone": tone,
+        "grain": grain,
+        "fadeEdges": fade_edges,
+        "clips": clips_out,
+        "subs": subs_out,
+        "bgm": bgm_out,
+    }
+    return cfg, round(total, 2), thumb_vid
+
+
+def _new_cut_code():
+    return "".join(secrets.choice(_CUT_ALPHABET) for _ in range(8))
+
+
+def _cut_author_for_uid(cur, uid):
+    cur.execute(
+        "SELECT COALESCE(NULLIF(trim(nickname), ''), NULLIF(trim(name), ''), '시네필') FROM users WHERE id = %s",
+        (int(uid),),
+    )
+    row = cur.fetchone()
+    return str(row[0]) if row else "시네필"
+
+
+@bp.route("/api/watch/cuts", methods=["GET"])
+def api_cuts_list():
+    _ensure_cuts_table()
+    me = session.get("user_id")
+    tab = (request.args.get("tab") or "public").strip().lower()
+    sort = (request.args.get("sort") or "recent").strip().lower()
+    me_name = ""
+    if tab == "mine" and not me:
+        return jsonify({"ok": True, "logged_in": False, "user_name": "", "items": []})
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            if me:
+                me_name = _cut_author_for_uid(cur, me)
+            order_sql = "like_cnt DESC, c.view_count DESC, c.updated_at DESC" if sort == "popular" else "c.updated_at DESC"
+            if tab == "mine":
+                cur.execute(
+                    f"""
+                    SELECT c.code, c.user_id, c.author_name, c.title, c.description, c.parent_code,
+                           c.total_sec, c.clip_count, c.thumb_vid, c.is_public, c.view_count,
+                           c.created_at, c.updated_at,
+                           (SELECT COUNT(*)::int FROM cut_project_likes l WHERE l.cut_code = c.code) AS like_cnt
+                    FROM cut_projects c
+                    WHERE c.user_id = %s
+                    ORDER BY {order_sql}
+                    LIMIT 60
+                    """,
+                    (int(me),),
+                )
+            else:
+                cur.execute(
+                    f"""
+                    SELECT c.code, c.user_id, c.author_name, c.title, c.description, c.parent_code,
+                           c.total_sec, c.clip_count, c.thumb_vid, c.is_public, c.view_count,
+                           c.created_at, c.updated_at,
+                           (SELECT COUNT(*)::int FROM cut_project_likes l WHERE l.cut_code = c.code) AS like_cnt
+                    FROM cut_projects c
+                    WHERE c.is_public = true
+                    ORDER BY {order_sql}
+                    LIMIT 60
+                    """
+                )
+            rows = cur.fetchall()
+            liked_set = set()
+            if me and rows:
+                codes = [str(r[0]) for r in rows]
+                cur.execute(
+                    "SELECT cut_code FROM cut_project_likes WHERE user_id = %s AND cut_code = ANY(%s)",
+                    (int(me), codes),
+                )
+                liked_set = {str(r[0]) for r in cur.fetchall()}
+    items = []
+    for r in rows:
+        code = str(r[0])
+        items.append({
+            "code": code,
+            "author": str(r[2] or "시네필"),
+            "title": str(r[3] or "무제"),
+            "description": str(r[4] or ""),
+            "parent_code": str(r[5]) if r[5] else None,
+            "total_sec": float(r[6] or 0.0),
+            "clip_count": int(r[7] or 0),
+            "thumb_vid": str(r[8] or ""),
+            "is_public": bool(r[9]),
+            "view_count": int(r[10] or 0),
+            "created_at": r[11].isoformat() if r[11] else "",
+            "updated_at": r[12].isoformat() if r[12] else "",
+            "like_count": int(r[13] or 0),
+            "liked": code in liked_set,
+            "is_owner": bool(me and int(me) == int(r[1])),
+        })
+    return jsonify({"ok": True, "logged_in": bool(me), "user_name": me_name, "items": items})
+
+
+@bp.route("/api/watch/cuts/<code>", methods=["GET"])
+def api_cuts_get(code):
+    code = str(code or "").strip().lower()
+    if not _CUT_CODE_RE.match(code):
+        return _err("편집 코드가 올바르지 않아요", 400)
+    _ensure_cuts_table()
+    me = session.get("user_id")
+    bump = request.args.get("noview") != "1"
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT c.code, c.user_id, c.author_name, c.title, c.description, c.parent_code,
+                       c.total_sec, c.clip_count, c.thumb_vid, c.config, c.is_public, c.view_count,
+                       c.created_at, c.updated_at,
+                       (SELECT COUNT(*)::int FROM cut_project_likes l WHERE l.cut_code = c.code) AS like_cnt
+                FROM cut_projects c
+                WHERE c.code = %s
+                """,
+                (code,),
+            )
+            r = cur.fetchone()
+            if not r:
+                return _err("존재하지 않거나 삭제된 편집본이에요", 404)
+            is_owner = bool(me and int(me) == int(r[1]))
+            view_cnt = int(r[11] or 0)
+            if bump and not is_owner:
+                cur.execute("UPDATE cut_projects SET view_count = view_count + 1 WHERE code = %s", (code,))
+                view_cnt += 1
+                conn.commit()
+            liked = False
+            if me:
+                cur.execute("SELECT 1 FROM cut_project_likes WHERE cut_code = %s AND user_id = %s", (code, int(me)))
+                liked = bool(cur.fetchone())
+    raw_cfg = r[9] if isinstance(r[9], dict) else json.loads(r[9] or "{}")
+    cfg, total_sec, thumb_vid = _sanitize_cut_config(raw_cfg)
+    return jsonify({
+        "ok": True,
+        "logged_in": bool(me),
+        "item": {
+            "code": str(r[0]),
+            "author": str(r[2] or "시네필"),
+            "title": str(r[3] or "무제"),
+            "description": str(r[4] or ""),
+            "parent_code": str(r[5]) if r[5] else None,
+            "total_sec": total_sec,
+            "clip_count": len(cfg["clips"]),
+            "thumb_vid": thumb_vid,
+            "config": cfg,
+            "is_public": bool(r[10]),
+            "view_count": view_cnt,
+            "created_at": r[12].isoformat() if r[12] else "",
+            "updated_at": r[13].isoformat() if r[13] else "",
+            "like_count": int(r[14] or 0),
+            "liked": liked,
+            "is_owner": is_owner,
+        },
+    })
+
+
+@bp.route("/api/watch/cuts", methods=["POST"])
+def api_cuts_create():
+    uid = session.get("user_id")
+    if not uid:
+        return _err("서버에 저장하려면 로그인이 필요합니다", 401)
+    _ensure_cuts_table()
+    body = request.get_json(silent=True) or {}
+    title = _clean(body.get("title"), 60)
+    if len(title) < 2:
+        return _err("제목을 2자 이상 입력해 주세요", 400)
+    desc = _clean_cut_multiline(body.get("description"), 200, 3)
+    is_public = bool(body.get("is_public", True))
+    pcode = str(body.get("parent_code") or "").strip().lower()
+    if not _CUT_CODE_RE.match(pcode):
+        pcode = None
+    cfg, total_sec, thumb_vid = _sanitize_cut_config(body.get("config"))
+    if not cfg["clips"]:
+        return _err("최소 1개 이상의 클립이나 카드를 추가해 주세요", 400)
+    cfg_json = json.dumps(cfg, ensure_ascii=False)
+    if len(cfg_json.encode("utf-8")) > 96_000:
+        return _err("편집 데이터가 너무 큽니다", 400)
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            author = _cut_author_for_uid(cur, uid)
+            cur.execute("SELECT COUNT(*)::int FROM cut_projects WHERE user_id = %s", (int(uid),))
+            cnt = int((cur.fetchone() or [0])[0] or 0)
+            if cnt >= _CUT_MAX_PER_USER:
+                return _err(f"편집본은 계정당 최대 {_CUT_MAX_PER_USER}개까지 저장할 수 있습니다", 400)
+            if pcode:
+                cur.execute("SELECT 1 FROM cut_projects WHERE code = %s", (pcode,))
+                if not cur.fetchone():
+                    pcode = None
+            code = ""
+            for _ in range(6):
+                cand = _new_cut_code()
+                cur.execute("SELECT 1 FROM cut_projects WHERE code = %s", (cand,))
+                if not cur.fetchone():
+                    code = cand
+                    break
+            if not code:
+                return _err("공유 코드 생성에 실패했어요. 다시 시도해 주세요", 500)
+            cur.execute(
+                """
+                INSERT INTO cut_projects
+                  (code, user_id, author_name, title, description, parent_code, total_sec, clip_count, thumb_vid, config, is_public)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)
+                """,
+                (code, int(uid), author, title, desc, pcode, total_sec, len(cfg["clips"]), thumb_vid, cfg_json, is_public),
+            )
+        conn.commit()
+    return jsonify({
+        "ok": True,
+        "code": code,
+        "author": author,
+        "title": title,
+        "total_sec": total_sec,
+        "clip_count": len(cfg["clips"]),
+        "thumb_vid": thumb_vid,
+        "config": cfg,
+    }), 201
+
+
+@bp.route("/api/watch/cuts/<code>", methods=["PUT"])
+def api_cuts_update(code):
+    uid = session.get("user_id")
+    if not uid:
+        return _err("수정하려면 로그인이 필요합니다", 401)
+    code = str(code or "").strip().lower()
+    if not _CUT_CODE_RE.match(code):
+        return _err("편집 코드가 올바르지 않아요", 400)
+    _ensure_cuts_table()
+    body = request.get_json(silent=True) or {}
+    title = _clean(body.get("title"), 60)
+    if len(title) < 2:
+        return _err("제목을 2자 이상 입력해 주세요", 400)
+    desc = _clean_cut_multiline(body.get("description"), 200, 3)
+    is_public = bool(body.get("is_public", True))
+    cfg, total_sec, thumb_vid = _sanitize_cut_config(body.get("config"))
+    if not cfg["clips"]:
+        return _err("최소 1개 이상의 클립이나 카드를 추가해 주세요", 400)
+    cfg_json = json.dumps(cfg, ensure_ascii=False)
+    if len(cfg_json.encode("utf-8")) > 96_000:
+        return _err("편집 데이터가 너무 큽니다", 400)
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE cut_projects
+                SET title=%s, description=%s, total_sec=%s, clip_count=%s, thumb_vid=%s,
+                    config=%s::jsonb, is_public=%s, updated_at=now()
+                WHERE code=%s AND user_id=%s
+                RETURNING author_name
+                """,
+                (title, desc, total_sec, len(cfg["clips"]), thumb_vid, cfg_json, is_public, code, int(uid)),
+            )
+            row = cur.fetchone()
+            if not row:
+                return _err("수정할 권한이 없거나 편집본이 존재하지 않습니다", 404)
+        conn.commit()
+    return jsonify({
+        "ok": True,
+        "code": code,
+        "author": str(row[0]),
+        "title": title,
+        "total_sec": total_sec,
+        "clip_count": len(cfg["clips"]),
+        "thumb_vid": thumb_vid,
+        "config": cfg,
+    })
+
+
+@bp.route("/api/watch/cuts/<code>", methods=["DELETE"])
+def api_cuts_delete(code):
+    uid = session.get("user_id")
+    if not uid:
+        return _err("로그인이 필요합니다", 401)
+    code = str(code or "").strip().lower()
+    if not _CUT_CODE_RE.match(code):
+        return _err("편집 코드가 올바르지 않아요", 400)
+    _ensure_cuts_table()
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM cut_projects WHERE code = %s AND user_id = %s", (code, int(uid)))
+            if cur.rowcount == 0:
+                return _err("삭제할 권한이 없거나 존재하지 않습니다", 404)
+        conn.commit()
+    return jsonify({"ok": True, "deleted": code})
+
+
+@bp.route("/api/watch/cuts/<code>/like", methods=["POST", "DELETE"])
+def api_cuts_like(code):
+    uid = session.get("user_id")
+    if not uid:
+        return _err("좋아요를 누르려면 로그인이 필요합니다", 401)
+    code = str(code or "").strip().lower()
+    if not _CUT_CODE_RE.match(code):
+        return _err("편집 코드가 올바르지 않아요", 400)
+    _ensure_cuts_table()
+    with _db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM cut_projects WHERE code = %s", (code,))
+            if not cur.fetchone():
+                return _err("편집본을 찾을 수 없습니다", 404)
+            if request.method == "POST":
+                cur.execute(
+                    "INSERT INTO cut_project_likes (cut_code, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                    (code, int(uid)),
+                )
+                liked = True
+            else:
+                cur.execute(
+                    "DELETE FROM cut_project_likes WHERE cut_code = %s AND user_id = %s",
+                    (code, int(uid)),
+                )
+                liked = False
+            cur.execute("SELECT COUNT(*)::int FROM cut_project_likes WHERE cut_code = %s", (code,))
+            lc = int((cur.fetchone() or [0])[0] or 0)
+        conn.commit()
+    return jsonify({"ok": True, "liked": liked, "like_count": lc})
+
+
+@bp.route("/cut")
+@bp.route("/cut/<code>")
+def cut_page(code=None):
+    if code is not None and not _CUT_CODE_RE.match(str(code).strip().lower()):
+        return "편집 주소가 올바르지 않아요", 404
+    resp = current_app.send_static_file("watchroom/cut.html")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
