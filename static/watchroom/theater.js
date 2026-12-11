@@ -24,7 +24,7 @@ export const SCREEN_ALLIANZ    = { w: 22.4, h: 12.60, x: 0, y: 29.8, z: -61.55, 
 export const SCREEN_HOGWARTS   = { w: 16.8, h:  9.45, x: 0, y: 18.2, z: -18.80, tilt: 0.00, cssW: 1280, cssH: 720 }; // 호그와트 연회장 고딕 황동 현수 16:9 스크린
 export const SCREEN_STARKLAB   = { w: 16.0, h:  9.00, x: 0, y: 17.6, z: -18.40, tilt: 0.00, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 티타늄 시네마 16:9 스크린
 export const SCREEN_JACKRABBIT = { w: 14.8, h:  8.32, x: 0, y: 18.0, z: -19.60, tilt: 0.00, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 16:9 스크린
-export const SCREEN_PARASITE   = { w: 10.6, h:  5.96, x: 0, y: 14.10, z: -13.58, tilt: 0.00, cssW: 1280, cssH: 720 }; // 박 사장 저택 아트월 매립 16:9 스크린
+export const SCREEN_PARASITE   = { w: 7.80, h:  4.39, x: 0, y: 12.68, z: -12.32, tilt: 0.00, cssW: 1280, cssH: 720 }; // 박 사장 저택 아트월 매립 16:9 스크린 (v427)
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -41,7 +41,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=426";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=427";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -84,14 +84,14 @@ const _JR_SEAT_SLOTS = [
 
 /* ── 박 사장 저택(기생충): 여백을 살린 로우프로파일 소파 · 데이베드 · 브라스 암체어 8석 ── */
 export const PARASITE_SOFA_SEATS = [
-  { x: -2.55, z: -1.65, dy: -0.10, yaw:  0.00, exitX: -2.55, exitZ:  0.30, lbl: "메인 소파 · 좌측 끝" },
-  { x: -0.85, z: -1.65, dy: -0.10, yaw:  0.00, exitX: -0.85, exitZ:  0.30, lbl: "메인 소파 · 중앙 좌" },
-  { x:  0.85, z: -1.65, dy: -0.10, yaw:  0.00, exitX:  0.85, exitZ:  0.30, lbl: "메인 소파 · 중앙 우" },
-  { x:  2.55, z: -1.65, dy: -0.10, yaw:  0.00, exitX:  2.55, exitZ:  0.30, lbl: "메인 소파 · 우측 끝" },
-  { x: -6.35, z: -5.45, dy: -0.12, yaw: -0.58, exitX: -6.35, exitZ: -3.55, lbl: "정원 데이베드 · 창가" },
-  { x: -4.65, z: -5.45, dy: -0.12, yaw: -0.44, exitX: -4.65, exitZ: -3.55, lbl: "정원 데이베드 · 중앙" },
-  { x: 11.45, z: -3.15, dy:  0.14, yaw:  0.84, exitX:  9.55, exitZ: -3.15, lbl: "대리석 갤러리 · 브라스 체어 1" },
-  { x: 11.45, z: -0.55, dy:  0.14, yaw:  0.72, exitX:  9.55, exitZ: -0.55, lbl: "대리석 갤러리 · 브라스 체어 2" },
+  { x: -2.10, z: -4.20, dy: -0.16, yaw:  0.00, exitX: -2.10, exitZ: -2.55, lbl: "메인 소파 · 좌측 끝" },
+  { x: -0.70, z: -4.20, dy: -0.16, yaw:  0.00, exitX: -0.70, exitZ: -2.55, lbl: "메인 소파 · 중앙 좌" },
+  { x:  0.70, z: -4.20, dy: -0.16, yaw:  0.00, exitX:  0.70, exitZ: -2.55, lbl: "메인 소파 · 중앙 우" },
+  { x:  2.10, z: -4.20, dy: -0.16, yaw:  0.00, exitX:  2.10, exitZ: -2.55, lbl: "메인 소파 · 우측 끝" },
+  { x: -5.35, z: -7.05, dy: -0.18, yaw: -0.62, exitX: -5.35, exitZ: -5.35, lbl: "정원 데이베드 · 창가" },
+  { x: -3.95, z: -7.05, dy: -0.18, yaw: -0.46, exitX: -3.95, exitZ: -5.35, lbl: "정원 데이베드 · 중앙" },
+  { x: 10.75, z: -3.55, dy:  0.06, yaw:  0.92, exitX:  9.10, exitZ: -3.55, lbl: "대리석 갤러리 · 브라스 체어 1" },
+  { x: 10.75, z: -1.35, dy:  0.06, yaw:  0.76, exitX:  9.10, exitZ: -1.35, lbl: "대리석 갤러리 · 브라스 체어 2" },
 ];
 
 const SEAT_LAYOUTS = {
@@ -324,15 +324,15 @@ function allianzBowlDist(px, pz) {
 
 export function parasiteFloorY(px, pz) {
   const yF = LOUNGE_FLOOR_Y;
-  if (px >= 9.95) {
-    if (pz >= 4.20 && pz <= 12.00) {
-      if (px >= 14.90) return yF + 0.78;
-      if (px >= 14.40) return yF + 0.60;
-      if (px >= 13.90) return yF + 0.41;
+  if (px >= 9.35) {
+    if (pz >= 3.10 && pz <= 10.20) {
+      if (px >= 13.70) return yF + 0.66;
+      if (px >= 13.28) return yF + 0.50;
+      if (px >= 12.86) return yF + 0.34;
     }
-    return yF + 0.22;
+    return yF + 0.18;
   }
-  if (pz <= -11.45) return yF + 0.14;
+  if (pz <= -10.58) return yF + 0.14;
   return yF;
 }
 
@@ -691,29 +691,29 @@ function buildCinemaEnvMap(renderer, pal) {
     cv.width = 512; cv.height = 256;
     const ctx = cv.getContext("2d");
     const gr = ctx.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0.00, "#14181b");
-    gr.addColorStop(0.28, "#253038");
-    gr.addColorStop(0.49, "#5d7e88");
-    gr.addColorStop(0.55, "#3b2619");
-    gr.addColorStop(0.78, "#22140c");
-    gr.addColorStop(1.00, "#100a06");
+    gr.addColorStop(0.00, "#090b0c");
+    gr.addColorStop(0.32, "#131718");
+    gr.addColorStop(0.49, "#242e30");
+    gr.addColorStop(0.54, "#1e140d");
+    gr.addColorStop(0.80, "#100a06");
+    gr.addColorStop(1.00, "#070403");
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 512, 256);
-    const gLawn = ctx.createLinearGradient(0, 62, 0, 146);
-    gLawn.addColorStop(0.0, "rgba(148,208,255,0.92)");
-    gLawn.addColorStop(0.55, "rgba(116,188,152,0.86)");
-    gLawn.addColorStop(1.0, "rgba(48,96,64,0.45)");
-    ctx.fillStyle = gLawn; ctx.fillRect(32, 64, 152, 82);
-    const gBam = ctx.createRadialGradient(256, 102, 10, 256, 102, 58);
-    gBam.addColorStop(0, "rgba(218,250,196,0.95)");
-    gBam.addColorStop(1, "rgba(130,204,116,0)");
-    ctx.fillStyle = gBam; ctx.fillRect(190, 44, 132, 116);
-    const gWarm = ctx.createRadialGradient(396, 106, 10, 396, 106, 86);
-    gWarm.addColorStop(0, "rgba(255,204,138,0.92)");
-    gWarm.addColorStop(1, "rgba(255,156,74,0)");
-    ctx.fillStyle = gWarm; ctx.fillRect(306, 20, 180, 172);
-    ctx.fillStyle = "rgba(255,232,196,0.92)";
-    ctx.fillRect(110, 32, 290, 4);
-    ctx.fillRect(130, 46, 250, 4);
+    const gLawn = ctx.createLinearGradient(0, 82, 0, 146);
+    gLawn.addColorStop(0.0, "rgba(116,164,198,0.68)");
+    gLawn.addColorStop(0.55, "rgba(62,118,86,0.58)");
+    gLawn.addColorStop(1.0, "rgba(24,52,34,0.22)");
+    ctx.fillStyle = gLawn; ctx.fillRect(28, 82, 152, 64);
+    const gBam = ctx.createRadialGradient(256, 108, 8, 256, 108, 48);
+    gBam.addColorStop(0, "rgba(196,232,172,0.72)");
+    gBam.addColorStop(1, "rgba(92,148,76,0)");
+    ctx.fillStyle = gBam; ctx.fillRect(202, 56, 108, 104);
+    const gWarm = ctx.createRadialGradient(398, 112, 8, 398, 112, 72);
+    gWarm.addColorStop(0, "rgba(255,184,108,0.62)");
+    gWarm.addColorStop(1, "rgba(255,126,48,0)");
+    ctx.fillStyle = gWarm; ctx.fillRect(320, 34, 160, 156);
+    ctx.fillStyle = "rgba(255,224,182,0.58)";
+    ctx.fillRect(120, 34, 270, 3);
+    ctx.fillRect(140, 48, 230, 3);
     const envTex = new THREE.CanvasTexture(cv);
     envTex.colorSpace = THREE.SRGBColorSpace;
     envTex.mapping = THREE.EquirectangularReflectionMapping;
@@ -3264,7 +3264,7 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '426';
+const _TH_CHUNK_VER = '427';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -3359,7 +3359,7 @@ export class Theater {
     this.camera.rotation.order = "YXZ";
     this.baseFov = 68;
 
-    this.me = this.pal && this.pal.parasite ? { x: 2.8, z: 8.6, yaw: 0.20, pitch: -0.02, seat: -1, jy: 0, vy: 0 } : { x: 0, z: 26.6, yaw: 0, pitch: -0.06, seat: -1, jy: 0, vy: 0 };
+    this.me = this.pal && this.pal.parasite ? { x: 2.6, z: 5.8, yaw: 0.24, pitch: -0.02, seat: -1, jy: 0, vy: 0 } : { x: 0, z: 26.6, yaw: 0, pitch: -0.06, seat: -1, jy: 0, vy: 0 };
     this.baseCamY = groundY(26.6) + EYE_STAND;
     this.cam = new THREE.Vector3(0, this.baseCamY, 26.6);
 
@@ -4424,8 +4424,8 @@ export class Theater {
     } else if (pal.parasite) {
       if (!this.parasiteGroup) this._buildParasiteArchitecture();
       this._touchThemeArch("parasiteGroup", "parasite");
-      if (!this._inLounge && this.me && this.me.seat < 0 && (this.me.z > 13.0 || this.me.x < -12.3 || this.me.x > 20.4)) {
-        this.me.x = 2.8; this.me.z = 8.6; this.me.yaw = 0.20; this.me.pitch = -0.02;
+      if (!this._inLounge && this.me && this.me.seat < 0 && (this.me.z > 10.2 || this.me.x < -11.0 || this.me.x > 19.3)) {
+        this.me.x = 2.6; this.me.z = 5.8; this.me.yaw = 0.24; this.me.pitch = -0.02;
       }
     }
   }
@@ -5805,7 +5805,7 @@ export class Theater {
       this.cam.set(this.me.x, this.baseCamY, this.me.z);
       this._syncZone();
     } else if (!this._inLounge && !pal.dreamcore && !pal.frutiger && this.me) {
-      if (this.pal && this.pal.parasite) { this.me.x = 2.8; this.me.z = 8.6; this.me.yaw = 0.20; this.me.pitch = -0.02; }
+      if (this.pal && this.pal.parasite) { this.me.x = 2.6; this.me.z = 5.8; this.me.yaw = 0.24; this.me.pitch = -0.02; }
       else { this.me.x = clamp(this.me.x, BOUNDS.x0, BOUNDS.x1); this.me.z = clamp(this.me.z, BOUNDS.z0, ROOM.zMax - 0.8); }
     }
     this._ensureThemeArch(pal);
@@ -8736,19 +8736,19 @@ export class Theater {
             }
           }
           if (this.pal && this.pal.parasite) {
-            const maxZ = (nx >= 10.20) ? 17.25 : 13.35;
-            const maxX = (nz >= 4.45 && nz <= 11.65) ? 20.45 : (nz >= 12.15 ? 17.20 : 12.55);
-            nx = clamp(nx, -12.35, maxX);
-            nz = clamp(nz, -11.00, maxZ);
+            const maxZ = (nx >= 9.65 && nx <= 16.95) ? 15.25 : 10.25;
+            const maxX = (nz >= 3.35 && nz <= 9.85) ? 19.35 : (nz >= 10.55 ? 16.55 : 11.65);
+            nx = clamp(nx, -10.95, maxX);
+            nz = clamp(nz, -10.05, maxZ);
             const prBoxes = [
-              [ 0.00, -1.65, 4.78, 0.92],
-              [-5.50, -5.45, 2.02, 1.00],
-              [-0.35, -4.85, 2.28, 1.24],
-              [11.45, -3.15, 0.68, 0.68],
-              [11.45, -0.55, 0.68, 0.68],
-              [10.65,  3.25, 0.92, 0.92],
-              [18.15, 10.25, 1.85, 0.95],
-              [16.35, 15.30, 1.05, 1.55],
+              [ 0.00, -4.20, 3.88, 0.84],
+              [-4.65, -7.05, 1.72, 0.88],
+              [-0.35, -6.70, 1.98, 1.06],
+              [10.75, -3.55, 0.64, 0.64],
+              [10.75, -1.35, 0.64, 0.64],
+              [10.05,  2.55, 0.86, 0.86],
+              [16.95,  8.45, 1.78, 0.86],
+              [15.65, 13.30, 0.92, 1.38],
             ];
             for (const [bx, bz, hw, hd] of prBoxes) {
               const ox = hw - Math.abs(nx - bx);
@@ -9099,7 +9099,7 @@ export class Theater {
             pr.skyMat.uniforms.uFlash.value = flash;
           }
           const darkOn = (this.zone === "lounge") ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.4);
-          if (pr.lawnL) pr.lawnL.intensity = (88 + flash * 310) * darkOn;
+          if (pr.lawnL) pr.lawnL.intensity = (42 + flash * 195) * darkOn;
           if (pr.morseMat) {
             const pat = [1,0,1,0,1,0,0,1,1,1,0,1,1,1,0,1,1,1,0,0,0,1,0,1,0,1,0,0,0,0];
             const bit = pat[Math.floor(tt * 3.1) % pat.length];

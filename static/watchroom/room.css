@@ -2202,7 +2202,7 @@ body[data-wr-theme="jackrabbit"] #cinemaLens::after{
 
 /* ══ v426: 박 사장 저택 (기생충 · 고대비 건축 틸-앰버 톤) ══ */
 body[data-wr-theme="parasite"]:not(.dark-theater) #gl{
-  filter:contrast(1.09) saturate(1.07) brightness(1.02);
+  filter:contrast(1.13) saturate(1.03) brightness(0.96);
 }
 body[data-wr-theme="parasite"] #cinemaLens{
   background:radial-gradient(ellipse 86% 82% at 50% 48%, rgba(0,0,0,0) 56%, rgba(8,14,16,.20) 86%, rgba(3,6,8,.46) 100%);

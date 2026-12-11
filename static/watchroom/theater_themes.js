@@ -395,11 +395,11 @@ export const LIGHTING_PROFILES = {
     fogColor: 0x2c221e, fogDensity: 0.0024, expOn: 0.94, expOff: 0.92,
   },
   parasite: {
-    ambOn: 0.24, ambOff: 0.03, hemiOn: 0.48, hemiOff: 0.05, keyOn: 1.55, keyOff: 0.08,
-    keyColor: 0xcce4ff, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    ambOn: 0.08, ambOff: 0.018, hemiOn: 0.16, hemiOff: 0.03, keyOn: 0.48, keyOff: 0.04,
+    keyColor: 0xc4ddf4, sconceOn: 0, houseOn: 0, washOn: 0.0,
     glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
-    screenC: 0xffe4be, screenL: 0x7cbcf2, screenR: 0xffb86c,
-    fogColor: 0x243440, fogDensity: 0.0014, expOn: 1.08, expOff: 0.90,
+    screenC: 0xffe0b5, screenL: 0x6eaee6, screenR: 0xffaa58,
+    fogColor: 0x16222c, fogDensity: 0.0012, expOn: 1.04, expOff: 0.88,
   },
   jackrabbit: {
     ambOn: 0.18, ambOff: 0.02, hemiOn: 0.36, hemiOff: 0.04, keyOn: 1.45, keyOff: 0.08,
