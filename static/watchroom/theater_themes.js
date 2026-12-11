@@ -171,6 +171,15 @@ export const THEMES = {
     curtain: 0x3b2a24, stage: 0xffffff, sconce: 0xfff0dc, light: 0xffe6c8,
     hemiSky: 0xfff2e4, hemiGround: 0x5c4434,
   },
+  parasite: {
+    name: "박 사장 저택 (기생충 · 모던 거실)",
+    swatch: "#4b6b58",
+    parasite: true,
+    wall: 0x2f3436, wallAlt: 0x1f2325, carpet: 0x3b2214, carpetAcc: 0x6b3e24,
+    seat: 0x5c7286, hover: 0xd8a86a, accent: 0xd8a86a, ceiling: 0x1c1f21,
+    curtain: 0x222628, stage: 0xcbd0d2, sconce: 0xffc680, light: 0xffd29a,
+    hemiSky: 0x9ec6e4, hemiGround: 0x3d281a,
+  },
   jackrabbit: {
     name: "잭 래빗 슬림스 (펄프 픽션 · 50s 다이너)",
     swatch: "#d9383a",
@@ -384,6 +393,13 @@ export const LIGHTING_PROFILES = {
     glowOn: 32, glowOff: 168, sideOn: 14, sideOff: 80, ceilOn: 18, ceilOff: 86,
     screenC: 0xfff2e4, screenL: 0xffe4d0, screenR: 0xfff0d8,
     fogColor: 0x2c221e, fogDensity: 0.0024, expOn: 0.94, expOff: 0.92,
+  },
+  parasite: {
+    ambOn: 0.24, ambOff: 0.03, hemiOn: 0.48, hemiOff: 0.05, keyOn: 1.55, keyOff: 0.08,
+    keyColor: 0xcce4ff, sconceOn: 0, houseOn: 0, washOn: 0.0,
+    glowOn: 0, glowOff: 0, sideOn: 0, sideOff: 0, ceilOn: 0, ceilOff: 0,
+    screenC: 0xffe4be, screenL: 0x7cbcf2, screenR: 0xffb86c,
+    fogColor: 0x243440, fogDensity: 0.0014, expOn: 1.08, expOff: 0.90,
   },
   jackrabbit: {
     ambOn: 0.18, ambOff: 0.02, hemiOn: 0.36, hemiOff: 0.04, keyOn: 1.45, keyOff: 0.08,

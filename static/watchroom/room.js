@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=425";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=426";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=384";
 import { Net } from "/watchroom/net.js";
@@ -267,6 +267,9 @@ function idle(title, sub) {
   } else if (th === "jackrabbit" && (title === "온라인 시네마" || title === "상영 대기 중")) {
     $("idleTitle").textContent = "JACK RABBIT SLIM'S";
     $("idleSub").textContent = "PULP FICTION · 1950s DINER & TWIST CONTEST";
+  } else if (th === "parasite" && (title === "온라인 시네마" || title === "상영 대기 중")) {
+    $("idleTitle").textContent = "PARK RESIDENCE";
+    $("idleSub").textContent = "ARCHITECT NAMGOONG HYEON-JA · PRIVATE LIVING ROOM";
   } else {
     $("idleTitle").textContent = title;
     $("idleSub").textContent = sub;
@@ -2212,7 +2215,7 @@ $("btnDelete").onclick = async () => {
 const STYLE_CATS = [
   { id: "all",     label: "전체" },
   { id: "cinema",  label: "시네마 · 아레나", keys: ["classic", "imax", "sphere", "chanel", "allianz", "ivory"] },
-  { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "hogwarts", "starklab", "jackrabbit", "dragoninn", "twinpeaks"] },
+  { id: "film",    label: "영화 오마주", keys: ["hk94", "starwars", "hogwarts", "starklab", "jackrabbit", "parasite", "dragoninn", "twinpeaks"] },
   { id: "aesth",   label: "미학 · 시대", keys: ["frutiger", "y2k", "y2k_future", "again2016", "wallgirl", "mallsoft", "kdept89", "kmart90"] },
   { id: "liminal", label: "리미널",   keys: ["nostalgia", "dreamcore", "poolcore"] },
 ];
@@ -2737,6 +2740,7 @@ function paintVoiceUi() {
   const anyMicOn = st.micOn || [...S.members.values()].some((m) => m && m.mic);
   const bz = $("btnZone"), bv = $("btnVoice"), vb = $("voiceBar"), vm = $("vMicBtn");
   const isAllianzRoom = !!((theater && theater.themeKey === "allianz") || S.theme === "allianz");
+  const isParasiteRoom = !!((theater && theater.themeKey === "parasite") || S.theme === "parasite");
   if (bz) {
     bz.textContent = isAllianzRoom ? (inLounge ? "경기장 입장" : "외부 광장") : (inLounge ? "상영관으로" : "라운지");
     bz.title = isAllianzRoom ? "외부 광장 ↔ 경기장 내부 이동" : "독립 라운지로 텔레포트 / 상영관으로 복귀";
@@ -2744,11 +2748,17 @@ function paintVoiceUi() {
   }
   const bt = $("btnAlTime"), bf = $("btnAlFacade");
   if (bt) {
-    bt.hidden = !isAllianzRoom;
+    bt.hidden = !(isAllianzRoom || isParasiteRoom);
     if (isAllianzRoom) {
       const isDay = !!(theater && theater.allianzTime === "day");
       bt.textContent = isDay ? "낮 · 주간" : "밤 · 야간";
+      bt.title = "알리안츠 아레나 낮 / 밤 전환";
       bt.classList.toggle("on", isDay);
+    } else if (isParasiteRoom) {
+      const isRain = !!(theater && theater.parasiteWeather === "rain");
+      bt.textContent = isRain ? "심야 · 폭우" : "오후 · 맑음";
+      bt.title = "박 사장 저택 오후 맑음 / 심야 폭우 전환";
+      bt.classList.toggle("on", !isRain);
     }
   }
   if (bf) {
@@ -2819,11 +2829,18 @@ async function toggleVoiceMic() {
 $("btnZone").onclick = toggleZone;
 if ($("btnAlTime")) {
   $("btnAlTime").onclick = () => {
-    if (!theater || theater.themeKey !== "allianz") return;
-    const next = theater.allianzTime === "day" ? "night" : "day";
-    theater.setAllianzTime(next);
-    paintVoiceUi();
-    toast(next === "day" ? "알리안츠 아레나 — 주간(낮) 모드로 전환했어요" : "알리안츠 아레나 — 야간(밤) 모드로 전환했어요", 2200);
+    if (!theater) return;
+    if (theater.themeKey === "allianz") {
+      const next = theater.allianzTime === "day" ? "night" : "day";
+      theater.setAllianzTime(next);
+      paintVoiceUi();
+      toast(next === "day" ? "알리안츠 아레나 — 주간(낮) 모드로 전환했어요" : "알리안츠 아레나 — 야간(밤) 모드로 전환했어요", 2200);
+    } else if (theater.themeKey === "parasite") {
+      const next = theater.parasiteWeather === "rain" ? "afternoon" : "rain";
+      theater.setParasiteWeather(next);
+      paintVoiceUi();
+      toast(next === "rain" ? "박 사장 저택 — 심야 폭우 모드로 전환했어요" : "박 사장 저택 — 맑은 오후 모드로 전환했어요", 2200);
+    }
   };
 }
 if ($("btnAlFacade")) {

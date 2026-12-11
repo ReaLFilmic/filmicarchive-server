@@ -24,6 +24,7 @@ export const SCREEN_ALLIANZ    = { w: 22.4, h: 12.60, x: 0, y: 29.8, z: -61.55, 
 export const SCREEN_HOGWARTS   = { w: 16.8, h:  9.45, x: 0, y: 18.2, z: -18.80, tilt: 0.00, cssW: 1280, cssH: 720 }; // 호그와트 연회장 고딕 황동 현수 16:9 스크린
 export const SCREEN_STARKLAB   = { w: 16.0, h:  9.00, x: 0, y: 17.6, z: -18.40, tilt: 0.00, cssW: 1280, cssH: 720 }; // 토니 스타크 연구소 티타늄 시네마 16:9 스크린
 export const SCREEN_JACKRABBIT = { w: 14.8, h:  8.32, x: 0, y: 18.0, z: -19.60, tilt: 0.00, cssW: 1280, cssH: 720 }; // 잭 래빗 슬림스 구기 마퀴 16:9 스크린
+export const SCREEN_PARASITE   = { w: 10.6, h:  5.96, x: 0, y: 14.10, z: -13.58, tilt: 0.00, cssW: 1280, cssH: 720 }; // 박 사장 저택 아트월 매립 16:9 스크린
 export const SCREEN = { ...SCREEN_169 };
 
 const ROOM = { xMin: -19.6, xMax: 19.6, zMin: -25.0, zMax: 28.8, h: 26.8 };
@@ -40,7 +41,7 @@ const LOUNGE_FLOOR_Y = (SEAT_ROWS - 1) * TIER;             // 10.20m (16열과 �
 const EYE_STAND = 1.62;
 const EYE_SEAT = 1.22;
 
-import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=378";
+import { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS } from "/watchroom/theater_themes.js?v=426";
 export { THEMES, SEAT_MATERIAL_PROFILES, LIGHTING_PROFILES, AVATAR_COLORS };
 const SKINS = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
 const HAIRS = ["#1b1b1b", "#3b2a1d", "#6b4a2b", "#b8893f", "#2a2f4a", "#7a3b2e"];
@@ -81,7 +82,20 @@ const _JR_SEAT_SLOTS = [
   { lx:  0.36, lz: -0.49, faceBack: true,  lbl: "앞좌석 2" },
 ];
 
+/* ── 박 사장 저택(기생충): 여백을 살린 로우프로파일 소파 · 데이베드 · 브라스 암체어 8석 ── */
+export const PARASITE_SOFA_SEATS = [
+  { x: -2.55, z: -1.65, dy: -0.10, yaw:  0.00, exitX: -2.55, exitZ:  0.30, lbl: "메인 소파 · 좌측 끝" },
+  { x: -0.85, z: -1.65, dy: -0.10, yaw:  0.00, exitX: -0.85, exitZ:  0.30, lbl: "메인 소파 · 중앙 좌" },
+  { x:  0.85, z: -1.65, dy: -0.10, yaw:  0.00, exitX:  0.85, exitZ:  0.30, lbl: "메인 소파 · 중앙 우" },
+  { x:  2.55, z: -1.65, dy: -0.10, yaw:  0.00, exitX:  2.55, exitZ:  0.30, lbl: "메인 소파 · 우측 끝" },
+  { x: -6.35, z: -5.45, dy: -0.12, yaw: -0.58, exitX: -6.35, exitZ: -3.55, lbl: "정원 데이베드 · 창가" },
+  { x: -4.65, z: -5.45, dy: -0.12, yaw: -0.44, exitX: -4.65, exitZ: -3.55, lbl: "정원 데이베드 · 중앙" },
+  { x: 11.45, z: -3.15, dy:  0.14, yaw:  0.84, exitX:  9.55, exitZ: -3.15, lbl: "대리석 갤러리 · 브라스 체어 1" },
+  { x: 11.45, z: -0.55, dy:  0.14, yaw:  0.72, exitX:  9.55, exitZ: -0.55, lbl: "대리석 갤러리 · 브라스 체어 2" },
+];
+
 const SEAT_LAYOUTS = {
+  parasite:   { label: "박 사장 저택 모듈 소파 · 암체어 (8석)", blocks: [4, 4], rows: 1, cols: 8, pitch: 1.70, aisle: 0.0, rowPitch: 3.0, tier: 0.0, curve: 0.0, z15: -1.65, flatPlaza: true, customSeats: true, parasite: true },
   classic:  { label: "4-10-4 대극장 2통로",     blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
   chanel:   { label: "2-2-2 VIP 프라이빗 30석",  blocks: [2, 2, 2],     pitch: 1.78, aisle: 4.10, rowPitch: 4.50, tier: 1.05, curve: 0.000, z15: 23.2, vip: true, rows: 5, cols: 6 },
   hk94:     { label: "4-10-4 심야 홍콩 시네마",    blocks: [4, 10, 4],    pitch: 1.42, aisle: 2.75, rowPitch: 2.20, tier: 0.68, curve: 0.000, z15: 23.0 },
@@ -166,6 +180,21 @@ function buildSeatPoseForTheme(id, themeKey) {
     const cz = tb.z + Math.sin(ang) * CAFE_CHAIR_RADIUS;
     const yaw = Math.atan2(-(tb.x - cx), -(tb.z - cz));
     return { x: cx, y: LOUNGE_FLOOR_Y, z: cz, row: ti + 1, col: ci, yaw, zone: "lounge", chairKind: "bentwood" };
+  }
+  if (themeKey === "parasite") {
+    if (id >= PARASITE_SOFA_SEATS.length) {
+      return { x: 0, y: -999, z: 0, row: 0, col: 0, yaw: 0, zone: "theater", hidden: true };
+    }
+    const ps = PARASITE_SOFA_SEATS[id];
+    return {
+      x: ps.x, y: LOUNGE_FLOOR_Y + ps.dy, z: ps.z,
+      row: id < 4 ? 0 : (id < 6 ? 1 : 2), col: id < 4 ? id : (id < 6 ? id - 4 : id - 6),
+      yaw: ps.yaw,
+      exitX: ps.exitX, exitZ: ps.exitZ,
+      freeYaw: true,
+      boothName: ps.lbl,
+      zone: "theater", hidden: false,
+    };
   }
   if (themeKey === "jackrabbit") {
     const totalJr = JACKRABBIT_CAR_BOOTHS.length * 4;
@@ -291,6 +320,20 @@ function allianzBowlDist(px, pz) {
   const outside = Math.hypot(Math.max(qx, 0), Math.max(qz, 0));
   const inside  = Math.min(Math.max(qx, qz), 0);
   return outside + inside - cr; // <= 0: 피치/에이프런 내부, > 0: 1층 계단 시작선으로부터의 정확한 수직 거리(m)
+}
+
+export function parasiteFloorY(px, pz) {
+  const yF = LOUNGE_FLOOR_Y;
+  if (px >= 9.95) {
+    if (pz >= 4.20 && pz <= 12.00) {
+      if (px >= 14.90) return yF + 0.78;
+      if (px >= 14.40) return yF + 0.60;
+      if (px >= 13.90) return yF + 0.41;
+    }
+    return yF + 0.22;
+  }
+  if (pz <= -11.45) return yF + 0.14;
+  return yF;
 }
 
 export function allianzFloorY(px, pz) {
@@ -641,6 +684,46 @@ function buildCinemaEnvMap(renderer, pal) {
     envScene.add(dome);
     const rt = pmrem.fromScene(envScene, 0.015);
     envTex.dispose(); dome.geometry.dispose(); dome.material.dispose(); pmrem.dispose();
+    return rt;
+  }
+  if (pal && pal.parasite) {
+    const cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 256;
+    const ctx = cv.getContext("2d");
+    const gr = ctx.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0.00, "#14181b");
+    gr.addColorStop(0.28, "#253038");
+    gr.addColorStop(0.49, "#5d7e88");
+    gr.addColorStop(0.55, "#3b2619");
+    gr.addColorStop(0.78, "#22140c");
+    gr.addColorStop(1.00, "#100a06");
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, 512, 256);
+    const gLawn = ctx.createLinearGradient(0, 62, 0, 146);
+    gLawn.addColorStop(0.0, "rgba(148,208,255,0.92)");
+    gLawn.addColorStop(0.55, "rgba(116,188,152,0.86)");
+    gLawn.addColorStop(1.0, "rgba(48,96,64,0.45)");
+    ctx.fillStyle = gLawn; ctx.fillRect(32, 64, 152, 82);
+    const gBam = ctx.createRadialGradient(256, 102, 10, 256, 102, 58);
+    gBam.addColorStop(0, "rgba(218,250,196,0.95)");
+    gBam.addColorStop(1, "rgba(130,204,116,0)");
+    ctx.fillStyle = gBam; ctx.fillRect(190, 44, 132, 116);
+    const gWarm = ctx.createRadialGradient(396, 106, 10, 396, 106, 86);
+    gWarm.addColorStop(0, "rgba(255,204,138,0.92)");
+    gWarm.addColorStop(1, "rgba(255,156,74,0)");
+    ctx.fillStyle = gWarm; ctx.fillRect(306, 20, 180, 172);
+    ctx.fillStyle = "rgba(255,232,196,0.92)";
+    ctx.fillRect(110, 32, 290, 4);
+    ctx.fillRect(130, 46, 250, 4);
+    const envTex = new THREE.CanvasTexture(cv);
+    envTex.colorSpace = THREE.SRGBColorSpace;
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(24, 32, 16),
+      new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide })
+    );
+    envScene.add(dome);
+    const rt = pmrem.fromScene(envScene, 0.022);
+    envTex.dispose(); dome.geometry.dispose(); dome.material.dispose();
     return rt;
   }
   if (pal && pal.starklab) {
@@ -1664,7 +1747,7 @@ function buildChanelTextures(aniso) {
 function buildThemeTextures(pal, aniso, themeKey = "classic") {
   if (pal && pal.chanel) return buildChanelTextures(aniso);
   // 자체 완결형 아키텍처 4개관(알리안츠·호그와트·스타크랩·잭래빗)은 기본 극장 PBR 24장을 전혀 쓰지 않으므로 0바이트 스킵!
-  if (pal && (pal.allianz || pal.hogwarts || pal.starklab || pal.jackrabbit)) {
+  if (pal && (pal.allianz || pal.hogwarts || pal.starklab || pal.jackrabbit || pal.parasite)) {
     return {
       carpetMap: null, carpetNormal: null, carpetRough: null, carpetAo: null,
       wallMap: null, wallNormal: null, wallRough: null, wallAo: null,
@@ -3181,11 +3264,11 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '425';
+const _TH_CHUNK_VER = '426';
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
-  return { BANQUETTE_ZS, CAFE_PILLARS, CAFE_TABLES, COMMUNAL_TABLE, DOOR_H, JACKRABBIT_CAR_BOOTHS, LOUNGE, LOUNGE_FLOOR_Y, LOUNGE_SEAT_COUNT, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_CHANEL, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_POOL, SCREEN_STARKLAB, SEATS, SEAT_LAYOUTS, SEAT_ROWS, THEATER_SEAT_COUNT, _pbrLoader, applyBoxUV, batchStaticGroup, buildSeatPoseForTheme, clamp, computeColumnXs, frutigerTerrainY, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeSculptedBowlGeo, makeSignPlane, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ };
+  return { BANQUETTE_ZS, CAFE_PILLARS, CAFE_TABLES, COMMUNAL_TABLE, DOOR_H, JACKRABBIT_CAR_BOOTHS, PARASITE_SOFA_SEATS, LOUNGE, LOUNGE_FLOOR_Y, LOUNGE_SEAT_COUNT, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_CHANEL, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_PARASITE, SCREEN_POOL, SCREEN_STARKLAB, SEATS, SEAT_LAYOUTS, SEAT_ROWS, THEATER_SEAT_COUNT, _pbrLoader, applyBoxUV, batchStaticGroup, buildSeatPoseForTheme, clamp, computeColumnXs, frutigerTerrainY, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeSculptedBowlGeo, makeSignPlane, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ };
 }
 function _loadTheaterChunk(name) {
   if (_TH_CHUNKS_LOADED[name]) return Promise.resolve(true);
@@ -3211,7 +3294,7 @@ export class Theater {
     this.themeKey = THEMES[reqTh] ? reqTh : "classic";
     this.pal = THEMES[this.themeKey];
     applySeatLayout(this.themeKey);
-    this.screen = { ...(this.pal.allianz ? SCREEN_ALLIANZ : this.pal.hogwarts ? SCREEN_HOGWARTS : this.pal.starklab ? SCREEN_STARKLAB : this.pal.jackrabbit ? SCREEN_JACKRABBIT : this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90 || this.pal.nostalgia || this.pal.y2k || this.pal.wallgirl) ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks || this.pal.starwars || this.pal.dreamcore || this.pal.frutiger || this.pal.y2kFuture || this.pal.again2016) ? SCREEN_PLAZA : SCREEN_169) };
+    this.screen = { ...(this.pal.allianz ? SCREEN_ALLIANZ : this.pal.hogwarts ? SCREEN_HOGWARTS : this.pal.starklab ? SCREEN_STARKLAB : this.pal.jackrabbit ? SCREEN_JACKRABBIT : this.pal.parasite ? SCREEN_PARASITE : this.pal.sphere ? SCREEN_SPHERE : this.pal.imax ? SCREEN_IMAX : this.pal.chanel ? SCREEN_CHANEL : (this.pal.poolcore || this.pal.kdept89 || this.pal.kmart90 || this.pal.nostalgia || this.pal.y2k || this.pal.wallgirl) ? SCREEN_POOL : (this.pal.mallsoft || this.pal.twinpeaks || this.pal.starwars || this.pal.dreamcore || this.pal.frutiger || this.pal.y2kFuture || this.pal.again2016) ? SCREEN_PLAZA : SCREEN_169) };
 
     this.avatars = new Map();
     this.occupied = new Map();
@@ -3276,7 +3359,7 @@ export class Theater {
     this.camera.rotation.order = "YXZ";
     this.baseFov = 68;
 
-    this.me = { x: 0, z: 26.6, yaw: 0, pitch: -0.06, seat: -1, jy: 0, vy: 0 };
+    this.me = this.pal && this.pal.parasite ? { x: 2.8, z: 8.6, yaw: 0.20, pitch: -0.02, seat: -1, jy: 0, vy: 0 } : { x: 0, z: 26.6, yaw: 0, pitch: -0.06, seat: -1, jy: 0, vy: 0 };
     this.baseCamY = groundY(26.6) + EYE_STAND;
     this.cam = new THREE.Vector3(0, this.baseCamY, 26.6);
 
@@ -3383,6 +3466,9 @@ export class Theater {
     this.jackrabbitGroup = null;
     this.jrSputnik = null;
     this.jrNeonFlicker = null;
+    this.parasiteGroup = null;
+    this.parasiteWeather = "afternoon";
+    this._pr = null;
     this.allianzTime = "night";
     this.allianzFacade = "red";
     this.dragoninnGroup = null;
@@ -3868,8 +3954,9 @@ export class Theater {
     const isHogwarts = !!(this.pal && this.pal.hogwarts);
     const isStarkLab = !!(this.pal && this.pal.starklab);
     const isJackRabbit = !!(this.pal && this.pal.jackrabbit);
+    const isParasite = !!(this.pal && this.pal.parasite);
     const isCustom = !!(this.pal && this.pal.custom);
-    const spec = isAllianz ? SCREEN_ALLIANZ : (isHogwarts ? SCREEN_HOGWARTS : (isStarkLab ? SCREEN_STARKLAB : (isJackRabbit ? SCREEN_JACKRABBIT : (isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPoolScr ? SCREEN_POOL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169))))))));
+    const spec = isAllianz ? SCREEN_ALLIANZ : (isHogwarts ? SCREEN_HOGWARTS : (isStarkLab ? SCREEN_STARKLAB : (isJackRabbit ? SCREEN_JACKRABBIT : (isParasite ? SCREEN_PARASITE : (isSphere ? SCREEN_SPHERE : (isImax ? SCREEN_IMAX : (isChanel ? SCREEN_CHANEL : (isPoolScr ? SCREEN_POOL : (isPlazaScr ? SCREEN_PLAZA : SCREEN_169)))))))));
     this.screen = { ...spec };
     Object.assign(SCREEN, spec);
 
@@ -3919,7 +4006,7 @@ export class Theater {
     }
 
     const isFrutiger  = !!(this.pal && this.pal.frutiger);
-    const showFlatFrame = !isSphere && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isFrutiger;
+    const showFlatFrame = !isSphere && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isParasite && !isFrutiger;
     this.screenBack.visible = showFlatFrame;
     this.screenBack.scale.set(w + 2.6, h + 2.6, 1);
     this.screenBack.position.set(x, y, z - 0.3);
@@ -3954,12 +4041,12 @@ export class Theater {
     const isPoolcore  = !!(this.pal && this.pal.poolcore);
     const isKdept89   = !!(this.pal && this.pal.kdept89);
     const isKmart90   = !!(this.pal && this.pal.kmart90);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isCustom;
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isParasite || isCustom;
     const inStandaloneLounge = !!(this._inLounge && !isAllianz);
     const darkHide = !!this._darkCulled || inStandaloneLounge;
     this.curtMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
     this.valanceMesh.visible = !darkHide && !isImax && !isChanel && !isSphere && !isWonder;
-    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isCustom;
+    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isParasite || isCustom;
     if (this.boxShellGroup) this.boxShellGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !darkHide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !darkHide && !isChanel && !isSphere && !isWonder;
@@ -3983,9 +4070,10 @@ export class Theater {
     if (this.hogwartsGroup) this.hogwartsGroup.visible = !darkHide && isHogwarts;
     if (this.starklabGroup) this.starklabGroup.visible = !darkHide && isStarkLab;
     if (this.jackrabbitGroup) this.jackrabbitGroup.visible = !darkHide && isJackRabbit;
+    if (this.parasiteGroup) this.parasiteGroup.visible = !darkHide && isParasite;
     if (this.customGroup) this.customGroup.visible = !darkHide && isCustom;
-    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore && !isCustom;
-    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !darkHide && !isAllianz && !isCustom;
+    if (this.stepGroup) this.stepGroup.visible = !darkHide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isParasite && !isDreamcore && !isCustom;
+    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !darkHide && !isAllianz && !isParasite && !isCustom;
     this._syncVipSeatVisibility();
     if (this.stdArchGroup) this.stdArchGroup.visible = !darkHide && !isChanel && !isSphere && !isWonder;
     if (this.sphereGroup) this.sphereGroup.visible = isSphere;
@@ -4011,7 +4099,7 @@ export class Theater {
     this.cssObj.visible = showStandbyScreen;
     if (this.o && this.o.screenEl) this.o.screenEl.style.display = showStandbyScreen ? "" : "none";
     if (this.o && this.o.cssHost) this.o.cssHost.style.display = showStandbyScreen ? "" : "none";
-    if (this.beam && (isAllianz || isHogwarts || isStarkLab || isJackRabbit)) this.beam.visible = false;
+    if (this.beam && (isAllianz || isHogwarts || isStarkLab || isJackRabbit || isParasite)) this.beam.visible = false;
     this.o.screenEl.classList.toggle("is-imax", isImax);
     this.o.screenEl.classList.toggle("is-chanel", isChanel);
     this.o.screenEl.classList.toggle("is-sphere", isSphere);
@@ -4234,13 +4322,14 @@ export class Theater {
         else if (victim.prop === "hogwartsGroup") { this.hogwartsCandleClusters = []; this.hogwartsFireLights = []; this.hogwartsSkyTex = null; }
         else if (victim.prop === "starklabGroup") { this.starkSpinners = []; this.starkArms = []; this.starkWeldLight = null; this.starkWeldFlare = null; }
         else if (victim.prop === "jackrabbitGroup") { this.jrSputnik = null; this.jrNeonFlicker = null; }
+        else if (victim.prop === "parasiteGroup") { this._pr = null; }
       }
     }
   }
 
   _chunkForPal(pal) {
     if (!pal || pal.custom) return null;
-    if (pal.starwars || pal.allianz || pal.hogwarts || pal.starklab || pal.jackrabbit || pal.dragoninn || pal.sphere) return "arch_worlds";
+    if (pal.starwars || pal.allianz || pal.hogwarts || pal.starklab || pal.jackrabbit || pal.parasite || pal.dragoninn || pal.sphere) return "arch_worlds";
     if (pal.frutiger || pal.nostalgia || pal.dreamcore || pal.y2k || pal.again2016 || pal.wallgirl || pal.hk94 || pal.y2kFuture) return "arch_liminal";
     if (pal.chanel || pal.mallsoft || pal.twinpeaks || pal.poolcore || pal.kdept89 || pal.kmart90) return "arch_retro";
     return null;
@@ -4332,6 +4421,12 @@ export class Theater {
     } else if (pal.jackrabbit) {
       if (!this.jackrabbitGroup) this._buildJackRabbitArchitecture();
       this._touchThemeArch("jackrabbitGroup", "jackrabbit");
+    } else if (pal.parasite) {
+      if (!this.parasiteGroup) this._buildParasiteArchitecture();
+      this._touchThemeArch("parasiteGroup", "parasite");
+      if (!this._inLounge && this.me && this.me.seat < 0 && (this.me.z > 13.0 || this.me.x < -12.3 || this.me.x > 20.4)) {
+        this.me.x = 2.8; this.me.z = 8.6; this.me.yaw = 0.20; this.me.pitch = -0.02;
+      }
     }
   }
 
@@ -4349,6 +4444,7 @@ export class Theater {
       else if (pal.hogwarts) this.dirLight.position.set(-10, 34, -38);
       else if (pal.starklab) this.dirLight.position.set(16, 26, -34);
       else if (pal.jackrabbit) this.dirLight.position.set(0, 26, -2);
+      else if (pal.parasite) this.dirLight.position.set(-28, 22, 6);
       else this.dirLight.position.set(3, 25, -18);
       if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
     }
@@ -4813,6 +4909,14 @@ export class Theater {
     this.allianzTime = next;
     /* v356: 세팅 비저장 */
     if (typeof this._syncAllianzMood === "function") this._syncAllianzMood();
+    this._forceDimSync = true;
+    return next;
+  }
+
+  setParasiteWeather(mode) {
+    const next = (mode === "rain") ? "rain" : "afternoon";
+    this.parasiteWeather = next;
+    if (typeof this._syncParasiteWeather === "function") this._syncParasiteWeather();
     this._forceDimSync = true;
     return next;
   }
@@ -5701,8 +5805,8 @@ export class Theater {
       this.cam.set(this.me.x, this.baseCamY, this.me.z);
       this._syncZone();
     } else if (!this._inLounge && !pal.dreamcore && !pal.frutiger && this.me) {
-      this.me.x = clamp(this.me.x, BOUNDS.x0, BOUNDS.x1);
-      this.me.z = clamp(this.me.z, BOUNDS.z0, ROOM.zMax - 0.8);
+      if (this.pal && this.pal.parasite) { this.me.x = 2.8; this.me.z = 8.6; this.me.yaw = 0.20; this.me.pitch = -0.02; }
+      else { this.me.x = clamp(this.me.x, BOUNDS.x0, BOUNDS.x1); this.me.z = clamp(this.me.z, BOUNDS.z0, ROOM.zMax - 0.8); }
     }
     this._ensureThemeArch(pal);
 
@@ -6486,7 +6590,7 @@ export class Theater {
     const v = this.vel, m = this.vscreen;
     const ok = !!(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0);
     const hasSub = !!(this._subState && this._subState.lines && this._subState.lines.length);
-    const isAlKey = !!(this.pal && (this.pal.allianz || this.pal.hogwarts || this.pal.starklab || this.pal.jackrabbit)); const hasYtK = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres"))); const stateKey = `${isSphere ? 1 : 0}|${isAlKey ? 1 : 0}|${hasYtK ? 1 : 0}|${ok ? 1 : 0}|${ok ? v.videoWidth : 0}|${ok ? v.videoHeight : 0}|${hasSub ? 1 : 0}|${this.screen.w}|${this.screen.h}`;
+    const isAlKey = !!(this.pal && (this.pal.allianz || this.pal.hogwarts || this.pal.starklab || this.pal.jackrabbit || this.pal.parasite)); const hasYtK = !!(this.o && this.o.screenEl && (this.o.screenEl.classList.contains("is-yt") || this.o.screenEl.classList.contains("is-pres"))); const stateKey = `${isSphere ? 1 : 0}|${isAlKey ? 1 : 0}|${hasYtK ? 1 : 0}|${ok ? 1 : 0}|${ok ? v.videoWidth : 0}|${ok ? v.videoHeight : 0}|${hasSub ? 1 : 0}|${this.screen.w}|${this.screen.h}`;
     if (this._fitVideoState === stateKey) return;
     this._fitVideoState = stateKey;
 
@@ -7973,9 +8077,10 @@ export class Theater {
     const isHogwarts  = !!(this.pal && this.pal.hogwarts);
     const isStarkLab  = !!(this.pal && this.pal.starklab);
     const isJackRabbit = !!(this.pal && this.pal.jackrabbit);
+    const isParasite = !!(this.pal && this.pal.parasite);
     const isCustom = !!(this.pal && this.pal.custom);
-    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isCustom;
-    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isCustom;
+    const isWonder    = isFrutiger || isNostalgia || isDreamcore || isY2k || isAgain2016 || isWallGirl || isHk94 || isY2kFuture || isStarWars || isDragonInn || isMallsoft || isTwinPeaks || isPoolcore || isKdept89 || isKmart90 || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isParasite || isCustom;
+    const isOpenAir = isFrutiger || isDreamcore || isAgain2016 || isStarWars || isMallsoft || isAllianz || isHogwarts || isStarkLab || isJackRabbit || isParasite || isCustom;
     if (this.boxShellGroup) this.boxShellGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.openAirHideGroup) this.openAirHideGroup.visible = !hide && !isSphere && !isOpenAir;
     if (this.wallPanels) this.wallPanels.visible = !hide && !isChanel && !isSphere && !isWonder;
@@ -8000,10 +8105,11 @@ export class Theater {
     if (this.hogwartsGroup) this.hogwartsGroup.visible = !hide && isHogwarts;
     if (this.starklabGroup) this.starklabGroup.visible = !hide && isStarkLab;
     if (this.jackrabbitGroup) this.jackrabbitGroup.visible = !hide && isJackRabbit;
+    if (this.parasiteGroup) this.parasiteGroup.visible = !hide && isParasite;
     if (this.customGroup) this.customGroup.visible = !hide && isCustom;
     this._syncVipSeatVisibility();
-    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isDreamcore && !isCustom;
-    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !hide && !isAllianz && !isCustom;
+    if (this.stepGroup) this.stepGroup.visible = !hide && !isAllianz && !isHogwarts && !isStarkLab && !isJackRabbit && !isParasite && !isDreamcore && !isCustom;
+    if (this.rearDoorWallGroup) this.rearDoorWallGroup.visible = !hide && !isAllianz && !isParasite && !isCustom;
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.toggle("dark-theater", !!hide);
     }
@@ -8061,7 +8167,7 @@ export class Theater {
       if (this.zone === "lounge" && this.pickLpBar(cx, cy)) { this.emit("lpclick"); return; }
       const pf = this.pickPoster(cx, cy);
       if (pf) { this.emit("posterclick", pf); return; }
-      if (this.pal && this.pal.jackrabbit && this.zone !== "lounge") {
+      if (this.pal && (this.pal.jackrabbit || this.pal.parasite) && this.zone !== "lounge") {
         const sid = this.pickSeat(cx, cy);
         if (sid >= 0) this.emit("seatclick", sid);
       }
@@ -8083,7 +8189,7 @@ export class Theater {
         if (this.zone === "lounge" && this.pickLpBar(e.clientX, e.clientY)) { this.emit("lpclick"); return; }
         const pf = this.pickPoster(e.clientX, e.clientY);
         if (pf) { this.emit("posterclick", pf); return; }
-        if (this.pal && this.pal.jackrabbit && this.zone !== "lounge") {
+        if (this.pal && (this.pal.jackrabbit || this.pal.parasite) && this.zone !== "lounge") {
           const sid = this.pickSeat(e.clientX, e.clientY);
           if (sid >= 0) this.emit("seatclick", sid);
         }
@@ -8153,7 +8259,7 @@ export class Theater {
               this.emit("lpclick");
             } else {
               const pf = this.pickPoster(t.clientX, t.clientY);
-              const jrSid = (!pf && this.pal && this.pal.jackrabbit && this.zone !== "lounge") ? this.pickSeat(t.clientX, t.clientY) : -1;
+              const jrSid = (!pf && this.pal && (this.pal.jackrabbit || this.pal.parasite) && this.zone !== "lounge") ? this.pickSeat(t.clientX, t.clientY) : -1;
               if (pf) this.emit("posterclick", pf);
               else if (jrSid >= 0) this.emit("seatclick", jrSid);
               else this.emit("tapblank");
@@ -8362,7 +8468,7 @@ export class Theater {
     const onLp = this.zone === "lounge" && this.pickLpBar(cx, cy);
     const pf = onLp ? null : this.pickPoster(cx, cy);
     const pfSlot = pf ? pf.slot : null;
-    const hs = (!onLp && !pfSlot && this.pal && this.pal.jackrabbit && this.zone !== "lounge") ? this.pickSeat(cx, cy) : -1;
+    const hs = (!onLp && !pfSlot && this.pal && (this.pal.jackrabbit || this.pal.parasite) && this.zone !== "lounge") ? this.pickSeat(cx, cy) : -1;
     if (this.hoverSeat !== hs || onLp !== this.hoverLp || pfSlot !== this.hoverPoster) {
       this.hoverSeat = hs;
       this.hoverLp = onLp;
@@ -8565,7 +8671,7 @@ export class Theater {
         if (inTheaterBox) {
           // 상영관 좌석 충돌 (잭 래빗 슬림스는 아래 회전 OBB 차량 충돌로 대체해 빈 바닥 가상 충돌 제거)
           const sp = ACTIVE_LAYOUT || SEAT_LAYOUTS.classic;
-          const rc = (this.pal && this.pal.jackrabbit) ? 0 : (sp.rows || SEAT_ROWS), cc = sp.cols || SEAT_COLS;
+          const rc = (this.pal && (this.pal.jackrabbit || this.pal.parasite)) ? 0 : (sp.rows || SEAT_ROWS), cc = sp.cols || SEAT_COLS;
           const approxRow = Math.round((nz - rowBaseZ(sp, 0)) / sp.rowPitch);
           const rMin = Math.max(0, approxRow - 1), rMax = Math.min(rc - 1, approxRow + 1);
           const rad = sp.vip ? 0.96 : 0.56;
@@ -8626,6 +8732,30 @@ export class Theater {
                   nx = b.cx + lx * cos + lz * sin;
                   nz = b.cz - lx * sin + lz * cos;
                 }
+              }
+            }
+          }
+          if (this.pal && this.pal.parasite) {
+            const maxZ = (nx >= 10.20) ? 17.25 : 13.35;
+            const maxX = (nz >= 4.45 && nz <= 11.65) ? 20.45 : (nz >= 12.15 ? 17.20 : 12.55);
+            nx = clamp(nx, -12.35, maxX);
+            nz = clamp(nz, -11.00, maxZ);
+            const prBoxes = [
+              [ 0.00, -1.65, 4.78, 0.92],
+              [-5.50, -5.45, 2.02, 1.00],
+              [-0.35, -4.85, 2.28, 1.24],
+              [11.45, -3.15, 0.68, 0.68],
+              [11.45, -0.55, 0.68, 0.68],
+              [10.65,  3.25, 0.92, 0.92],
+              [18.15, 10.25, 1.85, 0.95],
+              [16.35, 15.30, 1.05, 1.55],
+            ];
+            for (const [bx, bz, hw, hd] of prBoxes) {
+              const ox = hw - Math.abs(nx - bx);
+              const oz = hd - Math.abs(nz - bz);
+              if (ox > 0 && oz > 0) {
+                if (ox < oz) nx = bx + (nx >= bx ? hw : -hw);
+                else nz = bz + (nz >= bz ? hd : -hd);
               }
             }
           }
@@ -8727,13 +8857,14 @@ export class Theater {
     const isDcNow = !!(this.pal && this.pal.dreamcore) && !this._inLounge;
     const isFaNow = !!(this.pal && this.pal.frutiger) && !this._inLounge;
     const isJrNow = !!(this.pal && this.pal.jackrabbit) && !this._inLounge;
+    const isPrNow = !!(this.pal && this.pal.parasite) && !this._inLounge;
     const onJrStage = isJrNow && !seated && (Math.hypot(me.x, me.z + 3.8) < 5.75);
     const seatBaseY = seated ? (isAlNow ? allianzFloorY(SEATS[me.seat].x, SEATS[me.seat].z) : SEATS[me.seat].y) : 0;
     if (this._archFly) {
       const flyV = Math.max(-1, Math.min(1, ((this.keys.has(" ") || this.keys.has("e")) ? 1 : 0) - ((this.keys.has("shift") || this.keys.has("q")) ? 1 : 0) + (this._archFlyDir || 0)));
       if (flyV) this._archFlyY = clamp((this._archFlyY || 12.2) + flyV * 6.5 * dt, LOUNGE_FLOOR_Y + 1.2, LOUNGE_FLOOR_Y + 24.0);
     }
-    const eye = this._archFly ? (this._archFlyY || (LOUNGE_FLOOR_Y + 2.0)) : (this._boothView ? (LOUNGE_FLOOR_Y + 5.8) : (seated ? seatBaseY + EYE_SEAT : (this._inLounge && !isAlNow ? LOUNGE_FLOOR_Y : (isAlNow ? allianzFloorY(me.x, me.z) : (isDcNow ? dreamcoreTerrainY(me.x, me.z) : (isFaNow ? frutigerTerrainY(me.x, me.z) : groundY(me.z, me.x) + (onJrStage ? 0.34 : 0))))) + EYE_STAND));
+    const eye = this._archFly ? (this._archFlyY || (LOUNGE_FLOOR_Y + 2.0)) : (this._boothView ? (LOUNGE_FLOOR_Y + 5.8) : (seated ? seatBaseY + EYE_SEAT : (this._inLounge && !isAlNow ? LOUNGE_FLOOR_Y : (isAlNow ? allianzFloorY(me.x, me.z) : (isDcNow ? dreamcoreTerrainY(me.x, me.z) : (isFaNow ? frutigerTerrainY(me.x, me.z) : (isPrNow ? parasiteFloorY(me.x, me.z) : groundY(me.z, me.x) + (onJrStage ? 0.34 : 0)))))) + EYE_STAND));
     this.baseCamY += (eye - this.baseCamY) * (1 - Math.exp(-10 * dt));
     this.cam.y = this.baseCamY + me.jy;
     this.disp.multiplyScalar(Math.exp(-7 * dt));
@@ -8946,6 +9077,36 @@ export class Theater {
         if (this.jrNeonFlicker) {
           const hum = (Math.sin(tt * 31.0) > 0.97 && Math.sin(tt * 3.7) > 0.6) ? 0.72 : 1.0;
           this.jrNeonFlicker.opacity = hum;
+        }
+      } else if (this.parasiteGroup && this.parasiteGroup.visible && this._pr) {
+        const tt = this._elapsed || 0;
+        const pr = this._pr;
+        if (pr.bambooGrp) {
+          pr.bambooGrp.rotation.z = Math.sin(tt * 0.85) * (pr.isRain ? 0.026 : 0.008);
+          pr.bambooGrp.rotation.x = Math.cos(tt * 0.62) * (pr.isRain ? 0.016 : 0.004);
+        }
+        if (pr.isRain) {
+          if (pr.rainTex) {
+            pr.rainTex.offset.y = (tt * 2.85) % 1;
+            pr.rainTex.offset.x = (tt * 0.24) % 1;
+          }
+          if (pr.glassRainTex) {
+            pr.glassRainTex.offset.y = (tt * 0.42) % 1;
+          }
+          const cyc = tt % 9.4;
+          const flash = (cyc > 7.80 && cyc < 7.92) ? 0.95 : ((cyc > 8.02 && cyc < 8.16) ? 0.52 : 0.0);
+          if (pr.skyMat && pr.skyMat.uniforms && pr.skyMat.uniforms.uFlash) {
+            pr.skyMat.uniforms.uFlash.value = flash;
+          }
+          const darkOn = (this.zone === "lounge") ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.4);
+          if (pr.lawnL) pr.lawnL.intensity = (88 + flash * 310) * darkOn;
+          if (pr.morseMat) {
+            const pat = [1,0,1,0,1,0,0,1,1,1,0,1,1,1,0,1,1,1,0,0,0,1,0,1,0,1,0,0,0,0];
+            const bit = pat[Math.floor(tt * 3.1) % pat.length];
+            pr.morseMat.emissiveIntensity = (bit ? 2.55 : 0.45) * (0.25 + 0.75 * darkOn);
+          }
+        } else if (pr.morseMat) {
+          pr.morseMat.emissiveIntensity = 1.65;
         }
       }
     }

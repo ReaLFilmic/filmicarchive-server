@@ -2199,6 +2199,21 @@ body[data-wr-theme="jackrabbit"] #cinemaLens::after{
 }
 
 
+
+/* ══ v426: 박 사장 저택 (기생충 · 고대비 건축 틸-앰버 톤) ══ */
+body[data-wr-theme="parasite"]:not(.dark-theater) #gl{
+  filter:contrast(1.09) saturate(1.07) brightness(1.02);
+}
+body[data-wr-theme="parasite"] #cinemaLens{
+  background:radial-gradient(ellipse 86% 82% at 50% 48%, rgba(0,0,0,0) 56%, rgba(8,14,16,.20) 86%, rgba(3,6,8,.46) 100%);
+}
+body[data-wr-theme="parasite"] #cinemaLens::after{
+  opacity:.026;
+  mix-blend-mode:overlay;
+  background-size:140px 140px;
+  animation:none;
+}
+
 /* ══ 35mm 영사기사 실사 필름 프로젝션 & 광학 그레이딩 오버레이 (v336) ══ */
 #screen{--pf-grain:0;--pf-vig:0;--pf-jitter:0;--pf-focus:0}
 #screen.pf-noir video,#screen.pf-noir #yt{filter:url(#lut-noir) blur(calc(var(--pf-focus) * 3.5px))}

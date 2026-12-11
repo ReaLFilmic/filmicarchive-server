@@ -430,6 +430,7 @@
               <option value="hogwarts">호그와트 연회장 (고딕 대강당 · 부유 촛불)</option>
               <option value="starklab">토니 스타크 연구소 (어벤져스 타워 · 아크 랩)</option>
               <option value="jackrabbit">잭 래빗 슬림스 (펄프 픽션 · 50s 다이너)</option>
+              <option value="parasite">박 사장 저택 (기생충 · 모던 거실 소파)</option>
               <option value="ivory">아트하우스 (오크 우드)</option>
             </select>
           </div>
@@ -480,6 +481,7 @@ var HALLS=[
   {id:"hogwarts", name:"호그와트 연회장", ratio:"16:9", desc:"고딕 대강당 · 부유 촛불 · 마법 밤하늘 천장", color:"#B47B38"},
   {id:"starklab", name:"토니 스타크 연구소", ratio:"16:9", desc:"어벤져스 타워 · 마크 슈트 갠트리 · 홀로그램 랩", color:"#0EA5E9"},
   {id:"jackrabbit", name:"잭 래빗 슬림스", ratio:"16:9", desc:"펄프 픽션 · 50s 클래식카 부스 · 트위스트 무대", color:"#D9383A"},
+  {id:"parasite", name:"박 사장 저택", ratio:"16:9", desc:"기생충 · 파노라마 정원 · 월넛 스피커 · 로우 소파", color:"#4B6B58"},
   {id:"ivory",   name:"아트하우스", ratio:"16:9", desc:"오크 우드 · 독립극장 무드", color:"#9E7B52"}
 ];
 var NAMES={}; HALLS.forEach(function(h){NAMES[h.id]=h.name});
@@ -545,9 +547,9 @@ function enhanceFramerSelect(sel){
 ["vis","ctl","theme","max"].forEach(function(id){ enhanceFramerSelect($(id)); });
 
 var HALL_CATS = [
-  { id: "all",     label: "전체 (24)" },
+  { id: "all",     label: "전체 (25)" },
   { id: "cinema",  label: "시네마 · 아레나", ids: ["classic","imax","sphere","chanel","allianz","ivory"] },
-  { id: "film",    label: "영화 오마주", ids: ["hk94","starwars","hogwarts","starklab","jackrabbit","dragoninn","twinpeaks"] },
+  { id: "film",    label: "영화 오마주", ids: ["hk94","starwars","hogwarts","starklab","jackrabbit","parasite","dragoninn","twinpeaks"] },
   { id: "aesth",   label: "미학 · 시대", ids: ["frutiger","y2k","y2k_future","again2016","wallgirl","mallsoft","kdept89","kmart90"] },
   { id: "liminal", label: "리미널",     ids: ["nostalgia","dreamcore","poolcore"] }
 ];
