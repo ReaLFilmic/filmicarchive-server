@@ -1,5 +1,6 @@
 // arch_liminal.js — Lazy-loaded 3D Theater Architecture Chunk (v368)
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
+import { loadGlbLite } from "/watchroom/glb_lite.js?v=424";
 
 export function install(Theater, ctx) {
   const { DOOR_H, LOUNGE, LOUNGE_FLOOR_Y, ROOM, SEAT_LAYOUTS, SEAT_ROWS, applyBoxUV, batchStaticGroup, buildSeatPoseForTheme, clamp, frutigerTerrainY, getChairContactShadowMat, groundY, loadPbrTex, makeBeveledPadGeo, makeCurvedBackGeo, makeSculptedBowlGeo, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ } = ctx;
@@ -1528,6 +1529,137 @@ export function install(Theater, ctx) {
       { l: faAqL, base: 28, kind: "frutiger" },
       { l: faAqR, base: 28, kind: "frutiger" },
     );
+
+    // 13. ★ v424: 야외 블리스 구릉 360° 프루티거 에어로 3D 건축 스카이라인 12동 (비동기 GLB 로드 + 경사지 화이트 기단 접지) ★
+    const faCityPlacements = [
+      // [nodeName, x, z, scale, yawOffset, rawHalfW, rawHalfD]
+      ["fa_tower",  -94,  -78, 0.30, +0.00, 16.59, 16.59],
+      ["fa_building0", -110,  -34, 0.29, +0.08, 31.14, 28.25],
+      ["fa_com_centre",  -62, -108, 0.29, -0.06, 27.09, 24.73],
+      ["fa_tower1",   92,  -82, 0.30, +0.00, 32.01, 31.80],
+      ["fa_building2",  112,  -40, 0.30, -0.08, 25.79, 20.27],
+      ["fa_building5",   56, -110, 0.30, +0.05, 22.52, 22.74],
+      ["fa_expo_centre",  112,   -2, 0.38, +0.00, 29.95, 27.80],
+      ["fa_building1",  108,   54, 0.31, -0.10, 29.91, 20.91],
+      ["fa_building4",   88,  102, 0.26, +0.12, 48.78, 50.31],
+      ["fa_museum",   12,  118, 0.32, +0.00, 90.76, 37.80],
+      ["fa_shop",  -52,   92, 0.44, +0.06, 38.21, 22.31],
+      ["fa_building3", -102,   60, 0.35, -0.05, 48.36, 24.55],
+    ];
+    loadGlbLite("/watchroom/models/frutiger_buildings.glb?v=424", aniso)
+      .catch((err) => { console.error("frutiger_buildings load fail:", err); return null; })
+      .then((tpl) => {
+        if (!tpl) return;
+        if (this.frutigerGroup !== g || g.userData._disposed) {
+          tpl.parts.forEach((p) => { try { p.geo.dispose(); p.mat.dispose(); } catch (_) {} });
+          tpl.textures.forEach((t) => { try { t.dispose(); } catch (_) {} });
+          return;
+        }
+        const sharedMats = new Map();
+        const getStyledMat = (srcMat, role) => {
+          if (sharedMats.has(srcMat)) return sharedMats.get(srcMat);
+          let mat;
+          if (role.includes("glass")) {
+            mat = new THREE.MeshPhysicalMaterial({
+              map: srcMat.map || null,
+              color: 0xdcf5ff,
+              emissive: 0x165e7e,
+              emissiveIntensity: 0.14,
+              transparent: true,
+              opacity: 0.46,
+              roughness: 0.05,
+              metalness: 0.24,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              envMapIntensity: 1.75,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            });
+          } else if (role.includes("metal")) {
+            mat = new THREE.MeshStandardMaterial({
+              map: srcMat.map || null,
+              color: 0xf0f6fa,
+              roughness: 0.20,
+              metalness: 0.86,
+              envMapIntensity: 1.65,
+              side: THREE.DoubleSide,
+            });
+          } else {
+            mat = new THREE.MeshPhysicalMaterial({
+              map: srcMat.map || null,
+              color: 0xffffff,
+              roughness: 0.18,
+              metalness: 0.05,
+              clearcoat: 0.55,
+              clearcoatRoughness: 0.14,
+              envMapIntensity: 1.15,
+              side: THREE.DoubleSide,
+            });
+          }
+          sharedMats.set(srcMat, mat);
+          return mat;
+        };
+        const podiumMat = new THREE.MeshStandardMaterial({
+          color: 0xe6f2f6,
+          roughness: 0.48,
+          metalness: 0.08,
+          envMapIntensity: 0.9,
+        });
+        const podiumGeo = new THREE.BoxGeometry(1, 1, 1);
+        const byName = new Map();
+        for (const pt of tpl.parts) {
+          const key = pt.mesh.name;
+          if (!byName.has(key)) byName.set(key, []);
+          byName.get(key).push(pt);
+        }
+        const cityRoot = new THREE.Group();
+        cityRoot.name = "frutiger_glb_skyline";
+        for (const [bName, px, pz, sc, yawOff, rawHx, rawHz] of faCityPlacements) {
+          const list = byName.get(bName);
+          if (!list || !list.length) continue;
+          const yaw = Math.atan2(-px, -(pz - 2.0)) + yawOff;
+          const cy = Math.cos(yaw), sy = Math.sin(yaw);
+          const hx = rawHx * sc, hz = rawHz * sc;
+          let minTy = frutigerTerrainY(px, pz);
+          let maxTy = minTy;
+          for (const sx of [-hx, hx]) {
+            for (const sz of [-hz, hz]) {
+              const ty = frutigerTerrainY(px + sx * cy + sz * sy, pz - sx * sy + sz * cy);
+              if (ty < minTy) minTy = ty;
+              if (ty > maxTy) maxTy = ty;
+            }
+          }
+          const baseY = maxTy - 0.22;
+          const podBot = minTy - 1.35;
+          const podH = Math.max(0.8, baseY - podBot);
+          const bGrp = new THREE.Group();
+          bGrp.name = bName;
+          for (const pt of list) {
+            const m = new THREE.Mesh(pt.geo, getStyledMat(pt.mat, pt.role));
+            m.name = bName;
+            bGrp.add(m);
+          }
+          bGrp.position.set(px, baseY, pz);
+          bGrp.rotation.y = yaw;
+          bGrp.scale.setScalar(sc);
+          cityRoot.add(bGrp);
+          const pod = new THREE.Mesh(podiumGeo, podiumMat);
+          pod.name = bName + "_podium";
+          pod.position.set(px, podBot + podH * 0.5, pz);
+          pod.rotation.y = yaw;
+          pod.scale.set(hx * 1.98, podH, hz * 1.98);
+          cityRoot.add(pod);
+        }
+        if (this.isMobile) this._optimizeMobileMaterials(cityRoot);
+        g.add(cityRoot);
+        const disposedSrc = new Set();
+        tpl.parts.forEach((p) => {
+          if (!disposedSrc.has(p.mat)) {
+            disposedSrc.add(p.mat);
+            try { p.mat.dispose(); } catch (_) {}
+          }
+        });
+      });
 
     g.visible = !!(this.pal && this.pal.frutiger);
     batchStaticGroup(g, excludeBatch);

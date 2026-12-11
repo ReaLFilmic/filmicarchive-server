@@ -1,6 +1,6 @@
 // arch_worlds.js — Lazy-loaded 3D Theater Architecture Chunk (v368)
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
-import { loadGlbLite } from "/watchroom/glb_lite.js?v=423";
+import { loadGlbLite } from "/watchroom/glb_lite.js?v=424";
 
 export function install(Theater, ctx) {
   const { DOOR_H, JACKRABBIT_CAR_BOOTHS, LOUNGE_FLOOR_Y, PBR_TEX_VER, ROOM, SCREEN_ALLIANZ, SCREEN_HOGWARTS, SCREEN_JACKRABBIT, SCREEN_STARKLAB, SEAT_LAYOUTS, SEAT_ROWS, _pbrLoader, batchStaticGroup, buildSeatPoseForTheme, clamp, getChairContactShadowMat, groundY, hash, loadPbrTex, makeBeveledPadGeo, makeCanvasTex, makeCurvedBackGeo, makeTubeCurveGeo, makeTulipBaseGeo, rowBaseY, rowBaseZ } = ctx;
@@ -2878,33 +2878,23 @@ export function install(Theater, ctx) {
       g.add(clampBlk);
     }
 
-    // ★ 로우-프로파일 항공우주급 아크 플라즈마 격납 리그 (상단 y=12.35m로 억제해 뒤쪽 스크린 시야 100% 개방!) ★
-    const corePed = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.96, 0.40, 24), darkSteelMat);
-    corePed.position.set(0, yF + 0.62, gantryZ);
-    const coreGlassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 1.25, 28, 1, true), labGlassMat);
-    coreGlassCyl.position.set(0, yF + 1.42, gantryZ);
-    const coreTopCap = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 0.84, 0.24, 24), darkSteelMat);
-    coreTopCap.position.set(0, yF + 2.12, gantryZ);
-    g.add(corePed, coreGlassCyl, coreTopCap);
-    dynObjs.push(coreGlassCyl);
-    for (let ri = 0; ri < 4; ri++) {
-      const a = (ri / 4) * Math.PI * 2 + Math.PI / 4;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.50, 10), brushedAluMat);
-      rod.position.set(Math.cos(a) * 1.02, yF + 1.42, gantryZ + Math.sin(a) * 1.02);
-      g.add(rod);
-    }
-    const gyroGrp = new THREE.Group();
-    gyroGrp.position.set(0, yF + 1.42, gantryZ);
-    const gyroR1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 12, 36), goldAlloyMat);
-    const gyroR2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.048, 12, 32), copperMat);
-    gyroR2.rotation.x = Math.PI / 2;
-    const gyroR3 = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.036, 10, 28), brushedAluMat);
-    gyroR3.rotation.y = Math.PI / 2;
-    const plasmaCore = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), cyanLedMat);
-    gyroGrp.add(gyroR1, gyroR2, gyroR3, plasmaCore);
-    g.add(gyroGrp);
-    dynObjs.push(gyroGrp);
-    this.starkSpinners.push({ obj: gyroGrp, ry: 0.72, rx: 0.25 });
+    // ★ v424: 중앙 턴테이블 로우-프로파일 틸트 크래들 + 실물 3D 아크 원자로 HIGH POLY (상단 y=12.36m, 1열 스크린 시야 확보) ★
+    const coreCradlePed = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.18, 0.34, 32), darkSteelMat);
+    coreCradlePed.position.set(0, yF + 0.59, gantryZ - 0.14);
+    const coreCradleRing = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.055, 12, 40), brushedAluMat);
+    coreCradleRing.rotation.x = Math.PI / 2 + 0.28;
+    coreCradleRing.position.set(0, yF + 0.74, gantryZ);
+    const coreCradleLed = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.018, 8, 44), cyanLedMat);
+    coreCradleLed.rotation.x = Math.PI / 2 + 0.28;
+    coreCradleLed.position.set(0, yF + 0.71, gantryZ);
+    g.add(coreCradlePed, coreCradleRing, coreCradleLed);
+    const gantryArcTilt = new THREE.Group();
+    gantryArcTilt.position.set(0, yF + 0.74, gantryZ);
+    gantryArcTilt.rotation.x = 0.28;
+    const gantryArcMount = new THREE.Group();
+    gantryArcTilt.add(gantryArcMount);
+    g.add(gantryArcTilt);
+    dynObjs.push(gantryArcTilt);
 
     // ★ 슬롯 트러스 산업용 KUKA/스타크 다관절 로봇 암 3기 (어두운 건메탈 + 트윈 레일 + 구리 유압 실린더!) ★
     const buildStarkRobotArm = (basePos, isCeiling, baseYaw, phase) => {
@@ -2981,10 +2971,10 @@ export function install(Theater, ctx) {
     buildStarkRobotArm(new THREE.Vector3( 8.8, yF + 0.28,          gantryZ + 1.0), false, -1.18, 3.6);
 
     const weldFlare = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: spkTex, color: 0xa6ecff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
+      map: spkTex, color: 0x8ae8ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    weldFlare.position.set(0.0, yF + 1.44, gantryZ + 0.28);
-    weldFlare.scale.set(2.0, 1.15, 1);
+    weldFlare.position.set(0.0, yF + 1.56, gantryZ + 0.22);
+    weldFlare.scale.set(2.35, 1.45, 1);
     g.add(weldFlare);
     dynObjs.push(weldFlare);
     this.starkWeldFlare = weldFlare;
@@ -3006,26 +2996,30 @@ export function install(Theater, ctx) {
     g.add(deskPed, deskTop, deskRim, deskGlass, deskLines);
     dynObjs.push(deskGlass, deskLines);
 
-    // 테이블 상부 로우-프로파일 홀로그램 궤도(y=11.55m — 착석 시야선 아래로 완전히 낮춰 스크린 가림 0%!)
+    // ★ v424: 테이블 중앙 마크 85 나노테크 아크 원자로 쇼케이스 마운트 + 외곽 수평 홀로그램 링 (상단 y=11.83m, 스크린 시야 확보) ★
     const holoProjCone = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95, 0.30, 0.72, 28, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x3ec8ff, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.CylinderGeometry(0.88, 0.38, 0.56, 28, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x3ec8ff, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
     );
-    holoProjCone.position.set(0, yF + 1.38, deskZ);
+    holoProjCone.position.set(0, yF + 1.29, deskZ);
     g.add(holoProjCone);
     dynObjs.push(holoProjCone);
 
     const holoOrbitGrp = new THREE.Group();
-    holoOrbitGrp.position.set(0, yF + 1.52, deskZ);
-    const hRingMat = new THREE.MeshBasicMaterial({ color: 0x62e2ff, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false });
-    const hR1 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.010, 8, 48), hRingMat); hR1.rotation.x = Math.PI / 2;
-    const hR2 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.008, 8, 40), hRingMat); hR2.rotation.x = Math.PI / 3;
-    const hR3 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffb252, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
-    hR3.rotation.y = Math.PI / 4;
-    holoOrbitGrp.add(hR1, hR2, hR3);
+    holoOrbitGrp.position.set(0, yF + 1.07, deskZ);
+    const hRingMat = new THREE.MeshBasicMaterial({ color: 0x62e2ff, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false });
+    const hR1 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.009, 8, 48), hRingMat); hR1.rotation.x = Math.PI / 2;
+    const hR2 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.008, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffb252, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false }));
+    hR2.rotation.x = Math.PI / 2; hR2.position.y = 0.05;
+    holoOrbitGrp.add(hR1, hR2);
     g.add(holoOrbitGrp);
     dynObjs.push(holoOrbitGrp);
-    this.starkSpinners.push({ obj: holoOrbitGrp, ry: 0.38, rx: 0.08 });
+    this.starkSpinners.push({ obj: holoOrbitGrp, ry: 0.34 });
+
+    const deskMk85Mount = new THREE.Group();
+    deskMk85Mount.position.set(0, yF + 1.005, deskZ);
+    g.add(deskMk85Mount);
+    dynObjs.push(deskMk85Mount);
 
     // 양면 정방향 투명 유리 JARVIS HUD 패널 (좌·우 외곽 x=±6.2로 넓게 배치해 중앙 스크린 시야 100% 개방!)
     const buildReadableHoloPanel = (w, h, tex, pos, ry) => {
@@ -3065,15 +3059,6 @@ export function install(Theater, ctx) {
     fusShroud.rotation.z = -Math.PI / 2;
     fusShroud.position.set(fxW + 0.08, fyC, arcZ);
 
-    const innerShroudPts = [
-      new THREE.Vector2(1.22, 0.05), new THREE.Vector2(1.22, 0.58),
-      new THREE.Vector2(1.06, 0.76), new THREE.Vector2(0.76, 0.76),
-      new THREE.Vector2(0.62, 0.56), new THREE.Vector2(0.62, 0.10),
-    ];
-    const fusHub = new THREE.Mesh(new THREE.LatheGeometry(innerShroudPts, 36), gunmetalArmMat);
-    fusHub.rotation.z = -Math.PI / 2;
-    fusHub.position.set(fxW + 0.14, fyC, arcZ);
-
     // 28개 외곽 압력 플랜지 3D 볼트 (InstancedMesh)
     const boltInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.18, 6), brushedAluMat, 28);
     const dumF = new THREE.Object3D();
@@ -3086,54 +3071,24 @@ export function install(Theater, ctx) {
       boltInst.setMatrixAt(bi, dumF.matrix);
     }
     boltInst.instanceMatrix.needsUpdate = true;
-    g.add(fusBack, fusShroud, fusHub, boltInst);
+    g.add(fusBack, fusShroud, boltInst);
 
-    // 2) ★ 12기 실제 3D 토로이달 자기장(TF) 전자석 코일 (토러스 고리를 감싸는 진짜 토카막 초전도 코일!) ★
-    const plasmaTorusR = 1.88;
-    const tfCoilGeo = new THREE.TorusGeometry(0.56, 0.115, 12, 24);
-    const tfCopperGeo = new THREE.TorusGeometry(0.56, 0.085, 10, 24);
-    for (let ci = 0; ci < 12; ci++) {
-      const a = (ci / 12) * Math.PI * 2;
-      const coilGrp = new THREE.Group();
-      coilGrp.position.set(fxW + 0.48, fyC + Math.sin(a) * plasmaTorusR, arcZ + Math.cos(a) * plasmaTorusR);
-      coilGrp.rotation.x = -a;
-      // 바깥쪽 다크 티타늄 코일 클램프 + 양옆 구리 초전도 권선
-      const cCase = new THREE.Mesh(tfCoilGeo, darkSteelMat);
-      cCase.rotation.x = Math.PI / 2;
-      const cWindL = new THREE.Mesh(tfCopperGeo, copperMat);
-      cWindL.rotation.x = Math.PI / 2; cWindL.position.z = -0.14;
-      const cWindR = new THREE.Mesh(tfCopperGeo, copperMat);
-      cWindR.rotation.x = Math.PI / 2; cWindR.position.z =  0.14;
-      coilGrp.add(cCase, cWindL, cWindR);
-      g.add(coilGrp);
-    }
-
-    // 3) 다층 체렌코프 플라즈마 토러스 코어 + 회전 자기장 링 + 내열 석영 유리 격납 돔!
-    const plasmaTube = new THREE.Mesh(
-      new THREE.TorusGeometry(plasmaTorusR, 0.24, 16, 48),
-      new THREE.MeshBasicMaterial({ color: 0x62dcff, transparent: true, opacity: 0.88 })
-    );
-    plasmaTube.rotation.y = Math.PI / 2;
-    plasmaTube.position.set(fxW + 0.46, fyC, arcZ);
-
+    // 2) ★ v424: 대형 아크 원자로 HIGH POLY 벽면 마운트 (직경 5.10m, 외곽 28볼트 슈라우드 내부 수납, +X 실내 지향) ★
     const plasmaHaloDisc = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 5.6),
-      new THREE.MeshBasicMaterial({ map: plasmaTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.PlaneGeometry(5.8, 5.8),
+      new THREE.MeshBasicMaterial({ map: plasmaTex, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     plasmaHaloDisc.rotation.y = Math.PI / 2;
-    plasmaHaloDisc.position.set(fxW + 0.56, fyC, arcZ);
-    this.starkSpinners.push({ obj: plasmaHaloDisc, rxSpin: 0.55 });
+    plasmaHaloDisc.position.set(fxW + 0.32, fyC, arcZ);
+    this.starkSpinners.push({ obj: plasmaHaloDisc, rxSpin: 0.42 });
 
-    const centerEmitter = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 14), new THREE.MeshBasicMaterial({ color: 0xc2f6ff }));
-    centerEmitter.scale.set(0.35, 1.0, 1.0);
-    centerEmitter.position.set(fxW + 0.62, fyC, arcZ);
-
-    // 전면 내열 강화유리 방호 창 + 4개 중량 초전도 냉각수 파이프 도관 (벽면 따라 바닥/천장 연결!)
-    const fusGlass = new THREE.Mesh(new THREE.CircleGeometry(2.68, 36), labGlassMat);
-    fusGlass.rotation.y = Math.PI / 2;
-    fusGlass.position.set(fxW + 0.86, fyC, arcZ);
-    g.add(plasmaTube, plasmaHaloDisc, centerEmitter, fusGlass);
-    dynObjs.push(plasmaTube, plasmaHaloDisc, fusGlass);
+    const wallArcWrap = new THREE.Group();
+    wallArcWrap.position.set(fxW + 0.08, fyC, arcZ);
+    wallArcWrap.rotation.z = -Math.PI / 2;
+    const wallArcMount = new THREE.Group();
+    wallArcWrap.add(wallArcMount);
+    g.add(plasmaHaloDisc, wallArcWrap);
+    dynObjs.push(plasmaHaloDisc, wallArcWrap);
 
     for (const [pzOff, pyLen, pyMid] of [
       [-1.35, 3.6, yF + 1.8], [1.35, 3.6, yF + 1.8],
@@ -3281,13 +3236,17 @@ export function install(Theater, ctx) {
     wbBase.position.set(LAB_HW - 1.45, yF + 0.48, 7.2);
     g.add(wbTop, wbBase);
 
-    // 작업대 위 정밀 블루 아크 에너지 튜브 격납장치 (16167.jpg 우측 하단!)
-    const eCradleL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.22), darkSteelMat); eCradleL.position.set(LAB_HW - 1.55, yF + 1.30, 5.8);
-    const eCradleR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.22), darkSteelMat); eCradleR.position.set(LAB_HW - 1.55, yF + 1.30, 8.2);
-    const eTubeGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.25, 18), labGlassMat);
-    eTubeGlass.rotation.x = Math.PI / 2; eTubeGlass.position.set(LAB_HW - 1.55, yF + 1.36, 7.0);
-    const eTubeCore = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.05, 14), cyanLedMat);
-    eTubeCore.rotation.x = Math.PI / 2; eTubeCore.position.set(LAB_HW - 1.55, yF + 1.36, 7.0);
+    // ★ v424: 작업대 중앙 원형 받침대 + 마크 85 나노테크 아크 원자로 복제 전시 (양옆 마크-85 헬멧 사이, 실내 -X 지향) ★
+    const wbArcRiser = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.60, 0.06, 32), brushedAluMat);
+    wbArcRiser.position.set(LAB_HW - 1.72, yF + 1.11, 7.0);
+    const wbArcLed = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.012, 8, 36), cyanLedMat);
+    wbArcLed.rotation.x = Math.PI / 2; wbArcLed.position.set(LAB_HW - 1.72, yF + 1.14, 7.0);
+    g.add(wbArcRiser, wbArcLed);
+    const wbMk85Mount = new THREE.Group();
+    wbMk85Mount.position.set(LAB_HW - 1.72, yF + 1.14, 7.0);
+    wbMk85Mount.rotation.y = -Math.PI / 2;
+    g.add(wbMk85Mount);
+    dynObjs.push(wbMk85Mount);
     // 작업대 위 조각된 매끈한 마크-85 헬멧 (LatheGeometry + 골드 바이저 — 네모 블록 0%!)
     const helmPts = [
       new THREE.Vector2(0.00, 0.00), new THREE.Vector2(0.14, 0.03),
@@ -3306,10 +3265,7 @@ export function install(Theater, ctx) {
       hVis.rotation.y = -Math.PI / 2;
       g.add(hPed, hDom, hVis);
     }
-    g.add(eCradleL, eCradleR, eTubeGlass, eTubeCore);
-    dynObjs.push(eTubeGlass);
-
-    buildReadableHoloPanel(3.4, 1.65, uiTex2, [LAB_HW - 1.85, yF + 2.30, 7.0], -Math.PI / 2);
+    buildReadableHoloPanel(3.4, 1.65, uiTex2, [LAB_HW - 0.85, yF + 2.32, 7.0], -Math.PI / 2);
 
     // ── 8. 착석용 32석 어벤져스 타워 랩 체어 ──
     const dum = new THREE.Object3D();
@@ -3337,7 +3293,7 @@ export function install(Theater, ctx) {
     const gantryWeldL = new THREE.PointLight(0x78d8ff, 210, 24, 2.0);
     gantryWeldL.position.set(0.0, yF + 2.5, gantryZ + 0.9);
     this.starkWeldLight = gantryWeldL;
-    const arcWallL = new THREE.PointLight(0xffd29a, 180, 24, 2.0);
+    const arcWallL = new THREE.PointLight(0x74dcff, 210, 26, 2.0);
     arcWallL.position.set(-LAB_HW + 2.8, yF + 3.5, arcZ);
     const sunsetWindowL = new THREE.PointLight(0xffae66, 390, 46, 2.0);
     sunsetWindowL.position.set(0, yF + 6.8, LAB_Z0 + 4.2);
@@ -3369,6 +3325,164 @@ export function install(Theater, ctx) {
     }
     scrS.add(sBack, sTopB, sBotB, sSideL, sSideR, sLedB);
     g.add(scrS);
+
+    // ── 11. ★ v424: 실물 3D 아크 원자로 2종 비동기 GLB 로드 & 중복 다운로드 없는 복제 배치 ★ ──
+    const cloneStyledParts = (tpl, sharedMats, styleFn) => {
+      const grp = new THREE.Group();
+      for (const pt of tpl.parts) {
+        let mat = sharedMats.get(pt.mat);
+        if (!mat) {
+          mat = styleFn(pt.mat, pt.role);
+          sharedMats.set(pt.mat, mat);
+        }
+        const m = new THREE.Mesh(pt.geo, mat);
+        m.name = pt.mesh.name;
+        grp.add(m);
+      }
+      if (this.isMobile) this._optimizeMobileMaterials(grp);
+      return grp;
+    };
+    const disposeTplUnusedMats = (tpl) => {
+      if (!tpl) return;
+      const done = new Set();
+      tpl.parts.forEach((p) => { if (!done.has(p.mat)) { done.add(p.mat); try { p.mat.dispose(); } catch (_) {} } });
+    };
+    const M_SL = "/watchroom/models/";
+    Promise.all([
+      loadGlbLite(M_SL + "stark_arc_hp.glb?v=424", aniso).catch((err) => { console.error("stark_arc_hp load fail:", err); return null; }),
+      loadGlbLite(M_SL + "stark_arc_mk85.glb?v=424", aniso).catch((err) => { console.error("stark_arc_mk85 load fail:", err); return null; }),
+    ]).then(([hpTpl, mkTpl]) => {
+      if (this.starklabGroup !== g || g.userData._disposed) {
+        for (const tpl of [hpTpl, mkTpl]) {
+          if (!tpl) continue;
+          tpl.parts.forEach((p) => { try { p.geo.dispose(); p.mat.dispose(); } catch (_) {} });
+          tpl.textures.forEach((t) => { try { t.dispose(); } catch (_) {} });
+        }
+        return;
+      }
+      if (hpTpl) {
+        const hpMats = new Map();
+        const styleHp = (src, role) => {
+          if (role === "arc_glass") {
+            return new THREE.MeshPhysicalMaterial({
+              color: 0xa4ecff,
+              emissive: 0x52dcff,
+              emissiveIntensity: 1.55,
+              transparent: true,
+              opacity: 0.84,
+              roughness: 0.08,
+              metalness: 0.08,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.06,
+              envMapIntensity: 1.75,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            });
+          }
+          if (role === "arc_core_light") {
+            return new THREE.MeshStandardMaterial({
+              color: 0xe2fbff,
+              emissive: 0xa8f2ff,
+              emissiveIntensity: 2.15,
+              roughness: 0.12,
+              metalness: 0.0,
+              side: THREE.DoubleSide,
+            });
+          }
+          if (role === "arc_net") {
+            return new THREE.MeshStandardMaterial({
+              map: src.map || null,
+              color: 0xd0dce6,
+              alphaTest: 0.42,
+              roughness: 0.28,
+              metalness: 0.88,
+              envMapIntensity: 1.75,
+              side: THREE.DoubleSide,
+            });
+          }
+          return new THREE.MeshStandardMaterial({
+            map: src.map || null,
+            metalnessMap: src.metalnessMap || null,
+            roughnessMap: src.roughnessMap || null,
+            normalMap: src.normalMap || null,
+            normalScale: new THREE.Vector2(0.85, 0.85),
+            color: 0xf2f6fa,
+            metalness: 1.0,
+            roughness: 0.92,
+            envMapIntensity: 1.95,
+            side: THREE.DoubleSide,
+          });
+        };
+        const gantryArcObj = cloneStyledParts(hpTpl, hpMats, styleHp);
+        gantryArcObj.scale.setScalar(1.02);
+        gantryArcMount.add(gantryArcObj);
+        this.starkSpinners.push({ obj: gantryArcMount, ry: 0.34 });
+
+        const wallArcObj = cloneStyledParts(hpTpl, hpMats, styleHp);
+        wallArcObj.scale.set(2.55, 1.08, 2.55);
+        wallArcMount.add(wallArcObj);
+        this.starkSpinners.push({ obj: wallArcMount, ry: 0.18 });
+        disposeTplUnusedMats(hpTpl);
+      }
+      if (mkTpl) {
+        const mkMats = new Map();
+        const styleMk = (src, role) => {
+          if (role === "mk85_core") {
+            return new THREE.MeshStandardMaterial({
+              map: src.map || null,
+              emissiveMap: src.emissiveMap || src.map || null,
+              color: 0xc2f4ff,
+              emissive: 0x56dcff,
+              emissiveIntensity: 2.05,
+              roughness: 0.10,
+              metalness: 0.0,
+              side: THREE.DoubleSide,
+            });
+          }
+          if (role === "mk85_housing") {
+            return new THREE.MeshPhysicalMaterial({
+              map: src.map || null,
+              metalnessMap: src.metalnessMap || null,
+              roughnessMap: src.roughnessMap || null,
+              color: 0xf4f7fb,
+              metalness: 0.96,
+              roughness: 0.82,
+              clearcoat: 0.55,
+              clearcoatRoughness: 0.14,
+              envMapIntensity: 2.05,
+              side: THREE.DoubleSide,
+            });
+          }
+          if (role === "mk85_stand_gold") {
+            return new THREE.MeshPhysicalMaterial({
+              color: 0xd89d42,
+              metalness: 0.96,
+              roughness: 0.16,
+              clearcoat: 0.85,
+              clearcoatRoughness: 0.10,
+              envMapIntensity: 2.15,
+              side: THREE.DoubleSide,
+            });
+          }
+          return new THREE.MeshStandardMaterial({
+            color: src.color ? src.color.clone().multiplyScalar(1.35) : new THREE.Color(0x22262e),
+            metalness: 0.88,
+            roughness: 0.28,
+            envMapIntensity: 1.55,
+            side: THREE.DoubleSide,
+          });
+        };
+        const deskMkObj = cloneStyledParts(mkTpl, mkMats, styleMk);
+        deskMkObj.scale.setScalar(0.62);
+        deskMk85Mount.add(deskMkObj);
+        this.starkSpinners.push({ obj: deskMk85Mount, ry: 0.26 });
+
+        const wbMkObj = cloneStyledParts(mkTpl, mkMats, styleMk);
+        wbMkObj.scale.setScalar(0.94);
+        wbMk85Mount.add(wbMkObj);
+        disposeTplUnusedMats(mkTpl);
+      }
+    });
 
     this._optimizeMobileMaterials(g);
     batchStaticGroup(g, dynObjs);

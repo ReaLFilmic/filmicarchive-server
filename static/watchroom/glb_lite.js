@@ -1,4 +1,4 @@
-// glb_lite.js — Zero-dependency glTF 2.0 binary (.glb) loader using bundled Three.js (v423)
+// glb_lite.js — Zero-dependency glTF 2.0 binary (.glb) loader using bundled Three.js (v424)
 import * as THREE from "/watchroom/vendor/three/build/three.module.js";
 
 const COMP_ARRAYS = {
@@ -113,6 +113,21 @@ export async function loadGlbLite(url, aniso = 4) {
     };
     if (md.alphaMode === "MASK") opts.alphaTest = md.alphaCutoff != null ? md.alphaCutoff : 0.5;
     if (pbr.baseColorTexture) opts.map = getTex(pbr.baseColorTexture.index, true);
+    if (pbr.metallicRoughnessTexture) {
+      const mrTex = getTex(pbr.metallicRoughnessTexture.index, false);
+      if (mrTex) {
+        opts.metalnessMap = mrTex;
+        opts.roughnessMap = mrTex;
+      }
+    }
+    if (md.normalTexture) {
+      const nrmTex = getTex(md.normalTexture.index, false);
+      if (nrmTex) {
+        opts.normalMap = nrmTex;
+        const ns = md.normalTexture.scale != null ? md.normalTexture.scale : 1.0;
+        opts.normalScale = new THREE.Vector2(ns, ns);
+      }
+    }
     if (md.emissiveFactor) {
       opts.emissive = new THREE.Color().setRGB(md.emissiveFactor[0], md.emissiveFactor[1], md.emissiveFactor[2], THREE.LinearSRGBColorSpace);
     }
