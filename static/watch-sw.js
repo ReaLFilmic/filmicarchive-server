@@ -1,8 +1,8 @@
 // watch-sw.js — 경량 고속 캐시(Network-First HTML + 검증된 API SWR + Font/Static Cache-First) & P2P (v350)
 const P2P_PREFIX   = "/watch/__p2p__/";
-const CACHE_STATIC = "fa-static-v418";
-const CACHE_IMG    = "fa-img-v418";
-const CACHE_API    = "fa-api-v418";
+const CACHE_STATIC = "fa-static-v419";
+const CACHE_IMG    = "fa-img-v1";
+const CACHE_API    = "fa-api-v419";
 const KEEP_CACHES  = new Set([CACHE_STATIC, CACHE_IMG, CACHE_API]);
 const MAX_IMG_ENTRIES = 360;
 let _imgWriteTick = 0;
@@ -15,10 +15,10 @@ const SPA_SHELL_PATHS = new Set([
 
 const CORE_PRECACHE = [
   "/",
-  "/app.css?v=418",
-  "/chunks/films_catalog.js?v=418",
-  "/chunks/home_decks.js?v=418",
-  "/app.js?v=418"
+  "/app.css?v=419",
+  "/chunks/films_catalog.js?v=419",
+  "/chunks/home_decks.js?v=419",
+  "/app.js?v=419"
 ];
 
 self.addEventListener("install", (e) => {
@@ -144,7 +144,7 @@ async function isHealthyApiResponse(urlPath, resp) {
   return true;
 }
 
-async function staleWhileRevalidateApi(req, urlPath) {
+async function staleWhileRevalidateApi(e, req, urlPath) {
   const cache = await caches.open(CACHE_API);
   const hit = await cache.match(req);
   const netProm = fetch(req).then(async (resp) => {
@@ -153,7 +153,10 @@ async function staleWhileRevalidateApi(req, urlPath) {
     }
     return resp;
   }).catch(() => null);
-  if (hit) return hit;
+  if (hit) {
+    if (e && typeof e.waitUntil === "function") e.waitUntil(netProm);
+    return hit;
+  }
   const net = await netProm;
   return net || new Response('{"ok":false}', { status: 503, headers: { "Content-Type": "application/json" } });
 }
@@ -216,7 +219,7 @@ self.addEventListener("fetch", (e) => {
   }
 
   if (isSwrApi(url)) {
-    e.respondWith(staleWhileRevalidateApi(req, url.pathname));
+    e.respondWith(staleWhileRevalidateApi(e, req, url.pathname));
     return;
   }
 });

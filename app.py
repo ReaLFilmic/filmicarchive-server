@@ -1837,10 +1837,17 @@ def home_base_bundle():
     return resp
 
 
+_CUR_SNAP_DICT_MEM = {"ver": 0, "snap": {}, "exp": 0.0}
+_CUR_SNAP_DICT_LOCK = _threading.Lock()
+
+
 def _get_curated_snapshot_dict():
     if not _CUR_DB_LOADED:
         _load_cur_resolve_db_cache()
     now = _time.monotonic()
+    with _CUR_SNAP_DICT_LOCK:
+        if _CUR_SNAP_DICT_MEM["ver"] == _CUR_SNAP_VER and _CUR_SNAP_DICT_MEM["snap"] and _CUR_SNAP_DICT_MEM["exp"] > now:
+            return _CUR_SNAP_DICT_MEM["ver"], _CUR_SNAP_DICT_MEM["snap"]
     snap = {}
     with _CUR_RESOLVE_LOCK:
         ver_snap = _CUR_SNAP_VER
@@ -1865,6 +1872,9 @@ def _get_curated_snapshot_dict():
             va_r,
             (norm.get("genre_ids") or [])[:3],
         ]
+    if snap:
+        with _CUR_SNAP_DICT_LOCK:
+            _CUR_SNAP_DICT_MEM.update({"ver": ver_snap, "snap": snap, "exp": now + 180.0})
     return ver_snap, snap
 
 
@@ -1875,10 +1885,43 @@ def home_boot_bundle():
     city = (request.args.get("city") or "seoul").strip().lower()
     if city not in _KR_CITIES:
         city = "seoul"
+    now = _time.monotonic()
+    # v419: 60초 SWR 캐시 적중 시 큐레이션 딕셔너리 재조립·락 경합 없이 즉시 반환
+    if _CUR_DB_LOADED:
+        with _BOOT_BUNDLE_LOCK:
+            fast_bb = _BOOT_BUNDLE_CACHE.get(city)
+        if fast_bb is not None and fast_bb[0] > now and fast_bb[4][0] == _HOME_BASE_VER:
+            f_wx_sig = fast_bb[4][2]
+            with _WEATHER_LOCK:
+                f_wh = _WEATHER_CACHE.get(city)
+                cur_wx_sig = ((f_wh[1].get("badge") if (f_wh and isinstance(f_wh[1], dict)) else "") or "")
+            if cur_wx_sig == f_wx_sig:
+                _, etag, raw, gz, _, br = fast_bb
+                if request.headers.get("If-None-Match") == etag:
+                    resp = Response(status=304)
+                    resp.headers["ETag"] = etag
+                    resp.headers["Cache-Control"] = "private, max-age=120"
+                    resp.headers["Vary"] = "Accept-Encoding"
+                    return resp
+                ae = (request.headers.get("Accept-Encoding") or "").lower()
+                if br is not None and "br" in ae:
+                    resp = Response(br, status=200, mimetype="application/json")
+                    resp.headers["Content-Encoding"] = "br"
+                    resp.headers["Content-Length"] = str(len(br))
+                elif "gzip" in ae:
+                    resp = Response(gz, status=200, mimetype="application/json")
+                    resp.headers["Content-Encoding"] = "gzip"
+                    resp.headers["Content-Length"] = str(len(gz))
+                else:
+                    resp = Response(raw, status=200, mimetype="application/json")
+                    resp.headers["Content-Length"] = str(len(raw))
+                resp.headers["ETag"] = etag
+                resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
+                resp.headers["Vary"] = "Accept-Encoding"
+                return resp
     base_data = _build_home_base_bundle(force=False)
     cur_ver, cur_map = _get_curated_snapshot_dict()
     wx_data = None
-    now = _time.monotonic()
     with _WEATHER_LOCK:
         wh = _WEATHER_CACHE.get(city)
         if wh and wh[1]:
@@ -2008,6 +2051,7 @@ _HOT_STATIC_PATHS = frozenset((
 ))
 _HOT_STATIC_MEM = {}   # path -> (mtime, etag, mime, raw, gz)
 _HOT_STATIC_LOCK = _threading.Lock()
+_HOT_STATIC_PATH_LOCKS = {}
 
 
 def _minify_js_safe_ram(src_text):
@@ -2096,6 +2140,20 @@ def _get_hot_static_entry(url_path):
         hit = _HOT_STATIC_MEM.get(url_path)
         if hit and hit[5] > now:
             return hit
+        plock = _HOT_STATIC_PATH_LOCKS.get(url_path)
+        if plock is None:
+            plock = _threading.Lock()
+            _HOT_STATIC_PATH_LOCKS[url_path] = plock
+    with plock:
+        now = _time.monotonic()
+        with _HOT_STATIC_LOCK:
+            hit = _HOT_STATIC_MEM.get(url_path)
+            if hit and hit[5] > now:
+                return hit
+        return _build_hot_static_entry(url_path, hit, now)
+
+
+def _build_hot_static_entry(url_path, hit, now):
     rel = url_path.lstrip("/")
     fp = os.path.join(app.static_folder or "static", rel)
     if not os.path.isfile(fp):
@@ -2480,7 +2538,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=418>; rel=preload; as=style, </chunks/films_catalog.js?v=418>; rel=preload; as=script, </chunks/home_decks.js?v=418>; rel=preload; as=script, </app.js?v=418>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=419>; rel=preload; as=style; fetchpriority=high, </app.js?v=419>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=419>; rel=preload; as=script, </chunks/home_decks.js?v=419>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")

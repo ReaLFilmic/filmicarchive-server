@@ -5168,7 +5168,7 @@
     if (_dynThemeProm) return _dynThemeProm;
     _dynThemeProm = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "/chunks/dynamic_theme.js?v=418";
+      s.src = "/chunks/dynamic_theme.js?v=419";
       s.async = true;
       s.onload = function () { resolve(window.__FA_DYN_THEME__ || null); };
       s.onerror = function (err) { _dynThemeProm = null; reject(err); };
@@ -5435,7 +5435,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "418";
+  var TAB_VER = "419";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5498,7 +5498,7 @@
                .replace(/DNA\s*합성/g, "작품 조합");
     }
     if (k === "taste") {
-      var tsTag = '<script defer src="/chunks/taste_sync.js?v=418"><\/script>';
+      var tsTag = '<script defer src="/chunks/taste_sync.js?v=419"><\/script>';
       if (doc.indexOf("</body>") !== -1) doc = doc.replace("</body>", tsTag + "</body>");
       else doc += tsTag;
     }
@@ -6083,19 +6083,30 @@
       bodyHtml;
     if (!host._v379Bound) {
       host._v379Bound = true;
-      var preHub = function (ev) {
-        var ba = ev.target.closest && ev.target.closest("[data-hubact]");
+      var _hubPreT = 0;
+      var runPreHub = function (target) {
+        var ba = target && target.closest && target.closest("[data-hubact]");
         if (ba) {
           if (typeof window.__prewarmModalsExtra === "function") window.__prewarmModalsExtra();
           return;
         }
-        var b = ev.target.closest && ev.target.closest("[data-hubgo]");
+        var b = target && target.closest && target.closest("[data-hubgo]");
         if (b && typeof window.__prewarmSectionData === "function") {
           window.__prewarmSectionData(b.getAttribute("data-hubgo"));
         }
       };
-      host.addEventListener("pointerenter", preHub, { passive: true, capture: true });
-      host.addEventListener("touchstart", preHub, { passive: true });
+      host.addEventListener("pointerenter", function (ev) {
+        if (ev.pointerType && ev.pointerType !== "mouse") return;
+        runPreHub(ev.target);
+      }, { passive: true, capture: true });
+      host.addEventListener("touchstart", function (ev) {
+        clearTimeout(_hubPreT);
+        var tgt = ev.target;
+        _hubPreT = setTimeout(function () { runPreHub(tgt); }, 130);
+      }, { passive: true });
+      var cancelHubPre = function () { if (_hubPreT) { clearTimeout(_hubPreT); _hubPreT = 0; } };
+      host.addEventListener("touchmove", cancelHubPre, { passive: true });
+      host.addEventListener("touchcancel", cancelHubPre, { passive: true });
       host.addEventListener("click", function (ev) {
         var fb = ev.target.closest && ev.target.closest(".hub-fbtn[data-hfilt]");
         if (fb) {
@@ -6338,19 +6349,25 @@
   // 홈/모달 카드 포인터 호버·터치 시 작품 상세(APP.preview) 선행 프리패치 (클릭 즉시 모달 표시!)
   (function bindCardDetailPrefetch() {
     var _pfTimer = 0, _lastPfTid = 0;
+    function cancelCardPre() { if (_pfTimer) { clearTimeout(_pfTimer); _pfTimer = 0; } }
     function preCard(ev) {
+      if (ev.type === "pointerover" && ev.pointerType && ev.pointerType !== "mouse") return;
       var card = ev.target && ev.target.closest && ev.target.closest(".mcard[data-mtid], .md-rec-card[data-rtid]");
       if (!card || typeof APP.preview !== "function") return;
       var tid = parseInt(card.getAttribute("data-mtid") || card.getAttribute("data-rtid") || "0", 10);
       if (!tid || tid === _lastPfTid) return;
       clearTimeout(_pfTimer);
       _pfTimer = setTimeout(function () {
+        _pfTimer = 0;
         _lastPfTid = tid;
         APP.preview(tid).catch(function () {});
-      }, ev.type === "touchstart" ? 0 : 95);
+      }, ev.type === "touchstart" ? 140 : 95);
     }
     document.addEventListener("pointerover", preCard, { passive: true });
     document.addEventListener("touchstart", preCard, { passive: true });
+    document.addEventListener("touchmove", cancelCardPre, { passive: true });
+    document.addEventListener("touchcancel", cancelCardPre, { passive: true });
+    document.addEventListener("scroll", cancelCardPre, { capture: true, passive: true });
   })();
 
   /* ══ SPA + History API 라우팅 ══
@@ -6537,6 +6554,25 @@
       mKoCache = _hbInit.ko || null, mTopRatedCache = _hbInit.top || null,
       mPredCache = null, mNowPlayingCache = _hbInit.now || null;
   var _baseSaveT = 0;
+  function slimHomeBaseArr(arr) {
+    if (!Array.isArray(arr) || !arr.length) return null;
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var m = arr[i];
+      if (!m || !m.id || !m.poster_path) continue;
+      out.push({
+        id: m.id,
+        title: m.title || m.original_title || "",
+        original_title: m.original_title || "",
+        release_date: m.release_date || "",
+        poster_path: m.poster_path,
+        vote_average: m.vote_average || 0,
+        vote_count: m.vote_count || 0,
+        genre_ids: Array.isArray(m.genre_ids) ? m.genre_ids.slice(0, 6) : []
+      });
+    }
+    return out.length ? out : null;
+  }
   function saveHomeBaseCache() {
     if (_baseSaveT) return;
     var flush = function () {
@@ -6544,11 +6580,11 @@
       try {
         localStorage.setItem(HOME_BASE_LS_KEY, JSON.stringify({
           _ts: Date.now(),
-          most: mMostRatedCache && mMostRatedCache.length ? mMostRatedCache : null,
-          trending: mTrendingCache && mTrendingCache.length ? mTrendingCache : null,
-          ko: mKoCache && mKoCache.length ? mKoCache : null,
-          top: mTopRatedCache && mTopRatedCache.length ? mTopRatedCache : null,
-          now: mNowPlayingCache && mNowPlayingCache.length ? mNowPlayingCache : null
+          most: slimHomeBaseArr(mMostRatedCache),
+          trending: slimHomeBaseArr(mTrendingCache),
+          ko: slimHomeBaseArr(mKoCache),
+          top: slimHomeBaseArr(mTopRatedCache),
+          now: slimHomeBaseArr(mNowPlayingCache)
         }));
       } catch (e) {}
     };
@@ -6703,8 +6739,20 @@
       .catch(function () { mCurSnapDone = true; return 0; });
     return mCurSnapProm;
   }
-  // 페이지 진입 즉시(0ms) 병렬 발사!
-  syncHomeCuratedSnapshot();
+  // v419: 홈 직접 진입 시 즉시 병렬 발사, 타 탭 직접 진입 시 유휴 시점으로 지연해 현재 탭 로딩 보호
+  (function bootCuratedSnap() {
+    var seg = (location.pathname || "/").replace(/^\/+|\/+$/g, "").split("/")[0];
+    var hs = (location.hash || "").replace(/^#/, "").trim();
+    if ((!seg || seg === "home" || seg === "mhome") && (!hs || hs === "home" || hs === "mhome")) {
+      syncHomeCuratedSnapshot();
+    } else {
+      var later = function () { if (!mCurSnapProm && !document.hidden) syncHomeCuratedSnapshot(); };
+      setTimeout(function () {
+        if (typeof requestIdleCallback === "function") requestIdleCallback(later, { timeout: 4500 });
+        else later();
+      }, 3200);
+    }
+  })();
 
   function loadColPostersOnce(maxWaitMs) {
     if (mColPostersMap) return Promise.resolve(mColPostersMap);
@@ -7394,6 +7442,10 @@
   function scheduleHomePrewarm() {
     if (mHomePrewarmed) return;
     mHomePrewarmed = true;
+    try {
+      var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn && (conn.saveData || /2g/i.test(conn.effectiveType || ""))) return;
+    } catch (e) {}
     var run = function () {
       var all = HOME_FESTIVAL_DECKS.concat(HOME_CINEPHILE_DECKS).concat(
         HOME_EXPLORE_DECKS.filter(function (d) { return !!d.list; })
@@ -7634,6 +7686,7 @@
 
   var _mhomeRaf = 0, _mhomeDeb = 0;
   var _mhomeSecSigs = {};
+  var _mhomeSecStructSigs = {};
   function renderMobileHome(immediate) {
     var host = document.getElementById("mhome");
     if (!host || host.hidden) return;
@@ -7656,6 +7709,7 @@
   function _renderMobileHomeNow() {
     var host = document.getElementById("mhome");
     if (!host || host.hidden) return;
+    if (!mCurSnapProm) syncHomeCuratedSnapshot();
     mHomeRows = {};
 
     var lib = (APP.library || []).slice();
@@ -8366,7 +8420,7 @@
         '<form class="mood-row" id="homeMoodForm">' +
           '<input type="text" class="mood-in" id="homeMoodIn" maxlength="160" autocomplete="off" ' +
             'value="' + mEsc(window.__moodLastText || "") + '" ' +
-            'placeholder="어떤 단어나 문장이든 자유롭게 (예: 고양이와 재즈, 1970년대 부산 바다, 엘리베이터…)">' +
+            'placeholder="분위기·장면·키워드로 찾기 (예: 비 오는 밤, 로드무비, 흑백 멜로)">' +
           '<button type="submit" class="mood-go">추천받기</button>' +
         '</form>' +
       '</div>';
@@ -8387,7 +8441,7 @@
             '<button type="button" class="mw-close" data-mact="dismissWelcome" aria-label="안내 닫기">✕</button>' +
           '</div>' +
           '<div class="mw-acts">' +
-            '<button type="button" class="mw-btn pri" data-mact="openOnboard">10초 만에 내 취향 세팅</button>' +
+            '<button type="button" class="mw-btn pri" data-mact="openOnboard">3편 평가로 취향 설정</button>' +
             '<button type="button" class="mw-btn" data-mgo="shelf">3D 진열장 체험하기</button>' +
             '<button type="button" class="mw-btn" data-mgo="together">온라인 상영관 구경</button>' +
           '</div>' +
@@ -8401,14 +8455,26 @@
         '<div id="mhomeSecs"></div>';
       var sigEl = document.getElementById("homeSigStrip");
       if (sigEl) {
-        var preSig = function (ev) {
-          var b = ev.target.closest && ev.target.closest("[data-mgo]");
+        var _sigPreT = 0;
+        var runPreSig = function (target) {
+          var b = target && target.closest && target.closest("[data-mgo]");
           if (b && typeof window.__prewarmSectionData === "function") window.__prewarmSectionData(b.getAttribute("data-mgo"));
         };
-        sigEl.addEventListener("pointerenter", preSig, { passive: true, capture: true });
-        sigEl.addEventListener("touchstart", preSig, { passive: true });
+        sigEl.addEventListener("pointerenter", function (ev) {
+          if (ev.pointerType && ev.pointerType !== "mouse") return;
+          runPreSig(ev.target);
+        }, { passive: true, capture: true });
+        sigEl.addEventListener("touchstart", function (ev) {
+          clearTimeout(_sigPreT);
+          var tgt = ev.target;
+          _sigPreT = setTimeout(function () { runPreSig(tgt); }, 130);
+        }, { passive: true });
+        var cancelSigPre = function () { if (_sigPreT) { clearTimeout(_sigPreT); _sigPreT = 0; } };
+        sigEl.addEventListener("touchmove", cancelSigPre, { passive: true });
+        sigEl.addEventListener("touchcancel", cancelSigPre, { passive: true });
       }
       _mhomeSecSigs = {};
+      _mhomeSecStructSigs = {};
       secsBox = document.getElementById("mhomeSecs");
       var mf = document.getElementById("homeMoodForm");
       if (mf) mf.onsubmit = function (ev) {
@@ -8465,18 +8531,26 @@
         '</div>';
     }
 
+    var cardLimNow = isMobileUI() ? 8 : 14;
+    function secStructSigOf(sec) {
+      if (sec.loading && !sec.items.length) return "L|" + sec.title + "|" + (sec.wxCity || "");
+      return "S|" + sec.title + "|" + (sec.wxBadge || "") + "|" + cardLimNow + "|" + sec.items.slice(0, cardLimNow).map(function (it) {
+        return (it.tmdbId || it.id || "") + ":" + (it.poster || "");
+      }).join(",");
+    }
     function secSigOf(sec) {
       if (sec.loading && !sec.items.length) return "L|" + sec.title + "|" + (sec.wxCity || "");
-      return "R|" + sec.title + "|" + (sec.wxBadge || "") + "|" + sec.items.slice(0, isMobileUI() ? 8 : 14).map(function (it) {
-        return (it.tmdbId || it.id || "") + ":" + (it.poster ? 1 : 0) + ":" + (it.rateText || "");
+      return "R|" + sec.title + "|" + (sec.wxBadge || "") + "|" + cardLimNow + "|" + sec.items.slice(0, cardLimNow).map(function (it) {
+        return (it.tmdbId || it.id || "") + ":" + (it.poster ? 1 : 0) + ":" + (it.rateText || "") + ":" + (it.dimRate ? 1 : 0);
       }).join(",");
     }
 
-    /* 2) 변경된 섹션만 제자리에서 패치 — 이미 로드된 섹션·포스터·가로 스크롤 100% 보존! */
+    /* 2) 변경된 섹션만 제자리에서 패치 — 평점 텍스트만 바뀌면 포스터 DOM을 유지한 채 .mrate만 직접 갱신 */
     if (!sections.length) {
       var emptyKey = mHomeLoading ? "empty-load" : "empty-err";
       if (_mhomeSecSigs.__empty !== emptyKey) {
         _mhomeSecSigs = { __empty: emptyKey };
+        _mhomeSecStructSigs = { __empty: emptyKey };
         secsBox.innerHTML = '<div class="msect" data-sec-id="__empty"><div class="msect-hd"><h3>' +
           (mHomeLoading ? '작품을 불러오는 중…' : '작품 목록을 불러오지 못했습니다') + '</h3>' +
           (mHomeLoading ? '' : '<button type="button" class="msect-more" data-mact="retryHome">다시 시도</button>') +
@@ -8490,12 +8564,15 @@
       });
       var wantIds = {};
       var nextSigs = {};
+      var nextStructSigs = {};
       sections.forEach(function (sec, idxPos) {
         mHomeRows[sec.id] = sec.items;
         mSectionMeta[sec.id] = sec;
         wantIds[sec.id] = 1;
         var sig = secSigOf(sec);
+        var sSig = secStructSigOf(sec);
         nextSigs[sec.id] = sig;
+        nextStructSigs[sec.id] = sSig;
         var node = existingNodes[sec.id];
         if (!node) {
           node = document.createElement("div");
@@ -8503,12 +8580,30 @@
           node.setAttribute("data-sec-id", sec.id);
           node.innerHTML = buildSecInner(sec, idxPos);
         } else if (_mhomeSecSigs[sec.id] !== sig) {
-          var prevRail = node.querySelector(".mrail");
-          var prevScroll = prevRail ? prevRail.scrollLeft : 0;
-          node.innerHTML = buildSecInner(sec, idxPos);
-          if (prevScroll > 0) {
-            var newRail = node.querySelector(".mrail");
-            if (newRail) newRail.scrollLeft = prevScroll;
+          var patchedInPlace = false;
+          if (_mhomeSecStructSigs[sec.id] === sSig) {
+            var visItems = sec.items.slice(0, cardLimNow);
+            var rCards = node.querySelectorAll(".mrail > .mcard");
+            if (rCards.length === visItems.length) {
+              for (var ci = 0; ci < visItems.length; ci++) {
+                var rEl = rCards[ci].querySelector(".mrate");
+                if (!rEl) continue;
+                var wantTxt = String(visItems[ci].rateText || "");
+                var wantCls = visItems[ci].dimRate ? "mrate dim" : "mrate";
+                if (rEl.textContent !== wantTxt) rEl.textContent = wantTxt;
+                if (rEl.className !== wantCls) rEl.className = wantCls;
+              }
+              patchedInPlace = true;
+            }
+          }
+          if (!patchedInPlace) {
+            var prevRail = node.querySelector(".mrail");
+            var prevScroll = prevRail ? prevRail.scrollLeft : 0;
+            node.innerHTML = buildSecInner(sec, idxPos);
+            if (prevScroll > 0) {
+              var newRail = node.querySelector(".mrail");
+              if (newRail) newRail.scrollLeft = prevScroll;
+            }
           }
         }
         var curAtPos = secsBox.children[idxPos];
@@ -8521,6 +8616,7 @@
         if (!wantIds[sid]) secsBox.removeChild(nd);
       });
       _mhomeSecSigs = nextSigs;
+      _mhomeSecStructSigs = nextStructSigs;
     }
     var missVis = [], missSeen = {}, missVotes = [];
     sections.forEach(function (sec) {
@@ -10007,7 +10103,7 @@
       if (_modalsExtraProm) return _modalsExtraProm;
       _modalsExtraProm = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/chunks/modals_extra.js?v=418";
+        s.src = "/chunks/modals_extra.js?v=419";
         s.async = true;
         s.onload = function () {
           try {
