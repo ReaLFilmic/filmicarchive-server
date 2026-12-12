@@ -10,7 +10,8 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"></noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Noto+Serif+KR:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/watchroom/cut.css?v=429">
 </head>
@@ -596,7 +597,7 @@
       <div class="modal-body">
         <div id="saveLoginNote" class="notice" hidden>
           서버 저장과 짧은 링크(/cut/코드) 발급은 로그인이 필요합니다. 비로그인 상태에서도 <b>임시 URL 링크 복사</b>나 <b>JSON 내보내기</b>는 바로 쓸 수 있습니다.
-          <div class="mt6"><a href="/login" class="btn btn-xs btn-accent" style="text-decoration:none">로그인하러 가기</a></div>
+          <div class="mt6"><a id="saveLoginLink" href="/login?next=/cut" class="btn btn-xs btn-accent" style="text-decoration:none">로그인하러 가기</a></div>
         </div>
         <label class="lbl" for="svTitle">제목</label>
         <input id="svTitle" class="inp" type="text" maxlength="60" placeholder="예: 1968 vs 2018 컷 비교">
@@ -645,6 +646,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/watchroom/cut.js?v=429" defer></script>
+  <script src="/watchroom/cut.js?v=431" defer></script>
 </body>
 </html>

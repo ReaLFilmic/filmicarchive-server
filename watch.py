@@ -2394,6 +2394,12 @@ def _build_shop_poster_bundle(diff="s1", want_sz="w185", aisle="all"):
             ensure_ascii=False, separators=(",", ":"),
         ).encode("utf-8")
         ttl = _POSTER_TTL if is_complete else 30.0
+        if len(_SHOP_BUNDLE_CACHE) >= 48 and bkey not in _SHOP_BUNDLE_CACHE:
+            now_sb = _now()
+            for _ek in [k for k, v in list(_SHOP_BUNDLE_CACHE.items()) if v[0] <= now_sb]:
+                _SHOP_BUNDLE_CACHE.pop(_ek, None)
+            for _ek in list(_SHOP_BUNDLE_CACHE.keys())[:max(0, len(_SHOP_BUNDLE_CACHE) - 36)]:
+                _SHOP_BUNDLE_CACHE.pop(_ek, None)
         _SHOP_BUNDLE_CACHE[bkey] = (_now() + ttl, payload, is_complete)
         return payload, is_complete
 
@@ -3732,6 +3738,12 @@ _TASTING_ARTHOUSE_CATALOG = [
 ]
 _TASTING_ARTHOUSE_MAP = {row[0]: row for row in _TASTING_ARTHOUSE_CATALOG}
 _TASTING_ARTHOUSE_CACHE = {}  # tid -> (ts, rec)
+def _put_tasting_arthouse_cache(tid, ts, rec):
+    if len(_TASTING_ARTHOUSE_CACHE) >= 240 and tid not in _TASTING_ARTHOUSE_CACHE:
+        oldest = sorted(_TASTING_ARTHOUSE_CACHE.items(), key=lambda kv: kv[1][0])[:60]
+        for _k, _ in oldest:
+            _TASTING_ARTHOUSE_CACHE.pop(_k, None)
+    _TASTING_ARTHOUSE_CACHE[tid] = (ts, rec)
 _TASTING_PREWARM_RUNNING = False
 _TASTING_PREWARM_LOCK = threading.Lock()
 
@@ -3751,7 +3763,7 @@ def _resolve_tasting_arthouse_stills(tmdb_id):
             rec = dict(qhit[1])
             rec["stills"] = _fast_still_urls(rec.get("stills"), hd=True)
             if len(rec["stills"]) >= 3:
-                _TASTING_ARTHOUSE_CACHE[tid] = (now, rec)
+                _put_tasting_arthouse_cache(tid, now, rec)
                 return rec
 
     meta = _TASTING_ARTHOUSE_MAP.get(tid) or _QUIZ_CATALOG_MAP.get(tid)
@@ -3761,7 +3773,7 @@ def _resolve_tasting_arthouse_stills(tmdb_id):
     glob_res = _resolve_global_movie_stills(tid, ko=ko_m, en=en_m, year=yr_m, min_stills=3, hd=True)
     if glob_res and len(glob_res.get("stills") or []) >= 3:
         with _MEDIA_CACHE_LOCK:
-            _TASTING_ARTHOUSE_CACHE[tid] = (now, glob_res)
+            _put_tasting_arthouse_cache(tid, now, glob_res)
         return glob_res
     return None
     key = os.environ.get("TMDB_API_KEY", "").strip() or _TMDB_KEY_FALLBACK
@@ -3812,7 +3824,7 @@ def _resolve_tasting_arthouse_stills(tmdb_id):
         "stills": st_urls[:10],
     }
     with _MEDIA_CACHE_LOCK:
-        _TASTING_ARTHOUSE_CACHE[tid] = (now, rec)
+        _put_tasting_arthouse_cache(tid, now, rec)
     return rec
 
 

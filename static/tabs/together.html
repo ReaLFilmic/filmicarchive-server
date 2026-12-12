@@ -901,8 +901,7 @@ window.addEventListener("message",function(e){
   }
 });
 window.addEventListener("resize", syncOpenModalPos, { passive: true });
-(function(){var last=0;function report(){try{var el=document.querySelector(".wrap");var h=Math.ceil(el.offsetTop+el.offsetHeight+28);if(Math.abs(h-last)<8)return;last=h;parent.postMessage({tag:"proto-height",k:MODKEY,h:h},"*")}catch(e){}}
-window.addEventListener("load",report);setInterval(report,350)})();
+(function(){var last=0,raf=0,wrap=document.querySelector(".wrap");function reportNow(){raf=0;if(typeof isTabVisible==="function"&&!isTabVisible())return;try{var el=wrap||document.querySelector(".wrap");if(!el)return;var h=Math.ceil(el.offsetTop+el.offsetHeight+28);if(Math.abs(h-last)<8)return;last=h;parent.postMessage({tag:"proto-height",k:MODKEY,h:h},"*")}catch(e){}}function sched(){if(!raf)raf=requestAnimationFrame(reportNow)}window.addEventListener("load",sched,{passive:true});window.addEventListener("resize",sched,{passive:true});document.addEventListener("visibilitychange",sched,{passive:true});if(typeof ResizeObserver==="function"&&wrap){new ResizeObserver(sched).observe(wrap);}else{setInterval(sched,900);}sched()})();
 </script>
 </body>
 </html>

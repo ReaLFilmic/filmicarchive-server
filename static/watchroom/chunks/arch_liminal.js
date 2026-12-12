@@ -3275,7 +3275,7 @@ export function install(Theater, ctx) {
     );
 
     // 1. 좌·우 벽 전체(53.6m × 26.2m)를 단 1장의 비반복 초대형 유광 아크릴 파노라마 벽화로 빈틈없이 마감 (타일 반복·세로 겹침 0%!)
-    const panoAniso = Math.min(8, this._gpuMaxAniso || Math.max(4, aniso));
+    const panoAniso = this.isMobile ? 1 : Math.min(8, this._gpuMaxAniso || Math.max(4, aniso));
     const panoNrm = loadPbrTex(W + "wg_pano_normal.webp", { repeat: [1, 1], color: false, aniso: panoAniso });
     const panoRgh = loadPbrTex(W + "wg_pano_rough.webp",  { repeat: [1, 1], color: false, aniso: panoAniso });
     const panoAo  = loadPbrTex(W + "wg_pano_ao.webp",     { repeat: [1, 1], color: false, aniso: panoAniso });
@@ -3586,7 +3586,7 @@ export function install(Theater, ctx) {
       addTileDado(sx, zLast, ROOM.zMax - 0.1, LOUNGE_FLOOR_Y, LOUNGE_FLOOR_Y - 0.14);
     }
 
-    const neonWinTex = loadPbrTex(W + "hk_neon_window.webp", { repeat: [1, 1], color: true, aniso: Math.min(8, this._gpuMaxAniso || 4) });
+    const neonWinTex = loadPbrTex(W + "hk_neon_window.webp", { repeat: [1, 1], color: true, aniso: this.isMobile ? 1 : Math.min(8, this._gpuMaxAniso || 4) });
     neonWinTex.wrapS = neonWinTex.wrapT = THREE.ClampToEdgeWrapping;
     const neonBackMat = new THREE.MeshPhysicalMaterial({
       map: neonWinTex, color: 0x2a332f,
@@ -3802,7 +3802,7 @@ export function install(Theater, ctx) {
     });
 
     // 2. 좌·우 3연 뮤지엄 백라이트 아이스블루 & 크롬 라이트박스 (3베이 비반복 UV · 균형 잡힌 비율!)
-    const lbTex = loadPbrTex(W + "y2kf_lightbox.webp", { repeat: [1, 1], color: true, aniso: Math.min(8, this._gpuMaxAniso || 4) });
+    const lbTex = loadPbrTex(W + "y2kf_lightbox.webp", { repeat: [1, 1], color: true, aniso: this.isMobile ? 1 : Math.min(8, this._gpuMaxAniso || 4) });
     lbTex.wrapS = lbTex.wrapT = THREE.ClampToEdgeWrapping;
     const lbMat = new THREE.MeshPhysicalMaterial({
       map: lbTex, color: 0x3b4d60,

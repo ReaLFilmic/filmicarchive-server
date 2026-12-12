@@ -166,7 +166,8 @@ export function install(Theater, ctx) {
     g.add(starField);
 
     // 1-C. 실제 3D 4K(4096×2048) 궤도 행성 + 대기권 Fresnel 산란 후광 + 얼음 고리!
-    const planetTex = loadPbrTex(W + "sw_planet_4k.webp", { repeat: [1, 1], color: true, aniso: Math.max(aniso, 4) });
+    const swHiAniso = this.isMobile ? 1 : Math.min(4, this._gpuMaxAniso || Math.max(aniso, 4));
+    const planetTex = loadPbrTex(W + "sw_planet_4k.webp", { repeat: [1, 1], color: true, aniso: swHiAniso });
     planetTex.wrapS = THREE.RepeatWrapping;
     planetTex.wrapT = THREE.ClampToEdgeWrapping;
     const planetMat = new THREE.MeshStandardMaterial({
@@ -369,9 +370,9 @@ export function install(Theater, ctx) {
     g.add(consoleDeck, cStrip, rStripL, rStripR);
 
     // 5. ★ v378 초정밀 2048px PBR 제국군 선체 + 다층 스타 디스트로이어 · 데스스타 · X-윙 · 타이파이터!
-    const grAlb = loadPbrTex(W + "sw_hull_hd_albedo.webp",   { repeat: [4, 4], color: true,  aniso: Math.max(aniso, 4) });
-    const grNrm = loadPbrTex(W + "sw_hull_hd_normal.webp",   { repeat: [4, 4], color: false, aniso: Math.max(aniso, 4) });
-    const grEm  = loadPbrTex(W + "sw_hull_hd_emissive.webp", { repeat: [4, 4], color: true,  aniso: Math.max(aniso, 4) });
+    const grAlb = loadPbrTex(W + "sw_hull_hd_albedo.webp",   { repeat: [4, 4], color: true,  aniso: swHiAniso });
+    const grNrm = loadPbrTex(W + "sw_hull_hd_normal.webp",   { repeat: [4, 4], color: false, aniso: swHiAniso });
+    const grEm  = loadPbrTex(W + "sw_hull_hd_emissive.webp", { repeat: [4, 4], color: true,  aniso: swHiAniso });
     const sdHullMat = new THREE.MeshStandardMaterial({
       map: grAlb, normalMap: grNrm, normalScale: new THREE.Vector2(1.55, 1.55),
       emissive: 0xdff2ff, emissiveMap: grEm, emissiveIntensity: 1.65,
@@ -383,10 +384,10 @@ export function install(Theater, ctx) {
       color: 0x3b4452, roughness: 0.66, metalness: 0.62, envMapIntensity: 0.85, fog: false,
     });
     const dsHullMat = new THREE.MeshStandardMaterial({
-      map: loadPbrTex(W + "sw_hull_hd_albedo.webp", { repeat: [7, 4], color: true, aniso: Math.max(aniso, 4) }),
-      normalMap: loadPbrTex(W + "sw_hull_hd_normal.webp", { repeat: [7, 4], color: false, aniso: Math.max(aniso, 4) }),
+      map: loadPbrTex(W + "sw_hull_hd_albedo.webp", { repeat: [7, 4], color: true, aniso: swHiAniso }),
+      normalMap: loadPbrTex(W + "sw_hull_hd_normal.webp", { repeat: [7, 4], color: false, aniso: swHiAniso }),
       normalScale: new THREE.Vector2(1.45, 1.45),
-      emissive: 0xb8dcff, emissiveMap: loadPbrTex(W + "sw_hull_hd_emissive.webp", { repeat: [7, 4], color: true, aniso: Math.max(aniso, 4) }),
+      emissive: 0xb8dcff, emissiveMap: loadPbrTex(W + "sw_hull_hd_emissive.webp", { repeat: [7, 4], color: true, aniso: swHiAniso }),
       emissiveIntensity: 0.95, color: 0x9aa4b2, roughness: 0.64, metalness: 0.38, envMapIntensity: 0.90, fog: false,
     });
     const xwHullMat = new THREE.MeshStandardMaterial({
@@ -533,7 +534,7 @@ export function install(Theater, ctx) {
     };
 
     const M_SW = "/watchroom/models/";
-    const swAniso = Math.max(aniso, 4);
+    const swAniso = this.isMobile ? 1 : Math.min(4, this._gpuMaxAniso || Math.max(aniso, 4));
     Promise.all([
       loadGlbLite(M_SW + "sw_star_destroyer.glb?v=425", swAniso).catch((err) => { console.error("sw_star_destroyer load fail:", err); return null; }),
       loadGlbLite(M_SW + "sw_death_star.glb?v=425",     swAniso).catch((err) => { console.error("sw_death_star load fail:", err); return null; }),
@@ -4810,7 +4811,7 @@ export function install(Theater, ctx) {
     const g = new THREE.Group();
     const yF = LOUNGE_FLOOR_Y; // 10.20m
     const H  = 4.95;           // 영화 비례 낮고 와이드한 수평 천장 (yF+H = 15.15m)
-    const aniso = Math.max(this.maxAniso || 4, 8);
+    const aniso = this.isMobile ? 1 : Math.min(8, this._gpuMaxAniso || Math.max(this.maxAniso || 4, 4));
     const P = "/watchroom/textures/parasite/";
     const C = "/watchroom/textures/cinema/";
     const dynObjs = [];

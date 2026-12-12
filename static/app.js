@@ -1010,7 +1010,6 @@
             tmdbId: hit.id,
             how: how,
             dirId: dirC ? dirC.id : null,
-      imdbId: d.imdb_id || null,
             imdbId: d.imdb_id || null,
             matched: (d.title || d.original_title || "") +
                      " (" + String(d.release_date || "").slice(0, 4) + ")",
@@ -5737,7 +5736,7 @@
     "document.addEventListener('visibilitychange',drop,{passive:true});" +
     "})();<\/script>";
 
-  var TAB_VER = "430";
+  var TAB_VER = "431";
   var _tabDocCache = {};
   var _tabDocProm = {};
 
@@ -5837,7 +5836,7 @@
   var _lastPushKey = "";
   function pushScrollNow() {
     _pushScrollRaf = 0;
-    if (document.hidden || current === "home") return;
+    if (document.hidden || current === "mhome" || current === "home" || isHubKey(current)) return;
     var f = null;
     for (var k in made) {
       if (made[k] && !made[k].hidden) { f = made[k]; break; }
@@ -10536,7 +10535,7 @@
       if (t && t.classList && (t.classList.contains("mrail-wrap") || t.classList.contains("md-rec-wrap"))) {
         syncRailNavEdges(t.querySelector(".mrail, .md-rec-rail"));
       }
-    }, true);
+    }, { capture: true, passive: true });
     if (mhome) mhome.addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " ") return;
       var hd = e.target && e.target.closest && e.target.closest(".msect-hd[data-msect]");

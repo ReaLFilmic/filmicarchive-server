@@ -22,8 +22,8 @@
 </script>
 <link rel="modulepreload" href="/watchroom/vendor/three/build/three.module.js">
 <link rel="modulepreload" href="/watchroom/theater_themes.js?v=427">
-<link rel="modulepreload" href="/watchroom/theater.js?v=428">
-<link rel="modulepreload" href="/watchroom/room.js?v=428">
+<link rel="modulepreload" href="/watchroom/theater.js?v=431">
+<link rel="modulepreload" href="/watchroom/room.js?v=431">
 <link rel="modulepreload" href="/watchroom/net.js">
 <link rel="modulepreload" href="/watchroom/players.js?v=384">
 <link rel="modulepreload" href="/watchroom/audio.js?v=384">
@@ -96,8 +96,8 @@
 <!-- 스크린 안에 들어갈 것들 (CSS3D 가 극장 안으로 옮겨 놓습니다. 여기엔 눌러야 하는 단추를 두지 않습니다) -->
 <div id="screen">
   <div id="yt"></div>
-  <video id="vid" playsinline preload="auto"></video>
-  <audio id="ytAud" preload="auto" playsinline style="display:none"></audio>
+  <video id="vid" playsinline preload="none"></video>
+  <audio id="ytAud" preload="none" playsinline style="display:none"></audio>
   <video id="live" playsinline autoplay></video>
   <div id="pres"></div>
   <div id="idle">
@@ -1016,6 +1016,6 @@
     }
   }, 14000);
 })();</script>
-<script type="module" src="/watchroom/room.js?v=428" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
+<script type="module" src="/watchroom/room.js?v=431" onerror="window.__showBootFail&&window.__showBootFail('상영관 모듈 로드 실패','room.js 모듈을 불러오지 못했습니다. 서버 배포 파일과 캐시를 확인해 주세요.')"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // room.js — 방 화면의 지휘자
 //   입장 → 서버 상태 받기 → 극장/사람/영상/자막/채팅을 서로 이어 붙입니다.
 
-import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=428";
+import { Theater, THEMES, GFX_PRESETS, AVATAR_COLORS, SEAT_COLS, THEATER_SEAT_COUNT, seatPose } from "/watchroom/theater.js?v=431";
 import { VoiceChat } from "/watchroom/voice.js";
 import { CinemaAudioEngine, AUDIO_PRESETS, DEFAULT_AUDIO, AUDITORIUM_SPEAKERS, getOrderedSpeakers } from "/watchroom/audio.js?v=384";
 import { Net } from "/watchroom/net.js";
@@ -957,6 +957,7 @@ let subMode = store.get("wr_submode", "screen") === "hud" ? "hud" : "screen";
 let subSize = +store.get("wr_subsz", "24");
 let lastSubHtml = "";
 function renderSubs() {
+  if (document.hidden) return;
   const el = $("subs");
   const a = activeSub();
   let lines = [];
@@ -1360,26 +1361,28 @@ if ($("pQual")) $("pQual").onchange = (e) => {
   }
 };
 
+let _uiLastCur = "", _uiLastDur = "", _uiLastSeek = -1, _uiLastLight = NaN;
+function _paintSeekReadout(curTxt, durTxt, seekVal, updateSeek) {
+  if (durTxt !== _uiLastDur) { _uiLastDur = durTxt; $("pDur").textContent = durTxt; }
+  if (updateSeek) {
+    if (curTxt !== _uiLastCur) { _uiLastCur = curTxt; $("pCur").textContent = curTxt; }
+    const qv = Math.round(seekVal);
+    if (qv !== _uiLastSeek) { _uiLastSeek = qv; setRange($("pSeek"), seekVal); }
+  }
+}
 function tickPlayerUi() {
-  if (theater) theater.setLightLevel(S.lightLevel);
+  if (theater && _uiLastLight !== S.lightLevel) { _uiLastLight = S.lightLevel; theater.setLightLevel(S.lightLevel); }
+  if (document.hidden) return;
   if (S.localSolo) {
-    if (!vp.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
+    if (!vp.ready) { _paintSeekReadout("0:00", "0:00", 0, !seeking); return; }
     const dur = vp.duration(), t = vp.time();
-    $("pDur").textContent = fmtTime(dur);
-    if (!seeking) {
-      $("pCur").textContent = fmtTime(t);
-      setRange($("pSeek"), dur ? (t / dur) * 1000 : 0);
-    }
+    _paintSeekReadout(fmtTime(t), fmtTime(dur), dur ? (t / dur) * 1000 : 0, !seeking);
     return;
   }
   if (isPres()) return;
-  if (!player || !player.ready) { if (!seeking) { $("pCur").textContent = "0:00"; $("pDur").textContent = "0:00"; setRange($("pSeek"), 0); } return; }
+  if (!player || !player.ready) { _paintSeekReadout("0:00", "0:00", 0, !seeking); return; }
   const dur = player.duration(), t = engine.target ? Math.min(engine.expected(), dur || 1e9) : player.time();
-  $("pDur").textContent = fmtTime(dur);
-  if (!seeking) {
-    $("pCur").textContent = fmtTime(t);
-    setRange($("pSeek"), dur ? (t / dur) * 1000 : 0);
-  }
+  _paintSeekReadout(fmtTime(t), fmtTime(dur), dur ? (t / dur) * 1000 : 0, !seeking);
 }
 function setRange(el, v) {
   const min = Number(el.min || 0), max = Number(el.max || 100);
@@ -3172,7 +3175,7 @@ applyLpVolume();
 
 // 안전 감시: 극장 안에 있는 동안 LP 유튜브 오디오가 단 한 순간도 새지 않도록 보장
 setInterval(() => {
-  if (!isInLoungeNow()) silenceLpForTheater();
+  if (S.loungeMusic && !isInLoungeNow()) silenceLpForTheater();
 }, 500);
 
 
@@ -3182,12 +3185,18 @@ voice.on("speaking", ({ uid, on }) => {
   if (theater && uid !== (S.me && S.me.uid)) theater.setAvatarSpeaking(uid, on);
   paintVoiceUi();
 });
+let _lastLisPose = [NaN, 0, 0, 0, 0];
 setInterval(() => {
   if (!theater) return;
   if (theater.zone === "lounge") voice.updateSpatial(theater.me, theater.avatars);
-  cinemaAudio.setListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
-  extAudio.pushListener(theater.cam.x, theater.cam.y, theater.cam.z, theater.me.yaw, theater.me.pitch);
-  if ($("audioDlg") && $("audioDlg").open && !spTestRunning) renderSpeakerSvg();
+  const cx = theater.cam.x, cy = theater.cam.y, cz = theater.cam.z, my = theater.me.yaw, mp = theater.me.pitch;
+  const moved = Number.isNaN(_lastLisPose[0]) || Math.abs(cx - _lastLisPose[0]) > 1e-3 || Math.abs(cy - _lastLisPose[1]) > 1e-3 || Math.abs(cz - _lastLisPose[2]) > 1e-3 || Math.abs(my - _lastLisPose[3]) > 1e-3 || Math.abs(mp - _lastLisPose[4]) > 1e-3;
+  if (moved) {
+    _lastLisPose[0] = cx; _lastLisPose[1] = cy; _lastLisPose[2] = cz; _lastLisPose[3] = my; _lastLisPose[4] = mp;
+    cinemaAudio.setListener(cx, cy, cz, my, mp);
+    extAudio.pushListener(cx, cy, cz, my, mp);
+  }
+  if (!document.hidden && $("audioDlg") && $("audioDlg").open && !spTestRunning && moved) renderSpeakerSvg();
 }, 220);
 $("setQ").onchange = (e) => {
   const v = e.target.value;
@@ -3804,7 +3813,7 @@ function paintScheduleUi() {
 }
 
 setInterval(() => {
-  if (S.joined && S.schedule && !S.schedule.started) paintScheduleUi();
+  if (!document.hidden && S.joined && S.schedule && !S.schedule.started) paintScheduleUi();
 }, 250);
 
 if ($("btnSchedLounge")) $("btnSchedLounge").onclick = () => {
@@ -4747,7 +4756,7 @@ function playScoreNote(midi, inst = "piano", vel = 0.72, dur = 1.2) {
   if ($("ampPaint")) $("ampPaint").onclick = () => { const a = ensureArch(); if (a) a.actCenter("paint"); };
   if ($("ampBreak")) $("ampBreak").onclick = () => { const a = ensureArch(); if (a) a.actCenter("break"); };
   setInterval(() => {
-    if (arch && arch.active && document.body.classList.contains("is-touch")) arch.updateCenterGhost();
+    if (!document.hidden && arch && arch.active && document.body.classList.contains("is-touch")) arch.updateCenterGhost();
   }, 120);
   if ($("btnArchPal")) $("btnArchPal").onclick = () => {
     paintPalette();

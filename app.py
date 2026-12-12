@@ -1878,6 +1878,12 @@ def _get_curated_snapshot_dict():
     return ver_snap, snap
 
 
+def _wx_bundle_sig(w):
+    if not isinstance(w, dict) or not w.get("ok"):
+        return ""
+    return f"{w.get('mood', '')}|{w.get('cond', '')}|{w.get('temp', '')}"
+
+
 @app.route("/api/home/boot-bundle", methods=["GET"])
 def home_boot_bundle():
     """왓챠피디아/레터박스식 통합 부트 번들:
@@ -1894,7 +1900,7 @@ def home_boot_bundle():
             f_wx_sig = fast_bb[4][2]
             with _WEATHER_LOCK:
                 f_wh = _WEATHER_CACHE.get(city)
-                cur_wx_sig = ((f_wh[1].get("badge") if (f_wh and isinstance(f_wh[1], dict)) else "") or "")
+                cur_wx_sig = _wx_bundle_sig(f_wh[1] if f_wh else None)
             if cur_wx_sig == f_wx_sig:
                 _, etag, raw, gz, _, br = fast_bb
                 if request.headers.get("If-None-Match") == etag:
@@ -1950,7 +1956,7 @@ def home_boot_bundle():
     # v400: 도시 단위 60초 SWR + 사전 Brotli-4/Gzip-5 캐시 (백그라운드 1편 예열마다 JSON 재압축 폭증 제거!)
     base_ok = bool(isinstance(base_data, dict) and base_data.get("ok") and (base_data.get("most") or base_data.get("trending")))
     cacheable = base_ok and (len(cur_map) > 0)
-    wx_sig = (wx_data.get("badge") if isinstance(wx_data, dict) else "") or ""
+    wx_sig = _wx_bundle_sig(wx_data)
     sig_tuple = (_HOME_BASE_VER, cur_ver, wx_sig, len(cur_map))
     hit_bb = None
     if cacheable:
@@ -2040,6 +2046,7 @@ _HOT_STATIC_PATHS = frozenset((
     "/tabs/cinema.html", "/tabs/collage.html", "/tabs/quiz.html", "/tabs/coverage.html", "/tabs/ranker.html", "/tabs/yearindex.html", "/tabs/marquee.html",
     "/tabs/mypage.html", "/tabs/seatview.html", "/tabs/shop.html",
     "/watchroom/room.html", "/watchroom/room.css", "/watchroom/room.js",
+    "/watchroom/cut.css", "/watchroom/cut.js", "/watchroom/glb_lite.js",
     "/watchroom/theater.js", "/watchroom/theater_themes.js", "/watchroom/architect.js",
     "/watchroom/chunks/arch_worlds.js", "/watchroom/chunks/arch_liminal.js",
     "/watchroom/chunks/arch_retro.js", "/watchroom/chunks/arch_lounge.js",
@@ -2071,10 +2078,11 @@ def _minify_js_safe_ram(src_text):
                 st = "bc"
                 i += 2
                 continue
-            if ch == "/" and prev in ("", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", ";", "\n", "n", "e"):
-                if prev in ("n", "e"):
-                    wm = re.search(r"[A-Za-z_$]+$", src_text[:i])
-                    if not (wm and wm.group(0) in ("return", "case", "else")):
+            if ch == "/" and (prev in ("", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", ";", "\n", "~", "+", "-", "*", "%", "^", "<", ">") or prev.isalpha()):
+                if prev.isalpha():
+                    tail_w = src_text[max(0, i - 32):i].rstrip()
+                    wm = re.search(r"(?:^|[^A-Za-z0-9_$])(return|case|else|throw|in|of|typeof|delete|void|yield|await|new|do)$", tail_w)
+                    if not wm:
                         out.append(ch)
                         prev = "/"
                         i += 1
@@ -2195,6 +2203,7 @@ def _build_hot_static_entry(url_path, hit, now):
     if _brotli is not None and url_path in (
         "/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js", "/chunks/modals_extra.js",
         "/tabs/lens.html", "/tabs/ranker.html", "/tabs/shelf.html", "/tabs/together.html", "/tabs/collection.html",
+        "/watchroom/cut.js", "/watchroom/room.js", "/watchroom/theater.js",
     ):
         try:
             br = _brotli.compress(raw, quality=4)
@@ -2249,7 +2258,7 @@ def _serve_hot_static_from_ram():
 
 def _prewarm_hot_static_gzip():
     """1단계: 메인 홈 핵심 에셋 즉시 RAM 상주 + Gzip 예열."""
-    for p in ("/app.css", "/app.js"):
+    for p in ("/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js"):
         try:
             _get_hot_static_entry(p)
         except Exception:
@@ -2541,7 +2550,7 @@ def home():
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept-Encoding"
-        resp.headers["Link"] = "</app.css?v=420>; rel=preload; as=style; fetchpriority=high, </app.js?v=430>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=420>; rel=preload; as=script, </chunks/home_decks.js?v=420>; rel=preload; as=script"
+        resp.headers["Link"] = "</app.css?v=420>; rel=preload; as=style; fetchpriority=high, </app.js?v=431>; rel=preload; as=script; fetchpriority=high, </chunks/films_catalog.js?v=420>; rel=preload; as=script, </chunks/home_decks.js?v=420>; rel=preload; as=script"
         return resp
     except Exception:
         resp = app.send_static_file("index.html")
@@ -4362,19 +4371,7 @@ def logout():
 import keepalive
 keepalive.start()
 
-def _boot_prewarm_hot_static():
-    # v384: 서버 기동 직후 핵심 JS/CSS/index를 백그라운드에서 RAM+Brotli 사전 압축 (첫 접속 대기 제거)
-    try:
-        _get_index_bundle()
-    except Exception:
-        pass
-    for _p in ("/app.css", "/app.js", "/chunks/films_catalog.js", "/chunks/home_decks.js", "/tabs/lens.html"):
-        try:
-            _get_hot_static_entry(_p)
-            _time.sleep(0.05)
-        except Exception:
-            pass
-_threading.Thread(target=_boot_prewarm_hot_static, daemon=True, name="ram-static-prewarm").start()
+# v431: _boot_prewarm_home_worker로 부팅 정적 에셋 예열을 단일화해 기동 시 중복 압축 경쟁 제거
 
 
 

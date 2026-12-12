@@ -3264,7 +3264,8 @@ export const GFX_PRESETS = {
 
 
 /* ── v368 네이티브 ES 모듈 코드 스플리팅: 3D 테마 건축물 지연 로더 ── */
-const _TH_CHUNK_VER = '428';
+const _TH_CHUNK_VER = '431';
+const _PR_MORSE_PAT = [1,0,1,0,1,0,0,1,1,1,0,1,1,1,0,1,1,1,0,0,0,1,0,1,0,1,0,0,0,0];
 const _TH_CHUNKS_LOADED = {};
 const _TH_CHUNKS_PROM = {};
 function _getTheaterChunkCtx() {
@@ -8517,9 +8518,11 @@ export class Theater {
         (this.joy && (this.joy.x !== 0 || this.joy.y !== 0))
       );
       const popActive = !!(this._pop3dState && this._pop3dState.mode && this._pop3dState.mode !== "off");
-      const curPose = `${(Number(this.me.x) || 0).toFixed(3)},${(Number(this.me.z) || 0).toFixed(3)},${(Number(this.me.yaw) || 0).toFixed(3)},${(Number(this.me.pitch) || 0).toFixed(3)},${(Number(this.me.jy) || 0).toFixed(2)},${(Number(this.dimTarget) || 0).toFixed(2)},${(Number(this.dim) || 0).toFixed(2)}`;
-      if (isPlayingNow || hasInputNow || popActive || curPose !== this._idleLastPose || (this.avatars && this.avatars.size > 0)) {
-        this._idleLastPose = curPose;
+      const lp = this._idlePoseArr || (this._idlePoseArr = [NaN, 0, 0, 0, 0, 0, 0]);
+      const px = Number(this.me.x) || 0, pz = Number(this.me.z) || 0, pyaw = Number(this.me.yaw) || 0, ppit = Number(this.me.pitch) || 0, pjy = Number(this.me.jy) || 0, pdt = Number(this.dimTarget) || 0, pdm = Number(this.dim) || 0;
+      const poseMoved = Math.abs(px - lp[0]) > 5e-4 || Math.abs(pz - lp[1]) > 5e-4 || Math.abs(pyaw - lp[2]) > 5e-4 || Math.abs(ppit - lp[3]) > 5e-4 || Math.abs(pjy - lp[4]) > 5e-3 || Math.abs(pdt - lp[5]) > 5e-3 || Math.abs(pdm - lp[6]) > 5e-3 || Number.isNaN(lp[0]);
+      if (isPlayingNow || hasInputNow || popActive || poseMoved || (this.avatars && this.avatars.size > 0)) {
+        lp[0] = px; lp[1] = pz; lp[2] = pyaw; lp[3] = ppit; lp[4] = pjy; lp[5] = pdt; lp[6] = pdm;
         this._idleSince = now;
       }
       const isDeepIdle = (now - this._idleSince) > 2200;
@@ -9101,11 +9104,11 @@ export class Theater {
           const darkOn = (this.zone === "lounge") ? 0 : Math.pow(Math.max(0, 1 - this.dim), 1.4);
           if (pr.lawnL) pr.lawnL.intensity = (42 + flash * 195) * darkOn;
           if (pr.morseMat) {
-            const pat = [1,0,1,0,1,0,0,1,1,1,0,1,1,1,0,1,1,1,0,0,0,1,0,1,0,1,0,0,0,0];
-            const bit = pat[Math.floor(tt * 3.1) % pat.length];
-            pr.morseMat.emissiveIntensity = (bit ? 2.55 : 0.45) * (0.25 + 0.75 * darkOn);
+            const bit = _PR_MORSE_PAT[Math.floor(tt * 3.1) % _PR_MORSE_PAT.length];
+            const nextEm = (bit ? 2.55 : 0.45) * (0.25 + 0.75 * darkOn);
+            if (pr.morseMat.emissiveIntensity !== nextEm) pr.morseMat.emissiveIntensity = nextEm;
           }
-        } else if (pr.morseMat) {
+        } else if (pr.morseMat && pr.morseMat.emissiveIntensity !== 1.65) {
           pr.morseMat.emissiveIntensity = 1.65;
         }
       }

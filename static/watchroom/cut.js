@@ -286,14 +286,19 @@
     lastSubKey: "",
     lastCardKey: "",
     lastErrKey: "",
+    lastHudCut: "",
+    lastFade: "",
+    lastTcNow: "",
+    lastScrubQ: -1,
+    lastBmState: "",
   };
 
   // Dual fixed YouTube slots + dedicated visible BGM player
   const slots = [
-    { key: "A", elId: "ytSlotA", layer: $("ytLayerA"), player: null, ready: false, vid: "", state: -1 },
-    { key: "B", elId: "ytSlotB", layer: $("ytLayerB"), player: null, ready: false, vid: "", state: -1 },
+    { key: "A", elId: "ytSlotA", layer: $("ytLayerA"), player: null, ready: false, vid: "", state: -1, lastAudioKey: "", lastZoom: "" },
+    { key: "B", elId: "ytSlotB", layer: $("ytLayerB"), player: null, ready: false, vid: "", state: -1, lastAudioKey: "", lastZoom: "" },
   ];
-  const bgmYt = { player: null, ready: false, vid: "", state: -1 };
+  const bgmYt = { player: null, ready: false, vid: "", state: -1, lastAudioKey: "" };
   const localAudio = $("localAudio");
 
   function toast(msg, ms = 2500) {
@@ -537,24 +542,44 @@
     }
   }
 
+  function setBmState(txt) {
+    if (state.lastBmState === txt) return;
+    state.lastBmState = txt;
+    $("bmState").textContent = txt;
+  }
+
+  function setSlotZoom(slot, zoom) {
+    const zStr = `scale(${zoom || 1})`;
+    if (slot.lastZoom !== zStr) {
+      slot.lastZoom = zStr;
+      slot.layer.style.transform = zStr;
+    }
+  }
+
   function safePauseSlot(slot) {
     if (!slot || !slot.ready) return;
+    slot.lastAudioKey = "";
     try {
       slot.player.pauseVideo();
       slot.player.mute();
     } catch (_) {}
   }
 
-  function applySlotAudio(slot, clip) {
+  function applySlotAudio(slot, clip, force = false) {
     if (!slot || !slot.ready) return;
+    const muted = !!(clip.mute || clip.vol <= 0);
+    const vol = muted ? 0 : (clip.vol || 0);
+    const r = clip.rate || 1;
+    const aKey = `${muted ? 1 : 0}|${vol}|${r}`;
+    if (!force && slot.lastAudioKey === aKey) return;
+    slot.lastAudioKey = aKey;
     try {
-      if (clip.mute || clip.vol <= 0) {
+      if (muted) {
         slot.player.mute();
       } else {
         slot.player.unMute();
-        slot.player.setVolume(clip.vol);
+        slot.player.setVolume(vol);
       }
-      const r = clip.rate || 1;
       if (typeof slot.player.getPlaybackRate === "function" && slot.player.getPlaybackRate() !== r) {
         slot.player.setPlaybackRate(r);
       }
@@ -597,7 +622,8 @@
       return;
     }
 
-    $("hudCut").textContent = `${String(seg.idx + 1).padStart(2, "0")} / ${String(state.segs.length).padStart(2, "0")}`;
+    const hudTxt = `${String(seg.idx + 1).padStart(2, "0")} / ${String(state.segs.length).padStart(2, "0")}`;
+    if (state.lastHudCut !== hudTxt) { state.lastHudCut = hudTxt; $("hudCut").textContent = hudTxt; }
     const prevIdx = state.activeSegIdx;
     const prevSeg = prevIdx >= 0 ? state.segs[prevIdx] : null;
     const changed = seg.idx !== prevIdx;
@@ -675,7 +701,7 @@
             const sameVid = slot.vid === clip.vid;
             slot.vid = clip.vid;
             if (state.playing) {
-              applySlotAudio(slot, clip);
+              applySlotAudio(slot, clip, true);
               if (sameVid) {
                 const ct = typeof slot.player.getCurrentTime === "function" ? slot.player.getCurrentTime() : -999;
                 if (Math.abs(ct - wantSrc) > 0.32) slot.player.seekTo(wantSrc, true);
@@ -709,10 +735,10 @@
         preCueNext(seg.idx);
       } else {
         const slot = slots[state.activeSlotIdx];
-        slot.layer.style.transform = `scale(${clip.zoom || 1})`;
+        setSlotZoom(slot, clip.zoom);
         if (!slot.layer.classList.contains("is-live")) slot.layer.classList.add("is-live");
         if (state.playing && slot.ready) {
-          applySlotAudio(slot, clip);
+          applySlotAudio(slot, clip, false);
         }
       }
     }
@@ -731,7 +757,8 @@
       if (t < FADE_EDGE_DUR) fade = Math.max(fade, 1 - t / FADE_EDGE_DUR);
       if (state.total - t < FADE_EDGE_DUR) fade = Math.max(fade, 1 - (state.total - t) / FADE_EDGE_DUR);
     }
-    $("fadeCurtain").style.opacity = String(round2(clamp(fade, 0, 1)));
+    const fadeStr = String(round2(clamp(fade, 0, 1)));
+    if (state.lastFade !== fadeStr) { state.lastFade = fadeStr; $("fadeCurtain").style.opacity = fadeStr; }
 
     // 5) Active subtitle cue
     let activeSub = null;
@@ -796,19 +823,23 @@
     if (b.kind === "youtube" && b.vid) {
       if (!localAudio.paused) localAudio.pause();
       if (!bgmYt.ready) return;
-      try {
-        bgmYt.player.setVolume(vol);
-        if (vol === 0) bgmYt.player.mute();
-        else bgmYt.player.unMute();
-      } catch (_) {}
+      const bKey = `${vol === 0 ? 1 : 0}|${vol}`;
+      if (forceSeek || bgmYt.lastAudioKey !== bKey) {
+        bgmYt.lastAudioKey = bKey;
+        try {
+          bgmYt.player.setVolume(vol);
+          if (vol === 0) bgmYt.player.mute();
+          else bgmYt.player.unMute();
+        } catch (_) {}
+      }
       if (!state.playing || state.holdForBuffer || !inWin) {
         try {
           if (bgmYt.state === YT.PlayerState.PLAYING) bgmYt.player.pauseVideo();
         } catch (_) {}
-        $("bmState").textContent = !inWin && state.playing ? "무음 구간" : (state.holdForBuffer ? "동기화 대기" : "대기");
+        setBmState(!inWin && state.playing ? "무음 구간" : (state.holdForBuffer ? "동기화 대기" : "대기"));
         return;
       }
-      $("bmState").textContent = b.title || "재생 중";
+      setBmState(b.title || "재생 중");
       const now = performance.now();
       let want = b.start + (state.t - b.offset);
       try {
@@ -830,8 +861,12 @@
   }
 
   function updatePlayheadUI(autoScroll = false) {
-    $("tcNow").textContent = fmtTc(state.t);
-    if (!state.scrubbing) $("miniScrub").value = String(state.t);
+    const tcStr = fmtTc(state.t);
+    if (state.lastTcNow !== tcStr) { state.lastTcNow = tcStr; $("tcNow").textContent = tcStr; }
+    if (!state.scrubbing) {
+      const sq = Math.round(state.t * 20);
+      if (state.lastScrubQ !== sq) { state.lastScrubQ = sq; $("miniScrub").value = String(sq / 20); }
+    }
     const x = state.t * state.pxPerSec;
     $("playhead").style.transform = `translateX(${x.toFixed(1)}px)`;
     if (autoScroll && state.mode === "edit") {
@@ -1078,11 +1113,13 @@
       const hR = document.createElement("div"); hR.className = "sub-hdl r";
       el.append(hL, sp, hR);
 
+      el.dataset.sidx = String(idx);
       const startDrag = (kind, ev) => {
         ev.stopPropagation();
         selectItem({ type: "sub", idx }, true);
-        state.subDrag = { kind, idx, startX: ev.clientX, orig0: sc.t0, orig1: sc.t1 };
-        el.setPointerCapture?.(ev.pointerId);
+        const liveEl = $("tlSubs").querySelector(`.sub-blk[data-sidx="${idx}"]`) || el;
+        state.subDrag = { kind, idx, el: liveEl, startX: ev.clientX, orig0: sc.t0, orig1: sc.t1 };
+        try { liveEl.setPointerCapture?.(ev.pointerId); } catch (_) {}
       };
       hL.addEventListener("pointerdown", (ev) => startDrag("l", ev));
       hR.addEventListener("pointerdown", (ev) => startDrag("r", ev));
@@ -1519,7 +1556,7 @@
     box.appendChild(loading);
     $("btnYtSearch").disabled = true;
     try {
-      const r = await fetch(`/api/watch/ytsearch?q=${encodeURIComponent(query)}`);
+      const r = await fetch(`/api/watch/ytsearch?q=${encodeURIComponent(query)}`, { credentials: "same-origin" });
       const data = await r.json();
       box.textContent = "";
       const items = data && data.ok && Array.isArray(data.items) ? data.items : [];
@@ -1591,7 +1628,7 @@
     msg.textContent = "목록을 불러오는 중…";
     grid.appendChild(msg);
     try {
-      const r = await fetch(`/api/watch/cuts?tab=${encodeURIComponent(state.galTab)}&sort=${encodeURIComponent(state.galSort)}`);
+      const r = await fetch(`/api/watch/cuts?tab=${encodeURIComponent(state.galTab)}&sort=${encodeURIComponent(state.galSort)}`, { credentials: "same-origin" });
       const d = await r.json();
       state.loggedIn = !!d.logged_in;
       grid.textContent = "";
@@ -1659,7 +1696,7 @@
   async function loadProjectByCode(code, pushUrl = false, targetMode = "view") {
     pausePlayback();
     try {
-      const r = await fetch(`/api/watch/cuts/${encodeURIComponent(code)}`);
+      const r = await fetch(`/api/watch/cuts/${encodeURIComponent(code)}`, { credentials: "same-origin" });
       const d = await r.json();
       if (!r.ok || !d.ok || !d.item) {
         toast((d && d.error) || "편집본을 찾을 수 없어요.");
@@ -1701,6 +1738,8 @@
     $("svLocalWarn").hidden = state.cfg.bgm.kind !== "local";
     $("svUpdate").hidden = !(state.code && state.isOwner);
     $("saveLoginNote").hidden = state.loggedIn;
+    const lnk = $("saveLoginLink");
+    if (lnk) lnk.href = "/login?next=" + encodeURIComponent(state.code ? `/cut/${state.code}` : "/cut");
     openModal("saveModal");
   }
 
@@ -1726,6 +1765,7 @@
     try {
       const r = await fetch(url, {
         method,
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -1820,6 +1860,7 @@
     state.sel = null;
     state.t = 0;
     state.activeSegIdx = -1;
+    state.erroredVids.clear();
     localStorage.removeItem(DRAFT_KEY);
     history.pushState({}, "", "/cut");
     setClean();
@@ -1853,7 +1894,7 @@
     $("vmLike").addEventListener("click", async () => {
       if (!state.code) return;
       try {
-        const r = await fetch(`/api/watch/cuts/${encodeURIComponent(state.code)}/like`, { method: state.liked ? "DELETE" : "POST" });
+        const r = await fetch(`/api/watch/cuts/${encodeURIComponent(state.code)}/like`, { method: state.liked ? "DELETE" : "POST", credentials: "same-origin" });
         const d = await r.json();
         if (r.status === 401) return toast("좋아요를 누르려면 로그인이 필요해요.");
         if (d && d.ok) { state.liked = !!d.liked; state.likeCount = d.like_count; renderMeta(); }
@@ -1885,7 +1926,7 @@
       if (!state.code || !state.isOwner) return;
       if (!confirm("저장된 편집본을 영구 삭제할까요?")) return;
       try {
-        const r = await fetch(`/api/watch/cuts/${encodeURIComponent(state.code)}`, { method: "DELETE" });
+        const r = await fetch(`/api/watch/cuts/${encodeURIComponent(state.code)}`, { method: "DELETE", credentials: "same-origin" });
         const d = await r.json();
         if (d && d.ok) {
           state.dirty = false;
@@ -1932,6 +1973,7 @@
         state.cfg = sanitizeConfig(obj.config || obj);
         state.sel = state.cfg.clips.length ? { type: "clip", idx: 0 } : null;
         state.t = 0; state.activeSegIdx = -1;
+        state.erroredVids.clear();
         history.pushState({}, "", "/cut");
         refreshAll(true, true);
         toast("프로젝트 파일을 불러왔어요.");
@@ -2249,12 +2291,16 @@
         } else if (sd.kind === "r") {
           sc.t1 = round1(clamp(sd.orig1 + dt, sc.t0 + 0.2, state.total));
         }
-        renderTimeline();
-        renderInspector();
+        if (sd.el) {
+          sd.el.style.left = `${sc.t0 * state.pxPerSec}px`;
+          sd.el.style.width = `${Math.max(10, (sc.t1 - sc.t0) * state.pxPerSec)}px`;
+        }
+        $("sT0").value = fmtTc(sc.t0);
+        $("sT1").value = fmtTc(sc.t1);
         syncVisualAtTime(state.t, false);
       }
     });
-    window.addEventListener("pointerup", () => {
+    const finishPointerDrag = () => {
       if (rulerDrag) {
         rulerDrag = false;
         state.scrubbing = false;
@@ -2266,11 +2312,14 @@
         if (sc) {
           state.cfg.subs.sort((a, b) => a.t0 - b.t0 || a.t1 - b.t1);
           state.sel = { type: "sub", idx: state.cfg.subs.indexOf(sc) };
+          renderInspector();
           renderTimeline();
           markDirty(true);
         }
       }
-    });
+    };
+    window.addEventListener("pointerup", finishPointerDrag);
+    window.addEventListener("pointercancel", finishPointerDrag);
     $("tlVideo").addEventListener("click", (e) => { if (e.target === $("tlVideo")) selectItem(null, false); });
     $("tlSubs").addEventListener("click", (e) => { if (e.target === $("tlSubs")) seekTo(clientXToTime(e.clientX), true); });
 
@@ -2356,6 +2405,14 @@
     window.addEventListener("popstate", () => {
       const m = /^\/cut\/([a-z0-9]{6,12})\/?$/i.exec(location.pathname);
       if (m) loadProjectByCode(m[1].toLowerCase(), false, "view");
+      else if (/^\/cut\/?$/i.test(location.pathname)) { pausePlayback(); setMode("edit"); }
+    });
+    window.addEventListener("pagehide", () => {
+      pausePlayback();
+      if (state.localAudioUrl) { try { URL.revokeObjectURL(state.localAudioUrl); } catch (_) {} state.localAudioUrl = ""; }
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (state.dirty && state.cfg.clips.length) { e.preventDefault(); e.returnValue = ""; }
     });
   }
 
@@ -2365,15 +2422,15 @@
     applyLook();
     loadYtApi();
 
-    fetch("/api/watch/cuts?tab=public&sort=recent").then((r) => r.json()).then((d) => {
-      if (d && d.ok) state.loggedIn = !!d.logged_in;
-    }).catch(() => {});
-
     const m = /^\/cut\/([a-z0-9]{6,12})\/?$/i.exec(location.pathname);
     if (m && CUT_CODE_RE.test(m[1].toLowerCase())) {
       const ok = await loadProjectByCode(m[1].toLowerCase(), false, "view");
       if (ok) return;
     }
+
+    fetch("/me", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (d) state.loggedIn = !!d.logged_in;
+    }).catch(() => {});
 
     const hm = /^#d=([A-Za-z0-9_-]+)$/.exec(location.hash || "");
     if (hm) {
