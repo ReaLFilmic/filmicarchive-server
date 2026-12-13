@@ -52,6 +52,23 @@ app.register_blueprint(social_bp)         # 유저 팔로우 · 취향 궁합 �
 app.register_blueprint(lists_bp)          # 공개 프로필 · 3D 진열장 공유 · 유저 커스텀 리스트 — lists.py
 
 
+# ── 주소 이전 ── onrender 주소로 페이지를 열면 Vercel 로 보냅니다.
+_OLD_HOST = "filmicarchive-server.onrender.com"
+_NEW_ORIGIN = "https://filmicarchive-server.vercel.app"
+
+
+@app.before_request
+def _move_to_vercel():
+    path = request.path
+    if (request.host != _OLD_HOST
+            or request.method != "GET"
+            or path.startswith("/api/")
+            or "text/html" not in request.headers.get("Accept", "")):
+        return None
+    query = request.query_string.decode("latin-1")
+    return redirect(_NEW_ORIGIN + path + ("?" + query if query else ""), code=302)
+
+
 # ── 점검 모드 ── Vercel 에서는 상영관만 막습니다 (Render 에서는 아무 일도 하지 않음).
 #   환경변수 MAINTENANCE: "theater"(상영관만) · "all"(사이트 전체) · "off"(해제)
 _MAINTENANCE = os.environ.get("MAINTENANCE") or ("theater" if os.environ.get("VERCEL") else "off")
