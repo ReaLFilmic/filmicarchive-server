@@ -51,6 +51,30 @@ app.register_blueprint(talk_bp)           # 이슈 영화 실시간 톡 — talk
 app.register_blueprint(social_bp)         # 유저 팔로우 · 취향 궁합 분석 — social.py
 app.register_blueprint(lists_bp)          # 공개 프로필 · 3D 진열장 공유 · 유저 커스텀 리스트 — lists.py
 
+
+# ── 점검 모드 ── Vercel 에서는 상영관만 막습니다 (Render 에서는 아무 일도 하지 않음).
+#   환경변수 MAINTENANCE: "theater"(상영관만) · "all"(사이트 전체) · "off"(해제)
+_MAINTENANCE = os.environ.get("MAINTENANCE") or ("theater" if os.environ.get("VERCEL") else "off")
+
+
+@app.before_request
+def _maintenance_guard():
+    rule = request.url_rule.rule if request.url_rule else ""
+    theater = (rule == "/api/watch/rooms" or rule == "/watch/<code>"
+               or rule == "/api/watch/<code>" or rule.startswith("/api/watch/<code>/"))
+    if not (_MAINTENANCE == "all" or (_MAINTENANCE == "theater" and theater)):
+        return None
+    msg = "지금은 점검 중이에요. 잠시 후 다시 찾아 주세요."
+    headers = {"Cache-Control": "no-store"}
+    if request.path.startswith("/api/") or request.path == "/me":
+        return jsonify({"ok": False, "error": msg}), 503, headers
+    html = ('<!doctype html><html lang="ko"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>점검 중</title>'
+            '<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#eee;'
+            'font-family:sans-serif;text-align:center;padding:24px;box-sizing:border-box">'
+            f'<div><h1>점검 중</h1><p>{msg}</p></div></body></html>')
+    return Response(html, status=503, mimetype="text/html", headers=headers)
+
 import gzip as _gzip
 try:
     import brotli as _brotli
